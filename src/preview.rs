@@ -355,6 +355,31 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
              AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
                 .into(),
         );
+        app.set_mitm_rows(ModelRc::new(VecModel::from(vec![
+            crate::MitmRow {
+                id: "12".into(),
+                title: "GET /api/items".into(),
+                subtitle: "200 · 32 ms · ↑120 B ↓1.2 KB".into(),
+                tail: "12:01:02".into(),
+                failed: false,
+            },
+            crate::MitmRow {
+                id: "11".into(),
+                title: "POST /login".into(),
+                subtitle: "错误 · 15 ms · ↑340 B ↓0 B".into(),
+                tail: "12:00:58".into(),
+                failed: true,
+            },
+        ])));
+        app.set_mitm_detail(
+            "GET https://api.example.com/api/items\n\
+             状态 200 · 耗时 32 ms · 请求 120 B · 响应 1.2 KB\n\n\
+             请求头\nHost: api.example.com\nAccept: application/json\n\n\
+             请求 body\n（空）\n\n\
+             响应头\nContent-Type: application/json\n\n\
+             响应 body\n{\n  \"items\": [\n    1,\n    2\n  ]\n}\n"
+                .into(),
+        );
         app.set_page(18);
         frame(
             &app,
@@ -362,12 +387,21 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             dir,
             &format!("mitm-{}", if dark { "dark" } else { "light" }),
         )?;
+        app.set_page(19);
+        frame(
+            &app,
+            &surface,
+            dir,
+            &format!("mitm-exchanges-{}", if dark { "dark" } else { "light" }),
+        )?;
     }
     app.set_mitm_enabled(false);
     app.set_mitm_status("未启用".into());
     app.set_mitm_address("".into());
     app.set_mitm_fingerprint("".into());
     app.set_mitm_trusted(false);
+    app.set_mitm_rows(ModelRc::new(VecModel::from(Vec::<crate::MitmRow>::new())));
+    app.set_mitm_detail("".into());
     app.set_page(9);
     let behavior_calls = Rc::new(std::cell::RefCell::new(
         Vec::<(String, String, String)>::new(),

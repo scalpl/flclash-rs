@@ -74,6 +74,7 @@ export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:
 export struct ProfileRow { custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
 export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,route:string,source:string}
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
+export struct MitmRow { id: string, title: string, subtitle: string, tail: string, failed: bool }
 export struct HotKeyRow {id:int,section:string,label:string,combination:string,bound:bool,failure:string}
 
 export struct RequestRow { id: string, process: string, target: string, outbound: string, network: string, rule: string, up-speed: string, down-speed: string, total: string, upload: string, download: string }
@@ -835,6 +836,8 @@ export component AppWindow inherits Window {
     in property <string> mitm-fingerprint;
     in property <string> mitm-ca-path;
     in property <bool> mitm-trusted;
+    in property <[MitmRow]> mitm-rows;
+    in property <string> mitm-detail;
     in property <[LogDisplay]> log-rows;
     in property <[RequestChip]> log-chips;
     in property <string> log-count:"0 / 0 条";
@@ -954,8 +957,9 @@ export component AppWindow inherits Window {
             padding: 16px; padding-top: root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
             HorizontalLayout {
                 height: 44px; spacing: 10px;
-                if root.page >= 7 && root.page != 15: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page == 19: Action { label: "返回 MITM"; clicked => { root.page = 18; root.navigate(18); } }
+                if root.page >= 7 && root.page != 15 && root.page != 19: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:root.page==3 ? 118px : 144px;height:44px;
                     HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size:24px;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
                     feed-menu := PopupWindow {y:48px;width:180px;height:104px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;spacing:0px;
@@ -1507,7 +1511,10 @@ export component AppWindow inherits Window {
                     Caption { text: "需要解密的主机（每行一个；- 开头表示排除，* 为通配符；列表为空不解密）"; wrap: word-wrap; }
                     TextEdit { text <=> root.mitm-hosts; height: 120px; font-family: "Consolas"; font-size: 13px; }
                     CheckBox { text: "记录请求 / 响应 body"; checked <=> root.mitm-capture; }
-                    Action { label: "保存 MITM 设置"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm", root.mitm-enabled ? "true" : "false", root.mitm-hosts, root.mitm-capture ? "true" : "false", ""); } }
+                    HorizontalLayout { spacing: 8px;
+                        Action { label: "保存 MITM 设置"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm", root.mitm-enabled ? "true" : "false", root.mitm-hosts, root.mitm-capture ? "true" : "false", ""); } }
+                        Action { label: "交换记录"; enabled: !root.busy; clicked => { root.page = 19; root.navigate(19); } }
+                    }
                 } }
                 Card { height: 300px; VerticalLayout { padding:22px; spacing:10px;
                     Heading { text: "本地 CA"; }
@@ -1523,6 +1530,28 @@ export component AppWindow inherits Window {
                 } }
                 Caption { text: "启用后，点击工具栏“系统代理”会把系统代理指向 MITM 端口；停止内核或关闭 MITM 会恢复。TUN 流量不经过此代理。" ; wrap: word-wrap; }
             } }
+
+            if root.page == 19: VerticalLayout { spacing:12px;
+                HorizontalLayout { spacing:10px;
+                    Heading { text: "交换记录"; }
+                    Caption { text: root.mitm-rows.length + " 条"; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Action { label: "刷新"; enabled: !root.busy; clicked => { root.tool-action("mitm-refresh", "", "", "", ""); } }
+                }
+                Caption { text: "只保留最近 2,000 条 / 64 MiB，仅在本机内存；点击记录查看请求、响应头和 body。"; wrap: word-wrap; }
+                if root.mitm-rows.length == 0: Caption { text: "启用 MITM 并产生请求后显示。"; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center; }
+                if root.mitm-rows.length > 0: ListView { vertical-stretch: 1;
+                    for row in root.mitm-rows: Rectangle { height: 56px;
+                        VerticalLayout { padding-top: 5px; padding-bottom: 5px; spacing: 3px;
+                            Text { text: row.title; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+                            Caption { text: row.subtitle; color: row.failed ? #c85858 : Theme.muted; font-size: 11px; overflow: elide; }
+                        }
+                        Text { x: parent.width - 72px; width: 72px; height: 56px; text: row.tail; color: Theme.muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("mitm-exchange", row.id, "", "", ""); } }
+                    }
+                }
+                if root.mitm-detail != "": TextEdit { text: root.mitm-detail; read-only: true; height: 260px; font-family: "Consolas"; font-size: 12px; }
+            }
 
             if root.page >= 6 && root.tool-info != "": Card { height: 60px; HorizontalLayout { padding: 14px; Caption { text: root.tool-info; wrap: word-wrap; vertical-alignment: center; } } }
             if root.page != 0 && root.page != 1 && root.status != "" && root.status != "独立内核已连接，系统代理和虚拟网卡需手动开启": Rectangle {

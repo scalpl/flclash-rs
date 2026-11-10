@@ -2,7 +2,7 @@ use crate::{
     api::{bytes, Api},
     platform,
     store::{Settings, Store},
-    ItemRow, NodeRow,
+    ItemRow, MitmRow, NodeRow,
 };
 use anyhow::{bail, Context, Result};
 use reqwest::Method;
@@ -85,6 +85,9 @@ pub struct Snapshot {
     pub mitm_fingerprint: String,
     pub mitm_ca_path: String,
     pub mitm_trusted: bool,
+    pub mitm_rows: Vec<MitmRow>,
+    pub mitm_detail: String,
+    pub mitm_revision: u64,
     pub connected: bool,
     pub busy: bool,
     pub owned_core: bool,
@@ -210,6 +213,23 @@ struct Worker {
     mitm: Option<crate::mitm::proxy::Proxy>,
     mitm_status: String,
     mitm_trusted: bool,
+    mitm_rows: Vec<MitmRow>,
+    mitm_detail: String,
+    mitm_revision: u64,
+    last_mitm: Instant,
+}
+
+fn byte_text(value: i64) -> String {
+    if value < 0 {
+        return "—".into();
+    }
+    if value < 1024 {
+        format!("{value} B")
+    } else if value < 1024 * 1024 {
+        format!("{:.1} KB", value as f64 / 1024.0)
+    } else {
+        format!("{:.1} MB", value as f64 / (1024.0 * 1024.0))
+    }
 }
 
 pub fn run(
@@ -303,6 +323,10 @@ pub fn run(
         mitm: None,
         mitm_status: "未启动".into(),
         mitm_trusted: false,
+        mitm_rows: Vec::new(),
+        mitm_detail: String::new(),
+        mitm_revision: 0,
+        last_mitm: Instant::now() - Duration::from_secs(3),
     };
     if !worker.settings.active_profile.is_empty() {
         if let Err(error) = worker.action("connect") {
@@ -408,6 +432,8 @@ pub fn run(
                             | "mitm"
                             | "mitm-trust"
                             | "mitm-untrust"
+                            | "mitm-refresh"
+                            | "mitm-exchange"
                             | "log-output"
                             | "proxy-behavior"
                             | "hotkey-save"
@@ -610,6 +636,7 @@ impl Worker {
         changed |= self
             .updates
             .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
+        changed |= self.tick_mitm();
         Ok(changed)
     }
     fn finish_update(&mut self, completed: crate::subscriptions::Completed) -> Result<()> {
@@ -1600,6 +1627,9 @@ impl Worker {
         if self.mitm.take().is_some() {
             self.mitm_status = "已停止".into();
         }
+        self.mitm_rows.clear();
+        self.mitm_detail.clear();
+        self.mitm_revision = self.mitm_revision.wrapping_add(1);
     }
 
     fn proxy_port(&self) -> Option<u16> {
@@ -1623,6 +1653,82 @@ impl Worker {
 
     fn mitm_pem(&self) -> Option<String> {
         std::fs::read_to_string(self.store.dir.join("mitm/ca.pem")).ok()
+    }
+
+    fn mitm_rows(&self) -> Vec<MitmRow> {
+        let Some(proxy) = &self.mitm else {
+            return Vec::new();
+        };
+        let mut summaries = proxy.capture().summaries();
+        summaries.reverse();
+        summaries
+            .into_iter()
+            .take(500)
+            .map(|summary| {
+                let path = url::Url::parse(&summary.url)
+                    .map(|url| {
+                        let mut path = url.path().to_string();
+                        if let Some(query) = url.query() {
+                            path.push('?');
+                            path.push_str(query);
+                        }
+                        path
+                    })
+                    .unwrap_or_else(|_| summary.url.clone());
+                let state = if summary.pending {
+                    "进行中".to_string()
+                } else if !summary.error.is_empty() {
+                    "错误".into()
+                } else if summary.status == 0 {
+                    "失败".into()
+                } else {
+                    summary.status.to_string()
+                };
+                MitmRow {
+                    id: summary.id.to_string().into(),
+                    title: format!("{} {}", summary.method, path).into(),
+                    subtitle: format!(
+                        "{} · {} ms · ↑{} ↓{}",
+                        state,
+                        summary.duration,
+                        byte_text(summary.request_size),
+                        byte_text(summary.response_size)
+                    )
+                    .into(),
+                    tail: summary
+                        .start
+                        .get(11..19)
+                        .unwrap_or(summary.start.as_str())
+                        .to_string()
+                        .into(),
+                    failed: !summary.error.is_empty() || summary.status == 0,
+                }
+            })
+            .collect()
+    }
+
+    fn refresh_mitm_rows(&mut self) {
+        self.mitm_rows = self.mitm_rows();
+        self.mitm_revision = self.mitm_revision.wrapping_add(1);
+        self.last_mitm = Instant::now();
+    }
+
+    fn tick_mitm(&mut self) -> bool {
+        if self.page != 18 || self.mitm.is_none() {
+            return false;
+        }
+        if self.last_mitm.elapsed() < Duration::from_secs(1) {
+            return false;
+        }
+        self.refresh_mitm_rows();
+        true
+    }
+
+    fn open_mitm_exchange(&mut self, id: i64) -> Result<()> {
+        let proxy = self.mitm.as_ref().context("MITM 代理未启动")?;
+        self.mitm_detail = crate::mitm::proxy::describe(&proxy.capture(), id);
+        self.mitm_revision = self.mitm_revision.wrapping_add(1);
+        Ok(())
     }
 
     fn refresh_mitm_trust(&mut self) {
@@ -1741,6 +1847,16 @@ impl Worker {
                 } else {
                     "已从当前用户的根证书库移除 CA".into()
                 };
+                return Ok(());
+            }
+            "mitm-refresh" => {
+                self.refresh_mitm_rows();
+                self.status = format!("MITM 交换记录 {} 条", self.mitm_rows.len());
+                return Ok(());
+            }
+            "mitm-exchange" => {
+                let id: i64 = a.parse().context("无效的交换记录 ID")?;
+                self.open_mitm_exchange(id)?;
                 return Ok(());
             }
             "client-error" => bail!("{a}"),
@@ -3414,6 +3530,9 @@ impl Worker {
                 .display()
                 .to_string(),
             mitm_trusted: self.mitm_trusted,
+            mitm_rows: self.mitm_rows.clone(),
+            mitm_detail: self.mitm_detail.clone(),
+            mitm_revision: self.mitm_revision,
             connected,
             busy,
             owned_core: self.child.is_some(),

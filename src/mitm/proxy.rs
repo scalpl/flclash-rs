@@ -1094,6 +1094,112 @@ fn capture_body(
     }
 }
 
+/// A readable detail text for one captured exchange, shared by the UI and tests.
+pub fn describe(capture: &Capture, id: i64) -> String {
+    let Some(exchange) = capture.exchange(id) else {
+        return "记录已不在缓存中（可能已被数量或字节上限清理）。".into();
+    };
+    let mut text = String::new();
+    text.push_str(&format!("{} {}\n", exchange.method, exchange.url));
+    text.push_str(&format!(
+        "状态 {} · 耗时 {} ms · 请求 {} B · 响应 {} B\n",
+        exchange.status, exchange.duration, exchange.request_size, exchange.response_size
+    ));
+    if !exchange.error.is_empty() {
+        text.push_str(&format!("错误 {}\n", exchange.error));
+    }
+    if !exchange.connection.is_empty() {
+        text.push_str(&format!("连接 {}\n", exchange.connection));
+    }
+    for action in &exchange.actions {
+        text.push_str(&format!(
+            "动作 {}{}{}\n",
+            action.kind,
+            if action.phase.is_empty() {
+                String::new()
+            } else {
+                format!("（{}）", action.phase)
+            },
+            if action.detail.is_empty() {
+                String::new()
+            } else {
+                format!("：{}", action.detail)
+            }
+        ));
+    }
+    text.push_str("\n请求头\n");
+    append_headers(&mut text, &exchange.request_header);
+    text.push_str("\n请求 body\n");
+    append_body(
+        &mut text,
+        capture.body(id, false),
+        &exchange.request_header,
+    );
+    text.push_str("\n响应头\n");
+    append_headers(&mut text, &exchange.response_header);
+    text.push_str("\n响应 body\n");
+    append_body(
+        &mut text,
+        capture.body(id, true),
+        &exchange.response_header,
+    );
+    text.chars().take(24_000).collect()
+}
+
+fn append_headers(text: &mut String, headers: &BTreeMap<String, Vec<String>>) {
+    if headers.is_empty() {
+        text.push_str("（无）\n");
+        return;
+    }
+    for (name, values) in headers {
+        text.push_str(name);
+        text.push_str(": ");
+        text.push_str(&values.join(", "));
+        text.push('\n');
+    }
+}
+
+fn append_body(text: &mut String, body: Option<MitmBody>, headers: &BTreeMap<String, Vec<String>>) {
+    let Some(body) = body else {
+        text.push_str("（无）\n");
+        return;
+    };
+    if body.data.is_empty() && body.encoding.is_empty() {
+        text.push_str("（空）\n");
+        return;
+    }
+    let content_type = body::header_value(headers, "content-type");
+    let content = body::read(&body, content_type);
+    match content.kind {
+        body::Kind::Text => {
+            text.push_str(&content.text);
+            if !content.text.ends_with('\n') {
+                text.push('\n');
+            }
+        }
+        body::Kind::Image => {
+            text.push_str(&format!("（图片，{} 字节）\n", content.bytes.len()));
+        }
+        body::Kind::Binary => {
+            if !body.encoding.is_empty() {
+                text.push_str(&format!("（未解码的 {}，{} 字节）\n", body.encoding, content.bytes.len()));
+                return;
+            }
+            text.push_str(&format!("（二进制，{} 字节）\n", content.bytes.len()));
+            for (line, offset) in (0..content.bytes.len().min(128)).step_by(16).enumerate() {
+                text.push_str(&body::hex_line(&content.bytes, offset, 16));
+                text.push('\n');
+                if line >= 7 {
+                    break;
+                }
+            }
+        }
+    }
+    if content.truncated {
+        text.push_str("（body 已截断）\n");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1413,6 +1519,10 @@ mod tests {
         let id = summaries[0].id;
         let captured = proxy.capture().body(id, true).unwrap();
         assert_eq!(base64::decode(&captured.data), b"hello");
+        let detail = describe(&proxy.capture(), id);
+        assert!(detail.contains("GET https://127.0.0.1"));
+        assert!(detail.contains("状态 200"));
+        assert!(detail.contains("hello"));
         drop(tls);
         drop(proxy);
         settle();

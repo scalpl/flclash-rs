@@ -763,6 +763,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut configuration_updating = Vec::new();
     let mut document_revision = 0;
     let mut clipboard_revision = 0;
+    let mut mitm_revision = u64::MAX;
     let hotkey_poll = hotkey_controller.clone();
     let observed_connection = saw_connection.clone();
     let observed_events = saw_events.clone();
@@ -888,6 +889,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         .unwrap_or("strict")
                         .into(),
                 );
+            }
+            if mitm_revision != s.mitm_revision {
+                mitm_revision = s.mitm_revision;
+                window.set_mitm_rows(ModelRc::new(VecModel::from(s.mitm_rows)));
+                window.set_mitm_detail(s.mitm_detail.into());
             }
             if configuration_revision != s.settings_revision
                 || configuration_view != s.configuration_view
