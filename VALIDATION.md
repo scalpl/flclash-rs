@@ -5,9 +5,9 @@
 
 # MITM 开发验证（未发布）
 
-日期：2026-11-10。此轮不改变 0.30.0 发布入口。
+日期：2026-11-11。开发版本 0.31.0；发布入口仍是 0.30.0，不改变 `dist/current.json`。
 
-- 完整非忽略串行回归 **134/134 通过**，14 项忽略；日志 `.dev/tests-final.log`。包含忽略项的完整回归曾 **148/148 通过**（`.dev/tests-include-ignored.log`）；重复整套运行时既有 `configuration_tests::script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_downloads` 偶发 403 断言失败，单独运行通过，失败日志 `.dev/tests-final-all2.log`，不是本轮 MITM 测试失败。其中 MITM / CA / body / 代理 30 项，覆盖模型默认值与参数、base64 / body 解码、CA 生成 / 重新加载 / 指纹 / 缓存上限、主机匹配与排除、非解密隧道、解密 TLS 转发与捕获、普通 HTTP 转发、上游 CONNECT 隧道。
+- 完整非忽略串行回归 **135/135 通过**，14 项忽略；日志 `.dev/tests-trust.log`。其中 MITM / CA / body / 代理 31 项，覆盖模型默认值与参数、base64 / body 解码、CA 生成 / 重新加载 / 指纹 / 缓存上限 / 当前用户信任检测、主机匹配与排除、非解密隧道、解密 TLS 转发与捕获、普通 HTTP 转发、上游 CONNECT 隧道。
 - 离屏布局 **204 个状态** 生成于 `.dev/mitm-layout-final`，含新增 MITM 深浅色页；工具页显示 MITM 入口，截图人工检查。原有 201 个状态和点击断言未回归。
 - 对事故前后生成的 UI 代码做字符串多重集比对：原有 604 条 UI / 配置字符串全部保留，仅新增 MITM 文案；请求路由箭头、错误提示等恢复后截图复核。
 - 新增 `Settings.mitm` 持久化测试，控制器密钥不写入 settings.json。

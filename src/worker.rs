@@ -84,6 +84,7 @@ pub struct Snapshot {
     pub mitm_address: String,
     pub mitm_fingerprint: String,
     pub mitm_ca_path: String,
+    pub mitm_trusted: bool,
     pub connected: bool,
     pub busy: bool,
     pub owned_core: bool,
@@ -208,6 +209,7 @@ struct Worker {
     proxy_enabled: bool,
     mitm: Option<crate::mitm::proxy::Proxy>,
     mitm_status: String,
+    mitm_trusted: bool,
 }
 
 pub fn run(
@@ -300,6 +302,7 @@ pub fn run(
         connected: false,
         mitm: None,
         mitm_status: "未启动".into(),
+        mitm_trusted: false,
     };
     if !worker.settings.active_profile.is_empty() {
         if let Err(error) = worker.action("connect") {
@@ -403,6 +406,8 @@ pub fn run(
                             | "traffic-scope"
                             | "theme-mode"
                             | "mitm"
+                            | "mitm-trust"
+                            | "mitm-untrust"
                             | "log-output"
                             | "proxy-behavior"
                             | "hotkey-save"
@@ -1085,6 +1090,9 @@ impl Worker {
             }
             Command::Navigate(page) => {
                 self.page = page;
+                if page == 18 {
+                    self.refresh_mitm_trust();
+                }
                 self.proxy_picker = false;
                 if page != 12 {
                     self.resources.clear();
@@ -1613,7 +1621,19 @@ impl Worker {
         platform::enable_proxy(&self.store.dir, "127.0.0.1", port)
     }
 
+    fn mitm_pem(&self) -> Option<String> {
+        std::fs::read_to_string(self.store.dir.join("mitm/ca.pem")).ok()
+    }
+
+    fn refresh_mitm_trust(&mut self) {
+        self.mitm_trusted = self
+            .mitm_pem()
+            .and_then(|pem| crate::mitm::ca::trusted(&pem).ok())
+            .unwrap_or(false);
+    }
+
     fn refresh_mitm(&mut self) {
+        self.refresh_mitm_trust();
         if !self.settings.mitm.enable {
             self.stop_mitm();
             if self.mitm.is_none() {
@@ -1693,6 +1713,33 @@ impl Worker {
                     self.mitm_status.clone()
                 } else {
                     format!("MITM {}", self.mitm_status)
+                };
+                return Ok(());
+            }
+            "mitm-trust" => {
+                let path = self.store.dir.join("mitm/ca.pem");
+                if !path.is_file() {
+                    bail!("请先启用 MITM 并连接内核以生成 CA");
+                }
+                crate::mitm::ca::install(&path)?;
+                self.refresh_mitm_trust();
+                self.status = if self.mitm_trusted {
+                    "CA 已安装到当前用户的根证书库".into()
+                } else {
+                    "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认".into()
+                };
+                return Ok(());
+            }
+            "mitm-untrust" => {
+                let pem = self
+                    .mitm_pem()
+                    .context("请先启用 MITM 并连接内核以生成 CA")?;
+                crate::mitm::ca::uninstall(&pem)?;
+                self.refresh_mitm_trust();
+                self.status = if self.mitm_trusted {
+                    "根证书库中仍存在该 CA，请检查 certutil 输出".into()
+                } else {
+                    "已从当前用户的根证书库移除 CA".into()
                 };
                 return Ok(());
             }
@@ -3366,6 +3413,7 @@ impl Worker {
                 .join("mitm/ca.pem")
                 .display()
                 .to_string(),
+            mitm_trusted: self.mitm_trusted,
             connected,
             busy,
             owned_core: self.child.is_some(),

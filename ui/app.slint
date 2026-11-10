@@ -608,7 +608,7 @@ component ProxyPane inherits VerticalLayout {
 
 
 export component AppWindow inherits Window {
-    title: "FlClash RS 0.28.0";
+    title: "FlClash RS " + root.app-version;
     preferred-width: 1176px; preferred-height: 816px;
     min-width: root.page==3 || root.page==15 ? 720px : 1000px; min-height: 640px;
     background: Theme.page;
@@ -824,6 +824,7 @@ export component AppWindow inherits Window {
     in property <string> core-memory: "—";
     in property <string> error-message;
     in property <bool> needs-setup: true;
+    in property <string> app-version: "0.31.0";
     in-out property <bool> only-statistics-proxy: false;
     in-out property <bool> open-logs: false;
     in-out property <bool> mitm-enabled: false;
@@ -833,6 +834,7 @@ export component AppWindow inherits Window {
     in property <string> mitm-address;
     in property <string> mitm-fingerprint;
     in property <string> mitm-ca-path;
+    in property <bool> mitm-trusted;
     in property <[LogDisplay]> log-rows;
     in property <[RequestChip]> log-chips;
     in property <string> log-count:"0 / 0 条";
@@ -945,7 +947,7 @@ export component AppWindow inherits Window {
                     Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.connected ? #4d9c77 : Theme.muted; }
                     Caption { text: root.connected ? "内核已连接" : "内核未连接"; }
                 }
-                Caption { text: "0.28.0 · Slint"; horizontal-alignment: center; font-size: 11px; }
+                Caption { text: root.app-version + " · Slint"; horizontal-alignment: center; font-size: 11px; }
             }
         }
         VerticalLayout {
@@ -1469,7 +1471,7 @@ export component AppWindow inherits Window {
             }
             if root.page == 13: VerticalLayout {
                 Card { height: 250px; VerticalLayout { padding: 26px; spacing: 16px;
-                    Heading { text: "FlClash RS  ·  0.28.0"; }
+                    Heading { text: "FlClash RS  ·  " + root.app-version; }
                     Caption { text: "Rust + Slint 原生桌面客户端，使用软件渲染与独立 mihomo 内核。"; wrap: word-wrap; }
                     Caption { text: "依据 chen08209/FlClash 开源实现迁移功能，GPL-3.0-or-later。"; wrap: word-wrap; }
                     Caption { text: "本版本尚未达到原版功能完整度。语言、图标集、完整主题和原版数据库备份兼容性仍待迁移。"; wrap: word-wrap; }
@@ -1507,12 +1509,17 @@ export component AppWindow inherits Window {
                     CheckBox { text: "记录请求 / 响应 body"; checked <=> root.mitm-capture; }
                     Action { label: "保存 MITM 设置"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm", root.mitm-enabled ? "true" : "false", root.mitm-hosts, root.mitm-capture ? "true" : "false", ""); } }
                 } }
-                Card { height: 230px; VerticalLayout { padding:22px; spacing:10px;
+                Card { height: 300px; VerticalLayout { padding:22px; spacing:10px;
                     Heading { text: "本地 CA"; }
-                    Caption { text: "首次启用会生成 CA；私钥用当前 Windows 用户 DPAPI 保护。浏览器需信任该 CA 才能解密，安装证书仍是独立操作。" ; wrap: word-wrap; }
+                    Caption { text: "首次启用会生成 CA；私钥用当前 Windows 用户 DPAPI 保护。安装到当前用户根证书库后浏览器才会接受解密后的证书。" ; wrap: word-wrap; }
                     if root.mitm-fingerprint != "": Text { text: "SHA-256  " + root.mitm-fingerprint; color: Theme.text; font-size: 12px; wrap: word-wrap; }
                     if root.mitm-ca-path != "": Text { text: "CA 文件  " + root.mitm-ca-path; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
-                    if root.mitm-fingerprint == "": Caption { text: "启用并连接内核后显示证书指纹"; wrap: word-wrap; }
+                    Text { text: root.mitm-fingerprint == "" ? "尚未生成 CA" : (root.mitm-trusted ? "已信任：当前用户根证书库" : "未信任：浏览器会拒绝解密后的证书"); color: root.mitm-trusted ? #09883c : (root.mitm-fingerprint == "" ? Theme.muted : #c85858); font-size: 12px; font-weight: 600; }
+                    HorizontalLayout { spacing: 8px;
+                        Action { label: "安装到当前用户"; primary: true; enabled: !root.busy && root.mitm-fingerprint != "" && !root.mitm-trusted; clicked => { root.tool-action("mitm-trust", "", "", "", ""); } }
+                        Action { label: "移除信任"; destructive: true; enabled: !root.busy && root.mitm-trusted; clicked => { root.tool-action("mitm-untrust", "", "", "", ""); } }
+                    }
+                    Caption { text: "安装时 Windows 会弹出确认；取消则不会写入证书库。"; wrap: word-wrap; }
                 } }
                 Caption { text: "启用后，点击工具栏“系统代理”会把系统代理指向 MITM 端口；停止内核或关闭 MITM 会恢复。TUN 流量不经过此代理。" ; wrap: word-wrap; }
             } }

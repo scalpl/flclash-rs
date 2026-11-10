@@ -1183,6 +1183,9 @@ mod tests {
         reader.read_exact(&mut answer).unwrap();
         assert_eq!(&answer, b"pong");
         echo_thread.join().unwrap();
+        drop(reader);
+        drop(client);
+        drop(proxy);
         settle();
     }
 
@@ -1257,6 +1260,9 @@ mod tests {
         assert_eq!(&answer, b"pong");
         echo_thread.join().unwrap();
         proxy_thread.join().unwrap();
+        drop(reader);
+        drop(client);
+        drop(proxy);
         settle();
     }
 
@@ -1309,6 +1315,8 @@ mod tests {
         let summaries = proxy.capture().summaries();
         assert_eq!(summaries.len(), 1);
         assert!(summaries[0].url.ends_with("/hello"));
+        drop(client);
+        drop(proxy);
         settle();
     }
 
@@ -1405,6 +1413,8 @@ mod tests {
         let id = summaries[0].id;
         let captured = proxy.capture().body(id, true).unwrap();
         assert_eq!(base64::decode(&captured.data), b"hello");
+        drop(tls);
+        drop(proxy);
         settle();
     }
 }

@@ -266,6 +266,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let saw_events = Rc::new(Cell::new(false));
     let expect_events = settings.event_core;
     let window = AppWindow::new()?;
+    window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
     if !settings.active_profile.is_empty() {
         window.set_busy(true);
@@ -981,6 +982,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_mitm_address(s.mitm_address.into());
             window.set_mitm_fingerprint(s.mitm_fingerprint.into());
             window.set_mitm_ca_path(s.mitm_ca_path.into());
+            window.set_mitm_trusted(s.mitm_trusted);
             window.set_resource_rows(ModelRc::new(VecModel::from(s.resources)));
             window.set_version(s.version.into());
             window.set_mode(s.mode.into());

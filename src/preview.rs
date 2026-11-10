@@ -347,6 +347,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         app.set_mitm_enabled(true);
         app.set_mitm_hosts("api.example.com\n- private.example.com\n*.internal.test".into());
         app.set_mitm_capture(true);
+        app.set_mitm_trusted(true);
         app.set_mitm_status("已启动 · 127.0.0.1:49152".into());
         app.set_mitm_address("127.0.0.1:49152".into());
         app.set_mitm_fingerprint(
@@ -366,6 +367,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.set_mitm_status("未启用".into());
     app.set_mitm_address("".into());
     app.set_mitm_fingerprint("".into());
+    app.set_mitm_trusted(false);
     app.set_page(9);
     let behavior_calls = Rc::new(std::cell::RefCell::new(
         Vec::<(String, String, String)>::new(),

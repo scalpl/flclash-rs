@@ -1,6 +1,6 @@
-[package]
+﻿[package]
 name = "flclash-rs"
-version = "0.30.0"
+version = "0.31.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "A Rust and Slint desktop client for mihomo"
@@ -41,3 +41,4 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
+

@@ -233,17 +233,145 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 fn fingerprint(pem: &str) -> String {
-    let encoded: String = pem
-        .lines()
-        .filter(|line| !line.starts_with("-----"))
-        .collect();
-    let digest = ring::digest::digest(&ring::digest::SHA256, &base64::decode(&encoded));
+    let digest = ring::digest::digest(&ring::digest::SHA256, &pem_der(pem));
     digest
         .as_ref()
         .iter()
         .map(|byte| format!("{byte:02X}"))
         .collect::<Vec<_>>()
         .join(":")
+}
+
+fn pem_der(pem: &str) -> Vec<u8> {
+    let encoded: String = pem
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect();
+    base64::decode(&encoded)
+}
+
+/// certutil addresses a certificate by the SHA-1 thumbprint, without colons.
+pub fn sha1_hex(pem: &str) -> String {
+    let digest = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, &pem_der(pem));
+    digest
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect()
+}
+
+/// Whether the current user's Root store already trusts this CA.
+#[cfg(windows)]
+pub fn trusted(pem: &str) -> Result<bool> {
+    #[repr(C)]
+    struct HashBlob {
+        cb_data: u32,
+        pb_data: *const u8,
+    }
+    use std::ffi::c_void;
+    use windows_sys::Win32::Security::Cryptography::{
+        CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext,
+        CertOpenSystemStoreW, CERT_FIND_SHA1_HASH,
+    };
+
+    let hash = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, &pem_der(pem));
+    let mut name: Vec<u16> = "ROOT\0".encode_utf16().collect();
+    let store = unsafe { CertOpenSystemStoreW(0, name.as_mut_ptr()) };
+    if store.is_null() {
+        bail!("无法打开当前用户的根证书库");
+    }
+    let blob = HashBlob {
+        cb_data: hash.as_ref().len() as u32,
+        pb_data: hash.as_ref().as_ptr(),
+    };
+    let context = unsafe {
+        CertFindCertificateInStore(
+            store,
+            0x0001_0001, // X509_ASN_ENCODING | PKCS_7_ASN_ENCODING
+            0,
+            CERT_FIND_SHA1_HASH,
+            &blob as *const HashBlob as *const c_void,
+            std::ptr::null(),
+        )
+    };
+    let found = !context.is_null();
+    if found {
+        unsafe {
+            CertFreeCertificateContext(context);
+        }
+    }
+    unsafe {
+        CertCloseStore(store, 0);
+    }
+    Ok(found)
+}
+
+#[cfg(not(windows))]
+pub fn trusted(_: &str) -> Result<bool> {
+    Ok(false)
+}
+
+/// Installs into the current user's Root store; Windows shows its own
+/// confirmation dialog and certutil blocks until it is answered.
+#[cfg(windows)]
+pub fn install(pem_path: &Path) -> Result<()> {
+    use std::os::windows::process::CommandExt;
+    let output = std::process::Command::new("certutil")
+        .args(["-addstore", "-user", "Root"])
+        .arg(pem_path)
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .output()
+        .context("无法运行 certutil，请确认系统已安装证书工具")?;
+    if !output.status.success() {
+        bail!("安装 CA 失败：{}", command_text(&output));
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn install(_: &Path) -> Result<()> {
+    bail!("仅支持在 Windows 当前用户证书库安装 CA")
+}
+
+/// Removes the CA from the current user's Root store by SHA-1 thumbprint.
+#[cfg(windows)]
+pub fn uninstall(pem: &str) -> Result<()> {
+    use std::os::windows::process::CommandExt;
+    let hash = sha1_hex(pem);
+    let output = std::process::Command::new("certutil")
+        .args(["-user", "-delstore", "Root", hash.as_str()])
+        .creation_flags(0x0800_0000)
+        .output()
+        .context("无法运行 certutil，请确认系统已安装证书工具")?;
+    if !output.status.success() {
+        bail!("移除 CA 失败：{}", command_text(&output));
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn uninstall(_: &str) -> Result<()> {
+    bail!("仅支持在 Windows 当前用户证书库移除 CA")
+}
+
+#[cfg(windows)]
+fn command_text(output: &std::process::Output) -> String {
+    let mut text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if !stderr.is_empty() {
+        if !text.is_empty() {
+            text.push_str(" / ");
+        }
+        text.push_str(&stderr);
+    }
+    if text.len() > 400 {
+        text.truncate(400);
+    }
+    if text.is_empty() {
+        format!("certutil 退出码 {}", output.status)
+    } else {
+        text
+    }
 }
 
 fn rfc3339(time: chrono::DateTime<chrono::Utc>) -> String {
@@ -321,6 +449,19 @@ mod tests {
         assert_eq!(cache.entries.len() as u64, limit);
         assert_eq!(cache.order.len() as u64, limit);
         drop(cache);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_fresh_ca_is_not_trusted_and_has_a_thumbprint() {
+        let dir = temporary();
+        let authority = Authority::load_or_create(&dir).unwrap();
+        let pem = authority.info().pem;
+        assert!(!trusted(&pem).unwrap(), "a new CA must not be trusted");
+        let hash = sha1_hex(&pem);
+        assert_eq!(hash.len(), 40);
+        assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(hash, hash.to_uppercase());
         let _ = fs::remove_dir_all(dir);
     }
 }
