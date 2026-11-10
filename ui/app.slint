@@ -1,0 +1,1721 @@
+import { LogScrollbar } from "log-scrollbar.slint";
+import { ConfigurationView, ConfigurationRuleRow, ConfigurationScriptRow, ConfigurationCustomRow } from "configuration.slint";
+import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette } from "std-widgets.slint";
+
+global Theme {
+    in-out property <bool> dark: false;
+    out property <color> page: dark ? #1d1d22 : #f0edf2;
+    out property <color> side: dark ? #25252a : #e3e2e5;
+    out property <color> card: dark ? #29292f : #fffbff;
+    out property <color> text: dark ? #e9e5ed : #24242a;
+    out property <color> muted: dark ? #b3aebc : #706b77;
+    out property <color> accent: dark ? #9bc5ff : #007aff;
+    out property <color> selected: dark ? #293f60 : #e3ecff;
+    out property <color> border: dark ? #37373e : #e9e5ed;
+}
+
+export global ProxyCommands {callback import-node(string);}
+
+export global FlagIcons {
+    pure callback present(string) -> bool;
+    pure callback label(string) -> string;
+    pure callback resolve(string) -> image;
+}
+component NameLabel inherits Rectangle {
+    in property <string> text;
+    in property <color> text-color: Theme.text;
+    in property <length> font-size: 14px;
+    in property <int> weight: 400;
+    in property <bool> two-lines: false;
+    in property <bool> leading-top: false;
+    min-width: 0px; preferred-width: 0px; horizontal-stretch: 1;
+    height: 20px;
+    HorizontalLayout { spacing: 5px;
+        if FlagIcons.present(root.text): Rectangle { width: 20px; Image { source: FlagIcons.resolve(root.text); width: 20px; height: min(20px,parent.height); y: root.leading-top ? 0px : (parent.height - self.height)/2; image-fit: contain; } }
+        Text { text: FlagIcons.label(root.text); color: root.text-color; font-size: root.font-size; font-weight: root.weight; overflow: elide; wrap: root.two-lines ? word-wrap : no-wrap; max-lines: root.two-lines ? 2 : 1; vertical-alignment: root.leading-top ? top : center; }
+    }
+}
+component IconAction inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> tonal: true;
+    callback clicked;
+    width: 36px; height: 36px; border-radius: 18px;
+    background: touch.has-hover ? Theme.selected : root.tonal ? Theme.card : transparent;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    Image { source: root.icon; width: 21px; height: 21px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: Theme.text; }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Tooltip { text: @markdown("\{root.label}"); }
+}
+
+component ProxySearchBox inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "搜索代理";
+    callback edited(string);
+    callback closed;
+    height: 44px; min-width: 120px; horizontal-stretch: 1;
+    border-radius: 22px; background: Theme.card;
+    forward-focus: input;
+    Image { x: 12px; y: 11px; width: 22px; height: 22px; source: @image-url("icons/search.svg"); colorize: Theme.text; }
+    input := TextInput { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text <=> root.text; single-line: true; font-size: 15px; color: Theme.text; vertical-alignment: center;
+        init => { self.focus(); }
+        edited => { root.edited(self.text); }
+        key-pressed(event) => { if event.text == Key.Escape { root.closed(); return accept; } return reject; }
+    }
+    if root.text == "": Text { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text: root.placeholder; font-size: 15px; color: Theme.muted; vertical-alignment: center; }
+    IconAction { x: parent.width - 38px; y: 4px; width: 36px; height: 36px; tonal: false; icon: @image-url("icons/close.svg"); label: "关闭搜索"; clicked => { root.closed(); } }
+}
+
+export struct NodeRow { pinned:bool, can-pin:bool, importable:bool, name: string, kind: string, delay: string, phase:string, selected: bool }
+export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:string,e:string,f:string, protocol:string, rule:string, duration:string, timestamp:string, download-bytes:string, upload-bytes:string, elapsed-millis:string }
+export struct ProfileRow { custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
+export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,route:string,source:string}
+export struct ItemRow { id: string, title: string, detail: string, tail: string }
+export struct HotKeyRow {id:int,section:string,label:string,combination:string,bound:bool,failure:string}
+
+export struct RequestRow { id: string, process: string, target: string, outbound: string, network: string, rule: string, up-speed: string, down-speed: string, total: string, upload: string, download: string }
+export struct GroupRow { name: string, kind: string, now: string, initial: string, count: int, expanded: bool, selectable: bool, nodes: [NodeRow], column: int, top: float, height: float, columns: int }
+export struct SummaryGroup {name:string,now:string,initial:string,timed-out:bool}
+
+component Action inherits Rectangle {
+    in property <bool> destructive:false;
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    min-width: 86px;
+    height: 36px;
+    border-radius: 18px;
+    background: !enabled ? Theme.border : touch.has-hover ? Theme.selected : primary ? (root.destructive ? #ba1a1a : Theme.accent) : Theme.side;
+    opacity: enabled ? 1 : 0.5;
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px;
+        Text { text: label; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.dark ? #241537 : white) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px; }
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> selected;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    height: 42px;
+    border-radius: 12px;
+    background: selected ? (Theme.dark ? #39393f : #d5d4d8) : touch.has-hover ? Theme.border : transparent;
+    if selected: Rectangle { x: 0px; y: 12px; width: 3px; height: 18px; border-radius: 2px; background: Theme.accent; }
+    HorizontalLayout {
+        spacing: 14px; padding-left: 13px;
+        Rectangle { width:21px; Image { width:21px; height:21px; y:(parent.height - self.height)/2; source:root.icon; colorize:Theme.text; } }
+        Text { text: label; color: Theme.text; font-size: 15px; vertical-alignment: center; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component Card inherits Rectangle {
+    border-radius: 28px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.border;
+    @children
+}
+component Caption inherits Text { color: Theme.muted; font-size: 13px; }
+component Heading inherits Text { color: Theme.text; font-size: 17px; font-weight: 600; }
+
+component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 49px; height: 29px; border-radius: 15px;
+    background: checked ? Theme.accent : Theme.side.darker(0.08);
+    opacity: enabled ? 1 : 0.5;
+    accessible-role: switch; accessible-checked: checked; accessible-enabled: enabled;
+    Rectangle { width: 22px; height: 22px; y: 3.5px; x: root.checked ? 23px : 4px; border-radius: 11px; background: root.checked ? white : #7a7d87; }
+    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component ServiceRow inherits Rectangle {
+    in property <string> name;
+    in property <string> value;
+    height: 29px; border-radius: 15px; background: Theme.side;
+    HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text:root.name; color:Theme.text; font-size:11px; vertical-alignment:center; } Caption { text:root.value; font-size:11px; vertical-alignment:center; horizontal-alignment:right; } }
+}
+
+component MenuRow inherits Rectangle {
+    in property <bool> danger:false;
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> has-submenu: true;
+    callback clicked;
+    height: 56px;
+    background: touch.has-hover ? Theme.selected : transparent;
+    accessible-role: button; accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 22px; padding-right: 22px; spacing: 14px;
+        Text { text: root.label; color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        if root.detail == "✓": Rectangle { width: 18px; Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; colorize: Theme.accent; } }
+        if root.detail != "✓": Caption { text: root.detail; vertical-alignment: center; }
+        if root.has-submenu: Text { text: "›"; color: Theme.muted; font-size: 24px; vertical-alignment: center; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component LogCard inherits Rectangle {
+    in property <LogDisplay> entry;
+    callback level(string);
+    callback copy(string);
+    callback scroll(float);
+    background:Theme.card;border-radius:22px;
+    height: source.y + source.height + 16px;
+    TouchArea {pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {context.show();}}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
+    Caption {x:16px;y:12px;width:142px;height:20px;text:root.entry.time;font-size:11px;}
+    Rectangle {x:160px;y:12px;width:70px;height:20px;border-radius:10px;background:root.entry.level=="error" ? (Theme.dark ? #60342e : #f8d8d3) : root.entry.level=="warning" ? (Theme.dark ? #524422 : #fff0cc) : Theme.side;
+        Text {text:root.entry.level;color:Theme.text;font-size:12px;horizontal-alignment:center;vertical-alignment:center;}
+        TouchArea {mouse-cursor:pointer;clicked=>{root.level(root.entry.level);}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
+    }
+    title := Text {x:16px;y:40px;width:parent.width - 32px;height:self.preferred-height;text:root.entry.title;color:Theme.text;font-size:14px;font-weight:root.entry.route!="" ? 600 : 400;wrap:word-wrap;}
+    message := Text {x:16px;y:title.y + title.height + (root.entry.message!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.message!="" ? self.preferred-height : 0px;text:root.entry.message;color:root.entry.level=="error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.muted;font-size:12px;wrap:word-wrap;}
+    route := Text {x:16px;y:message.y + message.height + (root.entry.route!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.route!="" ? self.preferred-height : 0px;text:root.entry.route;color:Theme.accent;font-size:12px;wrap:word-wrap;}
+    source := Text {x:16px;y:route.y + route.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size:12px;wrap:word-wrap;}
+    context := PopupWindow {x:16px;y:36px;width:180px;height:60px;Rectangle {background:Theme.card;border-radius:16px;MenuRow {x:8px;y:8px;width:164px;height:44px;label:"复制完整消息";has-submenu:false;clicked=>{root.copy(root.entry.id);context.close();}}}}
+}
+component SpeedCard inherits Card {
+    in property <string> label;
+    in property <string> value;
+    in property <image> chart;
+    height: 176px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 17px; padding-bottom: 5px; spacing: 8px;
+        Text { text: root.label; color: Theme.text; font-size: 14px; font-weight: 600; }
+        Text { text: root.value; color: Theme.text; font-size: 26px; font-weight: 650; }
+        Caption { text: "实时速率"; font-size: 11px; }
+        Image { source: root.chart; height: 58px; image-fit: fill; }
+    }
+}
+
+component DelayLabel inherits Rectangle {
+    in property <string> phase;
+    property <angle> turn;
+    Timer {interval:100ms;running:root.phase=="running";triggered=>{root.turn+=45deg;}}
+    in property <bool> align-right: false;
+    in property <string> value;
+    in property <bool> busy;
+    callback test;
+    height: 18px;
+    accessible-role: button; accessible-label: "测试此节点延迟"; accessible-enabled: !root.busy;
+    accessible-action-default => { if !root.busy { root.test(); } }
+    if root.value == "未测速" || root.value == "": Image { x: root.align-right ? root.width - 13px : 0px; y: 2px; width: 13px; height: 13px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : root.phase=="running" ? @image-url("icons/refresh.svg") : @image-url("icons/bolt.svg"); transform-rotation:root.phase=="running" ? root.turn : 0deg; colorize: Theme.accent; }
+    if root.value != "未测速" && root.value != "": Text { x: 0px; y: 0px; width: parent.width; height: parent.height; text: root.value; font-size: 11px; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
+    TouchArea { mouse-cursor:pointer;clicked=>{if !root.busy{root.test();}} }
+    Tooltip { text: @markdown("测试此节点延迟"); }
+}
+component GroupPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+    callback reveal(length,length);
+    height: 36px;
+    width: max(76px, measure.preferred-width + 32px + (FlagIcons.present(root.label) ? 25px : 0px));
+    border-radius: 18px;
+    background: root.selected ? Theme.accent : touch.has-hover ? Theme.border : Theme.card;
+    accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
+    measure := Text { text: FlagIcons.label(root.label); font-size: 15px; font-weight: 600; visible: false; }
+    NameLabel { x: 16px; y: 0px; width: root.width - 32px; height: root.height; text: root.label; font-size: 15px; weight: 600; text-color: root.selected ? white : Theme.dark ? Theme.text : #454a56; }
+    changed selected => { if root.selected { root.reveal(root.x,root.width); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component GroupMenuRow inherits Rectangle {
+    in property <bool> highlighted;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+    height: 44px;
+    background: touch.has-hover || root.highlighted ? Theme.selected : transparent;
+    accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
+    NameLabel { x: 16px; y: 0px; width: parent.width - 56px; height: parent.height; text: root.label; font-size: 15px; }
+    if root.selected: Image { source: @image-url("icons/check.svg"); x: parent.width - 32px; y: 14px; width: 16px; height: 16px; colorize: Theme.text; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component ProxyNode inherits Rectangle {
+    in property <NodeRow> entry;
+    in property <string> card-size;
+    in property <bool> busy;
+    in property <bool> selectable;
+    callback choose(string); callback test(string);
+    property <string> context-name; property <bool> context-selectable; property <bool> context-importable; property <bool> context-pin; property <bool> context-chosen;
+    border-radius: 21px; background: touch.has-hover ? Theme.border : Theme.card;
+    accessible-role: button; accessible-label: root.entry.name + " " + root.entry.delay;
+    accessible-action-default => { if !root.busy && root.selectable { root.choose(root.entry.name); } }
+    touch := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { if root.selectable {root.choose(root.entry.name);} }
+        pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && (root.selectable || root.entry.importable){root.context-name=root.entry.name;root.context-selectable=root.selectable;root.context-importable=root.entry.importable;root.context-pin=root.entry.can-pin;root.context-chosen=root.entry.can-pin ? root.entry.pinned : root.entry.selected;node-context.show();}}
+    }
+    node-context:=PopupWindow {x:0px;y:24px;width:220px;height:16px+(root.context-selectable ? 44px : 0px)+(root.context-importable ? 44px : 0px);close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
+            if root.context-selectable: MenuRow {height:44px;has-submenu:false;label:(root.context-pin ? "首选" : "选择")+(root.context-chosen ? " ✓" : "");clicked=>{node-context.close();root.choose(root.context-name);}}
+            if root.context-importable: MenuRow {height:44px;has-submenu:false;label:"加入本地节点";clicked=>{node-context.close();ProxyCommands.import-node(root.context-name);}}
+        }}
+    }
+    NameLabel { x: 12px; y: 8px; width: parent.width - 24px - (root.entry.selected || root.entry.pinned ? 24px : 0px); height: root.card-size == "紧凑" ? 20px : 40px; text: root.entry.name; font-size: 15px; two-lines: root.card-size != "紧凑"; leading-top: true; }
+    if root.entry.selected || root.entry.pinned: Rectangle { x: parent.width - 32px; y: 10px; width: 21px; height: 21px; border-radius: 11px; background: root.entry.selected ? Theme.accent : Theme.side; Image { x: 3px; y: 3px; width: 15px; height: 15px; source: root.entry.pinned ? @image-url("icons/pin.svg") : @image-url("icons/check.svg"); colorize: root.entry.selected ? white : Theme.accent; } }
+    Text { x: 12px; y: root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? parent.width - 24px : parent.width - 94px; height: 18px; text: root.entry.kind; color: Theme.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+    DelayLabel { x: root.card-size == "宽松" ? 12px : root.width - 76px; y: root.card-size == "宽松" ? 80px : root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? root.width - 24px : 64px; value: root.entry.delay; align-right: root.card-size != "宽松"; phase:root.entry.phase;busy:root.busy || root.entry.phase!=""; test => { root.test(root.entry.name); } }
+}
+component ProxyGrid inherits Rectangle {
+    in property <[NodeRow]> nodes;
+    in property <int> columns: 1;
+    in property <length> extent: 98px;
+    in property <string> card-size;
+    in property <bool> busy;
+    in property <bool> selectable;
+    callback choose(string); callback test(string); 
+    for entry[index] in root.nodes: Rectangle {
+        x: mod(index,root.columns) * root.width / root.columns;
+        y: floor(index / root.columns) * root.extent;
+        width: root.width / root.columns;
+        height: root.extent;
+        ProxyNode {
+            x: 0px; y: 0px; width: parent.width - 8px; height: parent.height - 8px;
+            entry: entry; card-size: root.card-size; busy: root.busy; selectable: root.selectable;
+            choose(name) => { root.choose(name); } test(name) => { root.test(name); }
+        }
+    }
+}
+component ProxyGroupCard inherits Rectangle {
+    in property <GroupRow> entry;
+    in property <string> card-size;
+    in property <string> icon-style;
+    in property <length> extent;
+    in property <bool> busy;
+    in property <bool> verge;
+    callback toggle; callback choose(string); callback test(string); callback test-group; 
+    // Separate end caps keep the software renderer out of its 16-bit rounded-rectangle clip limit.
+    in property <length> viewport-top;
+    in property <length> viewport-height:1000px;
+    property <length> radius:root.verge ? 12px : 28px;
+    property <length> fill-start:max(root.radius,root.viewport-top);
+    property <length> fill-end:min(root.height - root.radius,root.viewport-top + root.viewport-height);
+    Rectangle {x:0px;y:0px;width:root.width;height:2*root.radius;border-radius:root.radius;background:Theme.card;}
+    Rectangle {x:0px;y:root.fill-start;width:root.width;height:max(0px,root.fill-end - root.fill-start);background:Theme.card;}
+    Rectangle {x:0px;y:root.height - 2*root.radius;width:root.width;height:2*root.radius;border-radius:root.radius;background:Theme.card;}
+    Rectangle { x: 0px; y: 0px; height: 64px; width: parent.width;
+        TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
+        HorizontalLayout { padding: 10px; spacing: 12px;
+            if root.icon-style != "隐藏": Rectangle { width: 40px; height: 40px; border-radius: 13px; background: root.icon-style == "色块" ? Theme.side : transparent;
+                Text { text: root.entry.initial; color: Theme.muted; font-size: 20px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            VerticalLayout { alignment: center; spacing: 3px;
+                NameLabel { text: root.entry.name; font-size: 16px; weight: 600; }
+                NameLabel { text: root.entry.now; text-color: Theme.muted; font-size: 12px; height: 16px; }
+            }
+            Caption { text: root.entry.kind; vertical-alignment: center; font-size: 11px; }
+            if root.verge: Rectangle { width: 38px; height: 26px; border-radius: 13px; background: Theme.selected; Text { text: root.entry.count; color: Theme.accent; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; } }
+            Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; Image { source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; transform-rotation: root.entry.expanded ? 180deg : 0deg; } TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } } }
+        }
+    }
+    if root.entry.expanded: Rectangle { x: 10px; y: 68px; width: root.width - 20px; height: root.height - 78px;
+        if root.entry.nodes.length == 0: Caption { text: "没有匹配节点"; }
+        ProxyGrid { x: 0px; y: 0px; width: parent.width; height: parent.height; nodes: root.entry.nodes; columns: root.entry.columns; extent: root.extent; card-size: root.card-size; busy: root.busy; selectable: root.entry.selectable;
+            choose(name) => { root.choose(name); } test(name) => { root.test(name); }
+        }
+    }
+}
+component FeedTab inherits Rectangle {
+    in property <string> label; in property <bool> selected; callback clicked;
+    height:32px; width: max(80px, text.preferred-width + 28px); border-radius: root.selected ? 16px : 10px;
+    background: root.selected ? Theme.accent : touch.has-hover ? Theme.selected : (Theme.dark ? #35353c : #efedf1);
+    accessible-role:button;accessible-label:root.label;accessible-action-default=>{root.clicked();}
+    text := Text { text:root.label; x:14px; width:parent.width - 28px; height:parent.height; vertical-alignment:center; font-size:13px; font-weight:600; color:root.selected ? (Theme.dark ? #17212f : white) : Theme.muted; }
+    touch := TouchArea { mouse-cursor:pointer; clicked => {root.clicked();} }
+}
+export struct RequestColumn { id:string, label:string, left:float, size:float, numeric:bool, mark:string }
+// DashboardFadeOut.height is 44 dp upstream. The native renderer composites
+// onto the uniform card background instead of allocating a shader mask layer.
+component DashboardFade inherits Rectangle {
+    height:44px;
+    background:@linear-gradient(180deg,Theme.card.with-alpha(0),Theme.card);
+}
+component ProtocolChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> warning:false;
+    width:chip-text.preferred-width+16px;height:24px;border-radius:12px;
+    background:root.warning ? (Theme.dark ? #5b4321 : #fff0d5) : Theme.dark ? #35353c : #efedf1;
+    chip-text := Text {x:8px;height:24px;text:root.label;color:root.warning ? (Theme.dark ? #ffdb9e : #855400) : Theme.muted;font-size:11px;vertical-alignment:center;}
+}
+component DashboardGroups inherits Rectangle {
+    in property <[SummaryGroup]> groups;
+    in property <bool> compact;
+    out property <int> column-count:group-list.visible-width >= 344px + root.gap ? 2 : 1;
+    property <length> tile-height:root.compact ? 52px : 60px;
+    property <length> gap:root.compact ? 6px : 8px;
+    property <length> bottom:root.compact ? 16px : 20px;
+    property <int> row-count:ceil(root.groups.length/root.column-count);
+    property <length> extent:root.row-count*root.tile-height + max(0,root.row-count - 1)*root.gap + root.bottom;
+    callback open(string);
+    callback metrics(int,bool);
+    changed column-count=>{root.metrics(root.column-count,root.compact);}
+    changed compact=>{root.metrics(root.column-count,root.compact);}
+    init=>{root.metrics(root.column-count,root.compact);}
+    vertical-stretch:1;horizontal-stretch:1;
+    group-list := ListView {x:0px;y:0px;width:parent.width;height:parent.height;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
+        for row in root.row-count: Rectangle {width:group-list.visible-width;height:root.tile-height + (row==root.row-count - 1 ? root.bottom : root.gap);
+            for col in root.column-count: tile := Rectangle {
+                property <int> index:row*root.column-count+col;
+                visible:self.index<root.groups.length;
+                property <SummaryGroup> group:root.groups[self.index];
+                x:col*(self.width+root.gap);y:0px;width:(parent.width - (root.column-count - 1)*root.gap)/root.column-count;height:root.tile-height;
+                border-radius:16px;background:touch.has-hover ? Theme.selected : Theme.dark ? #35353c : #efedf1;
+                    Rectangle {x:10px;y:10px;width:root.tile-height - 20px;height:root.tile-height - 20px;border-radius:10px;background:Theme.side;
+                        if FlagIcons.present(tile.group.initial): Image {x:(parent.width - 20px)/2;y:(parent.height - 20px)/2;width:20px;height:20px;source:FlagIcons.resolve(tile.group.initial);image-fit:contain;}
+                        if !FlagIcons.present(tile.group.initial): Text {text:tile.group.initial;color:Theme.muted;font-size:(root.tile-height - 20px)*0.434;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}
+                    }
+                    VerticalLayout {x:root.tile-height+2px;y:0px;width:max(0px,parent.width - self.x - 14px);height:parent.height;alignment:center;spacing:3px;
+                        NameLabel {text:tile.group.name;font-size:14px;weight:600;}
+                        NameLabel {text:tile.group.now;text-color:Theme.muted;font-size:12px;}
+                    }
+                touch := TouchArea {mouse-cursor:pointer;clicked=>{root.open(tile.group.name);}}
+            }
+        }
+    }
+    if root.groups.length>0 && root.extent>group-list.visible-height: DashboardFade {x:0px;y:parent.height - self.height;width:parent.width;height:min(44px,parent.height);}
+}
+component DashboardTable inherits Rectangle {
+    in property <[FeedRow]> rows; in property <[RequestColumn]> columns; in property <int> feed;
+    in property <bool> interactive:true;
+    callback detail(string); callback event(string,string,float);
+    changed width=>{root.event("metrics","",root.width/1px);}
+    changed feed=>{root.event(root.interactive ? "feed" : "metrics","",root.width/1px);}
+    init=>{root.event(root.interactive ? "feed" : "metrics","",root.width/1px);}
+    pure function cell(row:FeedRow,id:string)->string {
+        if root.feed==0 {return id=="source" ? row.a : id=="target" ? row.b : id=="protocol" ? row.protocol : id=="rule" ? row.rule : id=="exit" ? row.c : id=="download" ? row.d : id=="upload" ? row.e : row.duration;}
+        if root.feed==1 {return id=="time" ? row.a : id=="source" ? row.b : id=="target" ? row.c : id=="rule" ? row.d : id=="exit" ? row.e : row.f;}
+        return id=="time" ? row.a : id=="domain" ? row.b : id=="type" ? row.c : id=="initiator" ? row.d : id=="result" ? row.e : row.f;
+    }
+    property <length> menu-x;
+    column-menu := PopupWindow {x:root.menu-x;y:32px;width:180px;height:60px;
+        Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:"重置列宽";has-submenu:false;clicked=>{root.event("reset-widths","",0);column-menu.close();}}}}
+    }
+    VerticalLayout {spacing:3px;
+        Rectangle {height:32px;border-radius:12px;background:Theme.dark ? #35353c : #efedf1;
+            for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
+                Text {x:8px;width:max(0px,parent.width - 16px);height:32px;text:col.label+col.mark;font-size:12px;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+                if root.interactive: TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}}}
+            }
+            for col[i] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;visible:root.interactive && i<root.columns.length - 1;
+                TouchArea {mouse-cursor:ew-resize;property <length> press-x;
+                    pointer-event(e)=>{if e.button==PointerEventButton.left {if e.kind==PointerEventKind.down {self.press-x=self.mouse-x + parent.x;root.event("resize-start",col.id,0);}if e.kind==PointerEventKind.up {root.event("resize-end",col.id,0);}}}
+                    moved=>{if self.pressed {root.event("resize-live",col.id,(self.mouse-x + parent.x - self.press-x)/1px);}}
+                    double-clicked=>{root.event("reset-widths","",0);}
+                }
+            }
+        }
+        body := Rectangle {vertical-stretch:1;
+        Flickable {width:parent.width;height:parent.height;content-width:self.width;content-height:root.rows.length*34px;
+            for row[r] in root.rows: Rectangle {y:r*34px;width:parent.width;height:34px;border-radius:12px;background:touch.has-hover ? Theme.selected : mod(r,2)==1 ? (Theme.dark ? #35353c : #efedf1) : transparent;
+                touch := TouchArea {mouse-cursor:pointer;clicked=>{root.detail(row.id);}}
+                for col[i] in root.columns: Rectangle {x:col.left*1px+8px;width:max(0px,col.size*1px - 16px);height:34px;
+                    if col.id=="source": Rectangle {x:0px;y:6px;width:22px;height:22px;border-radius:8px;background:Theme.side;Text {text:row.initial;color:Theme.muted;font-size:11px;horizontal-alignment:center;vertical-alignment:center;}}
+                    NameLabel {x:col.id=="source" ? 30px : 0px;width:max(0px,parent.width - self.x);height:34px;text:root.cell(row,col.id);font-size:12px;visible:!col.numeric;}
+                    if col.numeric: Text {text:root.cell(row,col.id);color:Theme.text;font-size:12px;horizontal-alignment:right;vertical-alignment:center;overflow:elide;}
+                }
+            }
+        }
+        if root.interactive && root.rows.length*34px + 2px > body.height: DashboardFade {x:0px;y:parent.height - self.height;width:parent.width;height:min(44px,parent.height);}
+        }
+    }
+}
+
+export struct RequestChip { kind:string, value:string, label:string, selected:bool }
+export struct RequestRoute { kind:string, value:string, label:string, left:float, top:float, size:float }
+export struct RequestDisplay { id:string, cells:[string], age:string, protocol:string, target:string, destination:string, source:string, rule:string, up:string, down:string, mitm:bool, route:[RequestRoute], route-height:float, exit-size:float, group:bool, group-key:string, group-label:string, position:float, has-host:bool, has-destination:bool, count:int, collapsed:bool, extent:float, striped:bool }
+component RequestRecords inherits Rectangle {
+    min-width:0px;preferred-width:0px;horizontal-stretch:1;
+    in property <[RequestColumn]> columns;
+    in property <[RequestDisplay]> rows;
+    in property <bool> table;
+    in property <bool> live;
+    in property <bool> busy;
+    in-out property <length> scroll-y;
+    callback event(string,string,string,float);
+    property <string> context-id;
+    property <bool> context-host;
+    property <bool> context-destination;
+    property <length> context-x;
+    property <length> context-y;
+    context-menu := PopupWindow { x:root.context-x; y:root.context-y; width:216px; height:root.live ? 148px : 104px;
+        Rectangle {x:0px;y:0px;width:216px;height:16px+(root.context-host ? 44px : 0px)+(root.context-destination ? 44px : 0px)+(root.live ? 44px : 0px); background:Theme.card; border-radius:16px; border-width:1px; border-color:Theme.border;
+            VerticalLayout {padding:8px;spacing:0px;
+                if root.context-host: MenuRow {height:44px;label:"复制主机";has-submenu:false;clicked=>{root.event("copy-host",root.context-id,"",0);context-menu.close();}}
+                if root.context-destination: MenuRow {height:44px;label:"复制目标地址";has-submenu:false;clicked=>{root.event("copy-destination",root.context-id,"",0);context-menu.close();}}
+                if root.live: MenuRow {height:44px;label:"关闭连接";danger:true;has-submenu:false;clicked=>{root.event("close",root.context-id,"",0);context-menu.close();}}
+            }
+        }
+    }
+    column-menu := PopupWindow {x:root.context-x;y:32px;width:208px;height:60px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:"重置列宽";has-submenu:false;clicked=>{root.event("reset-widths","","",0);column-menu.close();}}}}}
+    Rectangle {x:0px;y:0px;width:root.width;height:root.height;
+        if root.table: Rectangle {x:0px;y:0px;width:root.width;height:32px;border-radius:8px;background:Theme.card;
+            for col[index] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
+                Text {x:0px;width:parent.width - 8px;height:parent.height;text:col.label+col.mark;color:Theme.muted;font-size:12px;font-weight:600;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+                TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,"",0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-x=min(root.width - 208px,col.left*1px);column-menu.show();}}}
+            }
+            for col[index] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;
+                if index<root.columns.length - 1: TouchArea {property <length> press-x; mouse-cursor:ew-resize;
+                    pointer-event(e)=>{if e.button==PointerEventButton.left {if e.kind==PointerEventKind.down {self.press-x=self.mouse-x + parent.x;root.event("resize-start",col.id,"",0);} if e.kind==PointerEventKind.up {root.event("resize-end",col.id,"",0);}}}
+                    moved=>{if self.pressed {root.event("resize-live",col.id,"",(self.mouse-x + parent.x - self.press-x)/1px);}}
+                    double-clicked=>{root.event("reset-widths","","",0);}
+                }
+            }
+        }
+        records := ListView {x:0px;y:root.table ? 32px : 0px;width:root.width + 12px;height:root.height - (root.table ? 32px : 0px);content-y <=> root.scroll-y;
+            for row[index] in root.rows: Rectangle {height:row.extent*1px;
+                Rectangle {height:parent.height - (root.table ? 0px : 8px);border-radius:root.table ? 8px : 24px;background:row.group ? transparent : touch.has-hover ? Theme.selected : !root.table || row.striped ? Theme.card : transparent;
+                    touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event(row.group ? "collapse" : "detail",row.group ? row.group-key : row.id,"",0);}
+                        pointer-event(e)=>{if !row.group && e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-id=row.id;root.context-host=row.has-host;root.context-destination=row.has-destination;root.context-x=min(root.width - 216px,max(0px,self.mouse-x));root.context-y=max(0px,min(root.height - 148px,row.position*1px + records.content-y + records.y + self.mouse-y));context-menu.show();}}
+                    }
+                    if row.group: HorizontalLayout {padding-left:8px;padding-right:8px;spacing:8px;Caption {text:row.collapsed ? "▸" : "▾";vertical-alignment:center;}NameLabel {text:row.group-label;weight:600;}Caption {text:row.count;vertical-alignment:center;}}
+                    if !row.group && root.table: Rectangle {
+                        for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px - 8px;height:36px;
+                            if col.id!="exit": Text {x:0px;y:0px;width:parent.width;height:parent.height;text:row.cells[i];color:Theme.text;font-size:13px;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+                            if col.id=="exit": Rectangle {width:min(parent.width,row.exit-size*1px);height:20px;y:8px;border-radius:10px;background:Theme.side;NameLabel {x:6px;width:parent.width - 12px;height:20px;text:row.cells[i];text-color:Theme.muted;font-size:12px;weight:600;}}
+                            if col.id=="rule" || col.id=="exit": TouchArea {mouse-cursor:pointer;clicked=>{root.event("cell-filter",row.id,col.id,0);}}
+                        }
+                    }
+                    if !row.group && !root.table: Rectangle {
+
+                        Text {x:16px;y:10px;width:parent.width - 230px;height:16px;text:row.age+"  "+row.protocol+(row.mitm ? "  MITM" : "");color:Theme.muted;font-size:12px;overflow:elide;}
+                        if root.live: Text {x:parent.width - 210px;y:10px;width:194px;height:16px;text:"↑ "+row.up+"   ↓ "+row.down;color:Theme.muted;font-size:12px;horizontal-alignment:right;}
+                        HorizontalLayout {x:16px;y:32px;width:parent.width - 32px;height:20px;spacing:6px;primary := Text {text:row.target;color:Theme.text;font-size:15px;font-weight:600;overflow:elide;} if row.destination!="": Text {text:row.destination;color:Theme.muted;font-size:13px;overflow:elide;} Rectangle {horizontal-stretch:1;}}
+                        for chip in row.route: Rectangle {x:16px+chip.left*1px;y:58px+chip.top*1px;width:chip.size*1px;height:20px;border-radius:10px;background:chip.kind=="rule" ? transparent : Theme.side;
+                            if chip.kind!="rule": Text {x:-16px;width:14px;height:20px;text:"→";color:Theme.muted;vertical-alignment:center;}
+                            NameLabel {x:chip.kind=="rule" ? 0px : 7px;width:parent.width - (chip.kind=="rule" ? 0px : 14px);text:chip.label;text-color:Theme.muted;font-size:12px;weight:chip.kind=="rule" ? 400 : 600;}
+                            TouchArea {mouse-cursor:pointer;clicked=>{root.event("add-filter",chip.kind,chip.value,0);}}
+                        }
+                        Text {x:16px;y:58px+row.route-height*1px;width:parent.width - 32px;height:18px;text:row.source;color:Theme.muted;font-size:13px;overflow:elide;}
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ProxyPane inherits VerticalLayout {
+    in property <bool> busy;
+    in property <bool> connected;
+    in property <bool> selected-selectable;
+    in-out property <int> group-menu-index;
+    in-out property <int> selected-group-index;
+    in-out property <string> selected-group;
+    in property <string> proxy-card;
+    in property <string> proxy-icon;
+    in property <string> proxy-layout;
+    in property <[GroupRow]> proxy-groups;
+    in property <[NodeRow]> nodes;
+    in property <int> locate-nonce;
+    in property <int> node-columns;
+    in property <int> proxy-group-columns;
+    in property <float> proxy-list-height;
+    in property <float> proxy-node-extent;
+    in property <float> proxy-tab-height;
+    in property <float> proxy-target-y;
+    in property <length> proxy-scroll-range;
+    in-out property <length> proxy-scroll-y;
+    in property <length> proxy-width;
+    callback group-changed(string);
+    callback test-node(string,string);
+    callback tool-action(string,string,string,string,string);
+                vertical-stretch: 1;
+                spacing: 12px;
+                if root.proxy-layout == "标签页": tabs-row := Rectangle { height: 40px;
+                    property <bool> has-more: tabs-content.width > self.width + 1px;
+                    tabs-scroll := Flickable { mouse-drag-pan-enabled: true; x: 0px; y: 2px; width: parent.width - (tabs-row.has-more ? 44px : 0px); height: 36px; content-width: tabs-content.width; content-height: 36px;
+                        tabs-content := HorizontalLayout { x: 0px; y: 0px; width: self.preferred-width; height: 36px; spacing: 8px;
+                            for group[index] in root.proxy-groups: GroupPill { label: group.name; selected: root.selected-group == group.name;
+                                clicked => { root.selected-group-index = index; root.selected-group = group.name; root.group-changed(group.name); }
+                                reveal(start,size) => { tabs-scroll.content-x = -clamp(start + size/2 - tabs-scroll.width/2,0px,max(0px,tabs-scroll.content-width - tabs-scroll.width)); }
+                            }
+                        }
+                    }
+                    if tabs-row.has-more && tabs-scroll.content-width + tabs-scroll.content-x > tabs-scroll.width + 1px: Rectangle { x: tabs-scroll.width - 24px; y: 2px; width: 24px; height: 36px; background: Theme.dark ? @linear-gradient(90deg,#1d1d2200,#1d1d22) : @linear-gradient(90deg,#f0edf200,#f0edf2); }
+                    if tabs-row.has-more: Rectangle { x: parent.width - 36px; y: 2px; width: 36px; height: 36px; border-radius: 18px; background: Theme.card;
+                        Image { x: 8px; y: 8px; width: 20px; height: 20px; source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; }
+                        group-picker := PopupWindow { x: -204px; y: 44px; width: 240px; height: min(root.proxy-groups.length,7)*44px + 16px; close-policy: close-on-click-outside;
+                            Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border;
+                                FocusScope { init => { self.focus(); picker-scroll.content-y = -clamp((root.group-menu-index - 3)*44px,0px,max(0px,picker-scroll.content-height - picker-scroll.height)); }
+                                    key-pressed(event) => {
+                                        if root.proxy-groups.length == 0 { group-picker.close(); return accept; }
+                                        if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                                            root.group-menu-index = clamp(root.group-menu-index + (event.text == Key.DownArrow ? 1 : -1),0,root.proxy-groups.length - 1);
+                                            picker-scroll.content-y = -clamp((root.group-menu-index - 3)*44px,0px,max(0px,picker-scroll.content-height - picker-scroll.height));
+                                            return accept;
+                                        }
+                                        if event.text == Key.Return {
+                                            root.selected-group-index = root.group-menu-index;
+                                            root.selected-group = root.proxy-groups[root.group-menu-index].name;
+                                            root.group-changed(root.selected-group); group-picker.close(); return accept;
+                                        }
+                                        return reject;
+                                    }
+                                picker-scroll := Flickable { x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px; content-width: self.width; content-height: root.proxy-groups.length*44px;
+                                    VerticalLayout { x: 0px; y: 0px; width: parent.width; height: root.proxy-groups.length*44px; spacing: 0px; for group[index] in root.proxy-groups: GroupMenuRow { highlighted: root.group-menu-index == index; label: group.name; selected: root.selected-group == group.name; clicked => { root.selected-group-index = index; root.selected-group = group.name; root.group-changed(group.name); group-picker.close(); } } }
+                                }
+                                }
+                            }
+                        }
+                        accessible-role: button; accessible-label: "选择策略组"; accessible-action-default => { root.group-menu-index = root.selected-group-index; group-picker.show(); }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.group-menu-index = root.selected-group-index; group-picker.show(); } }
+                        Tooltip { text: @markdown("选择策略组"); }
+                    }
+                }
+                if root.proxy-groups.length == 0: Caption { text: root.busy ? "正在加载策略组…" : root.connected ? "当前模式没有可显示策略组" : "连接内核后显示策略组"; }
+                if root.proxy-layout == "标签页": tab-scroll := ScrollView {
+                    vertical-stretch:1;content-height:root.proxy-scroll-range;content-y <=> root.proxy-scroll-y;
+                    in property <int> location: root.locate-nonce;
+                    changed location => { if root.proxy-target-y >= 0 { self.content-y = -root.proxy-target-y * 1px; } }
+                    scroll := Rectangle { x: 0px; y: 0px; width: parent.width; height:root.proxy-tab-height*1px;
+                        if root.nodes.length == 0: Caption { text: "当前策略组没有匹配节点"; }
+                        ProxyGrid { x: 0px; y: 0px; width: parent.width; height: parent.height; nodes: root.nodes; columns: root.node-columns; extent: root.proxy-node-extent * 1px; card-size: root.proxy-card; busy: root.busy || !root.connected; selectable: root.selected-selectable;
+                            choose(name) => { root.tool-action("group-choose", root.selected-group, name, "", ""); } test(name) => { root.test-node(root.selected-group,name); }
+                        }
+                    }
+                }
+                if root.proxy-layout != "标签页": group-scroll := ScrollView {
+                    vertical-stretch:1;content-height:root.proxy-scroll-range;content-y <=> root.proxy-scroll-y;
+                    in property <int> location: root.locate-nonce;
+                    changed location => { if root.proxy-target-y >= 0 { self.content-y = -root.proxy-target-y * 1px; } }
+                    Rectangle { x: 0px; y: 0px; width: parent.width; height: root.proxy-list-height * 1px;
+                        for group in root.proxy-groups: Rectangle {
+                            x: group.column * (root.proxy-width + 16px) / root.proxy-group-columns; y: group.top * 1px;
+                            width: (root.proxy-width - 16px * (root.proxy-group-columns - 1)) / root.proxy-group-columns; height: group.height * 1px;
+                            ProxyGroupCard {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                entry: group; viewport-top:max(0px,-root.proxy-scroll-y - group.top*1px - 64px);viewport-height:root.height + 128px;card-size: root.proxy-card; icon-style: root.proxy-layout == "折叠分组" ? "隐藏" : root.proxy-icon; busy: root.busy || !root.connected; verge: root.proxy-layout == "折叠分组"; extent: root.proxy-node-extent * 1px;
+                                toggle => { root.selected-group = group.name; root.tool-action("proxy-toggle", group.name, "", "", ""); }
+                                choose(name) => { root.tool-action("group-choose", group.name, name, "", ""); } test(name) => { root.test-node(group.name,name); }
+                            }
+                        }
+                    }
+                }
+            }
+
+
+export component AppWindow inherits Window {
+    title: "FlClash RS 0.28.0";
+    preferred-width: 1176px; preferred-height: 816px;
+    min-width: root.page==3 || root.page==15 ? 720px : 1000px; min-height: 640px;
+    background: Theme.page;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+    property <length> dashboard-width: root.width - 264px;
+    property <length> dashboard-column: (root.dashboard-width - 42px) / 4;
+    property <length> dashboard-bottom: max(238px, root.height - 540px);
+    in-out property <int> dashboard-feed:0;
+    in property <[RequestColumn]> dashboard-live-columns;
+    in property <[RequestColumn]> dashboard-recent-columns;
+    in property <[RequestColumn]> dashboard-dns-columns;
+    in property <int> dashboard-tcp;
+    in property <int> dashboard-udp;
+    callback dashboard-event(int,string,string,float);
+    in property <[FeedRow]> dashboard-live;
+    in property <[FeedRow]> dashboard-recent;
+    in property <[FeedRow]> dashboard-dns;
+    in-out property <[ProfileRow]> reorder-profiles;
+    callback profile-order-move(int,int);
+    callback profile-order-save;
+    in-out property <int> page: 0;
+    changed page => { root.search = ""; root.proxy-search-open = false; }
+    in-out property <bool> proxy-search-open: false;
+    in-out property <bool> dark <=> Theme.dark;
+    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    in property <bool> connected: false;
+    in property <bool> busy: false;
+    in property <bool> owned-core: false;
+    in property <string> status: "尚未连接内核，请在设置中填写控制器地址";
+    in property <string> version: "未连接";
+    in property <string> mode: "rule";
+    in property <bool> tun: false;
+    in property <bool> system-proxy: false;
+    in property <string> download: "—";
+    in property <string> upload: "—";
+    in property <string> total: "—";
+    in property <string> memory: "—";
+    in property <string> connection-count: "—";
+    in property <string> active-profile: "未选择配置";
+    in property <[float]> traffic-bars;
+    in property <[string]> groups;
+    in property <[GroupRow]> proxy-groups;
+    in-out property <int> selected-group-index;
+    property <int> group-menu-index;
+    in-out property <string> proxy-layout: "列表";
+    in property <string> proxy-sort: "默认";
+    in property <string> proxy-density: "标准";
+    in property <string> proxy-card: "标准";
+    in property <string> proxy-icon: "色块";
+    in property <bool> hide-timeouts;
+    in property <bool> group-testing;
+    in property <bool> selected-selectable;
+    in property <float> proxy-list-height;
+    in-out property <length> proxy-scroll-y;
+    in property <float> proxy-tab-height;
+    out property <length> proxy-scroll-range:root.proxy-layout=="标签页" ? root.proxy-tab-height*1px : root.proxy-list-height*1px;
+    in property <int> proxy-group-columns: 2;
+    in property <int> node-columns: 4;
+    in property <float> proxy-node-extent: 98;
+    in property <float> proxy-target-y: -1;
+    in property <int> locate-nonce;
+    property <string> proxy-menu-section;
+    out property <length> proxy-width: root.proxy-picker-open ? root.picker-width - 40px : root.width - 264px;
+    property <length> picker-width:clamp(root.width*0.4,360px,560px);
+    out property <bool> proxy-picker-open:proxy-picker.is-open;
+    property <string> picker-group;
+    property <bool> picker-session-active;
+    property <string> saved-proxy-search;
+    in-out property <string> proxy-page-query;
+    property <bool> saved-proxy-search-open;
+    property <length> saved-proxy-scroll;
+    callback proxy-picker-changed(bool,string,string);
+    callback open-proxy-picker(string);
+    open-proxy-picker(group)=>{
+        if root.picker-session-active {return;}
+        root.saved-proxy-search=root.proxy-page-query;root.saved-proxy-search-open=root.proxy-search-open;root.saved-proxy-scroll=root.proxy-scroll-y;
+        root.picker-group=group;root.search="";root.proxy-search-open=false;root.proxy-scroll-y=0px;
+        if group!="" {root.selected-group=group;}
+        root.picker-session-active=true;
+        proxy-picker.show();
+        root.proxy-picker-changed(true,root.picker-group,"");
+    }
+    callback finish-proxy-picker;
+    finish-proxy-picker=>{if root.picker-session-active {
+        root.picker-session-active=false;root.proxy-page-query=root.saved-proxy-search;
+        if root.page==0 || root.page==1 {root.search=root.saved-proxy-search;}
+        root.proxy-search-open=root.saved-proxy-search-open;root.proxy-scroll-y=root.saved-proxy-scroll;
+        root.proxy-picker-changed(false,"",root.saved-proxy-search);
+    }}
+    callback close-proxy-picker;
+    close-proxy-picker=>{proxy-picker.close();root.finish-proxy-picker();}
+    changed proxy-picker-open=>{
+        if !root.proxy-picker-open {root.finish-proxy-picker();}
+    }
+    changed proxy-width => { root.proxy-metrics-changed(); }
+    callback proxy-metrics-changed;
+    property <string> request-measure-text;
+    property <bool> request-measure-bold;
+    request-measure := Text {visible:false;text:root.request-measure-text;font-family:"Segoe UI";font-size:12px;font-weight:root.request-measure-bold ? 600 : 400;}
+    callback measure-request-label(string,bool)->float;
+    measure-request-label(value,bold)=>{root.request-measure-text=value;root.request-measure-bold=bold;return request-measure.preferred-width/1px;}
+    in property <bool> request-table:true;
+    in property <[RequestColumn]> request-columns;
+    in property <[RequestDisplay]> request-display;
+    in property <[RequestChip]> request-chips;
+    in property <string> request-grouping;
+    in property <bool> request-following:true;
+    in-out property <length> request-scroll-y;
+    in-out property <string> request-query;
+    in-out property <bool> request-search-open;
+    in property <string> request-overview;
+    property <bool> request-detail-pending;
+    property <bool> request-group-menu;
+    callback request-event(string,string,string,float);
+    property <length> request-width:root.width - 252px;
+    changed request-width=>{root.request-event("metrics","","",0);}
+    changed request-scroll-y=>{root.request-event("scroll","","",root.request-scroll-y/1px);}
+    callback show-request-detail;
+    show-request-detail=>{root.request-detail-pending=true;}
+    Timer {interval:1ms;running:root.request-detail-pending;triggered=>{root.request-detail-pending=false;request-detail-popup.show();}}
+    request-detail-popup := PopupWindow {x:(root.width - self.width)/2;y:60px;width:min(640px,root.width - 48px);height:min(560px,root.height - 100px);close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:12px;
+            HorizontalLayout {Heading {text:"连接详情";}Rectangle {horizontal-stretch:1;}IconAction {icon:@image-url("icons/close.svg");label:"关闭详情";clicked=>{request-detail-popup.close();}}}
+            TextEdit {text:root.request-overview;read-only:true;vertical-stretch:1;font-size:13px;}
+        }}
+    }
+    in property <[NodeRow]> nodes;
+    in property <[ProfileRow]> profiles;
+    in property <bool> importing;
+    property <string> edit-profile-id;
+    property <string> edit-profile-name;
+    property <string> edit-profile-source;
+    property <string> edit-profile-interval: "1440";
+    property <bool> edit-profile-auto;
+    property <bool> edit-profile-remote;
+    property <bool> edit-profile-custom;
+    property <bool> edit-attempted;
+    callback save-profile(string,string,string,bool,string);
+    in property <string> profile-document;
+    in property <bool> configuration-custom;
+    in property <string> configuration-custom-section;
+    in property <string> configuration-custom-token;
+    in property <[ConfigurationCustomRow]> configuration-custom-rows;
+    callback configuration-group-save(string,string,string,string,string,string,string);
+    callback configuration-script-save(string,string,string,string,string);
+    callback configuration-group-encode(string,string,string,string,string)->string;
+    callback configuration-group-parse(string)->ConfigurationCustomRow;
+    in property <string> configuration-profile-id;
+    in property <string> configuration-profile-name;
+    in property <string> configuration-mode;
+    in property <string> configuration-script-id;
+    in property <string> configuration-match-target;
+    in property <[ConfigurationRuleRow]> configuration-rules;
+    in property <[ConfigurationRuleRow]> configuration-global-rules;
+    in property <[ConfigurationScriptRow]> configuration-scripts;
+    in property <[string]> configuration-targets;
+    in property <[string]> configuration-actions;
+    callback configuration-action(string,string,string,string,string);
+    callback show-configuration;show-configuration=>{profile-add.close();profile-editor.close();root.pending-profile-popup="configuration";}
+    property <int> configuration-open-nonce;
+    property <int> configuration-save-nonce;
+    callback configuration-saved;configuration-saved=>{root.configuration-save-nonce+=1;}
+    in-out property <string> file-edit-id;
+    in-out property <string> file-edit-text;
+    in-out property <string> file-edit-original;
+    in-out property <bool> file-discard-confirm;
+    in-out property <bool> file-replace-confirm;
+    callback choose-profile-file(string);
+    callback save-profile-file(string,string);
+    callback show-profile-file;
+    show-profile-file=>{profile-editor.close();root.file-discard-confirm=false;root.file-replace-confirm=false;root.pending-profile-popup="file";}
+    callback profile-file-saved;
+    profile-file-saved=>{profile-file-popup.close();root.file-edit-id="";root.file-edit-text="";root.file-edit-original="";root.file-discard-confirm=false;root.file-replace-confirm=false;}
+    in-out property <string> profile-document-title;
+    in-out property <image> profile-qr;
+    in-out property <string> profile-qr-error;
+    property <bool> profile-menu-more:false;
+    property <string> delete-profile-id;
+    property <string> delete-profile-name;
+    property <bool> delete-profile-active;
+    property <string> pending-profile-popup;
+    property <string> pending-profile-action;
+    property <string> pending-profile-action-id;
+    Timer { interval:1ms; running:root.pending-profile-popup!="" || root.pending-profile-action!="";
+        triggered=>{let target=root.pending-profile-popup;let action=root.pending-profile-action;let id=root.pending-profile-action-id;root.pending-profile-popup="";root.pending-profile-action="";root.pending-profile-action-id="";
+            if target=="editor" {profile-editor.show();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}
+            if action!="" {root.profile-action(id,action);}
+            if target=="file" {profile-file-popup.show();}
+            if target=="configuration" {root.configuration-open-nonce+=1;configuration-popup.show();}
+        }
+    }
+    callback show-profile-document;
+    show-profile-document=>{root.pending-profile-popup="document";}
+    callback show-profile-qr;
+    show-profile-qr=>{root.pending-profile-popup="qr";}
+    callback profile-editor-done;
+    profile-editor-done => { profile-editor.close(); profile-sort.close(); profile-delete.close(); }
+    in property <[ItemRow]> records;
+    in property <[SummaryGroup]> group-summary;
+    in property <int> group-timeouts;
+    out property <int> summary-columns:1;
+    out property <bool> summary-compact:false;
+    in property <image> upload-chart;
+    in property <image> download-chart;
+    in property <string> local-ip: "—";
+    in property <string> proxy-port: "—";
+    in property <string> uptime: "00:00:00";
+    in property <string> exit-ip: "—";
+    in property <string> google-delay: "未检测";
+    in property <string> github-delay: "未检测";
+    in property <string> core-memory: "—";
+    in property <string> error-message;
+    in property <bool> needs-setup: true;
+    in-out property <bool> only-statistics-proxy: false;
+    in-out property <bool> open-logs: false;
+    in-out property <bool> mitm-enabled: false;
+    in-out property <string> mitm-hosts;
+    in-out property <bool> mitm-capture: false;
+    in property <string> mitm-status: "未启用";
+    in property <string> mitm-address;
+    in property <string> mitm-fingerprint;
+    in property <string> mitm-ca-path;
+    in property <[LogDisplay]> log-rows;
+    in property <[RequestChip]> log-chips;
+    in property <string> log-count:"0 / 0 条";
+    in property <string> log-empty:"暂无日志";
+    in-out property <string> log-query;
+    in-out property <bool> log-search-open:false;
+    in property <bool> log-following:true;
+    in-out property <length> log-scroll-y;
+    in-out property <length> log-end-y;
+    in-out property <bool> log-scroll-active:false;
+    in-out property <bool> log-seek-end:false;
+    in-out property <bool> log-bar-held:false;
+    in-out property <bool> log-bar-hovered:false;
+    in property <bool> log-bar-visible:false;
+    in property <bool> log-hint-visible:false;
+    in property <string> log-hint;
+    in-out property <length> log-bar-top;
+    in-out property <length> log-bar-size;
+    in-out property <length> log-viewport-top;
+    in-out property <length> log-viewport-height;
+    callback log-scrub(string,float);
+    // A virtual ListView refines its height during layout. Finish positioning
+    // after that frame, like upstream's post-frame jump to the newest record.
+    Timer {interval:16ms;running:root.page==5 && (root.log-following || (root.log-scroll-active && root.log-seek-end)) && root.log-rows.length>0 && (root.log-scroll-y > root.log-end-y + 1px || root.log-scroll-y < root.log-end-y - 1px);triggered=>{root.log-scroll-y=root.log-end-y;}}
+    callback log-event(string,string);
+    callback log-wheel(float);
+    in-out property <string> theme-mode: "跟随系统";
+    in-out property <bool> auto-run: false;
+    in-out property <bool> silent-launch: false;
+    in-out property <bool> auto-launch: false;
+    in-out property <bool> close-to-tray: true;
+    in property <[HotKeyRow]> hotkey-rows;
+    in-out property <bool> hotkey-recording:false;
+    in property <string> hotkey-title;
+    in property <string> hotkey-draft:"请按下组合键";
+    in property <string> hotkey-note;
+    in property <bool> hotkey-can-save:false;
+    in property <bool> hotkey-has-binding:false;
+    callback hotkey-edit(int);
+    callback hotkey-remove(int);
+    callback hotkey-finish(string);
+    callback hotkey-input(string,bool,bool,bool,bool);
+    changed hotkey-recording=>{if root.hotkey-recording {hotkey-capture.focus();}}
+    in-out property <bool> auto-close-connections: true;
+    in-out property <string> delay-timeout: "8000 ms";
+    in property <bool> event-source;
+    in-out property <bool> event-core: true;
+    in property <string> recent-count: "0";
+    in property <string> dns-count: "0";
+    in property <string> event-dropped: "0";
+    in property <[ItemRow]> history-rows;
+    in property <string> history-detail;
+    in-out property <bool> history-paused: false;
+    in-out property <string> history-filter: "全部";
+    in property <string> tool-info;
+    in property <[ItemRow]> resource-rows;
+    in-out property <string> backup-path;
+    in-out property <string> dav-url;
+    in-out property <string> dav-user;
+    in-out property <string> dav-password;
+    in-out property <string> override-text;
+    in-out property <bool> allow-lan;
+    in-out property <bool> ipv6;
+    in-out property <bool> tcp-concurrent;
+    in-out property <string> log-level: "info";
+    in-out property <string> find-process-mode: "strict";
+    in-out property <string> selected-group;
+    in-out property <string> search;
+    in-out property <string> endpoint: "http://127.0.0.1:9090";
+    in-out property <string> secret;
+    in-out property <string> core-path;
+    in-out property <string> profile-name;
+    in-out property <string> profile-source;
+
+    callback navigate(int);
+    callback tool-action(string, string, string, string, string);
+    callback save-general(bool, bool, string, string, bool);
+    callback connect-core(string, string, string, bool);
+    callback action(string);
+    callback set-mode(string);
+    callback group-changed(string);
+    callback choose-node(string);
+    callback test-node(string,string);
+    callback profile-action(string, string);
+    callback import-profile(string, string);
+    callback close-connection(string);
+    callback search-changed(string);
+
+    HorizontalLayout {
+        spacing: 0px;
+        Rectangle {
+            width: 220px; background: Theme.side;
+            VerticalLayout {
+                padding: 4px; spacing: 2px;
+                HorizontalLayout {
+                    height: 52px; padding-left: 10px;
+                    Rectangle { width:22px; Image { source:@image-url("icons/sidebar.svg"); width:22px; height:22px; y:(parent.height - self.height)/2; colorize:Theme.text; } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                for item in [ {label: "仪表盘", icon: @image-url("icons/dashboard.svg"), target: 0}, {label: "代理", icon: @image-url("icons/proxies.svg"), target: 1}, {label: "配置", icon: @image-url("icons/profiles.svg"), target: 2}, {label: "请求", icon: @image-url("icons/connections.svg"), target: 3}, {label: "日志", icon: @image-url("icons/logs.svg"), target: 5}, {label: "工具", icon: @image-url("icons/tools.svg"), target: 6} ]: NavItem {
+                    visible: item.target != 5 || root.open-logs;
+                    height: item.target == 5 && !root.open-logs ? 0px : 42px;
+                    label: item.label; icon: item.icon; selected: item.target == 3 ? (root.page >= 3 && root.page <= 4) || root.page == 15 || root.page == 16 : item.target == 6 ? (root.page >= 6 && root.page < 15) || root.page == 17 : root.page == item.target;
+                    clicked => { root.page = item.target; root.navigate(item.target); }
+                }
+                Rectangle { vertical-stretch: 1; }
+                Rectangle { height: 1px; background: Theme.border; }
+                HorizontalLayout {
+                    padding: 12px; spacing: 8px; height: 58px;
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.connected ? #4d9c77 : Theme.muted; }
+                    Caption { text: root.connected ? "内核已连接" : "内核未连接"; }
+                }
+                Caption { text: "0.28.0 · Slint"; horizontal-alignment: center; font-size: 11px; }
+            }
+        }
+        VerticalLayout {
+            padding: 16px; padding-top: root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
+            HorizontalLayout {
+                height: 44px; spacing: 10px;
+                if root.page >= 7 && root.page != 15: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:root.page==3 ? 118px : 144px;height:44px;
+                    HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size:24px;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
+                    feed-menu := PopupWindow {y:48px;width:180px;height:104px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;spacing:0px;
+                        for feed in [{name:"运行中",value:"live"},{name:"最近请求",value:"recent"}]: MenuRow {height:44px;label:feed.name;has-submenu:false;detail:(root.page==15)==(feed.value=="recent") ? "✓" : "";clicked=>{root.request-event("feed",feed.value,"",0);feed-menu.close();}}
+                    }}}
+                    TouchArea {mouse-cursor:pointer;clicked=>{feed-menu.show();}}
+                }
+                if (root.page==3 || root.page==15) && root.request-search-open: ProxySearchBox {placeholder:"搜索进程、目标、规则或出口";text <=> root.request-query;edited(value)=>{root.request-event("search",value,"",0);}closed=>{root.request-search-open=false;root.request-query="";root.request-event("search","","",0);}}
+                if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
+                if root.page==3 || (root.page==15 && !root.request-search-open): Rectangle {width:root.page==3 && !root.request-search-open ? 88px : 44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
+                    if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:"搜索请求";clicked=>{root.request-search-open=true;}}
+                    if root.page==3: IconAction {tonal:false;icon:@image-url("icons/delete.svg");label:"关闭全部连接";enabled:root.connected && !root.busy;clicked=>{root.request-event("close-all","","",0);}}
+                }}
+                if root.page==3 || root.page==15: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
+                    Image {source:@image-url("icons/ellipsis.svg");width:24px;height:24px;x:10px;y:10px;colorize:Theme.text;}
+                    request-menu := PopupWindow {x:-196px;y:48px;width:240px;height:280px;close-policy:close-on-click-outside;
+                        Rectangle {x:0px;y:0px;width:240px;height:root.request-group-menu ? 280px : 60px;background:Theme.card;border-radius:18px;
+                            MenuRow {x:8px;y:8px;width:224px;height:44px;visible:!root.request-group-menu;label:"分类";clicked=>{root.request-group-menu=true;}}
+                            MenuRow {x:8px;y:8px;width:224px;height:44px;visible:root.request-group-menu;label:"‹ 分类";has-submenu:false;clicked=>{root.request-group-menu=false;}}
+                            for group[i] in [{name:"无",value:""},{name:"应用",value:"app"},{name:"主机",value:"host"},{name:"规则",value:"rule"},{name:"出口",value:"exit"}]: MenuRow {x:8px;y:52px+i*44px;width:224px;height:44px;visible:root.request-group-menu;label:group.name;has-submenu:false;detail:root.request-grouping==group.value ? "✓" : "";clicked=>{root.request-event("group",group.value,"",0);request-menu.close();}}
+                        }
+                    }
+                    TouchArea {mouse-cursor:pointer;clicked=>{root.request-group-menu=false;request-menu.show();}}
+                }
+                if root.page==5: HorizontalLayout {spacing:8px;
+                    if root.log-search-open: ProxySearchBox {text <=> root.log-query;placeholder:"搜索日志消息或级别";edited(value)=>{root.log-event("search",value);}closed=>{root.log-query="";root.log-search-open=false;root.log-event("search","");}}
+                    if !root.log-search-open: IconAction {icon:@image-url("icons/search.svg");label:"搜索日志";clicked=>{root.log-search-open=true;}}
+                    IconAction {icon:@image-url("icons/export.svg");label:"导出全部日志";clicked=>{root.log-event("export","");}}
+                    IconAction {icon:@image-url("icons/broom.svg");label:"清空日志";clicked=>{root.log-event("clear","");root.action("clear-logs");}}
+                }
+                if root.page == 1 && root.proxy-search-open: ProxySearchBox { text <=> root.search; edited(value) => { root.search-changed(value); } closed => { root.proxy-search-open = false; root.search = ""; root.search-changed(""); } }
+
+                if root.page == 1: Rectangle { width: root.proxy-search-open ? 44px : 88px; height: 44px; border-radius: 22px; background: Theme.card;
+                    HorizontalLayout { padding: 4px; spacing: 8px;
+                        if !root.proxy-search-open: IconAction { tonal: false; icon: @image-url("icons/search.svg"); label: root.proxy-search-open ? "关闭搜索" : "搜索代理"; clicked => { root.proxy-search-open = !root.proxy-search-open; if !root.proxy-search-open { root.search = ""; root.search-changed(""); } } }
+                        IconAction { tonal: false; icon:root.group-testing ? @image-url("icons/refresh.svg") : @image-url("icons/bolt-filled.svg"); label:root.group-testing ? "正在测试本组延迟" : "测试本组延迟"; enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!=""; clicked => { root.tool-action("group-test", root.selected-group, "", "", ""); } }
+                    }
+                }
+                if root.page == 1: Rectangle { width: 44px; height: 44px; border-radius: 22px; background: Theme.card;
+
+                    Image { source: @image-url("icons/ellipsis.svg"); colorize: Theme.text; width: 24px; height: 24px; x: 10px; y: 10px; }
+                    proxy-menu := PopupWindow { x: -216px; y: 48px; width: 260px; height: root.proxy-menu-section == "" ? (root.proxy-layout == "列表" || root.proxy-layout == "标签页" ? 281px : 237px) : 188px;
+                        close-policy: close-on-click-outside;
+                        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border;
+                            VerticalLayout { padding: 8px; spacing: 0px;
+                                if root.proxy-menu-section == "": VerticalLayout { spacing: 0px;
+                                    if root.proxy-layout == "标签页": MenuRow { height: 44px; has-submenu: false; label: "滚动到已选"; clicked => { root.tool-action("proxy-locate", "", "", "", ""); proxy-menu.close(); } }
+                                    for section in ["风格", "排序", "布局", "尺寸"]: MenuRow { height: 44px; label: section; clicked => { root.proxy-menu-section = section; } }
+                                    if root.proxy-layout == "列表": MenuRow { height: 44px; label: "图标样式"; clicked => { root.proxy-menu-section = "图标样式"; } }
+                                    Rectangle { height: 1px; background: Theme.border; }
+                                    MenuRow { height: 44px; has-submenu: false; label: "隐藏超时代理"; detail: root.hide-timeouts ? "✓" : ""; clicked => { root.tool-action("proxy-option", "隐藏超时代理", root.hide-timeouts ? "false" : "true", "", ""); proxy-menu.close(); } }
+                                }
+                                if root.proxy-menu-section != "": VerticalLayout { spacing: 0px;
+                                    MenuRow { height: 40px; has-submenu: false; label: "‹ " + root.proxy-menu-section; clicked => { root.proxy-menu-section = ""; } }
+                                    for option in (root.proxy-menu-section == "风格" ? ["列表", "标签页", "折叠分组"] : root.proxy-menu-section == "排序" ? ["默认", "延迟", "名称"] : root.proxy-menu-section == "图标样式" ? ["色块", "纯图标", "隐藏"] : ["宽松", "标准", "紧凑"]): MenuRow {
+                                        height: 44px; has-submenu: false; label: option; detail: option == (root.proxy-menu-section == "风格" ? root.proxy-layout : root.proxy-menu-section == "排序" ? root.proxy-sort : root.proxy-menu-section == "布局" ? root.proxy-density : root.proxy-menu-section == "尺寸" ? root.proxy-card : root.proxy-icon) ? "✓" : "";
+                                        clicked => { root.tool-action("proxy-option", root.proxy-menu-section, option, "", ""); proxy-menu.close(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.proxy-menu-section = ""; proxy-menu.show(); } }
+                }
+                if root.page == 2: Rectangle {width:88px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
+                    IconAction {tonal:false;icon:@image-url("icons/refresh.svg");label:"更新全部订阅";enabled:!root.busy && root.profiles.length>0;clicked=>{root.action("update-profiles");}}
+                    IconAction {tonal:false;icon:@image-url("icons/sort.svg");label:"配置排序";enabled:!root.busy && root.profiles.length>1;clicked=>{root.reorder-profiles=root.profiles;profile-sort.show();}}
+                }}
+                if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add.svg");label:"添加配置";clicked=>{profile-add.show();}}
+
+                if root.busy && root.page != 1 && root.page!=3 && root.page!=15: Caption { text: "处理中…"; vertical-alignment: center; }
+                if root.page == 0: Rectangle { width:44px; height:44px; border-radius:22px; background:root.connected ? #9afa91 : Theme.side; accessible-role:button; accessible-label:"刷新"; Image { source:@image-url("icons/check.svg"); colorize:root.connected ? #175b29 : Theme.muted; width:24px; height:24px; x:10px; y:10px; } TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.action("refresh"); } } }
+            }
+            if root.error-message != "": Card {
+                height:130px; border-color:#d98b86;
+                VerticalLayout { padding:14px; spacing:10px;
+                    Text { text:root.error-message; wrap:word-wrap; color:Theme.text; font-size:12px; vertical-stretch:1; }
+                    HorizontalLayout { spacing:8px;
+                        if !root.connected && root.page <= 7: Action { label:"一键初始化并连接"; primary:true; enabled:!root.busy; clicked => { root.action("setup"); } }
+                        if !root.connected && root.page <= 7: Action { label:"连接设置"; clicked => { root.page=7; root.navigate(7); } }
+                        Rectangle { horizontal-stretch:1; }
+                        Action { label:"关闭提示"; clicked => { root.action("clear-error"); } }
+                    }
+                }
+            }
+            if root.page == 4: HorizontalLayout {
+                spacing: 8px;
+                for tab in [{name:"实时连接",target:3},{name:"最近请求",target:15},{name:"规则",target:4},{name:"日志",target:5}]: Action { visible: tab.target != 5 || root.open-logs; label: tab.name; primary: root.page == tab.target; clicked => { root.page = tab.target; root.navigate(tab.target); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            if root.page == 0: dashboard-scroll := ScrollView {
+                VerticalLayout {
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Card {
+                            height: 176px; width: root.dashboard-column * 2 + 14px;
+                            Image { source: @image-url("icons/status-background.svg"); colorize: Theme.selected; x: parent.width * 0.55; width: parent.width * 0.45; height: parent.height; image-fit: fill; }
+                            HorizontalLayout {
+                                padding: 20px; spacing: 10px;
+                                VerticalLayout {
+                                    spacing: 9px;
+                                    HorizontalLayout { Text { text: "状态"; color: Theme.text; font-weight: 600; } Rectangle { width: 64px; height: 24px; border-radius: 12px; background: root.connected ? #a0fa93 : Theme.side; Text { text: root.connected ? "运行中" : "未连接"; color:root.connected ? #26412b : Theme.text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; } } Rectangle { horizontal-stretch: 1; } }
+                                    Text { text: root.exit-ip; color: Theme.text; font-size: 23px; font-weight: 650; overflow: elide; }
+                                    Caption { text: root.status; overflow: elide; font-size: 11px; }
+                                    Rectangle { vertical-stretch: 1; }
+                                    HorizontalLayout { VerticalLayout { Caption { text: "连接时长"; font-size: 11px; } Text { text: root.uptime; color: Theme.text; font-size: 13px; } } Action { label:root.needs-setup ? "一键初始化" : root.connected ? "检测出口" : "连接"; enabled: !root.busy; clicked => { root.action(root.needs-setup ? "setup" : root.connected ? "detect-ip" : "connect"); } } }
+                                }
+                                Rectangle {
+                                    width: 84px;
+                                    Rectangle {
+                                        width: 76px; height: 76px; y: (parent.height - self.height) / 2;
+                                        Image { source: @image-url("icons/power-badge.svg"); width: parent.width; height: parent.height; colorize: Theme.accent; }
+                                        Image { source: root.connected ? @image-url("icons/pause.svg") : @image-url("icons/power.svg"); width: 28px; height: 28px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: white; }
+                                        TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : "start"); } }
+                                    }
+                                }
+                            }
+                        }
+                        SpeedCard { width:root.dashboard-column; label: "↑  上传"; value: root.upload; chart: root.upload-chart; }
+                        SpeedCard { width:root.dashboard-column; label: "↓  下载"; value: root.download; chart: root.download-chart; }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Card {
+                            height: 56px; width:root.dashboard-column * 2 + 14px;
+                            HorizontalLayout {
+                                padding: 6px; padding-left: 17px; spacing: 6px;
+                                Text { text: "出站模式"; color: Theme.text; font-size: 13px; font-weight: 600; }
+                                for item in [{name:"规则",value:"rule"},{name:"全局",value:"global"},{name:"直连",value:"direct"}]: Action { min-width: 60px; label: item.name; primary: root.mode == item.value; enabled: root.connected && !root.busy; clicked => { root.set-mode(item.value); } }
+                            }
+                        }
+                        Card {
+                            height: 56px; width:root.dashboard-column;
+                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: "系统代理"; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
+                        }
+                        Card {
+                            height: 56px; width:root.dashboard-column;
+                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: "虚拟网卡"; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Card {
+                            height: 154px; width:root.dashboard-column;
+                            VerticalLayout { padding: 18px; spacing: 10px; Text { text:"内网 IP"; color:Theme.text; font-size:14px; font-weight:600; } Text { text:root.local-ip; color:Theme.text; font-size:22px; font-weight:600; overflow:elide; } Rectangle { height:48px; border-radius:18px; background:Theme.side; VerticalLayout { padding:10px; spacing:3px; Text { text: "本地代理端口"; color:Theme.text; font-size:12px; } Caption { text: root.proxy-port; font-size:11px; } } } }
+                        }
+                        Card {
+                            height: 154px; width:root.dashboard-column;
+                            VerticalLayout { padding:18px; spacing:10px; Text { text:"配置"; color:Theme.text; font-size:14px; font-weight:600; } Text { text:root.active-profile; color:Theme.text; font-size:16px; overflow:elide; } Caption { text: root.profiles.length + " 个配置"; font-size:11px; } Action { label:"管理配置"; clicked => { root.page=2; root.navigate(2); } } }
+                        }
+                        Card {
+                            height:154px; width:root.dashboard-column;
+                            VerticalLayout { padding:18px; spacing:10px; Text { text:"服务状态"; color:Theme.text; font-size:14px; font-weight:600; } ServiceRow { name:"Google"; value:root.google-delay; } ServiceRow { name:"GitHub"; value:root.github-delay; } TouchArea { height:16px; mouse-cursor:pointer; Text { text:"点击检测服务连通性"; color:Theme.muted; font-size:10px; horizontal-alignment:center; } clicked => { root.action("test-services"); } } }
+                        }
+                        Card {
+                            height:154px; width:root.dashboard-column;
+                            VerticalLayout { padding:18px; spacing:9px; Text { text:"内存信息"; color:Theme.text; font-size:14px; font-weight:600; } Text { text:root.memory; color:Theme.text; font-size:23px; font-weight:600; } Rectangle { height:5px; border-radius:3px; background:Theme.accent; } Caption { text:"应用 GUI 工作集"; font-size:11px; } Caption { text:"内核堆 " + root.core-memory; font-size:11px; } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing:14px;
+                        Card {
+                            height:root.dashboard-bottom; width:(root.dashboard-width - 14px) * 0.6;
+                            VerticalLayout {
+                                padding:14px; spacing:9px;
+                                HorizontalLayout {spacing:3px;height:32px;
+                                    FeedTab {label:root.connection-count+" 实时连接";selected:root.dashboard-feed==0;clicked=>{root.dashboard-feed=0;}}
+                                    FeedTab {label:root.recent-count+" 最近请求";selected:root.dashboard-feed==1;clicked=>{root.dashboard-feed=1;}}
+                                    FeedTab {label:root.dns-count+" DNS查询";selected:root.dashboard-feed==2;clicked=>{root.dashboard-feed=2;}}
+                                    Rectangle {horizontal-stretch:1;}
+                                    if root.dashboard-feed==0 && root.dashboard-live.length>0 && (root.dashboard-width - 14px)*0.6 - 28px >= 620px: HorizontalLayout {horizontal-stretch:0;spacing:8px;alignment:center;ProtocolChip {label:"TCP "+root.dashboard-tcp;}ProtocolChip {label:"UDP "+root.dashboard-udp;}}
+                                }
+                                DashboardTable {vertical-stretch:1;feed:root.dashboard-feed;columns:root.dashboard-feed==0 ? root.dashboard-live-columns : root.dashboard-feed==1 ? root.dashboard-recent-columns : root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(root.dashboard-feed,kind,id,n);}
+                                    rows:root.dashboard-feed==0 ? root.dashboard-live : root.dashboard-feed==1 ? root.dashboard-recent : root.dashboard-dns;
+                                    detail(id)=>{if root.dashboard-feed==2 {root.page=16;root.navigate(16);root.tool-action("history-detail",id,"","","");}else{root.request-event("open-feed",root.dashboard-feed==0 ? "live" : "recent",id,0);}}
+                                }
+
+                            }
+                        }
+                        Card {
+                            height:root.dashboard-bottom; width:(root.dashboard-width - 14px) * 0.4;
+                            VerticalLayout {
+                                padding:16px; spacing:12px;
+                                HorizontalLayout {spacing:8px;Text {text:"策略组  "+root.groups.length;color:Theme.text;font-size:14px;font-weight:600;vertical-alignment:center;}if root.group-timeouts>0: ProtocolChip {label:root.group-timeouts+" 超时";warning:true;}Rectangle {horizontal-stretch:1;}TouchArea {width:24px;height:24px;Text {text:"›";color:Theme.muted;font-size:25px;horizontal-alignment:center;}clicked=>{root.open-proxy-picker("");}}}
+                                if root.group-summary.length == 0: Caption { text:"连接内核后显示策略组"; }
+                                DashboardGroups {groups:root.group-summary;compact:(root.dashboard-width>=860px && root.dashboard-width<1040px)||dashboard-scroll.height<824px;
+                                    metrics(cols,compact)=>{root.summary-columns=cols;root.summary-compact=compact;}
+                                    open(name)=>{root.open-proxy-picker(name);}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.page == 1: ProxyPane {
+                    busy : root.busy;
+                    connected : root.connected;
+                    selected-selectable : root.selected-selectable;
+                    group-menu-index <=> root.group-menu-index;
+                    selected-group-index <=> root.selected-group-index;
+                    selected-group <=> root.selected-group;
+                    proxy-card : root.proxy-card;
+                    proxy-icon : root.proxy-icon;
+                    proxy-layout : root.proxy-layout;
+                    proxy-groups : root.proxy-groups;
+                    nodes : root.nodes;
+                    locate-nonce : root.locate-nonce;
+                    node-columns : root.node-columns;
+                    proxy-group-columns : root.proxy-group-columns;
+                    proxy-list-height : root.proxy-list-height;
+                    proxy-node-extent : root.proxy-node-extent;
+                    proxy-tab-height : root.proxy-tab-height;
+                    proxy-target-y : root.proxy-target-y;
+                    proxy-scroll-range : root.proxy-scroll-range;
+                    proxy-scroll-y <=> root.proxy-scroll-y;
+                    proxy-width : root.proxy-width;
+                    group-changed(name)=>{root.group-changed(name);}
+                    test-node(group,name)=>{root.test-node(group,name);}
+                    tool-action(action,a,b,c,d)=>{root.tool-action(action,a,b,c,d);}
+                }
+
+            if root.page == 2: Rectangle {vertical-stretch:1;
+                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:"暂无配置";color:Theme.text;font-size:20px;horizontal-alignment:center;}Caption {text:"添加订阅 URL 或本地 YAML 配置";horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"添加配置";primary:true;clicked=>{profile-add.show();}}Rectangle {horizontal-stretch:1;}}}
+                profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px;
+                    property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
+                    for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
+                        card-touch := TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.profile-action(profile.id,"apply");}
+                            pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.profile-menu-more=false;profile-actions.show();}}
+                        }
+                        VerticalLayout {x:16px;y:11px;width:parent.width - (profile.active ? 150px : 124px);height:42px;spacing:4px;
+                            HorizontalLayout {spacing:8px;
+                                Text {text:profile.name;color:Theme.text;font-size:17px;font-weight:600;overflow:elide;min-width:0px;horizontal-stretch:0;}
+                                if profile.expiry!="": Rectangle {height:20px;width:date.preferred-width+16px;border-radius:10px;background:profile.expired ? #f5d8d8 : Theme.selected;
+                                    date := Text {x:8px;text:profile.expiry;color:profile.expired ? #c51818 : Theme.accent;font-size:11px;vertical-alignment:center;height:20px;}
+                                }
+                                Rectangle {horizontal-stretch:1;}
+                            }
+                            Caption {text:profile.state!="" ? profile.state : profile.subtitle;font-size:12px;overflow:elide;color:profile.updating ? Theme.accent : profile.state!="" ? #c85858 : Theme.muted;}
+                        }
+                        Caption {x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? "更新中…" : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size:12px;overflow:elide;}
+                        if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check.svg");x:5px;y:5px;width:14px;height:14px;colorize:white;}}
+                        if card-touch.has-hover: IconAction {x:parent.width - 36px;y:2px;width:32px;height:28px;icon:@image-url("icons/ellipsis.svg");label:"配置操作（也可右键）";clicked=>{root.profile-menu-more=false;profile-actions.show();}}
+                        profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
+                            Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
+                                if !root.profile-menu-more: VerticalLayout {spacing:0px;
+                                    MenuRow {height:44px;label:"编辑";has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-custom=false;root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=profile.auto-update;root.edit-profile-interval=profile.interval;root.edit-profile-remote=profile.remote;root.edit-attempted=false;root.action("clear-error");root.pending-profile-popup="editor";profile-actions.close();}}}
+                                    MenuRow {height:44px;label:profile.custom ? "重命名" : "扩展";has-submenu:false;clicked=>{if profile.custom {root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=false;root.edit-profile-interval=profile.interval;root.edit-profile-remote=false;root.edit-profile-custom=true;root.edit-attempted=false;root.action("clear-error");root.pending-profile-popup="editor";}else{root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";}profile-actions.close();}}
+                                    if profile.remote: MenuRow {height:44px;label:"同步";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="update";profile-actions.close();}}
+                                    if !profile.custom: MenuRow {height:44px;label:"更多";clicked=>{root.profile-menu-more=true;}}
+                                    if profile.custom: MenuRow {height:44px;label:"运行配置";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="preview";profile-actions.close();}}
+                                    MenuRow {height:44px;label:"删除";danger:true;has-submenu:false;clicked=>{root.delete-profile-id=profile.id;root.delete-profile-name=profile.name;root.delete-profile-active=profile.active;root.action("clear-error");root.pending-profile-popup="delete";profile-actions.close();}}
+                                }
+                                if root.profile-menu-more: VerticalLayout {spacing:0px;
+                                    MenuRow {height:44px;label:"‹ 更多";has-submenu:false;clicked=>{root.profile-menu-more=false;}}
+                                    MenuRow {height:44px;label:"运行配置";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="preview";profile-actions.close();}}
+                                    if profile.remote: MenuRow {height:44px;label:"复制链接";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="copy";profile-actions.close();}}
+                                    if profile.remote: MenuRow {height:44px;label:"二维码";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="qr";profile-actions.close();}}
+                                    MenuRow {height:44px;label:"导出文件";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="export";profile-actions.close();}}
+                                }
+                            }}
+                        }
+                    }
+                }
+            }
+
+            if root.page == 4: VerticalLayout {
+                spacing: 14px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    LineEdit { placeholder-text: root.page == 3 ? "搜索主机、进程或规则" : "搜索规则"; text <=> root.search; edited => { root.search-changed(root.search); } }
+                    if root.page == 3: Action { label: "关闭全部连接"; enabled: root.connected && !root.busy; clicked => { root.action("close-all"); } }
+                }
+                Caption { text: root.page == 3 ? "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条" : "类型 / 匹配内容 / 策略 · 最多显示 1000 条"; }
+                if root.records.length == 0: Caption { text: root.connected ? "没有匹配记录" : "连接内核后显示数据"; }
+                ListView {
+                    for record in root.records: Rectangle {
+                        height: 76px;
+                        Card {
+                            height: 68px; width: parent.width;
+                            HorizontalLayout {
+                                padding: 14px; spacing: 14px;
+                                VerticalLayout { alignment: center; spacing: 7px; Text { text: record.title; color: Theme.text; overflow: elide; } Caption { text: record.detail; overflow: elide; font-size: 11px; } }
+                                Caption { text: record.tail; vertical-alignment: center; }
+                                if root.page == 3: Action { label: "关闭"; enabled: !root.busy; clicked => { root.close-connection(record.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.page == 3 || root.page == 15: VerticalLayout {spacing:12px;
+                ScrollView {height:48px;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
+                    HorizontalLayout {spacing:8px;height:36px;
+                        for chip in root.request-chips: Rectangle {width:label.preferred-width+32px;height:36px;border-radius:18px;background:chip.selected ? Theme.selected : Theme.card;
+                            label := Text {x:16px;width:parent.width - 32px;height:parent.height;text:chip.label+(chip.selected && (chip.kind=="app" || chip.kind=="proxy") ? " ×" : "");color:chip.selected ? Theme.accent : Theme.text;font-size:14px;vertical-alignment:center;}
+                            TouchArea {mouse-cursor:pointer;clicked=>{root.request-event("filter",chip.kind,chip.value,0);}}
+                        }
+                    }
+                }
+                if root.page==15 && !root.event-source: Caption {text:"最近请求需要原版事件内核；通用控制器仅提供活动连接。";wrap:word-wrap;}
+                if root.page==15 && root.event-dropped!="" && root.event-dropped!="0": Caption {text:"本地事件队列已丢弃 "+root.event-dropped+" 项，记录可能不完整。";}
+                if root.request-display.length==0: Caption {text:root.connected ? "没有匹配记录" : "连接内核后显示数据";}
+                if root.page==3: RequestRecords {vertical-stretch:1;columns:root.request-columns;rows:root.request-display;table:root.request-table;live:root.page==3;busy:root.busy;scroll-y <=> root.request-scroll-y;event(kind,a,b,n)=>{root.request-event(kind,a,b,n);}}
+                if root.page==15: RequestRecords {vertical-stretch:1;columns:root.request-columns;rows:root.request-display;table:root.request-table;live:root.page==3;busy:root.busy;scroll-y <=> root.request-scroll-y;event(kind,a,b,n)=>{root.request-event(kind,a,b,n);}}
+                if root.page==15 && !root.request-following: Action {label:"跟随最新记录";clicked=>{root.request-event("resume","","",0);}}
+            }
+            if root.page == 16: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout { spacing: 10px;
+                    LineEdit { text <=> root.search; placeholder-text: root.page == 15 ? "搜索域名、IP、进程、规则或代理链" : "搜索域名、上游、结果或错误"; edited => { root.search-changed(root.search); } }
+                    ComboBox { model: root.page == 15 ? ["全部", "TCP", "UDP"] : ["全部", "A", "AAAA", "HTTPS", "CNAME", "TXT"]; current-value <=> root.history-filter; selected(value) => { root.tool-action("history-filter", value, "", "", ""); } }
+                    CheckBox { text: "暂停显示"; checked <=> root.history-paused; }
+                    Action { label: "清空"; enabled: !root.busy; clicked => { root.action(root.page == 15 ? "clear-recent" : "clear-dns"); } }
+                    if root.page==16: IconAction {icon:@image-url("icons/broom.svg");label:"清除 DNS 缓存（需要原版事件内核）";enabled:root.connected && root.event-source && !root.busy;clicked=>{root.action("clear-dns-cache");}}
+                }
+                Caption { text: (root.page == 15 ? "最近请求" : "DNS 查询") + " · 当前会话累计 " + (root.page == 15 ? root.recent-count : root.dns-count) + " 条 · 分别保留最近 1,000 条 · 本地拥塞丢弃 " + root.event-dropped; wrap: word-wrap; }
+                if !root.event-source: Card { height: 94px; VerticalLayout { padding: 14px; spacing: 10px;
+                    Caption { text: "记录来自原版内核事件。通用 HTTP 控制器不能提供相同的历史记录；已收到的记录仍可查看。"; wrap: word-wrap; }
+                    Action { label: "启用独立事件内核"; primary: true; enabled: !root.busy; clicked => { root.action("enable-events"); } }
+                } }
+                if root.history-rows.length == 0: Caption { text: "暂无匹配记录；后续代理连接和 DNS 查询会自动记录。"; }
+                DashboardTable {vertical-stretch:1;feed:2;interactive:false;columns:root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(2,kind,id,n);}
+                    rows:root.dashboard-dns;detail(id)=>{root.tool-action("history-detail",id,"","","");}}
+                if root.history-detail != "": TextEdit { text: root.history-detail; read-only: true; height: 170px; font-size: 12px; }
+            }
+            if root.page == 5: VerticalLayout {
+                spacing:12px;
+                Rectangle {property <int> columns:max(1,floor(self.width/106px));height:ceil(root.log-chips.length/self.columns)*40px;
+                    for chip[index] in root.log-chips: Rectangle {x:mod(index,parent.columns)*106px;y:floor(index/parent.columns)*40px;width:100px;height:34px;border-radius:17px;background:chip.selected ? Theme.accent : Theme.card;
+                        Text {text:chip.label;color:chip.selected ? (Theme.dark ? #002f64 : white) : Theme.text;font-size:13px;horizontal-alignment:center;vertical-alignment:center;}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.log-event("toggle-level",chip.value);}}
+                    }
+                }
+                HorizontalLayout {Caption {text:root.log-count+(root.log-following ? " · 保留最近 5,000 条" : " · 已暂停跟随，滚动到底部继续");vertical-alignment:center;wrap:word-wrap;}Rectangle {horizontal-stretch:1;}Action {label:"重置筛选";clicked=>{root.log-event("reset","");}}}
+                if !root.open-logs: Action {label:"开启日志输出";clicked=>{root.tool-action("log-output","true","","","");}}
+                if root.log-rows.length==0: Caption {text:root.log-empty;horizontal-alignment:center;vertical-alignment:center;vertical-stretch:1;}
+                if root.log-rows.length>0: log-body := Rectangle {vertical-stretch:1;
+                    init=>{root.log-viewport-top=self.absolute-position.y;root.log-viewport-height=self.height;}
+                    changed height=>{root.log-viewport-height=self.height;}
+                    property <length> body-y:self.absolute-position.y;
+                    changed body-y=>{root.log-viewport-top=self.body-y;}
+                    ListView {width:parent.width;height:parent.height;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;content-y <=> root.log-scroll-y;
+                    property <bool> following:root.log-following;
+                    property <length> end-y:min(0px,self.height - self.content-height);
+                    init=>{root.log-end-y=self.end-y;if self.following {self.content-y=self.end-y;}}
+                    changed end-y=>{root.log-end-y=self.end-y;if self.following || (root.log-scroll-active && root.log-seek-end) {self.content-y=self.end-y;}}
+                    changed following=>{if self.following {self.content-y=self.end-y;}}
+                    scrolled=>{root.log-event("user-scroll","");}
+                    changed content-y=>{if root.log-scroll-active {root.log-event("scroll-position","");}}
+                    for row[index] in root.log-rows: Rectangle {height:card.height + 8px + (index==root.log-rows.length - 1 ? 16px : 0px);
+                        TouchArea {scroll-event(e)=>{if e.delta-y!=0px {root.log-wheel(e.delta-y/1px);return accept;}return reject;}}
+                        card := LogCard {width:parent.width - 12px;entry:row;level(value)=>{root.log-event("add-level",value);}copy(id)=>{root.log-event("copy",id);}scroll(delta)=>{root.log-wheel(delta);}}}
+                    }
+                    LogScrollbar {width:parent.width;height:parent.height;extent:-root.log-end-y;offset:root.log-scroll-y;present:root.log-bar-visible;hint-visible:root.log-hint-visible;hint:root.log-hint;ink:Theme.text;surface:Theme.card;dark:Theme.dark;
+                        dragging <=> root.log-bar-held;metrics(top,size)=>{root.log-bar-top=top*1px;root.log-bar-size=size*1px;}
+                        activity=>{root.log-event("bar-activity","");}
+                        hover(value)=>{root.log-bar-hovered=value;root.log-event("bar-activity","");}
+                        scrub(kind,delta)=>{root.log-scrub(kind,delta);}
+                        wheel(delta)=>{root.log-wheel(delta);}
+                    }
+                }
+            }
+
+            if root.page == 6: ScrollView {
+                VerticalLayout {
+                    spacing: 18px;
+                    Card { height: root.open-logs ? 224px : 168px; VerticalLayout { spacing: 0px; MenuRow {label:"规则";clicked=>{root.page=4;root.navigate(4);}} if root.open-logs: MenuRow {label:"日志";clicked=>{root.page=5;root.navigate(5);}} MenuRow { label: "DNS 查询"; detail: root.dns-count; clicked => { root.page=16; root.navigate(16); } } MenuRow { label: "资源"; detail: "规则集合、代理集合与地理数据库"; clicked => { root.page=12; root.navigate(12); } } } }
+                    Heading { text: "设置"; }
+                    Card { height: 392px;
+                        VerticalLayout { spacing: 0px;
+                            MenuRow { label: "主题"; detail: root.dark ? "深色" : "浅色"; clicked => { root.page=8; root.navigate(8); } }
+                            MenuRow { label: "快捷键管理"; clicked => { root.page=17; root.navigate(17); } }
+                            MenuRow { label: "备份与恢复"; detail: "本地 / WebDAV"; clicked => { root.page=10; root.navigate(10); } }
+                            MenuRow { label: "进阶配置"; detail: "YAML 覆写"; clicked => { root.page=11; root.navigate(11); } }
+                            MenuRow { label: "MITM"; detail: root.mitm-enabled ? "已启用" : "未启用"; clicked => { root.page=18; root.navigate(18); } }
+                            MenuRow { label: "常规"; clicked => { root.page=9; root.navigate(9); } }
+                            MenuRow { label: "内核连接"; clicked => { root.page=7; root.navigate(7); } }
+                        }
+                    }
+                    Heading { text: "其他"; }
+                    Card { height: 112px; VerticalLayout { spacing: 0px;
+                        MenuRow { label: "免责声明"; clicked => { root.page=14; root.navigate(14); } }
+                        MenuRow { label: "关于"; clicked => { root.page=13; root.navigate(13); } }
+                    } }
+                    Caption { text: "功能迁移中：多语言、完整主题与部分高级交互仍待移植。"; wrap: word-wrap; }
+                }
+            }
+            if root.page == 7: ScrollView {
+                Card { height: 505px;
+                    VerticalLayout { padding: 22px; spacing: 14px;
+                        Heading { text: "内核连接"; }
+                        Caption { text: "控制器地址"; }
+                        LineEdit { text <=> root.endpoint; placeholder-text: "http://127.0.0.1:19090"; }
+                        Caption { text: "Secret（使用 Windows 当前用户加密保存）"; }
+                        LineEdit { text <=> root.secret; input-type: password; }
+                        CheckBox { text: "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"; enabled: !root.busy && !root.connected && !root.owned-core; checked <=> root.event-core; toggled => { root.tool-action("event-engine", root.event-core ? "true" : "false", "", "", ""); } }
+                        Caption { text: "mihomo 可执行文件路径（通用模式与配置校验）"; }
+                        LineEdit { text <=> root.core-path; }
+                        Action { label: "导入 FlClash 配置副本并启动"; primary: true; enabled: !root.busy; clicked => { root.action("setup"); } }
+                        HorizontalLayout { spacing: 8px;
+                            Action { label: root.owned-core ? "停止内核" : "启动内核"; enabled: !root.busy; clicked => { root.action(root.owned-core ? "stop" : "start"); } }
+                            Action { label: "断开连接"; enabled: !root.busy && root.connected; clicked => { root.action("disconnect"); } }
+                            Rectangle { horizontal-stretch: 1; }
+                            Action { label: "保存并连接"; primary: true; enabled: !root.busy; clicked => { root.connect-core(root.endpoint, root.secret, root.core-path, root.dark); } }
+                        }
+                    }
+                }
+            }
+            if root.page == 8: VerticalLayout {
+                Card { height: 160px; VerticalLayout { padding: 24px; spacing: 18px;
+                    Heading { text: "外观"; }
+                    ComboBox { model: ["跟随系统", "浅色", "深色"]; current-value <=> root.theme-mode; selected(value) => { root.tool-action("theme-mode",value,"","",""); } }
+                    Caption { text: "立即应用并保存，重启后保持所选主题。"; }
+                } }
+                Rectangle { vertical-stretch: 1; }
+            }
+            if root.page == 9: ScrollView {
+                VerticalLayout { spacing: 18px;
+                    Heading { text: "启动与后台"; }
+                    Card { height: 114px; VerticalLayout { padding: 22px; spacing: 12px;
+                        CheckBox { text: "关闭窗口后留在托盘"; checked <=> root.close-to-tray; toggled => { root.action("close-mode"); } }
+                        Caption { text: "从托盘退出时，停止本程序启动的内核并恢复系统代理。"; wrap: word-wrap; }
+                    } }
+                    Heading { text: "入站与连接"; }
+                    Card { height: 142px; VerticalLayout { padding: 22px; spacing: 14px;
+                        HorizontalLayout { spacing: 18px;
+                            Caption { text: "延迟测试超时"; vertical-alignment: center; horizontal-stretch: 1; }
+                            ComboBox { width: 160px; model: ["500 ms", "1000 ms", "2000 ms", "5000 ms", "8000 ms"]; current-value <=> root.delay-timeout; selected(value) => { root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",value,"",""); } }
+                        }
+                        CheckBox { text: "自动关闭连接"; checked <=> root.auto-close-connections; toggled => { root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
+                    } }
+                    Card { height: 330px; VerticalLayout { padding: 22px; spacing: 14px;
+                        CheckBox { text: "允许局域网连接"; checked <=> root.allow-lan; }
+                        CheckBox { text: "IPv6"; checked <=> root.ipv6; }
+                        CheckBox { text: "TCP 并发"; checked <=> root.tcp-concurrent; }
+                        HorizontalLayout { spacing: 18px; Caption { text: "进程识别"; vertical-alignment: center; } ComboBox { model: ["strict", "always", "off"]; current-value <=> root.find-process-mode; } }
+                        HorizontalLayout { spacing: 18px; Caption { text: "日志级别"; vertical-alignment: center; } ComboBox { model: ["info", "warning", "error", "debug", "silent"]; current-value <=> root.log-level; } }
+                        Action { label: "验证并保存"; primary: true; enabled: !root.busy; clicked => { root.save-general(root.allow-lan, root.ipv6, root.log-level, root.find-process-mode, root.tcp-concurrent); } }
+                    } }
+                    Card { height: 110px; VerticalLayout { padding: 22px; spacing: 12px;
+                        CheckBox { text: "仅统计代理流量"; checked <=> root.only-statistics-proxy; toggled => { root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
+                        Caption { text: "需要原版事件内核；通用 HTTP 模式不提供完整的代理累计统计。"; wrap: word-wrap; }
+                    } }
+                    Card { height: 180px; VerticalLayout {padding:22px;spacing:12px;
+                        CheckBox {text:"开机启动";checked <=> root.auto-launch;toggled=>{root.tool-action("auto-launch",root.auto-launch ? "true" : "false","","","");}}
+                        CheckBox {text:"静默启动";checked <=> root.silent-launch;toggled=>{root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","","");}}
+                        CheckBox {text:"自动运行";checked <=> root.auto-run;toggled=>{root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","","");}}
+                        Caption {text:"下次启动生效：静默启动保留在托盘；自动运行控制是否启动内核。";wrap:word-wrap;}
+                    } }
+                    Heading { text: "日志与诊断"; }
+                    Card { height: 114px; VerticalLayout { padding: 22px; spacing: 12px;
+                        CheckBox { text: "日志输出"; checked <=> root.open-logs; toggled => { root.tool-action("log-output",root.open-logs ? "true" : "false","","",""); } }
+                        Caption { text: "开启后显示日志入口并持续收集内核日志；关闭后停止订阅，保留已有记录。"; wrap: word-wrap; }
+                    } }
+                    Caption { text: "设置保存为独立覆写，更新订阅时保留；连接本地内核时重新加载生效。"; wrap: word-wrap; }
+                }
+            }
+            if root.page == 10: ScrollView {
+                VerticalLayout { spacing: 18px;
+                    Card { height: 260px; VerticalLayout { padding: 22px; spacing: 14px;
+                        Heading { text: "本地配置备份"; }
+                        Caption { text: "ZIP 文件路径（备份使用新文件名；恢复填写已有文件）"; }
+                        HorizontalLayout { spacing: 8px;
+                            LineEdit { text <=> root.backup-path; horizontal-stretch: 1; }
+                            Action { label: "选择文件"; enabled: !root.busy; clicked => { root.tool-action("choose-backup", "open", "", "", ""); } }
+                            Action { label: "另存为"; enabled: !root.busy; clicked => { root.tool-action("choose-backup", "save", "", "", ""); } }
+                        }
+                        HorizontalLayout { spacing: 10px;
+                            Action { label: "备份"; primary: true; enabled: !root.busy; clicked => { root.tool-action("backup", root.backup-path, "", "", ""); } }
+                            Action { label: "恢复"; enabled: !root.busy && !root.connected && !root.owned-core; clicked => { root.tool-action("restore", root.backup-path, "", "", ""); } }
+                        }
+                        Caption { text: "包含订阅、配置、主题与覆写。恢复会追加配置，保留本机控制器及密钥；请先停止内核并断开连接。"; wrap: word-wrap; }
+                    } }
+                    Card { height: 355px; VerticalLayout { padding: 22px; spacing: 14px;
+                        Heading { text: "WebDAV"; }
+                        LineEdit { text <=> root.dav-url; placeholder-text: "https://dav.example.com/backups/config.zip（完整文件 URL）"; }
+                        LineEdit { text <=> root.dav-user; placeholder-text: "用户名"; }
+                        LineEdit { text <=> root.dav-password; placeholder-text: "密码（仅本次会话使用）"; input-type: password; }
+                        HorizontalLayout { spacing: 10px;
+                            Action { label: "备份并上传"; primary: true; enabled: !root.busy; clicked => { root.tool-action("dav-backup", root.backup-path, root.dav-url, root.dav-user, root.dav-password); } }
+                            Action { label: "下载并恢复"; enabled: !root.busy && !root.connected && !root.owned-core; clicked => { root.tool-action("dav-restore", root.backup-path, root.dav-url, root.dav-user, root.dav-password); } }
+                        }
+                        Caption { text: "当前为 FlClash RS 配置备份格式，不包含数据库缓存，也不能直接恢复原版 SQLite 备份。"; wrap: word-wrap; }
+                    } }
+                }
+            }
+            if root.page == 11: VerticalLayout {
+                Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。"; wrap: word-wrap; }
+                Caption { text: "独立代理端口和控制器由本程序管理。扩展规则与脚本通过各配置的“扩展”入口管理；MITM 暂缓。"; wrap: word-wrap; }
+                TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px; vertical-stretch: 1; }
+                HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => { root.tool-action("save-overrides", root.override-text, "", "", ""); } } }
+            }
+            if root.page == 12: VerticalLayout {
+                HorizontalLayout { spacing: 10px;
+                    Action { label: "刷新"; enabled: !root.busy && root.connected; clicked => { root.tool-action("resources", "", "", "", ""); } }
+                    Action { label: "规则与脚本";enabled:!root.busy;clicked=>{root.configuration-action("open","","","","");}}
+                    Action { label: "更新地理数据库"; enabled: !root.busy && root.connected; clicked => { root.tool-action("update-geo", "", "", "", ""); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Caption { text: "显示当前内核的代理集合、规则集合，以及本机地理数据库。共享规则与脚本可在下方管理，图标资源仍待移植。"; wrap: word-wrap; }
+                if root.resource-rows.length == 0: Caption { text: root.connected ? "当前没有资源，请刷新" : "连接内核后加载资源"; }
+                ListView { vertical-stretch: 1;
+                    for row in root.resource-rows: Card { height: 80px;
+                        HorizontalLayout { padding: 16px; spacing: 12px;
+                            VerticalLayout { Heading { text: row.title; overflow: elide; } Caption { text: row.detail; overflow: elide; } }
+                            Action { label: row.tail == "update" ? "更新" : "本地"; enabled: row.tail == "update" && !root.busy; clicked => { root.tool-action("update-resource", row.id, "", "", ""); } }
+                        }
+                    }
+                }
+            }
+            if root.page == 13: VerticalLayout {
+                Card { height: 250px; VerticalLayout { padding: 26px; spacing: 16px;
+                    Heading { text: "FlClash RS  ·  0.28.0"; }
+                    Caption { text: "Rust + Slint 原生桌面客户端，使用软件渲染与独立 mihomo 内核。"; wrap: word-wrap; }
+                    Caption { text: "依据 chen08209/FlClash 开源实现迁移功能，GPL-3.0-or-later。"; wrap: word-wrap; }
+                    Caption { text: "本版本尚未达到原版功能完整度。语言、图标集、完整主题和原版数据库备份兼容性仍待迁移。"; wrap: word-wrap; }
+                } }
+                Rectangle { vertical-stretch: 1; }
+            }
+            if root.page == 14: VerticalLayout {
+                Card { height: 210px; VerticalLayout { padding: 26px; spacing: 16px;
+                    Heading { text: "免责声明"; }
+                    Caption { text: "本软件依照 GNU GPL v3 或更新版本分发。软件按现状提供，不附带适销性或特定用途适用性保证。完整许可条款见随附 LICENSE。"; wrap: word-wrap; }
+                    Caption { text: "备份文件包含订阅与代理配置，请自行妥善保存。"; wrap: word-wrap; }
+                } }
+                Rectangle { vertical-stretch: 1; }
+            }
+            if root.page == 17: ScrollView {VerticalLayout {spacing:16px;
+                Card {height:84px;HorizontalLayout {padding:20px;Caption {text:"全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。";wrap:word-wrap;vertical-alignment:center;}}}
+                for row in root.hotkey-rows: VerticalLayout {spacing:12px;
+                    if row.section!="": Heading {text:row.section;}
+                    Card {height:row.failure=="" ? 72px : 104px;HorizontalLayout {padding:16px;spacing:12px;
+                        VerticalLayout {spacing:5px;Text {text:row.label;color:Theme.text;font-size:15px;vertical-alignment:center;}if row.failure!="": Text {text:"未能注册，可能已被其他应用占用\n"+row.failure;color:#d94e5a;font-size:11px;wrap:word-wrap;}}
+                        Action {label:row.combination;width:min(320px,(root.width - 320px)*0.45);horizontal-stretch:0;clicked=>{root.hotkey-edit(row.id);}}
+                        if row.bound: IconAction {icon:@image-url("icons/close.svg");label:"移除快捷键";clicked=>{root.hotkey-remove(row.id);}}
+                    }}
+                }
+            }}
+            if root.page == 18: ScrollView { VerticalLayout { spacing:18px;
+                Card { height: 430px; VerticalLayout { padding:22px; spacing:12px;
+                    Heading { text: "MITM 解密"; }
+                    Caption { text: "本程序自带本地 MITM 代理，转发仍走 mihomo，规则、DNS 与出口不变。当前只支持 HTTP/1.1，单边 body 超过 4 MiB 会被拒绝。" ; wrap: word-wrap; }
+                    CheckBox { text: "启用 MITM 代理"; checked <=> root.mitm-enabled; }
+                    Text { text: root.mitm-status; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                    if root.mitm-address != "": Text { text: "监听 " + root.mitm-address; color: Theme.text; font-size: 12px; }
+                    Caption { text: "需要解密的主机（每行一个；- 开头表示排除，* 为通配符；列表为空不解密）"; wrap: word-wrap; }
+                    TextEdit { text <=> root.mitm-hosts; height: 120px; font-family: "Consolas"; font-size: 13px; }
+                    CheckBox { text: "记录请求 / 响应 body"; checked <=> root.mitm-capture; }
+                    Action { label: "保存 MITM 设置"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm", root.mitm-enabled ? "true" : "false", root.mitm-hosts, root.mitm-capture ? "true" : "false", ""); } }
+                } }
+                Card { height: 230px; VerticalLayout { padding:22px; spacing:10px;
+                    Heading { text: "本地 CA"; }
+                    Caption { text: "首次启用会生成 CA；私钥用当前 Windows 用户 DPAPI 保护。浏览器需信任该 CA 才能解密，安装证书仍是独立操作。" ; wrap: word-wrap; }
+                    if root.mitm-fingerprint != "": Text { text: "SHA-256  " + root.mitm-fingerprint; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                    if root.mitm-ca-path != "": Text { text: "CA 文件  " + root.mitm-ca-path; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
+                    if root.mitm-fingerprint == "": Caption { text: "启用并连接内核后显示证书指纹"; wrap: word-wrap; }
+                } }
+                Caption { text: "启用后，点击工具栏“系统代理”会把系统代理指向 MITM 端口；停止内核或关闭 MITM 会恢复。TUN 流量不经过此代理。" ; wrap: word-wrap; }
+            } }
+
+            if root.page >= 6 && root.tool-info != "": Card { height: 60px; HorizontalLayout { padding: 14px; Caption { text: root.tool-info; wrap: word-wrap; vertical-alignment: center; } } }
+            if root.page != 0 && root.page != 1 && root.status != "" && root.status != "独立内核已连接，系统代理和虚拟网卡需手动开启": Rectangle {
+                height: 28px; border-radius: 10px; background: Theme.side;
+                HorizontalLayout { padding-left: 14px; padding-right: 14px; Caption { text: root.status; overflow: elide; vertical-alignment: center; } }
+            }
+        }
+    }
+    Rectangle {visible:root.hotkey-recording;x:0px;y:0px;width:root.width;height:root.height;background:#0006;
+        TouchArea {clicked=>{}}
+        hotkey-capture := FocusScope {enabled:root.hotkey-recording;width:0px;height:0px;key-pressed(event)=>{if root.hotkey-recording {root.hotkey-input(event.text,event.modifiers.control,event.modifiers.alt,event.modifiers.shift,event.modifiers.meta);return accept;}return reject;}}
+        Rectangle {width:min(540px,root.width - 48px);height:360px;x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;
+            VerticalLayout {padding:24px;spacing:16px;
+                Heading {text:root.hotkey-title;}
+                Caption {text:"按下组合键，Esc 取消";}
+                Rectangle {height:96px;background:Theme.side;border-radius:12px;border-width:2px;border-color:Theme.accent;Text {text:root.hotkey-draft;color:Theme.text;font-size:24px;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;}}
+                Text {text:root.hotkey-note;color:root.hotkey-can-save ? Theme.muted : #d94e5a;font-size:12px;wrap:word-wrap;vertical-stretch:1;}
+                HorizontalLayout {spacing:10px;Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{root.hotkey-finish("cancel");}}if root.hotkey-has-binding: Action {label:"移除";destructive:true;clicked=>{root.hotkey-finish("remove");}}Action {label:"保存";primary:true;enabled:root.hotkey-can-save;clicked=>{root.hotkey-finish("save");}}}
+            }
+        }
+    }
+    proxy-picker := PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:close-on-click-outside;
+        Rectangle {background:#0006;
+        TouchArea {clicked=>{root.close-proxy-picker();}}
+        Rectangle {x:parent.width - self.width;y:0px;width:root.picker-width;height:parent.height;background:Theme.page;border-radius:20px;border-width:1px;border-color:Theme.border;
+            TouchArea {clicked=>{}}
+            FocusScope {init=>{self.focus();}key-pressed(event)=>{if event.text==Key.Escape {root.close-proxy-picker();return accept;}return reject;}
+            VerticalLayout {padding:20px;spacing:12px;
+                HorizontalLayout {height:44px;spacing:8px;
+                    if !root.proxy-search-open: Heading {text:"代理";vertical-alignment:center;}
+                    if root.proxy-search-open: ProxySearchBox {text<=>root.search;edited(value)=>{root.search-changed(value);}closed=>{root.proxy-search-open=false;root.search="";root.search-changed("");}}
+                    if !root.proxy-search-open: Rectangle {horizontal-stretch:1;}
+                    if !root.proxy-search-open: IconAction {icon:@image-url("icons/search.svg");label:"搜索代理";clicked=>{root.proxy-search-open=true;}}
+                    if root.proxy-layout=="标签页": IconAction {icon:root.group-testing ? @image-url("icons/refresh.svg") : @image-url("icons/bolt-filled.svg");label:root.group-testing ? "正在测试本组延迟" : "测试本组延迟";enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!="";clicked=>{root.tool-action("group-test",root.selected-group,"","","");}}
+                    IconAction {icon:@image-url("icons/close.svg");label:"关闭代理选择器";clicked=>{root.close-proxy-picker();}}
+                }
+                ProxyPane {
+                    busy : root.busy;
+                    connected : root.connected;
+                    selected-selectable : root.selected-selectable;
+                    group-menu-index <=> root.group-menu-index;
+                    selected-group-index <=> root.selected-group-index;
+                    selected-group <=> root.selected-group;
+                    proxy-card : root.proxy-card;
+                    proxy-icon : root.proxy-icon;
+                    proxy-layout : root.proxy-layout;
+                    proxy-groups : root.proxy-groups;
+                    nodes : root.nodes;
+                    locate-nonce : root.locate-nonce;
+                    node-columns : root.node-columns;
+                    proxy-group-columns : root.proxy-group-columns;
+                    proxy-list-height : root.proxy-list-height;
+                    proxy-node-extent : root.proxy-node-extent;
+                    proxy-tab-height : root.proxy-tab-height;
+                    proxy-target-y : root.proxy-target-y;
+                    proxy-scroll-range : root.proxy-scroll-range;
+                    proxy-scroll-y <=> root.proxy-scroll-y;
+                    proxy-width : root.proxy-width;
+                    group-changed(name)=>{root.group-changed(name);}
+                    test-node(group,name)=>{root.test-node(group,name);}
+                    tool-action(action,a,b,c,d)=>{root.tool-action(action,a,b,c,d);}
+                }
+            }
+            }
+        }
+    }
+
+    }
+    profile-delete := PopupWindow {x:(root.width - 460px)/2;y:(root.height - 300px)/2;width:460px;height:300px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:24px;spacing:14px;
+            Heading {text:"删除配置";}
+            Text {text:"确定删除配置“"+root.delete-profile-name+"”吗？";color:Theme.text;wrap:word-wrap;font-size:15px;}
+            if root.delete-profile-active: Caption {text:root.profiles.length>1 ? "删除后会选择第一份剩余配置。" : "这是最后一份配置，删除后会停止本程序启动的内核。";wrap:word-wrap;}
+            if root.error-message!="": Caption {text:root.error-message;color:#ba1a1a;wrap:word-wrap;}
+            Rectangle {vertical-stretch:1;}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";enabled:!root.busy;clicked=>{profile-delete.close();}}Action {label:"删除";primary:true;destructive:true;enabled:!root.busy;clicked=>{root.profile-action(root.delete-profile-id,"delete");}}}
+        }}
+    }
+    configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
+        configuration-view:=ConfigurationView {custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:root.error-message;profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;mode:root.configuration-mode;script-id:root.configuration-script-id;match-target:root.configuration-match-target;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;targets:root.configuration-targets;actions:root.configuration-actions;
+            encode-group(a,b,c,d,e)=>{return root.configuration-group-encode(a,b,c,d,e);}parse-group(code)=>{return root.configuration-group-parse(code);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}group-save(a,b,c,d,e,f,g)=>{root.configuration-group-save(a,b,c,d,e,f,g);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
+        }
+    }
+    profile-file-popup := PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(980px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;
+            VerticalLayout {padding:20px;spacing:12px;
+                HorizontalLayout {Heading {text:root.profile-document-title+" · 配置文件";overflow:elide;horizontal-stretch:1;}
+                    IconAction {icon:@image-url("icons/upload.svg");label:"上传：从文件替换当前草稿";enabled:!root.busy;clicked=>{root.file-discard-confirm=false;if root.file-edit-text!=root.file-edit-original {root.file-replace-confirm=true;}else{root.choose-profile-file(root.file-edit-id);}}}
+                }
+                Caption {text:"编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。";wrap:word-wrap;}
+                Rectangle {vertical-stretch:1;border-width:1px;border-color:Theme.border;border-radius:8px;
+                    TextEdit {x:8px;y:8px;width:parent.width - 16px;height:parent.height - 16px;text<=>root.file-edit-text;read-only:root.busy;font-family:"Consolas";font-size:13px;}
+                }
+                if root.error-message!="": Caption {text:root.error-message;color:#ba1a1a;wrap:word-wrap;}
+                if root.file-discard-confirm || root.file-replace-confirm: Caption {text:root.file-replace-confirm ? "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。" : "有未保存的修改。要放弃这些修改吗？";wrap:word-wrap;color:Theme.text;}
+                HorizontalLayout {spacing:8px;
+                    Caption {text:root.file-edit-text!=root.file-edit-original ? "未保存" : "未修改";vertical-alignment:center;}
+                    Rectangle {horizontal-stretch:1;}
+                    if root.file-discard-confirm || root.file-replace-confirm: Action {label:"继续编辑";enabled:!root.busy;clicked=>{root.file-discard-confirm=false;root.file-replace-confirm=false;}}
+                    if root.file-replace-confirm: Action {label:"选择文件";enabled:!root.busy;clicked=>{root.file-replace-confirm=false;root.choose-profile-file(root.file-edit-id);}}
+                    if !root.file-replace-confirm: Action {label:root.file-discard-confirm ? "放弃修改" : "关闭";enabled:!root.busy;clicked=>{if root.file-discard-confirm || root.file-edit-text==root.file-edit-original {root.profile-file-saved();}else{root.file-discard-confirm=true;}}}
+                    Action {label:root.busy ? "正在处理…" : "保存";primary:true;enabled:!root.busy && root.file-edit-text!=root.file-edit-original;clicked=>{root.file-discard-confirm=false;root.file-replace-confirm=false;root.action("clear-error");root.save-profile-file(root.file-edit-id,root.file-edit-text);}}
+                }
+            }
+        }
+    }
+    profile-document-popup := PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(860px,root.width - 100px);height:root.height - 140px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
+            Heading {text:root.profile-document-title+" · 运行配置";overflow:elide;}
+            TextEdit {text:root.profile-document;read-only:true;font-family:"Consolas";font-size:12px;vertical-stretch:1;}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"关闭";clicked=>{profile-document-popup.close();}}}
+        }}
+    }
+    profile-qr-popup := PopupWindow {x:(root.width - 400px)/2;y:(root.height - 440px)/2;width:400px;height:440px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:24px;spacing:14px;
+            Heading {text:root.profile-document-title;overflow:elide;}
+            if root.profile-qr-error=="": Rectangle {height:256px;HorizontalLayout {Rectangle {horizontal-stretch:1;}Image {width:256px;height:256px;source:root.profile-qr;image-fit:contain;}Rectangle {horizontal-stretch:1;}}}
+            Caption {text:root.profile-qr-error!="" ? root.profile-qr-error : "在另一台设备上用 FlClash 扫码即可导入此配置。";wrap:word-wrap;horizontal-alignment:center;vertical-stretch:1;}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"关闭";clicked=>{profile-qr-popup.close();}}}
+        }}
+    }
+    profile-add := PopupWindow {x:(root.width - 560px)/2;y:(root.height - 330px)/2;width:560px;height:330px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
+            Heading {text:"添加配置";}
+            Caption {text:"名称";}LineEdit {placeholder-text:"配置名称";text<=>root.profile-name;}
+            Caption {text:"订阅 URL 或本地 YAML 路径";}LineEdit {text<=>root.profile-source;}
+            HorizontalLayout {Action {label:"自定义配置";enabled:!root.busy;clicked=>{root.configuration-action("new-custom",root.profile-name,"","","");}}Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{profile-add.close();}}Action {label:root.importing ? "正在导入…" : "导入";primary:true;enabled:!root.busy && !root.importing;clicked=>{root.import-profile(root.profile-name,root.profile-source);profile-add.close();}}}
+        }}
+    }
+    profile-sort := PopupWindow {x:(root.width - 480px)/2;y:(root.height - 480px)/2;width:480px;height:480px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
+            Heading {text:"配置排序";}
+            Caption {text:"拖动右侧手柄调整顺序，保存后生效";}
+            ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;
+                Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size:15px;overflow:elide;vertical-alignment:center;}
+                Rectangle {x:parent.width - 48px;width:48px;height:52px;
+                    Image {x:14px;y:16px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Theme.muted;}
+                    TouchArea {mouse-cursor:grab;property <length> press-y;
+                        pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.left {self.press-y=self.mouse-y;} if event.kind==PointerEventKind.up && event.button==PointerEventButton.left {root.profile-order-move(i,max(0,min(root.reorder-profiles.length - 1,i+round((self.mouse-y - self.press-y)/52px))));}}
+                    }
+                }
+            }}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{profile-sort.close();}}Action {label:"保存";primary:true;clicked=>{root.profile-order-save();}}}
+        }}
+    }
+    profile-editor := PopupWindow { x: (root.width - 560px)/2; y: (root.height - 540px)/2; width: 560px; height: 540px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 24px; border-width: 1px; border-color: Theme.border;
+            VerticalLayout { padding: 20px; spacing: 12px;
+                Heading { text: root.edit-profile-custom ? "重命名配置" : "编辑配置"; }
+                ScrollView { vertical-stretch: 1;
+                    VerticalLayout { spacing: 10px;
+                        Caption { text: "名称"; }
+                        LineEdit { text <=> root.edit-profile-name; }
+                        if root.edit-profile-remote: Caption { text: "URL"; }
+                        if root.edit-profile-remote: LineEdit { text <=> root.edit-profile-source; }
+                        if !root.edit-profile-remote && !root.edit-profile-custom: Caption { text: "本地配置"; }
+                        if !root.edit-profile-custom: Action {label:"配置文件";enabled:!root.busy;clicked=>{root.action("clear-error");root.profile-action(root.edit-profile-id,"edit-file");}}
+                        if root.edit-profile-remote: CheckBox { text: "自动更新"; checked <=> root.edit-profile-auto; }
+                        if root.edit-profile-remote && root.edit-profile-auto: Caption { text: "自动更新间隔（分钟）"; }
+                        if root.edit-profile-remote && root.edit-profile-auto: LineEdit { text <=> root.edit-profile-interval; }
+                        if root.edit-attempted && root.error-message != "": Caption { text: root.error-message; color: #c85858; wrap: word-wrap; }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+                HorizontalLayout { Rectangle { horizontal-stretch: 1; }
+                    Action { label: "取消"; clicked => { profile-editor.close(); } }
+                    Action { label: "保存"; primary: true; enabled: !root.busy;
+                        clicked => { root.edit-attempted=true; root.save-profile(root.edit-profile-id,root.edit-profile-name,root.edit-profile-source,root.edit-profile-auto,root.edit-profile-interval); }
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+export component AppTray inherits SystemTrayIcon {
+    icon:@image-url("icons/tray.svg");
+    in property <bool> connected;
+    in property <bool> owned-core;
+    in property <bool> system-proxy;
+    in property <bool> tun;
+    in property <string> mode;
+    in property <bool> busy;
+    tooltip:connected ? "FlClash RS · 内核已连接" : "FlClash RS · 内核未连接";
+    callback open-window;
+    callback execute(string);
+    clicked => { root.open-window(); }
+    Menu {
+        MenuItem { title:"打开主界面"; activated => { root.open-window(); } }
+        MenuSeparator {}
+        MenuItem { title:root.owned-core ? "停止独立内核" : root.connected ? "断开内核连接" : "启动并连接内核"; enabled:!root.busy; activated => { root.execute(root.owned-core ? "stop" : root.connected ? "disconnect" : "start"); } }
+        MenuItem { title:"系统代理"; checkable:true; checked:root.system-proxy; enabled:!root.busy && (root.connected || root.system-proxy); activated => { root.execute("system-proxy"); } }
+        MenuItem { title:"虚拟网卡"; checkable:true; checked:root.tun; enabled:root.connected && !root.busy; activated => { root.execute("tun"); } }
+        Menu { title:"出站模式";
+            MenuItem { title:"规则"; checked:root.mode == "rule"; enabled:root.connected && !root.busy; activated => { root.execute("mode:rule"); } }
+            MenuItem { title:"全局"; checked:root.mode == "global"; enabled:root.connected && !root.busy; activated => { root.execute("mode:global"); } }
+            MenuItem { title:"直连"; checked:root.mode == "direct"; enabled:root.connected && !root.busy; activated => { root.execute("mode:direct"); } }
+        }
+        MenuSeparator {}
+        MenuItem { title:"退出客户端"; activated => { root.execute("quit"); } }
+    }
+}

@@ -1,0 +1,170 @@
+import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox } from "std-widgets.slint";
+export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, enabled:bool}
+export struct ConfigurationScriptRow {token:string, id:string, name:string, url:string, content:string, detail:string, updating:bool}
+export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string}
+global Colors {in-out property <bool> dark;out property <color> card:dark ? #29292f : #fffbff;out property <color> side:dark ? #25252a : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? #9bc5ff : #007aff;out property <color> selected:dark ? #293f60 : #e3ecff;}
+component Button inherits Rectangle {
+    in property <string> label;in property <bool> primary;in property <bool> enabled:true;callback clicked;
+    min-width:72px;min-height:36px;max-height:36px;border-radius:18px;background:primary ? Colors.accent : Colors.side;opacity:enabled ? 1 : 0.4;
+    HorizontalLayout {padding-left:14px;padding-right:14px;Text {text:root.label;vertical-alignment:center;horizontal-alignment:center;color:root.primary ? (Colors.dark ? #182735 : white) : Colors.text;font-size:13px;}}
+    TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+component IconButton inherits Rectangle {
+    in property <image> icon;in property <bool> enabled:true;in property <string> label;callback clicked;
+    width:36px;height:36px;border-radius:18px;background:touch.has-hover ? Colors.side : transparent;opacity:enabled ? 1 : 0.4;
+    accessible-role:button;accessible-label:label;accessible-action-default=>{if root.enabled {root.clicked();}}
+    Image {x:8px;y:8px;width:20px;height:20px;source:root.icon;colorize:Colors.text;}
+    touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size:15px;overflow:elide;min-width:0px;}
+export component ConfigurationView inherits Rectangle {
+    in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
+    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="proxy-providers" ? "代理集合" : root.custom-section=="rule-providers" ? "规则集合" : "子规则";
+    in property <string> custom-base-token;
+    callback group-save(string,string,string,string,string,string,string);
+    callback script-save(string,string,string,string,string);
+    callback encode-group(string,string,string,string,string)->string;
+    callback parse-group(string)->ConfigurationCustomRow;
+    property <bool> custom-discard;
+    property <string> custom-original-key; property <string> custom-original-code; property <string> custom-original-name; property <string> custom-original-kind; property <string> custom-original-members; property <string> custom-original-providers;
+    property <bool> custom-dirty:root.custom-key!=root.custom-original-key || root.custom-code!=root.custom-original-code || root.custom-name!=root.custom-original-name || root.custom-kind!=root.custom-original-kind || root.custom-members!=root.custom-original-members || root.custom-providers!=root.custom-original-providers;
+    property <string> custom-key;property <string> custom-code;property <string> custom-token;property <string> custom-name;property <string> custom-kind:"select";property <string> custom-members;property <string> custom-providers;property <bool> custom-form;
+    in property <int> open-nonce;in property <int> save-nonce;
+    init=>{root.opened();}
+    changed open-nonce=>{root.opened();}
+    changed save-nonce=>{root.saved();}
+    in property <bool> dark;in property <bool> busy;in property <string> error;
+    in property <string> profile-id;in property <string> profile-name;in property <string> mode;in property <string> script-id;in property <string> match-target;
+    in property <[ConfigurationRuleRow]> rules;in property <[ConfigurationRuleRow]> global-rules;in property <[ConfigurationScriptRow]> scripts;
+    in property <[string]> targets;in property <[string]> actions;
+    in-out property <string> tab:"rules";
+    callback request(string,string,string,string,string);callback closed;
+    callback opened;opened=>{Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
+    changed dark=>{Colors.dark=root.dark;}
+    callback saved;saved=>{rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
+    property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <bool> draft-no-resolve;property <bool> draft-src;
+    property <bool> rule-params:root.draft-action=="GEOIP" || root.draft-action=="IP-ASN" || root.draft-action=="IP-CIDR" || root.draft-action=="IP-CIDR6" || root.draft-action=="IP-SUFFIX" || root.draft-action=="RULE-SET";
+    property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
+    callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;custom-editor.show();}
+    property <string> delete-action;property <string> delete-a;property <string> delete-b;property <string> delete-name;
+    property <bool> script-dirty:root.draft-code!=root.original-code || root.draft-name!=root.original-name || root.draft-url!=root.original-url;
+    background:Colors.card;border-radius:24px;
+    VerticalLayout {padding:20px;spacing:14px;
+        HorizontalLayout {Label {text:root.profile-id=="" ? "规则与脚本" : root.profile-name+(root.custom ? " · 编辑" : " · 扩展");font-size:22px;font-weight:700;horizontal-stretch:1;}
+            IconButton {icon:@image-url("icons/close.svg");label:"关闭";enabled:!root.busy;clicked=>{root.closed();}}
+        }
+        if root.profile-id!="" && !root.custom: HorizontalLayout {spacing:10px;
+            Button {label:"标准";primary:root.mode=="standard";enabled:!root.busy;clicked=>{root.request("mode","standard","","","");root.tab="rules";}}
+            Button {label:"脚本";primary:root.mode=="script";enabled:!root.busy;clicked=>{root.request("mode","script","","","");root.tab="scripts";}}
+            Rectangle {horizontal-stretch:1;}
+        }
+        if !root.custom: HorizontalLayout {spacing:8px;
+            if root.profile-id!="": Button {label:"附加规则";primary:root.tab=="rules";clicked=>{root.tab="rules";}}
+            Button {label:"全局规则";primary:root.tab=="global";clicked=>{root.tab="global";}}
+            Button {label:root.profile-id=="" ? "脚本" : "扩展脚本";primary:root.tab=="scripts";clicked=>{root.tab="scripts";}}
+            Rectangle {horizontal-stretch:1;}
+            if root.tab=="scripts": IconButton {icon:@image-url("icons/refresh.svg");label:"同步全部远程脚本";enabled:!root.busy;clicked=>{root.request("script-update-all","","","","");}}
+            IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{
+                if root.tab=="scripts" {root.draft-script-token="";root.draft-script-id="";root.draft-name="新脚本";root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;script-editor.show();}
+                else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}
+            }}
+        }
+        if root.tab=="rules" && root.profile-id!="": HorizontalLayout {spacing:10px;
+            Label {text:"匹配目标";}
+            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;horizontal-stretch:1;model:root.targets;current-value:root.match-target=="" ? "MATCH" : root.match-target;selected(value)=>{root.request("match-target",value=="MATCH" ? "" : value,"","","");}}
+        }
+        if root.tab=="rules": Label {text:"本配置规则优先于全局规则；目标 MATCH 跟随匹配目标或原配置最后一条 MATCH。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="global": Label {text:root.profile-id=="" ? "全局附加规则。每份配置可分别禁用这些规则。" : "勾选本配置使用的全局规则。规则内容在各配置间共享。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
+        if root.tab!="scripts" && !root.custom: ListView {vertical-stretch:1;for rule[i] in (root.tab=="global" ? root.global-rules : root.rules): Rectangle {height:78px;border-radius:18px;background:Colors.side;
+            HorizontalLayout {padding:10px;spacing:8px;
+                if root.tab=="global" && root.profile-id!="": CheckBox {min-height:28px;max-height:28px;checked:rule.enabled;enabled:!root.busy;toggled=>{root.request("rule-enabled",rule.id,self.checked ? "true" : "false","","");}}
+                VerticalLayout {spacing:4px;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size:12px;color:Colors.muted;}}
+                IconButton {icon:@image-url("icons/edit.svg");label:"编辑规则";enabled:!root.busy;clicked=>{root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;rule-editor.show();}}
+                IconButton {icon:@image-url("icons/delete.svg");label:"删除规则";enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a=root.tab=="global" ? "global" : "profile";root.delete-b=rule.id;root.delete-name=rule.raw;delete-popup.show();}}
+                Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move",root.tab=="global" ? "global" : "profile",i,max(0,min((root.tab=="global" ? root.global-rules.length : root.rules.length)-1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
+            }
+        }}
+        if root.tab=="scripts": Label {text:root.profile-id=="" ? "共享脚本资源。可新建、编辑、同步、排序和删除。" : "选择脚本，再次点击取消选择。只有脚本模式会执行所选脚本。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="scripts": ListView {vertical-stretch:1;for script[i] in root.scripts: Rectangle {height:86px;border-radius:18px;background:root.script-id==script.id ? Colors.selected : Colors.side;
+            HorizontalLayout {padding:10px;spacing:8px;
+                Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:script.detail;font-size:12px;color:Colors.muted;}}TouchArea {enabled:root.profile-id!="" && !root.busy;mouse-cursor:pointer;clicked=>{root.request("script-select",script.id,"","","");}}}
+                if script.url!="": IconButton {icon:@image-url("icons/refresh.svg");label:"同步脚本";enabled:!root.busy && !script.updating;clicked=>{root.request("script-update",script.id,"","","");}}
+                IconButton {icon:@image-url("icons/edit.svg");label:"编辑脚本";enabled:!root.busy;clicked=>{root.draft-script-token=script.token;root.draft-script-id=script.id;root.draft-name=script.name;root.draft-url=script.url;root.draft-code=script.content;root.original-name=script.name;root.original-url=script.url;root.original-code=script.content;root.discard-code=false;script-editor.show();}}
+                IconButton {icon:@image-url("icons/delete.svg");label:"删除脚本";enabled:!root.busy;clicked=>{root.delete-action="script-delete";root.delete-a=script.id;root.delete-b="";root.delete-name=script.name;delete-popup.show();}}
+                Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("script-move",i,max(0,min(root.scripts.length - 1,i+round((self.mouse-y - self.start)/86px))),"","");}}}}
+            }
+        }}
+        if root.custom: HorizontalLayout {spacing:10px;
+            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","代理集合","规则集合","子规则"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="proxy-providers" ? 3 : root.custom-section=="rule-providers" ? 4 : 5;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="代理集合" ? "proxy-providers" : value=="规则集合" ? "rule-providers" : "sub-rules","","","");}}
+            Rectangle {horizontal-stretch:1;}
+            Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=root.custom-section=="proxy-groups";root.custom-code=root.custom-section=="proxy-groups" ? "name: 新策略组\ntype: select\nproxies: [DIRECT]\n" : root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : root.custom-section=="sub-rules" ? "- DOMAIN,example.invalid,DIRECT\n" : "type: http\nurl: https://example.invalid/provider.yaml\ninterval: 86400\n";if root.custom-section=="proxy-groups" {root.custom-name="新策略组";}root.open-custom-editor();}}
+        }
+        if root.custom: Label {text:"策略组 / 节点 / 规则 / 集合。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
+        if root.custom: ListView {vertical-stretch:1;for item[i] in root.custom-rows: Rectangle {height:76px;background:Colors.side;border-radius:18px;
+            HorizontalLayout {padding:10px;spacing:8px;VerticalLayout {Label {text:item.name;font-weight:600;}Label {text:item.kind;font-size:12px;color:Colors.muted;}}
+                IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.custom-key=item.key;root.custom-name=item.name;root.custom-token=item.token;root.custom-code=item.yaml;root.custom-kind=item.kind;root.custom-members=item.members;root.custom-providers=item.providers;root.custom-form=root.custom-section=="proxy-groups";root.open-custom-editor();}}
+                IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="custom-delete";root.delete-a=item.key;root.delete-b=item.token;root.delete-name=item.name;delete-popup.show();}}
+                if root.custom-section=="proxies" || root.custom-section=="proxy-groups" || root.custom-section=="rules": Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("custom-move",i,max(0,min(root.custom-rows.length - 1,i+round((self.mouse-y - self.start)/76px))),item.token,"");}}}}
+            }
+        }}
+        if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+        if root.busy: Label {text:"正在验证并保存…";font-size:12px;color:Colors.muted;}
+    }
+    custom-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
+            HorizontalLayout {Label {text:"自定义配置 · "+root.section-label;font-size:20px;font-weight:700;horizontal-stretch:1;}if root.custom-section=="proxy-groups": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {let code=root.encode-group(root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code);if code!=""{root.custom-code=code;root.custom-form=false;}}else{let parsed=root.parse-group(root.custom-code);if parsed.name!=""{root.custom-name=parsed.name;root.custom-kind=parsed.kind;root.custom-members=parsed.members;root.custom-providers=parsed.providers;root.custom-form=true;}}}}}
+            if root.custom-form: ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
+                Label {text:"名称";}LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.custom-name;}
+                Label {text:"类型";}ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["select","url-test","fallback","load-balance"];current-value<=>root.custom-kind;}
+                Label {text:"节点 / 策略组（每行一个）";}TextEdit {read-only:root.busy;height:110px;text<=>root.custom-members;}
+                Label {text:"引用订阅 / 代理集合（use，每行一个）";}TextEdit {read-only:root.busy;height:90px;text<=>root.custom-providers;}
+                Label {text:"其它 YAML 字段（保存时与上述表单合并）";font-size:12px;color:Colors.muted;}
+                TextEdit {read-only:root.busy;height:150px;text<=>root.custom-code;font-family:"Consolas";font-size:12px;}
+            }}
+            if !root.custom-form: VerticalLayout {spacing:8px;
+                if root.custom-section=="proxy-providers" || root.custom-section=="rule-providers" || root.custom-section=="sub-rules": LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.custom-name;placeholder-text:"集合 / 子规则名称";}
+                TextEdit {vertical-stretch:1;text<=>root.custom-code;font-family:"Consolas";font-size:13px;read-only:root.busy;}
+            }
+            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.custom-discard: Button {label:"继续编辑";clicked=>{root.custom-discard=false;}}Button {label:root.custom-discard ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.custom-discard || !root.custom-dirty {custom-editor.close();}else{root.custom-discard=true;}}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{
+                if root.custom-form {root.group-save(root.custom-key,root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code,root.custom-token);}
+                else {root.request("custom-save",root.custom-key,root.custom-code,root.custom-token,root.custom-name);}
+            }}}
+        }}
+    }
+    rule-editor:=PopupWindow {x:20px;y:20px;width:root.width - 40px;height:root.height - 40px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;
+            Label {text:root.draft-rule-id=="" ? "添加规则" : "编辑规则";font-size:20px;font-weight:700;}
+            ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
+                Label {text:"类型";}ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:root.actions;current-value<=>root.draft-action;}
+                Label {text:"内容";}LineEdit {min-height:36px;max-height:36px;text<=>root.draft-content;enabled:!root.busy && root.draft-action!="MATCH";}
+                Label {text:"目标";}LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-target;}
+                ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:root.targets;current-value:root.draft-target;selected(value)=>{root.draft-target=value;}}
+                CheckBox {min-height:28px;max-height:28px;text:"不解析 IP（no-resolve）";enabled:!root.busy && root.rule-params;checked<=>root.draft-no-resolve;}
+                CheckBox {min-height:28px;max-height:28px;text:"匹配来源（src）";enabled:!root.busy && root.rule-params;checked<=>root.draft-src;}
+                if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+                Rectangle {vertical-stretch:1;}
+            }}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{rule-editor.close();}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{root.request("rule-save",root.draft-scope,root.draft-rule-id,root.draft-action+(root.draft-action=="MATCH" ? "" : ","+root.draft-content)+","+root.draft-target+(root.rule-params && root.draft-no-resolve ? ",no-resolve" : "")+(root.rule-params && root.draft-src ? ",src" : ""),"");}}}
+        }}
+    }
+    script-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
+            Label {text:"编辑脚本";font-size:20px;font-weight:700;}
+            LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-name;placeholder-text:"脚本名称";}
+            LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-url;placeholder-text:"远程脚本 URL（可留空）";}
+            TextEdit {vertical-stretch:1;text<=>root.draft-code;font-family:"Consolas";font-size:13px;read-only:root.busy;}
+            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.discard-code: Label {text:"有未保存的修改，确定放弃？";}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.discard-code: Button {label:"继续编辑";clicked=>{root.discard-code=false;}}
+                Button {label:root.discard-code ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.discard-code || !root.script-dirty {script-editor.close();}else{root.discard-code=true;}}}
+                Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{root.script-save(root.draft-script-id,root.draft-name,root.draft-url,root.draft-code,root.draft-script-token);}}
+            }
+        }}
+    }
+    delete-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:220px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;Label {text:"确定删除？";font-size:20px;font-weight:700;}Label {text:root.delete-name;wrap:word-wrap;vertical-stretch:1;}if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{delete-popup.close();}}Button {label:"删除";enabled:!root.busy;primary:true;clicked=>{root.request(root.delete-action,root.delete-a,root.delete-b,"","");}}}
+        }}
+    }
+}

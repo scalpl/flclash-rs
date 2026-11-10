@@ -1,0 +1,764 @@
+//! Upstream: profiles.dart autoUpdateProfiles + application.dart's 20-minute task.
+use crate::store::{Profile, Settings, Store, SubscriptionInfo};
+use anyhow::{bail, Context, Result};
+use std::{
+    collections::VecDeque,
+    future::Future,
+    io::Read,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
+    thread::JoinHandle,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+pub const CHECK_INTERVAL: Duration = Duration::from_secs(20 * 60);
+const MAX_BYTES: usize = 4 * 1024 * 1024;
+pub fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+pub fn parse_info(value: &str) -> SubscriptionInfo {
+    let mut info = SubscriptionInfo::default();
+    for part in value.split(';') {
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
+        let count = value.trim().parse::<u64>().ok().or_else(|| {
+            value
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map(|n| n as u64)
+        });
+        let Some(count) = count else { continue };
+        match key.trim().to_ascii_lowercase().as_str() {
+            "upload" => info.upload = count,
+            "download" => info.download = count,
+            "total" => info.total = count,
+            "expire" => info.expire = count,
+            _ => {}
+        }
+    }
+    info
+}
+/// Port of common/request.dart:getFileNameForDisposition. Labels only;
+/// never used as profile file paths (those remain numeric IDs).
+pub fn disposition_name(value: &str) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut part = String::new();
+    let mut quoted = false;
+    let mut escape = false;
+    for c in value.chars() {
+        if escape {
+            part.push(c);
+            escape = false;
+            continue;
+        }
+        if c == '\\' && quoted {
+            escape = true;
+            continue;
+        }
+        if c == '"' {
+            quoted = !quoted;
+            continue;
+        }
+        if c == ';' && !quoted {
+            parts.push(std::mem::take(&mut part));
+        } else {
+            part.push(c);
+        }
+    }
+    parts.push(part);
+    let mut plain = None;
+    let mut extended = None;
+    for part in parts.into_iter().skip(1) {
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
+        if key.trim().eq_ignore_ascii_case("filename") {
+            plain = Some(value.trim().to_owned());
+        }
+        if key.trim().eq_ignore_ascii_case("filename*") {
+            if let Some((_, encoded)) = value.trim().split_once("''") {
+                let raw = encoded.as_bytes();
+                let mut bytes = Vec::new();
+                let mut i = 0;
+                let mut valid = true;
+                while i < raw.len() {
+                    if raw[i] == b'%' {
+                        if i + 2 >= raw.len() {
+                            valid = false;
+                            break;
+                        }
+                        let hex = std::str::from_utf8(&raw[i + 1..i + 3])
+                            .ok()
+                            .and_then(|s| u8::from_str_radix(s, 16).ok());
+                        if let Some(b) = hex {
+                            bytes.push(b);
+                            i += 3;
+                        } else {
+                            valid = false;
+                            break;
+                        }
+                    } else {
+                        bytes.push(raw[i]);
+                        i += 1;
+                    }
+                }
+                if valid {
+                    extended = String::from_utf8(bytes).ok();
+                }
+            }
+        }
+    }
+    extended
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| plain.filter(|s| !s.trim().is_empty()))
+}
+fn network_error(error: reqwest::Error) -> anyhow::Error {
+    #[cfg(test)]
+    let error = {
+        let clean = error.without_url();
+        eprintln!("subscription test transport: {clean:?}");
+        clean
+    };
+    // Never put subscription URLs or proxy credentials into UI errors or logs.
+    anyhow::anyhow!(if error.is_timeout() {
+        "订阅下载超时"
+    } else if error.is_connect() {
+        "订阅连接失败，请检查网络"
+    } else {
+        "订阅下载失败，请检查网络、证书或服务器响应"
+    })
+}
+fn wait<T>(
+    runtime: &tokio::runtime::Runtime,
+    cancel: &AtomicBool,
+    future: impl Future<Output = std::result::Result<T, reqwest::Error>>,
+) -> Result<T> {
+    let mut future = Box::pin(future);
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("更新已取消");
+        }
+        if let Ok(result) = runtime.block_on(async {
+            tokio::time::timeout(Duration::from_millis(100), future.as_mut()).await
+        }) {
+            return result.map_err(network_error);
+        }
+    }
+}
+fn decode(bytes: Vec<u8>) -> Result<Vec<u8>> {
+    let gzip = bytes.starts_with(&[0x1f, 0x8b]);
+    let zlib = bytes.len() > 1
+        && bytes[0] == 0x78
+        && ((bytes[0] as u16) * 256 + bytes[1] as u16) % 31 == 0;
+    if !gzip && !zlib {
+        return Ok(bytes);
+    }
+    let reader: Box<dyn Read> = if gzip {
+        Box::new(flate2::read::GzDecoder::new(bytes.as_slice()))
+    } else {
+        Box::new(flate2::read::ZlibDecoder::new(bytes.as_slice()))
+    };
+    let mut result = Vec::new();
+    reader
+        .take((MAX_BYTES + 1) as u64)
+        .read_to_end(&mut result)
+        .context("压缩订阅内容无效")?;
+    if result.len() > MAX_BYTES {
+        bail!("解压后的订阅内容超过 4 MiB");
+    }
+    Ok(result)
+}
+pub struct Download {
+    pub suggested_name: Option<String>,
+    pub bytes: Vec<u8>,
+    pub info: Option<SubscriptionInfo>,
+    pub runtime: Vec<u8>,
+}
+#[derive(Clone)]
+pub struct Request {
+    pub profile: Profile,
+    pub new: bool,
+    pub automatic: bool,
+}
+pub struct Completed {
+    pub request: Request,
+    pub result: Result<Download>,
+}
+struct Running {
+    request: Request,
+    receive: mpsc::Receiver<Completed>,
+    thread: JoinHandle<()>,
+}
+pub struct Jobs {
+    queue: VecDeque<Request>,
+    running: Option<Running>,
+    checked: Option<Instant>,
+    auto_batch: bool,
+    cancel: Arc<AtomicBool>,
+}
+impl Jobs {
+    pub fn new(cancel: Arc<AtomicBool>) -> Self {
+        Self {
+            queue: VecDeque::new(),
+            running: None,
+            checked: None,
+            auto_batch: false,
+            cancel,
+        }
+    }
+    pub fn needs_check(&self, clock: Instant) -> bool {
+        !self.active()
+            && self
+                .checked
+                .is_none_or(|last| clock.saturating_duration_since(last) >= CHECK_INTERVAL)
+    }
+    pub fn scan(&mut self, profiles: Vec<Profile>, now: u64, clock: Instant) {
+        self.checked = Some(clock);
+        for profile in profiles {
+            if profile.due(now) {
+                let _ = self.enqueue(Request {
+                    profile,
+                    new: false,
+                    automatic: true,
+                });
+            }
+        }
+        self.auto_batch = self.active();
+    }
+    pub fn enqueue(&mut self, request: Request) -> Result<bool> {
+        if let Some(running) = &self.running {
+            if running.request.profile.id == request.profile.id
+                && running.request.profile.source == request.profile.source
+            {
+                return Ok(false);
+            }
+        }
+        if let Some(index) = self
+            .queue
+            .iter()
+            .position(|job| job.profile.id == request.profile.id)
+        {
+            self.queue[index] = request;
+            return Ok(false);
+        }
+        if self.queue.len() >= 1000 {
+            bail!("等待更新的配置过多，请稍后重试");
+        }
+        self.queue.push_back(request);
+        Ok(true)
+    }
+    pub fn state(&self, id: &str) -> &'static str {
+        if self
+            .running
+            .as_ref()
+            .is_some_and(|job| job.request.profile.id == id)
+        {
+            "更新中"
+        } else if self.queue.iter().any(|job| job.profile.id == id) {
+            "等待更新"
+        } else {
+            ""
+        }
+    }
+    pub fn importing(&self) -> bool {
+        self.running.as_ref().is_some_and(|j| j.request.new) || self.queue.iter().any(|j| j.new)
+    }
+    pub fn active(&self) -> bool {
+        self.running.is_some() || !self.queue.is_empty()
+    }
+    pub fn take(&mut self) -> Option<Completed> {
+        let result = match self.running.as_ref()?.receive.try_recv() {
+            Ok(result) => Some(result),
+            Err(mpsc::TryRecvError::Empty) => return None,
+            Err(mpsc::TryRecvError::Disconnected) => Some(Completed {
+                request: self.running.as_ref()?.request.clone(),
+                result: Err(anyhow::anyhow!("后台更新任务异常结束")),
+            }),
+        };
+        if let Some(running) = self.running.take() {
+            let _ = running.thread.join();
+        }
+        if self.queue.is_empty() && self.auto_batch {
+            self.checked = Some(Instant::now());
+            self.auto_batch = false;
+        }
+        result
+    }
+    pub fn start(
+        &mut self,
+        home: PathBuf,
+        settings: Settings,
+        proxy: Option<String>,
+    ) -> Result<bool> {
+        if self.running.is_some() {
+            return Ok(false);
+        }
+        let mut discarded = false;
+        let request = loop {
+            let Some(mut request) = self.queue.pop_front() else {
+                if discarded && self.auto_batch {
+                    self.checked = Some(Instant::now());
+                    self.auto_batch = false;
+                }
+                return Ok(discarded);
+            };
+            if !request.new {
+                let current = Store { dir: home.clone() }
+                    .profiles()?
+                    .into_iter()
+                    .find(|p| p.id == request.profile.id);
+                let Some(current) = current else {
+                    discarded = true;
+                    continue;
+                };
+                if request.automatic && !current.due(unix_now()) {
+                    discarded = true;
+                    continue;
+                }
+                request.profile = current;
+            }
+            break request;
+        };
+        let (send, receive) = mpsc::channel();
+        let cancel = self.cancel.clone();
+        let task = request.clone();
+        let thread = std::thread::Builder::new()
+            .name("subscription-update".into())
+            .spawn(move || {
+                let result = fetch(&home, &settings, &task.profile, proxy, cancel.as_ref());
+                let _ = send.send(Completed {
+                    request: task,
+                    result,
+                });
+            })?;
+        self.running = Some(Running {
+            request,
+            receive,
+            thread,
+        });
+        Ok(true)
+    }
+    pub fn shutdown(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+        self.queue.clear();
+        if let Some(task) = self.running.take() {
+            let _ = task.thread.join();
+        }
+    }
+}
+impl Drop for Jobs {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+fn fetch(
+    home: &std::path::Path,
+    settings: &Settings,
+    profile: &Profile,
+    proxy: Option<String>,
+    cancel: &AtomicBool,
+) -> Result<Download> {
+    if profile.id.is_empty() || !profile.id.chars().all(|c| c.is_ascii_digit()) {
+        bail!("无效配置 ID");
+    }
+    let (bytes, info, suggested_name) = if profile.remote() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        // reqwest constructs timers when send() is called, before first poll.
+        let _runtime_context = runtime.enter();
+        let mut builder = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(20));
+        if let Some(proxy) = proxy {
+            builder = builder.proxy(reqwest::Proxy::custom(move |url| {
+                if url
+                    .host_str()
+                    .is_some_and(|h| h == "localhost" || h == "127.0.0.1" || h == "::1")
+                {
+                    None
+                } else {
+                    Some(proxy.clone())
+                }
+            }));
+        }
+        let client = runtime
+            .block_on(async { builder.build() })
+            .map_err(network_error)?;
+        let mut response = wait(
+            &runtime,
+            cancel,
+            client
+                .get(&profile.source)
+                .header("User-Agent", "clash.meta/flclash-rs")
+                .send(),
+        )?;
+        if !response.status().is_success() {
+            bail!("订阅服务器返回 HTTP {}", response.status().as_u16());
+        }
+        let suggested_name = response
+            .headers()
+            .get("content-disposition")
+            .and_then(|h| h.to_str().ok())
+            .and_then(disposition_name);
+        let info = response
+            .headers()
+            .get("subscription-userinfo")
+            .and_then(|h| h.to_str().ok())
+            .map(parse_info);
+        let mut bytes = Vec::new();
+        while let Some(chunk) = wait(&runtime, cancel, response.chunk())? {
+            if bytes.len().saturating_add(chunk.len()) > MAX_BYTES {
+                bail!("订阅内容超过 4 MiB");
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        (decode(bytes)?, info, suggested_name)
+    } else {
+        let path = std::path::Path::new(profile.source.trim_matches('"'));
+        if std::fs::metadata(path)?.len() > MAX_BYTES as u64 {
+            bail!("配置文件超过 4 MiB");
+        }
+        (
+            std::fs::read(path).context("无法读取本地配置文件")?,
+            None,
+            path.file_name().map(|n| n.to_string_lossy().into_owned()),
+        )
+    };
+    if cancel.load(Ordering::Relaxed) {
+        bail!("更新已取消");
+    }
+    crate::store::validate_profile(&bytes)?;
+    let store = Store { dir: home.into() };
+    let mut candidate = settings.clone();
+    candidate.active_profile = profile.id.clone();
+    let runtime = store.runtime_content(&candidate, &bytes)?;
+    std::fs::create_dir_all(home.join("updates"))?;
+    let staging = home.join(format!("updates/candidate-{}.yaml", profile.id));
+    struct Staging(PathBuf);
+    impl Drop for Staging {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let _staging = Staging(staging.clone());
+    std::fs::write(&staging, &runtime)?;
+    let core = crate::bootstrap::bundled_core().context("缺少用于校验订阅的 mihomo 内核")?;
+    crate::bootstrap::validate_cancellable(
+        &core,
+        home,
+        &staging,
+        &home.join(format!("updates/validation-{}.log", profile.id)),
+        cancel,
+    )?;
+    Ok(Download {
+        suggested_name,
+        bytes,
+        info,
+        runtime,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn disposition_names_preserve_quotes_unicode_and_precedence() {
+        assert_eq!(
+            disposition_name(
+                "attachment; filename=plain.yaml; filename*=UTF-8''%E8%AE%A2%E9%98%85%2B.yaml"
+            )
+            .as_deref(),
+            Some("订阅+.yaml")
+        );
+        assert_eq!(
+            disposition_name(r#"attachment; filename="a;b.yaml""#).as_deref(),
+            Some("a;b.yaml")
+        );
+        assert_eq!(
+            disposition_name("attachment; filename*=UTF-8''a+b.yaml").as_deref(),
+            Some("a+b.yaml")
+        );
+        assert_eq!(
+            disposition_name("attachment; filename=plain.yaml; filename*=UTF-8''%ZZ").as_deref(),
+            Some("plain.yaml")
+        );
+        assert!(disposition_name("attachment").is_none());
+    }
+
+    use std::io::Write;
+
+    #[test]
+    fn upstream_defaults_due_dates_and_local_exclusion() {
+        let mut p: Profile = serde_json::from_str(
+            r#"{"id":"1","name":"legacy","source":"https://example.invalid/sub"}"#,
+        )
+        .unwrap();
+        assert!(p.auto_update);
+        assert_eq!(p.update_minutes, 1440);
+        assert!(p.due(100));
+        p.last_update = Some(100);
+        assert!(!p.due(86499));
+        assert!(p.due(86500));
+        assert!(!p.due(99));
+        p.auto_update = false;
+        assert!(!p.due(u64::MAX));
+        p.auto_update = true;
+        p.source = "C:/fixture.yaml".into();
+        assert!(!p.due(u64::MAX));
+    }
+
+    #[test]
+    fn scheduler_retries_next_scan_and_replaces_queued_edits() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let mut jobs = Jobs::new(cancel);
+        let clock = Instant::now();
+        let p = Profile {
+            id: "1".into(),
+            source: "https://example.invalid/sub".into(),
+            ..Default::default()
+        };
+        assert!(jobs.needs_check(clock));
+        jobs.scan(vec![p.clone()], 100, clock);
+        assert_eq!(jobs.queue.len(), 1);
+        assert_eq!(jobs.state("1"), "等待更新");
+        let edited = Profile {
+            source: "https://example.invalid/new".into(),
+            ..p.clone()
+        };
+        jobs.enqueue(Request {
+            profile: edited,
+            new: false,
+            automatic: false,
+        })
+        .unwrap();
+        assert_eq!(jobs.queue.len(), 1);
+        assert!(jobs.queue[0].profile.source.ends_with("/new"));
+        // A failed attempt must leave last_update unchanged and retry next scan.
+        jobs.queue.clear();
+        jobs.auto_batch = false;
+        assert!(!jobs.needs_check(clock + CHECK_INTERVAL - Duration::from_secs(1)));
+        assert!(jobs.needs_check(clock + CHECK_INTERVAL));
+        jobs.scan(vec![p], 100, clock + CHECK_INTERVAL);
+        assert_eq!(jobs.queue.len(), 1);
+    }
+
+    #[test]
+    fn headers_and_unlabelled_compression_are_parsed_and_bounded() {
+        let info =
+            parse_info("upload=12.9; download=23; total=100; expire=999; unknown=2; total=NaN");
+        assert_eq!(
+            (info.upload, info.download, info.total, info.expire),
+            (12, 23, 100, 999)
+        );
+        let payload = b"proxies: []\nrules: [MATCH,DIRECT]\n";
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(payload).unwrap();
+        assert_eq!(decode(gz.finish().unwrap()).unwrap(), payload);
+        let mut zl = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        zl.write_all(payload).unwrap();
+        assert_eq!(decode(zl.finish().unwrap()).unwrap(), payload);
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        gz.write_all(&vec![b' '; MAX_BYTES + 1]).unwrap();
+        assert!(decode(gz.finish().unwrap()).is_err());
+    }
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            let p = std::env::temp_dir().join(format!(
+                "flclash-sub-test-{}",
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(p.join("profiles")).unwrap();
+            Self(p)
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            assert_eq!(
+                self.0.canonicalize().unwrap().parent().unwrap(),
+                std::env::temp_dir().canonicalize().unwrap()
+            );
+            std::fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn edited_preferences_survive_updates_and_invalid_edits_do_not_write() {
+        let f = Fixture::new();
+        let store = Store { dir: f.0.clone() };
+        let mut p = Profile {
+            id: "1".into(),
+            name: "old".into(),
+            source: "https://example.invalid/old".into(),
+            last_update: Some(123),
+            ..Default::default()
+        };
+        store.commit_profile(&p, b"proxies: []\n", None).unwrap();
+        let before = std::fs::read(f.0.join("profiles.json")).unwrap();
+        assert!(store
+            .configure_profile("1", "new", &p.source, true, "0")
+            .is_err());
+        assert_eq!(std::fs::read(f.0.join("profiles.json")).unwrap(), before);
+        p = store
+            .configure_profile("1", "edited", "https://example.invalid/new", false, "")
+            .unwrap();
+        assert_eq!(p.last_update, None);
+        assert_eq!(p.update_minutes, 1440);
+        assert!(!p.auto_update);
+        p.last_update = Some(456);
+        store
+            .commit_profile(&p, b"proxies: []\nrules: []\n", None)
+            .unwrap();
+        let restored = store.profiles().unwrap().remove(0);
+        assert_eq!(restored.name, "edited");
+        assert!(!restored.auto_update);
+        assert_eq!(restored.last_update, Some(456));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn metadata_lock_rolls_back_profile_and_retains_runtime() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = Fixture::new();
+        let store = Store { dir: f.0.clone() };
+        let p = Profile {
+            id: "1".into(),
+            ..Default::default()
+        };
+        store
+            .commit_profile(&p, b"proxies: []\n", Some(b"old runtime"))
+            .unwrap();
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(f.0.join("profiles.json"))
+            .unwrap();
+        assert!(store
+            .commit_profile(&p, b"proxies: []\nrules: []\n", Some(b"new runtime"))
+            .is_err());
+        assert_eq!(
+            std::fs::read(f.0.join("profiles/1.yaml")).unwrap(),
+            b"proxies: []\n"
+        );
+        assert_eq!(
+            std::fs::read(f.0.join("runtime.yaml")).unwrap(),
+            b"old runtime"
+        );
+        drop(lock);
+    }
+
+    #[test]
+    #[ignore = "loopback HTTP + bundled real mihomo validation"]
+    fn downloads_validate_metadata_and_failures_preserve_saved_profile() {
+        use std::net::TcpListener;
+        let f = Fixture::new();
+        let store = Store { dir: f.0.clone() };
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            for (status, body) in [
+                ("200 OK", "proxies: []\nrules: [\"MATCH,DIRECT\"]\n"),
+                ("403 Forbidden", "denied"),
+            ] {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut request = Vec::new();
+                let mut chunk = [0; 512];
+                while !request.windows(4).any(|w| w == b"\r\n\r\n") && request.len() < 8192 {
+                    let count = socket.read(&mut chunk).unwrap();
+                    if count == 0 {
+                        break;
+                    }
+                    request.extend_from_slice(&chunk[..count]);
+                }
+                let response=format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nSubscription-Userinfo: upload=12; download=34; total=100\r\nContent-Disposition: attachment; filename*=UTF-8''server%2Bname.yaml\r\nConnection: close\r\n\r\n{body}",body.len());
+                socket.write_all(response.as_bytes()).unwrap();
+                // Content-Length completes the response. Let the client close
+                // before dropping the socket; avoid Windows half-close resets.
+                let mut tail = Vec::new();
+                let _ = socket.read_to_end(&mut tail);
+                eprintln!(
+                    "fixture completed {status}, request bytes {}",
+                    request.len()
+                );
+            }
+        });
+        let p = Profile {
+            id: "1".into(),
+            source: format!("http://{address}/sub?token=never-show-this"),
+            ..Default::default()
+        };
+        let settings = Settings {
+            managed_port: Some(17890),
+            ..Default::default()
+        };
+        let cancel = AtomicBool::new(false);
+        let result = fetch(&f.0, &settings, &p, None, &cancel).unwrap();
+        assert_eq!(result.info.as_ref().unwrap().download, 34);
+        assert_eq!(result.suggested_name.as_deref(), Some("server+name.yaml"));
+        store.commit_profile(&p, &result.bytes, None).unwrap();
+        let old = std::fs::read(f.0.join("profiles/1.yaml")).unwrap();
+        let error = fetch(&f.0, &settings, &p, None, &cancel)
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains("403"));
+        assert!(!error.contains("token"));
+        assert_eq!(std::fs::read(f.0.join("profiles/1.yaml")).unwrap(), old);
+        assert!(!f.0.join("updates/candidate-1.yaml").exists());
+        server.join().unwrap();
+    }
+
+    #[test]
+    #[ignore = "loopback stall and cancellation"]
+    fn stalled_download_cancels_without_waiting_for_network_timeout() {
+        use std::net::TcpListener;
+        let f = Fixture::new();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (accepted, receive) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            accepted.send(()).unwrap();
+            let _ = released.recv_timeout(Duration::from_secs(5));
+            drop(socket);
+        });
+        let mut jobs = Jobs::new(Arc::new(AtomicBool::new(false)));
+        jobs.enqueue(Request {
+            profile: Profile {
+                id: "1".into(),
+                source: format!("http://{address}/stall"),
+                ..Default::default()
+            },
+            new: true,
+            automatic: false,
+        })
+        .unwrap();
+        jobs.start(f.0.clone(), Settings::default(), None).unwrap();
+        receive.recv_timeout(Duration::from_secs(5)).unwrap();
+        let clock = Instant::now();
+        jobs.shutdown();
+        assert!(clock.elapsed() < Duration::from_secs(2));
+        release.send(()).unwrap();
+        server.join().unwrap();
+    }
+}

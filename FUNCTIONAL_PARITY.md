@@ -1,0 +1,59 @@
+# 功能迁移清单
+
+核对日期：2026-11-10（Asia/Shanghai）。目标是功能等价；0.30.0 仍是迁移中的版本。
+
+参考源码位于 `.dev/flclash-reference`，上游为 https://github.com/chen08209/FlClash 。
+
+本轮参考提交：`be84736605527034689c95bf27828ff27d912c5e`。
+
+| 原版入口 | 原版实现 | 本版本状态 |
+| --- | --- | --- |
+| 配置与订阅 | `lib/models/profile.dart`、`lib/providers/actions/profiles.dart`、`lib/views/profiles/edit.dart`、`lib/application.dart` | 部分：后台导入 / 单项及全部更新、紧凑卡片、点击应用、右键编辑 / 同步、添加弹窗、拖动排序及保存、名称和 URL 编辑、自动更新开关 / 分钟间隔、订阅配额与最后更新时间。远程默认 1440 分钟；启动后和每轮结束 20 分钟后检查，失败下轮重试。本地不自动更新；先下载解压和真实内核校验，再提交，活动自有内核重新应用并回退失败；外部内核手动应用。更多子菜单已支持复制链接、二维码、原始 YAML 导出、本项目运行配置只读预览；删除确认、选择首个剩余配置、最后一份停止自有内核并支持失败回退。已接入标准 / 脚本扩展、共享规则 / 脚本、基础自定义配置、共享节点池、use 订阅注入及引用刷新 / 改名跟随；详见 CONFIGURATION_PARITY.md。完整协议表单、整份自定义导入及关联删除提示仍待迁移。已补配置文件入口：原始 YAML 文本编辑、未保存确认、生成运行配置后真实内核校验、活动自有内核应用与文件 / 内核失败回退，拒绝覆盖编辑期间已更新的文件并等待进行中的下载结束。文件编辑保存独立提交；原版先暂存在编辑页、再统一确认的步骤尚未对齐。语法高亮 / 行号 / 搜索替换等完整代码编辑器仍未迁移；已补上传文件替换草稿、确认放弃未保存修改、原生文件选择器与有界 UTF-8 读取，保存复用校验 / 回退；已补齐 Content-Disposition 名称回退并保留下载期间名称编辑 |
+| 策略组 | `lib/views/proxies/proxies.dart`、`list.dart`、`common.dart`，`lib/common/compute.dart`、`layout.dart` | 已迁移列表、标签页及三点菜单选项；另有用户授权的折叠分组。共用节点过滤、排序、选择与测速；模型增量更新，彩色国旗复用原版 Twemoji 图形；显示偏好持久化并随本项目备份恢复。卡片尺寸按 Slint 字体适配，非 Flutter 像素等同；按配置保存当前组、展开状态和选择（含计算组覆盖 / 取消），启动与重载通过原版 setup 恢复；已按 URL 记录延迟、排队 / 运行阶段和失败类别，32 并发后台测试；支持完整节点范围和缓存切页。已补齐全局超时选项、按组 600ms 防抖与连接处理偏好；自定义配置及 pinned 部分上下文操作仍待迁移，见 PROXY_PARITY.md |
+| 仪表盘连接表格 | `lib/views/dashboard/widgets/connections_table.dart` | 三个标签在卡片内切换实时连接、最近请求、DNS；真实累计计数和完整已收集数据排序后最多 100 行事件 / 连接，来源头像、独立列与隔行底色。点击记录进入对应页查看详情；已按原版 620 / 880 表格宽度断点显示协议 / 时长及规则列；已补齐三个标签的三态排序、拖动列宽 / 重置及分别保存、ZIP 备份往返；已补齐溢出时 44px 底部渐隐及宽表格 TCP / UDP 数量提示 |
+| 仪表盘策略组摘要 | lib/views/dashboard/widgets/proxy_groups.dart、card.dart:DashboardFadeOut | 部分：当前组 / 出口、单列 / 双列响应式网格、标准 / 紧凑尺寸与间距、按 URL 和当前选路统计超时组数、首字符图标回退、国旗与溢出时 44px 渐隐。组列表增量更新，保留原生列表。自定义图标资源、全局缩放、更多摘要形态仍待迁移；已接入桌面右侧弹层选择器，复用代理页视图和选路逻辑，独立搜索并在关闭后恢复原查询 / 滚动位置；移动底部抽屉及转场仍待迁移 |
+| 活动连接 | `lib/views/connection/requests.dart`、`tracker_speed_ranker.dart`、`tracker_info_table.dart` | 响应式卡片 / 表格、字段与分组 / 筛选 / 列操作共用请求适配层；首次速率 0，500ms 内复用样本，0.5 平滑与桶内稳定顺序；单条 / 全部关闭、复制与详情。原版 MITM 操作和行过渡动效仍未完整迁移，见 REQUEST_PARITY.md |
+| 日志输出 | `lib/models/config.dart:openLogs`、`lib/manager/core_manager.dart:_syncLogStream`、`lib/views/navigation.dart`、`core/log.go` | 0.23.0：默认关闭，常规开关控制入口与订阅；开启后切页、隐藏窗口继续收集，关闭停止订阅且保留已有记录。事件内核复用 log.start / log.stop；日志独立有界队列，不挤占请求 / DNS 队列。HTTP 模式后台订阅兼容；偏好持久化及 ZIP 备份，旧备份缺少该字段时保留本机值。0.24.0：按原版消息 / 级别全词 AND 搜索、级别多选 OR、出现级别计数及保留已选缺失项、时间与路由 / 错误卡片、完整消息右键复制，原生另存为导出全部已收集记录（不受筛选影响），格式按 encodeLogsTask / Log.toString；上限纠正为 5,000 条。0.25.0 接入默认跟随尾部、用户回滚暂停、按稳定 ID 保留裁剪掉的前缀（最多 10,000 条）、到底部恢复最新 5,000 条；搜索 / 筛选独立保留，隐藏窗口保留原生日志模型。0.26.0 接入桌面浮动滚动条、6/10px 悬停加粗、48px 最小滑块、按筛选后记录位置显示时间、松手 500ms 后 150ms 淡出和空闲淡出，轨道分页及拖动释放跟随；无溢出 / 空列表不显示。仍使用移植版正向列表（最新在下），与原版 reverse 轴的视觉顺序尚有差异；文字选择细节及其余转场仍待迁移；原有单帧 / 单行传输边界未扩大 |
+| 工具 | `lib/views/tools.dart` | 已拆分资源、主题、备份恢复、进阶配置、常规、关于与免责声明；连接设置单独进入 |
+| DNS 查询 | `lib/views/dns_queries.dart`、`core/hooks.go`、`core/dns_query.go` | 已接入定制内核 `dns.DefaultQueryNotify` 事件；支持最近 1,000 条、时间 / 域名 / 类型 / 发起者 / 结果 / 耗时表格，域名 / 上游 / 答案 / 错误搜索、类型筛选、暂停、清空与详情。已接入原版 dns.clearCache 独立清缓存操作，保留历史；通用 HTTP 不伪装等价。不是轮询活动连接推导的记录 |
+| 资源 | `lib/views/resources.dart` | 部分：代理集合、规则集合列表及 HTTP 资源更新；本机地理数据库大小及内核数据库更新。已接入共享脚本 CRUD、排序、单项 / 全部后台同步及原版自动更新开关 / 间隔；图标集尚未迁移 |
+| 最近请求 | `lib/views/connection/requests.dart`、`tracker_info_item.dart`、`record_table.dart`、`record_filter.dart`、`core/hooks.go`、`core/request_traffic.go` | 真实 request / requestTraffic 事件；标题下拉、响应式卡片 / 表格、完整字段、组合搜索 / 筛选、分组、三态排序、列宽、上下文复制 / 关闭与跟随保留。开源核心没有 MITM 处理器；已由本项目本地代理提供 HTTP/1.1 解密 / 转发 / 捕获，交换记录详情 UI 仍待迁移；行过渡动效仍未完整移植；逐项来源与状态见 REQUEST_PARITY.md |
+| 语言 | `lib/views/tools.dart` 的 `_LocaleItem`、`lib/l10n` | 未迁移；当前为中文 |
+| 主题 | `lib/views/theme.dart` | 部分：跟随系统 / 浅色 / 深色模式、Windows 应用主题只读检测、运行中刷新、持久化与 ZIP 备份；主色、字体、缩放、玻璃效果等未迁移 |
+| 快捷键管理 | `lib/views/hotkey.dart`、`lib/manager/hotkey_manager.dart`、`plugins/rust_api/rust/src/hotkey` | 部分：已有 Rust 注册、按键转换、管理入口和动作分发；注册 / 暂停恢复 / 冲突 / 清理及 12 项动作映射已通过隔离测试；离屏覆盖物理组合录制、冲突转移、无修饰键拒绝、Esc 取消和移除。没有向桌面发送按键或触发网络 / 退出动作 |
+| 备份与恢复 | `lib/views/backup_and_restore.dart`、`lib/providers/actions/backup.dart` | 部分：本地 ZIP、原生文件选择器、WebDAV PUT/GET 与认证。恢复前完整校验，追加配置并保留本机密钥；已纳入脚本、全局规则、扩展、共享节点与 dialer，恢复重映射 ID / 引用 / 重名并清理失败残留；不支持原版 SQLite 及图标集 / 缓存的全量备份 |
+| 进阶配置 | `lib/views/config/advanced.dart` | 部分：独立 YAML 覆写编辑器、深层对象合并、列表替换、真实内核验证与热加载、失败恢复旧覆写。配置脚本已接入原版引擎；原版完整设置表单和过滤器未迁移；MITM 已单独成页 |
+| 常规 | `lib/views/config/general.dart` | 部分：关闭到托盘、LAN、IPv6、TCP 并发、进程识别、日志级别。已接入原版延迟测试超时选项及自动关闭连接偏好；已补齐静默启动与自动运行；已接入 Windows 当前用户登录启动；自动更新、其他设置未迁移 |
+| MITM | `lib/views/config/mitm.dart`、`lib/providers/mitm.dart`、`lib/common/mitm_trust.dart`、`lib/features/connection/mitm_exchanges.dart` | 部分：自有本地 HTTP/1.1 代理，按主机列表解密、非匹配主机透传、上游仍走 mihomo、普通 HTTP 绝对 URL 转发、有界交换 / body 捕获；本地 CA 首启生成，私钥 DPAPI 保护，工具 → MITM 页可配置并显示指纹 / 文件路径。未完成：证书自动安装 / 移除、HTTP/2、WebSocket / QUIC、URL / 头 / body 重写、map-local、MITM 脚本、模块、交换详情 / body UI、重放。详见 docs/MITM_PLAN.md |
+| 关于与免责声明 | `lib/views/about.dart`、`lib/views/disclaimer.dart` | 本项目版本、实现与许可信息；尚未迁移原版更新检查等交互 |
+
+## 数据行为
+
+- 覆写不写回订阅原文件。`overrides.yaml` 独立存放，更新订阅后继续应用；“配置文件”编辑由用户明确保存到原始 YAML，后续订阅更新仍会替换这些手工修改。
+- 从订阅继承的监听器先做隔离，用户明确保存的 LAN、TUN 或 DNS 覆写随后生效。控制器仍限定本地，独立代理端口仍由程序管理。
+- 独立内核之前保存的端口若被 Windows 系统保留，会重新选择可用端口；已有监听服务与外部控制器设置不会因此被改写。
+- 保存内核设置前运行随包内核 `-t`；验证失败恢复旧覆写并重新生成运行配置。
+- 本地 ZIP 使用 `flclash-rs-config`、版本 1 的清单，包含配置 YAML、订阅来源、选择状态、主题、关闭行为、策略组 / 请求页显示偏好和覆写。包含配置扩展、全局规则、脚本和共享节点池；控制器密钥不导出。
+- 恢复仅导入新 ID，不覆盖已有配置；保留目标机器的控制器地址、可执行文件路径、独立端口和密钥。备份不包含 provider 缓存和 Geo 数据，因此不是全量迁移包。
+- WebDAV 凭据仅保存在当前界面会话。URL 应指向一个完整 ZIP 文件；不自动创建远程目录，不跟随重定向。
+- DNS 和最近请求已接入原版定制内核协议。使用本地所有者 / SYSTEM 管道，读取线程独立于窗口显示，隐藏时仍收集。IPC 事件队列 256 项、单事件上限 16 KiB、帧上限 4 MiB；页面报告本地丢弃数，上游队列丢弃无法统计。历史仅在内存中保留，退出清空。
+- 通用 mihomo HTTP 模式及外部控制器连接不能提供相同历史，页面会明确提示；不会以轮询活动连接制造完整历史的假象。脚本引擎及标准 / 自定义核心配置管线已接入；完整表单和整份导入流程仍待迁移。
+
+## 验证入口
+
+0.28.0：测试服务器关闭方式修正后，完整串行回归 92/92 通过；并行真实内核测试仍有一次超时，未宣称解决所有环境性连接错误。最终 183 个离屏状态通过，详细失败与通过记录见 VALIDATION.md。
+
+0.27.0 本轮新增的配置文件编辑测试通过；完整串行回归 90 通过、1 项策略组缓存 / 测速测试失败，单独复核仍失败，根因未确认。不能把已迁移或能渲染等同于所有行为均已验证通过，具体记录见 VALIDATION.md。
+
+`cargo test --offline --locked -- --include-ignored` 验证 ZIP 往返、密钥保留、损坏清单拒绝恢复、YAML 合并、订阅隔离、WebDAV 本地 HTTP 上传下载和认证，以及真实 mihomo 的资源列表和覆写热加载。
+
+离屏预览只渲染界面。`--verify-session` 创建短暂后台托盘会话，不显示桌面窗口，不开启系统代理或 TUN；退出后停止它自己启动的内核。
+
+## 上游跟进
+
+源码入口、适配模块和更新步骤见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。优先完整功能和可维护性，再适度节省内存；三种布局共用业务逻辑，不为极限节省引入复杂的手动可见区域裁剪。
+
+0.13.0：常规设置增加 onlyStatisticsProxy（默认 false），对应 actions/common.dart、config/general.dart、core/connection.go；worker / api 直接读取事件内核实时率及累计量，偏好保存与备份。HTTP 无此累计口径时显示不可用；连接列表保持完整，统计范围不充当请求筛选。
+`n0.30.0：116 项完整串行测试、最终发布 EXE 的 201 个离屏状态 / 操作断言及隔离后台会话通过。配置管线范围和缺口见 CONFIGURATION_PARITY.md，详细记录见 VALIDATION.md。
+
+2026-11-10 状态更新：用户已要求实现 MITM，撤销此前暂缓。现有自有 HTTP/1.1 本地代理、本地 CA 和设置页；HTTP/2、脚本 / 重写、证书自动安装和交换详情 UI 仍未完成。旧记录保留为历史依据，详见 docs/MITM_PLAN.md。

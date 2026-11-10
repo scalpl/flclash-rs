@@ -1,0 +1,326 @@
+//! The local certificate authority the MITM proxy signs decrypted hosts with.
+//! The key never leaves the data directory in clear: it is DPAPI-protected like
+//! the controller secret, while the certificate itself is public.
+use super::{base64, MitmCertificate};
+use anyhow::{bail, Context, Result};
+use chrono::Datelike;
+use rcgen::{
+    date_time_ymd, BasicConstraints, Certificate, CertificateParams, DnType,
+    ExtendedKeyUsagePurpose, IsCa, KeyPair, KeyUsagePurpose,
+};
+use std::{
+    collections::{HashMap, VecDeque},
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+
+const CERT_FILE: &str = "ca.pem";
+const KEY_FILE: &str = "ca-key.dpapi";
+const INFO_FILE: &str = "ca.json";
+const CA_DAYS: i64 = 3650;
+const LEAF_DAYS: i64 = 365;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Issued {
+    pub cert_pem: String,
+    pub key_pem: String,
+}
+
+impl Issued {
+    pub fn pair(&self) -> (String, String) {
+        (self.cert_pem.clone(), self.key_pem.clone())
+    }
+}
+
+struct Cache {
+    order: VecDeque<String>,
+    entries: HashMap<String, Issued>,
+}
+
+/// One CA per data directory. `Arc<Authority>` is shared by the proxy threads.
+pub struct Authority {
+    directory: PathBuf,
+    pem: String,
+    certificate: Certificate,
+    key: KeyPair,
+    info: MitmCertificate,
+    cache: Mutex<Cache>,
+}
+
+impl Authority {
+    /// Creates the CA on first use and reloads the same one afterwards. A data
+    /// directory with only some of the files is an error: silently replacing it
+    /// would invalidate an already trusted certificate.
+    pub fn load_or_create(data: &Path) -> Result<Self> {
+        let directory = data.join("mitm");
+        fs::create_dir_all(&directory).context("无法创建 MITM 数据目录")?;
+        let cert_path = directory.join(CERT_FILE);
+        let key_path = directory.join(KEY_FILE);
+        let info_path = directory.join(INFO_FILE);
+        let present = [cert_path.exists(), key_path.exists(), info_path.exists()];
+        if present.iter().any(|exists| *exists) && !present.iter().all(|exists| *exists) {
+            bail!("MITM 证书文件不完整，请先删除 {} 后重新生成", directory.display());
+        }
+        if present.iter().all(|exists| *exists) {
+            return Self::load(directory, cert_path, key_path, info_path);
+        }
+        let authority = Self::generate(directory.clone())?;
+        write_atomic(&cert_path, authority.pem.as_bytes())?;
+        write_atomic(
+            &key_path,
+            &crate::credentials::protect(&authority.key.serialize_pem())?,
+        )?;
+        write_atomic(&info_path, &serde_json::to_vec_pretty(&authority.info)?)?;
+        Ok(authority)
+    }
+
+    fn load(
+        directory: PathBuf,
+        cert_path: PathBuf,
+        key_path: PathBuf,
+        info_path: PathBuf,
+    ) -> Result<Self> {
+        let pem = fs::read_to_string(&cert_path).context("无法读取 MITM CA 证书")?;
+        let info: MitmCertificate =
+            serde_json::from_slice(&fs::read(&info_path)?).context("MITM CA 信息损坏")?;
+        let key_pem = crate::credentials::unprotect(&fs::read(&key_path)?)?;
+        let key = KeyPair::from_pem(&key_pem).context("MITM CA 私钥损坏")?;
+        let params =
+            CertificateParams::from_ca_cert_pem(&pem).context("MITM CA 证书无法解析")?;
+        let certificate = params.self_signed(&key)?;
+        if fingerprint(&pem) != info.fingerprint {
+            bail!("MITM CA 证书与保存的指纹不一致");
+        }
+        Ok(Self {
+            directory,
+            pem,
+            certificate,
+            key,
+            info,
+            cache: Mutex::new(Cache {
+                order: VecDeque::new(),
+                entries: HashMap::new(),
+            }),
+        })
+    }
+
+    fn generate(directory: PathBuf) -> Result<Self> {
+        let suffix: String = crate::credentials::random_secret()?
+            .chars()
+            .take(8)
+            .collect::<String>()
+            .to_uppercase();
+        let subject = format!("FlClash CA {suffix}");
+        let now = chrono::Utc::now();
+        let mut params = CertificateParams::default();
+        params.distinguished_name.push(DnType::CommonName, &subject);
+        params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        params.key_usages = vec![
+            KeyUsagePurpose::KeyCertSign,
+            KeyUsagePurpose::CrlSign,
+            KeyUsagePurpose::DigitalSignature,
+        ];
+        params.not_before = date_time_ymd(
+            now.date_naive().year(),
+            now.date_naive().month() as u8,
+            now.date_naive().day() as u8,
+        );
+        let after = now + chrono::Duration::days(CA_DAYS);
+        params.not_after = date_time_ymd(
+            after.date_naive().year(),
+            after.date_naive().month() as u8,
+            after.date_naive().day() as u8,
+        );
+        let key = KeyPair::generate()?;
+        let certificate = params.self_signed(&key)?;
+        let pem = certificate.pem();
+        let info = MitmCertificate {
+            pem: pem.clone(),
+            fingerprint: fingerprint(&pem),
+            subject,
+            not_before: rfc3339(now),
+            not_after: rfc3339(after),
+        };
+        Ok(Self {
+            directory,
+            pem,
+            certificate,
+            key,
+            info,
+            cache: Mutex::new(Cache {
+                order: VecDeque::new(),
+                entries: HashMap::new(),
+            }),
+        })
+    }
+
+    pub fn info(&self) -> MitmCertificate {
+        self.info.clone()
+    }
+
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    /// Signs a certificate for one host, reusing the last one while it is in the
+    /// bounded cache. Hostnames are case-insensitive.
+    pub fn issue(&self, host: &str) -> Result<Issued> {
+        let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+        if host.is_empty() {
+            bail!("MITM 主机名为空");
+        }
+        if let Ok(mut cache) = self.cache.lock() {
+            if let Some(issued) = cache.entries.get(&host).cloned() {
+                if let Some(index) = cache.order.iter().position(|entry| entry == &host) {
+                    cache.order.remove(index);
+                }
+                cache.order.push_back(host.clone());
+                return Ok(issued);
+            }
+        }
+        let issued = self.sign(&host)?;
+        if let Ok(mut cache) = self.cache.lock() {
+            let limit = super::limit(super::Platform::Desktop, "certificate-cache") as usize;
+            if cache.entries.len() >= limit {
+                if let Some(oldest) = cache.order.pop_front() {
+                    cache.entries.remove(&oldest);
+                }
+            }
+            cache.entries.insert(host.clone(), issued.clone());
+            cache.order.push_back(host);
+        }
+        Ok(issued)
+    }
+
+    fn sign(&self, host: &str) -> Result<Issued> {
+        let now = chrono::Utc::now();
+        let mut params = CertificateParams::new(vec![host.to_string()])
+            .with_context(|| format!("无效的 MITM 主机名：{host}"))?;
+        params.distinguished_name.push(DnType::CommonName, host);
+        params.is_ca = IsCa::NoCa;
+        params.use_authority_key_identifier_extension = true;
+        params.key_usages = vec![
+            KeyUsagePurpose::DigitalSignature,
+            KeyUsagePurpose::KeyEncipherment,
+        ];
+        params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+        params.not_before = date_time_ymd(
+            now.date_naive().year(),
+            now.date_naive().month() as u8,
+            now.date_naive().day() as u8,
+        );
+        let after = now + chrono::Duration::days(LEAF_DAYS);
+        params.not_after = date_time_ymd(
+            after.date_naive().year(),
+            after.date_naive().month() as u8,
+            after.date_naive().day() as u8,
+        );
+        let key = KeyPair::generate()?;
+        let certificate = params.signed_by(&key, &self.certificate, &self.key)?;
+        Ok(Issued {
+            cert_pem: certificate.pem(),
+            key_pem: key.serialize_pem(),
+        })
+    }
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let temporary = path.with_extension("tmp");
+    fs::write(&temporary, bytes).with_context(|| format!("无法写入 {}", temporary.display()))?;
+    fs::rename(&temporary, path).with_context(|| format!("无法保存 {}", path.display()))?;
+    Ok(())
+}
+
+fn fingerprint(pem: &str) -> String {
+    let encoded: String = pem
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect();
+    let digest = ring::digest::digest(&ring::digest::SHA256, &base64::decode(&encoded));
+    digest
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+fn rfc3339(time: chrono::DateTime<chrono::Utc>) -> String {
+    time.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temporary() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-mitm-ca-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_generated_ca_reloads_with_the_same_fingerprint_and_signs() {
+        let dir = temporary();
+        let authority = Authority::load_or_create(&dir).unwrap();
+        let info = authority.info();
+        assert!(info.subject.starts_with("FlClash CA "));
+        assert_eq!(info.subject.len(), "FlClash CA ".len() + 8);
+        assert_eq!(info.fingerprint.split(':').count(), 32);
+        assert_eq!(info.fingerprint, fingerprint(&info.pem));
+        assert!(!info.not_before.is_empty() && !info.not_after.is_empty());
+        assert!(dir.join("mitm/ca.pem").is_file());
+
+        let key = fs::read(dir.join("mitm/ca-key.dpapi")).unwrap();
+        assert!(!String::from_utf8_lossy(&key).contains("PRIVATE KEY"));
+
+        let first = authority.issue("Example.COM").unwrap();
+        assert_eq!(first, authority.issue("example.com").unwrap(), "cached");
+        assert!(first.cert_pem.starts_with("-----BEGIN CERTIFICATE-----"));
+        assert!(first.key_pem.starts_with("-----BEGIN PRIVATE KEY-----"));
+        assert_ne!(
+            first.cert_pem,
+            authority.issue("other.example").unwrap().cert_pem
+        );
+
+        drop(authority);
+        let reloaded = Authority::load_or_create(&dir).unwrap();
+        assert_eq!(reloaded.info().fingerprint, info.fingerprint);
+        assert!(reloaded.issue("example.com").is_ok());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_incomplete_ca_directory_is_not_silently_replaced() {
+        let dir = temporary();
+        fs::create_dir_all(dir.join("mitm")).unwrap();
+        fs::write(dir.join("mitm/ca.pem"), "-----BEGIN CERTIFICATE-----").unwrap();
+        let error = Authority::load_or_create(&dir)
+            .err()
+            .expect("an incomplete CA must fail to load");
+        assert!(error.to_string().contains("不完整"));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn issued_certificates_are_bounded_by_the_cache() {
+        let dir = temporary();
+        let authority = Authority::load_or_create(&dir).unwrap();
+        let limit = super::super::limit(super::super::Platform::Desktop, "certificate-cache");
+        for index in 0..(limit + 4) {
+            authority.issue(&format!("h{index}.example")).unwrap();
+        }
+        let cache = authority.cache.lock().unwrap();
+        assert_eq!(cache.entries.len() as u64, limit);
+        assert_eq!(cache.order.len() as u64, limit);
+        drop(cache);
+        let _ = fs::remove_dir_all(dir);
+    }
+}

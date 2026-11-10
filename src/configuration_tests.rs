@@ -1,0 +1,572 @@
+//! Cross-feature regression against an owned event core, never the user's instance.
+use crate::{
+    api::Api,
+    profile_ops::tests::Fixture,
+    store::{Profile, Settings},
+    worker::{Command, Snapshot},
+};
+use std::{
+    cell::Cell,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
+    time::{Duration, Instant},
+};
+struct Harness {
+    fixture: Fixture,
+    tx: mpsc::Sender<Command>,
+    rx: mpsc::Receiver<Snapshot>,
+    quit: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    api: Api,
+    saved: Cell<u64>,
+    opened: Cell<u64>,
+    view: Cell<u64>,
+}
+impl Drop for Harness {
+    fn drop(&mut self) {
+        self.quit.store(true, Ordering::Relaxed);
+        let _ = self.tx.send(Command::Shutdown);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+impl Harness {
+    fn new() -> Self {
+        use std::net::TcpListener;
+        let fixture = Fixture::new();
+        for (id,custom,yaml) in [
+            ("1",false,"proxies: [{name: local-one, type: direct}]\nproxy-groups: [{name: pick, type: select, proxies: [DIRECT, REJECT, local-one]}]\nrules: ['MATCH,DIRECT']\nmode: rule\n"),
+            ("2",true,"proxies: []\nproxy-groups: [{name: C, type: select, proxies: [DIRECT]}]\nrules: ['MATCH,C']\n"),
+            ("3",true,"proxies: []\nproxy-groups: [{name: Third, type: select, proxies: [local-one]}]\nrules: ['MATCH,Third']\n")
+        ] {fixture.0.commit_profile(&Profile{id:id.into(),name:format!("fixture-{id}"),custom,auto_update:false,..Default::default()},yaml.as_bytes(),None).unwrap();}
+        let controller = TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
+        let settings = Settings {
+            endpoint: format!("http://{}", controller.local_addr().unwrap()),
+            managed_port: Some(proxy.local_addr().unwrap().port()),
+            secret: "configuration-regression".into(),
+            active_profile: "1".into(),
+            event_core: true,
+            auto_run: Some(true),
+            ..Default::default()
+        };
+        let api = Api::new(&settings.endpoint, &settings.secret).unwrap();
+        fixture.0.save_settings(&settings).unwrap();
+        drop(controller);
+        drop(proxy);
+        let (tx, commands) = mpsc::channel();
+        let (publish, rx) = mpsc::sync_channel(32);
+        let quit = Arc::new(AtomicBool::new(false));
+        let stop = quit.clone();
+        let home = fixture.0.dir.clone();
+        let thread = std::thread::spawn(move || {
+            crate::worker::run(
+                crate::store::Store { dir: home },
+                settings,
+                commands,
+                publish,
+                stop,
+            )
+        });
+        let h = Self {
+            fixture,
+            tx,
+            rx,
+            quit,
+            thread: Some(thread),
+            api,
+            saved: Cell::new(0),
+            opened: Cell::new(0),
+            view: Cell::new(0),
+        };
+        let initial = h.wait(|s| s.connected && !s.busy);
+        assert!(initial.owned_core, "{}", initial.error_message);
+        h
+    }
+    fn wait(&self, predicate: impl Fn(&Snapshot) -> bool) -> Snapshot {
+        let start = Instant::now();
+        loop {
+            let s = self.rx.recv_timeout(Duration::from_secs(20)).unwrap();
+            self.saved.set(s.configuration_saved);
+            self.opened.set(s.configuration_open);
+            self.view.set(s.configuration_view);
+            if !s.busy && predicate(&s) {
+                return s;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(25),
+                "timed out: {}",
+                s.error_message
+            );
+        }
+    }
+    fn command(&self, action: &str, args: &[&str]) {
+        self.tx
+            .send(Command::Configuration(
+                action.into(),
+                args.iter().map(|s| s.to_string()).collect(),
+            ))
+            .unwrap();
+    }
+    fn open(&self, id: &str) -> Snapshot {
+        let before = self.opened.get();
+        self.command("open", &[id]);
+        let s = self.wait(|s| s.configuration_open > before || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{}", s.error_message);
+        s
+    }
+    fn config(&self, action: &str, args: &[&str]) -> Snapshot {
+        let before = self.saved.get();
+        self.command(action, args);
+        let s = self.wait(|s| s.configuration_saved > before || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{action}: {}", s.error_message);
+        s
+    }
+    fn fail(&self, action: &str, args: &[&str]) -> Snapshot {
+        let before = self.saved.get();
+        self.command(action, args);
+        let s = self.wait(|s| !s.error_message.is_empty());
+        assert_eq!(s.configuration_saved, before);
+        self.tx.send(Command::ClearError).unwrap();
+        self.wait(|s| s.error_message.is_empty());
+        s
+    }
+    fn section(&self, section: &str) -> Snapshot {
+        let before = self.view.get();
+        self.command("custom-section", &[section]);
+        let s = self.wait(|s| s.configuration_view > before || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{}", s.error_message);
+        s
+    }
+    fn runtime(&self) -> serde_yaml::Value {
+        serde_yaml::from_slice(&std::fs::read(self.fixture.0.dir.join("runtime.yaml")).unwrap())
+            .unwrap()
+    }
+}
+#[test]
+#[ignore = "owned event core; configuration scripts, rules, providers and cross-profile transactions"]
+fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
+    let h = Harness::new();
+    h.open("1");
+    h.config("rule-save", &["profile", "", "DOMAIN,own.invalid,REJECT"]);
+    let s = h.config("rule-save", &["global", "", "DOMAIN,global.invalid,MATCH"]);
+    let global = s.settings.config_resources.rules[0].id.clone();
+    assert_eq!(h.runtime()["rules"][0], "DOMAIN,own.invalid,REJECT");
+    assert_eq!(h.runtime()["rules"][1], "DOMAIN,global.invalid,DIRECT");
+    h.config("rule-enabled", &[&global, "false"]);
+    assert_eq!(h.runtime()["rules"].as_sequence().unwrap().len(), 2);
+    let old_runtime = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
+    let code="async function main(config) { config.mode='global'; config.dns={enable:false}; return config; }";
+    let s = h.config("script-save", &["", "transform", "", code]);
+    let id = s.settings.config_resources.scripts[0].id.clone();
+    h.config("script-select", &[&id]);
+    assert_eq!(
+        std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
+        old_runtime,
+        "unused script must not reload the core"
+    );
+    h.config("mode", &["script"]);
+    assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "global");
+    assert_eq!(h.runtime()["rules"][0], "MATCH,DIRECT");
+    h.fail(
+        "script-save",
+        &[
+            &id,
+            "transform",
+            "",
+            "function main(){throw new Error('fixture failure')}",
+        ],
+    );
+    assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "global");
+    assert_eq!(
+        &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
+        code
+    );
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(h.fixture.0.dir.join("settings.json"))
+            .unwrap();
+        h.fail(
+            "script-save",
+            &[
+                &id,
+                "transform",
+                "",
+                "function main(c){c.mode='direct';return c}",
+            ],
+        );
+        assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "global");
+        assert_eq!(
+            &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
+            code
+        );
+        drop(lock);
+    }
+    h.config("script-delete", &[&id]);
+    assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "rule");
+    let old = h.saved.get();
+    h.command("node-import", &["local-one"]);
+    let s = h.wait(|s| {
+        s.settings.config_resources.local_proxies.len() == 1 || !s.error_message.is_empty()
+    });
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(h.saved.get(), old);
+    h.open("2");
+    let s = h.section("proxy-groups");
+    let item = &s.configuration_custom_rows[0];
+    h.config(
+        "custom-group-save",
+        &[
+            &item.key,
+            "CustomMain",
+            "select",
+            "local-one\nDIRECT",
+            "",
+            &item.yaml,
+            &item.token,
+        ],
+    );
+    let raw = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
+    let y: serde_yaml::Value = serde_yaml::from_slice(&raw).unwrap();
+    assert_eq!(y["rules"][0], "MATCH,CustomMain");
+    assert!(y["proxies"].as_sequence().unwrap().is_empty());
+    h.tx.send(Command::Profile("2".into(), "apply".into()))
+        .unwrap();
+    let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(
+        h.api.get(&["proxies"]).unwrap()["proxies"]["CustomMain"]["now"],
+        "local-one"
+    );
+    let s = h.section("proxies");
+    let row = &s.configuration_custom_rows[0];
+    h.config(
+        "custom-save",
+        &[&row.key, "name: renamed\ntype: direct\n", &row.token, ""],
+    );
+    for profile in ["2", "3"] {
+        let raw = crate::profile_ops::raw(&h.fixture.0, profile).unwrap();
+        let y: serde_yaml::Value = serde_yaml::from_slice(&raw).unwrap();
+        assert_eq!(y["proxy-groups"][0]["proxies"][0], "renamed");
+    }
+    assert!(h.api.get(&["proxies"]).unwrap()["proxies"]
+        .get("renamed")
+        .is_some());
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let before2 = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
+        let before3 = crate::profile_ops::raw(&h.fixture.0, "3").unwrap();
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(h.fixture.0.dir.join("profiles/3.yaml"))
+            .unwrap();
+        let s = h.section("proxies");
+        let row = &s.configuration_custom_rows[0];
+        h.fail(
+            "custom-save",
+            &[
+                &row.key,
+                "name: rejected-rename\ntype: direct\n",
+                &row.token,
+                "",
+            ],
+        );
+        assert_eq!(crate::profile_ops::raw(&h.fixture.0, "2").unwrap(), before2);
+        assert_eq!(crate::profile_ops::raw(&h.fixture.0, "3").unwrap(), before3);
+        assert_eq!(
+            h.fixture
+                .0
+                .settings()
+                .unwrap()
+                .config_resources
+                .local_proxies[0]["name"],
+            "renamed"
+        );
+        assert!(h.api.get(&["proxies"]).unwrap()["proxies"]
+            .get("renamed")
+            .is_some());
+        drop(lock);
+    }
+    let s = h.section("proxy-groups");
+    h.config(
+        "custom-group-save",
+        &[
+            "",
+            "FromSubscription",
+            "select",
+            "",
+            "fixture-1",
+            "name: FromSubscription\ntype: select\n",
+            &s.configuration_custom_token,
+        ],
+    );
+    assert_eq!(
+        h.api.get(&["proxies"]).unwrap()["proxies"]["FromSubscription"]["all"][0],
+        "local-one"
+    );
+    h.tx.send(Command::Profile("1".into(), "edit-file".into()))
+        .unwrap();
+    h.wait(|s| s.document_edit_id == "1" && s.document_revision > 0);
+    h.tx.send(Command::SaveProfileFile(
+        "1".into(),
+        "proxies: [{name: provider-new, type: direct}]\nrules: ['MATCH,DIRECT']\n".into(),
+    ))
+    .unwrap();
+    let saved = h.wait(|s| s.file_saved >= 3 || !s.error_message.is_empty());
+    assert!(saved.error_message.is_empty(), "{}", saved.error_message);
+    let started = Instant::now();
+    loop {
+        let p = h.api.get(&["proxies"]).unwrap();
+        if p["proxies"]["FromSubscription"]["all"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|n| n == "provider-new"))
+        {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    h.tx.send(Command::SaveProfile(
+        "1".into(),
+        "renamed-subscription".into(),
+        "".into(),
+        false,
+        "1440".into(),
+    ))
+    .unwrap();
+    h.wait(|s| s.profile_saved > 0 || !s.error_message.is_empty());
+    assert_eq!(
+        h.fixture
+            .0
+            .profiles()
+            .unwrap()
+            .iter()
+            .find(|p| p.id == "1")
+            .unwrap()
+            .name,
+        "renamed-subscription"
+    );
+    let custom: serde_yaml::Value =
+        serde_yaml::from_slice(&crate::profile_ops::raw(&h.fixture.0, "2").unwrap()).unwrap();
+    assert_eq!(custom["proxy-groups"][1]["use"][0], "renamed-subscription");
+    let runtime: serde_yaml::Value =
+        serde_yaml::from_slice(&std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap())
+            .unwrap();
+    assert_eq!(
+        runtime["proxy-providers"]["renamed-subscription"]["type"],
+        "file"
+    );
+    let before = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
+    h.fail(
+        "custom-save",
+        &["0", "name: bad\ntype: direct", "outdated-token", ""],
+    );
+    assert_eq!(
+        std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
+        before
+    );
+    drop(h);
+}
+
+#[test]
+fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_files() {
+    use crate::configuration::{Resources, Rule, Script};
+    let source = Fixture::new();
+    let destination = Fixture::new();
+    let global = Rule::parse("DOMAIN,global.invalid,MATCH").unwrap();
+    let resources=Resources{scripts:vec![Script{id:"script".into(),name:"shared".into(),content:Arc::new("function main(c){return c}".into()),..Default::default()}],rules:vec![global.clone()],local_proxies:vec![Arc::new(serde_yaml::from_str("name: A\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: source\n").unwrap())]};
+    let settings = Settings {
+        active_profile: "1".into(),
+        config_resources: resources,
+        secret: "source-only".into(),
+        ..Default::default()
+    };
+    source.0.save_settings(&settings).unwrap();
+    source
+        .0
+        .commit_profile(
+            &Profile {
+                id: "1".into(),
+                name: "regular".into(),
+                extension: crate::configuration::Extension {
+                    mode: "script".into(),
+                    script_id: "script".into(),
+                    disabled_global: std::collections::HashSet::from([global.id.clone()]),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            b"proxies: []\nrules: ['MATCH,DIRECT']\n",
+            None,
+        )
+        .unwrap();
+    source.0.commit_profile(&Profile{id:"2".into(),name:"custom".into(),custom:true,proxy_dialers:std::collections::HashMap::from([("A".into(),"DIRECT".into())]),..Default::default()},b"proxies: []\nproxy-groups: [{name: Select, type: select, proxies: [A]}]\nrules: ['MATCH,A']\n",None).unwrap();
+    let archive = source.0.dir.join("backup.zip");
+    crate::tools::create_backup(&source.0, &settings, &archive).unwrap();
+    let mut target=Settings{secret:"target-only".into(),config_resources:Resources{scripts:vec![Script{id:"script".into(),name:"existing".into(),..Default::default()}],local_proxies:vec![Arc::new(serde_yaml::from_str("name: A\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: target\n").unwrap())],..Default::default()},..Default::default()};
+    destination.0.save_settings(&target).unwrap();
+    destination.0.commit_profile(&Profile{id:"8".into(),name:"existing".into(),custom:true,..Default::default()},b"proxies: []\nproxy-groups: [{name: A-01, type: select, proxies: [DIRECT]}]\nrules: ['MATCH,DIRECT']\n",None).unwrap();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(destination.0.dir.join("profiles.json"))
+            .unwrap();
+        assert!(crate::tools::restore_backup(&destination.0, &mut target, &archive).is_err());
+        drop(lock);
+        assert_eq!(destination.0.profiles().unwrap().len(), 1);
+        let files = std::fs::read_dir(destination.0.dir.join("profiles"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|e| e.path().extension().is_some_and(|v| v == "yaml"))
+            .count();
+        assert_eq!(files, 1, "failed restore left orphan YAML files");
+        assert_eq!(target.secret, "target-only");
+    }
+    assert_eq!(
+        crate::tools::restore_backup(&destination.0, &mut target, &archive).unwrap(),
+        2
+    );
+    assert_eq!(target.secret, "target-only");
+    assert_eq!(target.config_resources.scripts.len(), 2);
+    let profiles = destination.0.profiles().unwrap();
+    let regular = profiles.iter().find(|p| p.name == "regular").unwrap();
+    assert_ne!(regular.extension.script_id, "script");
+    assert!(target
+        .config_resources
+        .scripts
+        .iter()
+        .any(|s| s.id == regular.extension.script_id && s.name == "shared"));
+    let rule = &target.config_resources.rules[0];
+    assert_ne!(rule.id, global.id);
+    assert!(regular.extension.disabled_global.contains(&rule.id));
+    assert_eq!(target.config_resources.local_proxies.len(), 2);
+    assert_eq!(target.config_resources.local_proxies[1]["name"], "A-02");
+    let custom = profiles.iter().find(|p| p.name == "custom").unwrap();
+    let raw = crate::profile_ops::raw(&destination.0, &custom.id).unwrap();
+    let y: serde_yaml::Value = serde_yaml::from_slice(&raw).unwrap();
+    assert_eq!(y["proxy-groups"][0]["proxies"][0], "A-02");
+    assert_eq!(y["rules"][0], "MATCH,A-02");
+    assert_eq!(custom.proxy_dialers["A-02"], "DIRECT");
+}
+
+#[test]
+#[ignore = "isolated HTTP script server and owned core; stale results and responsive edits"]
+fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_downloads() {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+    let h = Harness::new();
+    h.open("1");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!(
+        "http://{}/transform.js?token=never-show",
+        listener.local_addr().unwrap()
+    );
+    let (began, waiting) = mpsc::channel();
+    let (release, hold) = mpsc::channel();
+    let server = std::thread::spawn(move || {
+        for step in 0..3 {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0; 1024];
+            while !request.windows(4).any(|s| s == b"\r\n\r\n") {
+                let n = socket.read(&mut chunk).unwrap();
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&chunk[..n]);
+            }
+            if step == 0 {
+                began.send(()).unwrap();
+                hold.recv_timeout(Duration::from_secs(5)).unwrap();
+            }
+            let response = match step {
+                0 => {
+                    let body = "function main(c){c.mode='direct';return c}";
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                }
+                1 => "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .into(),
+                _ => {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 4194305\r\nConnection: close\r\n\r\n".into()
+                }
+            };
+            socket.write_all(response.as_bytes()).unwrap();
+            let _ = socket.read_to_end(&mut Vec::new());
+        }
+    });
+    let s = h.config(
+        "script-save",
+        &["", "remote", &url, "function main(c){return c}"],
+    );
+    let script = &s.settings.config_resources.scripts[0];
+    let id = script.id.clone();
+    let old_token = crate::configuration::script_token(script);
+    h.command("script-update", &[&id]);
+    h.wait(|s| s.script_updating.contains(&id));
+    waiting.recv_timeout(Duration::from_secs(5)).unwrap();
+    let started = Instant::now();
+    let manual = "function main(c){c.mode='global';return c}";
+    h.config(
+        "script-save",
+        &[&id, "renamed while downloading", &url, manual, &old_token],
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "download blocked metadata edit"
+    );
+    release.send(()).unwrap();
+    h.wait(|s| s.script_updating.is_empty());
+    let current = &h.fixture.0.settings().unwrap().config_resources.scripts[0];
+    assert_eq!(&*current.content, manual);
+    assert_eq!(current.name, "renamed while downloading");
+    h.fail(
+        "script-save",
+        &[
+            &id,
+            "old editor",
+            &url,
+            "function main(c){return c}",
+            &old_token,
+        ],
+    );
+    assert_eq!(
+        &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
+        manual
+    );
+    let error = h.fail("script-update", &[&id]);
+    assert!(error.error_message.contains("403"));
+    assert!(!error.error_message.contains("never-show"));
+    assert_eq!(
+        &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
+        manual
+    );
+    let error = h.fail("script-update", &[&id]);
+    assert!(error.error_message.contains("4 MiB"));
+    assert_eq!(
+        &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
+        manual
+    );
+    server.join().unwrap();
+    assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "rule");
+}

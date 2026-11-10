@@ -1,0 +1,28 @@
+# 配置管线移植与上游映射
+
+基线：FlClash `be84736605527034689c95bf27828ff27d912c5e`，Prism `63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185`。这是 0.30.0 批次的范围说明，不能据此把整个重写标为完成。
+
+| 原版行为 / 源码 | 原生适配 | 已接入行为 |
+| --- | --- | --- |
+| `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置标准 / 脚本模式、附加规则优先于全局规则、独立禁用全局规则、MATCH 显式目标或最后 MATCH 回退、增删改与拖动排序 |
+| `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
+| `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
+| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则、代理集合、规则集合、子规则的 YAML 编辑与增删；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
+| `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
+| `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
+| 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复重映射 ID、禁用引用和节点重名，失败清理新增文件；保留目标机器密钥 |
+
+运行配置保持本程序的监听隔离和本地控制器约束，不把订阅携带的监听或控制器直接启用。外部内核不随资源编辑自动热加载。
+
+验证入口：`cargo test --offline --locked -- --include-ignored --test-threads=1`，`--render-configuration-preview`、`--render-layout-preview`。`configuration_tests.rs` 组合检查规则 / 脚本 / 共享节点 / 关联订阅 / 文件锁失败回退 / 备份重名 / HTTP 403 与超大响应 / 并发编辑。离屏预览包含真实点击断言与深浅色、窄窗口；不操作用户桌面。
+
+## 尚未覆盖
+
+- 自定义配置“整份导入并拆成共享订阅 / 规则资源”的完整原版流程；现有普通 YAML 导入和自定义逐项编辑不能代替它。
+- 各代理协议全部原生表单、完整 provider 表单与关联删除提示；当前 YAML 编辑保留字段，但不等于原表单完整移植。
+- 高级规则中嵌套的集合 / 子规则引用重命名、原版标签自动消歧的全部场景。
+- 完整代码编辑器的语法高亮、行号、查找替换和原版“编辑页统一暂存再提交”生命周期。
+- 图标集资源、原版 SQLite 全量备份、语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
+- MITM 继续按用户决定暂缓；不是以占位 UI 声称可用。
+
+跟进上游时先比较表中原始路径和 `config_script/UPSTREAM.md`。引擎文件与桥接适配分开，规则 / 节点业务与 Slint 模型分开，三个代理布局共用同一行为。不要为降低内存另写 JS 子集解释器，或以轮询连接代替原事件历史。

@@ -1,0 +1,122 @@
+# 上游跟进约定
+
+目标：功能、交互与原项目保持对应，优先保证完整性和可维护性，在此前提下适度节省内存。原项目没有的功能先与用户确认。已确认的额外功能为策略组“折叠分组”样式。
+
+参考仓库：https://github.com/chen08209/FlClash
+
+当前源码基线：`be84736605527034689c95bf27828ff27d912c5e`，本地只读参考目录 `.dev/flclash-reference`。界面框架不同，不能直接合并 Flutter 页面；协议与业务规则需要逐项对照迁移。
+
+| 功能 | 上游源码入口 | Rust 适配入口 |
+| --- | --- | --- |
+| 策略组菜单、默认设置 | `lib/views/proxies/proxies.dart`、`lib/models/config.dart`、`lib/common/l10n_labels.dart` | `ui/app.slint`、`src/store.rs`、`src/worker.rs` |
+| 策略组布局、节点排序和过滤 | `lib/views/proxies/list.dart`、`lib/views/proxies/group_tabs.dart`、`lib/views/proxies/card.dart`、`lib/views/proxies/common.dart`、`lib/common/layout.dart`、`lib/common/compute.dart`、`lib/providers/state/proxies.dart` | `src/proxies.rs`；三种显示共用数据、选择和测速逻辑 |
+| 按 URL 测速、测试并发和阶段 | `lib/common/compute.dart`、`lib/providers/actions/proxies.dart`、`core/delay.go`、`core/hooks.go` | `src/delay.rs`、`src/api.rs:probe`、`src/event_core.rs`、`src/worker.rs`；完整映射与边界见 PROXY_PARITY.md |
+| 按配置当前组 / 展开 / 选择状态 | `lib/models/profile.dart`、`providers/actions/proxies.dart`、`common/task.dart`、`core/proxy.go:patchSelectGroup`、`core/hub_test.go` | `src/store.rs`、`src/worker.rs`、`src/api.rs`、`src/event_core.rs`；旧格式兼容、备份、provider 加载前恢复与失败回滚，HTTP 兼容边界见 PROXY_PARITY.md |
+| 选择防抖、连接处理、测速超时 | `lib/common/function.dart`、`lib/providers/actions/proxies.dart`、`lib/views/config/general.dart`、`lib/common/constant.dart`、`core/connection.go`、`core/config.go` | `src/selection.rs`、`src/delay.rs`、`src/worker.rs`、`src/api.rs`、`src/event_core.rs`、`src/store.rs`、`src/tools.rs`、`ui/app.slint`；边界见 PROXY_PARITY.md |
+| 节点选择与计算组覆盖 | `core/proxy.go`、`lib/views/proxies/card.dart` 的 `selectGroupProxy` | `src/api.rs`、`src/worker.rs` |
+| 仪表盘表格与配置卡片 | `lib/views/dashboard/widgets/connections_table.dart`、`lib/views/profiles/profiles.dart`、`lib/common/layout.dart` | `src/dashboard.rs`、`src/history.rs`、`src/store.rs`、`ui/app.slint`；仪表盘各数据投影、配置卡片信息及排序保存分别适配，不拼接表格字符串 |
+| 活动连接、最近请求 | `lib/views/connection/requests.dart`、`core/hooks.go`、`core/request_traffic.go` | `src/requests.rs`、`src/history.rs`、`src/worker.rs`、`src/request_view.rs`、`src/request_ui.rs`；断点 / 筛选 / 列宽 / 跟随 / MITM 缺口逐项见 REQUEST_PARITY.md |
+| DNS 事件 | `core/dns_query.go`、`core/hooks.go` | `src/event_core.rs`、`src/history.rs` |
+| 配置更多菜单与删除 | `lib/views/profiles/profiles.dart`、`preview.dart`、`lib/providers/actions/profiles.dart`、`lib/providers/actions/setup.dart:getProfileWithId`、`core/provider.go:handleClearEffect` | `src/profile_ops.rs`、`src/store.rs:remove_profile`、`src/worker.rs:delete_profile`、`src/platform.rs`、`ui/app.slint`；导出原始文件，预览本项目生成配置。外部控制器适配保持不自动停止 / 切换 |
+| 分享二维码 | `lib/ui/qr_code.dart`、`lib/ui/qr_matrix.dart`、`lib/common/dialog.dart:showQrCode` | `src/profile_ops.rs:qr` / `qr_image`；复用 qrcode 编码器，明确设置原版 byte / UTF-8 ECI / M 纠错 / 版本 1–40，黑白与四模块 quiet zone，不手写编码算法 |
+| 同步、圆圈加号 | `lib/ui/icons/app_glyphs.dart` 的 `AppGlyphs.sync` / `addCircle`，Prism `Glyph.strokeWidth` | `ui/icons/refresh.svg` / `add.svg`；按原版圆弧起点、扫角、箭头、圆半径与线宽迁移，按钮布局集中由 IconAction 按实际宽高居中 |
+| 国家图形 | `assets/fonts/Twemoji.Mozilla.ttf`、`lib/ui/fonts.dart` | `scripts/extract_flags.py`、`src/flags.rs`、`ui/flags`；导出原版 COLR/CPAL 图形并缓存 SVG，不改节点原始键名 |
+| Slint 模型生命周期 | 上游 Provider 按状态更新；框架适配 | `src/ui_models.rs`、`src/main.rs`；复用模型，仅通知变化行，避免把整组模型重建当刷新 |
+| 原版内核 IPC | `core` 中消息、管道与事件协议 | `src/event_core.rs`；HTTP 兼容接口集中在 `src/api.rs` |
+| 订阅调度与编辑 | `lib/models/profile.dart`、`lib/providers/actions/profiles.dart`、`lib/views/profiles/edit.dart`、`lib/application.dart`、`lib/common/request.dart` | `src/subscriptions.rs`（20 分钟扫描 / 后台下载 / 解压 / 取消）、`src/store.rs`（持久化和事务回退）、`src/worker.rs`（最新编辑与运行内核协调）、`ui/app.slint`；默认与重试规则随上游核对，不另加退避算法 |
+| 配置、备份、资源 | `lib/providers/actions/backup.dart`、`lib/views/config`、`lib/views/resources.dart` | `src/store.rs`、`src/tools.rs`、`src/bootstrap.rs` |
+
+## 跟进步骤
+
+1. 保留现有基线，获取目标版本到单独的参考目录；记录目标提交和子模块提交。先阅读上述入口的差异，再扩展检查其调用方和数据模型。
+2. 区分上游业务变更、Rust 平台适配和用户已授权的样式扩展。业务与协议优先迁入共用模块，显示组件不各自复制选择、测速或过滤逻辑。
+3. 在 `FUNCTIONAL_PARITY.md` 更新逐项状态及未覆盖行为。不能因为接口能调用，就把整项标为完全迁移。
+4. 对协议、过滤排序、配置回滚及备份兼容执行相应回归；界面用离屏预览检查，再用短暂后台会话验证真实内核。弹出菜单需验证分类展开、具体选项、返回、关闭和设置保存，不能只确认能渲染；`--render-layout-preview` 包含这些点击回归。不要自动切换用户窗口或修改原版数据。
+5. 记录实际采用的上游提交、内核源码版本和验证结果后，再更新程序版本及 `dist/current.json`。内核发布边界见 `core/EVENT-CORE-NOTICE.md`。
+
+这是一份更新流程与源码映射，不是自动更新器；尚未宣称能自动合并上游代码。
+
+主题模式：原版 lib/views/theme.dart:_ThemeModeItem 与 models/config.dart（默认 system），对应 store.rs:theme_mode、platform.rs:system_dark、worker.rs:tick_theme、ui/app.slint；旧配置无模式时保留 dark，旧备份恢复为固定深浅色。系统检测只读，不改 Windows 注册表。
+
+仅统计代理流量：lib/providers/actions/common.dart:updateTraffic、lib/views/config/general.dart:_connectionItems、models/config.dart、core/connection.go / protocol.go → api.rs:traffic、worker.rs:poll、store.rs、tools.rs、ui/app.slint。原版 RPC only-proxy 保留已关闭连接累计量，HTTP 模式不做推算替代。
+
+订阅显示名称：common/request.dart:getFileNameForDisposition、models/profile.dart:update / defaultLabel、providers/actions/profiles.dart:updateProfile → subscriptions.rs:disposition_name / Download.suggested_name、worker.rs:finish_update。filename* 优先，已有或下载期间编辑的名称不覆盖；无效扩展编码会安全回退普通 filename，名称不作为磁盘路径。
+
+启动行为：lib/bootstrap.dart:silentLaunch、providers/actions/setup.dart:initStatus、views/config/general.dart:_startupItems、models/config.dart → main.rs:background、worker.rs:启动连接流程、store.rs、tools.rs、ui/app.slint。旧版本缺少 auto_run 字段保留此前自动启动行为，新配置默认 false；不写开机启动注册表。
+
+开机启动：common/launch.dart、manager/window_manager.dart、config/general.dart 的 autoLaunch → platform.rs:auto_launch_value / set_auto_launch_value、worker.rs:auto-launch、ui/app.slint。Winreg 仅使用 HKCU Run 的 FlClashRS 独立值；保存失败恢复，启用后新版本修复自身路径。此机器设置不从备份导入。
+
+DNS 缓存清理：views/dns_queries.dart:_clearDnsCache、core/connection.go:handleClearDnsCache、protocol.go:dnsClearCacheMethod → api.rs:clear_dns_cache、worker.rs:clear-dns-cache、app.slint 与 icons/broom.svg（按 AppGlyphs.broom 坐标适配）。仅事件内核支持，与本机历史清空完全独立。
+
+仪表盘连接列：views/dashboard/widgets/connections_table.dart:_connectionColumns（620 / 880 断点、字段顺序、固定列宽与目标 / 规则 1.3:1 比例）、features/connection/tracker_info_table.dart:trackerDurationText → dashboard.rs:live、request_view.rs:rule / duration、app.slint:DashboardTable。沿用窄表格比例分配，避免原生中文字体下固定列挤压目标；新增字段不改变历史 / DNS 表格。底部渐隐已补齐，见下方溢出与协议计数映射。
+
+仪表盘表头：connections_table.dart:_Table / _connectionColumns / _requestColumns / _dnsColumns、widgets/record_table.dart:nextRecordSort / RecordSorter / TableColumnWidthsMixin → dashboard_ui.rs（三态、稳定排序、原始计数 / 时间键、每标签列宽）、request_view.rs:layout / resize 共用适配、app.slint:DashboardTable。完整输入先排序再截取 100 行，历史仍有界；独立 DNS 页不复用仪表盘的排序和列宽偏好。列宽写入 dashboard_view 并纳入 tools.rs ZIP，排序不持久化、重建标签后恢复默认。
+
+仪表盘溢出与协议计数：widgets/card.dart:DashboardFadeOut（height=44）、connections_table.dart:overflows / TCP / UDP、proxy_groups.dart:_GroupGrid.overflows → app.slint:DashboardFade / ProtocolChip / 摘要滚动区域、dashboard_ui.rs:accept。原生软件渲染在统一卡片背景上叠加透明到卡片色的渐变，保持视觉渐隐与事件穿透；仅按总内容是否溢出启用，不随滚动到底而取消。摘要已升级为下方单 / 双列网格，溢出按当前密度的行高、间距和底部留白计算。
+
+策略组摘要：proxy_groups.dart:ProxyGroupsCard / _GroupTiles.columnsFor / _TimeoutChip、dashboard/layout.dart:DashboardDensity.of、widgets/icon.dart:GroupMonogram、providers/state/proxies.dart:delay → app.slint:DashboardGroups（172px 每列最小宽度、52/60px 高度、6/8px 间距、16/20px 底部）、dashboard.rs:group_summary / monogram、worker.rs:emit。桌面密度使用当前正文可用宽高，缩放仍为 1；网格按行复用原生 ListView。超时沿用 delay.rs 按当前选路 / URL 解析的状态，每组分别计数；未知值不算超时。SummaryGroup 模型独立、增量更新，不再将摘要限制在前 1000 组。自定义图标资源、全局缩放、移动 / 低高度摘要仍待迁移；桌面弹层见下方映射。
+
+桌面代理选择弹层：proxy_groups.dart:showProxiesSheet、proxies/proxies.dart:ProxiesView(picker:true)、test/widgets/side_sheet_width_test.dart → app.slint:ProxyPane / proxy-picker、worker.rs:Command::ProxyPicker / proxy_query、main.rs 的弹层快照分发。桌面宽度 clamp(window*0.4,360,560)，满高且随窗口变化；统一模态遮罩拦截底层点击。列表 / 标签页 / 折叠组只保留一份视图实现，复用现有节点选择、测速与保存。打开不改变 Worker.page；搜索暂时独立，统一关闭处理恢复查询、搜索框状态与滚动，跨页关闭保护新页查询。原版移动底部抽屉与路由转场未迁移；原生额外提供关闭按钮。
+
+## 0.23.0 日志输出生命周期
+
+来源仍为固定参考提交。`lib/models/config.dart` 的 `openLogs=false`、`lib/views/config/general.dart:_logItems`、`lib/manager/core_manager.dart:_syncLogStream`、`lib/views/navigation.dart` 对应本项目 `Settings.open_logs`、常规开关和条件日志入口、worker 日志生命周期。
+
+事件内核直接复用 `core/protocol.go` 的 `log.start` / `log.stop` 和 `core/log.go`；`event_core::LogInbox` 独立容纳最近 256 条、每条最多 2048 字符，不与 request / DNS 历史共享容量。worker 继续保留最近 500 条，开关不清历史；切页和后台不再停止订阅或截断到 50 条。HTTP 兼容模式保留独立读取线程，断流及失败均退避重连；停止开关取消接收，阻塞读取由现有 HTTP 超时退出。日志入口 SVG 根据原版 `app_glyphs.dart:logs` 几何适配。
+
+ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时保留目标机器值。此轮未声称完成 `LogsView` 的搜索 / 分面筛选、导出及滚动跟随。
+
+## 0.24.0 日志消息模型、路由和导出
+
+固定基线 `lib/models/common.dart:Log / logFacets / LogsStateExt`、`lib/common/log_payload.dart`、`lib/common/search.dart`、`lib/views/logs.dart`、`lib/providers/app.dart:Logs.exportLogs`、`lib/common/task.dart:_encodeLogsTask`、生成模型 `Log.toString()` 映射到 `src/logs.rs`；`src/log_ui.rs` 负责 Slint 模型适配，worker 保管全量有界日志和导出 I/O。解析消息时独立缓存路由结构和搜索文本，业务不依赖卡片样式。
+
+`maxLogsLength=5000` 已对齐；IPC / HTTP 的既有有界队列和每行 2048 字符边界仍在（长行可能截断，不能声称所有原始字节都保留）。当前主界面仅在日志页接收结构化日志快照，其余页面 / 后台仍持续收集；旧的拼接文本已从生产 UI 去除，仅测试诊断投影最近 50 条。日志导航先发布缓存，延后元数据轮询，不以联网成功作为显示已收集消息的条件。
+
+导出沿用原版对全部已收集 Log.toString 按换行连接的格式，含接收时本地时间、LogLevel 和已保存消息，默认 `FlClash_yyyy-MM-dd.log`。文件选择器自带覆盖确认，取消不发送导出命令；文件 I/O 在 worker；操作失败保留日志。导出不受 UI 查询或级别过滤影响。regex 为缓存中已有依赖，锁定 1.13.1 直接使用，许可见 licenses/regex-MIT.txt。
+
+未迁移：`retainTrimmedHead` 的 10,000 条暂停视图、自动跟随到底部、浮动滚动时间提示及行转场；这些不以普通 ListView 的当前位置声称等价。
+
+## 0.25.0 日志暂停保留与滚动跟随
+
+`lib/views/logs.dart:LogListController`、`lib/common/fixed.dart:retainTrimmedHead`、`pausedMaxLogsLength` → `src/logs.rs:View.accept / resume`。实时最新快照与暂停阅读列表分别保存，按稳定接收 ID 找到重叠前缀；无重叠时保留整个当前列表，合并后 take(10000)，与原版保留旧头部 / 丢弃新尾部的方向一致。恢复只替换日志和 following，查询与多选级别保持；空最新快照清空暂停列表。导出仍仅取 worker 最近 5,000 条，不导出暂停阅读副本。
+
+原版 `plugins/prism_ui` 子模块提交 `63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185`，与本地 `.dev/prism-reference` HEAD 一致。`scroll.dart:ScrollToEndBox`、`scroll_behavior.dart:FollowEndScrollPhysics / NextClampingScrollPhysics` → `app.slint` 原生 ListView 高度 / 偏移监听、`src/log_ui.rs` 的滚动结束检测。保留原生列表构建，仅适配输入和定位：滚轮直接钳制偏移，避免 Slint 1.18.1 的 180ms 平滑滚轮目标在动态高度估算变化后提前停下；向上滚动暂停，明确滚至尾部时维持尾部目标。原生滚动条与最后位置变更静止 200ms 后判定尾部并恢复实时缓存。离开页时停止计时器。
+
+原版也通过 post-frame jump 完成初次尾部定位。Slint 虚拟列表会在布局中修正范围并调整偏移，所以初次定位和尾部追加在必要时以 16ms 布局完成步骤收敛到真实尾部；仅跟随状态或用户明确滚至尾部且仍有偏差时运行，空闲 / 暂停时不轮询。内部范围修正不作为用户暂停输入；用户滚动回调与程序定位分开。暂停时不主动改写阅读位置；不引入手动可见区域裁剪。
+
+隐藏窗口不再丢弃原生日志行模型，避免相同快照被去重后无法恢复及暂停行几何丢失；仍保留有界实时 / 阅读列表。浮动时间提示、文字选择细节及行转场尚未移植。
+
+清空是本项目异步 worker 的独立重置边界：`clear-logs` 递增日志 reset 标记，UI 清空后在确认到达前忽略旧快照；确认到达时先清除暂停前缀，再接收同轮新日志。更旧的 reset 快照也被忽略。该标记只存在于本机状态，不改变上游内核协议，避免把“清空后刚收到新消息”的非空快照误当作普通队列裁剪而复活旧记录。
+
+## 0.26.0 浮动滚动条
+
+`plugins/prism_ui/lib/scroll.dart:Scrollbar / FloatingScrollbar / _ScrollbarHintPill`（子模块 63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185）和 `lib/views/logs.dart:hintBuilder` → `ui/log-scrollbar.slint`、app.slint 日志页覆盖层、`src/log_ui.rs` 单次显示 / 隐藏计时器、`src/logs.rs:hint_index`。按过滤后的记录数组 round(fraction*(length-1)) 取日期；空列表无提示。几何随真实滚动范围和可视高度更新，拖动使用当前比例增量，避免惰性列表估算改变后的跳动。
+
+使用桌面常量：rest/active 6/10px、crossAxisMargin 2px、minThumb 48px、hintGap 20px、bottomGap 8px；bar emphasis 120ms、bar idle/fade 1200/250ms、hint linger/fade 500/150ms。每次拖动重置单次计时器，按住时停止恢复跟随计时；释放后再判定尾部。没有空闲轮询，不改变原生列表构建 / 历史容量。过滤到空或不可滚动时清理提示和手势状态；复用既有清空 reset 边界。
+
+轨道沿上游 RawScrollbar 的 page intent：[handleTrackTapDown](https://api.flutter.dev/flutter/widgets/RawScrollbarState/handleTrackTapDown.html)、[默认页增量 80%](https://api.flutter.dev/flutter/widgets/Scrollable/incrementCalculator.html)。本机采用既有钳制输入，100ms 轨道过渡仍待对齐。触屏专用 scrubRate 分带 / 振动不属于当前 Windows 桌面路径。
+
+尚有明确差异：原版 reverse 轴使最新记录位于反向末端，本版本继续使用既有正向列表、最新在下；提示按本版坐标对应记录，未迁移反向视觉顺序。完整主题调色、逐字选择及其余行过渡也未完成。
+
+## 0.27.0 配置文件编辑
+
+来源仍为 be84736605527034689c95bf27828ff27d912c5e。`lib/views/profiles/edit.dart:_ProfileFileItem / _editProfileFile / _handleSaveEdit`、`providers/actions/profiles.dart:validateConfigWithData` → `ui/app.slint` 配置编辑页的配置文件入口、`src/profile_ops.rs:FileEdit / validate_runtime`、`src/worker.rs:save_profile_file`。编辑原始 UTF-8 YAML，评论与原始字节格式随保存保留，运行文件继续隔离监听器并应用独立覆写。校验错误保留草稿；关闭有未保存修改时提供继续编辑 / 放弃修改。
+
+框架适配边界：当前是原生 TextEdit，支持文本编辑 / 选择 / 复制；语法高亮、行号、搜索替换等 CodeForge 能力未移植。保存是文件编辑器中的独立提交，不是原版暂存到元数据编辑页再统一确认；文件上传替换仍待迁移。不是标准扩展规则或脚本编辑器，未把新增入口当作完整扩展迁移。
+
+保存前比较加载时文件，正在排队 / 下载的订阅拒绝保存；订阅更新完成后文件改变也拒绝覆盖，需重新打开。有效候选先通过随包内核 -t，临时文件无论成功失败均清理；活动自有内核先重载再事务提交，失败恢复旧内核与旧磁盘文件；非活动配置及已有外部内核只存文件。最新配置名称 / URL / 更新时间 / 节点状态从磁盘元数据读取，不用加载文档时的元数据覆盖。保存不修改订阅更新时间或配额；后续正常订阅更新仍会替换手工修改。
+
+
+## 0.28.0 配置文件上传替换与本地 HTTP 测试服务器
+
+基线仍为 be84736605527034689c95bf27828ff27d912c5e。`lib/views/profiles/edit.dart:_uploadProfileFile / _ProfileFileItem`、`lib/ui/icons/app_glyphs.dart:upload` → `platform.rs:choose_profile_file`、`profile_ops.rs:load_file`、worker 的 LoadProfileFile、main 文档载入适配、app.slint 文件编辑器上传图标。Windows 原生文件选择器取消不发送命令；载入只替换草稿，原始文件 / 订阅元数据 / 自有内核均不改。未保存时先确认，继续编辑 / 取消选择保持原草稿；读取失败保留原文稿，成功后保持最初加载的文件基线，仍可识别订阅更新冲突。文档上传结果只更新相同 ID 的已打开编辑器，迟到结果不会重新打开已关闭弹窗。4 MiB / UTF-8 限制延续本项目文档边界，实际 YAML 与内核校验在保存时执行。
+
+原版上传位于配置编辑页文件项的菜单；当前入口位于配置文件编辑器右上角，名称“上传：从文件替换当前草稿”，不进行网络上传。原版暂存在元数据编辑页再统一保存、CodeForge 高亮 / 搜索替换及完整扩展仍待迁移。
+
+0.27.0 失败的策略组缓存 / 测速测试复核时，错误链定位到周期刷新 /version 的本地 TCP 10054。只修改测试服务器：策略组服务器按 Content-Length 处理持续 HTTP/1.1 请求；订阅 / WebDAV 的单次回复不再主动半关闭写端，保留读完客户端关闭的清理。真实生产 Api 的超时、重试、并发和错误分类均未改；1103 节点缓存 / 切组耗时 / 不同 URL 延迟值等原有断言不放宽。最终结果和仍存在的环境性失败以 VALIDATION.md 为准，不宣称所有生产连接重置都已修复。
+
+## 0.30.0 配置管线批次
+
+详细逐项映射与边界见 CONFIGURATION_PARITY.md。新增引擎直接保留原版 Rust script 模块与测试，来源记录在 src/config_script/UPSTREAM.md；适配逻辑在 configuration.rs，自定义资源与引用在 custom_profiles.rs，异步脚本下载在 resource_downloads.rs，持久化 / 内核事务在 store.rs / worker.rs，UI 单独在 configuration.slint / configuration_ui.rs。ProfilesNotifier.put 的订阅改名跟随也属于这条管线，候选运行配置使用同一批待提交 Profile 元数据，不从旧磁盘元数据重建。
+
+QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、licenses/rquickjs-MIT.txt。C 引擎编译使用项目内便携 Zig，scripts/setup-c.ps1 固定官方版本和 SHA-256；编译器不随桌面程序运行，也不改用户全局工具链。

@@ -1,0 +1,43 @@
+[package]
+name = "flclash-rs"
+version = "0.30.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "A Rust and Slint desktop client for mihomo"
+build = "build.rs"
+
+[dependencies]
+rquickjs = { version = "=0.12.0", default-features = false }
+regex = "=1.13.1"
+unicode-segmentation = "=1.13.3"
+slint = { version = "=1.18.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18", "accessibility", "system-tray", "unstable-winit-030"] }
+reqwest = { version = "0.12", features = ["blocking", "json"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+serde_yaml = "0.9"
+anyhow = "1"
+url = "2"
+tokio = { version = "=1.54.1", features = ["rt", "time", "net"] }
+flate2 = "=1.1.10"
+chrono = "=0.4.45"
+qrcode = { version = "=0.14.1", default-features = false, features = ["svg"] }
+zip = { version = "0.6.6", default-features = false, features = ["deflate"] }
+rcgen = { version = "=0.13.2", default-features = false, features = ["ring", "pem", "x509-parser"] }
+ring = "=0.17.14"
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-native-certs = "=0.8.1"
+
+[target.'cfg(windows)'.dependencies]
+global-hotkey = "=0.8.0"
+winreg = "0.55"
+clipboard-win = "=5.4.3"
+windows-sys = { version = "0.59", features = ["Win32_Networking_WinInet", "Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Authorization", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls_Dialogs", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem"] }
+
+[build-dependencies]
+slint-build = "=1.18.1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

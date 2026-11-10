@@ -1,0 +1,2469 @@
+//! Developer-only offscreen preview: no desktop windows, controller or worker is started.
+use crate::{sparkline, AppWindow};
+use slint::{
+    platform::{
+        software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
+        Platform, WindowAdapter,
+    },
+    ComponentHandle, Model, ModelRc, PhysicalSize, Rgb8Pixel, SharedPixelBuffer, VecModel,
+};
+use std::{io::Write, path::Path, rc::Rc, time::Instant};
+
+struct Offscreen {
+    window: Rc<MinimalSoftwareWindow>,
+    started: Instant,
+}
+impl Platform for Offscreen {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+        Ok(self.window.clone())
+    }
+    fn duration_since_start(&self) -> std::time::Duration {
+        self.started.elapsed()
+    }
+}
+pub fn render(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    render_inner(dir, None)
+}
+pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    configuration_examples(&app, &surface, dir)
+}
+fn configuration_examples(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::configuration::{Extension, Resources, Rule, Script};
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(false);
+    app.set_busy(false);
+    app.set_error_message("".into());
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    let captured = calls.clone();
+    app.on_configuration_action(move |a, b, c, d, e| {
+        captured
+            .borrow_mut()
+            .push(vec![a.into(), b.into(), c.into(), d.into(), e.into()])
+    });
+    let captured = calls.clone();
+    app.on_configuration_script_save(move |a, b, c, d, e| {
+        captured.borrow_mut().push(vec![
+            "script-save".into(),
+            a.into(),
+            b.into(),
+            c.into(),
+            d.into(),
+            e.into(),
+        ])
+    });
+    let captured = calls.clone();
+    app.on_configuration_group_save(move |a, b, c, d, e, f, g| {
+        captured.borrow_mut().push(vec![
+            "group-save".into(),
+            a.into(),
+            b.into(),
+            c.into(),
+            d.into(),
+            e.into(),
+            f.into(),
+            g.into(),
+        ])
+    });
+    app.on_configuration_group_encode(|name, kind, members, providers, code| {
+        crate::custom_profiles::group_code(&name, &kind, &members, &providers, &code)
+            .unwrap()
+            .into()
+    });
+    app.on_configuration_group_parse(|code| {
+        let y: serde_yaml::Value = serde_yaml::from_str(&code).unwrap();
+        let raw = serde_yaml::to_string(&serde_yaml::Value::Mapping(
+            serde_yaml::Mapping::from_iter([
+                ("proxies".into(), serde_yaml::Value::Sequence(vec![])),
+                ("proxy-groups".into(), serde_yaml::Value::Sequence(vec![y])),
+            ]),
+        ))
+        .unwrap();
+        crate::custom_profiles::view(raw.as_bytes(), "proxy-groups")
+            .unwrap()
+            .remove(0)
+    });
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        for pressed in [true, false] {
+            app.window().dispatch_event(if pressed {
+                slint::platform::WindowEvent::PointerPressed {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            } else {
+                slint::platform::WindowEvent::PointerReleased {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            });
+        }
+    };
+    let resources = Resources {
+        rules: vec![Rule::parse("DOMAIN-SUFFIX,example.invalid,MATCH")?],
+        scripts: vec![Script {
+            id: "demo-script".into(),
+            name: "示例转换脚本".into(),
+            url: "https://example.invalid/transform.js".into(),
+            content: std::sync::Arc::new("function main(config) { return config; }".into()),
+            last_update: 1794268800,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let profile = crate::store::Profile {
+        id: "1".into(),
+        name: "示例订阅".into(),
+        extension: Extension {
+            rules: vec![
+                Rule::parse("DOMAIN,service.invalid,REJECT")?,
+                Rule::parse("IP-CIDR,10.0.0.0/8,DIRECT,no-resolve")?,
+            ],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    crate::configuration_ui::accept(
+        app,
+        Some(&profile),
+        &resources,
+        crate::configuration::targets(b"proxies: []\nproxy-groups: [{name: Proxy}]\n"),
+        &[],
+    );
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "configuration-standard-light")?;
+    click(970.0, 297.0);
+    frame(app, surface, dir, "configuration-rule-editor")?;
+    click(1040.0, 726.0);
+    assert!(
+        calls
+            .borrow()
+            .iter()
+            .any(|v| v[0] == "rule-save" && v[3] == "DOMAIN,service.invalid,REJECT"),
+        "rule editor must dispatch the original structured rule"
+    );
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-rule-saved")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "configuration-standard-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-standard-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    let profile = crate::store::Profile {
+        extension: Extension {
+            mode: "script".into(),
+            script_id: "demo-script".into(),
+            ..profile.extension
+        },
+        ..profile
+    };
+    crate::configuration_ui::accept(
+        app,
+        Some(&profile),
+        &resources,
+        vec!["MATCH".into(), "DIRECT".into()],
+        &[],
+    );
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "configuration-scripts")?;
+    click(970.0, 270.0);
+    frame(app, surface, dir, "configuration-script-editor")?;
+    click(1050.0, 740.0);
+    assert!(
+        calls.borrow().iter().any(|v| v[0] == "script-save"
+            && v[1] == "demo-script"
+            && v[4].contains("function main")
+            && !v[5].is_empty()),
+        "script editor must retain content and concurrency token"
+    );
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-script-saved")?;
+    let raw=b"proxies: [{name: Local, type: ss, server: example.invalid, port: 443, cipher: aes-128-gcm, password: demo}]\nproxy-groups: [{name: Main, type: select, proxies: [Local, DIRECT]}, {name: Automatic, type: url-test, proxies: [Local]}]\nrules: ['MATCH,Main']\n";
+    let custom = crate::store::Profile {
+        id: "2".into(),
+        name: "示例自定义配置".into(),
+        custom: true,
+        ..Default::default()
+    };
+    crate::configuration_ui::accept(
+        app,
+        Some(&custom),
+        &resources,
+        crate::configuration::targets(raw),
+        &[],
+    );
+    app.set_configuration_custom_section("proxy-groups".into());
+    app.set_configuration_custom_token(crate::custom_profiles::token(raw).into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
+        raw,
+        "proxy-groups",
+    )?)));
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "configuration-custom-groups")?;
+    click(970.0, 197.0);
+    frame(app, surface, dir, "configuration-custom-group-editor")?;
+    click(1050.0, 740.0);
+    assert!(
+        calls.borrow().iter().any(|v| v[0] == "group-save"
+            && v[2] == "Main"
+            && v[3] == "select"
+            && v[4].contains("Local")
+            && !v[7].is_empty()),
+        "group form must dispatch members and the edit token"
+    );
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-custom-group-saved")?;
+    app.set_configuration_custom_section("proxies".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
+        raw, "proxies",
+    )?)));
+    frame(app, surface, dir, "configuration-custom-nodes")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "configuration-custom-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-before-close")?;
+    click(1074.0, 70.0);
+    frame(app, surface, dir, "configuration-closed")?;
+    // Record physical keys without registering any desktop shortcuts.
+    use crate::hotkeys::{Action as HotAction, Binding, Modifier};
+    use slint::winit_030::winit::keyboard::KeyCode;
+    let existing = Binding {
+        action: HotAction::View,
+        key: 0x70004,
+        modifiers: std::collections::BTreeSet::from([Modifier::Control, Modifier::Alt]),
+    };
+    let mut hotkeys = crate::hotkeys::ui::Controller::new(app, vec![existing.clone()], false);
+    app.set_page(17);
+    hotkeys.open(app, HotAction::Mode.id() as i32);
+    hotkeys.physical(app, KeyCode::ControlLeft, true);
+    hotkeys.physical(app, KeyCode::AltLeft, true);
+    hotkeys.physical(app, KeyCode::KeyA, true);
+    assert!(app.get_hotkey_can_save());
+    assert!(app.get_hotkey_note().contains("显示/隐藏"));
+    frame(app, surface, dir, "hotkey-conflict-recorder")?;
+    let (_, saved) = hotkeys.finish(app, "save").unwrap();
+    let transferred = crate::hotkeys::with_binding(&[existing], HotAction::Mode, saved).unwrap();
+    assert_eq!(transferred.len(), 1);
+    assert_eq!(transferred[0].action, HotAction::Mode);
+    hotkeys.update(app, transferred);
+    hotkeys.physical(app, KeyCode::ControlLeft, false);
+    hotkeys.physical(app, KeyCode::AltLeft, false);
+    hotkeys.physical(app, KeyCode::KeyA, false);
+    hotkeys.open(app, HotAction::Mode.id() as i32);
+    hotkeys.physical(app, KeyCode::KeyB, true);
+    assert!(!app.get_hotkey_can_save());
+    frame(app, surface, dir, "hotkey-invalid-recorder")?;
+    assert!(hotkeys.finish(app, "save").is_none());
+    hotkeys.physical(app, KeyCode::Escape, true);
+    assert!(!app.get_hotkey_recording());
+    assert_eq!(hotkeys.rows().iter().filter(|r| r.bound).count(), 1);
+    hotkeys.open(app, HotAction::Mode.id() as i32);
+    assert_eq!(
+        hotkeys.finish(app, "remove").unwrap(),
+        (HotAction::Mode, None)
+    );
+    hotkeys.shutdown(app);
+    Ok(())
+}
+pub fn render_layout(dir: &Path, source: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    render_inner(dir, Some(source))
+}
+fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    let _dashboard = crate::dashboard_ui::install(&app, Default::default(), |_| {});
+    let (log_commands, _log_receive) = std::sync::mpsc::sync_channel(8);
+    let log_controller = crate::log_ui::install(&app, log_commands);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_memory("未测量".into());
+    app.set_upload_chart(sparkline(&[0.0; 60], "#83baff"));
+    app.set_download_chart(sparkline(&[0.0; 60], "#007aff"));
+    app.show()?;
+    for dark in [false, true] {
+        app.set_dark(dark);
+        for (page, name) in [
+            "dashboard",
+            "proxies",
+            "profiles",
+            "connections",
+            "rules",
+            "logs",
+            "tools",
+            "core-settings",
+            "theme",
+            "general",
+            "backup",
+            "advanced",
+            "resources",
+            "about",
+            "disclaimer",
+            "recent-requests",
+            "dns-queries",
+        ]
+        .iter()
+        .enumerate()
+        {
+            app.set_page(page as i32);
+            slint::platform::update_timers_and_animations();
+            surface.request_redraw();
+            let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(1176, 816);
+            surface.draw_if_needed(|renderer| {
+                renderer.render(pixels.make_mut_slice(), 1176);
+            });
+            let file = dir.join(format!(
+                "{name}-{}.bmp",
+                if dark { "dark" } else { "light" }
+            ));
+            write_bmp(&file, pixels.as_slice(), 1176, 816)?;
+        }
+    }
+    app.set_dark(false);
+    app.set_page(9);
+    for dark in [false, true] {
+        app.set_dark(dark);
+        app.set_mitm_enabled(true);
+        app.set_mitm_hosts("api.example.com\n- private.example.com\n*.internal.test".into());
+        app.set_mitm_capture(true);
+        app.set_mitm_status("已启动 · 127.0.0.1:49152".into());
+        app.set_mitm_address("127.0.0.1:49152".into());
+        app.set_mitm_fingerprint(
+            "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:\
+             AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
+                .into(),
+        );
+        app.set_page(18);
+        frame(
+            &app,
+            &surface,
+            dir,
+            &format!("mitm-{}", if dark { "dark" } else { "light" }),
+        )?;
+    }
+    app.set_mitm_enabled(false);
+    app.set_mitm_status("未启用".into());
+    app.set_mitm_address("".into());
+    app.set_mitm_fingerprint("".into());
+    app.set_page(9);
+    let behavior_calls = Rc::new(std::cell::RefCell::new(
+        Vec::<(String, String, String)>::new(),
+    ));
+    let captured = behavior_calls.clone();
+    app.on_tool_action(move |action, a, b, _, _| {
+        captured
+            .borrow_mut()
+            .push((action.into(), a.into(), b.into()))
+    });
+    frame(&app, &surface, dir, "general-behavior-controls")?;
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        for pressed in [true, false] {
+            app.window().dispatch_event(if pressed {
+                slint::platform::WindowEvent::PointerPressed {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            } else {
+                slint::platform::WindowEvent::PointerReleased {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            });
+        }
+    };
+    click(267.0, 388.0);
+    assert!(
+        behavior_calls
+            .borrow()
+            .iter()
+            .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "8000 ms"),
+        "auto-close checkbox must dispatch its updated value"
+    );
+    click(1040.0, 332.0);
+    frame(&app, &surface, dir, "general-timeout-menu")?;
+    for _ in 0..4 {
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+                text: slint::platform::Key::UpArrow.into(),
+            });
+    }
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+            text: slint::platform::Key::Return.into(),
+        });
+    frame(&app, &surface, dir, "general-timeout-selected")?;
+    assert!(
+        behavior_calls
+            .borrow()
+            .iter()
+            .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "500 ms"),
+        "timeout picker must dispatch the selected option"
+    );
+    surface.set_size(PhysicalSize::new(1000, 740));
+    frame(&app, &surface, dir, "general-behavior-narrow-light")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "general-behavior-narrow-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(600.0, 600.0),
+            delta_x: 0.0,
+            delta_y: -1200.0,
+        });
+    frame(&app, &surface, dir, "general-traffic-scope")?;
+    frame(&app, &surface, dir, "general-log-output-disabled")?;
+    click(267.0, 633.0);
+    assert!(app.get_open_logs(), "log checkbox must update its state");
+    assert!(
+        behavior_calls
+            .borrow()
+            .iter()
+            .any(|(action, value, _)| action == "log-output" && value == "true"),
+        "log checkbox must dispatch its updated value"
+    );
+    frame(&app, &surface, dir, "general-log-output-enabled")?;
+    click(65.0, 255.0);
+    assert_eq!(app.get_page(), 5, "enabled log sidebar entry must navigate");
+    let log_fixture = vec![
+        crate::logs::Entry::new(1,"[info] [TCP] 127.0.0.1:123(chrome.exe) --> example.test:443 match DomainSuffix(test) using Proxy[日本测试]"),
+        crate::logs::Entry::new(2,"[warning] [TCP] dial DIRECT (match GeoIP(cn)) [::1]:123(app.exe) --> blocked.test:443 error: connection refused\n重试连接失败"),
+        crate::logs::Entry::new(3,"[error] [DNS] 示例诊断信息：上游不可用"),
+        crate::logs::Entry::new(4,"[debug] 多行消息\n第二行保留原始文本"),
+    ];
+    log_controller
+        .borrow_mut()
+        .accept(&app, log_fixture.clone());
+    frame(&app, &surface, dir, "logs-enabled-light")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "logs-enabled-dark")?;
+    app.set_dark(false);
+    click(430.0, 208.0);
+    assert_eq!(
+        app.get_log_rows().row_count(),
+        1,
+        "row level chip must add a filter"
+    );
+    app.invoke_log_event("reset".into(), "".into());
+    click(492.0, 101.0);
+    assert_eq!(
+        app.get_log_rows().row_count(),
+        1,
+        "offered warning chip must toggle a filter"
+    );
+    app.invoke_log_event("reset".into(), "".into());
+    click(1054.0, 44.0);
+    assert!(app.get_log_search_open());
+    frame(&app, &surface, dir, "logs-search-open")?;
+    for ch in "example INFO".chars() {
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+                text: ch.to_string().into(),
+            });
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyReleased {
+                text: ch.to_string().into(),
+            });
+    }
+    assert_eq!(
+        app.get_log_rows().row_count(),
+        1,
+        "real keyboard input must search messages and levels"
+    );
+    frame(&app, &surface, dir, "logs-search-keyboard")?;
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+            text: slint::platform::Key::Escape.into(),
+        });
+    assert!(!app.get_log_search_open());
+    assert_eq!(
+        app.get_log_rows().row_count(),
+        4,
+        "closing search must restore the feed"
+    );
+    app.invoke_log_event("search".into(), "example INFO".into());
+    assert_eq!(app.get_log_rows().row_count(), 1);
+    app.invoke_log_event("toggle-level".into(), "error".into());
+    assert_eq!(app.get_log_rows().row_count(), 0);
+    frame(&app, &surface, dir, "logs-search-and-level-empty")?;
+    app.invoke_log_event("reset".into(), "".into());
+    assert_eq!(app.get_log_rows().row_count(), 4);
+    app.invoke_log_event("add-level".into(), "warning".into());
+    assert_eq!(app.get_log_rows().row_count(), 1);
+    frame(&app, &surface, dir, "logs-warning-filter")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "logs-warning-narrow")?;
+    app.invoke_log_event("reset".into(), "".into());
+    app.set_log_search_open(true);
+    frame(&app, &surface, dir, "logs-search-narrow")?;
+    app.set_log_search_open(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    log_follow_examples(&app, &surface, dir, &log_controller)?;
+    app.set_open_logs(false);
+    app.set_auto_close_connections(true);
+    app.set_delay_timeout("8000 ms".into());
+    app.set_page(16);
+    app.set_connected(false);
+    app.set_event_source(false);
+    let cache_calls = Rc::new(std::cell::Cell::new(0));
+    let captured = cache_calls.clone();
+    app.on_action(move |action| {
+        if action == "clear-dns-cache" {
+            captured.set(captured.get() + 1);
+        }
+    });
+    frame(&app, &surface, dir, "dns-cache-disabled")?;
+    click(1138.0, 106.0);
+    assert_eq!(cache_calls.get(), 0);
+    app.set_connected(true);
+    app.set_event_source(true);
+    frame(&app, &surface, dir, "dns-cache-ready")?;
+    click(1138.0, 106.0);
+    assert_eq!(
+        cache_calls.get(),
+        1,
+        "cache broom must dispatch separately from history clear"
+    );
+    app.set_connected(false);
+    app.set_event_source(false);
+    app.set_page(0);
+    app.set_error_message("无法连接控制器 http://127.0.0.1:9090/。该地址没有可用的管理接口；代理端口不能用作控制器。请点击“一键初始化并连接”，或在原版客户端开启外部控制后填写其地址。".into());
+    let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(1176, 816);
+    for _ in 0..5 {
+        slint::platform::update_timers_and_animations();
+        surface.request_redraw();
+        surface.draw_if_needed(|renderer| {
+            renderer.render(pixels.make_mut_slice(), 1176);
+        });
+    }
+    write_bmp(
+        &dir.join("connection-error-light.bmp"),
+        pixels.as_slice(),
+        1176,
+        816,
+    )?;
+    if let Some(source) = source {
+        layout_examples(&app, &surface, dir, source)?;
+        configuration_examples(&app, &surface, dir)?;
+    }
+    Ok(())
+}
+fn settled_log_frame(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    name: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    timed_log_frame(app, surface, dir, name, 24)
+}
+fn timed_log_frame(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    name: &str,
+    steps: usize,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let size = app.window().size();
+    let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
+    for _ in 0..steps {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        slint::platform::update_timers_and_animations();
+        surface.request_redraw();
+        surface.draw_if_needed(|renderer| {
+            renderer.render(pixels.make_mut_slice(), size.width as usize);
+        });
+    }
+    frame(app, surface, dir, name)
+}
+fn log_follow_examples(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    controller: &Rc<std::cell::RefCell<crate::log_ui::Controller>>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let make = |first: u64, last: u64| -> Vec<crate::logs::Entry> {
+        (first..=last)
+            .map(|id| {
+                let mut entry = crate::logs::Entry::new(
+                    id,
+                    &format!(
+                        "[info] 阅读记录 {id:02}\n{}",
+                        if id % 3 == 0 {
+                            "长消息用于验证换行后的列表高度与滚动位置。".repeat(8)
+                        } else {
+                            "普通消息".into()
+                        }
+                    ),
+                );
+                entry.time = format!("2026-11-09 12:{:02}:{:02}", id / 60, id % 60);
+                entry
+            })
+            .collect()
+    };
+    controller.borrow_mut().navigate(app, 5);
+    let mut latest = make(1, 36);
+    controller.borrow_mut().accept(app, latest.clone());
+    settled_log_frame(app, surface, dir, "logs-follow-initial-tail")?;
+    assert!(app.get_log_following());
+    assert!(app.get_log_end_y() < -500.0);
+    assert!(
+        (app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0,
+        "opening logs must show the tail: y={} end={}",
+        app.get_log_scroll_y(),
+        app.get_log_end_y()
+    );
+    latest.extend(make(37, 40));
+    controller.borrow_mut().accept(app, latest.clone());
+    settled_log_frame(app, surface, dir, "logs-follow-appended-tail")?;
+    assert!(app.get_log_following());
+    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(700.0, 400.0),
+            delta_x: 0.0,
+            delta_y: 250.0,
+        });
+    settled_log_frame(app, surface, dir, "logs-follow-user-paused")?;
+    assert!(
+        !app.get_log_following(),
+        "real wheel up must pause following"
+    );
+    let anchor = app.get_log_scroll_y();
+    assert!(anchor > app.get_log_end_y() + 50.0);
+    latest = latest.into_iter().skip(5).chain(make(41, 42)).collect();
+    controller.borrow_mut().accept(app, latest.clone());
+    settled_log_frame(app, surface, dir, "logs-follow-paused-trim-and-append")?;
+    assert!(!app.get_log_following());
+    assert_eq!(app.get_log_rows().row_count(), 42);
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "1");
+    assert!(
+        (app.get_log_scroll_y() - anchor).abs() <= 1.0,
+        "paused trim must retain reading offset: old={anchor} new={}",
+        app.get_log_scroll_y()
+    );
+    app.set_dark(true);
+    frame(app, surface, dir, "logs-follow-paused-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    settled_log_frame(app, surface, dir, "logs-follow-paused-narrow")?;
+    assert!(
+        !app.get_log_following(),
+        "resizing must not resume the paused feed"
+    );
+    surface.set_size(PhysicalSize::new(1176, 816));
+    settled_log_frame(app, surface, dir, "logs-follow-paused-resized")?;
+    let before_hide = app.get_log_scroll_y();
+    let paused_rows = app.get_log_rows();
+    app.hide()?;
+    app.show()?;
+    controller.borrow_mut().accept(app, latest.clone());
+    settled_log_frame(app, surface, dir, "logs-follow-hidden-and-restored")?;
+    assert_eq!(
+        app.get_log_rows(),
+        paused_rows,
+        "unchanged log snapshot after hiding must preserve the native model"
+    );
+    assert!(!app.get_log_following());
+    assert!((app.get_log_scroll_y() - before_hide).abs() <= 1.0);
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(700.0, 400.0),
+            delta_x: 0.0,
+            delta_y: -100000.0,
+        });
+    settled_log_frame(app, surface, dir, "logs-follow-user-resumed")?;
+    assert!(
+        app.get_log_following(),
+        "real wheel to bottom must resume following"
+    );
+    assert_eq!(app.get_log_rows().row_count(), latest.len());
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "6");
+    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    latest.extend(make(43, 46));
+    controller.borrow_mut().accept(app, latest.clone());
+    settled_log_frame(app, surface, dir, "logs-follow-resumed-append")?;
+    assert!(app.get_log_following());
+    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(700.0, 400.0),
+            delta_x: 0.0,
+            delta_y: 200.0,
+        });
+    settled_log_frame(app, surface, dir, "logs-follow-before-clear")?;
+    assert!(!app.get_log_following());
+    app.invoke_log_event("clear".into(), "".into());
+    frame(app, surface, dir, "logs-follow-paused-clear")?;
+    assert_eq!(app.get_log_rows().row_count(), 0);
+    controller
+        .borrow_mut()
+        .accept_snapshot(app, 0, latest.clone());
+    frame(app, surface, dir, "logs-follow-clear-old-snapshot")?;
+    assert_eq!(
+        app.get_log_rows().row_count(),
+        0,
+        "pre-clear snapshots must not restore the paused prefix"
+    );
+    latest = make(47, 78);
+    controller
+        .borrow_mut()
+        .accept_snapshot(app, 1, latest.clone());
+    frame(app, surface, dir, "logs-follow-clear-new-snapshot")?;
+    assert_eq!(app.get_log_rows().row_count(), 32);
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "47");
+    let cleared_model = app.get_log_rows();
+    controller.borrow_mut().accept_snapshot(app, 0, make(1, 46));
+    assert_eq!(
+        app.get_log_rows(),
+        cleared_model,
+        "a late older reset marker must be ignored"
+    );
+    assert_eq!(app.get_log_rows().row_count(), 32);
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "47");
+    controller.borrow_mut().navigate(app, 0);
+    controller.borrow_mut().navigate(app, 5);
+    controller.borrow_mut().accept_snapshot(app, 1, latest);
+    settled_log_frame(app, surface, dir, "logs-follow-reopened")?;
+    assert!(app.get_log_following());
+    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    log_scrollbar_examples(app, surface, dir, controller)?;
+    controller.borrow_mut().navigate(app, 0);
+    Ok(())
+}
+fn log_scrollbar_examples(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    controller: &Rc<std::cell::RefCell<crate::log_ui::Controller>>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let pointer = |kind: &str, x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(match kind {
+            "down" => WindowEvent::PointerPressed {
+                position,
+                button: PointerEventButton::Left,
+            },
+            "up" => WindowEvent::PointerReleased {
+                position,
+                button: PointerEventButton::Left,
+            },
+            _ => WindowEvent::PointerMoved { position },
+        });
+    };
+    let expected_hint = || {
+        let rows = app.get_log_rows();
+        let f = app.get_log_scroll_y() / app.get_log_end_y();
+        rows.row_data(crate::logs::hint_index(rows.row_count(), f).unwrap())
+            .unwrap()
+            .time
+    };
+    assert!(app.get_log_bar_size() >= 48.0);
+    assert!(app.get_log_bar_top() + app.get_log_bar_size() <= app.get_log_viewport_height() + 1.0);
+    let x = app.window().size().width as f32 - 23.0;
+    let old_page_offset = app.get_log_scroll_y();
+    let track_y = app.get_log_viewport_top() + 4.0;
+    pointer("move", x, track_y);
+    pointer("down", x, track_y);
+    pointer("up", x, track_y);
+    settled_log_frame(app, surface, dir, "logs-scrollbar-track-page")?;
+    assert!(!app.get_log_bar_held());
+    assert!(!app.get_log_hint_visible());
+    assert!(!app.get_log_following());
+    assert!(
+        app.get_log_scroll_y() > old_page_offset + 100.0,
+        "track click must page toward the click"
+    );
+    let grab = app.get_log_viewport_top() + app.get_log_bar_top() + app.get_log_bar_size() / 2.0;
+    pointer("move", x, grab);
+    pointer("down", x, grab);
+    pointer("move", x, grab - 170.0);
+    settled_log_frame(app, surface, dir, "logs-scrollbar-drag-light")?;
+    assert!(app.get_log_bar_held());
+    assert!(!app.get_log_following());
+    assert!(app.get_log_hint_visible());
+    assert_eq!(app.get_log_hint(), expected_hint());
+    assert!(app.get_log_scroll_y() > app.get_log_end_y() + 100.0);
+    app.set_dark(true);
+    settled_log_frame(app, surface, dir, "logs-scrollbar-drag-dark")?;
+    app.set_dark(false);
+    let old = app.get_log_scroll_y();
+    pointer("move", x - 120.0, grab - 200.0);
+    settled_log_frame(app, surface, dir, "logs-scrollbar-desktop-sideways")?;
+    assert!(app.get_log_scroll_y() > old + 5.0);
+    assert_eq!(app.get_log_hint(), expected_hint());
+    let bottom = app.get_log_viewport_top() + app.get_log_viewport_height() - 2.0;
+    pointer("move", x, bottom);
+    settled_log_frame(app, surface, dir, "logs-scrollbar-held-at-end")?;
+    assert!(app.get_log_bar_held());
+    assert!(
+        !app.get_log_following(),
+        "holding the thumb at end must not resume early"
+    );
+    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    assert_eq!(app.get_log_hint(), expected_hint());
+    pointer("up", x, bottom);
+    assert!(!app.get_log_bar_held());
+    assert!(
+        app.get_log_hint_visible(),
+        "release must retain the hint briefly"
+    );
+    frame(app, surface, dir, "logs-scrollbar-release")?;
+    timed_log_frame(app, surface, dir, "logs-scrollbar-hint-expired", 45)?;
+    assert!(!app.get_log_hint_visible());
+    assert!(app.get_log_following());
+    pointer("move", 700.0, 400.0);
+    timed_log_frame(app, surface, dir, "logs-scrollbar-idle", 90)?;
+    assert!(
+        !app.get_log_bar_visible(),
+        "idle scrollbar must fade after hover leaves"
+    );
+    let grab = app.get_log_viewport_top() + app.get_log_bar_top() + app.get_log_bar_size() / 2.0;
+    pointer("move", x, grab);
+    pointer("down", x, grab);
+    assert!(app.get_log_bar_held());
+    app.invoke_log_event("search".into(), "no-matching-log".into());
+    settled_log_frame(app, surface, dir, "logs-scrollbar-empty-during-drag")?;
+    assert_eq!(app.get_log_rows().row_count(), 0);
+    assert!(!app.get_log_bar_held());
+    assert!(!app.get_log_hint_visible());
+    pointer("up", x, grab);
+    app.invoke_log_event("reset".into(), "".into());
+    surface.set_size(PhysicalSize::new(620, 740));
+    settled_log_frame(app, surface, dir, "logs-scrollbar-narrow-ready")?;
+    let nx = app.window().size().width as f32 - 23.0;
+    let ng = app.get_log_viewport_top() + app.get_log_bar_top() + app.get_log_bar_size() / 2.0;
+    pointer("move", nx, ng);
+    pointer("down", nx, ng);
+    pointer(
+        "move",
+        nx,
+        app.get_log_viewport_top() + app.get_log_viewport_height() * 0.4,
+    );
+    settled_log_frame(app, surface, dir, "logs-scrollbar-narrow-drag")?;
+    assert!(app.get_log_hint_visible());
+    assert_eq!(app.get_log_hint(), expected_hint());
+    pointer(
+        "up",
+        nx,
+        app.get_log_viewport_top() + app.get_log_viewport_height() * 0.4,
+    );
+    controller.borrow_mut().accept_snapshot(
+        app,
+        2,
+        vec![crate::logs::Entry::new(200, "[info] single short row")],
+    );
+    settled_log_frame(app, surface, dir, "logs-scrollbar-no-overflow")?;
+    assert_eq!(app.get_log_end_y(), 0.0);
+    assert!(!app.get_log_hint_visible());
+    assert!(!app.get_log_bar_held());
+    assert!(!app.get_log_bar_visible());
+    surface.set_size(PhysicalSize::new(1176, 816));
+    Ok(())
+}
+fn frame(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    name: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let _ = app;
+    let size = app.window().size();
+    let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
+    for _ in 0..5 {
+        slint::platform::update_timers_and_animations();
+        surface.request_redraw();
+        surface.draw_if_needed(|renderer| {
+            renderer.render(pixels.make_mut_slice(), size.width as usize);
+        });
+    }
+    write_bmp(
+        &dir.join(format!("{name}.bmp")),
+        pixels.as_slice(),
+        size.width,
+        size.height,
+    )?;
+    Ok(())
+}
+pub fn render_requests(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_connected(true);
+    app.show()?;
+    request_examples(&app, &surface, dir)
+}
+pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use slint::platform::{PointerEventButton, WindowEvent};
+    use slint::{ModelRc, VecModel};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_connected(true);
+    app.set_page(1);
+    app.set_status("合成节点滚动回归；不连接网络".into());
+    app.show()?;
+    let names: Vec<String> = (0..1103).map(|n| format!("Node {n:04}")).collect();
+    let mut all = serde_json::Map::new();
+    all.insert(
+        "Large".into(),
+        json!({"type":"Selector","all":names,"now":"Node 1102"}),
+    );
+    for n in &names {
+        all.insert(n.clone(), json!({"type":"Shadowsocks"}));
+    }
+    let all = serde_json::Value::Object(all);
+    let nodes = crate::proxies::nodes(&all, "Large", &Default::default(), "");
+    assert_eq!(nodes.len(), 1103, "node projection must not truncate");
+    let actions = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let capture = actions.clone();
+    app.on_tool_action(move |kind, _, name, _, _| {
+        if kind == "group-choose" {
+            capture.borrow_mut().push(name.to_string());
+        }
+    });
+    for style in ["标签页", "列表", "折叠分组"] {
+        app.set_proxy_layout(style.into());
+        app.set_nodes(ModelRc::new(VecModel::from(nodes.clone())));
+        app.set_selected_group("Large".into());
+        crate::apply_proxy_groups(
+            &app,
+            vec![crate::proxies::Group {
+                name: "Large".into(),
+                kind: "Selector".into(),
+                now: "Node 1102".into(),
+                count: 1103,
+                expanded: true,
+                selectable: true,
+                initial: "L".into(),
+                nodes: nodes.clone(),
+            }],
+        );
+        app.set_proxy_scroll_y(0.0);
+        frame(&app, &surface, dir, &format!("proxy-large-{style}-top"))?;
+        assert!(app.get_proxy_scroll_range() > 20000.0);
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(500.0, 400.0),
+            delta_x: 0.0,
+            delta_y: -1000000.0,
+        });
+        frame(&app, &surface, dir, &format!("proxy-large-{style}-bottom"))?;
+        assert!(
+            app.get_proxy_scroll_y() < -10000.0,
+            "scroll range must cover all rows"
+        );
+        actions.borrow_mut().clear();
+        for x in [260.0, 480.0, 710.0, 940.0] {
+            for y in (590..815).step_by(8) {
+                let position = slint::LogicalPosition::new(x, y as f32);
+                app.window().dispatch_event(WindowEvent::PointerPressed {
+                    position,
+                    button: PointerEventButton::Left,
+                });
+                app.window().dispatch_event(WindowEvent::PointerReleased {
+                    position,
+                    button: PointerEventButton::Left,
+                });
+            }
+        }
+        assert!(
+            actions.borrow().iter().any(|s| s == "Node 1102"),
+            "last node must be reachable in {style}"
+        );
+    }
+    app.set_proxy_layout("标签页".into());
+    let mut phase_nodes = nodes.clone();
+    phase_nodes[0].phase = "queued".into();
+    phase_nodes[1].phase = "running".into();
+    app.set_nodes(ModelRc::new(VecModel::from(phase_nodes)));
+    crate::rebuild_proxy_view(&app);
+    app.set_proxy_scroll_y(0.0);
+    app.set_group_testing(true);
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    frame(&app, &surface, dir, "proxy-probe-phases")?;
+    Ok(())
+}
+fn request_examples(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Left,
+        });
+        app.window().dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Left,
+        });
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        slint::platform::update_timers_and_animations();
+        let size = app.window().size();
+        let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
+        surface.request_redraw();
+        surface.draw_if_needed(|renderer| {
+            renderer.render(pixels.make_mut_slice(), size.width as usize);
+        });
+    };
+    app.set_page(3);
+    let measured = app.invoke_measure_request_label("DomainSuffix(example.invalid)".into(), false);
+    assert!(
+        measured > 100.0 && measured < 220.0,
+        "request labels must use actual font metrics"
+    );
+    app.set_event_source(true);
+    app.set_status("离屏合成请求示例；未连接网络".into());
+    let effects = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let captured = effects.clone();
+    let requests = crate::request_ui::install(app, Default::default(), move |effect| {
+        captured.borrow_mut().push(effect)
+    });
+    let fixture = |count: usize| {
+        (0..count).map(|i|crate::requests::Record{data:json!({"id":format!("example-{i}"),"start":"2026-11-01T12:34:56Z","upload":1024*i,"download":4096*i,"rule":if i%3==0{"GeoIP"}else{"DomainSuffix"},"rulePayload":"example.invalid","chains":[if i%3==0{"DIRECT"}else{"🇯🇵 日本 01 | 1x JP"},"🧲 海外 AI","🙂 示例策略组"],"metadata":{"network":if i%2==0{"tcp"}else{"udp"},"host":format!("sample{i}.example.invalid"),"destinationIP":"192.0.2.1","destinationPort":443,"process":if i%2==0{"example.exe"}else{"sample.exe"},"processPath":"C:\\Example\\example.exe","sourceIP":"127.0.0.1","sourcePort":12345,"mitm":i==1}}),up:i as u64*37,down:i as u64*400}).collect::<Vec<_>>()
+    };
+    requests.borrow_mut().accept(app, 3, fixture(40));
+    frame(app, surface, dir, "requests-table-layout")?;
+    assert_eq!(app.get_request_display().row_count(), 40);
+    assert!(app.get_request_table());
+    // Exercise real header sort hit testing: first numeric descending, then ascending, then unsorted.
+    let speed = app
+        .get_request_columns()
+        .iter()
+        .find(|c| c.id == "downloadSpeed")
+        .unwrap();
+    click(236.0 + speed.left + speed.size / 2.0, 151.0);
+    assert_eq!(
+        requests.borrow().state.sort_live,
+        Some(("downloadSpeed".into(), true))
+    );
+    click(236.0 + speed.left + speed.size / 2.0, 151.0);
+    assert_eq!(
+        requests.borrow().state.sort_live,
+        Some(("downloadSpeed".into(), false))
+    );
+    click(236.0 + speed.left + speed.size / 2.0, 151.0);
+    assert!(requests.borrow().state.sort_live.is_none());
+    // Actual title dropdown and toolbar popups.
+    click(287.0, 48.0);
+    frame(app, surface, dir, "request-feed-menu")?;
+    click(296.0, 146.0);
+    assert_eq!(app.get_page(), 15);
+    assert!(requests.borrow().state.prefs.recent);
+    requests.borrow_mut().accept(app, 15, fixture(40));
+    frame(app, surface, dir, "recent-table-layout")?;
+    click(1138.0, 48.0);
+    frame(app, surface, dir, "request-group-menu")?;
+    click(1020.0, 98.0);
+    frame(app, surface, dir, "request-group-submenu")?;
+    click(1020.0, 190.0);
+    assert_eq!(app.get_request_grouping(), "app");
+    assert_eq!(
+        app.get_request_display().iter().filter(|r| r.group).count(),
+        2
+    );
+    frame(app, surface, dir, "request-grouped-table")?;
+    app.invoke_request_event("group".into(), "".into(), "".into(), 0.0);
+    app.invoke_request_event("filter".into(), "network".into(), "tcp".into(), 0.0);
+    assert_eq!(app.get_request_display().row_count(), 20);
+    app.invoke_request_event("filter".into(), "network".into(), "udp".into(), 0.0);
+    assert_eq!(app.get_request_display().row_count(), 40);
+    app.invoke_request_event("search".into(), "SAMPLE1 sample.exe".into(), "".into(), 0.0);
+    assert_eq!(app.get_request_display().row_count(), 6);
+    frame(app, surface, dir, "request-combined-search")?;
+    app.invoke_request_event("search".into(), "".into(), "".into(), 0.0);
+    app.invoke_request_event("filter".into(), "network".into(), "tcp".into(), 0.0);
+    app.invoke_request_event("filter".into(), "network".into(), "udp".into(), 0.0);
+    // Column drag (release) saves preferences, double-click/reset returns automatic widths.
+    let first = app.get_request_columns().row_data(0).unwrap();
+    app.invoke_request_event("resize".into(), first.id.clone(), "".into(), 30.0);
+    assert!((app.get_request_columns().row_data(0).unwrap().size - first.size - 30.0).abs() < 0.01);
+    app.invoke_request_event("reset-widths".into(), "".into(), "".into(), 0.0);
+    assert!((app.get_request_columns().row_data(0).unwrap().size - first.size).abs() < 0.01);
+    for (width, table, name) in [
+        (971, false, "requests-breakpoint-719"),
+        (972, true, "requests-breakpoint-720"),
+        (1252, true, "requests-wide-1000"),
+        (1452, true, "requests-detailed-1200"),
+        (900, false, "requests-cards-layout"),
+    ] {
+        surface.set_size(PhysicalSize::new(width, 816));
+        requests.borrow_mut().render(app);
+        frame(app, surface, dir, name)?;
+        assert_eq!(app.get_request_table(), table);
+    }
+    // Narrow recent records show full timestamps, the complete route and the source endpoint.
+    let first = app.get_request_display().row_data(0).unwrap();
+    assert!(first.age.contains("2026-11-01"));
+    assert_eq!(first.route.row_count(), 4);
+    assert!(first.source.contains("127.0.0.1:12345"));
+    app.invoke_request_event("detail".into(), first.id.clone(), "".into(), 0.0);
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    frame(app, surface, dir, "request-overview")?;
+    assert!(app.get_request_overview().contains("代理链"));
+    click(850.0, 740.0);
+    let before = effects.borrow().len();
+    app.invoke_request_event("copy-destination".into(), first.id.clone(), "".into(), 0.0);
+    assert!(
+        matches!(&effects.borrow()[before],crate::request_ui::Effect::Copy(s) if s=="192.0.2.1:443")
+    );
+    // Scroll-away retains old rows and their viewport anchor across a history append.
+    app.set_request_scroll_y(-240.0);
+    app.invoke_request_event("scroll".into(), "".into(), "".into(), -240.0);
+    requests.borrow_mut().accept(app, 15, fixture(42));
+    assert!(!app.get_request_following());
+    assert!(app.get_request_scroll_y() < -240.0);
+    frame(app, surface, dir, "recent-paused-follow")?;
+    app.invoke_request_event("resume".into(), "".into(), "".into(), 0.0);
+    assert!(app.get_request_following());
+    assert_eq!(app.get_request_scroll_y(), 0.0);
+    app.invoke_request_event("open-feed".into(), "live".into(), "".into(), 0.0);
+    assert!(requests.borrow().state.prefs.recent); // Dashboard opening live does not change saved sidebar feed.
+    requests.borrow_mut().accept(app, 3, fixture(40));
+    frame(app, surface, dir, "requests-live-cards")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "requests-cards-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    requests.borrow_mut().render(app);
+    app.invoke_request_event("close".into(), "example-0".into(), "".into(), 0.0);
+    app.invoke_request_event("close-all".into(), "".into(), "".into(), 0.0);
+    assert!(effects
+        .borrow()
+        .iter()
+        .any(|e| matches!(e,crate::request_ui::Effect::Close(id) if id=="example-0")));
+    assert!(effects
+        .borrow()
+        .iter()
+        .any(|e| matches!(e, crate::request_ui::Effect::CloseAll)));
+    Ok(())
+}
+fn picker_fixture_render(app: &AppWindow) {
+    use slint::{ModelRc, VecModel};
+    let query = app.get_search().to_lowercase();
+    let nodes: Vec<_> = [
+        "🇯🇵 日本 01",
+        "🇭🇰 香港 01",
+        "🇸🇬 新加坡 01",
+        "🇺🇸 美国 01",
+        "DIRECT",
+        "REJECT",
+    ]
+    .into_iter()
+    .filter(|name| name.to_lowercase().contains(&query))
+    .map(|name| crate::NodeRow {
+        name: name.into(),
+        kind: "Shadowsocks".into(),
+        delay: "42 ms".into(),
+        selected: name == "🇯🇵 日本 01",
+        ..Default::default()
+    })
+    .collect();
+    let rows = app
+        .get_group_summary()
+        .iter()
+        .map(|group| crate::GroupRow {
+            name: group.name,
+            now: "🇯🇵 日本 01".into(),
+            initial: group.initial,
+            kind: "Selector".into(),
+            count: 6,
+            expanded: true,
+            selectable: true,
+            nodes: ModelRc::new(VecModel::from(nodes.clone())),
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    app.set_nodes(crate::ui_models::sync(&app.get_nodes(), nodes));
+    app.set_proxy_groups(ModelRc::new(VecModel::from(rows)));
+    crate::rebuild_proxy_view(app);
+}
+fn layout_examples(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    source: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::{json, Value};
+    use slint::{ModelRc, VecModel};
+    app.set_connected(true);
+    let source: serde_yaml::Value = serde_yaml::from_slice(&std::fs::read(source)?)?;
+    // Copy names/types only. Never put node credentials, server URLs or keys into preview models.
+    let mut all = serde_json::Map::new();
+    for proxy in source["proxies"].as_sequence().into_iter().flatten() {
+        if let Some(name) = proxy["name"].as_str() {
+            all.insert(
+                name.into(),
+                json!({"type": match proxy["type"].as_str().unwrap_or("") { "ss" => "Shadowsocks", other => other }}),
+            );
+        }
+    }
+    all.insert("DIRECT".into(), json!({"type":"Direct"}));
+    all.insert("REJECT".into(), json!({"type":"Reject"}));
+    let mut names = Vec::new();
+    for group in source["proxy-groups"].as_sequence().into_iter().flatten() {
+        if let Some(name) = group["name"].as_str() {
+            let members: Vec<String> = group["proxies"]
+                .as_sequence()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
+            let kind = match group["type"].as_str().unwrap_or("") {
+                "select" => "Selector",
+                "url-test" => "URLTest",
+                "fallback" => "Fallback",
+                "load-balance" => "LoadBalance",
+                other => other,
+            };
+            all.insert(name.into(),json!({"type":kind,"all":members,"now":members.first().cloned().unwrap_or_default()}));
+            names.push(name.to_owned());
+        }
+    }
+    let all = Value::Object(all);
+    let settings = crate::store::Settings::default();
+    let selected = names.first().cloned().unwrap_or_default();
+    app.set_page(1);
+    app.set_dark(false);
+    app.set_error_message("".into());
+    app.set_status("配置布局预览；选中态为示例，未连接内核".into());
+    app.set_selected_group(selected.clone().into());
+    app.set_groups(ModelRc::new(VecModel::from(
+        names
+            .iter()
+            .map(|s| s.clone().into())
+            .collect::<Vec<slint::SharedString>>(),
+    )));
+    app.set_nodes(ModelRc::new(VecModel::from(crate::proxies::nodes(
+        &all, &selected, &settings, "",
+    ))));
+    let make_groups = |expand: bool| {
+        names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| {
+                let kind = all[name]["type"].as_str().unwrap_or("");
+                crate::GroupRow {
+                    name: name.clone().into(),
+                    kind: kind.into(),
+                    now: all[name]["now"].as_str().unwrap_or("").into(),
+                    initial: name
+                        .chars()
+                        .find(|c| c.is_alphanumeric())
+                        .map(|c| c.to_string())
+                        .unwrap_or_default()
+                        .into(),
+                    count: all[name]["all"]
+                        .as_array()
+                        .map(|a| a.len() as i32)
+                        .unwrap_or(0),
+                    expanded: expand && index < 2,
+                    selectable: crate::proxies::selectable(kind),
+                    nodes: ModelRc::new(VecModel::from(if expand && index < 2 {
+                        crate::proxies::nodes(&all, name, &settings, "")
+                    } else {
+                        Vec::new()
+                    })),
+                    column: 0,
+                    top: 0.0,
+                    height: 64.0,
+                    columns: 1,
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    // The same snapshot application path used by the running UI, without networking.
+    app.set_proxy_layout("列表".into());
+    app.set_proxy_groups(ModelRc::new(VecModel::from(make_groups(true))));
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-benchmark-warmup")?;
+    let raw = || {
+        make_groups(true)
+            .into_iter()
+            .map(|g| crate::proxies::Group {
+                name: g.name.into(),
+                kind: g.kind.into(),
+                now: g.now.into(),
+                initial: g.initial.into(),
+                count: g.count,
+                expanded: g.expanded,
+                selectable: g.selectable,
+                nodes: g.nodes.iter().collect(),
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut timings = serde_json::Map::new();
+    for toggle in [false, true] {
+        let mut samples = Vec::new();
+        for index in 0..8 {
+            let mut groups = raw();
+            if toggle && index % 2 == 0 {
+                if let Some(first) = groups.first_mut() {
+                    first.expanded = false;
+                    first.nodes.clear();
+                }
+            }
+            let started = Instant::now();
+            crate::apply_proxy_groups(app, groups);
+            slint::platform::update_timers_and_animations();
+            surface.request_redraw();
+            let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(1176, 816);
+            surface.draw_if_needed(|renderer| {
+                renderer.render(pixels.make_mut_slice(), 1176);
+            });
+            samples.push(started.elapsed().as_secs_f64() * 1000.0);
+        }
+        samples.sort_by(f64::total_cmp);
+        timings.insert(
+            if toggle {
+                "toggle_median_ms"
+            } else {
+                "unchanged_refresh_median_ms"
+            }
+            .into(),
+            json!(samples[samples.len() / 2]),
+        );
+    }
+    std::fs::write(
+        dir.join("proxy-benchmark.json"),
+        serde_json::to_vec_pretty(&timings)?,
+    )?;
+    let actions = Rc::new(std::cell::RefCell::new(
+        Vec::<(String, String, String)>::new(),
+    ));
+    let captured = actions.clone();
+    app.on_tool_action(move |action, a, b, _, _| {
+        captured
+            .borrow_mut()
+            .push((action.into(), a.into(), b.into()))
+    });
+    for (style, name, expand) in [
+        ("列表", "proxy-list-layout", false),
+        ("列表", "proxy-list-expanded", true),
+        ("标签页", "proxy-tab-layout", false),
+        ("折叠分组", "proxy-fold-layout", true),
+    ] {
+        app.set_proxy_layout(style.into());
+        app.set_proxy_groups(ModelRc::new(VecModel::from(make_groups(expand))));
+        crate::rebuild_proxy_view(app);
+        frame(app, surface, dir, name)?;
+        let position = slint::LogicalPosition::new(
+            275.0,
+            if style == "标签页" {
+                160.0
+            } else if expand {
+                170.0
+            } else {
+                110.0
+            },
+        );
+        for pressed in [true, false] {
+            let button = slint::platform::PointerEventButton::Left;
+            app.window().dispatch_event(if pressed {
+                slint::platform::WindowEvent::PointerPressed { position, button }
+            } else {
+                slint::platform::WindowEvent::PointerReleased { position, button }
+            });
+        }
+        let action = actions
+            .borrow_mut()
+            .pop()
+            .ok_or("proxy layout did not dispatch click")?;
+        let expected = if expand || style == "标签页" {
+            "group-choose"
+        } else {
+            "proxy-toggle"
+        };
+        if action.0 != expected || action.1 != selected {
+            return Err(format!("proxy layout {style}: unexpected callback").into());
+        }
+    }
+    app.set_proxy_layout("标签页".into());
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tab-layout")?;
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let position = slint::LogicalPosition::new(1138.0, 38.0);
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position,
+        button: PointerEventButton::Left,
+    });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position,
+        button: PointerEventButton::Left,
+    });
+    frame(app, surface, dir, "proxy-menu-layout")?;
+    // Exercise the actual popup hit testing, not just its rendering.
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Left,
+        });
+        app.window().dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Left,
+        });
+        // Pump a subsequent UI turn for context-menu -> dialog deferrals.
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        slint::platform::update_timers_and_animations();
+        // A real event loop lays out a submenu before the next independent click.
+        let size = app.window().size();
+        let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
+        surface.request_redraw();
+        surface.draw_if_needed(|renderer| {
+            renderer.render(pixels.make_mut_slice(), size.width as usize);
+        });
+    };
+    click(500.0, 48.0);
+    app.set_proxy_layout("列表".into());
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-menu-list")?;
+    for (index, section, values) in [
+        (0, "风格", ["列表", "标签页", "折叠分组"]),
+        (1, "排序", ["默认", "延迟", "名称"]),
+        (2, "布局", ["宽松", "标准", "紧凑"]),
+        (3, "尺寸", ["宽松", "标准", "紧凑"]),
+        (4, "图标样式", ["色块", "纯图标", "隐藏"]),
+    ] {
+        for (option_index, value) in values.into_iter().enumerate() {
+            actions.borrow_mut().clear();
+            click(1138.0, 38.0);
+            frame(app, surface, dir, "proxy-menu-list")?;
+            // Alternate between the row label and the arrow hit targets.
+            click(
+                if option_index == 1 { 1140.0 } else { 920.0 },
+                94.0 + index as f32 * 44.0,
+            );
+            frame(app, surface, dir, &format!("proxy-submenu-{index}"))?;
+            if option_index == 0 {
+                click(960.0, 92.0); // Back must keep the popup open.
+                frame(app, surface, dir, "proxy-menu-back")?;
+                click(920.0, 94.0 + index as f32 * 44.0);
+                frame(app, surface, dir, &format!("proxy-submenu-{index}"))?;
+            }
+            click(920.0, 134.0 + option_index as f32 * 44.0);
+            frame(app, surface, dir, "proxy-menu-after-selection")?;
+            let expected = (
+                "proxy-option".to_owned(),
+                section.to_owned(),
+                value.to_owned(),
+            );
+            if !actions.borrow().contains(&expected) {
+                return Err(format!(
+                    "menu {section}: selection click did not dispatch {value}; actual {:?}",
+                    actions.borrow()
+                )
+                .into());
+            }
+        }
+    }
+    for (checked, value) in [(false, "true"), (true, "false")] {
+        app.set_hide_timeouts(checked);
+        actions.borrow_mut().clear();
+        click(1138.0, 38.0);
+        frame(app, surface, dir, "proxy-menu-list")?;
+        click(960.0, 315.0);
+        if !actions
+            .borrow()
+            .contains(&("proxy-option".into(), "隐藏超时代理".into(), value.into()))
+        {
+            return Err("timeout menu click did not dispatch toggle".into());
+        }
+    }
+    app.set_proxy_layout("标签页".into());
+    crate::rebuild_proxy_view(app);
+    actions.borrow_mut().clear();
+    frame(app, surface, dir, "proxy-tab-layout")?;
+    click(1138.0, 38.0);
+    frame(app, surface, dir, "proxy-menu-layout")?;
+    click(960.0, 94.0);
+    if !actions.borrow().iter().any(|a| a.0 == "proxy-locate") {
+        return Err("locate menu click did not dispatch".into());
+    }
+    // The compact round picker must replace the old wide ComboBox.
+    let picked = Rc::new(std::cell::RefCell::new(String::new()));
+    let capture = picked.clone();
+    app.on_group_changed(move |name| *capture.borrow_mut() = name.into());
+    click(1142.0, 104.0);
+    frame(app, surface, dir, "proxy-group-picker")?;
+    let second = app.get_proxy_groups().row_data(1).unwrap_or_default().name;
+    click(1000.0, 204.0);
+    if app.get_selected_group() != second || picked.borrow().as_str() != second.as_str() {
+        return Err("round group picker did not choose group".into());
+    }
+    frame(app, surface, dir, "proxy-picker-selected")?;
+    click(1142.0, 104.0);
+    frame(app, surface, dir, "proxy-group-picker")?;
+    app.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(1000.0, 300.0),
+        delta_x: 0.0,
+        delta_y: -1200.0,
+    });
+    frame(app, surface, dir, "proxy-group-picker-end")?;
+    let count = app.get_proxy_groups().row_count();
+    let last = app
+        .get_proxy_groups()
+        .row_data(count - 1)
+        .unwrap_or_default()
+        .name;
+    click(1000.0, 424.0);
+    if app.get_selected_group() != last {
+        return Err("group picker could not reach final group".into());
+    }
+    frame(app, surface, dir, "proxy-tabs-overflow")?;
+    app.set_selected_group(selected.clone().into());
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tab-layout")?;
+    click(1142.0, 104.0);
+    frame(app, surface, dir, "proxy-picker-keyboard")?;
+    app.window().dispatch_event(WindowEvent::KeyPressed {
+        text: slint::platform::Key::DownArrow.into(),
+    });
+    app.window().dispatch_event(WindowEvent::KeyPressed {
+        text: slint::platform::Key::Return.into(),
+    });
+    if app.get_selected_group() != second {
+        return Err("group picker keyboard navigation failed".into());
+    }
+    app.set_selected_group(selected.clone().into());
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tab-layout")?;
+    click(1040.0, 38.0);
+    if !app.get_proxy_search_open() {
+        return Err("search icon did not open input".into());
+    }
+    frame(app, surface, dir, "proxy-search-layout")?;
+    let query = Rc::new(std::cell::RefCell::new(String::new()));
+    let capture = query.clone();
+    app.on_search_changed(move |value| *capture.borrow_mut() = value.into());
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: "香".into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: "香".into() });
+    if app.get_search() != "香" || query.borrow().as_str() != "香" {
+        return Err("search text input did not accept and dispatch text".into());
+    }
+    app.set_search("香港".into());
+    click(1040.0, 38.0);
+    if app.get_proxy_search_open() || !app.get_search().is_empty() {
+        return Err("closing search did not reset input".into());
+    }
+    app.set_connected(true);
+    actions.borrow_mut().clear();
+    click(1084.0, 38.0);
+    if !actions.borrow().iter().any(|a| a.0 == "group-test") {
+        return Err("group test icon did not dispatch".into());
+    }
+    app.set_connected(false);
+    let tested = Rc::new(std::cell::RefCell::new(String::new()));
+    let capture = tested.clone();
+    app.on_test_node(move |_, name| *capture.borrow_mut() = name.into());
+    frame(app, surface, dir, "proxy-tab-layout")?;
+    click(441.0, 201.0);
+    assert!(
+        tested.borrow().is_empty(),
+        "disconnected probe controls must not dispatch"
+    );
+    app.set_connected(true);
+    frame(app, surface, dir, "proxy-online-test-control")?;
+    click(441.0, 201.0);
+    if *tested.borrow()
+        != app
+            .get_nodes()
+            .row_data(0)
+            .unwrap_or_default()
+            .name
+            .as_str()
+    {
+        return Err("node test icon did not dispatch original node name".into());
+    }
+    app.set_proxy_card("宽松".into());
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tab-loose-layout")?;
+    surface.set_size(PhysicalSize::new(1000, 740));
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tabs-compact-window")?;
+    surface.set_size(PhysicalSize::new(1400, 900));
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tabs-wide-window")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_proxy_card("标准".into());
+    app.set_page(3);
+    request_examples(app, surface, dir)?;
+    app.set_page(2);
+    app.set_error_message("".into());
+    app.set_status("配置编辑布局示例；使用 example.invalid，无真实订阅或流量".into());
+    app.set_profiles(ModelRc::new(VecModel::from(vec![
+        crate::ProfileRow {
+            id: "1".into(),
+            name: "示例订阅".into(),
+            source: "https://example.invalid/subscription".into(),
+            subtitle: "远程".into(),
+            expiry: "2027-01-18".into(),
+            detail: "example.invalid".into(),
+            last: "刚刚更新".into(),
+            active: true,
+            remote: true,
+            auto_update: true,
+            interval: "1440".into(),
+            ..Default::default()
+        },
+        crate::ProfileRow {
+            id: "2".into(),
+            name: "本地配置".into(),
+            subtitle: "本地".into(),
+            detail: "本地文件".into(),
+            last: "尚未更新".into(),
+            interval: "1440".into(),
+            ..Default::default()
+        },
+    ])));
+    let mut demo_profiles: Vec<_> = app.get_profiles().iter().collect();
+    demo_profiles.extend([
+        crate::ProfileRow {
+            id: "3".into(),
+            name: "示例：已到期订阅".into(),
+            subtitle: "远程".into(),
+            expiry: "2026-07-28".into(),
+            expired: true,
+            last: "3 个月前".into(),
+            ..Default::default()
+        },
+        crate::ProfileRow {
+            id: "4".into(),
+            name: "示例：很长的配置名称在卡片中应当省略而不会挤压日期.yaml".into(),
+            subtitle: "远程".into(),
+            expiry: "2027-11-18".into(),
+            last: "22 小时前".into(),
+            ..Default::default()
+        },
+        crate::ProfileRow {
+            id: "5".into(),
+            name: "示例：更新状态".into(),
+            subtitle: "远程".into(),
+            updating: true,
+            state: "等待更新".into(),
+            ..Default::default()
+        },
+    ]);
+    app.set_profiles(ModelRc::new(VecModel::from(demo_profiles)));
+    frame(app, surface, dir, "profiles-populated-layout")?;
+    let saved = Rc::new(std::cell::RefCell::new(None));
+    let capture = saved.clone();
+    app.on_save_profile(move |id, name, source, auto, minutes| {
+        *capture.borrow_mut() = Some((
+            id.to_string(),
+            name.to_string(),
+            source.to_string(),
+            auto,
+            minutes.to_string(),
+        ));
+    });
+    // Right-click opens the real per-card context menu.
+    let pos = slint::LogicalPosition::new(440.0, 116.0);
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: pos,
+        button: PointerEventButton::Right,
+    });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: pos,
+        button: PointerEventButton::Right,
+    });
+    frame(app, surface, dir, "profile-context-layout")?;
+    click(550.0, 160.0);
+    frame(app, surface, dir, "profile-editor-layout")?;
+    click(815.0, 637.0);
+    if saved
+        .borrow()
+        .as_ref()
+        .is_none_or(|v| v.0 != "1" || v.4 != "1440" || !v.3)
+    {
+        return Err("profile editor did not dispatch current settings".into());
+    }
+    app.set_error_message("自动更新间隔必须为正整数分钟".into());
+    frame(app, surface, dir, "profile-editor-validation-layout")?;
+    app.invoke_profile_editor_done();
+    app.set_error_message("".into());
+    frame(app, surface, dir, "profile-editor-saved-layout")?;
+    let applied = Rc::new(std::cell::RefCell::new(String::new()));
+    let profile_calls = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let calls = profile_calls.clone();
+    let popup_weak = app.as_weak();
+    let capture = applied.clone();
+    app.on_profile_action(move |id, action| {
+        calls
+            .borrow_mut()
+            .push((id.to_string(), action.to_string()));
+        if action == "apply" {
+            *capture.borrow_mut() = id.to_string();
+        }
+        if let Some(w) = popup_weak.upgrade() {
+            if action == "preview" {
+                w.set_profile_document_title("示例订阅".into());
+                w.set_profile_document(
+                    "# 示例运行配置，非真实配置\nproxies: []\nrules: [\"MATCH,DIRECT\"]\n".into(),
+                );
+                w.invoke_show_profile_document();
+            }
+            if action == "edit-file" {
+                let text = "# 示例原始配置，非真实订阅\nproxies: []\nrules: ['MATCH,DIRECT']\n";
+                w.set_file_edit_id(id);
+                w.set_profile_document_title("示例订阅".into());
+                w.set_file_edit_text(text.into());
+                w.set_file_edit_original(text.into());
+                w.invoke_show_profile_file();
+            }
+            if action == "qr" {
+                w.set_profile_document_title("示例订阅".into());
+                w.set_profile_qr(
+                    crate::profile_ops::qr_image("https://example.invalid/subscription").unwrap(),
+                );
+                w.set_profile_qr_error("".into());
+                w.invoke_show_profile_qr();
+            }
+        }
+    });
+    click(800.0, 116.0);
+    if applied.borrow().as_str() != "2" {
+        return Err("profile card click did not select profile".into());
+    }
+    frame(app, surface, dir, "profiles-compact-layout")?;
+    let move_capture = Rc::new(std::cell::RefCell::new(None));
+    let moved = move_capture.clone();
+    let weak = app.as_weak();
+    app.on_profile_order_move(move |from, to| {
+        *moved.borrow_mut() = Some((from, to));
+        if let Some(w) = weak.upgrade() {
+            let mut rows: Vec<_> = w.get_reorder_profiles().iter().collect();
+            let row = rows.remove(from as usize);
+            rows.insert(to as usize, row);
+            w.set_reorder_profiles(ModelRc::new(VecModel::from(rows)));
+        }
+    });
+    click(1084.0, 48.0);
+    frame(app, surface, dir, "profile-sort-layout")?;
+    let position = slint::LogicalPosition::new(780.0, 276.0);
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position });
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position,
+        button: PointerEventButton::Left,
+    });
+    let position = slint::LogicalPosition::new(780.0, 328.0);
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position,
+        button: PointerEventButton::Left,
+    });
+    if *move_capture.borrow() != Some((0, 1)) {
+        return Err("profile sort handle did not move the first row".into());
+    }
+    frame(app, surface, dir, "profile-sort-moved-layout")?;
+
+    let saved_order = Rc::new(std::cell::RefCell::new(String::new()));
+    let capture = saved_order.clone();
+    let weak = app.as_weak();
+    app.on_profile_order_save(move || {
+        if let Some(w) = weak.upgrade() {
+            *capture.borrow_mut() = w
+                .get_reorder_profiles()
+                .iter()
+                .map(|p| p.id.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            w.invoke_profile_editor_done();
+        }
+    });
+    click(768.0, 610.0);
+    if saved_order.borrow().as_str() != "2,1,3,4,5" {
+        return Err("profile sort save did not dispatch the dragged order".into());
+    }
+
+    click(1138.0, 48.0);
+    frame(app, surface, dir, "profile-add-layout")?;
+    click(270.0, 700.0);
+    let context = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Right,
+        });
+        app.window().dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Right,
+        });
+    };
+    context(440.0, 116.0);
+    click(550.0, 292.0);
+    frame(app, surface, dir, "profile-more-menu-layout")?;
+    click(550.0, 204.0);
+    frame(app, surface, dir, "profile-runtime-preview-layout")?;
+    if !profile_calls
+        .borrow()
+        .contains(&("1".into(), "preview".into()))
+    {
+        return Err("runtime preview menu did not dispatch".into());
+    }
+    click(955.0, 708.0);
+    context(440.0, 116.0);
+    click(550.0, 292.0);
+    click(550.0, 248.0);
+    if !profile_calls
+        .borrow()
+        .contains(&("1".into(), "copy".into()))
+    {
+        return Err("copy menu did not dispatch".into());
+    }
+    context(440.0, 116.0);
+    click(550.0, 292.0);
+    click(550.0, 292.0);
+    frame(app, surface, dir, "profile-qr-layout")?;
+    if !profile_calls.borrow().contains(&("1".into(), "qr".into())) {
+        return Err("QR menu did not dispatch".into());
+    }
+    app.set_dark(true);
+    frame(app, surface, dir, "profile-qr-dark-layout")?;
+    app.set_dark(false);
+    app.set_profile_qr(
+        crate::profile_ops::qr_image("https://example.invalid/订阅?token=示例").unwrap(),
+    );
+    frame(app, surface, dir, "profile-qr-unicode-layout")?;
+    app.set_profile_qr_error(
+        crate::profile_ops::qr_image(&"a".repeat(4000))
+            .err()
+            .unwrap()
+            .to_string()
+            .into(),
+    );
+    frame(app, surface, dir, "profile-qr-too-long-layout")?;
+    click(240.0, 700.0);
+    context(440.0, 116.0);
+    click(550.0, 292.0);
+    click(550.0, 336.0);
+    if !profile_calls
+        .borrow()
+        .contains(&("1".into(), "export".into()))
+    {
+        return Err("export menu did not dispatch".into());
+    }
+    context(440.0, 116.0);
+    click(550.0, 336.0);
+    frame(app, surface, dir, "profile-delete-confirm-layout")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "profile-delete-dark-layout")?;
+    app.set_dark(false);
+    click(665.0, 516.0);
+    if profile_calls.borrow().iter().any(|(_, a)| a == "delete") {
+        return Err("cancelled deletion dispatched delete".into());
+    }
+    context(440.0, 116.0);
+    click(550.0, 336.0);
+    frame(app, surface, dir, "profile-delete-confirm-layout")?;
+    click(750.0, 516.0);
+    if !profile_calls
+        .borrow()
+        .contains(&("1".into(), "delete".into()))
+    {
+        return Err("confirmed deletion did not dispatch".into());
+    }
+    app.invoke_profile_editor_done();
+    context(800.0, 116.0);
+    click(1040.0, 248.0);
+    frame(app, surface, dir, "profile-local-more-layout")?;
+    click(1040.0, 248.0);
+    if !profile_calls
+        .borrow()
+        .contains(&("2".into(), "export".into()))
+    {
+        return Err("local profile export menu did not dispatch".into());
+    }
+    surface.set_size(PhysicalSize::new(1000, 740));
+    frame(app, surface, dir, "profiles-narrow-layout")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_page(0);
+    app.set_status("仪表盘表格布局示例，无真实流量".into());
+    app.set_page(2);
+    context(440.0, 116.0);
+    click(550.0, 160.0);
+    frame(app, surface, dir, "profile-file-entry")?;
+    click(580.0, 400.0);
+    frame(app, surface, dir, "profile-file-loaded")?;
+    if !profile_calls
+        .borrow()
+        .contains(&("1".into(), "edit-file".into()))
+    {
+        return Err("configuration file entry did not open editor".into());
+    }
+    let file_save = Rc::new(std::cell::RefCell::new(None));
+    let capture = file_save.clone();
+    app.on_save_profile_file(move |id, text| {
+        *capture.borrow_mut() = Some((id.to_string(), text.to_string()));
+    });
+    app.set_file_edit_text("# unsaved change\nproxies: []\nrules: ['MATCH,REJECT']\n".into());
+    click(930.0, 746.0);
+    frame(app, surface, dir, "profile-file-unsaved-confirm")?;
+    if !app.get_file_discard_confirm() || app.get_file_edit_text().is_empty() {
+        return Err("dirty editor closed without confirmation".into());
+    }
+    app.set_dark(true);
+    frame(app, surface, dir, "profile-file-dark")?;
+    app.set_dark(false);
+    click(820.0, 746.0);
+    if app.get_file_discard_confirm() {
+        return Err("continue editing did not dismiss confirmation".into());
+    }
+    click(1015.0, 746.0);
+    if file_save
+        .borrow()
+        .as_ref()
+        .is_none_or(|(id, text)| id != "1" || !text.contains("MATCH,REJECT"))
+    {
+        return Err("file editor save did not dispatch current document".into());
+    }
+    app.set_error_message("规则目标不存在，已保留旧文件".into());
+    frame(app, surface, dir, "profile-file-validation")?;
+    app.set_busy(true);
+    frame(app, surface, dir, "profile-file-saving")?;
+    app.set_busy(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "profile-file-narrow")?;
+    app.set_error_message("".into());
+    app.invoke_profile_file_saved();
+    if !app.get_file_edit_text().is_empty()
+        || !app.get_file_edit_original().is_empty()
+        || !app.get_file_edit_id().is_empty()
+    {
+        return Err("closing file editor retained document state".into());
+    }
+    frame(app, surface, dir, "profile-file-saved")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.invoke_profile_action("1".into(), "edit-file".into());
+    frame(app, surface, dir, "profile-file-reopened")?;
+    let picked = Rc::new(std::cell::Cell::new(0));
+    let capture = picked.clone();
+    app.on_choose_profile_file(move |id| {
+        assert_eq!(id, "1");
+        capture.set(capture.get() + 1);
+    });
+    let before = app.get_file_edit_text();
+    click(1040.0, 70.0);
+    if picked.get() != 1 || app.get_file_edit_text() != before {
+        return Err("cancelled file picker changed the draft".into());
+    }
+    frame(app, surface, dir, "profile-file-upload-cancel")?;
+    app.set_file_edit_text("# dirty before upload\nproxies: []\n".into());
+    click(1040.0, 70.0);
+    if !app.get_file_replace_confirm() || picked.get() != 1 {
+        return Err("upload replaced dirty text without confirmation".into());
+    }
+    frame(app, surface, dir, "profile-file-upload-confirm")?;
+    click(820.0, 746.0);
+    if app.get_file_replace_confirm() {
+        return Err("continue editing did not cancel upload confirmation".into());
+    }
+    click(1040.0, 70.0);
+    click(930.0, 746.0);
+    if picked.get() != 2 || app.get_file_replace_confirm() {
+        return Err("confirmed upload did not dispatch file picker".into());
+    }
+    // Model the worker's successful file-load response: original baseline is retained.
+    app.set_file_edit_text("# selected local file\nproxies: []\nrules: ['MATCH,REJECT']\n".into());
+    if app.get_file_edit_text() == app.get_file_edit_original() {
+        return Err("loaded file incorrectly marked saved".into());
+    }
+    frame(app, surface, dir, "profile-file-upload-staged")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "profile-file-upload-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "profile-file-upload-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "profile-file-upload-restored")?;
+    app.set_file_edit_text("# discard this edit\nproxies: []\n".into());
+    click(930.0, 746.0);
+    click(930.0, 746.0);
+    if !app.get_file_edit_text().is_empty() {
+        return Err("discard failed to close dirty editor".into());
+    }
+    app.set_page(0);
+    app.set_connection_count("2".into());
+    app.set_recent_count("1".into());
+    app.set_dns_count("1".into());
+    app.set_dashboard_live(ModelRc::new(VecModel::from(vec![
+        crate::FeedRow {
+            id: "layout-live".into(),
+            initial: "C".into(),
+            a: "chrome.exe".into(),
+            b: "example.invalid:443".into(),
+            c: "🇯🇵 日本 01".into(),
+            protocol: "TCP".into(),
+            rule: "DomainSuffix(example.invalid)".into(),
+            duration: "2.3 min".into(),
+            d: "—".into(),
+            e: "—".into(),
+            ..Default::default()
+        },
+        crate::FeedRow {
+            id: "layout-live2".into(),
+            initial: "O".into(),
+            a: "OneDrive.Sync.exe".into(),
+            b: "long-domain-name.example.invalid:443".into(),
+            c: "DIRECT".into(),
+            protocol: "UDP".into(),
+            rule: "GeoIP(cn)".into(),
+            duration: "30 s".into(),
+            d: "—".into(),
+            e: "—".into(),
+            ..Default::default()
+        },
+    ])));
+    app.set_dashboard_recent(ModelRc::new(VecModel::from(vec![crate::FeedRow {
+        id: "layout-recent".into(),
+        initial: "C".into(),
+        a: "12:00:00".into(),
+        b: "chrome.exe".into(),
+        c: "example.invalid:443".into(),
+        d: "Domain".into(),
+        e: "DIRECT".into(),
+        f: "—".into(),
+        ..Default::default()
+    }])));
+    app.set_dashboard_dns(ModelRc::new(VecModel::from(vec![crate::FeedRow {
+        id: "dns:1".into(),
+        a: "12:00:00".into(),
+        b: "example.invalid".into(),
+        c: "A".into(),
+        d: "代理".into(),
+        e: "示例结果".into(),
+        f: "—".into(),
+        ..Default::default()
+    }])));
+    let saved_widths = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let saved = saved_widths.clone();
+    let dashboard = crate::dashboard_ui::install(app, Default::default(), move |prefs| {
+        saved.borrow_mut().push(prefs)
+    });
+    dashboard.borrow_mut().accept(
+        app,
+        app.get_dashboard_live().iter().collect(),
+        app.get_dashboard_recent().iter().collect(),
+        Some(app.get_dashboard_dns().iter().collect()),
+    );
+    app.invoke_dashboard_event(0, "metrics".into(), "".into(), 510.8);
+    frame(app, surface, dir, "dashboard-live-table-layout")?;
+    click(390.0, 542.0);
+    if app.get_dashboard_feed() != 1 || app.get_page() != 0 {
+        return Err("dashboard recent tab must switch in place".into());
+    }
+    frame(app, surface, dir, "dashboard-recent-table-layout")?;
+    click(480.0, 542.0);
+    if app.get_dashboard_feed() != 2 || app.get_page() != 0 {
+        return Err("dashboard DNS tab must switch in place".into());
+    }
+    frame(app, surface, dir, "dashboard-dns-table-layout")?;
+    surface.set_size(PhysicalSize::new(1000, 740));
+    app.set_dashboard_feed(0);
+    frame(app, surface, dir, "dashboard-narrow-table-layout")?;
+    surface.set_size(PhysicalSize::new(1400, 900));
+    frame(app, surface, dir, "dashboard-wide-table-layout")?;
+    surface.set_size(PhysicalSize::new(1900, 1000));
+    frame(app, surface, dir, "dashboard-expanded-table-layout")?;
+    // Actual header clicks exercise the upstream three-state cycle.
+    click(280.0, 583.0);
+    assert_eq!(
+        app.get_dashboard_live().row_data(0).unwrap().id,
+        "layout-live"
+    );
+    click(280.0, 583.0);
+    assert_eq!(
+        app.get_dashboard_live().row_data(0).unwrap().id,
+        "layout-live2"
+    );
+    frame(app, surface, dir, "dashboard-sorted-table-layout")?;
+    click(280.0, 583.0);
+    assert_eq!(
+        app.get_dashboard_live().row_data(0).unwrap().id,
+        "layout-live"
+    );
+    let source_before = app.get_dashboard_live_columns().row_data(0).unwrap().size;
+    let position = slint::LogicalPosition::new(418.0, 583.0);
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerPressed {
+            position,
+            button: slint::platform::PointerEventButton::Left,
+        });
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(468.0, 583.0),
+        });
+    assert!(
+        saved_widths.borrow().is_empty(),
+        "drag must not write settings before release"
+    );
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerReleased {
+            position: slint::LogicalPosition::new(468.0, 583.0),
+            button: slint::platform::PointerEventButton::Left,
+        });
+    assert_eq!(saved_widths.borrow().len(), 1);
+    assert!(app.get_dashboard_live_columns().row_data(0).unwrap().size > source_before + 40.0);
+    assert!(dashboard.borrow().prefs.widths.contains_key("live"));
+    frame(app, surface, dir, "dashboard-resized-table-layout")?;
+    // Right-click reset is an explicit native adapter for the header action.
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerPressed {
+            position: slint::LogicalPosition::new(280.0, 583.0),
+            button: slint::platform::PointerEventButton::Right,
+        });
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerReleased {
+            position: slint::LogicalPosition::new(280.0, 583.0),
+            button: slint::platform::PointerEventButton::Right,
+        });
+    frame(app, surface, dir, "dashboard-reset-widths-menu-layout")?;
+    click(330.0, 629.0);
+    assert!(!dashboard.borrow().prefs.widths.contains_key("live"));
+    assert_eq!(saved_widths.borrow().len(), 2);
+    assert!(
+        (app.get_dashboard_live_columns().row_data(0).unwrap().size - source_before).abs() < 0.1
+    );
+    app.set_dark(true);
+    frame(app, surface, dir, "dashboard-dark-table-layout")?;
+
+    app.set_dark(false);
+    let base = app.get_dashboard_live().row_data(0).unwrap();
+    let rows = (0..40)
+        .map(|i| crate::FeedRow {
+            id: format!("fade-{i}").into(),
+            protocol: if i % 2 == 0 {
+                "TCP".into()
+            } else {
+                "UDP".into()
+            },
+            ..base.clone()
+        })
+        .collect();
+    dashboard.borrow_mut().accept(
+        app,
+        rows,
+        app.get_dashboard_recent().iter().collect(),
+        Some(app.get_dashboard_dns().iter().collect()),
+    );
+    assert_eq!(app.get_dashboard_tcp(), 20);
+    assert_eq!(app.get_dashboard_udp(), 20);
+    app.set_connection_count("40".into());
+    app.set_group_summary(ModelRc::new(VecModel::from(
+        (0..14)
+            .map(|i| crate::SummaryGroup {
+                name: match i {
+                    0 => "🙂 TAGSS".into(),
+                    1 => "🌎 国外媒体".into(),
+                    2 => "🧲 海外 AI".into(),
+                    _ => format!("summary-{i}").into(),
+                },
+                initial: match i {
+                    0 => "T",
+                    1 => "国",
+                    2 => "海",
+                    _ => "S",
+                }
+                .into(),
+                now: match i {
+                    0 => "🇯🇵 日本 01 | 1x JP",
+                    1 => "🙂 TAGSS",
+                    2 => "🇸🇬 新加坡 01 | 1x SG",
+                    _ => "DIRECT",
+                }
+                .into(),
+                timed_out: i < 3,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    app.set_group_timeouts(3);
+    frame(app, surface, dir, "dashboard-overflow-fade-light")?;
+    assert_eq!(app.get_summary_columns(), 2);
+    assert!(!app.get_summary_compact());
+    app.set_dark(true);
+    frame(app, surface, dir, "dashboard-overflow-fade-dark")?;
+    app.set_dark(false);
+    let opened = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let captured = opened.clone();
+    app.on_request_event(move |kind, _, id, _| {
+        if kind == "open-feed" {
+            captured.borrow_mut().push(id.to_string());
+        }
+    });
+    click(300.0, 945.0);
+    let first = opened
+        .borrow()
+        .last()
+        .cloned()
+        .expect("fade must allow row click");
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(300.0, 945.0),
+            delta_x: 0.0,
+            delta_y: -136.0,
+        });
+    frame(app, surface, dir, "dashboard-overflow-fade-scrolled")?;
+    click(300.0, 945.0);
+    assert_ne!(
+        opened.borrow().last().unwrap(),
+        &first,
+        "fade must allow wheel scrolling"
+    );
+    app.set_proxy_layout("标签页".into());
+    app.set_proxy_page_query("sidebar-saved".into());
+    app.set_proxy_search_open(true);
+    app.set_proxy_scroll_y(-120.0);
+    let picker_calls = Rc::new(std::cell::RefCell::new(Vec::<(bool, String, String)>::new()));
+    let captured = picker_calls.clone();
+    let weak = app.as_weak();
+    app.on_proxy_picker_changed(move |open, group, query| {
+        captured
+            .borrow_mut()
+            .push((open, group.into(), query.into()));
+        if open {
+            if let Some(app) = weak.upgrade() {
+                picker_fixture_render(&app);
+            }
+        }
+    });
+    let weak = app.as_weak();
+    app.on_proxy_metrics_changed(move || {
+        if let Some(app) = weak.upgrade() {
+            crate::rebuild_proxy_view(&app);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_search_changed(move |_| {
+        if let Some(app) = weak.upgrade() {
+            picker_fixture_render(&app);
+        }
+    });
+    let selected = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let captured = selected.clone();
+    let weak = app.as_weak();
+    app.on_group_changed(move |id| {
+        captured.borrow_mut().push(id.to_string());
+        if let Some(app) = weak.upgrade() {
+            picker_fixture_render(&app);
+        }
+    });
+    // Standard density: row 5 is inside the 44px fade; column 0 is group 10.
+    click(1300.0, 922.0);
+    frame(app, surface, dir, "proxy-picker-from-summary")?;
+    assert_eq!(app.get_page(), 0, "picker must retain dashboard");
+    assert!(app.get_proxy_picker_open());
+    assert_eq!(picker_calls.borrow().last().unwrap().1, "summary-10");
+    assert!(app.get_search().is_empty());
+    app.invoke_close_proxy_picker();
+    assert!(!app.get_proxy_picker_open());
+    assert_eq!(app.get_search(), "sidebar-saved");
+    frame(app, surface, dir, "proxy-picker-restored-state")?;
+    assert_eq!(app.get_proxy_scroll_y(), -120.0);
+
+    app.set_page(0);
+    surface.set_size(PhysicalSize::new(1000, 740));
+    frame(app, surface, dir, "dashboard-groups-single-column")?;
+    assert_eq!(app.get_summary_columns(), 1);
+    assert!(app.get_summary_compact());
+    click(720.0, 580.0);
+    assert_eq!(app.get_page(), 0);
+    assert!(app.get_proxy_picker_open());
+    assert_eq!(picker_calls.borrow().last().unwrap().1, "🙂 TAGSS");
+    frame(app, surface, dir, "proxy-picker-narrow")?;
+    app.invoke_close_proxy_picker();
+    app.set_page(0);
+    surface.set_size(PhysicalSize::new(1400, 900));
+    frame(app, surface, dir, "dashboard-groups-compact-columns")?;
+    assert_eq!(app.get_summary_columns(), 2);
+    assert!(app.get_summary_compact());
+    click(1180.0, 580.0);
+    assert_eq!(app.get_page(), 0);
+    assert!(app.get_proxy_picker_open());
+    assert_eq!(picker_calls.borrow().last().unwrap().1, "🌎 国外媒体");
+    app.invoke_close_proxy_picker();
+    app.set_page(0);
+    app.set_dark(true);
+    frame(app, surface, dir, "dashboard-groups-compact-dark")?;
+    app.set_dark(false);
+    app.set_group_timeouts(0);
+    let complete_summary = app.get_group_summary().iter().collect::<Vec<_>>();
+    app.set_group_summary(ModelRc::new(VecModel::from(
+        app.get_group_summary()
+            .iter()
+            .take(3)
+            .map(|mut group| {
+                group.timed_out = false;
+                group
+            })
+            .collect::<Vec<_>>(),
+    )));
+    frame(app, surface, dir, "dashboard-groups-odd-count")?;
+
+    app.set_group_summary(ModelRc::new(VecModel::from(complete_summary)));
+    surface.set_size(PhysicalSize::new(1176, 816));
+    let picker_actions = Rc::new(std::cell::RefCell::new(
+        Vec::<(String, String, String)>::new(),
+    ));
+    let captured = picker_actions.clone();
+    app.on_tool_action(move |action, group, node, _, _| {
+        captured
+            .borrow_mut()
+            .push((action.into(), group.into(), node.into()))
+    });
+    app.invoke_open_proxy_picker("🙂 TAGSS".into());
+    frame(app, surface, dir, "proxy-picker-tabs-layout")?;
+    assert_eq!(app.get_page(), 0);
+    assert!(app.get_proxy_picker_open());
+    assert_eq!(app.get_nodes().row_count(), 6);
+    click(1138.0, 96.0);
+    frame(app, surface, dir, "proxy-picker-nested-group-menu")?;
+    click(1000.0, 196.0);
+    assert!(
+        app.get_proxy_picker_open(),
+        "closing nested menu must retain sheet"
+    );
+    assert_eq!(app.get_selected_group(), "🌎 国外媒体");
+    click(1050.0, 148.0);
+    assert!(picker_actions
+        .borrow()
+        .iter()
+        .any(|(action, group, node)| action == "group-choose"
+            && group == "🌎 国外媒体"
+            && node == "🇭🇰 香港 01"));
+    assert!(
+        app.get_proxy_picker_open(),
+        "choosing a node must retain picker"
+    );
+    click(1094.0, 38.0);
+    assert!(picker_actions
+        .borrow()
+        .iter()
+        .any(|(action, group, _)| action == "group-test" && group == "🌎 国外媒体"));
+    click(1050.0, 38.0);
+    frame(app, surface, dir, "proxy-picker-search-open")?;
+    for value in ["日", "本"] {
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: value.into() });
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: value.into() });
+    }
+    assert_eq!(app.get_search(), "日本");
+    assert_eq!(app.get_nodes().row_count(), 1);
+    assert_eq!(app.get_proxy_page_query(), "sidebar-saved");
+    frame(app, surface, dir, "proxy-picker-search-filtered")?;
+    // Escape first closes the search, then dismisses the picker.
+    for _ in 0..2 {
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+                text: slint::platform::Key::Escape.into(),
+            });
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyReleased {
+                text: slint::platform::Key::Escape.into(),
+            });
+        slint::platform::update_timers_and_animations();
+    }
+    assert!(!app.get_proxy_picker_open());
+    assert_eq!(app.get_search(), "sidebar-saved");
+    assert_eq!(app.get_page(), 0);
+    app.invoke_open_proxy_picker("🙂 TAGSS".into());
+    app.set_proxy_layout("列表".into());
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-picker-list-layout")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "proxy-picker-dark-layout")?;
+    surface.set_size(PhysicalSize::new(1000, 740));
+    frame(app, surface, dir, "proxy-picker-resized-layout")?;
+    assert!((app.get_proxy_width() - 360.0).abs() < 0.1);
+    click(100.0, 168.0);
+    assert!(!app.get_proxy_picker_open());
+    assert_eq!(app.get_search(), "sidebar-saved");
+    assert_eq!(app.get_page(), 0);
+    app.set_dark(false);
+    app.invoke_open_proxy_picker("🙂 TAGSS".into());
+    frame(app, surface, dir, "proxy-picker-close-button-layout")?;
+    click(962.0, 38.0);
+    assert!(!app.get_proxy_picker_open());
+    assert_eq!(app.get_search(), "sidebar-saved");
+    app.invoke_open_proxy_picker("🙂 TAGSS".into());
+    frame(app, surface, dir, "proxy-picker-before-navigation")?;
+    app.set_page(12);
+    app.set_search("resource-query".into());
+    app.invoke_close_proxy_picker();
+    assert_eq!(
+        app.get_search(),
+        "resource-query",
+        "closing picker must not overwrite a different page query"
+    );
+    assert_eq!(app.get_proxy_page_query(), "sidebar-saved");
+    app.set_page(0);
+
+    Ok(())
+}
+fn write_bmp(path: &Path, pixels: &[Rgb8Pixel], width: u32, height: u32) -> std::io::Result<()> {
+    let size = width * height * 4;
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(b"BM")?;
+    file.write_all(&(54 + size).to_le_bytes())?;
+    file.write_all(&[0; 4])?;
+    file.write_all(&54u32.to_le_bytes())?;
+    file.write_all(&40u32.to_le_bytes())?;
+    file.write_all(&width.to_le_bytes())?;
+    file.write_all(&(-(height as i32)).to_le_bytes())?;
+    file.write_all(&1u16.to_le_bytes())?;
+    file.write_all(&32u16.to_le_bytes())?;
+    file.write_all(&[0; 24])?;
+    let mut output = Vec::with_capacity(size as usize);
+    for pixel in pixels {
+        output.extend_from_slice(&[pixel.b, pixel.g, pixel.r, 255]);
+    }
+    file.write_all(&output)
+}

@@ -1,0 +1,715 @@
+//! Tools migrated from FlClash: portable configuration backups and YAML overrides.
+//! Archive format is deliberately versioned; FlClash's SQLite backups are not interchangeable.
+use crate::store::{validate_profile, Profile, Settings, Store};
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    io::{Read, Write},
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+const MAX_ARCHIVE: u64 = 64 * 1024 * 1024;
+#[derive(Serialize, Deserialize)]
+struct SavedProfile {
+    profile: Profile,
+    yaml: String,
+}
+#[derive(Serialize, Deserialize)]
+struct Backup {
+    #[serde(default)]
+    config_resources: Option<crate::configuration::Resources>,
+    format: String,
+    version: u32,
+    active: String,
+    dark: bool,
+    #[serde(default)]
+    only_statistics_proxy: bool,
+    #[serde(default)]
+    open_logs: Option<bool>,
+    #[serde(default)]
+    theme_mode: Option<String>,
+    close_to_tray: bool,
+    #[serde(default)]
+    auto_run: Option<bool>,
+    #[serde(default)]
+    silent_launch: bool,
+    #[serde(default)]
+    proxy_view: Option<crate::proxies::Preferences>,
+    #[serde(default)]
+    request_view: Option<crate::request_view::Preferences>,
+    #[serde(default)]
+    dashboard_view: Option<crate::dashboard_ui::Preferences>,
+    #[serde(default)]
+    proxy_behavior: Option<crate::selection::Preferences>,
+    #[serde(default)]
+    hotkeys: Option<Vec<crate::hotkeys::Binding>>,
+    overrides: String,
+    profiles: Vec<SavedProfile>,
+}
+
+pub fn overrides(store: &Store) -> Result<String> {
+    let file = store.dir.join("overrides.yaml");
+    if file.exists() {
+        Ok(fs::read_to_string(file)?)
+    } else {
+        Ok("# 用户覆写：优先于订阅，控制器地址和独立端口由本程序管理。\n{}\n".into())
+    }
+}
+pub fn parse_overrides(text: &str) -> Result<serde_yaml::Value> {
+    if text.len() > 1024 * 1024 {
+        bail!("覆写配置超过 1 MiB");
+    }
+    let value: serde_yaml::Value = serde_yaml::from_str(text).context("覆写 YAML 格式错误")?;
+    if !value.is_mapping() {
+        bail!("覆写配置必须是 YAML 对象");
+    }
+    for key in [
+        "external-controller",
+        "external-controller-tls",
+        "external-controller-unix",
+        "external-controller-pipe",
+        "secret",
+    ] {
+        if value.get(key).is_some() {
+            bail!("{key} 请通过内核连接设置管理");
+        }
+    }
+    Ok(value)
+}
+pub fn merge(base: &mut serde_yaml::Value, patch: serde_yaml::Value) {
+    if let (Some(base), Some(patch)) = (base.as_mapping_mut(), patch.as_mapping()) {
+        for (key, value) in patch {
+            if let Some(old) = base.get_mut(key) {
+                if old.is_mapping() && value.is_mapping() {
+                    merge(old, value.clone());
+                    continue;
+                }
+            }
+            base.insert(key.clone(), value.clone());
+        }
+    }
+}
+pub fn save_overrides(store: &Store, text: &str) -> Result<()> {
+    parse_overrides(text)?;
+    store.write("overrides.yaml", text.as_bytes())
+}
+
+pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> Result<()> {
+    if destination.exists() {
+        bail!("备份文件已存在，请选择新文件名，避免覆盖已有备份");
+    }
+    let mut profiles = Vec::new();
+    let mut total = 0;
+    for profile in store.profiles()? {
+        check_id(&profile.id)?;
+        let path = store.dir.join(format!("profiles/{}.yaml", profile.id));
+        total += fs::metadata(&path)?.len();
+        if total > MAX_ARCHIVE / 2 {
+            bail!("配置内容总计超过 32 MiB");
+        }
+        let yaml = fs::read_to_string(path)?;
+        if yaml.len() > 4 * 1024 * 1024 {
+            bail!("单个配置超过 4 MiB");
+        }
+        let mut sanitized = validate_profile(yaml.as_bytes())?;
+        if let Some(map) = sanitized.as_mapping_mut() {
+            for key in [
+                "secret",
+                "external-controller",
+                "external-controller-tls",
+                "external-controller-unix",
+                "external-controller-pipe",
+            ] {
+                map.remove(serde_yaml::Value::String(key.into()));
+            }
+        }
+        let yaml = serde_yaml::to_string(&sanitized)?;
+        profiles.push(SavedProfile { profile, yaml });
+    }
+    if profiles.len() > 1000 {
+        bail!("配置数量超过 1000");
+    }
+    if !settings.active_profile.is_empty()
+        && !profiles
+            .iter()
+            .any(|p| p.profile.id == settings.active_profile)
+    {
+        bail!("当前选中的配置不存在，无法创建完整备份");
+    }
+    let backup = Backup {
+        config_resources: Some(settings.config_resources.clone()),
+        format: "flclash-rs-config".into(),
+        version: 1,
+        active: settings.active_profile.clone(),
+        dark: settings.dark,
+        only_statistics_proxy: settings.only_statistics_proxy,
+        open_logs: Some(settings.open_logs),
+        theme_mode: settings.theme_mode.clone(),
+        close_to_tray: settings.close_to_tray,
+        auto_run: settings.auto_run,
+        silent_launch: settings.silent_launch,
+        proxy_view: Some(crate::proxies::Preferences::from_settings(settings)),
+        request_view: Some(settings.request_view.clone()),
+        dashboard_view: Some(settings.dashboard_view.clone()),
+        proxy_behavior: Some(settings.proxy_behavior.clone()),
+        hotkeys: Some(settings.hotkeys.clone()),
+        overrides: overrides(store)?,
+        profiles,
+    };
+    let bytes = serde_json::to_vec(&backup)?;
+    if bytes.len() as u64 > MAX_ARCHIVE {
+        bail!("备份超过 64 MiB");
+    }
+    if let Some(parent) = destination.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(destination)?;
+    let mut archive = zip::ZipWriter::new(file);
+    archive.start_file(
+        "manifest.json",
+        zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+    )?;
+    archive.write_all(&bytes)?;
+    archive.finish()?.sync_all()?;
+    Ok(())
+}
+
+pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> Result<usize> {
+    if fs::metadata(source)?.len() > MAX_ARCHIVE {
+        bail!("备份超过 64 MiB");
+    }
+    let mut archive = zip::ZipArchive::new(fs::File::open(source)?).context("无法读取 ZIP 备份")?;
+    if archive.len() != 1 {
+        bail!("这不是 FlClash RS 配置备份；原版 SQLite 备份尚不支持直接恢复");
+    }
+    let mut bytes = Vec::new();
+    archive
+        .by_name("manifest.json")
+        .context("缺少备份清单")?
+        .take(MAX_ARCHIVE + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_ARCHIVE {
+        bail!("解压内容超过 64 MiB");
+    }
+    let backup: Backup = serde_json::from_slice(&bytes).context("备份清单损坏")?;
+    if backup.format != "flclash-rs-config" || backup.version != 1 {
+        bail!("不支持的备份格式或版本");
+    }
+    parse_overrides(&backup.overrides)?;
+    if backup.profiles.len() > 1000 {
+        bail!("备份配置数量超过 1000");
+    }
+    let mut seen = std::collections::HashSet::new();
+    for item in &backup.profiles {
+        item.profile.extension.validate()?;
+        check_id(&item.profile.id)?;
+        if !seen.insert(&item.profile.id) {
+            bail!("备份中存在重复配置 ID");
+        }
+        validate_profile(item.yaml.as_bytes())?;
+        if item.yaml.len() > 4 * 1024 * 1024 {
+            bail!("单个配置超过 4 MiB");
+        }
+    }
+    if !backup.active.is_empty() && !seen.contains(&backup.active) {
+        bail!("备份选中的配置不存在");
+    }
+    // Validate the complete archive first. Import under fresh IDs and retain existing profiles.
+    let old_list = fs::read(store.dir.join("profiles.json")).ok();
+    let old_overrides = overrides(store)?;
+    let old_settings = settings.clone();
+    let mut restored_settings = settings.clone();
+    let mut resource_ids = std::collections::HashMap::new();
+    let mut local_names = std::collections::HashMap::new();
+    if let Some(mut resources) = backup.config_resources {
+        resources.validate()?;
+        let mut group_names = std::collections::HashSet::new();
+        for profile in store.profiles()?.iter().filter(|p| p.custom) {
+            let raw = crate::profile_ops::raw(store, &profile.id)?;
+            let y = validate_profile(&raw)?;
+            for g in y["proxy-groups"].as_sequence().into_iter().flatten() {
+                if let Some(name) = g["name"].as_str() {
+                    group_names.insert(name.to_string());
+                }
+            }
+        }
+        for profile in backup.profiles.iter().filter(|p| p.profile.custom) {
+            let y = validate_profile(profile.yaml.as_bytes())?;
+            for g in y["proxy-groups"].as_sequence().into_iter().flatten() {
+                if let Some(name) = g["name"].as_str() {
+                    group_names.insert(name.to_string());
+                }
+            }
+        }
+        for node in resources.local_proxies {
+            let old = node["name"]
+                .as_str()
+                .context("备份节点名称无效")?
+                .to_string();
+            let (name, _) = crate::configuration::import_local(
+                &mut restored_settings.config_resources,
+                node.as_ref().clone(),
+                &group_names,
+            )?;
+            local_names.insert(old, name);
+        }
+        for script in &mut resources.scripts {
+            let old = script.id.clone();
+            script.id = crate::configuration::fresh_id();
+            resource_ids.insert(old, script.id.clone());
+        }
+        for rule in &mut resources.rules {
+            let old = rule.id.clone();
+            rule.id = crate::configuration::fresh_id();
+            resource_ids.insert(old, rule.id.clone());
+        }
+        restored_settings
+            .config_resources
+            .scripts
+            .extend(resources.scripts);
+        restored_settings
+            .config_resources
+            .rules
+            .extend(resources.rules);
+    }
+    if let Some(view) = backup.proxy_view {
+        view.restore(&mut restored_settings)?;
+    }
+    if let Some(view) = backup.request_view {
+        view.validate()?;
+        restored_settings.request_view = view;
+    }
+    if let Some(view) = backup.dashboard_view {
+        view.validate()?;
+        restored_settings.dashboard_view = view;
+    }
+    if let Some(behavior) = backup.proxy_behavior {
+        behavior.validate()?;
+        restored_settings.proxy_behavior = behavior;
+    }
+    if let Some(bindings) = backup.hotkeys {
+        crate::hotkeys::validate(&bindings)?;
+        restored_settings.hotkeys = bindings;
+    }
+    let mut list = store.profiles()?;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let count = backup.profiles.len();
+    struct CreatedFiles {
+        paths: Vec<std::path::PathBuf>,
+        committed: bool,
+    }
+    impl Drop for CreatedFiles {
+        fn drop(&mut self) {
+            if !self.committed {
+                for path in &self.paths {
+                    let _ = fs::remove_file(path);
+                }
+            }
+        }
+    }
+    let mut created = CreatedFiles {
+        paths: Vec::new(),
+        committed: false,
+    };
+    for (index, mut item) in backup.profiles.into_iter().enumerate() {
+        item.profile.extension.validate()?;
+        if item.profile.custom {
+            let mut y = validate_profile(item.yaml.as_bytes())?;
+            crate::custom_profiles::rename_targets(&mut y, &local_names)?;
+            item.yaml = serde_yaml::to_string(&y)?;
+            item.profile.proxy_dialers = item
+                .profile
+                .proxy_dialers
+                .into_iter()
+                .map(|(k, v)| {
+                    (
+                        local_names.get(&k).cloned().unwrap_or(k),
+                        local_names.get(&v).cloned().unwrap_or(v),
+                    )
+                })
+                .collect();
+        }
+        if let Some(id) = resource_ids.get(&item.profile.extension.script_id) {
+            item.profile.extension.script_id = id.clone();
+        } else {
+            item.profile.extension.script_id.clear();
+        }
+        item.profile.extension.disabled_global = item
+            .profile
+            .extension
+            .disabled_global
+            .into_iter()
+            .map(|id| resource_ids.get(&id).cloned().unwrap_or(id))
+            .collect();
+        let id = (stamp + index as u128).to_string();
+        let path = store.dir.join(format!("profiles/{id}.yaml"));
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        created.paths.push(path);
+        file.write_all(item.yaml.as_bytes())?;
+        if item.profile.id == backup.active {
+            restored_settings.active_profile = id.clone();
+        }
+        list.push(Profile { id, ..item.profile });
+    }
+    restored_settings.dark = backup.dark;
+    restored_settings.only_statistics_proxy = backup.only_statistics_proxy;
+    if let Some(open_logs) = backup.open_logs {
+        restored_settings.open_logs = open_logs;
+    }
+    restored_settings.theme_mode = backup.theme_mode;
+    restored_settings.close_to_tray = backup.close_to_tray;
+    restored_settings.auto_run = backup.auto_run;
+    restored_settings.silent_launch = backup.silent_launch;
+    let result = (|| -> Result<()> {
+        save_overrides(store, &backup.overrides)?;
+        store.write("profiles.json", &serde_json::to_vec_pretty(&list)?)?;
+        store.save_settings(&restored_settings)
+    })();
+    if let Err(error) = result {
+        *settings = old_settings;
+        let _ = save_overrides(store, &old_overrides);
+        let _ = store.write("profiles.json", old_list.as_deref().unwrap_or(b"[]"));
+        let _ = store.save_settings(settings);
+        return Err(error);
+    }
+    *settings = restored_settings;
+    created.committed = true;
+    Ok(count)
+}
+fn check_id(id: &str) -> Result<()> {
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+        bail!("非法配置 ID");
+    }
+    Ok(())
+}
+
+pub fn webdav_upload(file: &Path, url: &str, user: &str, password: &str) -> Result<()> {
+    let file = fs::File::open(file)?;
+    let length = file.metadata()?.len();
+    dav_client()?
+        .put(dav_url(url)?)
+        .basic_auth(user, Some(password))
+        .header(reqwest::header::CONTENT_TYPE, "application/zip")
+        .body(reqwest::blocking::Body::sized(file, length))
+        .send()?
+        .error_for_status()?;
+    Ok(())
+}
+pub fn webdav_download(file: &Path, url: &str, user: &str, password: &str) -> Result<()> {
+    let response = dav_client()?
+        .get(dav_url(url)?)
+        .basic_auth(user, Some(password))
+        .send()?
+        .error_for_status()?;
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_ARCHIVE)
+    {
+        bail!("远程备份超过 64 MiB");
+    }
+    let mut output = fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(file)?;
+    let length = std::io::copy(&mut response.take(MAX_ARCHIVE + 1), &mut output)?;
+    if length > MAX_ARCHIVE {
+        bail!("远程备份超过 64 MiB");
+    }
+    Ok(())
+}
+fn dav_client() -> Result<reqwest::blocking::Client> {
+    Ok(reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(60))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?)
+}
+fn dav_url(text: &str) -> Result<url::Url> {
+    let url = url::Url::parse(text.trim())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        bail!("请输入完整的 HTTP(S) WebDAV 备份文件 URL");
+    }
+    Ok(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn temp() -> Store {
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-tools-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(dir.join("profiles")).unwrap();
+        Store { dir }
+    }
+    #[test]
+    fn restoring_old_backup_preserves_local_log_preference() {
+        let target = temp();
+        let mut manifest = serde_json::to_value(Backup {
+            format: "flclash-rs-config".into(),
+            version: 1,
+            active: String::new(),
+            dark: false,
+            only_statistics_proxy: false,
+            open_logs: None,
+            theme_mode: None,
+            close_to_tray: true,
+            auto_run: None,
+            silent_launch: false,
+            proxy_view: None,
+            request_view: None,
+            dashboard_view: None,
+            proxy_behavior: None,
+            hotkeys: None,
+            config_resources: None,
+            overrides: "{}".into(),
+            profiles: vec![],
+        })
+        .unwrap();
+        manifest.as_object_mut().unwrap().remove("open_logs");
+        let path = target.dir.join("old.zip");
+        let mut archive = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        archive
+            .start_file("manifest.json", zip::write::FileOptions::default())
+            .unwrap();
+        archive
+            .write_all(&serde_json::to_vec(&manifest).unwrap())
+            .unwrap();
+        archive.finish().unwrap();
+        let mut settings = Settings {
+            open_logs: true,
+            ..Default::default()
+        };
+        restore_backup(&target, &mut settings, &path).unwrap();
+        assert!(settings.open_logs);
+    }
+
+    #[test]
+    fn backup_roundtrip_keeps_local_credentials_and_existing_profiles() {
+        let source = temp();
+        let target = temp();
+        let yaml = source.dir.join("source.yaml");
+        fs::write(
+            &yaml,
+            "proxies: []\nrules: []\nsecret: never-export\nexternal-controller: 127.0.0.1:1234\n",
+        )
+        .unwrap();
+        let profile = source.import("test", yaml.to_str().unwrap(), None).unwrap();
+        source
+            .update_proxy_state(&profile.id, |p| {
+                p.current_group_name = "media".into();
+                p.unfold_set.insert("media".into());
+                p.selected_map.insert("media".into(), "DIRECT".into());
+            })
+            .unwrap();
+        let settings = Settings {
+            active_profile: profile.id,
+            dark: true,
+            auto_run: Some(true),
+            silent_launch: true,
+            only_statistics_proxy: true,
+            open_logs: true,
+            theme_mode: Some("dark".into()),
+            proxy_layout: "标签页".into(),
+            proxy_sort: "延迟".into(),
+            hide_timeouts: true,
+            proxy_behavior: crate::selection::Preferences {
+                close_connections: false,
+                delay_timeout: 1000,
+            },
+            request_view: crate::request_view::Preferences {
+                recent: true,
+                grouping: "app".into(),
+                ..Default::default()
+            },
+            dashboard_view: crate::dashboard_ui::Preferences {
+                widths: std::collections::BTreeMap::from([(
+                    "live".into(),
+                    std::collections::BTreeMap::from([("source".into(), 196.0)]),
+                )]),
+            },
+            secret: "never-export".into(),
+            ..Default::default()
+        };
+        save_overrides(&source, "dns:\n  enable: true\n").unwrap();
+        let archive = source.dir.join("backup.zip");
+        create_backup(&source, &settings, &archive).unwrap();
+        let mut zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+        let mut manifest = String::new();
+        zip.by_name("manifest.json")
+            .unwrap()
+            .read_to_string(&mut manifest)
+            .unwrap();
+        assert!(!manifest.contains("never-export"));
+        assert!(!manifest.contains("external-controller"));
+        drop(zip);
+        assert!(create_backup(&source, &settings, &archive).is_err());
+        let mut local = Settings {
+            endpoint: "http://127.0.0.1:19090".into(),
+            secret: "local-secret".into(),
+            ..Default::default()
+        };
+        assert_eq!(restore_backup(&target, &mut local, &archive).unwrap(), 1);
+        assert_eq!(local.secret, "local-secret");
+        assert_eq!(local.endpoint, "http://127.0.0.1:19090");
+        assert!(local.dark);
+        assert!(local.auto_run_enabled());
+        assert!(local.silent_launch);
+        assert!(local.only_statistics_proxy);
+        assert!(local.open_logs);
+        assert_eq!(local.theme_mode, settings.theme_mode);
+        assert_eq!(local.proxy_layout, "标签页");
+        assert_eq!(local.proxy_sort, "延迟");
+        assert!(local.hide_timeouts);
+        assert_eq!(local.proxy_behavior, settings.proxy_behavior);
+        assert_eq!(local.request_view, settings.request_view);
+        assert_eq!(local.dashboard_view, settings.dashboard_view);
+        assert_eq!(target.profiles().unwrap().len(), 1);
+        let restored = target.profiles().unwrap().remove(0);
+        assert_eq!(restored.current_group_name, "media");
+        assert!(restored.unfold_set.contains("media"));
+        assert_eq!(restored.selected_map["media"], "DIRECT");
+        restore_backup(&target, &mut local, &archive).unwrap();
+        assert_eq!(target.profiles().unwrap().len(), 2);
+        assert_eq!(overrides(&target).unwrap(), "dns:\n  enable: true\n");
+    }
+    #[test]
+    fn overrides_merge_nested_and_cannot_change_controller() {
+        assert!(parse_overrides("secret: unsafe").is_err());
+        assert!(parse_overrides("- list").is_err());
+        assert!(check_id("../settings").is_err());
+        let mut base: serde_yaml::Value =
+            serde_yaml::from_str("dns:\n  enable: true\n  ipv6: false").unwrap();
+        merge(&mut base, parse_overrides("dns:\n  ipv6: true").unwrap());
+        assert_eq!(base["dns"]["enable"].as_bool(), Some(true));
+        assert_eq!(base["dns"]["ipv6"].as_bool(), Some(true));
+    }
+    #[test]
+    fn invalid_archive_is_rejected_before_changing_configuration() {
+        let target = temp();
+        target.write("profiles.json", b"[]").unwrap();
+        save_overrides(&target, "ipv6: false").unwrap();
+        let backup = Backup {
+            config_resources: None,
+            format: "flclash-rs-config".into(),
+            version: 1,
+            active: "../escape".into(),
+            dark: true,
+            theme_mode: None,
+            only_statistics_proxy: false,
+            open_logs: None,
+            close_to_tray: false,
+            auto_run: None,
+            silent_launch: false,
+            proxy_view: None,
+            request_view: None,
+            dashboard_view: None,
+            proxy_behavior: None,
+            hotkeys: None,
+            overrides: "ipv6: true".into(),
+            profiles: vec![SavedProfile {
+                profile: Profile {
+                    id: "../escape".into(),
+                    name: "bad".into(),
+                    source: "".into(),
+                    ..Default::default()
+                },
+                yaml: "proxies: []".into(),
+            }],
+        };
+        let path = target.dir.join("invalid.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        zip.start_file("manifest.json", zip::write::FileOptions::default())
+            .unwrap();
+        zip.write_all(&serde_json::to_vec(&backup).unwrap())
+            .unwrap();
+        zip.finish().unwrap();
+        let mut settings = Settings::default();
+        assert!(restore_backup(&target, &mut settings, &path).is_err());
+        assert!(!settings.dark);
+        assert_eq!(overrides(&target).unwrap(), "ipv6: false");
+        assert!(target.profiles().unwrap().is_empty());
+    }
+    #[test]
+    fn webdav_upload_download_authentication_and_file_bytes() {
+        use std::net::TcpListener;
+        let store = temp();
+        let upload = store.dir.join("upload.zip");
+        let download = store.dir.join("download.zip");
+        let payload = b"mock zip payload";
+        fs::write(&upload, payload).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/backup.zip", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for method in ["PUT", "GET"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut raw = Vec::new();
+                let body_start;
+                loop {
+                    let mut buf = [0; 1024];
+                    let n = stream.read(&mut buf).unwrap();
+                    assert!(n > 0);
+                    raw.extend_from_slice(&buf[..n]);
+                    if let Some(end) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let header = String::from_utf8_lossy(&raw[..end]).to_lowercase();
+                        let len = header
+                            .lines()
+                            .find_map(|l| l.strip_prefix("content-length: "))
+                            .unwrap_or("0")
+                            .parse::<usize>()
+                            .unwrap();
+                        if raw.len() >= end + 4 + len {
+                            body_start = end + 4;
+                            break;
+                        }
+                    }
+                }
+                let header = String::from_utf8_lossy(&raw[..body_start]);
+                assert!(header.starts_with(&format!("{method} /backup.zip HTTP/1.1")));
+                assert!(header
+                    .to_lowercase()
+                    .contains("authorization: basic dxnlcjpwyxnz")); // user:pass
+                if method == "PUT" {
+                    assert_eq!(&raw[body_start..], payload);
+                    stream.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                } else {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    )
+                    .unwrap();
+                    stream.write_all(payload).unwrap();
+                }
+                stream.flush().unwrap();
+                // The length-delimited response is complete; drain until the
+                // client closes instead of racing it with a server half-close.
+                let _ = stream.read_to_end(&mut Vec::new());
+            }
+        });
+        webdav_upload(&upload, &url, "user", "pass").unwrap();
+        webdav_download(&download, &url, "user", "pass").unwrap();
+        assert_eq!(fs::read(download).unwrap(), payload);
+        server.join().unwrap();
+    }
+}

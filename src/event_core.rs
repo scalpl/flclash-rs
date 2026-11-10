@@ -1,0 +1,1003 @@
+//! Native FlClash core transport: little-endian length framed JSON on a private pipe.
+//! A reader drains request/DNS events even while the window is hidden.
+use anyhow::{bail, Context, Result};
+use serde_json::{json, Value};
+use std::{
+    path::{Path, PathBuf},
+    process::Child,
+    sync::mpsc::Receiver,
+};
+
+pub struct Event {
+    pub kind: String,
+    pub data: Value,
+}
+
+/// A failed core call: the core's own `code` when it answered, `ipc_error` when
+/// the pipe broke. MITM uses the code to tell a missing handler from a fault.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CallError {
+    pub code: String,
+    pub message: String,
+}
+
+impl CallError {
+    pub const NOT_IMPLEMENTED: &'static str = "not_implemented";
+    pub const IPC_ERROR: &'static str = "ipc_error";
+
+    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+        }
+    }
+
+    pub fn ipc(message: impl Into<String>) -> Self {
+        Self::new(Self::IPC_ERROR, message)
+    }
+
+    /// The core has no handler for the method at all.
+    pub fn not_implemented(&self) -> bool {
+        self.code == Self::NOT_IMPLEMENTED
+    }
+}
+
+impl std::fmt::Display for CallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "原版内核：{}", self.message)
+    }
+}
+
+impl std::error::Error for CallError {}
+// A separate bounded inbox prevents logs from filling the request/DNS queue.
+#[derive(Default)]
+struct LogInbox(std::collections::VecDeque<String>);
+impl LogInbox {
+    fn offer(&mut self, data: &Value) {
+        // Native IPC uses the Go event's field names (HTTP /logs uses lowercase).
+        let Some(payload) = data["Payload"].as_str() else {
+            return;
+        };
+        let level: String = data["LogLevel"]
+            .as_str()
+            .unwrap_or("info")
+            .chars()
+            .take(32)
+            .collect();
+        let line = format!("[{level}] {payload}").chars().take(2048).collect();
+        if self.0.len() == 256 {
+            self.0.pop_front();
+        }
+        self.0.push_back(line);
+    }
+    fn take(&mut self) -> Vec<String> {
+        self.0.drain(..).collect()
+    }
+}
+pub struct Host {
+    pub child: Child,
+    pub client: Client,
+    pub events: Receiver<Event>,
+}
+pub fn bundled() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let parent = exe.parent()?;
+    [
+        parent.join("core/FlClashCore.exe"),
+        parent.join("../../core/FlClashCore.exe"),
+        parent.join("../core/FlClashCore.exe"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("core/FlClashCore.exe"),
+    ]
+    .into_iter()
+    .find(|p| p.is_file())
+}
+
+#[cfg(windows)]
+pub use windows::{start, Client};
+
+#[cfg(windows)]
+mod windows {
+    use super::*;
+    use std::{
+        collections::HashMap,
+        fs,
+        os::windows::{
+            io::{AsRawHandle, FromRawHandle, OwnedHandle},
+            process::CommandExt,
+        },
+        process::{Command, Stdio},
+        sync::{
+            atomic::{AtomicBool, AtomicU64, Ordering},
+            mpsc::{self, SyncSender},
+            Arc, Mutex,
+        },
+        thread,
+        time::{Duration, Instant},
+    };
+    use windows_sys::Win32::{
+        Foundation::{
+            LocalFree, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, ERROR_PIPE_LISTENING,
+            INVALID_HANDLE_VALUE,
+        },
+        Security::{
+            Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW,
+            SECURITY_ATTRIBUTES,
+        },
+        Storage::FileSystem::{
+            ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX,
+        },
+        System::Pipes::{
+            ConnectNamedPipe, CreateNamedPipeW, PIPE_NOWAIT, PIPE_REJECT_REMOTE_CLIENTS,
+        },
+    };
+    const MAX_FRAME: usize = 4 * 1024 * 1024;
+    struct Inner {
+        pipe: OwnedHandle,
+        write: Mutex<()>,
+        pending: Mutex<HashMap<String, SyncSender<Value>>>,
+        delays: Mutex<crate::delay::Events>,
+        logs: Mutex<LogInbox>,
+        quit: AtomicBool,
+        sequence: AtomicU64,
+        dropped: AtomicU64,
+    }
+    struct Session {
+        inner: Arc<Inner>,
+        reader: Mutex<Option<thread::JoinHandle<()>>>,
+        home: PathBuf,
+        endpoint: String,
+        secret: String,
+        probe_timeout: AtomicU64,
+    }
+    impl Drop for Session {
+        fn drop(&mut self) {
+            self.inner.quit.store(true, Ordering::Relaxed);
+            if let Ok(reader) = self.reader.get_mut() {
+                if let Some(reader) = reader.take() {
+                    let _ = reader.join();
+                }
+            }
+        }
+    }
+    #[derive(Clone)]
+    pub struct Client(Arc<Session>);
+    impl Client {
+        pub fn take_logs(&self) -> Vec<String> {
+            self.0
+                .inner
+                .logs
+                .lock()
+                .map(|mut logs| logs.take())
+                .unwrap_or_default()
+        }
+        pub fn set_probe_timeout(&self, timeout: u64) -> Result<()> {
+            self.call(
+                "config.update",
+                json!({"options":{"delay-test-timeout":timeout}}),
+            )?;
+            self.0.probe_timeout.store(timeout, Ordering::Relaxed);
+            Ok(())
+        }
+        pub fn take_delays(&self) -> Vec<Value> {
+            self.0
+                .inner
+                .delays
+                .lock()
+                .map(|mut d| d.take())
+                .unwrap_or_default()
+        }
+        pub fn dropped(&self) -> u64 {
+            self.0.inner.dropped.load(Ordering::Relaxed)
+        }
+        pub fn call(&self, method: &str, arguments: Value) -> Result<Value> {
+            self.call_checked(method, arguments).map_err(Into::into)
+        }
+        /// Like `call`, but keeps the core's error code for callers that branch
+        /// on it; transport failures carry `CallError::IPC_ERROR`.
+        pub fn call_checked(
+            &self,
+            method: &str,
+            arguments: Value,
+        ) -> std::result::Result<Value, CallError> {
+            if self.0.inner.quit.load(Ordering::Relaxed) {
+                return Err(CallError::ipc("原版事件内核已断开"));
+            }
+            let id = self
+                .0
+                .inner
+                .sequence
+                .fetch_add(1, Ordering::Relaxed)
+                .to_string();
+            let body = serde_json::to_vec(&json!({"id":id,"method":method,"arguments":arguments}))
+                .map_err(|error| CallError::ipc(error.to_string()))?;
+            if body.len() > MAX_FRAME {
+                return Err(CallError::ipc("内核调用超过 4 MiB"));
+            }
+            let (tx, rx) = mpsc::sync_channel(1);
+            self.0
+                .inner
+                .pending
+                .lock()
+                .map_err(|_| CallError::ipc("IPC 锁异常"))?
+                .insert(id.clone(), tx);
+            let write = (|| -> std::result::Result<(), CallError> {
+                let _lock = self
+                    .0
+                    .inner
+                    .write
+                    .lock()
+                    .map_err(|_| CallError::ipc("IPC 写锁异常"))?;
+                let mut frame = (body.len() as u32).to_le_bytes().to_vec();
+                frame.extend_from_slice(&body);
+                let started = Instant::now();
+                let mut offset = 0;
+                while offset < frame.len() {
+                    let mut written = 0;
+                    let ok = unsafe {
+                        WriteFile(
+                            self.0.inner.pipe.as_raw_handle(),
+                            frame[offset..].as_ptr(),
+                            (frame.len() - offset) as u32,
+                            &mut written,
+                            std::ptr::null_mut(),
+                        )
+                    };
+                    if ok == 0 {
+                        let error = std::io::Error::last_os_error();
+                        if error.raw_os_error() != Some(ERROR_NO_DATA as i32) {
+                            return Err(CallError::ipc(error.to_string()));
+                        }
+                    }
+                    offset += written as usize;
+                    if started.elapsed() > Duration::from_secs(5) {
+                        return Err(CallError::ipc("IPC 写入超时"));
+                    }
+                    if written == 0 {
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                }
+                Ok(())
+            })();
+            if let Err(error) = write {
+                self.0.inner.pending.lock().unwrap().remove(&id);
+                return Err(error);
+            }
+            let result = rx.recv_timeout(Duration::from_secs(60));
+            self.0.inner.pending.lock().unwrap().remove(&id);
+            let response =
+                result.map_err(|_| CallError::ipc("原版事件内核调用超时或连接中断"))?;
+            if let Some(error) = response.get("error") {
+                return Err(CallError::new(
+                    error["code"].as_str().unwrap_or("core_error"),
+                    error["message"].as_str().unwrap_or("调用失败"),
+                ));
+            }
+            if response.get("file").is_some() {
+                return Err(CallError::ipc("当前调用返回了不支持的文件响应"));
+            }
+            Ok(response["result"].clone())
+        }
+        fn apply(&self, payload: &str, selected: Value) -> Result<()> {
+            let mut yaml: serde_yaml::Value = serde_yaml::from_str(payload)?;
+            // config.setup applies the profile; config.update explicitly starts the HTTP server.
+            yaml["external-controller"] = "".into();
+            yaml["secret"] = "".into();
+            fs::write(
+                self.0.home.join("config.yaml"),
+                serde_yaml::to_string(&yaml)?,
+            )?;
+            self.call(
+                "config.setup",
+                json!({"selected-map":selected,"options":{"delay-test-timeout":self.0.probe_timeout.load(Ordering::Relaxed)}}),
+            )?;
+            let address = url::Url::parse(&self.0.endpoint)?;
+            self.call("config.update",json!({"external-controller":format!("127.0.0.1:{}",address.port_or_known_default().unwrap_or(9090)),"secret":self.0.secret}))?;
+            Ok(())
+        }
+        pub fn reload(&self, payload: &str, selected: Value) -> Result<Value> {
+            self.reload_with_rollback(payload, selected.clone(), selected)
+        }
+        pub fn reload_with_rollback(
+            &self,
+            payload: &str,
+            selected: Value,
+            rollback: Value,
+        ) -> Result<Value> {
+            let old = fs::read_to_string(self.0.home.join("config.yaml"))?;
+            if let Err(error) = self.apply(payload, selected) {
+                if let Err(rollback) = self.apply(&old, rollback) {
+                    bail!("{error}；原版内核配置恢复失败：{rollback}");
+                }
+                return Err(error);
+            }
+            Ok(Value::Null)
+        }
+    }
+    fn reader(inner: Arc<Inner>, events: SyncSender<Event>) {
+        let mut buffer = Vec::new();
+        let mut chunk = [0u8; 65536];
+        while !inner.quit.load(Ordering::Relaxed) {
+            let mut size = 0;
+            let ok = unsafe {
+                ReadFile(
+                    inner.pipe.as_raw_handle(),
+                    chunk.as_mut_ptr(),
+                    chunk.len() as u32,
+                    &mut size,
+                    std::ptr::null_mut(),
+                )
+            };
+            if ok == 0 {
+                if std::io::Error::last_os_error().raw_os_error() == Some(ERROR_NO_DATA as i32) {
+                    thread::sleep(Duration::from_millis(10));
+                    continue;
+                }
+                break;
+            }
+            if size == 0 {
+                thread::sleep(Duration::from_millis(10));
+                continue;
+            }
+            buffer.extend_from_slice(&chunk[..size as usize]);
+            let mut consumed = 0;
+            while buffer.len() - consumed >= 4 {
+                let length =
+                    u32::from_le_bytes(buffer[consumed..consumed + 4].try_into().unwrap()) as usize;
+                if length > MAX_FRAME {
+                    inner.quit.store(true, Ordering::Relaxed);
+                    break;
+                }
+                if buffer.len() - consumed < length + 4 {
+                    break;
+                }
+                let value =
+                    serde_json::from_slice::<Value>(&buffer[consumed + 4..consumed + 4 + length]);
+                consumed += length + 4;
+                if let Ok(value) = value {
+                    if let Some(id) = value["id"].as_str() {
+                        if let Some(tx) = inner.pending.lock().unwrap().remove(id) {
+                            let _ = tx.try_send(value);
+                        }
+                    } else if value["method"] == "message" {
+                        for message in value["arguments"].as_array().into_iter().flatten() {
+                            if let Some(kind) = message["type"].as_str().filter(|s| {
+                                matches!(*s, "request" | "requestTraffic" | "dns" | "delay" | "log")
+                            }) {
+                                if kind == "log" {
+                                    if let Ok(mut logs) = inner.logs.lock() {
+                                        logs.offer(&message["data"]);
+                                    }
+                                    continue;
+                                }
+                                if kind == "delay" {
+                                    if let Ok(mut d) = inner.delays.lock() {
+                                        d.offer(&message["data"]);
+                                    }
+                                    continue;
+                                }
+                                // Each queue entry is bounded too; frames and queue cannot grow indefinitely.
+                                if message["data"].to_string().len() > 16 * 1024
+                                    || events
+                                        .try_send(Event {
+                                            kind: kind.into(),
+                                            data: message["data"].clone(),
+                                        })
+                                        .is_err()
+                                {
+                                    inner.dropped.fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if consumed > 0 {
+                buffer.drain(..consumed);
+            }
+        }
+        inner.quit.store(true, Ordering::Relaxed);
+        inner.pending.lock().unwrap().clear();
+    }
+    pub fn start(
+        executable: &Path,
+        home: &Path,
+        runtime: &Path,
+        endpoint: &str,
+        secret: &str,
+        selected: Value,
+        probe_timeout: u64,
+    ) -> Result<Host> {
+        let name = format!(
+            r"\\.\pipe\FlClashRS-{}",
+            crate::credentials::random_secret()?
+        );
+        let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+        let sddl: Vec<u16> = "D:P(A;;GA;;;SY)(A;;GA;;;OW)"
+            .encode_utf16()
+            .chain(Some(0))
+            .collect();
+        let mut descriptor = std::ptr::null_mut();
+        if unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.as_ptr(),
+                1,
+                &mut descriptor,
+                std::ptr::null_mut(),
+            )
+        } == 0
+        {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: descriptor,
+            bInheritHandle: 0,
+        };
+        let raw = unsafe {
+            CreateNamedPipeW(
+                wide.as_ptr(),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                65536,
+                65536,
+                0,
+                &attributes,
+            )
+        };
+        unsafe {
+            LocalFree(descriptor);
+        }
+        if raw == INVALID_HANDLE_VALUE {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        let pipe = unsafe { OwnedHandle::from_raw_handle(raw) };
+        let log = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(home.join("core.log"))?;
+        let mut child = Command::new(executable)
+            .arg(&name)
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(log.try_clone()?))
+            .stderr(Stdio::from(log))
+            .creation_flags(0x08000000)
+            .spawn()
+            .context("无法启动原版事件内核")?;
+        let initialize = (|| -> Result<(Client, Receiver<Event>)> {
+            let started = Instant::now();
+            loop {
+                if unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) } != 0 {
+                    break;
+                }
+                let error = std::io::Error::last_os_error();
+                if error.raw_os_error() == Some(ERROR_PIPE_CONNECTED as i32) {
+                    break;
+                }
+                if error.raw_os_error() != Some(ERROR_PIPE_LISTENING as i32) {
+                    return Err(error.into());
+                }
+                if child.try_wait()?.is_some() {
+                    bail!("事件内核在建立管道前退出，请检查 core.log");
+                }
+                if started.elapsed() > Duration::from_secs(5) {
+                    bail!("事件内核连接管道超时");
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            let inner = Arc::new(Inner {
+                pipe,
+                write: Mutex::new(()),
+                pending: Mutex::new(HashMap::new()),
+                delays: Default::default(),
+                logs: Default::default(),
+                quit: AtomicBool::new(false),
+                sequence: AtomicU64::new(1),
+                dropped: AtomicU64::new(0),
+            });
+            let (tx, rx) = mpsc::sync_channel(256);
+            let read_inner = inner.clone();
+            let join = thread::Builder::new()
+                .name("flclash-events".into())
+                .spawn(move || reader(read_inner, tx))?;
+            let client = Client(Arc::new(Session {
+                inner,
+                reader: Mutex::new(Some(join)),
+                home: home.to_owned(),
+                endpoint: endpoint.into(),
+                secret: secret.into(),
+                probe_timeout: AtomicU64::new(probe_timeout),
+            }));
+            client.call("core.init", json!({"home-dir":home,"version":0}))?;
+            client.apply(&fs::read_to_string(runtime)?, selected)?;
+            client.call("listener.start", Value::Null)?;
+            Ok((client, rx))
+        })();
+        match initialize {
+            Ok((client, events)) => Ok(Host {
+                child,
+                client,
+                events,
+            }),
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(error)
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+#[derive(Clone)]
+pub struct Client;
+#[cfg(not(windows))]
+impl Client {
+    pub fn set_probe_timeout(&self, _: u64) -> Result<()> {
+        bail!("当前事件内核适配仅支持 Windows")
+    }
+    pub fn take_delays(&self) -> Vec<Value> {
+        Vec::new()
+    }
+    pub fn take_logs(&self) -> Vec<String> {
+        Vec::new()
+    }
+    pub fn dropped(&self) -> u64 {
+        0
+    }
+    pub fn call(&self, _: &str, _: Value) -> Result<Value> {
+        bail!("当前事件内核适配仅支持 Windows")
+    }
+    pub fn call_checked(&self, _: &str, _: Value) -> std::result::Result<Value, CallError> {
+        Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
+    }
+    pub fn reload(&self, _: &str, _: Value) -> Result<Value> {
+        bail!("当前事件内核适配仅支持 Windows")
+    }
+    pub fn reload_with_rollback(&self, _: &str, _: Value, _: Value) -> Result<Value> {
+        bail!("当前事件内核适配仅支持 Windows")
+    }
+}
+#[cfg(not(windows))]
+pub fn start(_: &Path, _: &Path, _: &Path, _: &str, _: &str, _: Value, _: u64) -> Result<Host> {
+    bail!("当前事件内核适配仅支持 Windows")
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        io::{Read, Write},
+        net::{TcpListener, UdpSocket},
+        time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn a_core_error_keeps_its_code_and_a_transport_fault_does_not() {
+        let missing = CallError::new(CallError::NOT_IMPLEMENTED, "unknown method: mitm.body");
+        assert!(missing.not_implemented());
+        assert_eq!(missing.to_string(), "原版内核：unknown method: mitm.body");
+        assert!(!CallError::ipc("pipe closed").not_implemented());
+    }
+    #[test]
+    #[ignore = "requires the locally bundled FlClashCore.exe"]
+    fn native_core_captures_short_requests_dns_and_accepts_config_updates() {
+        let home = std::env::temp_dir().join(format!(
+            "flclash-event-test-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let controller = TcpListener::bind("127.0.0.1:0").unwrap();
+        let control = controller.local_addr().unwrap();
+        let mixed = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mixed_port = mixed.local_addr().unwrap().port();
+        let dns_port = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let dns_addr = dns_port.local_addr().unwrap();
+        let upstream = TcpListener::bind("127.0.0.1:0").unwrap();
+        let upstream_addr = upstream.local_addr().unwrap();
+        let config=format!("proxies: []\nproxy-groups:\n  - name: 选择\n    type: select\n    proxies: [DIRECT, REJECT]\nrules: ['MATCH,选择']\nmixed-port: {mixed_port}\nexternal-controller: {control}\nsecret: fixture-secret\nallow-lan: false\ndns:\n  enable: true\n  listen: {dns_addr}\n  enhanced-mode: normal\n  use-hosts: false\n  use-system-hosts: false\n  nameserver: ['tcp://{upstream_addr}']\n");
+        let runtime = home.join("runtime.yaml");
+        fs::write(&runtime, &config).unwrap();
+        drop(controller);
+        drop(mixed);
+        drop(dns_port);
+        let Host {
+            child,
+            client,
+            events,
+        } = start(
+            &bundled().expect("event core"),
+            &home,
+            &runtime,
+            &format!("http://{control}"),
+            "fixture-secret",
+            json!({}),
+            crate::delay::TIMEOUT,
+        )
+        .unwrap();
+        struct Guard(Child);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let _guard = Guard(child);
+        let api = crate::api::Api::new(&format!("http://{control}"), "fixture-secret")
+            .unwrap()
+            .with_events(client.clone());
+        let ready = Instant::now();
+        while api.get(&["version"]).is_err() {
+            assert!(ready.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        client.call("log.start", Value::Null).unwrap();
+        api.patch(json!({"log-level":"warning"})).unwrap();
+        assert_eq!(api.get(&["configs"]).unwrap()["log-level"], "warning");
+        api.patch(json!({"log-level":"info"})).unwrap();
+        api.select("选择", "DIRECT").unwrap();
+        // Keep one real proxied request open: reset must retain it, closeAll
+        // must close it. Every endpoint belongs to this isolated fixture.
+        let held = TcpListener::bind("127.0.0.1:0").unwrap();
+        let held_address = held.local_addr().unwrap();
+        let (accepted, waiting) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel();
+        let hold_server = std::thread::spawn(move || {
+            let (mut socket, _) = held.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut request = [0; 2048];
+            let _ = socket.read(&mut request);
+            let _ = accepted.send(());
+            let _ = released.recv_timeout(Duration::from_secs(5));
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        });
+        let hold_client = std::thread::spawn(move || {
+            reqwest::blocking::Client::builder()
+                .proxy(reqwest::Proxy::http(format!("http://127.0.0.1:{mixed_port}")).unwrap())
+                .timeout(Duration::from_secs(6))
+                .build()
+                .unwrap()
+                .get(format!("http://{held_address}/held"))
+                .send()
+                .is_ok_and(|response| response.status().is_success())
+        });
+        waiting.recv_timeout(Duration::from_secs(3)).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut observed_log = false;
+        while Instant::now() < deadline {
+            if client
+                .take_logs()
+                .iter()
+                .any(|line| line.contains(&held_address.to_string()))
+            {
+                observed_log = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        assert!(
+            observed_log,
+            "native log.start must deliver proxied request logs"
+        );
+        client.call("log.stop", Value::Null).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        client.take_logs();
+        let live = api.get(&["connections"]).unwrap();
+        assert!(!live["connections"].as_array().unwrap().is_empty());
+        api.after_selection(false).unwrap();
+        assert!(!api.get(&["connections"]).unwrap()["connections"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        api.after_selection(true).unwrap();
+        let deadline = Instant::now();
+        while !api.get(&["connections"]).unwrap()["connections"]
+            .as_array()
+            .is_none_or(|items| items.is_empty())
+        {
+            assert!(deadline.elapsed() < Duration::from_secs(3));
+        }
+        assert!(!hold_client.join().unwrap());
+        let _ = release.send(());
+        hold_server.join().unwrap();
+        api.set_probe_timeout(500).unwrap();
+        let target = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = target.local_addr().unwrap();
+        target.set_nonblocking(true).unwrap();
+        let serving = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let server_running = serving.clone();
+        let server = std::thread::spawn(move || {
+            // Accept retries too: a startup/relay reset must not turn this fixture
+            // into a permanently closed target and obscure the original failure.
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while server_running.load(std::sync::atomic::Ordering::Relaxed)
+                && Instant::now() < deadline
+            {
+                let (mut s, _) = match target.accept() {
+                    Ok(v) => v,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(e) => panic!("local fixture accept: {e}"),
+                };
+                s.set_read_timeout(Some(Duration::from_millis(250)))
+                    .unwrap();
+                let mut raw = Vec::new();
+                while !raw.windows(4).any(|b| b == b"\r\n\r\n") {
+                    let mut b = [0; 1024];
+                    match s.read(&mut b) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => raw.extend_from_slice(&b[..n]),
+                    }
+                }
+                if !raw.windows(4).any(|b| b == b"\r\n\r\n") {
+                    continue;
+                }
+                s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                    .unwrap();
+                s.flush().unwrap();
+                let _ = s.read_to_end(&mut Vec::new());
+            }
+        });
+        let web = reqwest::blocking::Client::builder()
+            .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{mixed_port}")).unwrap())
+            .timeout(Duration::from_secs(2))
+            .build()
+            .unwrap();
+        let started = Instant::now();
+        let response = loop {
+            match web
+                .get(format!("http://{address}/short"))
+                .send()
+                .and_then(|r| r.error_for_status())
+                .and_then(|r| r.text())
+            {
+                Ok(value) => break value,
+                Err(error) => {
+                    assert!(
+                        started.elapsed() < Duration::from_secs(12),
+                        "proxy request: {error}"
+                    );
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+        };
+        assert_eq!(response, "ok");
+        drop(web);
+        serving.store(false, std::sync::atomic::Ordering::Relaxed);
+        server.join().unwrap();
+        let dns_server = std::thread::spawn(move || {
+            let (mut stream, _) = upstream.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut length = [0; 2];
+            stream.read_exact(&mut length).unwrap();
+            let n = u16::from_be_bytes(length) as usize;
+            let mut buf = vec![0; n];
+            stream.read_exact(&mut buf).unwrap();
+            let mut end = 12;
+            while end < n && buf[end] != 0 {
+                end += 1 + buf[end] as usize;
+            }
+            end += 5;
+            let mut reply = buf[..end].to_vec();
+            reply[2..4].copy_from_slice(&[0x81, 0x80]);
+            reply[6..8].copy_from_slice(&[0, 1]);
+            reply[8..12].fill(0);
+            reply.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 30, 0, 4, 192, 0, 2, 7]);
+            stream
+                .write_all(&(reply.len() as u16).to_be_bytes())
+                .unwrap();
+            stream.write_all(&reply).unwrap();
+            stream.flush().unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+        });
+        let result: Value = reqwest::blocking::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap()
+            .get(format!("http://{control}/dns/query"))
+            .bearer_auth("fixture-secret")
+            .query(&[("name", "event.invalid"), ("type", "A")])
+            .send()
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .unwrap();
+        assert!(result.to_string().contains("192.0.2.7"));
+        dns_server.join().unwrap();
+        let mut history = crate::history::History::default();
+        let deadline = Instant::now();
+        while history.request_total == 0 || history.dns_total == 0 {
+            if let Ok(event) = events.recv_timeout(Duration::from_millis(100)) {
+                history.event(&event.kind, &event.data);
+            }
+            assert!(
+                deadline.elapsed() < Duration::from_secs(5),
+                "missing request/DNS events"
+            );
+        }
+        assert!(!history.rows(false, "127.0.0.1", "TCP").is_empty());
+        let raw = history.request_records();
+        assert!(!raw.is_empty());
+        assert!(raw
+            .iter()
+            .any(|r| crate::request_view::search_matches(&r.data, "127.0.0.1 tcp")));
+        assert!(!history.rows(true, "event.invalid", "A").is_empty());
+        let dns_count = history.dns_total;
+        api.clear_dns_cache().unwrap();
+        assert_eq!(history.dns_total, dns_count);
+        assert!(!history.rows(true, "event.invalid", "A").is_empty());
+        let deadline = Instant::now();
+        while !api.get(&["connections"]).unwrap()["connections"]
+            .as_array()
+            .is_none_or(|items| items.is_empty())
+        {
+            assert!(deadline.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let probe_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let probe_url = format!(
+            "http://{}/generate_204",
+            probe_listener.local_addr().unwrap()
+        );
+        let responder = std::thread::spawn(move || {
+            let (mut socket, _) = probe_listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0; 1024];
+            while !request.windows(4).any(|p| p == b"\r\n\r\n") {
+                let n = socket.read(&mut chunk).unwrap();
+                assert!(n > 0 && request.len() < 8192);
+                request.extend_from_slice(&chunk[..n]);
+            }
+            std::thread::sleep(Duration::from_millis(30));
+            socket
+                .write_all(
+                    b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .unwrap();
+        });
+        let probe_value = api.probe("DIRECT", &probe_url, 1000).unwrap();
+        assert!(
+            probe_value.is_some_and(|v| v > 0),
+            "native probe value: {probe_value:?}"
+        );
+        responder.join().unwrap();
+        let started = Instant::now();
+        loop {
+            let samples = client.take_delays();
+            if samples
+                .iter()
+                .any(|v| v["name"] == "DIRECT" && v["url"] == probe_url)
+            {
+                break;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(3),
+                "native delay hook must reach its separate buffer"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let all_traffic = api.traffic(false).unwrap().unwrap();
+        let proxy_traffic = api.traffic(true).unwrap().unwrap();
+        assert!(
+            all_traffic.2 > 0,
+            "direct requests must contribute to all-traffic totals"
+        );
+        assert_eq!(
+            proxy_traffic.2, 0,
+            "DIRECT traffic must not be counted as proxy traffic"
+        );
+        // The short connection has already disappeared from the active snapshot, but remains in history.
+        assert!(history.request_total > 0);
+        assert!(!history.rows(false, "", "全部").is_empty());
+        api.request(
+            reqwest::Method::PUT,
+            &["configs"],
+            Some(json!({"payload":format!("{config}\nlog-level: error\n")})),
+        )
+        .unwrap();
+        let deadline = Instant::now();
+        let current = loop {
+            if let Ok(config) = api.get(&["configs"]) {
+                break config;
+            }
+            assert!(deadline.elapsed() < Duration::from_secs(5));
+        };
+        assert_eq!(current["log-level"], "error");
+        assert!(api
+            .request(
+                reqwest::Method::PUT,
+                &["configs"],
+                Some(json!({"payload":"proxies: []\nrules: ['INVALID-RULE,value,DIRECT']\n"}))
+            )
+            .is_err());
+        let deadline = Instant::now();
+        let restored = loop {
+            if let Ok(value) = api.get(&["configs"]) {
+                break value;
+            }
+            assert!(deadline.elapsed() < Duration::from_secs(5));
+        };
+        assert_eq!(restored["log-level"], "error");
+        let old = std::collections::HashMap::from([("选择".into(), "REJECT".into())]);
+        let next = std::collections::HashMap::from([
+            ("选择".into(), "DIRECT".into()),
+            ("removed-group".into(), "removed-node".into()),
+        ]);
+        api.select("选择", "REJECT").unwrap();
+        api.reload_profile(
+            "proxies: []\nrules: ['INVALID-RULE,value,DIRECT']\n",
+            &next,
+            &old,
+        )
+        .unwrap_err();
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["选择"]["now"],
+            "REJECT"
+        );
+        api.reload_profile(&config, &next, &old).unwrap();
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["选择"]["now"],
+            "DIRECT"
+        );
+        let auto_config = config.replace("rules:", "  - name: auto\n    type: url-test\n    proxies: [DIRECT, REJECT]\n    url: http://127.0.0.1:9/\n    interval: 3600\n    lazy: true\nrules:");
+        let forced = std::collections::HashMap::from([("auto".into(), "REJECT".into())]);
+        api.reload_profile(&auto_config, &forced, &next).unwrap();
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["auto"]["fixed"],
+            "REJECT"
+        );
+        api.select("auto", "").unwrap();
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["auto"]["fixed"],
+            ""
+        );
+        assert!(api.get(&["proxies"]).unwrap()["proxies"]
+            .get("选择")
+            .is_some());
+        assert_eq!(client.dropped(), 0);
+        assert!(
+            client.take_logs().is_empty(),
+            "log.stop must prevent logs from later fixture traffic"
+        );
+    }
+}
+
+#[cfg(test)]
+mod log_inbox_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn log_flood_retains_bounded_recent_lines_and_ignores_malformed_data() {
+        let mut inbox = LogInbox::default();
+        for n in 0..600 {
+            inbox.offer(&json!({"LogLevel":"info", "Payload":n.to_string()}));
+        }
+        let lines = inbox.take();
+        assert_eq!(lines.len(), 256);
+        assert_eq!(lines[0], "[info] 344");
+        assert_eq!(lines[255], "[info] 599");
+        assert!(inbox.take().is_empty());
+        inbox.offer(&json!({"Payload":12}));
+        assert!(inbox.take().is_empty());
+        inbox.offer(&json!({"LogLevel":"debug", "Payload":"中".repeat(20000)}));
+        let line = inbox.take().pop().unwrap();
+        assert_eq!(line.chars().count(), 2048);
+        assert!(line.starts_with("[debug] "));
+    }
+}

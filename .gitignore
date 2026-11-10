@@ -1,0 +1,7 @@
+/target/
+/.dev/
+/data/
+/dist/
+/previews/
+/core/*.exe
+*.log

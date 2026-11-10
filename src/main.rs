@@ -1,0 +1,1103 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod api;
+mod bootstrap;
+mod config_script;
+mod configuration;
+#[cfg(test)]
+mod configuration_tests;
+mod configuration_ui;
+mod credentials;
+mod custom_profiles;
+mod dashboard;
+mod dashboard_ui;
+mod delay;
+mod event_core;
+mod flag_assets;
+mod flags;
+mod history;
+mod hotkeys;
+mod log_ui;
+mod logs;
+mod mitm;
+mod platform;
+mod preview;
+mod profile_ops;
+mod proxies;
+mod request_ui;
+mod request_view;
+mod requests;
+mod resource_downloads;
+mod selection;
+mod store;
+mod subscriptions;
+mod tools;
+mod ui_models;
+mod worker;
+
+use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
+    time::Duration,
+};
+use worker::Command;
+slint::include_modules!();
+
+fn rebuild_proxy_view(window: &AppWindow) {
+    if window.get_page() != 1 && !window.get_proxy_picker_open() {
+        return;
+    }
+    layout_proxy_rows(window, window.get_proxy_groups().iter().collect());
+}
+fn layout_proxy_rows(window: &AppWindow, groups: Vec<GroupRow>) {
+    let width = window.get_proxy_width().max(1.0);
+    let density = window.get_proxy_density();
+    let size = window.get_proxy_card();
+    let style = window.get_proxy_layout();
+    let cols = proxies::columns(width, density.as_str());
+    let nodes: Vec<_> = window.get_nodes().iter().collect();
+    window.set_node_columns(cols as i32);
+    window.set_proxy_node_extent(proxies::extent(size.as_str()));
+    window.set_proxy_tab_height(
+        nodes.len().div_ceil(cols).max(1) as f32 * proxies::extent(size.as_str()),
+    );
+    let (groups, height) = proxies::position_groups(
+        groups,
+        width,
+        style.as_str(),
+        density.as_str(),
+        size.as_str(),
+    );
+    window.set_proxy_group_columns(proxies::group_columns(width, style.as_str()) as i32);
+    window.set_proxy_list_height(height);
+    let selected = window.get_selected_group();
+    window.set_selected_group_index(
+        groups.iter().position(|g| g.name == selected).unwrap_or(0) as i32
+    );
+    window.set_selected_selectable(
+        groups
+            .iter()
+            .find(|g| g.name == selected)
+            .is_some_and(|g| g.selectable),
+    );
+    let target = if style == "标签页" {
+        nodes
+            .iter()
+            .position(|n| n.selected)
+            .map(|i| (i / cols) as f32 * proxies::extent(size.as_str()))
+    } else {
+        groups.iter().find(|g| g.name == selected).and_then(|g| {
+            g.nodes.iter().position(|n| n.selected).map(|i| {
+                g.top
+                    + 68.0
+                    + (i / g.columns.max(1) as usize) as f32 * proxies::extent(size.as_str())
+            })
+        })
+    };
+    window.set_proxy_target_y(target.unwrap_or(-1.0));
+    let current = window.get_proxy_groups();
+    let updated = ui_models::sync(&current, groups);
+    if updated != current {
+        window.set_proxy_groups(updated);
+    }
+}
+
+fn apply_proxy_groups(window: &AppWindow, groups: Vec<proxies::Group>) {
+    let current = window.get_proxy_groups();
+    let rows = groups
+        .into_iter()
+        .map(|g| {
+            let previous = current.iter().find(|row| row.name == g.name);
+            let nodes = ui_models::sync(
+                &previous
+                    .as_ref()
+                    .map(|row| row.nodes.clone())
+                    .unwrap_or_default(),
+                g.nodes,
+            );
+            GroupRow {
+                name: g.name.into(),
+                kind: g.kind.into(),
+                now: g.now.into(),
+                initial: g.initial.into(),
+                count: g.count,
+                expanded: g.expanded,
+                selectable: g.selectable,
+                nodes,
+                ..previous.unwrap_or_default()
+            }
+        })
+        .collect();
+    layout_proxy_rows(window, rows);
+}
+
+fn send(tx: &mpsc::SyncSender<Command>, command: Command, window: &slint::Weak<AppWindow>) {
+    if let Err(error) = tx.try_send(command) {
+        if let Some(window) = window.upgrade() {
+            window.set_status(format!("操作队列忙，请稍后重试：{error}").into());
+        }
+    }
+}
+fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
+    Rc::new(VecModel::from(items)).into()
+}
+fn sparkline(values: &[f32], color: &str) -> slint::Image {
+    let points: Vec<_> = values
+        .iter()
+        .enumerate()
+        .map(|(i, value)| {
+            (
+                i as f32 * 240.0 / (values.len().saturating_sub(1).max(1)) as f32,
+                62.0 - value.clamp(0.0, 1.0) * 58.0,
+            )
+        })
+        .collect();
+    let mut path = String::new();
+    if let Some((x, y)) = points.first() {
+        path.push_str(&format!("M{x:.1},{y:.1}"));
+    }
+    for i in 0..points.len().saturating_sub(1) {
+        let p0 = points[i.saturating_sub(1)];
+        let p1 = points[i];
+        let p2 = points[i + 1];
+        let p3 = points[(i + 2).min(points.len() - 1)];
+        path.push_str(&format!(
+            " C{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}",
+            p1.0 + (p2.0 - p0.0) / 6.0,
+            (p1.1 + (p2.1 - p0.1) / 6.0).clamp(2.0, 62.0),
+            p2.0 - (p3.0 - p1.0) / 6.0,
+            (p2.1 - (p3.1 - p1.1) / 6.0).clamp(2.0, 62.0),
+            p2.0,
+            p2.1
+        ));
+    }
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64"><path d="{path} L240,64 L0,64 Z" fill="{color}" fill-opacity="0.13"/><path d="{path}" fill="none" stroke="{color}" stroke-width="2"/></svg>"#
+    );
+    slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default()
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{error:#}");
+        if !std::env::args().any(|arg| arg.starts_with("--")) {
+            platform::show_error(&error.to_string());
+        }
+        std::process::exit(1);
+    }
+}
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<_> = std::env::args_os().collect();
+    if args
+        .get(1)
+        .is_some_and(|a| a == "--render-configuration-preview")
+    {
+        return preview::render_configuration(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-request-preview") {
+        return preview::render_requests(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args
+        .get(1)
+        .is_some_and(|a| a == "--render-proxy-regression")
+    {
+        return preview::render_proxy_regression(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args
+        .get(1)
+        .is_some_and(|arg| arg == "--render-layout-preview")
+    {
+        return preview::render_layout(
+            std::path::Path::new(args.get(2).ok_or("missing output directory")?),
+            std::path::Path::new(args.get(3).ok_or("missing source YAML")?),
+        );
+    }
+    if args.get(1).is_some_and(|arg| arg == "--render-preview") {
+        let dir = args
+            .get(2)
+            .ok_or("--render-preview requires an output directory")?;
+        return preview::render(std::path::Path::new(dir));
+    }
+    let store = store::Store::new()?;
+    let mut settings = store.settings()?;
+    bootstrap::repair_reserved_ports(&store, &mut settings)?;
+    if args.get(1).is_some_and(|arg| arg == "--initialize") {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&bootstrap::initialize(&store, &mut settings)?)?
+        );
+        return Ok(());
+    }
+    if args.get(1).is_some_and(|arg| arg == "--verify-core") {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&bootstrap::verify(&store, &settings)?)?
+        );
+        return Ok(());
+    }
+    let verify_session = args.iter().any(|arg| arg == "--verify-session");
+    let instance = if verify_session {
+        platform::Instance::acquire_for_check(&store.dir)?
+    } else {
+        platform::Instance::acquire(&store.dir)?
+    };
+    let Some(instance) = instance else {
+        if verify_session {
+            return Err("已有客户端在运行，请先退出后执行后台自检".into());
+        }
+        return Ok(());
+    };
+    let smoke = args.iter().any(|arg| arg == "--smoke-test");
+    let background = verify_session
+        || args.iter().any(|arg| arg == "--background")
+        || (!smoke && settings.silent_launch);
+    let saw_connection = Rc::new(Cell::new(false));
+    let saw_events = Rc::new(Cell::new(false));
+    let expect_events = settings.event_core;
+    let window = AppWindow::new()?;
+    flags::install(&window);
+    if !settings.active_profile.is_empty() {
+        window.set_busy(true);
+        window.set_status("正在连接内核…".into());
+    }
+    let weak = window.as_weak();
+    window.on_proxy_metrics_changed(move || {
+        if let Some(window) = weak.upgrade() {
+            rebuild_proxy_view(&window);
+        }
+    });
+    window.set_endpoint(settings.endpoint.clone().into());
+    window.set_secret(settings.secret.clone().into());
+    window.set_core_path(settings.core_path.clone().into());
+    window.set_dark(settings.dark);
+    window.set_close_to_tray(settings.close_to_tray);
+    window.set_local_ip(platform::local_ip().into());
+    window.set_override_text(tools::overrides(&store)?.into());
+    window.set_backup_path(
+        store
+            .dir
+            .join("backups")
+            .join(format!(
+                "config-{}.zip",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)?
+                    .as_secs()
+            ))
+            .to_string_lossy()
+            .into_owned()
+            .into(),
+    );
+
+    let (command_tx, command_rx) = mpsc::sync_channel(32);
+    let (snapshot_tx, snapshot_rx) = mpsc::sync_channel(4);
+    let hotkey_tx = command_tx.clone();
+    let hotkey_weak = window.as_weak();
+    let hotkey_controller = hotkeys::ui::install(
+        &window,
+        settings.hotkeys.clone(),
+        !verify_session && !smoke,
+        move |action, binding| {
+            let command = if let Some(binding) = binding {
+                Command::Tool(
+                    "hotkey-save".into(),
+                    vec![serde_json::to_string(&binding).expect("binding serialization")],
+                )
+            } else {
+                Command::Tool("hotkey-remove".into(), vec![action.id().to_string()])
+            };
+            send(&hotkey_tx, command, &hotkey_weak);
+        },
+    );
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    let log_controller = log_ui::install(&window, command_tx.clone());
+    let request_controller = request_ui::install(
+        &window,
+        settings.request_view.clone(),
+        move |effect| match effect {
+            request_ui::Effect::Navigate(page) => send(&tx, Command::Navigate(page), &weak),
+            request_ui::Effect::Save(prefs) => {
+                if let Ok(json) = serde_json::to_string(&prefs) {
+                    send(
+                        &tx,
+                        Command::Tool("request-preferences".into(), vec![json]),
+                        &weak,
+                    );
+                }
+            }
+            request_ui::Effect::Copy(text) => {
+                if let Err(e) = platform::copy_text(&text) {
+                    if let Some(w) = weak.upgrade() {
+                        w.set_error_message(e.to_string().into());
+                    }
+                }
+            }
+            request_ui::Effect::Close(id) => send(&tx, Command::Close(id), &weak),
+            request_ui::Effect::CloseAll => send(&tx, Command::Action("close-all".into()), &weak),
+        },
+    );
+
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    let dashboard_controller =
+        dashboard_ui::install(&window, settings.dashboard_view.clone(), move |prefs| {
+            if let Ok(json) = serde_json::to_string(&prefs) {
+                send(
+                    &tx,
+                    Command::Tool("dashboard-preferences".into(), vec![json]),
+                    &weak,
+                );
+            }
+        });
+    let visible = Rc::new(Cell::new(!background));
+    let quit = Arc::new(AtomicBool::new(false));
+    let worker_quit = quit.clone();
+    let join = std::thread::Builder::new()
+        .name("mihomo-controller".into())
+        .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
+    let tray = if smoke { None } else { Some(AppTray::new()?) };
+    if let Some(tray) = tray.as_ref() {
+        let weak = window.as_weak();
+        let tx = command_tx.clone();
+        let visible = visible.clone();
+        tray.on_open_window(move || {
+            if let Some(window) = weak.upgrade() {
+                visible.set(true);
+                window.window().set_minimized(false);
+                let _ = window.show();
+                send(&tx, Command::Visible(true), &weak);
+            }
+        });
+        let weak = window.as_weak();
+        let tx = command_tx.clone();
+        tray.on_execute(move |action| {
+            if action == "quit" {
+                let _ = slint::quit_event_loop();
+            } else if let Some(mode) = action.strip_prefix("mode:") {
+                send(&tx, Command::Mode(mode.into()), &weak);
+            } else {
+                send(&tx, Command::Action(action.into()), &weak);
+            }
+        });
+        tray.show()?;
+    }
+    let weak = window.as_weak();
+    let tx = command_tx.clone();
+    let visible_close = visible.clone();
+    let hotkey_close = hotkey_controller.clone();
+    window.window().on_close_requested(move || {
+        if let Some(window) = weak.upgrade() {
+            if window.get_hotkey_recording() {
+                hotkey_close.borrow_mut().close(&window);
+            }
+            if window.get_close_to_tray() && !smoke {
+                visible_close.set(false);
+                send(&tx, Command::Visible(false), &weak);
+            } else {
+                let _ = slint::quit_event_loop();
+            }
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
+    if background {
+        send(&command_tx, Command::Visible(false), &window.as_weak());
+    }
+
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_connect_core(move |endpoint, secret, core_path, dark| {
+        send(
+            &tx,
+            Command::Connect(store::Settings {
+                endpoint: endpoint.into(),
+                secret: secret.into(),
+                core_path: core_path.into(),
+                dark,
+                ..Default::default()
+            }),
+            &weak,
+        );
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    let request_nav = request_controller.clone();
+    let log_nav = log_controller.clone();
+    window.on_navigate(move |page| {
+        let mut page = page;
+        if let Some(window) = weak.upgrade() {
+            if window.get_proxy_picker_open() {
+                window.invoke_close_proxy_picker();
+            }
+            page = request_nav.borrow_mut().navigate(&window, page);
+            log_nav.borrow_mut().navigate(&window, page);
+            window.set_page(page);
+            if page == 1 {
+                rebuild_proxy_view(&window);
+            }
+            window.set_search(if page == 1 {
+                window.get_proxy_page_query()
+            } else {
+                "".into()
+            });
+            window.set_history_paused(false);
+            window.set_history_filter("全部".into());
+        }
+        send(&tx, Command::Navigate(page), &weak);
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_action(move |action| {
+        if action == "clear-recent" || action == "clear-dns" {
+            if let Some(window) = weak.upgrade() {
+                window.set_history_paused(false);
+            }
+        }
+        if action == "theme" {
+            if let Some(window) = weak.upgrade() {
+                send(&tx, Command::Theme(window.get_dark()), &weak);
+            }
+        } else if action == "close-mode" {
+            if let Some(window) = weak.upgrade() {
+                send(&tx, Command::CloseToTray(window.get_close_to_tray()), &weak);
+            }
+        } else if action == "clear-error" {
+            send(&tx, Command::ClearError, &weak);
+        } else {
+            send(&tx, Command::Action(action.into()), &weak);
+        }
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_set_mode(move |mode| send(&tx, Command::Mode(mode.into()), &weak));
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_group_changed(move |group| send(&tx, Command::Group(group.into()), &weak));
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_proxy_picker_changed(move |open, group, query| {
+        if let Some(window) = weak.upgrade() {
+            rebuild_proxy_view(&window);
+        }
+        send(
+            &tx,
+            Command::ProxyPicker(open, group.into(), query.into()),
+            &weak,
+        );
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_choose_node(move |name| send(&tx, Command::Choose(name.into()), &weak));
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_test_node(move |group, name| {
+        send(
+            &tx,
+            Command::Tool("node-test".into(), vec![group.into(), name.into()]),
+            &weak,
+        )
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_import_profile(move |name, source| {
+        send(&tx, Command::Import(name.into(), source.into()), &weak)
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_profile_action(move |id, action| {
+        if action == "extend" {
+            send(
+                &tx,
+                Command::Configuration("open".into(), vec![id.into()]),
+                &weak,
+            );
+            return;
+        }
+        if let Some(w) = weak.upgrade() {
+            let profile = w.get_profiles().iter().find(|p| p.id == id);
+            if matches!(action.as_str(), "copy" | "qr" | "export") {
+                let Some(profile) = profile else {
+                    w.set_error_message("配置不存在".into());
+                    return;
+                };
+                match action.as_str() {
+                    "copy" => {
+                        if profile.remote {
+                            match platform::copy_text(&profile.source) {
+                                Ok(()) => {
+                                    w.set_status("链接已复制".into());
+                                    send(&tx, Command::Action("profile-link-copied".into()), &weak);
+                                }
+                                Err(_) => w.set_error_message("复制链接失败，请稍后重试".into()),
+                            }
+                        }
+                    }
+                    "qr" => {
+                        if profile.remote {
+                            w.set_profile_document_title(profile.name);
+                            match profile_ops::qr_image(&profile.source) {
+                                Ok(image) => {
+                                    w.set_profile_qr(image);
+                                    w.set_profile_qr_error("".into());
+                                }
+                                Err(error) => {
+                                    w.set_profile_qr(slint::Image::default());
+                                    w.set_profile_qr_error(error.to_string().into());
+                                }
+                            }
+                            w.invoke_show_profile_qr();
+                        }
+                    }
+                    "export" => match platform::choose_profile_export(&profile.name) {
+                        Ok(Some(path)) => send(
+                            &tx,
+                            Command::Tool("profile-export".into(), vec![id.into(), path]),
+                            &weak,
+                        ),
+                        Ok(None) => {}
+                        Err(error) => w.set_error_message(error.to_string().into()),
+                    },
+                    _ => {}
+                }
+                return;
+            }
+        }
+        send(&tx, Command::Profile(id.into(), action.into()), &weak)
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_close_connection(move |id| send(&tx, Command::Close(id.into()), &weak));
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.global::<ProxyCommands>().on_import_node({
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        move |name| {
+            send(
+                &tx,
+                Command::Configuration("node-import".into(), vec![name.into()]),
+                &weak,
+            )
+        }
+    });
+    window.on_configuration_action({
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        move |action, a, b, c, d| {
+            send(
+                &tx,
+                Command::Configuration(action.into(), vec![a.into(), b.into(), c.into(), d.into()]),
+                &weak,
+            )
+        }
+    });
+    window.on_configuration_script_save({
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        move |a, b, c, d, e| {
+            send(
+                &tx,
+                Command::Configuration(
+                    "script-save".into(),
+                    vec![a.into(), b.into(), c.into(), d.into(), e.into()],
+                ),
+                &weak,
+            )
+        }
+    });
+    window.on_configuration_group_encode({
+        let weak = window.as_weak();
+        move |a, b, c, d, e| match custom_profiles::group_code(&a, &b, &c, &d, &e) {
+            Ok(code) => code.into(),
+            Err(error) => {
+                if let Some(w) = weak.upgrade() {
+                    w.set_error_message(error.to_string().into());
+                }
+                SharedString::default()
+            }
+        }
+    });
+    window.on_configuration_group_parse({
+        let weak = window.as_weak();
+        move |code| match custom_profiles::row(&code) {
+            Ok(row) => row,
+            Err(error) => {
+                if let Some(w) = weak.upgrade() {
+                    w.set_error_message(error.to_string().into());
+                }
+                ConfigurationCustomRow::default()
+            }
+        }
+    });
+    window.on_configuration_group_save({
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        move |a, b, c, d, e, f, g| {
+            send(
+                &tx,
+                Command::Configuration(
+                    "custom-group-save".into(),
+                    vec![
+                        a.into(),
+                        b.into(),
+                        c.into(),
+                        d.into(),
+                        e.into(),
+                        f.into(),
+                        g.into(),
+                    ],
+                ),
+                &weak,
+            )
+        }
+    });
+    window.on_save_profile_file(move |id, text| {
+        send(&tx, Command::SaveProfileFile(id.into(), text.into()), &weak)
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_choose_profile_file(move |id| {
+        if let Some(w) = weak.upgrade() {
+            match platform::choose_profile_file() {
+                Ok(Some(path)) => send(&tx, Command::LoadProfileFile(id.into(), path), &weak),
+                Ok(None) => {}
+                Err(error) => w.set_error_message(error.to_string().into()),
+            }
+        }
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_search_changed(move |search| {
+        if let Some(window) = weak.upgrade() {
+            if window.get_page() == 1 && !window.get_proxy_picker_open() {
+                window.set_proxy_page_query(search.clone());
+            }
+        }
+        send(&tx, Command::Search(search.into()), &weak);
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_tool_action(move |action, a, b, c, d| {
+        if action == "choose-backup" {
+            if let Some(window) = weak.upgrade() {
+                match platform::choose_backup(a == "save") {
+                    Ok(Some(path)) => window.set_backup_path(path.into()),
+                    Ok(None) => {}
+                    Err(error) => window.set_error_message(error.to_string().into()),
+                }
+            }
+            return;
+        }
+        send(
+            &tx,
+            Command::Tool(action.into(), vec![a.into(), b.into(), c.into(), d.into()]),
+            &weak,
+        );
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_save_profile(move |id, name, source, auto, minutes| {
+        send(
+            &tx,
+            Command::SaveProfile(id.into(), name.into(), source.into(), auto, minutes.into()),
+            &weak,
+        )
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_save_general(move |allow_lan, ipv6, log, process, concurrent| {
+        let json = serde_json::json!({"allow-lan": allow_lan, "ipv6": ipv6,
+            "log-level": log.as_str(), "find-process-mode": process.as_str(), "tcp-concurrent": concurrent});
+        send(&tx, Command::Tool("save-general".into(), vec![json.to_string()]), &weak);
+    });
+
+    let weak = window.as_weak();
+    let tx = command_tx.clone();
+    let tray_weak = tray.as_ref().map(AppTray::as_weak);
+    let mut settings_revision = 0;
+    let weak_order = window.as_weak();
+    window.on_profile_order_move(move |from, to| {
+        if let Some(w) = weak_order.upgrade() {
+            let mut rows: Vec<_> = w.get_reorder_profiles().iter().collect();
+            if from >= 0 && to >= 0 && (from as usize) < rows.len() && (to as usize) < rows.len() {
+                let p = rows.remove(from as usize);
+                rows.insert(to as usize, p);
+                w.set_reorder_profiles(model(rows));
+            }
+        }
+    });
+    let tx_order = command_tx.clone();
+    let weak_order = window.as_weak();
+    window.on_profile_order_save(move || {
+        if let Some(w) = weak_order.upgrade() {
+            let ids = w
+                .get_reorder_profiles()
+                .iter()
+                .map(|p| p.id.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            send(
+                &tx_order,
+                Command::Tool("profile-order".into(), vec![ids]),
+                &weak_order,
+            );
+        }
+    });
+    let mut profile_saved = 0;
+    let mut file_saved = 0;
+    let mut configuration_open = 0;
+    let mut configuration_saved = 0;
+    let mut configuration_revision = u64::MAX;
+    let mut configuration_view = 0;
+    let mut configuration_updating = Vec::new();
+    let mut document_revision = 0;
+    let mut clipboard_revision = 0;
+    let hotkey_poll = hotkey_controller.clone();
+    let observed_connection = saw_connection.clone();
+    let observed_events = saw_events.clone();
+    let timer = Timer::default();
+    timer.start(TimerMode::Repeated, Duration::from_millis(33), move || {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        let actions = hotkey_poll.borrow().events();
+        for action in actions {
+            match hotkeys::effect(action, &window.get_mode()) {
+                hotkeys::Effect::View => {
+                    let show = !visible.get();
+                    visible.set(show);
+                    if show {
+                        window.window().set_minimized(false);
+                        let _ = window.show();
+                    } else {
+                        let _ = window.hide();
+                    }
+                    send(&tx, Command::Visible(show), &weak);
+                }
+                hotkeys::Effect::Exit => {
+                    let _ = slint::quit_event_loop();
+                }
+                hotkeys::Effect::Mode(mode) => send(&tx, Command::Mode(mode.into()), &weak),
+                hotkeys::Effect::Worker(action) => send(&tx, Command::Action(action.into()), &weak),
+            }
+        }
+        if instance.show_requested() {
+            visible.set(true);
+            window.window().set_minimized(false);
+            let _ = window.show();
+            send(&tx, Command::Visible(true), &weak);
+        }
+        let latest = snapshot_rx.try_iter().last();
+        if let Some(s) = latest {
+            if s.clipboard_revision != clipboard_revision {
+                clipboard_revision = s.clipboard_revision;
+                if let Err(error) = platform::copy_text(&s.clipboard_text) {
+                    send(
+                        &tx,
+                        Command::Tool(
+                            "client-error".into(),
+                            vec![format!("复制环境变量失败：{error}")],
+                        ),
+                        &weak,
+                    );
+                }
+            }
+            if s.connected {
+                observed_connection.set(true);
+                if s.event_source {
+                    observed_events.set(true);
+                }
+            }
+            if let Some(tray) = tray_weak.as_ref().and_then(|tray| tray.upgrade()) {
+                tray.set_connected(s.connected);
+                tray.set_owned_core(s.owned_core);
+                tray.set_system_proxy(s.system_proxy);
+                tray.set_tun(s.tun);
+                tray.set_mode(s.mode.clone().into());
+                tray.set_busy(s.busy);
+            }
+            if s.settings_revision != settings_revision {
+                settings_revision = s.settings_revision;
+                hotkey_poll
+                    .borrow_mut()
+                    .update(&window, s.settings.hotkeys.clone());
+                request_controller
+                    .borrow_mut()
+                    .preferences(&window, s.settings.request_view.clone());
+                dashboard_controller
+                    .borrow_mut()
+                    .preferences(&window, s.settings.dashboard_view.clone());
+                window.set_endpoint(s.settings.endpoint.into());
+                window.set_secret(s.settings.secret.into());
+                window.set_core_path(s.settings.core_path.into());
+                window.set_close_to_tray(s.settings.close_to_tray);
+                window.set_auto_run(s.settings.auto_run.unwrap_or(true));
+                window.set_silent_launch(s.settings.silent_launch);
+                window.set_auto_launch(s.settings.auto_launch);
+                window.set_auto_close_connections(s.settings.proxy_behavior.close_connections);
+                window.set_delay_timeout(
+                    format!("{} ms", s.settings.proxy_behavior.delay_timeout).into(),
+                );
+                window.set_dark(s.settings.dark);
+                window.set_only_statistics_proxy(s.settings.only_statistics_proxy);
+                window.set_open_logs(s.settings.open_logs);
+                window.set_mitm_enabled(s.settings.mitm.enable);
+                window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
+                window.set_mitm_capture(s.settings.mitm.capture);
+                window.set_theme_mode(
+                    match s.settings.theme_mode.as_deref() {
+                        Some("system") => "跟随系统",
+                        Some("dark") => "深色",
+                        Some("light") => "浅色",
+                        _ => {
+                            if s.settings.dark {
+                                "深色"
+                            } else {
+                                "浅色"
+                            }
+                        }
+                    }
+                    .into(),
+                );
+                window.set_event_core(s.settings.event_core);
+                window.set_proxy_layout(s.settings.proxy_layout.into());
+                window.set_proxy_sort(s.settings.proxy_sort.into());
+                window.set_proxy_density(s.settings.proxy_density.into());
+                window.set_proxy_card(s.settings.proxy_card.into());
+                window.set_proxy_icon(s.settings.proxy_icon.into());
+                window.set_hide_timeouts(s.settings.hide_timeouts);
+                window.set_override_text(s.override_text.into());
+                window.set_allow_lan(s.general["allow-lan"].as_bool().unwrap_or(false));
+                window.set_ipv6(s.general["ipv6"].as_bool().unwrap_or(false));
+                window.set_tcp_concurrent(s.general["tcp-concurrent"].as_bool().unwrap_or(false));
+                window.set_log_level(s.general["log-level"].as_str().unwrap_or("info").into());
+                window.set_find_process_mode(
+                    s.general["find-process-mode"]
+                        .as_str()
+                        .unwrap_or("strict")
+                        .into(),
+                );
+            }
+            if configuration_revision != s.settings_revision
+                || configuration_view != s.configuration_view
+                || s.configuration_open != configuration_open
+                || s.configuration_saved != configuration_saved
+                || configuration_updating != s.script_updating
+            {
+                configuration_revision = s.settings_revision;
+                configuration_view = s.configuration_view;
+                window.set_configuration_custom_section(s.configuration_custom_section.into());
+                window.set_configuration_custom_token(s.configuration_custom_token.into());
+                window.set_configuration_custom_rows(ui_models::sync(
+                    &window.get_configuration_custom_rows(),
+                    s.configuration_custom_rows,
+                ));
+                configuration_updating = s.script_updating.clone();
+                configuration_ui::accept(
+                    &window,
+                    s.configuration_profile.as_ref(),
+                    &s.settings.config_resources,
+                    s.configuration_targets,
+                    &s.script_updating,
+                );
+            }
+            if s.configuration_open != configuration_open {
+                configuration_open = s.configuration_open;
+                window.invoke_show_configuration();
+            }
+            if s.configuration_saved != configuration_saved {
+                configuration_saved = s.configuration_saved;
+                window.invoke_configuration_saved();
+            }
+            if s.document_revision != document_revision {
+                document_revision = s.document_revision;
+                if s.document_file_load {
+                    // A late response must not reopen an editor the user already closed.
+                    if window.get_file_edit_id().as_str() == s.document_edit_id {
+                        window.set_file_edit_text(s.document.as_str().into());
+                    }
+                } else {
+                    window.set_profile_document_title(s.document_title.into());
+                    window.set_profile_document(s.document.as_str().into());
+                    if s.document_edit_id.is_empty() {
+                        window.invoke_show_profile_document();
+                    } else {
+                        window.set_file_edit_id(s.document_edit_id.into());
+                        window.set_file_edit_text(s.document.as_str().into());
+                        window.set_file_edit_original(s.document.as_str().into());
+                        window.invoke_show_profile_file();
+                    }
+                }
+            }
+            if s.file_saved != file_saved {
+                file_saved = s.file_saved;
+                window.invoke_profile_file_saved();
+            }
+            window.set_importing(s.importing);
+            if s.profile_saved != profile_saved {
+                profile_saved = s.profile_saved;
+                window.invoke_profile_editor_done();
+            }
+            window.set_needs_setup(s.settings.active_profile.is_empty());
+            window.set_error_message(s.error_message.into());
+            window.set_connected(s.connected);
+            window.set_busy(s.busy);
+            window.set_owned_core(s.owned_core);
+            window.set_status(s.status.into());
+            let dns = if window.get_page() != 16 || !window.get_history_paused() {
+                Some(s.dashboard_dns)
+            } else {
+                None
+            };
+            dashboard_controller.borrow_mut().accept(
+                &window,
+                s.dashboard_live,
+                s.dashboard_recent,
+                dns,
+            );
+            request_controller
+                .borrow_mut()
+                .accept(&window, s.request_page, s.request_records);
+            window.set_event_source(s.event_source);
+            window.set_event_dropped(s.events_dropped.to_string().into());
+            window.set_recent_count(s.request_total.to_string().into());
+            window.set_dns_count(s.dns_total.to_string().into());
+            if !window.get_history_paused() {
+                window.set_history_rows(ModelRc::new(VecModel::from(s.history_rows)));
+            }
+            window.set_history_detail(s.history_detail.into());
+            window.set_tool_info(s.tool_info.into());
+            window.set_mitm_status(s.mitm_status.into());
+            window.set_mitm_address(s.mitm_address.into());
+            window.set_mitm_fingerprint(s.mitm_fingerprint.into());
+            window.set_mitm_ca_path(s.mitm_ca_path.into());
+            window.set_resource_rows(ModelRc::new(VecModel::from(s.resources)));
+            window.set_version(s.version.into());
+            window.set_mode(s.mode.into());
+            window.set_tun(s.tun);
+            window.set_system_proxy(s.system_proxy);
+            window.set_download(s.download.into());
+            window.set_upload(s.upload.into());
+            window.set_total(s.total.into());
+            window.set_connection_count(s.count.into());
+            window.set_active_profile(s.active_profile.into());
+            if !visible.get() {
+                window.set_records(model(Vec::new()));
+                window.set_group_summary(model(Vec::new()));
+                // Keep the native log model while hidden: a paused reader must
+                // retain its viewport and already-built variable-height rows.
+                window.set_upload_chart(slint::Image::default());
+                window.set_download_chart(slint::Image::default());
+                return;
+            }
+            window.set_traffic_bars(model(s.bars));
+            if ((window.get_page() == 1 && s.request_page == 1)
+                || (window.get_proxy_picker_open() && s.request_page == window.get_page()))
+                && s.proxy_picker == window.get_proxy_picker_open()
+            {
+                let current_groups = window.get_groups();
+                let updated_groups = ui_models::sync(
+                    &current_groups,
+                    s.groups.into_iter().map(SharedString::from).collect(),
+                );
+                if updated_groups != current_groups {
+                    window.set_groups(updated_groups);
+                }
+                window.set_group_testing(s.group_testing);
+                window.set_selected_group(s.selected_group.into());
+                let current_nodes = window.get_nodes();
+                let updated_nodes = ui_models::sync(&current_nodes, s.nodes);
+                if updated_nodes != current_nodes {
+                    window.set_nodes(updated_nodes);
+                }
+                apply_proxy_groups(&window, s.proxy_groups);
+                window.set_locate_nonce(s.locate_nonce);
+            }
+            let current_profiles = window.get_profiles();
+            let profiles = ui_models::sync(&current_profiles, s.profiles);
+            if profiles != current_profiles {
+                window.set_profiles(profiles);
+            }
+            window.set_records(model(s.records));
+            if s.request_page == 5 {
+                log_controller
+                    .borrow_mut()
+                    .accept_snapshot(&window, s.log_reset, s.log_entries);
+            }
+            window.set_upload_chart(sparkline(&s.upload_bars, "#83baff"));
+            window.set_download_chart(sparkline(&s.download_bars, "#007aff"));
+            window.set_group_summary(ui_models::sync(
+                &window.get_group_summary(),
+                s.group_summary,
+            ));
+            window.set_group_timeouts(s.group_timeouts as i32);
+            window.set_proxy_port(s.proxy_port.into());
+            window.set_uptime(s.uptime.into());
+            window.set_exit_ip(s.exit_ip.into());
+            window.set_google_delay(s.google_delay.into());
+            window.set_github_delay(s.github_delay.into());
+            window.set_core_memory(s.core_memory.into());
+            window.set_memory(platform::memory().into());
+        }
+    });
+
+    let smoke_timer = Timer::default();
+    if std::env::args().any(|arg| arg == "--smoke-test") {
+        smoke_timer.start(TimerMode::SingleShot, Duration::from_secs(3), || {
+            let _ = slint::quit_event_loop();
+        });
+    }
+    if verify_session {
+        // Startup includes control-plane timeouts and core initialization. A fixed
+        // seven-second exit can stop the observer before the worker is ready.
+        let started = std::time::Instant::now();
+        let connected = saw_connection.clone();
+        let events = saw_events.clone();
+        smoke_timer.start(TimerMode::Repeated, Duration::from_millis(250), move || {
+            let ready = connected.get() && (!expect_events || events.get());
+            if (ready && started.elapsed() >= Duration::from_secs(5))
+                || started.elapsed() >= Duration::from_secs(25)
+            {
+                let _ = slint::quit_event_loop();
+            }
+        });
+    }
+    if !background {
+        window.show()?;
+    }
+    let result = slint::run_event_loop();
+    hotkey_controller.borrow_mut().shutdown(&window);
+    let _ = window.hide();
+    if let Some(tray) = tray.as_ref() {
+        let _ = tray.hide();
+    }
+    timer.stop();
+    // The worker restores any proxy settings it changed before shutting down.
+    quit.store(true, Ordering::Relaxed);
+    let _ = command_tx.try_send(Command::Shutdown);
+    let _ = join.join();
+    result?;
+    if verify_session {
+        if !saw_connection.get() {
+            return Err("后台会话没有成功连接内核".into());
+        }
+        if expect_events && !saw_events.get() {
+            return Err("后台会话未连接原版事件内核".into());
+        }
+        println!(
+            "{}",
+            serde_json::json!({"tray_session_completed":true,"controller_connected":true,"event_core_connected":saw_events.get(),"desktop_window_shown":false,"owned_core_stopped_on_exit":true})
+        );
+    }
+    Ok(())
+}

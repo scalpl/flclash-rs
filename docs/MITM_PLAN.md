@@ -1,0 +1,73 @@
+# MITM 实现工作记录
+
+2026-11-10：用户要求 MITM 也要实现，撤销旧的“暂缓”。开始生产实现前已保存 PROJECT_HANDOVER_0.30.0.md 与 BASELINE_0.30.0.json；发布入口仍为已验收 0.30.0。
+
+## 当前核对结果
+
+固定参考提交 be84736605527034689c95bf27828ff27d912c5e 中，`core/protocol.go` 与 `lib/core/method.dart` 有以下 8 个方法；`core/common_test.go:153` 的 mitmAbsent 以及 TestEveryCoreMethodConstantIsDispatchable 明确说明未注册核心处理器。不能只解除 FEATURE_MITM 开关。
+
+| 方法 | 所需能力 | 当前本项目状态 |
+| --- | --- | --- |
+| mitm.certificate | 查询 CA 元信息与指纹 | 未实现 |
+| mitm.generateCertificate | 生成并持久化 CA | 未实现 |
+| mitm.validate | 验证 MITM 配置 / 模块 | 未实现 |
+| mitm.issueCertificate | 签发主机证书 / 信任检测配套 | 未实现 |
+| mitm.runScript | 按 MITM 脚本上下文执行 | 未实现；已有配置 JS 引擎不能直接冒充相同 API |
+| mitm.exchanges | 交换记录分页 / 查询 | 未实现 |
+| mitm.exchange | 交换详情和命中动作 | 未实现 |
+| mitm.body | 有界 body 读取 | 未实现 |
+
+目前只核对本地固定参考源，尚未查证上游其他分支或后续提交是否已有完整核心。不得据此断言所有版本都没有。
+
+## 可以依据的原版源码
+
+- `lib/models/clash_config.dart:Mitm / MitmRules`：开关、捕获、主机列表、规则和信任指纹模型。
+- `lib/models/core.dart:MitmCertificate / MitmScriptOutput / MitmExchangeSummary / MitmExchangeList / MitmAction / MitmExchange / MitmBody`：RPC 数据契约。
+- `lib/core/interface.dart`：8 个方法参数与返回值处理；`core/protocol.go`：方法常量。
+- `lib/providers/mitm.dart`：CA 查询 / 生成、信任状态、交换记录获取；刷新间隔 2 秒。
+- `lib/common/mitm_trust.dart`：平台证书信任检查与操作。
+- `lib/views/config/mitm.dart`、`mitm_modules.dart`：设置和模块页。
+- `lib/features/mitm/module_editor.dart`、`providers/actions/mitm_modules.dart`、`database/mitm_modules.dart`：模块解析、更新、持久化和编辑。
+- `lib/features/connection/mitm_exchanges.dart`、`mitm_body.dart`、`mitm_exchange_menu.dart`：请求 / 响应、body、菜单操作。
+- `lib/common/mitm_body.dart`、`mitm_protobuf.dart`、`mitm_export.dart`、`mitm_module.dart`：解码、导出与模块处理。
+
+## 实施顺序与完成条件
+
+1. 核对上述模型默认值、JSON 字段、RPC 参数、失败类别以及上游相关测试；建立本项目独立 MITM 模块，不能塞进通用请求历史后声称完成。
+2. 查证可用核心来源。优先可复用的公开实现和可复现构建；若没有，补充自有核心实现并记录与上游契约的对应和差异。不能向不支持的方法发送请求后将 not_implemented 当作成功。
+3. 实现 CA 存储、签发及只读信任检测；安装 / 删除证书为单独明确用户操作，不在构建、测试、打开窗口时自动进行。CA 私钥不进入日志、截图或普通备份。
+4. 实现主机匹配、排除和默认关闭状态，再以隔离回环 TLS 服务验证实际解密 / 转发、异常回退与非匹配主机直通。真实外部用户流量不作为自动测试输入。
+5. 实现有界交换索引 / body 存储、分页 / 清理 / 详情；对压缩、二进制、超大 body、流式与敏感信息边界建立测试。不沿用无限全量驻留。
+6. 根据原模型实现模块、MITM 脚本 API、匹配动作与导出；不能把配置 main(config) API 当作请求 / 响应脚本环境。
+7. 接入设置、资源与请求详情 UI，能力不足时明确显示原因；离屏验证常用 / 窄窗、深浅色、菜单、空 / 加载 / 错误和并发更新。
+8. 更新备份范围、许可与来源映射，完整串行回归和最终发布文件隔离验收后才能更新版本入口。0.30.0 基线保留。
+
+## 尚待确定的问题
+
+实际核心集成层、HTTP/2 / WebSocket / QUIC 和证书固定的支持范围，脚本运行时完整 API 与限制，body 的磁盘 / 内存配额和清理策略。以上属于待核对 / 实施范围，不是已实现承诺；无法从原源码得到的行为必须单独标明，不能悄悄缩减为仅 HTTP 明文抓包。
+
+## 当前进度
+
+- [x] MITM 开始前保存完整交接文档、目录用途和基线哈希。
+- [x] 核对固定参考提交中的协议声明与缺失核心处理器证据。
+- [x] 定位模型、页面、信任、模块、交换记录与 body 相关源文件。
+- [x] 完整模型 / 参数测试：8 个方法常量、`Mitm` / `MitmRules` 默认值与键、桌面 / Android 限额、证书 / 交换 / body / 脚本输出解析、参数构造、CA 指纹选择、主机提升、验证结果分列表。
+- [x] body 本地解码与展示准备：标准 base64、字符集声明保留、控制字符判定、JSON 缩进、预览行 / 字符上限、十六进制行；protobuf 解码仍未移植。
+- [x] 事件内核错误保留 `code`：`not_implemented` 与管道故障分开，`call` 对外文本不变。
+- [x] `Settings.mitm` 持久化（不写入控制器密钥）；模块已注册进构建。
+- [x] 可用核心来源核实：固定参考提交与当前上游 `main` 均无 8 个方法处理器；没有可直接复用的核心实现，改由本项目实现本地 MITM 代理。
+- [x] 本地 CA：首次启动生成，PKCS#8 私钥用 DPAPI 保护，证书 / 指纹 / 有效期持久化，主机证书按上限缓存；未破坏已有信任时不会静默重建。
+- [x] 最小全链路：HTTP/1.1 CONNECT、按主机表解密、上游经 mihomo mixed 端口 CONNECT、非解密主机字节透传、普通 HTTP 绝对 URL 转发、TLS close_notify、有界交换 / body 捕获。
+- [x] 原生 MITM 设置页（工具 → MITM）：开关、主机列表、抓包开关、状态、监听地址、CA 指纹与文件路径；离屏深浅色截图已检查。
+- [ ] 证书信任安装 / 移除仍为独立用户操作，当前只显示 CA 文件路径，不自动写入系统证书库。
+- [ ] HTTP/2、WebSocket 升级、QUIC；当前固定 HTTP/1.1，`h2` 设置尚未生效。
+- [ ] 流式 body：当前按 `max-body-size`（桌面 4 MiB）缓冲请求 / 响应 body，超出会返回 502；大文件下载和视频尚未实现边转发边丢弃。
+- [ ] URL / 头 / body 重写、map-local、MITM 脚本、模块与导入导出。
+- [ ] 交换记录分页 / 清理 / 详情 UI、body 查看器、重放。
+- [ ] 系统代理自动指向 MITM 端口之外的生命周期细化；当前由用户点击“系统代理”，启用 MITM 时该按钮指向 MITM 端口。
+- [ ] 完整串行回归和最终发布验收。
+
+2026-11-10：协议 / 模型层、body 解码、CA 与 HTTP/1.1 本地代理已进入构建；MITM / CA / body / 代理共 30 项单元测试通过。仍未完成证书自动安装、h2 / 脚本 / 重写和交换详情 UI；不能把设置页或 HTTP/1.1 子集称为完整 MITM。
+
+
+没有修改系统证书信任、系统代理 / TUN、原版数据或现有运行核心。

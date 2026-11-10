@@ -1,0 +1,65 @@
+// Geometry/timing from prism_ui scroll.dart (desktop, no page overlay inset).
+export component LogScrollbar inherits Rectangle {
+    in property <length> extent;
+    in property <length> offset;
+    in property <bool> present;
+    in property <bool> hint-visible;
+    in property <string> hint;
+    in property <color> ink;
+    in property <color> surface;
+    in property <bool> dark;
+    in-out property <bool> dragging:false;
+    out property <bool> hovered:touch.has-hover;
+    out property <length> thumb-size:clamp(max(48px,self.height*self.height/max(1px,self.height+max(0px,root.extent))),0px,self.height);
+    out property <length> thumb-top:root.extent>0px ? clamp(-root.offset/root.extent,0,1)*max(0px,self.height - self.thumb-size) : 0px;
+    callback metrics(float,float);
+    changed thumb-top=>{root.metrics(root.thumb-top/1px,root.thumb-size/1px);}
+    changed thumb-size=>{root.metrics(root.thumb-top/1px,root.thumb-size/1px);}
+    callback activity;
+    callback hover(bool);
+    callback scrub(string,float);
+    callback wheel(float);
+    visible:root.extent>0px;
+    changed offset=>{root.activity();}
+    changed extent=>{root.activity();if root.extent<=0px && root.dragging {root.dragging=false;root.scrub("end",0);}}
+    changed hovered=>{root.hover(root.hovered);}
+    Rectangle {
+        width:root.dragging || root.hovered ? 10px : 6px;height:root.thumb-size;
+        x:root.width - self.width - 2px;y:root.thumb-top;border-radius:self.width/2;
+        background:root.dark ? (root.dragging || root.hovered ? #e9e5eda6 : #e9e5ed59) : (root.dragging || root.hovered ? #24242a80 : #24242a40);
+        opacity:root.present || root.dragging || root.hovered ? 1 : 0;
+        animate width,background {duration:120ms;easing:ease-out;}
+        animate opacity {duration:250ms;}
+    }
+    touch := TouchArea {
+        x:root.width - 14px;width:14px;height:root.height;
+        property <length> last-y;
+        mouse-cursor:pointer;
+        pointer-event(e)=>{
+            if e.button==PointerEventButton.left {
+                if e.kind==PointerEventKind.down {
+                    if self.mouse-y>=root.thumb-top && self.mouse-y<=root.thumb-top+root.thumb-size {
+                        root.dragging=true;self.last-y=self.mouse-y;root.scrub("start",0);
+                    } else {root.wheel((self.mouse-y<root.thumb-top ? 1 : -1)*root.height/1px*0.8);}
+                }
+                if e.kind==PointerEventKind.up && root.dragging {root.dragging=false;root.scrub("end",0);}
+            }
+        }
+        moved=>{if root.dragging && self.pressed {
+            root.scrub("move",-(self.mouse-y - self.last-y)/1px*root.extent/max(1px,root.height - root.thumb-size));self.last-y=self.mouse-y;
+        }}
+        changed pressed=>{if root.dragging && !self.pressed {root.dragging=false;root.scrub("end",0);}}
+        scroll-event(e)=>{if e.delta-y!=0px {root.wheel(e.delta-y/1px);return accept;}return reject;}
+    }
+    pill := Rectangle {
+        width:min(root.width - 24px,label.preferred-width+24px);height:30px;
+        x:max(0px,root.width - self.width - 20px);
+        y:clamp(root.thumb-top+root.thumb-size/2-self.height/2,0px,max(0px,root.height - self.height - 8px));
+        border-radius:15px;background:root.surface;
+        opacity:root.hint-visible && root.hint!="" ? 1 : 0;
+        visible:root.hint-visible || self.opacity>0;
+        drop-shadow-color:#0000001f;drop-shadow-blur:16px;drop-shadow-offset-y:4px;
+        animate opacity {duration:150ms;}
+        label := Text {x:12px;width:parent.width - 24px;height:parent.height;text:root.hint;color:root.ink;font-size:12px;font-weight:600;vertical-alignment:center;overflow:elide;}
+    }
+}

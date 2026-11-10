@@ -1,0 +1,4714 @@
+use crate::{
+    api::{bytes, Api},
+    platform,
+    store::{Settings, Store},
+    ItemRow, NodeRow,
+};
+use anyhow::{bail, Context, Result};
+use reqwest::Method;
+use serde_json::{json, Value};
+use std::{
+    collections::VecDeque,
+    io::{BufRead, BufReader},
+    net::SocketAddr,
+    process::Child,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender},
+        Arc,
+    },
+    time::{Duration, Instant},
+};
+
+pub enum Command {
+    Configuration(String, Vec<String>),
+    LoadProfileFile(String, String),
+    SaveProfileFile(String, String),
+    SaveProfile(String, String, String, bool, String),
+    Connect(Settings),
+    Action(String),
+    Navigate(i32),
+    ProxyPicker(bool, String, String),
+    Mode(String),
+    Group(String),
+    Choose(String),
+    Import(String, String),
+    Profile(String, String),
+    Close(String),
+    Search(String),
+    Theme(bool),
+    Visible(bool),
+    CloseToTray(bool),
+    ClearError,
+    Tool(String, Vec<String>),
+    Shutdown,
+}
+#[derive(Default)]
+pub struct Snapshot {
+    pub configuration_view: u64,
+    pub configuration_custom_section: String,
+    pub configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
+    pub configuration_custom_token: String,
+    pub script_updating: Vec<String>,
+    pub configuration_profile: Option<crate::store::Profile>,
+    pub configuration_targets: Vec<String>,
+    pub configuration_open: u64,
+    pub configuration_saved: u64,
+    pub document_file_load: bool,
+    pub document_edit_id: String,
+    pub file_saved: u64,
+    pub clipboard_revision: u64,
+    pub clipboard_text: String,
+    pub proxy_groups: Vec<crate::proxies::Group>,
+    pub request_page: i32,
+    pub proxy_picker: bool,
+    pub request_records: Vec<crate::requests::Record>,
+    pub dashboard_live: Vec<crate::FeedRow>,
+    pub dashboard_recent: Vec<crate::FeedRow>,
+    pub dashboard_dns: Vec<crate::FeedRow>,
+    pub locate_nonce: i32,
+    pub history_rows: Vec<ItemRow>,
+    pub history_detail: String,
+    pub request_total: u64,
+    pub dns_total: u64,
+    pub event_source: bool,
+    pub events_dropped: u64,
+    pub override_text: String,
+    pub tool_info: String,
+    pub resources: Vec<ItemRow>,
+    pub general: Value,
+    pub error_message: String,
+    pub settings_revision: u64,
+    pub settings: Settings,
+    pub mitm_status: String,
+    pub mitm_address: String,
+    pub mitm_fingerprint: String,
+    pub mitm_ca_path: String,
+    pub connected: bool,
+    pub busy: bool,
+    pub owned_core: bool,
+    pub status: String,
+    pub version: String,
+    pub mode: String,
+    pub tun: bool,
+    pub system_proxy: bool,
+    pub download: String,
+    pub upload: String,
+    pub total: String,
+    pub count: String,
+    pub active_profile: String,
+    pub bars: Vec<f32>,
+    pub upload_bars: Vec<f32>,
+    pub download_bars: Vec<f32>,
+    pub group_summary: Vec<crate::SummaryGroup>,
+    pub group_timeouts: usize,
+    pub proxy_port: String,
+    pub uptime: String,
+    pub exit_ip: String,
+    pub google_delay: String,
+    pub github_delay: String,
+    pub core_memory: String,
+    pub groups: Vec<String>,
+    pub selected_group: String,
+    pub group_testing: bool,
+    pub nodes: Vec<NodeRow>,
+    pub profiles: Vec<crate::ProfileRow>,
+    pub importing: bool,
+    pub profile_saved: u64,
+    pub document_revision: u64,
+    pub document_title: String,
+    pub document: Arc<String>,
+    pub records: Vec<ItemRow>,
+    #[cfg(test)]
+    pub logs: String,
+    pub log_entries: Vec<crate::logs::Entry>,
+    pub log_reset: u64,
+}
+
+struct Worker {
+    configuration_view: u64,
+    configuration_custom_section: String,
+    configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
+    configuration_custom_token: String,
+    resource_downloads: crate::resource_downloads::Downloads,
+    last_resource_scan: Instant,
+    configuration_targets: Vec<String>,
+    configuration_profile_id: String,
+    configuration_open: u64,
+    configuration_saved: u64,
+    document_file_load: bool,
+    file_edit: Option<crate::profile_ops::FileEdit>,
+    document_edit_id: String,
+    file_saved: u64,
+    clipboard_revision: u64,
+    clipboard_text: String,
+    document_revision: u64,
+    document_title: String,
+    document: Arc<String>,
+    updates: crate::subscriptions::Jobs,
+    update_errors: std::collections::HashMap<String, String>,
+    profile_saved: u64,
+    forced_picks: std::collections::HashMap<String, String>,
+    state_profile: Option<String>,
+    last_theme: Instant,
+    traffic_total: Option<u64>,
+    selections: crate::selection::Queue,
+    unfolded: std::collections::HashSet<String>,
+    group_order: Vec<String>,
+    delays: crate::delay::State,
+    rates: crate::requests::Rates,
+    locate_nonce: i32,
+    native: Option<crate::event_core::Client>,
+    event_rx: Option<Receiver<crate::event_core::Event>>,
+    history: crate::history::History,
+    history_detail: String,
+    history_filter: String,
+    last_poll: Instant,
+    tool_info: String,
+    resources: Vec<ItemRow>,
+    error_message: String,
+    settings_revision: u64,
+    visible: bool,
+    store: Store,
+    settings: Settings,
+    api: Option<Api>,
+    child: Option<Child>,
+    page: i32,
+    proxy_picker: bool,
+    group: String,
+    search: String,
+    proxy_query: String,
+    proxies: Value,
+    configs: Value,
+    connections: Value,
+    rules: Value,
+    version: String,
+    status: String,
+    previous: Option<(Instant, u64, u64)>,
+    down: String,
+    up: String,
+    bars: VecDeque<u64>,
+    upload_bars: VecDeque<u64>,
+    download_bars: VecDeque<u64>,
+    connected_since: Option<Instant>,
+    exit_ip: String,
+    google_delay: String,
+    github_delay: String,
+    core_memory: String,
+    memory_rx: Option<Receiver<(u64, Option<u64>)>>,
+    memory_epoch: u64,
+    last_memory: Instant,
+    logs: VecDeque<crate::logs::Entry>,
+    log_sequence: u64,
+    log_reset: u64,
+    log_stop: Arc<AtomicBool>,
+    log_rx: Option<Receiver<String>>,
+    native_log_running: bool,
+    connected: bool,
+    proxy_enabled: bool,
+    mitm: Option<crate::mitm::proxy::Proxy>,
+    mitm_status: String,
+}
+
+pub fn run(
+    store: Store,
+    settings: Settings,
+    rx: Receiver<Command>,
+    tx: SyncSender<Snapshot>,
+    quit: Arc<AtomicBool>,
+) {
+    let mut worker = Worker {
+        configuration_view: 0,
+        configuration_custom_section: "proxy-groups".into(),
+        configuration_custom_rows: Vec::new(),
+        configuration_custom_token: String::new(),
+        resource_downloads: Default::default(),
+        last_resource_scan: Instant::now(),
+        configuration_targets: Vec::new(),
+        configuration_profile_id: String::new(),
+        configuration_open: 0,
+        configuration_saved: 0,
+        document_file_load: false,
+        file_edit: None,
+        document_edit_id: String::new(),
+        file_saved: 0,
+        clipboard_revision: 0,
+        clipboard_text: String::new(),
+        document_revision: 0,
+        document_title: String::new(),
+        document: Default::default(),
+        updates: crate::subscriptions::Jobs::new(quit.clone()),
+        update_errors: Default::default(),
+        profile_saved: 0,
+        forced_picks: Default::default(),
+        state_profile: None,
+        traffic_total: None,
+        last_theme: Instant::now() - Duration::from_secs(3),
+        selections: Default::default(),
+        unfolded: Default::default(),
+        group_order: Vec::new(),
+        delays: Default::default(),
+        rates: Default::default(),
+        locate_nonce: 0,
+        native: None,
+        event_rx: None,
+        history: Default::default(),
+        history_detail: String::new(),
+        history_filter: "全部".into(),
+        last_poll: Instant::now(),
+        tool_info: String::new(),
+        resources: Vec::new(),
+        error_message: String::new(),
+        settings_revision: 1,
+        visible: true,
+        proxy_enabled: store.dir.join("proxy-backup.json").exists(),
+        store,
+        settings,
+        api: None,
+        child: None,
+        page: 0,
+        proxy_picker: false,
+        group: String::new(),
+        search: String::new(),
+        proxy_query: String::new(),
+        proxies: Value::Null,
+        configs: Value::Null,
+        connections: Value::Null,
+        rules: Value::Null,
+        version: "未连接".into(),
+        status: "请导入配置并启动内核，或在设置中连接已有内核".into(),
+        previous: None,
+        down: "—".into(),
+        up: "—".into(),
+        bars: VecDeque::from(vec![0; 60]),
+        upload_bars: VecDeque::from(vec![0; 60]),
+        download_bars: VecDeque::from(vec![0; 60]),
+        connected_since: None,
+        exit_ip: "—".into(),
+        google_delay: "未检测".into(),
+        github_delay: "未检测".into(),
+        core_memory: "—".into(),
+        memory_rx: None,
+        memory_epoch: 0,
+        last_memory: Instant::now() - Duration::from_secs(3),
+        logs: VecDeque::new(),
+        log_sequence: 0,
+        log_reset: 0,
+        log_stop: Arc::new(AtomicBool::new(true)),
+        log_rx: None,
+        native_log_running: false,
+        connected: false,
+        mitm: None,
+        mitm_status: "未启动".into(),
+    };
+    if !worker.settings.active_profile.is_empty() {
+        if let Err(error) = worker.action("connect") {
+            let result = if !worker.settings.auto_run_enabled() {
+                worker.api = None;
+                worker.stop_logs();
+                worker.error_message.clear();
+                worker.status = "自动运行已关闭，内核未启动".into();
+                Ok(())
+            } else if worker.settings.managed_port.is_some()
+                && crate::bootstrap::controller_port_free(&worker.settings.endpoint)
+            {
+                worker.action("start")
+            } else {
+                Err(error)
+            };
+            if let Err(error) = result {
+                worker.error_message = error.to_string();
+                worker.status = error.to_string();
+            }
+        }
+    }
+    if worker.settings.auto_launch {
+        let result = (|| -> Result<()> {
+            let command = platform::auto_launch_command(&std::env::current_exe()?)?;
+            platform::set_auto_launch_value(Some(&command))
+        })();
+        if let Err(error) = result {
+            worker.error_message = format!("更新开机启动路径失败：{error}");
+        }
+    }
+    worker.tick_theme();
+    worker.tick_memory();
+    worker.emit(&tx, false);
+    loop {
+        if quit.load(Ordering::Relaxed) {
+            break;
+        }
+        let mut emit = true;
+        let wait = if worker.native.is_some()
+            || worker.resource_downloads.active()
+            || worker.updates.active()
+            || worker.delays.active()
+            || worker.selections.active()
+            || worker.memory_rx.is_some()
+        {
+            Duration::from_millis(100)
+        } else {
+            Duration::from_secs(if worker.visible {
+                if worker.page == 3 {
+                    1
+                } else {
+                    2
+                }
+            } else {
+                15
+            })
+        };
+        match rx.recv_timeout(wait) {
+            Ok(Command::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+                worker.stop_mitm();
+                if worker.proxy_enabled {
+                    let _ = platform::restore_proxy(&worker.store.dir);
+                }
+                break;
+            }
+            Ok(command) => {
+                worker.error_message.clear();
+                let local = match &command {
+                    Command::Choose(_)
+                    | Command::Group(_)
+                    | Command::Search(_)
+                    | Command::ProxyPicker(_, _, _)
+                    | Command::Import(_, _)
+                    | Command::SaveProfile(_, _, _, _, _)
+                    | Command::ClearError => true,
+                    Command::Profile(_, action) if action == "update" => true,
+                    Command::Action(action)
+                        if matches!(
+                            action.as_str(),
+                            "profile-link-copied"
+                                | "test-group"
+                                | "test-all-groups"
+                                | "hotkey-copy-env"
+                        ) =>
+                    {
+                        true
+                    }
+                    Command::Tool(action, _) => matches!(
+                        action.as_str(),
+                        "proxy-toggle"
+                            | "proxy-option"
+                            | "proxy-locate"
+                            | "request-preferences"
+                            | "dashboard-preferences"
+                            | "group-test"
+                            | "node-test"
+                            | "group-choose"
+                            | "auto-launch"
+                            | "startup-preferences"
+                            | "traffic-scope"
+                            | "theme-mode"
+                            | "mitm"
+                            | "log-output"
+                            | "proxy-behavior"
+                            | "hotkey-save"
+                            | "hotkey-remove"
+                            | "client-error"
+                    ),
+                    _ => false,
+                };
+                if !local {
+                    worker.emit(&tx, true);
+                }
+                if let Err(error) = worker.command(command) {
+                    worker.status = error.to_string();
+                    worker.error_message = error.to_string();
+                    worker.push_log(format!("[客户端] {error:#}"));
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                emit = false;
+                if worker.api.is_some()
+                    && worker.last_poll.elapsed()
+                        >= Duration::from_secs(if worker.visible {
+                            if worker.page == 3 {
+                                1
+                            } else {
+                                2
+                            }
+                        } else {
+                            15
+                        })
+                {
+                    emit = true;
+                    if let Err(error) = worker.poll() {
+                        #[cfg(test)]
+                        eprintln!("test controller poll failed: {error:#}");
+                        worker.delays.cancel();
+                        worker.selections.clear();
+                        worker.connected = false;
+                        worker.status = error.to_string();
+                        worker.error_message = error.to_string();
+                        worker.down = "—".into();
+                        worker.up = "—".into();
+                        worker.previous = None;
+                    }
+                }
+            }
+        }
+        if quit.load(Ordering::Relaxed) {
+            break;
+        }
+        match worker.flush_selections(false) {
+            Ok(changed) => emit |= changed,
+            Err(error) => {
+                worker.error_message = error.to_string();
+                worker.push_log(format!("[客户端] {error:#}"));
+                emit = true;
+            }
+        }
+        if let Some(child) = worker.child.as_mut() {
+            if let Ok(Some(code)) = child.try_wait() {
+                worker.status = format!("本客户端启动的内核已退出 ({code})，请检查 data/core.log");
+                worker.error_message = worker.status.clone();
+                worker.connected = false;
+                worker.memory_epoch = worker.memory_epoch.wrapping_add(1);
+                worker.delays.cancel();
+                worker.selections.clear();
+                worker.child = None;
+                worker.stop_logs();
+                worker.api = None;
+                worker.native = None;
+                worker.event_rx = None;
+                emit = true;
+                if worker.proxy_enabled {
+                    match platform::restore_proxy(&worker.store.dir) {
+                        Ok(()) => worker.proxy_enabled = false,
+                        Err(error) => {
+                            worker.error_message =
+                                format!("{}；恢复系统代理失败：{error}", worker.error_message)
+                        }
+                    }
+                }
+            }
+        }
+        match worker.tick_updates() {
+            Ok(changed) => emit |= changed,
+            Err(error) => {
+                worker.error_message = error.to_string();
+                worker.status = worker.error_message.clone();
+                emit = true;
+            }
+        }
+        match worker.tick_resource_downloads() {
+            Ok(changed) => emit |= changed,
+            Err(error) => {
+                worker.error_message = error.to_string();
+                emit = true;
+            }
+        }
+        emit |= worker.tick_memory();
+        emit |= worker.tick_theme();
+        emit |= worker.delays.tick();
+        let logs_changed = worker.drain_logs();
+        let changed = worker.drain_events();
+        if emit
+            || (logs_changed && worker.visible && worker.page == 5)
+            || (changed && worker.visible && matches!(worker.page, 0 | 1 | 15 | 16))
+        {
+            worker.emit(&tx, false);
+        }
+    }
+    if let Err(error) = worker.flush_selections(true) {
+        eprintln!("提交待选代理失败：{error:#}");
+    }
+    worker.delays.cancel();
+    worker.updates.shutdown();
+    worker.stop_logs();
+    if let Some(mut child) = worker.child.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    if let Err(error) = platform::restore_proxy(&worker.store.dir) {
+        eprintln!("系统代理恢复失败：{error:#}；记录保留在 proxy-backup.json");
+    }
+    // Only a core started by this process is stopped; externally connected cores are untouched.
+}
+
+impl Worker {
+    fn queue_update(&mut self, profile: crate::store::Profile, new: bool) -> Result<()> {
+        let id = profile.id.clone();
+        let name = profile.name.clone();
+        let queued = self.updates.enqueue(crate::subscriptions::Request {
+            profile,
+            new,
+            automatic: false,
+        })?;
+        self.update_errors.remove(&id);
+        self.status = if queued {
+            format!("等待更新配置：{name}")
+        } else {
+            format!("配置正在更新：{name}")
+        };
+        Ok(())
+    }
+    fn tick_updates(&mut self) -> Result<bool> {
+        let mut changed = false;
+        if let Some(completed) = self.updates.take() {
+            let id = completed.request.profile.id.clone();
+            let new = completed.request.new;
+            match self.finish_update(completed) {
+                Ok(()) => {
+                    self.update_errors.remove(&id);
+                }
+                Err(error) => {
+                    let message = error.to_string();
+                    if !new {
+                        self.update_errors.insert(id, message.clone());
+                    }
+                    self.error_message = message.clone();
+                    self.status = message;
+                }
+            }
+            changed = true;
+        }
+        if self.updates.needs_check(Instant::now()) {
+            let profiles = self.store.profiles();
+            self.updates.scan(
+                profiles.as_ref().cloned().unwrap_or_default(),
+                crate::subscriptions::unix_now(),
+                Instant::now(),
+            );
+            profiles?;
+            changed = true;
+        }
+        let proxy = if self.connected
+            && url::Url::parse(&self.settings.endpoint)
+                .ok()
+                .is_some_and(|u| matches!(u.host_str(), Some("localhost" | "127.0.0.1")))
+        {
+            self.configs["mixed-port"]
+                .as_u64()
+                .or_else(|| self.configs["port"].as_u64())
+                .filter(|p| *p > 0 && *p <= 65535)
+                .map(|port| {
+                    let mut address = url::Url::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+                    if let Some(auth) = self.configs["authentication"]
+                        .as_array()
+                        .and_then(|a| a.first())
+                        .and_then(Value::as_str)
+                    {
+                        if let Some((user, pass)) = auth.split_once(':') {
+                            let _ = address.set_username(user);
+                            let _ = address.set_password(Some(pass));
+                        }
+                    }
+                    address.to_string()
+                })
+        } else {
+            None
+        };
+        changed |= self
+            .updates
+            .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
+        Ok(changed)
+    }
+    fn finish_update(&mut self, completed: crate::subscriptions::Completed) -> Result<()> {
+        self.flush_selections(true)?;
+        let downloaded = completed.result?;
+        let request = completed.request;
+        let mut profile = if request.new {
+            request.profile.clone()
+        } else {
+            let current = self
+                .store
+                .profiles()?
+                .into_iter()
+                .find(|p| p.id == request.profile.id);
+            let Some(current) = current else {
+                return Ok(());
+            };
+            if current.source != request.profile.source {
+                self.status = "来源已修改，已跳过旧下载".into();
+                return Ok(());
+            }
+            current
+        };
+        if profile.name.trim().is_empty() {
+            profile.name = downloaded.suggested_name.clone().unwrap_or_else(|| {
+                url::Url::parse(&profile.source)
+                    .ok()
+                    .and_then(|u| u.host_str().map(str::to_owned))
+                    .unwrap_or_else(|| profile.id.clone())
+            });
+        }
+        let mut candidate = self.settings.clone();
+        candidate.active_profile = profile.id.clone();
+        let runtime = self.store.runtime_content(&candidate, &downloaded.bytes)?;
+        if runtime != downloaded.runtime {
+            bail!("下载期间配置设置发生变化，已保留旧配置，请重新更新");
+        }
+        let active = profile.id == self.settings.active_profile;
+        let apply = active && self.child.is_some() && self.api.is_some();
+        let old_runtime = if apply {
+            Some(std::fs::read_to_string(
+                self.store.dir.join("runtime.yaml"),
+            )?)
+        } else {
+            None
+        };
+        if apply {
+            if let Err(error) = self.reload_profile(&String::from_utf8_lossy(&runtime), &profile.id)
+            {
+                if let Some(old) = &old_runtime {
+                    if self.reload_profile(old, &profile.id).is_err() {
+                        bail!("更新内核失败且恢复失败，请重新应用旧配置");
+                    }
+                }
+                return Err(error.context("更新未生效，已保留旧配置"));
+            }
+        }
+        profile.last_update = Some(crate::subscriptions::unix_now());
+        profile.subscription = downloaded.info;
+        if let Err(error) = self.store.commit_profile(
+            &profile,
+            &downloaded.bytes,
+            apply.then_some(runtime.as_slice()),
+        ) {
+            if let Some(old) = old_runtime {
+                if self.reload_profile(&old, &profile.id).is_err() {
+                    bail!("保存更新失败且恢复内核失败，请重新应用旧配置");
+                }
+            }
+            return Err(error);
+        }
+        if !apply {
+            self.refresh_referenced_profile(&profile.id);
+        }
+        self.status = if apply {
+            format!("已更新并应用配置：{}", profile.name)
+        } else if active && self.api.is_some() {
+            "配置已更新；外部内核需手动点击应用".into()
+        } else {
+            format!("已更新配置：{}", profile.name)
+        };
+        if apply {
+            if let Err(error) = self.poll() {
+                self.error_message = error.to_string();
+                self.status = "配置已更新，内核状态暂未刷新".into();
+            }
+        }
+        Ok(())
+    }
+    fn delete_profile(&mut self, id: &str) -> Result<()> {
+        let list = self.store.profiles()?;
+        let target = list.iter().find(|p| p.id == id).context("配置不存在")?;
+        let active = self.settings.active_profile == id;
+        let next = list.iter().find(|p| p.id != id);
+        let owned = self.child.is_some();
+        let was_proxy = self.proxy_enabled;
+        let old_settings = self.settings.clone();
+        let old_runtime = if active && owned {
+            Some(std::fs::read(self.store.dir.join("runtime.yaml"))?)
+        } else {
+            None
+        };
+        let mut settings = self.settings.clone();
+        if active {
+            settings.active_profile = next.map(|p| p.id.clone()).unwrap_or_default();
+        }
+        let runtime = if active && next.is_some() {
+            let raw = crate::profile_ops::raw(&self.store, &settings.active_profile)?;
+            let runtime = self.store.runtime_content(&settings, &raw)?;
+            // Validate a candidate without touching the live runtime file.
+            let path = self.store.dir.join("delete-candidate.yaml");
+            std::fs::write(&path, &runtime)?;
+            let result = crate::bootstrap::validate(
+                &crate::bootstrap::bundled_core().context("缺少校验内核")?,
+                &self.store.dir,
+                &path,
+            );
+            let _ = std::fs::remove_file(&path);
+            result?;
+            Some(runtime)
+        } else {
+            None
+        };
+        if active && owned {
+            if let Some(runtime) = &runtime {
+                if let Err(error) =
+                    self.reload_profile(&String::from_utf8_lossy(runtime), &settings.active_profile)
+                {
+                    if let Some(old) = &old_runtime {
+                        self.reload_profile(
+                            &String::from_utf8_lossy(old),
+                            &self.settings.active_profile,
+                        )
+                        .context("切换失败，恢复旧内核配置也失败")?;
+                    }
+                    return Err(error.context("切换配置失败，未删除原配置"));
+                }
+            } else {
+                self.action("stop")?;
+            }
+        }
+        if let Err(error) =
+            self.store
+                .remove_profile(id, active.then_some(&settings), runtime.as_deref())
+        {
+            self.settings = old_settings;
+            if active && owned {
+                if let Some(old) = old_runtime {
+                    if self.child.is_some() {
+                        self.reload_profile(
+                            &String::from_utf8_lossy(&old),
+                            &self.settings.active_profile,
+                        )
+                        .context("删除失败，恢复旧内核也失败")?;
+                    } else {
+                        self.action("start").context("删除失败，重启旧内核也失败")?;
+                        if was_proxy {
+                            self.action("system-proxy")?;
+                        }
+                    }
+                }
+            }
+            return Err(error);
+        }
+        self.settings = settings;
+        self.sync_profile_state()?;
+        if active {
+            self.settings_revision = self.settings_revision.wrapping_add(1);
+        }
+        if let (Some(core), Ok(number)) = (&self.native, id.parse::<i64>()) {
+            if let Err(error) = core.call("profile.clearEffect", json!({"profile-id":number})) {
+                self.push_log(format!(
+                    "[客户端] 配置已删除，内核关联缓存清理失败：{error}"
+                ));
+            }
+        }
+        self.update_errors.remove(id);
+        self.profile_saved = self.profile_saved.wrapping_add(1);
+        self.status = if active && !owned && self.api.is_some() {
+            "已删除配置；外部内核保持运行，切换需手动应用".into()
+        } else if active && next.is_none() {
+            if owned {
+                "已删除最后一份配置并停止自有内核".into()
+            } else {
+                "已删除最后一份配置".into()
+            }
+        } else {
+            format!("已删除配置：{}", target.name)
+        };
+        if active && owned && next.is_some() {
+            if let Err(error) = self.poll() {
+                self.error_message = error.to_string();
+            }
+        }
+        Ok(())
+    }
+    fn api(&self) -> Result<Api> {
+        self.api.clone().context("请先连接内核")
+    }
+    fn selected_for(&self, id: &str) -> Result<std::collections::HashMap<String, String>> {
+        Ok(self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == id)
+            .map(|p| p.selected_map)
+            .unwrap_or_default())
+    }
+    fn sync_profile_state(&mut self) -> Result<()> {
+        if self.state_profile.as_deref() == Some(&self.settings.active_profile) {
+            return Ok(());
+        }
+        let profile = self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == self.settings.active_profile)
+            .unwrap_or_default();
+        self.group = profile.current_group_name;
+        self.unfolded = profile.unfold_set;
+        self.forced_picks = profile.selected_map;
+        self.state_profile = Some(self.settings.active_profile.clone());
+        Ok(())
+    }
+    fn save_group_state(
+        &mut self,
+        group: String,
+        unfolded: std::collections::HashSet<String>,
+    ) -> Result<()> {
+        self.store
+            .update_proxy_state(&self.settings.active_profile, |p| {
+                p.current_group_name = group.clone();
+                p.unfold_set = unfolded.clone();
+            })?;
+        self.group = group;
+        self.unfolded = unfolded;
+        Ok(())
+    }
+    fn queue_proxy(&mut self, group: &str, name: &str) -> Result<()> {
+        if !self.connected {
+            bail!("请先连接内核");
+        }
+        let p = &self.proxies["proxies"][group];
+        let kind = p["type"].as_str().unwrap_or("");
+        if !crate::proxies::selectable(kind) {
+            bail!("当前策略组不支持手动选择");
+        }
+        if !p["all"]
+            .as_array()
+            .is_some_and(|members| members.iter().any(|n| n.as_str() == Some(name)))
+        {
+            bail!("节点已不存在，请刷新策略组");
+        }
+        let current = self
+            .selections
+            .value(group)
+            .or_else(|| self.forced_picks.get(group).map(String::as_str))
+            .unwrap_or("");
+        let value = if crate::proxies::computed(kind) && current == name {
+            ""
+        } else {
+            name
+        };
+        self.selections.push(group, value.into(), Instant::now());
+        Ok(())
+    }
+    fn flush_selections(&mut self, all: bool) -> Result<bool> {
+        let choices = self.selections.take(Instant::now(), all);
+        let changed = !choices.is_empty();
+        let mut first_error = None;
+        for (group, value) in choices {
+            if let Err(error) = self.choose_proxy(&group, &value) {
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+            }
+        }
+        if let Some(error) = first_error {
+            return Err(error);
+        }
+        Ok(changed)
+    }
+    fn choose_proxy(&mut self, group: &str, value: &str) -> Result<()> {
+        let p = &self.proxies["proxies"][group];
+        let kind = p["type"].as_str().unwrap_or("");
+        if !crate::proxies::selectable(kind) {
+            bail!("当前策略组不支持手动选择");
+        }
+        if !p["all"]
+            .as_array()
+            .is_some_and(|members| members.iter().any(|n| n.as_str() == Some(value)))
+            && !(value.is_empty() && crate::proxies::computed(kind))
+        {
+            bail!("节点已不存在，请刷新策略组");
+        }
+        let computed = crate::proxies::computed(kind);
+        let old = if computed {
+            self.forced_picks
+                .get(group)
+                .filter(|name| {
+                    p["all"]
+                        .as_array()
+                        .is_some_and(|members| members.iter().any(|n| n.as_str() == Some(name)))
+                })
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            p["now"].as_str().unwrap_or("").into()
+        };
+        let api = self.api()?;
+        let old_actual = p["now"].as_str().unwrap_or("").to_owned();
+        let response = api.select(group, value)?;
+        if let Err(error) = self
+            .store
+            .update_proxy_state(&self.settings.active_profile, |p| {
+                p.selected_map.insert(group.into(), value.into());
+            })
+        {
+            api.select(group, &old)
+                .context("保存选择失败，恢复内核选择也失败")?;
+            return Err(error.context("保存选择失败，已恢复旧选择"));
+        }
+        self.forced_picks.insert(group.into(), value.into());
+        self.proxies = api.get(&["proxies"])?;
+        let changed = response["changed"].as_bool().unwrap_or_else(|| {
+            self.proxies["proxies"][group]["now"].as_str().unwrap_or("") != old_actual
+        });
+        if changed {
+            if let Err(error) = api.after_selection(self.settings.proxy_behavior.close_connections)
+            {
+                self.push_log(format!("[客户端] 节点选择已生效，连接处理失败：{error}"));
+            }
+        }
+        Ok(())
+    }
+    fn reload_profile(&self, payload: &str, id: &str) -> Result<()> {
+        self.api()?.reload_profile(
+            payload,
+            &self.selected_for(id)?,
+            &self.selected_for(&self.settings.active_profile)?,
+        )
+    }
+    fn command(&mut self, command: Command) -> Result<()> {
+        let barrier = match &command {
+            Command::Connect(_) | Command::Profile(_, _) | Command::SaveProfileFile(_, _) => true,
+            Command::Action(action) => matches!(
+                action.as_str(),
+                "connect"
+                    | "disconnect"
+                    | "setup"
+                    | "start"
+                    | "stop"
+                    | "enable-events"
+                    | "test-group"
+                    | "test-all-groups"
+                    | "hotkey-start"
+                    | "hotkey-cycle-mode"
+            ),
+            Command::Tool(action, _) => matches!(
+                action.as_str(),
+                "save-overrides"
+                    | "save-general"
+                    | "backup"
+                    | "restore"
+                    | "dav-backup"
+                    | "dav-restore"
+                    | "node-test"
+                    | "group-test"
+            ),
+            _ => false,
+        };
+        if barrier {
+            self.flush_selections(true)?;
+        }
+        match command {
+            Command::Configuration(action, args) => self.configuration_command(&action, &args)?,
+            Command::LoadProfileFile(id, path) => {
+                self.file_edit
+                    .as_ref()
+                    .filter(|e| e.id == id)
+                    .context("编辑会话已失效，请重新打开配置文件")?;
+                let text = crate::profile_ops::load_file(std::path::Path::new(&path))?;
+                self.document = Arc::new(text);
+                self.document_edit_id = id;
+                self.document_file_load = true;
+                self.document_revision = self.document_revision.wrapping_add(1);
+            }
+            Command::SaveProfileFile(id, text) => self.save_profile_file(&id, &text)?,
+            Command::SaveProfile(id, name, source, auto, minutes) => {
+                let old = self
+                    .store
+                    .profiles()?
+                    .into_iter()
+                    .find(|p| p.id == id)
+                    .context("配置不存在")?;
+                let mut saved = old.clone();
+                Store::configure_profile_value(&mut saved, &name, &source, auto, &minutes)?;
+                let mut profiles = self.store.profiles()?;
+                *profiles
+                    .iter_mut()
+                    .find(|p| p.id == id)
+                    .context("配置不存在")? = saved.clone();
+                let mut edits = Vec::new();
+                if !old.custom && old.name != saved.name {
+                    if profiles
+                        .iter()
+                        .any(|p| p.id != id && !p.custom && p.name == saved.name)
+                    {
+                        bail!("配置名称与已有订阅重复，请使用不同名称");
+                    }
+                    for p in profiles.iter().filter(|p| p.custom) {
+                        let raw = crate::profile_ops::raw(&self.store, &p.id)?;
+                        if let Some(raw) = crate::custom_profiles::rename_subscription(
+                            &raw,
+                            &old.name,
+                            &saved.name,
+                        )? {
+                            edits.push((p.id.clone(), raw));
+                        }
+                    }
+                }
+                self.commit_configuration_files(self.settings.clone(), profiles, edits)?;
+                if old.source != saved.source {
+                    self.queue_update(saved, false)?;
+                }
+                self.profile_saved = self.profile_saved.wrapping_add(1);
+                self.status = "已保存配置设置".into();
+            }
+            Command::Connect(settings) => {
+                if self.child.is_some()
+                    && (settings.endpoint != self.settings.endpoint
+                        || settings.secret != self.settings.secret)
+                {
+                    bail!("更改控制器地址或密钥前，请先停止本客户端的内核");
+                }
+                let mut api = Api::new(&settings.endpoint, &settings.secret)?;
+                if let Some(core) = &self.native {
+                    api = api.with_events(core.clone());
+                }
+                self.settings.endpoint = settings.endpoint;
+                self.settings.secret = settings.secret;
+                self.settings.core_path = settings.core_path;
+                self.settings.dark = settings.dark;
+                self.settings_revision += 1;
+                self.store.save_settings(&self.settings)?;
+                self.delays.cancel();
+                self.memory_epoch = self.memory_epoch.wrapping_add(1);
+                self.core_memory = "—".into();
+                self.last_memory = Instant::now() - Duration::from_secs(3);
+                self.stop_logs();
+                self.api = Some(api);
+                self.previous = None;
+                self.connected = false;
+                self.proxies = Value::Null;
+                self.connections = Value::Null;
+                self.rules = Value::Null;
+                self.poll()?;
+                self.status = "已连接 mihomo 内核".into();
+                self.refresh_mitm();
+                self.sync_logs();
+            }
+            Command::ProxyPicker(open, group, query) => {
+                self.proxy_picker = open;
+                if open || matches!(self.page, 0 | 1) {
+                    self.search = if open {
+                        String::new()
+                    } else {
+                        query.to_lowercase()
+                    };
+                }
+                if open {
+                    if !group.is_empty() && self.groups().contains(&group) {
+                        self.save_group_state(group, self.unfolded.clone())?;
+                    }
+                    // Publish the existing cache first; refresh at the normal worker tick.
+                    self.last_poll = Instant::now() - Duration::from_secs(2);
+                }
+            }
+            Command::Navigate(page) => {
+                self.page = page;
+                self.proxy_picker = false;
+                if page != 12 {
+                    self.resources.clear();
+                }
+                self.search = if page == 1 {
+                    self.proxy_query.clone()
+                } else {
+                    String::new()
+                };
+                self.history_filter = "全部".into();
+                self.history_detail.clear();
+                self.sync_logs();
+                if page == 12 && self.api.is_some() {
+                    self.load_resources()?;
+                }
+                if self.api.is_some() {
+                    if page == 5 || (page == 1 && self.proxies["proxies"].is_object()) {
+                        self.last_poll = Instant::now() - Duration::from_secs(2);
+                    } else {
+                        self.poll()?;
+                    }
+                }
+                if page == 9 {
+                    self.settings_revision += 1;
+                }
+            }
+            Command::Theme(dark) => {
+                self.settings.dark = dark;
+                self.settings.theme_mode = Some(if dark { "dark" } else { "light" }.into());
+                self.settings_revision += 1;
+                self.store.save_settings(&self.settings)?;
+            }
+            Command::Visible(visible) => {
+                self.visible = visible;
+                if !visible {
+                    self.resources.clear();
+                    self.connections = Value::Null;
+                    self.rules = Value::Null;
+                } else if self.api.is_some() {
+                    self.poll()?;
+                    self.sync_logs();
+                }
+            }
+            Command::CloseToTray(value) => {
+                self.settings.close_to_tray = value;
+                self.store.save_settings(&self.settings)?;
+            }
+            Command::ClearError => {
+                self.error_message.clear();
+            }
+            Command::Mode(mode) => {
+                if !matches!(mode.as_str(), "rule" | "global" | "direct") {
+                    bail!("无效出站模式");
+                }
+                self.api()?.patch(json!({"mode":mode}))?;
+                self.poll()?;
+                self.status = "出站模式已更新".into();
+            }
+            Command::Group(group) => {
+                self.save_group_state(group, self.unfolded.clone())?;
+            }
+            Command::Search(search) => {
+                self.search = search.to_lowercase();
+                if self.page == 1 && !self.proxy_picker {
+                    self.proxy_query = self.search.clone();
+                }
+            }
+            Command::Choose(name) => {
+                self.queue_proxy(&self.group.clone(), &name)?;
+                self.status = format!("已选择 {name}");
+            }
+            Command::Import(name, source) => {
+                if source.trim().is_empty() {
+                    bail!("请输入订阅 URL 或本地 YAML 文件路径");
+                }
+                let source = source.trim().trim_matches('"').to_owned();
+                let remote = url::Url::parse(&source).is_ok_and(|u| {
+                    matches!(u.scheme(), "http" | "https") && u.host_str().is_some()
+                });
+                let profile = crate::store::Profile {
+                    id: std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)?
+                        .as_nanos()
+                        .to_string(),
+                    name: name.trim().into(),
+                    source,
+                    auto_update: remote,
+                    ..Default::default()
+                };
+                self.queue_update(profile, true)?;
+            }
+            Command::Profile(id, action) => {
+                let profile = self
+                    .store
+                    .profiles()?
+                    .into_iter()
+                    .find(|p| p.id == id)
+                    .context("配置不存在")?;
+                if action == "preview" || action == "edit-file" {
+                    self.document_file_load = false;
+                    let text = if action == "edit-file" {
+                        let (edit, text) = crate::profile_ops::FileEdit::open(&self.store, &id)?;
+                        self.file_edit = Some(edit);
+                        self.document_edit_id = id.clone();
+                        text
+                    } else {
+                        self.document_edit_id.clear();
+                        crate::profile_ops::preview(&self.store, &self.settings, &id)?
+                    };
+                    self.document = Arc::new(text);
+                    self.document_title = profile.name;
+                    self.document_revision = self.document_revision.wrapping_add(1);
+                } else if action == "delete" {
+                    self.delete_profile(&id)?;
+                } else if action == "update" {
+                    self.queue_update(profile, false)?;
+                } else if action == "apply" {
+                    let old_runtime = std::fs::read(self.store.dir.join("runtime.yaml")).ok();
+                    let mut candidate = self.settings.clone();
+                    candidate.active_profile = id.clone();
+                    self.delays.cancel();
+                    let mut attempted_reload = false;
+                    let result = (|| -> Result<()> {
+                        let path = self.store.runtime(&candidate)?;
+                        if self.api.is_some() {
+                            let url = url::Url::parse(&self.settings.endpoint)?;
+                            if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
+                                bail!("本地配置不能应用到远程内核");
+                            }
+                            // Send payload so it also works when the external core has a different working directory.
+                            let payload = std::fs::read_to_string(path)?;
+                            attempted_reload = true;
+                            self.reload_profile(&payload, &id)?;
+                        }
+                        self.store.save_settings(&candidate)?;
+                        Ok(())
+                    })();
+                    if let Err(error) = result {
+                        if let Some(old) = old_runtime {
+                            if attempted_reload {
+                                self.reload_profile(
+                                    &String::from_utf8_lossy(&old),
+                                    &self.settings.active_profile,
+                                )
+                                .context("应用失败，恢复旧内核配置也失败")?;
+                            }
+                            self.store.write("runtime.yaml", &old)?;
+                        }
+                        return Err(error);
+                    }
+                    self.settings = candidate;
+                    self.sync_profile_state()?;
+                    self.status = format!("已应用配置：{}", profile.name);
+                    if self.api.is_some() {
+                        self.poll()?;
+                    }
+                }
+            }
+            Command::Close(id) => {
+                self.api()?
+                    .request(Method::DELETE, &["connections", &id], None)?;
+                self.poll()?;
+            }
+            Command::Action(action) => self.action(&action)?,
+            Command::Tool(action, args) => self.tool(&action, &args)?,
+            Command::Shutdown => {}
+        }
+        Ok(())
+    }
+    fn action(&mut self, action: &str) -> Result<()> {
+        match action {
+            "hotkey-start" => {
+                return self.action(if self.child.is_some() {
+                    "stop"
+                } else if self.connected {
+                    "disconnect"
+                } else {
+                    "start"
+                });
+            }
+            "hotkey-cycle-mode" => {
+                let mode =
+                    crate::hotkeys::next_mode(self.configs["mode"].as_str().unwrap_or("rule"));
+                return self.command(Command::Mode(mode.into()));
+            }
+            "hotkey-copy-env" => {
+                let port = self.configs["mixed-port"]
+                    .as_u64()
+                    .filter(|p| *p > 0)
+                    .or_else(|| self.configs["port"].as_u64().filter(|p| *p > 0))
+                    .context("内核未启用本地代理端口")?;
+                self.clipboard_text = crate::hotkeys::proxy_env(u16::try_from(port)?);
+                self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
+                self.status = "代理环境变量已复制".into();
+            }
+            "test-all-groups" => {
+                let api = self.api()?;
+                self.proxies = api.get(&["proxies"])?;
+                for group in self.groups() {
+                    let targets = self.proxies["proxies"][&group]["all"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .map(|name| {
+                            self.delays
+                                .context
+                                .resolve(&self.proxies["proxies"], name, &group)
+                                .0
+                        })
+                        .collect();
+                    self.delays.start(
+                        &group,
+                        targets,
+                        api.clone(),
+                        true,
+                        self.settings.proxy_behavior.delay_timeout,
+                    );
+                }
+                self.status = "已安排全部策略组测速".into();
+            }
+            "profile-link-copied" => {
+                self.status = "链接已复制".into();
+            }
+            "clear-recent" => {
+                self.history.clear(false);
+                self.history_detail.clear();
+            }
+            "clear-dns-cache" => {
+                self.api()?.clear_dns_cache()?;
+                self.status = "DNS 缓存已清除".into();
+            }
+            "clear-dns" => {
+                self.history.clear(true);
+                self.history_detail.clear();
+            }
+            "enable-events" => {
+                if self.child.is_some() {
+                    self.action("stop")?;
+                } else if self.api.is_some() {
+                    bail!("请先断开外部控制器；事件内核需要由本客户端独立启动");
+                }
+                self.settings.event_core = true;
+                self.store.save_settings(&self.settings)?;
+                self.settings_revision += 1;
+                self.action("start")?;
+            }
+            "setup" => {
+                if self.child.is_some() {
+                    bail!("请先停止本程序已经启动的内核");
+                }
+                self.stop_logs();
+                self.api = None;
+                self.connected = false;
+                crate::bootstrap::initialize(&self.store, &mut self.settings)?;
+                self.settings_revision += 1;
+                self.action("start")?;
+                self.status = "独立内核已启动；系统代理和虚拟网卡需手动开启".into();
+            }
+            "detect-ip" => {
+                let value: Value = self
+                    .proxy_client()?
+                    .get("https://api.ipify.org?format=json")
+                    .send()?
+                    .error_for_status()?
+                    .json()?;
+                let ip = value["ip"]
+                    .as_str()
+                    .context("出口检测未返回 IP")?
+                    .parse::<std::net::IpAddr>()?;
+                self.exit_ip = ip.to_string();
+                self.status = "已通过当前代理检测出口 IP".into();
+            }
+            "test-services" => {
+                let client = self.proxy_client()?;
+                for (name, url) in [
+                    ("Google", "https://www.google.com/generate_204"),
+                    ("GitHub", "https://github.com"),
+                ] {
+                    let started = Instant::now();
+                    let value = match client.head(url).send().and_then(|r| r.error_for_status()) {
+                        Ok(_) => format!("{} ms", started.elapsed().as_millis()),
+                        Err(_) => "连接失败".into(),
+                    };
+                    if name == "Google" {
+                        self.google_delay = value;
+                    } else {
+                        self.github_delay = value;
+                    }
+                }
+                self.status = "服务连通性检测完成".into();
+            }
+            "connect" => {
+                let settings = self.settings.clone();
+                return self.command(Command::Connect(settings));
+            }
+            "disconnect" => {
+                self.memory_epoch = self.memory_epoch.wrapping_add(1);
+                self.delays.cancel();
+                self.stop_logs();
+                self.stop_mitm();
+                if self.proxy_enabled {
+                    platform::restore_proxy(&self.store.dir)?;
+                    self.proxy_enabled = false;
+                }
+                self.api = None;
+                self.connected = false;
+                self.previous = None;
+                self.connected_since = None;
+                self.proxies = Value::Null;
+                self.connections = Value::Null;
+                self.rules = Value::Null;
+                self.down = "—".into();
+                self.up = "—".into();
+                self.status = "界面已断开连接，内核继续运行".into();
+            }
+            "refresh" => {
+                if self.api.is_some() {
+                    self.poll()?;
+                    self.status = "已刷新".into();
+                } else {
+                    self.status = "配置列表已刷新，内核尚未连接".into();
+                }
+            }
+            "start" => {
+                if self.settings.active_profile.is_empty() {
+                    crate::bootstrap::initialize(&self.store, &mut self.settings)?;
+                    self.settings_revision += 1;
+                }
+                if self.child.is_some() {
+                    bail!("本客户端已经启动过内核，请先连接或检查 core.log");
+                }
+                let mut api = Api::new(&self.settings.endpoint, &self.settings.secret)?;
+                // Refuse to launch a second core if a controller is already serving this address.
+                if api.get(&["version"]).is_ok() {
+                    bail!("此地址已有内核运行，请直接点击连接内核");
+                }
+                let runtime = self.store.runtime(&self.settings)?;
+                self.group_order = std::fs::read(&runtime)
+                    .ok()
+                    .and_then(|raw| serde_yaml::from_slice::<serde_yaml::Value>(&raw).ok())
+                    .and_then(|yaml| {
+                        yaml["proxy-groups"].as_sequence().map(|groups| {
+                            groups
+                                .iter()
+                                .filter_map(|g| g["name"].as_str().map(str::to_owned))
+                                .collect()
+                        })
+                    })
+                    .unwrap_or_default();
+                if !crate::bootstrap::controller_port_free(&self.settings.endpoint) {
+                    bail!(
+                        "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
+                    );
+                }
+                if self.settings.event_core {
+                    let executable = crate::event_core::bundled()
+                        .context("缺少 core/FlClashCore.exe 事件内核，请检查程序包")?;
+                    let host = crate::event_core::start(
+                        &executable,
+                        &self.store.dir,
+                        &runtime,
+                        &self.settings.endpoint,
+                        &self.settings.secret,
+                        json!(self.selected_for(&self.settings.active_profile)?),
+                        self.settings.proxy_behavior.delay_timeout,
+                    )?;
+                    api = api.with_events(host.client.clone());
+                    self.native = Some(host.client);
+                    self.event_rx = Some(host.events);
+                    self.child = Some(host.child);
+                } else {
+                    self.child = Some(platform::start_core(
+                        &self.settings.core_path,
+                        &self.store.dir,
+                        &runtime,
+                    )?);
+                }
+                self.api = Some(api);
+                self.previous = None;
+                let started = Instant::now();
+                loop {
+                    if self.poll().is_ok() {
+                        break;
+                    }
+                    if let Some(child) = self.child.as_mut() {
+                        if child.try_wait()?.is_some() {
+                            self.child = None;
+                            bail!("内核启动后退出，请检查数据目录 core.log");
+                        }
+                    }
+                    if started.elapsed() > Duration::from_secs(15) {
+                        bail!("内核未在 15 秒内就绪，请检查 core.log");
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                if self.native.is_none() {
+                    self.api()?
+                        .restore_selections(&self.selected_for(&self.settings.active_profile)?)?;
+                }
+                self.poll()?;
+                self.status = "独立内核已连接，系统代理和虚拟网卡需手动开启".into();
+                self.refresh_mitm();
+            }
+            "stop" => {
+                let child = self.child.as_mut().context("只能停止本客户端启动的内核")?;
+                child.kill().context("停止内核失败")?;
+                child.wait()?;
+                self.child = None;
+                self.stop_mitm();
+                if self.proxy_enabled {
+                    platform::restore_proxy(&self.store.dir)?;
+                    self.proxy_enabled = false;
+                }
+                self.action("disconnect")?;
+                self.native = None;
+                self.event_rx = None;
+                self.status = "已停止本客户端启动的内核".into();
+            }
+            "tun" => {
+                let enabled = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
+                self.api()?.patch(json!({"tun":{"enable":!enabled}}))?;
+                self.poll()?;
+                self.status = "TUN 设置已更新".into();
+            }
+            "system-proxy" => {
+                if self.proxy_enabled {
+                    platform::restore_proxy(&self.store.dir)?;
+                    self.proxy_enabled = false;
+                    self.status = "已恢复原系统代理设置".into();
+                } else {
+                    if !self.connected {
+                        bail!("请先连接正在运行的内核");
+                    }
+                    let url = url::Url::parse(&self.settings.endpoint)?;
+                    if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
+                        bail!("当前版本仅为本地内核设置系统代理");
+                    }
+                    let port = self
+                        .proxy_port()
+                        .context("内核没有启用 HTTP 或 mixed 代理端口")?;
+                    platform::enable_proxy(&self.store.dir, "127.0.0.1", port)?;
+                    self.proxy_enabled = true;
+                    self.status = "系统代理已开启，正常退出时恢复".into();
+                }
+            }
+            "close-all" => {
+                self.api()?
+                    .request(Method::DELETE, &["connections"], None)?;
+                self.poll()?;
+                self.status = "已关闭全部连接".into();
+            }
+            "clear-logs" => {
+                self.logs.clear();
+                self.log_reset = self.log_reset.wrapping_add(1);
+            }
+            "update-profiles" => {
+                for profile in self.store.profiles()? {
+                    if profile.remote() {
+                        self.queue_update(profile, false)?;
+                    }
+                }
+                self.status = "已安排更新全部订阅".into();
+            }
+            "test-group" => {
+                let api = self.api()?.clone();
+                let all = &self.proxies["proxies"];
+                let targets = all[&self.group]["all"]
+                    .as_array()
+                    .context("请先选择策略组")?
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .filter(|name| {
+                        self.search.split_whitespace().all(|word| {
+                            format!("{} {}", name, all[*name]["type"].as_str().unwrap_or(""))
+                                .to_lowercase()
+                                .contains(word)
+                        })
+                    })
+                    .map(|name| self.delays.context.resolve(all, name, &self.group).0)
+                    .collect();
+                self.delays.start(
+                    &self.group,
+                    targets,
+                    api,
+                    true,
+                    self.settings.proxy_behavior.delay_timeout,
+                );
+                self.status = "已安排策略组测速".into();
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn mixed_port(&self) -> Option<u16> {
+        self.configs["mixed-port"]
+            .as_u64()
+            .filter(|port| *port > 0)
+            .or_else(|| self.configs["port"].as_u64().filter(|port| *port > 0))
+            .and_then(|port| u16::try_from(port).ok())
+    }
+
+    fn stop_mitm(&mut self) {
+        if self.mitm.take().is_some() {
+            self.mitm_status = "已停止".into();
+        }
+    }
+
+    fn proxy_port(&self) -> Option<u16> {
+        self.mitm
+            .as_ref()
+            .map(|proxy| proxy.address().port())
+            .or_else(|| self.mixed_port())
+    }
+
+    fn repoint_proxy(&mut self) -> Result<()> {
+        if !self.proxy_enabled {
+            return Ok(());
+        }
+        let Some(port) = self.proxy_port() else {
+            platform::restore_proxy(&self.store.dir)?;
+            self.proxy_enabled = false;
+            return Ok(());
+        };
+        platform::enable_proxy(&self.store.dir, "127.0.0.1", port)
+    }
+
+    fn refresh_mitm(&mut self) {
+        if !self.settings.mitm.enable {
+            self.stop_mitm();
+            if self.mitm.is_none() {
+                self.mitm_status = "未启用".into();
+            }
+            return;
+        }
+        if self.mitm.is_some() {
+            return;
+        }
+        match self.start_mitm() {
+            Ok(()) => {}
+            Err(error) => self.mitm_status = format!("未启动：{error}"),
+        }
+    }
+
+    fn start_mitm(&mut self) -> Result<()> {
+        let upstream = self
+            .mixed_port()
+            .context("内核没有启用 HTTP 或 mixed 代理端口")?;
+        let config = crate::mitm::proxy::Config {
+            data: self.store.dir.clone(),
+            listen: SocketAddr::from(([127, 0, 0, 1], 0)),
+            upstream: Some(SocketAddr::from(([127, 0, 0, 1], upstream))),
+            decrypt: self.settings.mitm.hostname.clone(),
+            capture: self.settings.mitm.capture,
+            capture_entries: self
+                .settings
+                .mitm
+                .capture_limit(crate::mitm::Platform::Desktop),
+            capture_bytes: crate::mitm::capture_bytes(crate::mitm::Platform::Desktop) as usize,
+            max_body: crate::mitm::max_body_size(crate::mitm::Platform::Desktop) as usize,
+            extra_roots: Vec::new(),
+        };
+        let proxy = crate::mitm::proxy::Proxy::start(config)?;
+        self.mitm_status = format!("已启动 · 127.0.0.1:{}", proxy.address().port());
+        self.mitm = Some(proxy);
+        Ok(())
+    }
+
+    fn tool(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let a = args.first().map(String::as_str).unwrap_or("");
+        match action {
+            "mitm" => {
+                self.settings_revision += 1;
+                let enabled = match a {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的 MITM 开关"),
+                };
+                let capture = match args.get(2).map(String::as_str).unwrap_or("false") {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的 MITM 抓包开关"),
+                };
+                let mut next = self.settings.clone();
+                next.mitm.enable = enabled;
+                next.mitm.capture = capture;
+                next.mitm.hostname = args
+                    .get(1)
+                    .map(|text| {
+                        text.lines()
+                            .map(str::trim)
+                            .filter(|line| !line.is_empty())
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.stop_mitm();
+                self.refresh_mitm();
+                if self.proxy_enabled {
+                    self.repoint_proxy()?;
+                }
+                self.status = if self.mitm.is_some() {
+                    self.mitm_status.clone()
+                } else {
+                    format!("MITM {}", self.mitm_status)
+                };
+                return Ok(());
+            }
+            "client-error" => bail!("{a}"),
+            "hotkey-save" | "hotkey-remove" => {
+                self.settings_revision = self.settings_revision.wrapping_add(1);
+                let (action, binding) = if action == "hotkey-save" {
+                    let binding: crate::hotkeys::Binding = serde_json::from_str(a)?;
+                    (binding.action, Some(binding))
+                } else {
+                    (
+                        crate::hotkeys::Action::from_id(a.parse()?).context("未知的快捷键动作")?,
+                        None,
+                    )
+                };
+                let mut next = self.settings.clone();
+                next.hotkeys =
+                    crate::hotkeys::with_binding(&self.settings.hotkeys, action, binding)?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.status = "快捷键设置已保存".into();
+                return Ok(());
+            }
+            "auto-launch" => {
+                self.settings_revision += 1;
+                let enabled = match a {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的开机启动选项"),
+                };
+                let previous = platform::auto_launch_value()?;
+                let command = platform::auto_launch_command(&std::env::current_exe()?)?;
+                platform::set_auto_launch_value(if enabled { Some(&command) } else { None })?;
+                let mut next = self.settings.clone();
+                next.auto_launch = enabled;
+                if let Err(error) = self.store.save_settings(&next) {
+                    platform::set_auto_launch_value(previous.as_deref())
+                        .context("保存失败，恢复启动项也失败")?;
+                    return Err(error);
+                }
+                self.settings = next;
+                return Ok(());
+            }
+            "startup-preferences" => {
+                self.settings_revision += 1;
+                let parse = |v: &str| -> Result<bool> {
+                    match v {
+                        "true" => Ok(true),
+                        "false" => Ok(false),
+                        _ => bail!("无效的启动选项"),
+                    }
+                };
+                let mut next = self.settings.clone();
+                next.auto_run = Some(parse(a)?);
+                next.silent_launch = parse(args.get(1).context("缺少静默启动选项")?)?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                return Ok(());
+            }
+            "traffic-scope" => {
+                self.settings_revision += 1;
+                let mut next = self.settings.clone();
+                next.only_statistics_proxy = match a {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的统计范围"),
+                };
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.traffic_total = None;
+                self.previous = None;
+                self.up = "—".into();
+                self.down = "—".into();
+                self.bars.iter_mut().for_each(|v| *v = 0);
+                self.upload_bars.iter_mut().for_each(|v| *v = 0);
+                self.download_bars.iter_mut().for_each(|v| *v = 0);
+                self.last_poll = Instant::now() - Duration::from_secs(3);
+                return Ok(());
+            }
+            "theme-mode" => {
+                self.settings_revision += 1;
+                let mode = match a {
+                    "跟随系统" => "system",
+                    "浅色" => "light",
+                    "深色" => "dark",
+                    _ => bail!("无效的主题模式"),
+                };
+                let mut next = self.settings.clone();
+                next.theme_mode = Some(mode.into());
+                next.dark = if mode == "system" {
+                    platform::system_dark()
+                } else {
+                    mode == "dark"
+                };
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                return Ok(());
+            }
+            "log-output" => {
+                let mut next = self.settings.clone();
+                next.open_logs = match a {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的日志输出设置"),
+                };
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.sync_logs();
+                return Ok(());
+            }
+            "proxy-behavior" => {
+                self.settings_revision = self.settings_revision.wrapping_add(1);
+                let mut next = self.settings.clone();
+                next.proxy_behavior = crate::selection::Preferences {
+                    close_connections: match a {
+                        "true" => true,
+                        "false" => false,
+                        _ => bail!("无效的关闭连接选项"),
+                    },
+                    delay_timeout: args
+                        .get(1)
+                        .context("缺少测速超时")?
+                        .trim_end_matches(" ms")
+                        .parse()
+                        .context("无效的测速超时")?,
+                };
+                next.proxy_behavior.validate()?;
+                if let Some(api) = &self.api {
+                    api.set_probe_timeout(next.proxy_behavior.delay_timeout)?;
+                }
+                if let Err(error) = self.store.save_settings(&next) {
+                    if let Some(api) = &self.api {
+                        api.set_probe_timeout(self.settings.proxy_behavior.delay_timeout)
+                            .context("保存失败，恢复测速超时也失败")?;
+                    }
+                    return Err(error);
+                }
+                self.settings = next;
+                self.status = "连接与测速偏好已保存".into();
+                return Ok(());
+            }
+            "history-filter" => {
+                self.history_filter = a.into();
+                return Ok(());
+            }
+            "profile-export" => {
+                let id = args.first().context("缺少配置 ID")?;
+                let path = args.get(1).context("请选择导出位置")?;
+                crate::profile_ops::export(&self.store, id, std::path::Path::new(path))?;
+                self.status = "配置已导出".into();
+            }
+            "profile-order" => {
+                let ids = args
+                    .first()
+                    .map(String::as_str)
+                    .unwrap_or("")
+                    .split(',')
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>();
+                self.store.reorder_profiles(&ids)?;
+                self.profile_saved = self.profile_saved.wrapping_add(1);
+                self.status = "已保存配置顺序".into();
+            }
+            "history-detail" => {
+                self.history_detail = self.history.detail(a);
+                return Ok(());
+            }
+            "event-engine" => {
+                if self.child.is_some() || self.api.is_some() {
+                    bail!("切换内核前请先停止内核并断开连接");
+                }
+                self.settings.event_core = a == "true";
+                self.store.save_settings(&self.settings)?;
+                self.settings_revision += 1;
+                self.tool_info = "已保存内核选择，下次启动生效".into();
+            }
+            "proxy-option" => {
+                let value = args.get(1).context("缺少选项值")?;
+                let mut next = self.settings.clone();
+                match a {
+                    "风格" if ["列表", "标签页", "折叠分组"].contains(&value.as_str()) => {
+                        next.proxy_layout = value.clone()
+                    }
+                    "排序" if ["默认", "延迟", "名称"].contains(&value.as_str()) => {
+                        next.proxy_sort = value.clone()
+                    }
+                    "布局" if ["宽松", "标准", "紧凑"].contains(&value.as_str()) => {
+                        next.proxy_density = value.clone()
+                    }
+                    "尺寸" if ["宽松", "标准", "紧凑"].contains(&value.as_str()) => {
+                        next.proxy_card = value.clone()
+                    }
+                    "图标样式" if ["色块", "纯图标", "隐藏"].contains(&value.as_str()) => {
+                        next.proxy_icon = value.clone()
+                    }
+                    "隐藏超时代理" => next.hide_timeouts = value == "true",
+                    _ => bail!("无效的代理显示选项"),
+                }
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                return Ok(());
+            }
+            "proxy-toggle" => {
+                let mut unfolded = self.unfolded.clone();
+                if !unfolded.remove(a) {
+                    unfolded.insert(a.into());
+                }
+                self.save_group_state(a.into(), unfolded)?;
+                return Ok(());
+            }
+            "proxy-locate" => {
+                let mut unfolded = self.unfolded.clone();
+                unfolded.insert(self.group.clone());
+                self.save_group_state(self.group.clone(), unfolded)?;
+                self.locate_nonce = self.locate_nonce.wrapping_add(1);
+                return Ok(());
+            }
+            "node-test" => {
+                let name = args.get(1).context("缺少节点名称")?;
+                let target = self
+                    .delays
+                    .context
+                    .resolve(&self.proxies["proxies"], name, a)
+                    .0;
+                let api = self.api()?.clone();
+                self.delays.start(
+                    &format!("node:{}\0{}", target.url, target.name),
+                    vec![target],
+                    api,
+                    false,
+                    self.settings.proxy_behavior.delay_timeout,
+                );
+                return Ok(());
+            }
+            "group-test" => {
+                let old = std::mem::replace(&mut self.group, a.into());
+                let result = self.action("test-group");
+                self.group = old;
+                return result;
+            }
+            "group-choose" => {
+                let name = args.get(1).context("缺少节点名")?;
+                self.queue_proxy(a, name)?;
+                return Ok(());
+            }
+            "dashboard-preferences" => {
+                let prefs: crate::dashboard_ui::Preferences = serde_json::from_str(a)?;
+                prefs.validate()?;
+                let mut next = self.settings.clone();
+                next.dashboard_view = prefs;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+            }
+            "request-preferences" => {
+                let prefs: crate::request_view::Preferences = serde_json::from_str(a)?;
+                prefs.validate()?;
+                let mut next = self.settings.clone();
+                next.request_view = prefs;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+            }
+            "backup" | "dav-backup" => {
+                let path = std::path::Path::new(a.trim().trim_matches('"'));
+                crate::tools::create_backup(&self.store, &self.settings, path)?;
+                if action == "dav-backup" {
+                    crate::tools::webdav_upload(path, &args[1], &args[2], &args[3])?;
+                }
+                self.tool_info = format!(
+                    "配置备份已保存：{}{}",
+                    path.display(),
+                    if action == "dav-backup" {
+                        "；已上传 WebDAV"
+                    } else {
+                        ""
+                    }
+                );
+            }
+            "restore" | "dav-restore" => {
+                if self.api.is_some() || self.child.is_some() {
+                    bail!("恢复前请停止本程序的内核并断开连接，恢复后再启动");
+                }
+                let path = std::path::Path::new(a.trim().trim_matches('"'));
+                let temporary = self.store.dir.join(format!(
+                    "download-{}.zip",
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)?
+                        .as_nanos()
+                ));
+                let result = (|| -> Result<usize> {
+                    let source = if action == "dav-restore" {
+                        crate::tools::webdav_download(&temporary, &args[1], &args[2], &args[3])?;
+                        temporary.as_path()
+                    } else {
+                        path
+                    };
+                    crate::tools::restore_backup(&self.store, &mut self.settings, source)
+                })();
+                if temporary.exists() {
+                    let _ = std::fs::remove_file(temporary);
+                }
+                let count = result?;
+                self.settings_revision += 1;
+                self.tool_info =
+                    format!("已恢复 {count} 个配置，现有配置保留；点击启动加载恢复的配置");
+            }
+            "save-overrides" => {
+                self.save_overrides(a)?;
+                self.tool_info = if self.api.is_some() {
+                    "覆写配置已验证、保存并重新加载"
+                } else {
+                    "覆写配置已验证并保存，下次启动内核时生效"
+                }
+                .into();
+            }
+            "export-logs" => {
+                crate::logs::export_file(
+                    &self.logs.iter().cloned().collect::<Vec<_>>(),
+                    std::path::Path::new(a),
+                )?;
+                self.tool_info = "日志已导出（全部已收集记录）".into();
+            }
+            "save-general" => {
+                let value: Value = serde_json::from_str(a)?;
+                let mut yaml =
+                    crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
+                let mut patch = serde_yaml::Mapping::new();
+                for key in [
+                    "allow-lan",
+                    "ipv6",
+                    "log-level",
+                    "find-process-mode",
+                    "tcp-concurrent",
+                ] {
+                    if let Some(value) = value.get(key) {
+                        patch.insert(key.into(), serde_yaml::to_value(value)?);
+                    }
+                }
+                crate::tools::merge(&mut yaml, serde_yaml::Value::Mapping(patch));
+                self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
+                self.tool_info = "常规设置已验证并保存".into();
+            }
+            "resources" => {
+                self.load_resources()?;
+                self.tool_info = "资源列表已刷新".into();
+            }
+            "update-resource" => {
+                let (kind, name) = a.split_once(':').context("无效资源")?;
+                if !matches!(kind, "proxies" | "rules") {
+                    bail!("该资源不能通过控制接口更新");
+                }
+                self.api()?
+                    .request(Method::PUT, &["providers", kind, name], None)?;
+                self.load_resources()?;
+                self.tool_info = format!("资源已更新：{name}");
+            }
+            "update-geo" => {
+                self.api()?
+                    .request(Method::POST, &["configs", "geo"], None)?;
+                self.load_resources()?;
+                self.tool_info = "地理数据库已更新".into();
+            }
+            _ => bail!("未知工具操作"),
+        }
+        self.status = self.tool_info.clone();
+        Ok(())
+    }
+    fn refresh_custom_view(&mut self) -> Result<()> {
+        let profile = self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == self.configuration_profile_id);
+        if profile.is_some_and(|p| p.custom) {
+            let raw = self.custom_virtual_raw()?;
+            self.configuration_custom_rows =
+                crate::custom_profiles::view(&raw, &self.configuration_custom_section)?;
+            self.configuration_custom_token = crate::custom_profiles::token(&raw);
+            self.configuration_targets = crate::configuration::targets(&raw);
+        } else {
+            self.configuration_custom_rows.clear();
+            self.configuration_custom_token.clear();
+        }
+        self.configuration_view = self.configuration_view.wrapping_add(1);
+        Ok(())
+    }
+    fn custom_virtual_raw(&self) -> Result<Vec<u8>> {
+        let raw = crate::profile_ops::raw(&self.store, &self.configuration_profile_id)?;
+        let profile = self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == self.configuration_profile_id)
+            .context("配置不存在")?;
+        let mut y = crate::store::validate_profile(&raw)?;
+        crate::configuration::inject_local(&mut y, &profile, &self.settings.config_resources);
+        Ok(serde_yaml::to_string(&y)?.into_bytes())
+    }
+    fn custom_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        if action == "new-custom" {
+            let id = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+                .to_string();
+            let profile = crate::store::Profile {
+                id: id.clone(),
+                name: if arg(0).trim().is_empty() {
+                    "未命名".into()
+                } else {
+                    arg(0).trim().into()
+                },
+                custom: true,
+                auto_update: false,
+                last_update: Some(crate::subscriptions::unix_now()),
+                ..Default::default()
+            };
+            self.store.commit_profile(
+                &profile,
+                b"proxies: []\nproxy-groups: []\nrules: []\n",
+                None,
+            )?;
+            self.configuration_profile_id = id;
+            self.configuration_custom_section = "proxy-groups".into();
+            self.refresh_custom_view()?;
+            self.configuration_open = self.configuration_open.wrapping_add(1);
+            return Ok(());
+        }
+        if !self
+            .store
+            .profiles()?
+            .iter()
+            .any(|p| p.id == self.configuration_profile_id && p.custom)
+        {
+            bail!("请先打开自定义配置");
+        }
+        if action == "custom-section" {
+            if !crate::custom_profiles::SECTIONS.contains(&arg(0)) {
+                bail!("未知分类");
+            }
+            self.configuration_custom_section = arg(0).into();
+            self.refresh_custom_view()?;
+            return Ok(());
+        }
+        let raw = self.custom_virtual_raw()?;
+        let supplied = if action == "custom-group-save" {
+            arg(6)
+        } else if action == "custom-delete" {
+            arg(1)
+        } else {
+            arg(2)
+        };
+        if supplied != crate::custom_profiles::token(&raw) {
+            bail!("配置已变化，请关闭编辑器并重新打开此项目");
+        }
+        let section = &self.configuration_custom_section;
+        let next = match action {
+            "custom-delete" => crate::custom_profiles::edit(&raw, section, arg(0), None)?,
+            "custom-move" => {
+                crate::custom_profiles::move_item(&raw, section, arg(0).parse()?, arg(1).parse()?)?
+            }
+            "custom-save" => {
+                if matches!(
+                    section.as_str(),
+                    "proxy-providers" | "rule-providers" | "sub-rules"
+                ) {
+                    crate::custom_profiles::edit_named(&raw, section, arg(0), arg(3), arg(1))?
+                } else {
+                    crate::custom_profiles::edit(&raw, section, arg(0), Some(arg(1)))?
+                }
+            }
+            "custom-group-save" => {
+                let code =
+                    crate::custom_profiles::group_code(arg(1), arg(2), arg(3), arg(4), arg(5))?;
+                crate::custom_profiles::edit(&raw, "proxy-groups", arg(0), Some(&code))?
+            }
+            _ => bail!("未知自定义配置操作"),
+        };
+        if section == "proxies" {
+            let y: serde_yaml::Value = serde_yaml::from_slice(&next)?;
+            let mut settings = self.settings.clone();
+            let mut nodes = y["proxies"].as_sequence().cloned().unwrap_or_default();
+            let mut profiles = self.store.profiles()?;
+            let mut files = Vec::new();
+            let old_name = arg(0).parse::<usize>().ok().and_then(|i| {
+                serde_yaml::from_slice::<serde_yaml::Value>(&raw)
+                    .ok()
+                    .and_then(|v| v["proxies"][i]["name"].as_str().map(str::to_owned))
+            });
+            let new_name = if action == "custom-save" {
+                serde_yaml::from_str::<serde_yaml::Value>(arg(1))
+                    .ok()
+                    .and_then(|v| v["name"].as_str().map(str::to_owned))
+            } else {
+                None
+            };
+            for profile in profiles.iter_mut().filter(|p| p.custom) {
+                let source = crate::profile_ops::raw(&self.store, &profile.id)?;
+                let mut value = crate::store::validate_profile(&source)?;
+                if profile.id == self.configuration_profile_id {
+                    for node in &nodes {
+                        if let Some(name) = node["name"].as_str() {
+                            profile.proxy_dialers.remove(name);
+                        }
+                        if let (Some(name), Some(dialer)) =
+                            (node["name"].as_str(), node["dialer-proxy"].as_str())
+                        {
+                            profile.proxy_dialers.insert(name.into(), dialer.into());
+                        }
+                    }
+                    value["proxies"] = serde_yaml::Value::Sequence(Vec::new());
+                }
+                if let (Some(old), Some(new)) = (&old_name, &new_name) {
+                    if old != new {
+                        crate::custom_profiles::rename_target(&mut value, old, new)?;
+                        if let Some(d) = profile.proxy_dialers.remove(old) {
+                            if profile.id != self.configuration_profile_id {
+                                profile.proxy_dialers.insert(new.clone(), d);
+                            }
+                        }
+                        for d in profile.proxy_dialers.values_mut() {
+                            if d == old {
+                                *d = new.clone();
+                            }
+                        }
+                    }
+                }
+                let bytes = serde_yaml::to_string(&value)?.into_bytes();
+                if bytes != source {
+                    files.push((profile.id.clone(), bytes));
+                }
+            }
+            for node in &mut nodes {
+                if let Some(map) = node.as_mapping_mut() {
+                    map.remove(serde_yaml::Value::String("dialer-proxy".into()));
+                }
+            }
+            settings.config_resources.local_proxies =
+                nodes.into_iter().map(std::sync::Arc::new).collect();
+            for profile in profiles.iter_mut().filter(|p| p.custom) {
+                profile.proxy_dialers.retain(|name, _| {
+                    settings
+                        .config_resources
+                        .local_proxies
+                        .iter()
+                        .any(|node| node["name"].as_str() == Some(name.as_str()))
+                });
+            }
+            self.commit_configuration_files(settings, profiles, files)?;
+            self.refresh_custom_view()?;
+            self.configuration_saved = self.configuration_saved.wrapping_add(1);
+            return Ok(());
+        }
+        // The virtual node pool is not copied into a profile file.
+        let mut next_y: serde_yaml::Value = serde_yaml::from_slice(&next)?;
+        let original = crate::profile_ops::raw(&self.store, &self.configuration_profile_id)?;
+        let original_y: serde_yaml::Value = serde_yaml::from_slice(&original)?;
+        next_y["proxies"] = original_y["proxies"].clone();
+        let next = serde_yaml::to_string(&next_y)?.into_bytes();
+        let (edit, _) =
+            crate::profile_ops::FileEdit::open(&self.store, &self.configuration_profile_id)?;
+        self.file_edit = Some(edit);
+        self.save_profile_file(
+            &self.configuration_profile_id.clone(),
+            std::str::from_utf8(&next)?,
+        )?;
+        self.refresh_custom_view()?;
+        self.configuration_saved = self.configuration_saved.wrapping_add(1);
+        Ok(())
+    }
+    fn tick_resource_downloads(&mut self) -> Result<bool> {
+        let before = self.resource_downloads.ids();
+        if self.last_resource_scan.elapsed() >= crate::subscriptions::CHECK_INTERVAL
+            && !self.resource_downloads.active()
+        {
+            self.last_resource_scan = Instant::now();
+            let config = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
+            self.resource_downloads.enqueue_due(
+                &self.settings.config_resources.scripts,
+                &config,
+                crate::subscriptions::unix_now(),
+            )?;
+        }
+        let proxy = if self.child.is_some() {
+            self.settings
+                .managed_port
+                .map(|p| format!("http://127.0.0.1:{p}"))
+        } else {
+            None
+        };
+        if let Some(done) = self.resource_downloads.tick(proxy) {
+            let text = done.result?;
+            let mut next = self.settings.clone();
+            if let Some(script) = next.config_resources.scripts.iter_mut().find(|s| {
+                s.id == done.original.id
+                    && s.url == done.original.url
+                    && s.content == done.original.content
+            }) {
+                script.content = std::sync::Arc::new(text);
+                script.last_update = crate::subscriptions::unix_now();
+                self.commit_configuration(next, self.store.profiles()?)?;
+            }
+            return Ok(true);
+        }
+        Ok(before != self.resource_downloads.ids())
+    }
+    fn refresh_referenced_profile(&mut self, id: &str) {
+        if self.child.is_none() || self.api.is_none() || id == self.settings.active_profile {
+            return;
+        }
+        let expected = std::path::absolute(self.store.dir.join(format!("profiles/{id}.yaml")))
+            .unwrap_or_else(|_| self.store.dir.join(format!("profiles/{id}.yaml")))
+            .to_string_lossy()
+            .replace('\\', "/");
+        let runtime = std::fs::read(self.store.dir.join("runtime.yaml"))
+            .ok()
+            .and_then(|raw| serde_yaml::from_slice::<serde_yaml::Value>(&raw).ok());
+        let names: Vec<String> = runtime
+            .as_ref()
+            .and_then(|y| y["proxy-providers"].as_mapping())
+            .into_iter()
+            .flatten()
+            .filter_map(|(k, v)| {
+                v["path"]
+                    .as_str()
+                    .filter(|s| s.replace('\\', "/").eq_ignore_ascii_case(&expected))
+                    .and_then(|_| k.as_str().map(str::to_owned))
+            })
+            .collect();
+        for name in names {
+            if let Err(error) = self
+                .api()
+                .and_then(|api| api.request(Method::PUT, &["providers", "proxies", &name], None))
+            {
+                self.error_message = format!("配置已保存，关联代理集合刷新失败：{error}");
+                self.push_log(format!("[客户端] {}", self.error_message));
+            }
+        }
+    }
+    fn configuration_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        if action == "script-save"
+            && args.first().is_some_and(|id| !id.is_empty())
+            && args.len() > 4
+        {
+            let current = self
+                .settings
+                .config_resources
+                .scripts
+                .iter()
+                .find(|s| Some(&s.id) == args.first())
+                .context("脚本已删除")?;
+            if crate::configuration::script_token(current) != args[4] {
+                bail!("脚本已被同步或其它操作修改，请保留草稿并重新打开脚本");
+            }
+        }
+        if action == "node-import" {
+            let name = args.first().context("缺少节点名称")?;
+            let definition = serde_yaml::to_value(self.api()?.proxy_definition(name)?)?;
+            let mut groups = std::collections::HashSet::new();
+            for p in self.store.profiles()?.iter().filter(|p| p.custom) {
+                let raw = crate::profile_ops::raw(&self.store, &p.id)?;
+                let y = crate::store::validate_profile(&raw)?;
+                for g in y["proxy-groups"].as_sequence().into_iter().flatten() {
+                    if let Some(n) = g["name"].as_str() {
+                        groups.insert(n.to_string());
+                    }
+                }
+            }
+            let mut next = self.settings.clone();
+            let (imported, added) = crate::configuration::import_local(
+                &mut next.config_resources,
+                definition,
+                &groups,
+            )?;
+            if added {
+                self.commit_configuration(next, self.store.profiles()?)?;
+                self.refresh_custom_view()?;
+            }
+            self.status = if added {
+                format!("已加入本地节点：{imported}")
+            } else {
+                format!("本地节点已包含：{imported}")
+            };
+            return Ok(());
+        }
+        if action == "new-custom" || action.starts_with("custom-") {
+            return self.custom_command(action, args);
+        }
+        if action == "script-update" || action == "script-update-all" {
+            for script in self.settings.config_resources.scripts.iter().filter(|s| {
+                if action == "script-update-all" {
+                    !s.url.is_empty()
+                } else {
+                    args.first() == Some(&s.id)
+                }
+            }) {
+                self.resource_downloads.enqueue(script.clone())?;
+            }
+            return Ok(());
+        }
+        if action == "open" {
+            let id = args.first().cloned().unwrap_or_default();
+            self.configuration_targets = if !id.is_empty() {
+                crate::configuration::targets(&crate::profile_ops::raw(&self.store, &id)?)
+            } else {
+                crate::configuration::targets(b"proxies: []")
+            };
+            self.configuration_profile_id = id;
+            self.refresh_custom_view()?;
+            self.configuration_open = self.configuration_open.wrapping_add(1);
+            return Ok(());
+        }
+        self.flush_selections(true)?;
+        let mut profiles = self.store.profiles()?;
+        let mut next = self.settings.clone();
+        crate::configuration::mutate(
+            action,
+            args,
+            &self.configuration_profile_id,
+            &mut profiles,
+            &mut next.config_resources,
+        )?;
+        self.commit_configuration(next, profiles)?;
+        self.configuration_saved = self.configuration_saved.wrapping_add(1);
+        Ok(())
+    }
+    fn commit_configuration(
+        &mut self,
+        next: Settings,
+        profiles: Vec<crate::store::Profile>,
+    ) -> Result<()> {
+        self.commit_configuration_files(next, profiles, Vec::new())
+    }
+    fn commit_configuration_files(
+        &mut self,
+        next: Settings,
+        profiles: Vec<crate::store::Profile>,
+        files: Vec<(String, Vec<u8>)>,
+    ) -> Result<()> {
+        let previous = self.store.profiles()?;
+        if let Some(p) = profiles.iter().find(|p| {
+            p.id == self.configuration_profile_id
+                && p.id != self.settings.active_profile
+                && previous
+                    .iter()
+                    .find(|old| old.id == p.id)
+                    .is_some_and(|old| {
+                        files.iter().any(|(id, _)| id == &p.id)
+                            || crate::configuration::affects_runtime(
+                                old,
+                                p,
+                                &self.settings.config_resources,
+                                &next.config_resources,
+                            )
+                    })
+        }) {
+            let raw = if let Some((_, raw)) = files.iter().find(|(id, _)| id == &p.id) {
+                raw.clone()
+            } else {
+                crate::profile_ops::raw(&self.store, &p.id)?
+            };
+            let yaml = self
+                .store
+                .runtime_with_profiles(&next, &raw, p, &profiles)?;
+            crate::profile_ops::validate_runtime(&self.store, &yaml)?;
+        }
+        let runtime = if let Some(p) = profiles.iter().find(|p| {
+            p.id == self.settings.active_profile
+                && previous
+                    .iter()
+                    .find(|old| old.id == p.id)
+                    .is_some_and(|old| {
+                        files.iter().any(|(id, _)| id == &p.id)
+                            || crate::configuration::affects_runtime(
+                                old,
+                                p,
+                                &self.settings.config_resources,
+                                &next.config_resources,
+                            )
+                    })
+        }) {
+            let raw = if let Some((_, raw)) = files.iter().find(|(id, _)| id == &p.id) {
+                raw.clone()
+            } else {
+                crate::profile_ops::raw(&self.store, &p.id)?
+            };
+            let yaml = self
+                .store
+                .runtime_with_profiles(&next, &raw, p, &profiles)?;
+            crate::profile_ops::validate_runtime(&self.store, &yaml)?;
+            Some(yaml)
+        } else {
+            None
+        };
+        let apply = self.child.is_some() && self.api.is_some() && runtime.is_some();
+        let old = if apply {
+            Some(std::fs::read_to_string(
+                self.store.dir.join("runtime.yaml"),
+            )?)
+        } else {
+            None
+        };
+        if apply {
+            if let Err(error) = self.reload_profile(
+                &String::from_utf8_lossy(runtime.as_ref().unwrap()),
+                &self.settings.active_profile,
+            ) {
+                self.reload_profile(old.as_deref().unwrap(), &self.settings.active_profile)
+                    .context("应用失败且恢复旧配置失败")?;
+                return Err(error);
+            }
+        }
+        if let Err(error) = self.store.commit_configuration_files(
+            &next,
+            &profiles,
+            if apply { runtime.as_deref() } else { None },
+            &files,
+        ) {
+            if let Some(old) = old {
+                self.reload_profile(&old, &self.settings.active_profile)
+                    .context("保存失败且恢复旧内核失败")?;
+            }
+            return Err(error);
+        }
+        self.settings = next;
+        self.settings_revision += 1;
+        if apply {
+            self.last_poll = Instant::now() - Duration::from_secs(3);
+        }
+        self.status = if apply {
+            "配置扩展已保存并应用"
+        } else {
+            "配置扩展已保存；应用配置后生效"
+        }
+        .into();
+        Ok(())
+    }
+    fn save_profile_file(&mut self, id: &str, text: &str) -> Result<()> {
+        if !self.updates.state(id).is_empty() {
+            bail!("订阅正在更新，请等待完成后重新打开配置文件");
+        }
+        let edit = self
+            .file_edit
+            .as_ref()
+            .filter(|e| e.id == id)
+            .context("编辑会话已失效，请重新打开配置文件")?;
+        let runtime = edit.candidate(&self.store, &self.settings, text)?;
+        crate::profile_ops::validate_runtime(&self.store, &runtime)?;
+        // Fetch current metadata: a name/URL/selection edit must not be overwritten.
+        let profile = self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == id)
+            .context("配置不存在")?;
+        let apply =
+            self.settings.active_profile == id && self.child.is_some() && self.api.is_some();
+        let old_runtime = if apply {
+            Some(std::fs::read_to_string(
+                self.store.dir.join("runtime.yaml"),
+            )?)
+        } else {
+            None
+        };
+        self.delays.cancel();
+        if apply {
+            if let Err(error) = self.reload_profile(&String::from_utf8_lossy(&runtime), id) {
+                self.reload_profile(old_runtime.as_deref().unwrap(), id)
+                    .context("保存未生效，恢复旧内核配置也失败")?;
+                return Err(error.context("内核拒绝配置，已保留旧文件"));
+            }
+        }
+        if let Err(error) = self.store.commit_profile(
+            &profile,
+            text.as_bytes(),
+            apply.then_some(runtime.as_slice()),
+        ) {
+            if let Some(old) = &old_runtime {
+                self.reload_profile(old, id)
+                    .context("文件保存失败，恢复旧内核配置也失败")?;
+            }
+            return Err(error);
+        }
+        self.file_edit = None;
+        self.refresh_referenced_profile(id);
+        self.file_saved = self.file_saved.wrapping_add(1);
+        self.status = if apply {
+            "配置文件已保存并应用到自有内核"
+        } else if self.settings.active_profile == id && self.api.is_some() {
+            "配置文件已保存；外部内核需手动应用"
+        } else {
+            "配置文件已保存"
+        }
+        .into();
+        if apply {
+            if let Err(error) = self.poll() {
+                self.error_message = error.to_string();
+            }
+        }
+        Ok(())
+    }
+    fn save_overrides(&mut self, text: &str) -> Result<()> {
+        self.delays.cancel();
+        crate::tools::parse_overrides(text)?;
+        if let Some(api) = &self.api {
+            let endpoint = url::Url::parse(&self.settings.endpoint)?;
+            if !matches!(endpoint.host_str(), Some("127.0.0.1" | "localhost")) {
+                bail!("覆写配置仅能应用到本地内核");
+            }
+            // Force a live authentication check before modifying any files.
+            api.get(&["version"])?;
+        }
+        if self.settings.active_profile.is_empty() {
+            bail!("请先导入并选择配置，再保存内核设置");
+        }
+        let old = crate::tools::overrides(&self.store)?;
+        let old_runtime = std::fs::read(self.store.dir.join("runtime.yaml")).ok();
+        crate::tools::save_overrides(&self.store, text)?;
+        let mut attempted_reload = false;
+        let result = (|| -> Result<()> {
+            let runtime = self.store.runtime(&self.settings)?;
+            crate::bootstrap::validate(
+                std::path::Path::new(&self.settings.core_path),
+                &self.store.dir,
+                &runtime,
+            )?;
+            if self.api.is_some() {
+                let payload = std::fs::read_to_string(runtime)?;
+                attempted_reload = true;
+                self.reload_profile(&payload, &self.settings.active_profile)?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = result {
+            crate::tools::save_overrides(&self.store, &old)?;
+            let _ = self.store.runtime(&self.settings);
+            if attempted_reload {
+                if let Some(old_runtime) = old_runtime {
+                    self.reload_profile(
+                        &String::from_utf8_lossy(&old_runtime),
+                        &self.settings.active_profile,
+                    )
+                    .context("保存覆写失败，恢复旧内核也失败")?;
+                }
+            }
+            return Err(error);
+        }
+        self.settings_revision += 1;
+        if self.api.is_some() {
+            self.poll()?;
+        }
+        Ok(())
+    }
+    fn load_resources(&mut self) -> Result<()> {
+        let api = self.api()?;
+        let mut rows = Vec::new();
+        for (kind, label) in [("proxies", "代理集合"), ("rules", "规则集合")] {
+            let data = api.get(&["providers", kind])?;
+            if let Some(providers) = data["providers"].as_object() {
+                for (name, value) in providers {
+                    let vehicle = value["vehicleType"].as_str().unwrap_or("未知");
+                    let count = value["ruleCount"]
+                        .as_u64()
+                        .or_else(|| value["proxies"].as_array().map(|items| items.len() as u64));
+                    rows.push(ItemRow {
+                        id: format!("{kind}:{name}").into(),
+                        title: name.clone().into(),
+                        detail: format!(
+                            "{label} · {vehicle} · {} 项",
+                            count.map(|n| n.to_string()).unwrap_or_else(|| "—".into())
+                        )
+                        .into(),
+                        tail: if vehicle.eq_ignore_ascii_case("HTTP") {
+                            "update"
+                        } else {
+                            "local"
+                        }
+                        .into(),
+                    });
+                }
+            }
+        }
+        for name in ["GEOIP.dat", "GEOSITE.dat", "GEOIP.metadb", "ASN.mmdb"] {
+            if let Ok(info) = std::fs::metadata(self.store.dir.join(name)) {
+                rows.push(ItemRow {
+                    id: name.into(),
+                    title: name.into(),
+                    detail: format!("地理数据库 · {}", bytes(info.len())).into(),
+                    tail: "local".into(),
+                });
+            }
+        }
+        rows.sort_by(|a, b| a.title.as_str().cmp(b.title.as_str()));
+        self.resources = rows;
+        Ok(())
+    }
+    fn tick_theme(&mut self) -> bool {
+        if self.settings.theme_mode.as_deref() != Some("system")
+            || self.last_theme.elapsed() < Duration::from_secs(2)
+        {
+            return false;
+        }
+        self.last_theme = Instant::now();
+        let dark = platform::system_dark();
+        if dark == self.settings.dark {
+            return false;
+        }
+        self.settings.dark = dark;
+        self.settings_revision += 1;
+        true
+    }
+    fn tick_memory(&mut self) -> bool {
+        let ready = self.memory_rx.as_ref().and_then(|rx| rx.try_recv().ok());
+        let mut changed = false;
+        if let Some((epoch, value)) = ready {
+            self.memory_rx = None;
+            if epoch == self.memory_epoch && self.connected {
+                self.core_memory = value.map(bytes).unwrap_or_else(|| "不可用".into());
+                changed = true;
+            }
+        }
+        if self.page == 0
+            && self.visible
+            && self.connected
+            && self.memory_rx.is_none()
+            && self.last_memory.elapsed() >= Duration::from_secs(2)
+        {
+            if let Some(api) = self.api.clone() {
+                let (tx, rx) = mpsc::sync_channel(1);
+                let epoch = self.memory_epoch;
+                self.memory_rx = Some(rx);
+                self.last_memory = Instant::now();
+                std::thread::spawn(move || {
+                    let value = api.memory().ok();
+                    let _ = tx.send((epoch, value));
+                });
+            }
+        }
+        changed
+    }
+    fn poll(&mut self) -> Result<()> {
+        self.sync_profile_state()?;
+        self.last_poll = Instant::now();
+        let api = self.api()?;
+        let version = api.get(&["version"])?;
+        let configs = api.get(&["configs"])?;
+        let connections = if self.visible && matches!(self.page, 0 | 3) {
+            api.get(&["connections"])?
+        } else {
+            Value::Null
+        };
+        if self.visible && (matches!(self.page, 0 | 1) || self.proxies.is_null()) {
+            self.proxies = api.get(&["proxies"])?;
+        }
+        if self.visible && self.page == 4 {
+            self.rules = api.get(&["rules"])?;
+        }
+        let yaml = if self.child.is_some() {
+            std::fs::read(self.store.dir.join("runtime.yaml"))
+                .ok()
+                .and_then(|b| serde_yaml::from_slice::<serde_yaml::Value>(&b).ok())
+        } else {
+            None
+        };
+        self.delays.context = crate::delay::Context::from_config(&configs, yaml.as_ref());
+        if self.native.is_none() {
+            self.delays.import_http(&self.proxies["proxies"]);
+        }
+        let native_traffic = match api.traffic(self.settings.only_statistics_proxy) {
+            Ok(v) => v,
+            Err(error) => {
+                self.push_log(format!("[客户端] 流量统计不可用：{error}"));
+                None
+            }
+        };
+        self.traffic_total = native_traffic.map(|(_, _, total)| total);
+        let filtered_unavailable = self.settings.only_statistics_proxy && native_traffic.is_none();
+        let up = connections["uploadTotal"].as_u64().unwrap_or(0);
+        let down = connections["downloadTotal"].as_u64().unwrap_or(0);
+        let now = Instant::now();
+        self.rates.update(&connections, now);
+        if let Some((time, prev_up, prev_down)) = self.previous {
+            let secs = now.duration_since(time).as_secs_f64().max(0.1);
+            let u = native_traffic.map(|v| v.0).unwrap_or_else(|| {
+                if filtered_unavailable || self.native.is_some() {
+                    0
+                } else {
+                    (up.saturating_sub(prev_up) as f64 / secs) as u64
+                }
+            });
+            let d = native_traffic.map(|v| v.1).unwrap_or_else(|| {
+                if filtered_unavailable || self.native.is_some() {
+                    0
+                } else {
+                    (down.saturating_sub(prev_down) as f64 / secs) as u64
+                }
+            });
+            self.up = format!("{}/s", bytes(u));
+            self.down = format!("{}/s", bytes(d));
+            if now.duration_since(time) >= Duration::from_millis(500) {
+                self.bars.pop_front();
+                self.bars.push_back(u.saturating_add(d));
+                self.upload_bars.pop_front();
+                self.upload_bars.push_back(u);
+                self.download_bars.pop_front();
+                self.download_bars.push_back(d);
+            }
+        }
+        if let Some((u, d, _)) = native_traffic {
+            self.up = format!("{}/s", bytes(u));
+            self.down = format!("{}/s", bytes(d));
+        } else if filtered_unavailable || self.native.is_some() {
+            self.up = "—".into();
+            self.down = "—".into();
+        }
+        self.previous = Some((now, up, down));
+        self.connections = connections;
+        self.configs = configs;
+        self.version = version["version"].as_str().unwrap_or("unknown").into();
+        let was_connected = self.connected;
+        self.connected = true;
+        if !was_connected {
+            self.connected_since = Some(Instant::now());
+            self.status = "内核已连接".into();
+        }
+        self.sync_logs();
+        let groups = self.groups();
+        if !groups.contains(&self.group) {
+            self.group = groups.first().cloned().unwrap_or_default();
+        }
+        Ok(())
+    }
+    fn proxy_client(&self) -> Result<reqwest::blocking::Client> {
+        if !self.connected {
+            bail!("请先连接内核");
+        }
+        let url = url::Url::parse(&self.settings.endpoint)?;
+        if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
+            bail!("当前检测仅支持本地内核");
+        }
+        let port = self.configs["mixed-port"]
+            .as_u64()
+            .filter(|p| *p > 0)
+            .or_else(|| self.configs["port"].as_u64().filter(|p| *p > 0))
+            .context("内核未启用 HTTP 代理端口")?;
+        let port = u16::try_from(port)?;
+        Ok(reqwest::blocking::Client::builder()
+            .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}"))?)
+            .connect_timeout(Duration::from_secs(3))
+            .timeout(Duration::from_secs(6))
+            .build()?)
+    }
+    fn groups(&self) -> Vec<String> {
+        crate::proxies::groups(
+            &self.proxies["proxies"],
+            self.configs["mode"].as_str().unwrap_or("rule"),
+            &self.group_order,
+        )
+    }
+    fn push_log(&mut self, line: String) {
+        if self.logs.len() >= crate::logs::LIMIT {
+            self.logs.pop_front();
+        }
+        self.log_sequence = self.log_sequence.wrapping_add(1);
+        self.logs
+            .push_back(crate::logs::Entry::new(self.log_sequence, &line));
+    }
+    fn drain_logs(&mut self) -> bool {
+        let mut lines: Vec<_> = self
+            .log_rx
+            .as_ref()
+            .map(|rx| rx.try_iter().take(256).collect())
+            .unwrap_or_default();
+        if let Some(core) = &self.native {
+            lines.extend(core.take_logs());
+        }
+        if !self.settings.open_logs {
+            return false;
+        }
+        let changed = !lines.is_empty();
+        for line in lines {
+            self.push_log(line);
+        }
+        changed
+    }
+    fn drain_events(&mut self) -> bool {
+        let mut changed = false;
+        if let Some(core) = &self.native {
+            for data in core.take_delays() {
+                changed |= self.delays.remote(&data);
+            }
+        }
+        if let Some(rx) = &self.event_rx {
+            for event in rx.try_iter().take(2048) {
+                changed |= if event.kind == "delay" {
+                    self.delays.remote(&event.data)
+                } else {
+                    self.history.event(&event.kind, &event.data)
+                };
+            }
+        }
+        changed
+    }
+    fn stop_logs(&mut self) {
+        self.log_stop.store(true, Ordering::Relaxed);
+        self.log_rx = None;
+        if self.native_log_running {
+            if let Some(core) = &self.native {
+                let _ = core.call("log.stop", Value::Null);
+                core.take_logs();
+            }
+            self.native_log_running = false;
+        }
+    }
+    fn sync_logs(&mut self) {
+        if !self.settings.open_logs || self.api.is_none() {
+            self.stop_logs();
+            return;
+        }
+        if let Some(core) = &self.native {
+            if !self.native_log_running {
+                match core.call("log.start", Value::Null) {
+                    Ok(_) => self.native_log_running = true,
+                    Err(error) => self.push_log(format!("[客户端] 启动日志订阅失败：{error}")),
+                }
+            }
+            return;
+        }
+        if self.log_rx.is_some() {
+            return;
+        }
+        let api = self.api.clone().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        self.log_stop = stop.clone();
+        let (tx, rx) = mpsc::sync_channel(256);
+        self.log_rx = Some(rx);
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                match api.logs() {
+                    Ok(response) => {
+                        let mut reader = BufReader::new(response);
+                        while !stop.load(Ordering::Relaxed) {
+                            // Cap individual frames even if the core sends a malformed/unbounded line.
+                            let mut buffer = Vec::new();
+                            use std::io::Read;
+                            match reader
+                                .by_ref()
+                                .take(16 * 1024 + 1)
+                                .read_until(b'\n', &mut buffer)
+                            {
+                                Ok(0) | Err(_) => break,
+                                Ok(n) if n > 16 * 1024 => break,
+                                Ok(_) => {
+                                    if let Ok(value) = serde_json::from_slice::<Value>(&buffer) {
+                                        let line = format!(
+                                            "[{}] {}",
+                                            value["type"].as_str().unwrap_or("info"),
+                                            value["payload"].as_str().unwrap_or("")
+                                        );
+                                        let _ = tx.try_send(line.chars().take(2048).collect());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Err(_) => {}
+                }
+                // Also back off after EOF: a finite/failed HTTP stream must not spin.
+                for _ in 0..10 {
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+        });
+    }
+    fn emit(&self, tx: &SyncSender<Snapshot>, busy: bool) {
+        let profiles = self.store.profiles().unwrap_or_default();
+        let custom = profiles
+            .iter()
+            .any(|p| p.id == self.settings.active_profile && p.custom);
+        let all = &self.proxies["proxies"];
+        let group_summary = crate::dashboard::group_summary(self.groups(), all, &self.delays);
+        let group_timeouts = group_summary.iter().filter(|group| group.timed_out).count();
+        let nodes = if self.page == 1 || self.proxy_picker {
+            crate::proxies::nodes_with_context(
+                all,
+                &self.group,
+                &self.settings,
+                &self.search,
+                &self.delays,
+                self.selections.value(&self.group),
+                self.forced_picks.get(&self.group).map(String::as_str),
+                custom,
+            )
+        } else {
+            Vec::new()
+        };
+        let active_profile = profiles
+            .iter()
+            .find(|p| p.id == self.settings.active_profile)
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| "未选择配置".into());
+        let profiles = profiles
+            .into_iter()
+            .map(|p| {
+                let remote = p.remote();
+                let detail = if remote {
+                    url::Url::parse(&p.source)
+                        .ok()
+                        .and_then(|u| u.host_str().map(str::to_owned))
+                        .unwrap_or_else(|| "订阅配置".into())
+                } else {
+                    "本地配置".into()
+                };
+                let last = p
+                    .last_update
+                    .map(|time| {
+                        let age = crate::subscriptions::unix_now().saturating_sub(time);
+                        if age < 60 {
+                            "刚刚".into()
+                        } else if age < 3600 {
+                            format!("{} 分钟前", age / 60)
+                        } else if age < 86400 {
+                            format!("{} 小时前", age / 3600)
+                        } else {
+                            format!("{} 天前", age / 86400)
+                        }
+                    })
+                    .unwrap_or_else(|| "—".into());
+                let state = self.updates.state(&p.id);
+                let error = self.update_errors.get(&p.id).cloned().unwrap_or_default();
+                let quota = p
+                    .subscription
+                    .as_ref()
+                    .map(|s| {
+                        let traffic = if s.total > 0 {
+                            format!(
+                                "{} / {}",
+                                bytes(s.upload.saturating_add(s.download)),
+                                bytes(s.total)
+                            )
+                        } else {
+                            "".into()
+                        };
+                        let expiry = if s.expire == 0 {
+                            "".into()
+                        } else if s.expire <= crate::subscriptions::unix_now() {
+                            "已到期".into()
+                        } else {
+                            format!(
+                                "剩余 {} 天",
+                                (s.expire - crate::subscriptions::unix_now()).div_ceil(86400)
+                            )
+                        };
+                        [traffic, expiry]
+                            .into_iter()
+                            .filter(|s| !s.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" · ")
+                    })
+                    .unwrap_or_default();
+                crate::ProfileRow {
+                    custom: p.custom,
+                    id: p.id.clone().into(),
+                    subtitle: p
+                        .subscription
+                        .as_ref()
+                        .filter(|i| remote && i.total > 0)
+                        .map(|i| {
+                            format!(
+                                "{} / {}",
+                                bytes(i.upload.saturating_add(i.download)),
+                                bytes(i.total)
+                            )
+                        })
+                        .unwrap_or_else(|| {
+                            if remote {
+                                "远程".into()
+                            } else {
+                                "本地".into()
+                            }
+                        })
+                        .into(),
+                    expiry: p
+                        .subscription
+                        .as_ref()
+                        .filter(|i| remote && i.expire > 0)
+                        .map(|i| crate::dashboard::date(i.expire))
+                        .unwrap_or_default()
+                        .into(),
+                    expired: p.subscription.as_ref().is_some_and(|i| {
+                        remote && i.expire > 0 && i.expire <= crate::subscriptions::unix_now()
+                    }),
+                    name: p.name.into(),
+                    source: p.source.into(),
+                    detail: detail.into(),
+                    last: last.into(),
+                    quota: quota.into(),
+                    active: p.id == self.settings.active_profile,
+                    remote,
+                    auto_update: p.auto_update,
+                    interval: p.update_minutes.to_string().into(),
+                    updating: !state.is_empty(),
+                    state: if !state.is_empty() {
+                        state.into()
+                    } else {
+                        error.into()
+                    },
+                }
+            })
+            .collect();
+        let records = if self.page == 3 || self.page == 0 {
+            self.connections["connections"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| {
+                    let m = &c["metadata"];
+                    let host = m["host"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| m["destinationIP"].as_str().unwrap_or("unknown"));
+                    let title = format!(
+                        "{}:{}",
+                        host,
+                        m["destinationPort"]
+                            .as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| m["destinationPort"].to_string())
+                    );
+                    let chains = c["chains"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .collect::<Vec<_>>()
+                                .join(" → ")
+                        })
+                        .unwrap_or_default();
+                    let detail = format!(
+                        "{} · {} · {} · {}",
+                        m["network"].as_str().unwrap_or(""),
+                        m["process"].as_str().unwrap_or(""),
+                        c["rule"].as_str().unwrap_or(""),
+                        chains
+                    );
+                    if !format!("{title} {detail}")
+                        .to_lowercase()
+                        .contains(&self.search)
+                    {
+                        return None;
+                    }
+                    Some(ItemRow {
+                        id: c["id"].as_str().unwrap_or("").into(),
+                        title: title.into(),
+                        detail: detail.into(),
+                        tail: format!(
+                            "↓ {}  ↑ {}",
+                            bytes(c["download"].as_u64().unwrap_or(0)),
+                            bytes(c["upload"].as_u64().unwrap_or(0))
+                        )
+                        .into(),
+                    })
+                })
+                .take(if self.page == 0 { 10 } else { 300 })
+                .collect()
+        } else if self.page == 4 {
+            self.rules["rules"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|r| r.to_string().to_lowercase().contains(&self.search))
+                .take(1000)
+                .map(|r| ItemRow {
+                    id: "".into(),
+                    title: r["payload"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("MATCH")
+                        .into(),
+                    detail: r["type"].as_str().unwrap_or("").into(),
+                    tail: r["proxy"].as_str().unwrap_or("").into(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let max = self.bars.iter().copied().max().unwrap_or(1).max(1024) as f32;
+        let connected = self.connected;
+        let total = if connected && (self.native.is_some() || self.settings.only_statistics_proxy) {
+            self.traffic_total
+                .map(bytes)
+                .unwrap_or_else(|| "统计不可用".into())
+        } else if connected {
+            bytes(
+                self.connections["uploadTotal"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    .saturating_add(self.connections["downloadTotal"].as_u64().unwrap_or(0)),
+            )
+        } else {
+            "—".into()
+        };
+        let count = if connected {
+            self.connections["connections"]
+                .as_array()
+                .map(|a| a.len())
+                .unwrap_or(0)
+                .to_string()
+        } else {
+            "—".into()
+        };
+        let snapshot = Snapshot {
+            configuration_view: self.configuration_view,
+            configuration_custom_section: self.configuration_custom_section.clone(),
+            configuration_custom_rows: self.configuration_custom_rows.clone(),
+            configuration_custom_token: self.configuration_custom_token.clone(),
+            script_updating: self.resource_downloads.ids(),
+            configuration_profile: self.store.profiles().ok().and_then(|list| {
+                list.into_iter()
+                    .find(|p| p.id == self.configuration_profile_id)
+            }),
+            configuration_targets: self.configuration_targets.clone(),
+            configuration_open: self.configuration_open,
+            configuration_saved: self.configuration_saved,
+            document_file_load: self.document_file_load,
+            document_edit_id: self.document_edit_id.clone(),
+            file_saved: self.file_saved,
+            clipboard_revision: self.clipboard_revision,
+            clipboard_text: self.clipboard_text.clone(),
+            importing: self.updates.importing(),
+            profile_saved: self.profile_saved,
+            document_revision: self.document_revision,
+            document_title: self.document_title.clone(),
+            document: self.document.clone(),
+            locate_nonce: self.locate_nonce,
+            dashboard_live: if self.page == 0 {
+                crate::dashboard::live(&self.connections)
+            } else {
+                Vec::new()
+            },
+            dashboard_recent: if self.page == 0 {
+                self.history.dashboard_rows(false, 1000, "", "全部")
+            } else {
+                Vec::new()
+            },
+            dashboard_dns: if matches!(self.page, 0 | 16) {
+                self.history.dashboard_rows(
+                    true,
+                    1000,
+                    if self.page == 16 { &self.search } else { "" },
+                    if self.page == 16 {
+                        &self.history_filter
+                    } else {
+                        "全部"
+                    },
+                )
+            } else {
+                Vec::new()
+            },
+            request_page: self.page,
+            proxy_picker: self.proxy_picker,
+            request_records: if self.page == 3 {
+                self.rates.records(&self.connections)
+            } else if self.page == 15 {
+                self.history.request_records()
+            } else {
+                Vec::new()
+            },
+            proxy_groups: if self.page == 1 || self.proxy_picker {
+                self.groups()
+                    .into_iter()
+                    .map(|name| {
+                        let kind = all[&name]["type"].as_str().unwrap_or("").to_owned();
+                        let expanded = self.unfolded.contains(&name);
+                        crate::proxies::Group {
+                            initial: name
+                                .chars()
+                                .find(|c| c.is_alphanumeric())
+                                .map(|c| c.to_string())
+                                .unwrap_or_else(|| "·".into()),
+                            now: (if crate::proxies::computed(&kind) {
+                                None
+                            } else {
+                                self.selections.value(&name)
+                            })
+                            .unwrap_or_else(|| all[&name]["now"].as_str().unwrap_or("—"))
+                            .into(),
+                            count: all[&name]["all"]
+                                .as_array()
+                                .map(|v| v.len() as i32)
+                                .unwrap_or(0),
+                            selectable: crate::proxies::selectable(&kind),
+                            kind,
+                            expanded,
+                            nodes: if expanded {
+                                crate::proxies::nodes_with_context(
+                                    all,
+                                    &name,
+                                    &self.settings,
+                                    &self.search,
+                                    &self.delays,
+                                    self.selections.value(&name),
+                                    self.forced_picks.get(&name).map(String::as_str),
+                                    custom,
+                                )
+                            } else {
+                                Vec::new()
+                            },
+                            name,
+                        }
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            history_rows: if matches!(self.page, 15 | 16) {
+                self.history
+                    .rows(self.page == 16, &self.search, &self.history_filter)
+            } else {
+                Vec::new()
+            },
+            history_detail: self.history_detail.clone(),
+            request_total: self.history.request_total,
+            dns_total: self.history.dns_total,
+            event_source: self.native.is_some(),
+            events_dropped: self.native.as_ref().map(|c| c.dropped()).unwrap_or(0),
+            general: {
+                let mut config = self.configs.clone();
+                if !config.is_object() {
+                    config = json!({});
+                }
+                if let Ok(text) = crate::tools::overrides(&self.store) {
+                    if let Ok(yaml) = crate::tools::parse_overrides(&text) {
+                        if let Ok(patch) = serde_json::to_value(yaml) {
+                            if let Some(map) = patch.as_object() {
+                                for (key, value) in map {
+                                    config[key] = value.clone();
+                                }
+                            }
+                        }
+                    }
+                }
+                config
+            },
+            override_text: crate::tools::overrides(&self.store).unwrap_or_default(),
+            tool_info: self.tool_info.clone(),
+            resources: self.resources.clone(),
+            error_message: self.error_message.clone(),
+            settings_revision: self.settings_revision,
+            settings: self.settings.clone(),
+            mitm_status: self.mitm_status.clone(),
+            mitm_address: self
+                .mitm
+                .as_ref()
+                .map(|proxy| format!("127.0.0.1:{}", proxy.address().port()))
+                .unwrap_or_default(),
+            mitm_fingerprint: self
+                .mitm
+                .as_ref()
+                .map(|proxy| proxy.certificate().fingerprint)
+                .unwrap_or_default(),
+            mitm_ca_path: self
+                .store
+                .dir
+                .join("mitm/ca.pem")
+                .display()
+                .to_string(),
+            connected,
+            busy,
+            owned_core: self.child.is_some(),
+            status: self.status.clone(),
+            version: self.version.clone(),
+            mode: self.configs["mode"].as_str().unwrap_or("rule").into(),
+            tun: self.configs["tun"]["enable"].as_bool().unwrap_or(false),
+            system_proxy: self.proxy_enabled,
+            download: self.down.clone(),
+            upload: self.up.clone(),
+            total,
+            count,
+            active_profile,
+            bars: self.bars.iter().map(|b| *b as f32 / max).collect(),
+            upload_bars: normalize(&self.upload_bars),
+            download_bars: normalize(&self.download_bars),
+            group_summary,
+            group_timeouts,
+            proxy_port: self.configs["mixed-port"]
+                .as_u64()
+                .filter(|p| *p > 0)
+                .or_else(|| self.configs["port"].as_u64())
+                .filter(|p| *p > 0)
+                .map(|p| p.to_string())
+                .unwrap_or_else(|| "—".into()),
+            uptime: self
+                .connected_since
+                .map(|time| {
+                    let s = time.elapsed().as_secs();
+                    format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+                })
+                .unwrap_or_else(|| "00:00:00".into()),
+            exit_ip: self.exit_ip.clone(),
+            google_delay: self.google_delay.clone(),
+            github_delay: self.github_delay.clone(),
+            core_memory: self.core_memory.clone(),
+            groups: self.groups(),
+            selected_group: self.group.clone(),
+            group_testing: self.delays.testing_group(&self.group),
+            nodes,
+            profiles,
+            records,
+            #[cfg(test)]
+            logs: self
+                .logs
+                .iter()
+                .rev()
+                .take(50)
+                .map(crate::logs::Entry::diagnostic)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join("\n"),
+            log_entries: if self.page == 5 {
+                self.logs.iter().cloned().collect()
+            } else {
+                Vec::new()
+            },
+            log_reset: self.log_reset,
+        };
+        let _ = tx.try_send(snapshot);
+    }
+}
+fn normalize(values: &VecDeque<u64>) -> Vec<f32> {
+    let max = values.iter().copied().max().unwrap_or(1).max(1024) as f32;
+    values.iter().map(|value| *value as f32 / max).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "loopback subscription download + worker responsiveness"]
+    fn profile_edit_remains_responsive_during_download_and_keeps_latest_preferences() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+        };
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-worker-sub-test-{}",
+            crate::subscriptions::unix_now()
+        ));
+        std::fs::create_dir_all(dir.join("profiles")).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let source = format!("http://{}/sub", listener.local_addr().unwrap());
+        let (accepted, waiting) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0; 512];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") && request.len() < 8192 {
+                let count = socket.read(&mut chunk).unwrap();
+                if count == 0 {
+                    break;
+                }
+                request.extend_from_slice(&chunk[..count]);
+            }
+            accepted.send(()).unwrap();
+            let _ = released.recv_timeout(Duration::from_secs(5));
+            let body = "proxies: []\nrules: [\"MATCH,DIRECT\"]\n";
+            let response=format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Disposition: attachment; filename=server-name.yaml\r\nConnection: close\r\n\r\n{body}",body.len());
+            socket.write_all(response.as_bytes()).unwrap();
+            socket.shutdown(std::net::Shutdown::Write).unwrap();
+            let mut tail = Vec::new();
+            let _ = socket.read_to_end(&mut tail);
+            eprintln!("worker subscription fixture completed");
+        });
+        let store = Store { dir: dir.clone() };
+        store
+            .commit_profile(
+                &crate::store::Profile {
+                    id: "1".into(),
+                    name: "before".into(),
+                    source: source.clone(),
+                    auto_update: false,
+                    ..Default::default()
+                },
+                b"proxies: []\n",
+                None,
+            )
+            .unwrap();
+        let (commands, receive) = mpsc::channel();
+        let (publish, snapshots) = mpsc::sync_channel(8);
+        let quit = Arc::new(AtomicBool::new(false));
+        let stop = quit.clone();
+        let home = dir.clone();
+        let thread = std::thread::spawn(move || {
+            run(
+                Store { dir: home },
+                Settings::default(),
+                receive,
+                publish,
+                stop,
+            )
+        });
+        let _ = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+        commands
+            .send(Command::Profile("1".into(), "update".into()))
+            .unwrap();
+        waiting.recv_timeout(Duration::from_secs(5)).unwrap();
+        let clock = Instant::now();
+        commands
+            .send(Command::SaveProfile(
+                "1".into(),
+                "edited during download".into(),
+                source,
+                false,
+                "60".into(),
+            ))
+            .unwrap();
+        let mut acknowledged = false;
+        while clock.elapsed() < Duration::from_secs(3) {
+            if let Ok(s) = snapshots.recv_timeout(Duration::from_millis(200)) {
+                if s.profile_saved > 0 {
+                    acknowledged = !s.busy;
+                    break;
+                }
+            }
+        }
+        let edit_time = clock.elapsed();
+        let _ = release.send(());
+        let deadline = Instant::now();
+        let mut finished = false;
+        let mut last_error = String::new();
+        while deadline.elapsed() < Duration::from_secs(10) {
+            if let Ok(snapshot) = snapshots.recv_timeout(Duration::from_millis(200)) {
+                last_error = snapshot.error_message;
+            }
+            if store.profiles().unwrap()[0].last_update.is_some() {
+                finished = true;
+                break;
+            }
+        }
+        commands.send(Command::Shutdown).unwrap();
+        thread.join().unwrap();
+        server.join().unwrap();
+        let restored = store.profiles().unwrap().remove(0);
+        assert_eq!(
+            dir.canonicalize().unwrap().parent().unwrap(),
+            std::env::temp_dir().canonicalize().unwrap()
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(
+            acknowledged && edit_time < Duration::from_secs(2),
+            "editing blocked by background download"
+        );
+        assert!(
+            finished,
+            "subscription did not finish validation and commit: {last_error}"
+        );
+        assert_eq!(restored.name, "edited during download");
+        assert!(!restored.auto_update);
+        assert_eq!(restored.update_minutes, 60);
+    }
+
+    #[test]
+    #[ignore = "isolated unused loopback controller; must not launch a core"]
+    fn auto_run_disabled_keeps_client_idle() {
+        let fixture = crate::profile_ops::tests::Fixture::new();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        drop(listener);
+        let (send, receive) = mpsc::channel();
+        let (publish, snapshots) = mpsc::sync_channel(8);
+        let home = fixture.0.dir.clone();
+        let thread = std::thread::spawn(move || {
+            run(
+                Store { dir: home },
+                Settings {
+                    active_profile: "1".into(),
+                    auto_run: Some(false),
+                    endpoint,
+                    managed_port: Some(17890),
+                    ..Default::default()
+                },
+                receive,
+                publish,
+                Arc::new(AtomicBool::new(false)),
+            )
+        });
+        let s = snapshots.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(!s.connected && !s.owned_core);
+        assert!(s.error_message.is_empty());
+        send.send(Command::Shutdown).unwrap();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    #[ignore = "bundled core on isolated loopback ports; delete rollback and final shutdown"]
+    fn deleting_active_profile_switches_first_and_stops_only_owned_last_core() {
+        use crate::profile_ops::tests::Fixture;
+        use std::net::TcpListener;
+        let fixture = Fixture::new();
+        let home = fixture.0.dir.clone();
+        for id in ["1", "2"] {
+            fixture
+                .0
+                .commit_profile(
+                    &crate::store::Profile {
+                        id: id.into(),
+                        name: format!("fixture-{id}"),
+                        auto_update: false,
+                        current_group_name: if id == "1" { "pick" } else { "other" }.into(),
+                        selected_map: std::collections::HashMap::from([("pick".into(), if id == "1" { "REJECT" } else { "DIRECT" }.into())]),
+                        unfold_set: std::collections::HashSet::from(["pick".into()]),
+                        ..Default::default()
+                    },
+                    format!(
+                        "proxies: []\nproxy-groups:\n  - name: pick\n    type: select\n    proxies: [DIRECT, REJECT]\n  - name: other\n    type: select\n    proxies: [DIRECT, REJECT]\nrules: [\"MATCH,DIRECT\"]\nmode: {}\n",
+                        if id == "1" { "rule" } else { "direct" }
+                    )
+                    .as_bytes(),
+                    None,
+                )
+                .unwrap();
+        }
+        let control = TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
+        let settings = Settings {
+            active_profile: "1".into(),
+            auto_run: Some(true),
+            endpoint: format!("http://{}", control.local_addr().unwrap()),
+            managed_port: Some(proxy.local_addr().unwrap().port()),
+            secret: "isolated-delete-test".into(),
+            event_core: true,
+            ..Default::default()
+        };
+        let cache = fixture.0.dir.join("profiles/providers/1");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("test-cache"), b"fixture").unwrap();
+        fixture.0.save_settings(&settings).unwrap();
+        drop(control);
+        drop(proxy);
+        let api = Api::new(&settings.endpoint, &settings.secret).unwrap();
+        let (commands, receive) = mpsc::channel();
+        let (publish, snapshots) = mpsc::sync_channel(16);
+        let quit = Arc::new(AtomicBool::new(false));
+        let stop = quit.clone();
+        let thread =
+            std::thread::spawn(move || run(Store { dir: home }, settings, receive, publish, stop));
+        struct Session {
+            commands: mpsc::Sender<Command>,
+            quit: Arc<AtomicBool>,
+            thread: Option<std::thread::JoinHandle<()>>,
+        }
+        impl Drop for Session {
+            fn drop(&mut self) {
+                self.quit.store(true, Ordering::Relaxed);
+                let _ = self.commands.send(Command::Shutdown);
+                if let Some(t) = self.thread.take() {
+                    let _ = t.join();
+                }
+            }
+        }
+        let session = Session {
+            commands,
+            quit,
+            thread: Some(thread),
+        };
+        let initial = snapshots.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert!(
+            initial.connected && initial.owned_core,
+            "{}",
+            initial.error_message
+        );
+        assert_eq!(initial.selected_group, "pick");
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["pick"]["now"],
+            "REJECT"
+        );
+        session
+            .commands
+            .send(Command::Tool(
+                "group-choose".into(),
+                vec!["pick".into(), "DIRECT".into()],
+            ))
+            .unwrap();
+        let wait = |predicate: &dyn Fn(&Snapshot) -> bool| {
+            let deadline = Instant::now();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(10)).unwrap();
+                assert!(s.error_message.is_empty(), "{}", s.error_message);
+                if !s.busy && predicate(&s) {
+                    break s;
+                }
+                assert!(deadline.elapsed() < Duration::from_secs(15));
+            }
+        };
+        wait(&|_| fixture.0.profiles().unwrap()[0].selected_map["pick"] == "DIRECT");
+        session
+            .commands
+            .send(Command::Tool("proxy-toggle".into(), vec!["other".into()]))
+            .unwrap();
+        wait(&|s| s.selected_group == "other");
+        assert!(fixture.0.profiles().unwrap()[0]
+            .unfold_set
+            .contains("other"));
+        session
+            .commands
+            .send(Command::Profile("2".into(), "apply".into()))
+            .unwrap();
+        wait(&|s| s.active_profile == "fixture-2");
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["pick"]["now"],
+            "DIRECT"
+        );
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let lock = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(fixture.0.dir.join("profiles.json"))
+                .unwrap();
+            session
+                .commands
+                .send(Command::Tool(
+                    "group-choose".into(),
+                    vec!["pick".into(), "REJECT".into()],
+                ))
+                .unwrap();
+            let deadline = Instant::now();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(10)).unwrap();
+                if !s.busy && !s.error_message.is_empty() {
+                    break;
+                }
+                assert!(deadline.elapsed() < Duration::from_secs(15));
+            }
+            assert_eq!(
+                api.get(&["proxies"]).unwrap()["proxies"]["pick"]["now"],
+                "DIRECT"
+            );
+            assert_eq!(
+                fixture.0.profiles().unwrap()[0].selected_map["pick"],
+                "DIRECT"
+            );
+            drop(lock);
+            session.commands.send(Command::ClearError).unwrap();
+            wait(&|s| s.error_message.is_empty());
+        }
+        session
+            .commands
+            .send(Command::Profile("1".into(), "apply".into()))
+            .unwrap();
+        let restored = wait(&|s| s.active_profile == "fixture-1");
+        assert_eq!(restored.selected_group, "other");
+        assert_eq!(
+            api.get(&["proxies"]).unwrap()["proxies"]["pick"]["now"],
+            "DIRECT"
+        );
+        // A file lock forces failure after the candidate has been applied. Both disk and core must roll back.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let lock = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(fixture.0.dir.join("profiles/1.yaml"))
+                .unwrap();
+            session
+                .commands
+                .send(Command::Profile("1".into(), "delete".into()))
+                .unwrap();
+            let deadline = Instant::now();
+            let mut failed = false;
+            while deadline.elapsed() < Duration::from_secs(10) {
+                if let Ok(s) = snapshots.recv_timeout(Duration::from_millis(200)) {
+                    if !s.busy && !s.error_message.is_empty() {
+                        failed = true;
+                        break;
+                    }
+                }
+            }
+            assert!(failed);
+            assert_eq!(fixture.0.settings().unwrap().active_profile, "1");
+            assert_eq!(api.get(&["configs"]).unwrap()["mode"], "rule");
+            drop(lock);
+        }
+        session
+            .commands
+            .send(Command::Profile("1".into(), "delete".into()))
+            .unwrap();
+        let deadline = Instant::now();
+        let mut switched = false;
+        while deadline.elapsed() < Duration::from_secs(10) {
+            let _ = snapshots.recv_timeout(Duration::from_millis(200));
+            if fixture.0.settings().unwrap().active_profile == "2" {
+                switched = true;
+                break;
+            }
+        }
+        assert!(switched);
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "direct");
+        assert_eq!(fixture.0.profiles().unwrap().len(), 1);
+        assert!(
+            !cache.exists(),
+            "original event-core clearEffect should remove the deleted profile cache"
+        );
+        session
+            .commands
+            .send(Command::Profile("2".into(), "delete".into()))
+            .unwrap();
+        let deadline = Instant::now();
+        let mut stopped = false;
+        while deadline.elapsed() < Duration::from_secs(10) {
+            if let Ok(s) = snapshots.recv_timeout(Duration::from_millis(200)) {
+                if s.profiles.is_empty() && !s.owned_core && !s.connected {
+                    stopped = true;
+                    break;
+                }
+            }
+        }
+        assert!(stopped);
+        assert!(api.get(&["version"]).is_err());
+        drop(session);
+    }
+
+    #[test]
+    #[ignore = "isolated real core; YAML editing, validation, disk and runtime rollback"]
+    fn profile_file_editor_validates_preserves_metadata_and_rolls_back_owned_core() {
+        use crate::profile_ops::tests::Fixture;
+        use std::net::TcpListener;
+        let fixture = Fixture::new();
+        let original = "# original comment\nproxies: []\nrules: ['MATCH,DIRECT']\nmode: rule\n";
+        for id in ["1", "2"] {
+            fixture
+                .0
+                .commit_profile(
+                    &crate::store::Profile {
+                        id: id.into(),
+                        name: format!("fixture-{id}"),
+                        auto_update: false,
+                        last_update: Some(123),
+                        ..Default::default()
+                    },
+                    original.as_bytes(),
+                    None,
+                )
+                .unwrap();
+        }
+        let control = TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
+        let settings = Settings {
+            active_profile: "1".into(),
+            auto_run: Some(true),
+            event_core: true,
+            endpoint: format!("http://{}", control.local_addr().unwrap()),
+            managed_port: Some(proxy.local_addr().unwrap().port()),
+            secret: "isolated-edit-test".into(),
+            ..Default::default()
+        };
+        let api = Api::new(&settings.endpoint, &settings.secret).unwrap();
+        drop(control);
+        drop(proxy);
+        fixture.0.save_settings(&settings).unwrap();
+        let (commands, rx) = mpsc::channel();
+        let (tx, snapshots) = mpsc::sync_channel(32);
+        let quit = Arc::new(AtomicBool::new(false));
+        let stop = quit.clone();
+        let home = fixture.0.dir.clone();
+        let thread = std::thread::spawn(move || run(Store { dir: home }, settings, rx, tx, stop));
+        struct Session {
+            commands: mpsc::Sender<Command>,
+            quit: Arc<AtomicBool>,
+            thread: Option<std::thread::JoinHandle<()>>,
+        }
+        impl Drop for Session {
+            fn drop(&mut self) {
+                self.quit.store(true, Ordering::Relaxed);
+                let _ = self.commands.send(Command::Shutdown);
+                if let Some(t) = self.thread.take() {
+                    let _ = t.join();
+                }
+            }
+        }
+        let session = Session {
+            commands,
+            quit,
+            thread: Some(thread),
+        };
+        let wait = |predicate: &dyn Fn(&Snapshot) -> bool| {
+            let started = Instant::now();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(20)).unwrap();
+                if !s.busy && predicate(&s) {
+                    return s;
+                }
+                assert!(started.elapsed() < Duration::from_secs(25));
+            }
+        };
+        assert!(wait(&|s| s.connected).owned_core);
+        session
+            .commands
+            .send(Command::Profile("1".into(), "edit-file".into()))
+            .unwrap();
+        let opened = wait(&|s| s.document_revision == 1);
+        assert_eq!(&*opened.document, original);
+        assert_eq!(opened.document_edit_id, "1");
+        let selected = fixture.0.dir.join("selected.yaml");
+        let uploaded = original.replace("mode: rule", "mode: global");
+        std::fs::write(&selected, &uploaded).unwrap();
+        session
+            .commands
+            .send(Command::LoadProfileFile(
+                "1".into(),
+                selected.to_string_lossy().into(),
+            ))
+            .unwrap();
+        let loaded = wait(&|s| s.document_revision == 2);
+        assert!(loaded.document_file_load);
+        assert_eq!(&*loaded.document, &uploaded);
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            original.as_bytes()
+        );
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "rule");
+        std::fs::write(&selected, [0xff]).unwrap();
+        session
+            .commands
+            .send(Command::LoadProfileFile(
+                "1".into(),
+                selected.to_string_lossy().into(),
+            ))
+            .unwrap();
+        let rejected = wait(&|s| !s.error_message.is_empty());
+        assert_eq!(rejected.document_revision, 2);
+        assert_eq!(&*rejected.document, &uploaded);
+        session.commands.send(Command::ClearError).unwrap();
+        wait(&|s| s.error_message.is_empty());
+        // Preserve newer metadata independently of the loaded YAML document.
+        fixture
+            .0
+            .configure_profile("1", "renamed", "", false, "1440")
+            .unwrap();
+        session
+            .commands
+            .send(Command::SaveProfileFile("1".into(), "proxies: [".into()))
+            .unwrap();
+        assert_eq!(wait(&|s| !s.error_message.is_empty()).file_saved, 0);
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            original.as_bytes()
+        );
+        session.commands.send(Command::ClearError).unwrap();
+        wait(&|s| s.error_message.is_empty());
+        session
+            .commands
+            .send(Command::SaveProfileFile(
+                "1".into(),
+                "proxies: []\nrules: ['MATCH,nonexistent-target']\n".into(),
+            ))
+            .unwrap();
+        assert_eq!(wait(&|s| !s.error_message.is_empty()).file_saved, 0);
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "rule");
+        session.commands.send(Command::ClearError).unwrap();
+        wait(&|s| s.error_message.is_empty());
+        let edited = original.replace("mode: rule", "mode: direct");
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let lock = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(1)
+                .open(fixture.0.dir.join("profiles/1.yaml"))
+                .unwrap();
+            session
+                .commands
+                .send(Command::SaveProfileFile("1".into(), edited.clone()))
+                .unwrap();
+            assert_eq!(wait(&|s| !s.error_message.is_empty()).file_saved, 0);
+            assert_eq!(api.get(&["configs"]).unwrap()["mode"], "rule");
+            assert_eq!(
+                crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+                original.as_bytes()
+            );
+            drop(lock);
+            session.commands.send(Command::ClearError).unwrap();
+            wait(&|s| s.error_message.is_empty());
+        }
+        session
+            .commands
+            .send(Command::SaveProfileFile("1".into(), edited.clone()))
+            .unwrap();
+        let saved = wait(&|s| s.file_saved == 1);
+        assert!(saved.error_message.is_empty(), "{}", saved.error_message);
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "direct");
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            edited.as_bytes()
+        );
+        let profile = &fixture.0.profiles().unwrap()[0];
+        assert_eq!(profile.name, "renamed");
+        assert_eq!(profile.last_update, Some(123));
+        // Inactive edits never switch or reload the active core.
+        session
+            .commands
+            .send(Command::Profile("2".into(), "edit-file".into()))
+            .unwrap();
+        wait(&|s| s.document_revision == 3);
+        session
+            .commands
+            .send(Command::SaveProfileFile(
+                "2".into(),
+                original.replace("mode: rule", "mode: global"),
+            ))
+            .unwrap();
+        wait(&|s| s.file_saved == 2);
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "direct");
+        // An update after opening cannot be overwritten by the editor.
+        session
+            .commands
+            .send(Command::Profile("1".into(), "edit-file".into()))
+            .unwrap();
+        wait(&|s| s.document_revision == 4);
+        fixture
+            .0
+            .write("profiles/1.yaml", original.as_bytes())
+            .unwrap();
+        session
+            .commands
+            .send(Command::SaveProfileFile("1".into(), edited))
+            .unwrap();
+        assert_eq!(wait(&|s| !s.error_message.is_empty()).file_saved, 2);
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            original.as_bytes()
+        );
+        drop(session);
+        assert!(api.get(&["version"]).is_err());
+    }
+
+    #[test]
+    fn log_export_keeps_latest_five_thousand_records_and_clear_updates_visible_model() {
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-log-worker-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("profiles")).unwrap();
+        let (commands, rx) = mpsc::channel();
+        let (tx, snapshots) = mpsc::sync_channel(8);
+        let home = dir.clone();
+        let thread = std::thread::spawn(move || {
+            run(
+                Store { dir: home },
+                Settings {
+                    secret: String::new(),
+                    ..Default::default()
+                },
+                rx,
+                tx,
+                Arc::new(AtomicBool::new(false)),
+            )
+        });
+        snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+        for n in 0..5005 {
+            commands
+                .send(Command::Tool(
+                    "client-error".into(),
+                    vec![format!("row-{n:04}")],
+                ))
+                .unwrap();
+        }
+        let file = dir.join("all.log");
+        commands
+            .send(Command::Tool(
+                "export-logs".into(),
+                vec![file.to_string_lossy().into_owned()],
+            ))
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+            if s.tool_info.contains("日志已导出") {
+                break;
+            }
+            assert!(Instant::now() < deadline);
+        }
+        let output = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(output.lines().count(), 5000);
+        assert!(output.lines().next().unwrap().contains("row-0005"));
+        assert!(output.lines().last().unwrap().contains("row-5004"));
+        commands.send(Command::Navigate(5)).unwrap();
+        loop {
+            let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+            if s.request_page == 5 {
+                assert_eq!(s.log_entries.len(), 5000);
+                break;
+            }
+        }
+        commands.send(Command::Action("clear-logs".into())).unwrap();
+        loop {
+            let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+            if !s.busy && s.log_entries.is_empty() {
+                assert_eq!(
+                    s.log_reset, 1,
+                    "clear acknowledgement must advance even when new log messages can follow"
+                );
+                break;
+            }
+        }
+        commands.send(Command::Shutdown).unwrap();
+        thread.join().unwrap();
+        assert_eq!(dir.parent().unwrap(), std::env::temp_dir());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn proxy_menu_commands_publish_and_persist_every_option() {
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-menu-options-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("profiles")).unwrap();
+        let (commands, receive) = mpsc::channel();
+        let (publish, snapshots) = mpsc::sync_channel(8);
+        let quit = Arc::new(AtomicBool::new(false));
+        let home = dir.clone();
+        let stop = quit.clone();
+        let thread = std::thread::spawn(move || {
+            run(
+                Store { dir: home },
+                Settings {
+                    secret: String::new(),
+                    ..Default::default()
+                },
+                receive,
+                publish,
+                stop,
+            )
+        });
+        let mut revision = snapshots
+            .recv_timeout(Duration::from_secs(3))
+            .unwrap()
+            .settings_revision;
+        let cases = [
+            ("风格", "proxy_layout", vec!["列表", "标签页", "折叠分组"]),
+            ("排序", "proxy_sort", vec!["默认", "延迟", "名称"]),
+            ("布局", "proxy_density", vec!["宽松", "标准", "紧凑"]),
+            ("尺寸", "proxy_card", vec!["宽松", "标准", "紧凑"]),
+            ("图标样式", "proxy_icon", vec!["色块", "纯图标", "隐藏"]),
+            ("隐藏超时代理", "hide_timeouts", vec!["true", "false"]),
+        ];
+        for (section, field, options) in cases {
+            for option in options {
+                commands
+                    .send(Command::Tool(
+                        "proxy-option".into(),
+                        vec![section.into(), option.into()],
+                    ))
+                    .unwrap();
+                let updated = loop {
+                    let snapshot = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                    assert!(
+                        snapshot.error_message.is_empty(),
+                        "{}",
+                        snapshot.error_message
+                    );
+                    assert!(
+                        !snapshot.busy,
+                        "display-only options must not lock node controls"
+                    );
+                    if !snapshot.busy && snapshot.settings_revision > revision {
+                        break snapshot;
+                    }
+                };
+                revision = updated.settings_revision;
+                let expected = if field == "hide_timeouts" {
+                    Value::Bool(option == "true")
+                } else {
+                    Value::String(option.into())
+                };
+                assert_eq!(
+                    serde_json::to_value(&updated.settings).unwrap()[field],
+                    expected
+                );
+                let restored = Store { dir: dir.clone() }.settings().unwrap();
+                assert_eq!(serde_json::to_value(restored).unwrap()[field], expected);
+            }
+        }
+        for enabled in [true, false, true] {
+            commands
+                .send(Command::Tool(
+                    "log-output".into(),
+                    vec![enabled.to_string()],
+                ))
+                .unwrap();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                assert!(s.error_message.is_empty());
+                assert!(!s.busy);
+                if s.settings.open_logs == enabled {
+                    break;
+                }
+            }
+            assert_eq!(
+                Store { dir: dir.clone() }.settings().unwrap().open_logs,
+                enabled
+            );
+        }
+        for (label, mode, dark) in [
+            ("深色", "dark", true),
+            ("浅色", "light", false),
+            ("跟随系统", "system", platform::system_dark()),
+        ] {
+            commands
+                .send(Command::Tool("theme-mode".into(), vec![label.into()]))
+                .unwrap();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                assert!(s.error_message.is_empty());
+                assert!(!s.busy);
+                if s.settings.theme_mode.as_deref() == Some(mode) {
+                    assert_eq!(s.settings.dark, dark);
+                    break;
+                }
+            }
+            assert_eq!(
+                Store { dir: dir.clone() }
+                    .settings()
+                    .unwrap()
+                    .theme_mode
+                    .as_deref(),
+                Some(mode)
+            );
+        }
+        for enabled in [true, false] {
+            commands
+                .send(Command::Tool(
+                    "traffic-scope".into(),
+                    vec![enabled.to_string()],
+                ))
+                .unwrap();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                assert!(s.error_message.is_empty());
+                assert!(!s.busy);
+                if s.settings.only_statistics_proxy == enabled {
+                    break;
+                }
+            }
+            assert_eq!(
+                Store { dir: dir.clone() }
+                    .settings()
+                    .unwrap()
+                    .only_statistics_proxy,
+                enabled
+            );
+        }
+        for (run, silent) in [(false, true), (true, false)] {
+            commands
+                .send(Command::Tool(
+                    "startup-preferences".into(),
+                    vec![run.to_string(), silent.to_string()],
+                ))
+                .unwrap();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                assert!(s.error_message.is_empty());
+                assert!(!s.busy);
+                if s.settings.auto_run == Some(run) && s.settings.silent_launch == silent {
+                    break;
+                }
+            }
+            let saved = Store { dir: dir.clone() }.settings().unwrap();
+            assert_eq!(saved.auto_run, Some(run));
+            assert_eq!(saved.silent_launch, silent);
+        }
+        let dashboard_prefs = crate::dashboard_ui::Preferences {
+            widths: std::collections::BTreeMap::from([(
+                "live".into(),
+                std::collections::BTreeMap::from([("source".into(), 196.0)]),
+            )]),
+        };
+        commands
+            .send(Command::Tool(
+                "dashboard-preferences".into(),
+                vec![serde_json::to_string(&dashboard_prefs).unwrap()],
+            ))
+            .unwrap();
+        loop {
+            let snapshot = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert!(
+                !snapshot.busy,
+                "dashboard display preferences must not lock UI"
+            );
+            assert!(snapshot.error_message.is_empty());
+            if snapshot.settings.dashboard_view == dashboard_prefs {
+                break;
+            }
+        }
+        assert_eq!(
+            Store { dir: dir.clone() }
+                .settings()
+                .unwrap()
+                .dashboard_view,
+            dashboard_prefs
+        );
+        let prefs = crate::request_view::Preferences {
+            // Display preference coverage continues below the behavior checks.
+            recent: true,
+            grouping: "exit".into(),
+            widths: std::collections::BTreeMap::from([(
+                "recent".into(),
+                std::collections::BTreeMap::from([("process".into(), 192.0)]),
+            )]),
+        };
+        for timeout in crate::selection::TIMEOUTS {
+            commands
+                .send(Command::Tool(
+                    "proxy-behavior".into(),
+                    vec!["false".into(), format!("{timeout} ms")],
+                ))
+                .unwrap();
+            loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                assert!(s.error_message.is_empty(), "{}", s.error_message);
+                assert!(!s.busy, "behavior preferences must not lock the page");
+                if s.settings.proxy_behavior.delay_timeout == timeout
+                    && !s.settings.proxy_behavior.close_connections
+                {
+                    break;
+                }
+            }
+            let restored = Store { dir: dir.clone() }.settings().unwrap();
+            assert_eq!(restored.proxy_behavior.delay_timeout, timeout);
+            assert!(!restored.proxy_behavior.close_connections);
+        }
+        commands
+            .send(Command::Tool(
+                "request-preferences".into(),
+                vec![serde_json::to_string(&prefs).unwrap()],
+            ))
+            .unwrap();
+        let updated = loop {
+            let snapshot = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert!(snapshot.error_message.is_empty());
+            assert!(
+                !snapshot.busy,
+                "request display preferences must not lock the UI"
+            );
+            if snapshot.settings_revision > revision {
+                break snapshot;
+            }
+        };
+        assert_eq!(updated.settings.request_view, prefs);
+        assert_eq!(
+            Store { dir: dir.clone() }.settings().unwrap().request_view,
+            prefs
+        );
+        commands.send(Command::Shutdown).unwrap();
+        thread.join().unwrap();
+        assert_eq!(
+            dir.canonicalize().unwrap().parent().unwrap(),
+            std::env::temp_dir().canonicalize().unwrap()
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+#[cfg(test)]
+mod proxy_regressions {
+    use super::*;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::{atomic::AtomicUsize, Mutex},
+        thread,
+    };
+    struct Fixture {
+        dir: std::path::PathBuf,
+        stop: Arc<AtomicBool>,
+        server: Option<thread::JoinHandle<()>>,
+        worker: Option<thread::JoinHandle<()>>,
+        commands: mpsc::Sender<Command>,
+        snapshots: Receiver<Snapshot>,
+        requests: Arc<AtomicUsize>,
+        log_requests: Arc<AtomicUsize>,
+        urls: Arc<Mutex<Vec<String>>>,
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = self.commands.send(Command::Shutdown);
+            if let Some(t) = self.worker.take() {
+                let _ = t.join();
+            }
+            self.stop.store(true, Ordering::Relaxed);
+            if let Some(t) = self.server.take() {
+                let _ = t.join();
+            }
+            if self.dir.parent() == Some(std::env::temp_dir().as_path()) {
+                let _ = std::fs::remove_dir_all(&self.dir);
+            }
+        }
+    }
+    impl Fixture {
+        fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "flclash-proxy-regression-{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(dir.join("profiles")).unwrap();
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let stop = Arc::new(AtomicBool::new(false));
+            let stopped = stop.clone();
+            let requests = Arc::new(AtomicUsize::new(0));
+            let counted = requests.clone();
+            let log_requests = Arc::new(AtomicUsize::new(0));
+            let log_counted = log_requests.clone();
+            let urls = Arc::new(Mutex::new(Vec::new()));
+            let captured = urls.clone();
+            let names: Vec<String> = (0..1103).map(|n| format!("n{n}")).collect();
+            let mut all = serde_json::Map::new();
+            all.insert("Large".into(),json!({"type":"Selector","all":names,"now":"n0","testUrl":"https://probe-a.invalid/"}));
+            all.insert("Small".into(),json!({"type":"Selector","all":["n0"],"now":"n0","testUrl":"https://probe-b.invalid/"}));
+            for n in names {
+                all.insert(n, json!({"type":"Shadowsocks"}));
+            }
+            let proxies = Arc::new(json!({"proxies":all}).to_string());
+            let server = thread::spawn(move || {
+                let mut handles = Vec::new();
+                while !stopped.load(Ordering::Relaxed) {
+                    match listener.accept() {
+                        Ok((mut socket, _)) => {
+                            let count = counted.clone();
+                            let log_count = log_counted.clone();
+                            let urls = captured.clone();
+                            let proxies = proxies.clone();
+                            handles.push(thread::spawn(move || {
+                                use std::io::BufRead;
+                                socket.set_nonblocking(false).unwrap();
+                                socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+                                let mut reader = BufReader::new(socket.try_clone().unwrap());
+                                // Serve persistent HTTP/1.1 requests instead of racing a
+                                // half-close against reqwest's connection pool on Windows.
+                                loop {
+                                    let mut first = String::new();
+                                    match reader.read_line(&mut first) {
+                                        Ok(0) | Err(_) => return,
+                                        Ok(_) => {}
+                                    }
+                                    let Some(path) = first.split_whitespace().nth(1) else {return;};
+                                    let mut body_len = 0;
+                                    loop {
+                                        let mut line = String::new();
+                                        if reader.read_line(&mut line).unwrap_or(0) == 0 {return;}
+                                        if line == "\r\n" {break;}
+                                        if let Some((name, value)) = line.split_once(':') {
+                                            if name.eq_ignore_ascii_case("content-length") {
+                                                body_len = value.trim().parse::<usize>().unwrap();
+                                            }
+                                        }
+                                    }
+                                    assert!(body_len <= 16 * 1024);
+                                    let mut body = vec![0; body_len];
+                                    if reader.read_exact(&mut body).is_err() {return;}
+                                    let url = url::Url::parse(&format!("http://{address}{path}")).unwrap();
+                                    if url.path() != "/memory" {count.fetch_add(1,Ordering::Relaxed);}
+                                    let body = match url.path() {
+                                        "/logs" => {log_count.fetch_add(1,Ordering::Relaxed);json!({"type":"info","payload":"fixture background log"}).to_string()},
+                                        "/version" => json!({"version":"fixture"}).to_string(),
+                                        "/configs" => json!({"mode":"rule"}).to_string(),
+                                        "/connections" => json!({"connections":[]}).to_string(),
+                                        "/memory" => {thread::sleep(Duration::from_millis(700));json!({"inuse":0}).to_string()},
+                                        "/proxies" => (*proxies).clone(),
+                                        "/proxies/n0/delay" => {
+                                            let target=url.query_pairs().find(|(k,_)|k=="url").unwrap().1.to_string();
+                                            urls.lock().unwrap().push(target.clone());
+                                            thread::sleep(Duration::from_millis(450));
+                                            json!({"delay":if target.contains("probe-a"){87}else{222}}).to_string()
+                                        },
+                                        _ => "{}".into()
+                                    };
+                                    let body = format!("{body}\n");
+                                    let response=format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{}",body.len(),body);
+                                    if socket.write_all(response.as_bytes()).is_err() {return;}
+                                }
+                            }));
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(2))
+                        }
+                        Err(e) => panic!("{e}"),
+                    }
+                }
+                for h in handles {
+                    h.join().unwrap();
+                }
+            });
+            let (commands, receive) = mpsc::channel();
+            let (publish, snapshots) = mpsc::sync_channel(8);
+            let home = dir.clone();
+            let worker = thread::spawn(move || {
+                run(
+                    Store { dir: home },
+                    Settings {
+                        secret: String::new(),
+                        ..Default::default()
+                    },
+                    receive,
+                    publish,
+                    Arc::new(AtomicBool::new(false)),
+                )
+            });
+            let fixture = Self {
+                dir,
+                stop,
+                server: Some(server),
+                worker: Some(worker),
+                commands,
+                snapshots,
+                requests,
+                log_requests,
+                urls,
+            };
+            let connecting = Instant::now();
+            fixture
+                .commands
+                .send(Command::Connect(Settings {
+                    endpoint: format!("http://{address}"),
+                    secret: String::new(),
+                    ..Default::default()
+                }))
+                .unwrap();
+            fixture.until(|s| s.connected && !s.busy);
+            assert!(
+                connecting.elapsed() < Duration::from_millis(600),
+                "initial metadata must not wait for the memory stream"
+            );
+            fixture
+        }
+        #[track_caller]
+        fn until(&self, test: impl Fn(&Snapshot) -> bool) -> Snapshot {
+            let start = Instant::now();
+            loop {
+                let s = self.snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                assert!(
+                    s.error_message.is_empty(),
+                    "{}; fixture logs: {}",
+                    s.error_message,
+                    s.logs
+                );
+                if test(&s) {
+                    return s;
+                }
+                assert!(
+                    start.elapsed() < Duration::from_secs(5),
+                    "fixture timeout: page={}, group={}, nodes={}, first={:?}, probes={:?}",
+                    s.request_page,
+                    s.selected_group,
+                    s.nodes.len(),
+                    s.nodes
+                        .first()
+                        .map(|n| (n.name.as_str(), n.delay.as_str(), n.phase.as_str())),
+                    self.urls.lock().unwrap()
+                );
+            }
+        }
+    }
+    #[test]
+    #[ignore = "isolated loopback log stream; no external traffic"]
+    fn log_output_survives_page_and_visibility_changes_and_stops_when_disabled() {
+        let fixture = Fixture::new();
+        assert_eq!(fixture.log_requests.load(Ordering::Relaxed), 0);
+        fixture
+            .commands
+            .send(Command::Tool("log-output".into(), vec!["true".into()]))
+            .unwrap();
+        fixture.until(|s| s.settings.open_logs);
+        fixture.commands.send(Command::Navigate(1)).unwrap();
+        fixture.until(|s| s.request_page == 1);
+        fixture.commands.send(Command::Visible(false)).unwrap();
+        thread::sleep(Duration::from_millis(200));
+        let before = fixture.log_requests.load(Ordering::Relaxed);
+        let clock = Instant::now();
+        while fixture.log_requests.load(Ordering::Relaxed) <= before {
+            assert!(
+                clock.elapsed() < Duration::from_secs(3),
+                "hidden worker stopped collecting logs"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        fixture.commands.send(Command::Visible(true)).unwrap();
+        fixture.until(|s| s.logs.contains("[info] fixture background log"));
+        fixture
+            .commands
+            .send(Command::Tool("log-output".into(), vec!["false".into()]))
+            .unwrap();
+        let disabled = fixture.until(|s| !s.settings.open_logs);
+        assert!(
+            disabled.logs.contains("fixture background log"),
+            "disabling must preserve history"
+        );
+        thread::sleep(Duration::from_millis(100));
+        let after = fixture.log_requests.load(Ordering::Relaxed);
+        thread::sleep(Duration::from_millis(650));
+        assert_eq!(
+            fixture.log_requests.load(Ordering::Relaxed),
+            after,
+            "disabled stream must not reconnect"
+        );
+    }
+
+    #[test]
+    #[ignore = "isolated loopback controller; verifies cache navigation and background URL-scoped tests"]
+    fn cached_navigation_has_every_node_and_probes_do_not_block_group_switching() {
+        let f = Fixture::new();
+        let count = f.requests.load(Ordering::Relaxed);
+        let started = Instant::now();
+        f.commands.send(Command::Navigate(1)).unwrap();
+        let s = f.until(|s| s.request_page == 1 && !s.busy);
+        assert_eq!(s.nodes.len(), 1103);
+        assert_eq!(
+            f.requests.load(Ordering::Relaxed),
+            count,
+            "opening the cached proxy page must not wait for network refresh"
+        );
+        assert!(started.elapsed() < Duration::from_secs(1));
+        f.commands
+            .send(Command::Tool(
+                "node-test".into(),
+                vec!["Large".into(), "n0".into()],
+            ))
+            .unwrap();
+        f.until(|s| s.nodes.iter().any(|n| n.phase == "running"));
+        let started = Instant::now();
+        f.commands.send(Command::Group("Small".into())).unwrap();
+        let s = f.until(|s| s.selected_group == "Small" && !s.busy);
+        assert!(
+            started.elapsed() < Duration::from_millis(300),
+            "probe must not hold the worker command queue"
+        );
+        assert_eq!(s.nodes[0].delay, "未测速");
+        assert!(s.nodes[0].phase.is_empty());
+        f.commands
+            .send(Command::Tool(
+                "node-test".into(),
+                vec!["Small".into(), "n0".into()],
+            ))
+            .unwrap();
+        f.until(|s| {
+            s.selected_group == "Small"
+                && s.nodes
+                    .first()
+                    .is_some_and(|n| n.delay == "222 ms" && n.phase.is_empty())
+        });
+        f.commands.send(Command::Group("Large".into())).unwrap();
+        f.until(|s| {
+            s.selected_group == "Large" && s.nodes.first().is_some_and(|n| n.delay == "87 ms")
+        });
+        let urls = f.urls.lock().unwrap();
+        assert_eq!(urls.len(), 2);
+        assert!(
+            urls.iter().any(|u| u == "https://probe-a.invalid/")
+                && urls.iter().any(|u| u == "https://probe-b.invalid/")
+        );
+    }
+    #[test]
+    #[ignore = "isolated loopback controller; verifies picker cache and independent sidebar query"]
+    fn picker_keeps_dashboard_active_and_restores_sidebar_query() {
+        let f = Fixture::new();
+        f.commands.send(Command::Navigate(1)).unwrap();
+        f.until(|s| s.request_page == 1 && s.nodes.len() == 1103);
+        f.commands.send(Command::Search("n1099".into())).unwrap();
+        f.until(|s| s.nodes.len() == 1 && s.nodes[0].name == "n1099");
+        f.commands.send(Command::Navigate(0)).unwrap();
+        f.until(|s| s.request_page == 0 && !s.proxy_picker);
+        f.commands
+            .send(Command::ProxyPicker(true, "Small".into(), String::new()))
+            .unwrap();
+        let s = f.until(|s| s.proxy_picker && s.selected_group == "Small" && s.nodes.len() == 1);
+        assert_eq!(
+            s.request_page, 0,
+            "picker must not navigate away from dashboard"
+        );
+        assert!(!s.proxy_groups.is_empty());
+        assert!(!s.busy);
+        f.commands.send(Command::Search("n0".into())).unwrap();
+        f.until(|s| s.proxy_picker && s.nodes.len() == 1 && s.nodes[0].name == "n0");
+        f.commands
+            .send(Command::ProxyPicker(false, String::new(), "n1099".into()))
+            .unwrap();
+        f.until(|s| !s.proxy_picker && s.request_page == 0 && s.nodes.is_empty());
+        f.commands.send(Command::Navigate(1)).unwrap();
+        f.until(|s| s.request_page == 1 && s.selected_group == "Small" && s.nodes.is_empty());
+        f.commands.send(Command::Group("Large".into())).unwrap();
+        let s = f.until(|s| s.selected_group == "Large" && s.nodes.len() == 1);
+        assert_eq!(s.nodes[0].name, "n1099");
+    }
+}

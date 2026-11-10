@@ -1,0 +1,1410 @@
+//! A local HTTP/1.1 interception proxy. It sits in front of mihomo's mixed port:
+//! the browser's proxy points here, decrypted hosts are terminated with a
+//! certificate from `ca::Authority`, and every request is forwarded to the
+//! upstream through mihomo so routing, rules and DNS stay the core's job.
+//!
+//! HTTP/2, WebSocket upgrades, rewrites, scripts and map-local are not ported
+//! yet; a request that needs them is still forwarded as HTTP/1.1.
+use super::ca::Authority;
+use super::{base64, body, MitmAction, MitmBody, MitmExchange, MitmExchangeSummary};
+use anyhow::{bail, Context, Result};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
+use rustls::{
+    ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, StreamOwned,
+};
+use std::{
+    collections::{BTreeMap, HashMap, VecDeque},
+    io::{BufRead, BufReader, Read, Write},
+    net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs},
+    path::PathBuf,
+    str::FromStr,
+    sync::{
+        atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+    thread::{self, JoinHandle},
+    time::{Duration, Instant},
+};
+
+const MAX_HEAD: usize = 64 * 1024;
+const MAX_SESSIONS: usize = 256;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+
+#[derive(Clone)]
+pub struct Config {
+    pub data: PathBuf,
+    pub listen: SocketAddr,
+    /// mihomo's mixed HTTP port; `None` dials the origin directly (tests).
+    pub upstream: Option<SocketAddr>,
+    /// Hostnames to decrypt, with the same leading `-` exclusion and `*` glob as
+    /// the upstream list.
+    pub decrypt: Vec<String>,
+    pub capture: bool,
+    pub capture_entries: usize,
+    pub capture_bytes: usize,
+    pub max_body: usize,
+    /// Extra roots for the upstream side, on top of the Windows store.
+    pub extra_roots: Vec<CertificateDer<'static>>,
+}
+
+pub struct Proxy {
+    address: SocketAddr,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    capture: Arc<Capture>,
+    certificate: super::MitmCertificate,
+}
+
+impl Proxy {
+    pub fn start(config: Config) -> Result<Self> {
+        let authority = Arc::new(Authority::load_or_create(&config.data)?);
+        let certificate = authority.info();
+        let roots = Arc::new(root_store(&config.extra_roots)?);
+        let capture = Arc::new(Capture::new(config.capture_entries, config.capture_bytes));
+        let listener = TcpListener::bind(config.listen)
+            .with_context(|| format!("无法监听 MITM 端口 {}", config.listen))?;
+        listener.set_nonblocking(true)?;
+        let address = listener.local_addr()?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let sessions = Arc::new(AtomicUsize::new(0));
+        let shared = Arc::new(Shared {
+            authority,
+            roots,
+            config: config.clone(),
+            capture: capture.clone(),
+        });
+        let thread_stop = stop.clone();
+        let thread = thread::Builder::new()
+            .name("mitm-proxy".into())
+            .spawn(move || loop {
+                if thread_stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let _ = stream.set_nonblocking(false);
+                        if sessions.load(Ordering::Relaxed) >= MAX_SESSIONS {
+                            drop(stream);
+                            continue;
+                        }
+                        sessions.fetch_add(1, Ordering::Relaxed);
+                        let shared = shared.clone();
+                        let sessions = sessions.clone();
+                        let _ = thread::Builder::new()
+                            .name("mitm-session".into())
+                            .stack_size(512 * 1024)
+                            .spawn(move || {
+                                let _guard = SessionGuard(sessions);
+                                if let Err(error) = serve(stream, &shared) {
+                                    #[cfg(test)]
+                                    eprintln!("mitm session error: {error:#}");
+                                }
+                            });
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(25));
+                    }
+                    Err(_) => thread::sleep(Duration::from_millis(50)),
+                }
+            })
+            .context("无法启动 MITM 线程")?;
+        Ok(Self {
+            address,
+            stop,
+            thread: Some(thread),
+            capture,
+            certificate,
+        })
+    }
+
+    pub fn address(&self) -> SocketAddr {
+        self.address
+    }
+
+    pub fn certificate(&self) -> super::MitmCertificate {
+        self.certificate.clone()
+    }
+
+    pub fn capture(&self) -> Arc<Capture> {
+        self.capture.clone()
+    }
+}
+
+impl Drop for Proxy {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+struct SessionGuard(Arc<AtomicUsize>);
+impl Drop for SessionGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+struct Shared {
+    authority: Arc<Authority>,
+    roots: Arc<RootCertStore>,
+    config: Config,
+    capture: Arc<Capture>,
+}
+
+fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
+    let mut roots = RootCertStore::empty();
+    let native = rustls_native_certs::load_native_certs();
+    for certificate in native.certs {
+        let _ = roots.add(certificate);
+    }
+    for certificate in extra {
+        roots.add(certificate.clone())?;
+    }
+    if roots.is_empty() {
+        bail!("没有可用的上游根证书，无法验证目标服务器");
+    }
+    Ok(roots)
+}
+
+fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
+    client.set_read_timeout(Some(Duration::from_secs(30)))?;
+    client.set_write_timeout(Some(Duration::from_secs(30)))?;
+    let mut reader = BufReader::new(client.try_clone()?);
+    let head = read_head(&mut reader)?.context("客户端未发送请求")?;
+    let mut parts = head.line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let target = parts.next().unwrap_or("");
+    if !method.eq_ignore_ascii_case("CONNECT") {
+        return plain(client, reader, head, shared);
+    }
+    drop(reader);
+    let (host, port) = split_target(target)?;
+    if !decrypts(&shared.config.decrypt, &host) {
+        return tunnel(client, target, shared);
+    }
+    client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
+    client.flush()?;
+    let issued = shared.authority.issue(&host)?;
+    let tls = server_tls(&issued, client)?;
+    let mut stream = Buffered::new(tls);
+    let request = read_head(&mut stream)?.context("TLS 内没有请求")?;
+    let started = Instant::now();
+    let start = chrono::Utc::now();
+    let mut request_parts = request.line.split_whitespace();
+    let method = request_parts.next().unwrap_or("").to_string();
+    let target = request_parts.next().unwrap_or("/").to_string();
+    let (path, url) = request_path(&target, &host, port);
+    let request_body = match read_body(&mut stream, &request, shared.config.max_body, false) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            respond_error(&mut stream, 400, &error.to_string())?;
+            return Ok(());
+        }
+    };
+    let record = ExchangeStart {
+        started,
+        start: start.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        method: method.clone(),
+        url: url.clone(),
+        request_header: header_map(&request.headers),
+        request: request_body.clone(),
+    };
+    match forward(&request, &path, &host, port, &request_body, shared) {
+        Ok(response) => {
+            write_response(&mut stream, &response)?;
+            if shared.config.capture {
+                shared.capture.push(
+                    record.finish(response.status, &response.headers, response.body, ""),
+                    shared.config.max_body,
+                );
+            }
+        }
+        Err(error) => {
+            let message = format!("MITM 转发失败：{error}");
+            respond_error(&mut stream, 502, &message)?;
+            if shared.config.capture {
+                let summary = record.finish(0, &[], Vec::new(), &message);
+                shared.capture.push(summary, shared.config.max_body);
+            }
+        }
+    }
+    stream.get_mut().conn.send_close_notify();
+    let _ = stream.flush();
+    // Drain the client's close_notify so Windows does not reset the socket for
+    // unread data after a clean TLS shutdown.
+    let _ = stream
+        .get_mut()
+        .sock
+        .set_read_timeout(Some(Duration::from_millis(250)));
+    let mut sink = [0u8; 1024];
+    loop {
+        match stream.read(&mut sink) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn plain(
+    client: TcpStream,
+    reader: BufReader<TcpStream>,
+    request: Head,
+    shared: &Shared,
+) -> Result<()> {
+    let result = plain_inner(client, reader, request, shared);
+    #[cfg(test)]
+    if let Err(error) = &result {
+        eprintln!("plain error: {error:#}");
+    }
+    result
+}
+
+fn plain_inner(
+    mut client: TcpStream,
+    mut reader: BufReader<TcpStream>,
+    request: Head,
+    shared: &Shared,
+) -> Result<()> {
+    let target = request
+        .line
+        .split_whitespace()
+        .nth(1)
+        .unwrap_or("/")
+        .to_string();
+    let url = match url::Url::parse(&target) {
+        Ok(url) => url,
+        Err(error) => {
+            respond_error(&mut client, 400, &format!("HTTP 代理请求目标无效：{error}"))?;
+            return Ok(());
+        }
+    };
+    if url.scheme() != "http" {
+        respond_error(&mut client, 400, "非 CONNECT 的 HTTPS 请求不受支持")?;
+        return Ok(());
+    }
+    let host = url.host_str().unwrap_or("").to_string();
+    let port = url.port_or_known_default().unwrap_or(80);
+    let path = match url.query() {
+        Some(query) => format!("{}?{query}", url.path()),
+        None => url.path().to_string(),
+    };
+    let body = match read_body(&mut reader, &request, shared.config.max_body, false) {
+        Ok(body) => body,
+        Err(error) => {
+            respond_error(&mut client, 413, &error.to_string())?;
+            return Ok(());
+        }
+    };
+    let method = request.line.split_whitespace().next().unwrap_or("GET");
+    let started = Instant::now();
+    let start = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let mut lines = vec![if shared.config.upstream.is_some() {
+        format!("{method} {target} HTTP/1.1")
+    } else {
+        format!("{method} {path} HTTP/1.1")
+    }];
+    let mut has_host = false;
+    for (name, value) in &request.headers {
+        if hop_by_hop(name) || name.eq_ignore_ascii_case("content-length") {
+            continue;
+        }
+        if name.eq_ignore_ascii_case("host") {
+            has_host = true;
+        }
+        lines.push(format!("{name}: {value}"));
+    }
+    if !has_host {
+        lines.push(format!("Host: {host}"));
+    }
+    lines.push("Connection: close".into());
+    if !body.is_empty() {
+        lines.push(format!("Content-Length: {}", body.len()));
+    }
+    let outcome: Result<Response> = (|| {
+        let mut upstream = match shared.config.upstream {
+            Some(proxy) => TcpStream::connect_timeout(&proxy, CONNECT_TIMEOUT)
+                .with_context(|| format!("无法连接上游代理 {proxy}"))?,
+            None => TcpStream::connect_timeout(
+                &(host.as_str(), port)
+                    .to_socket_addrs()?
+                    .next()
+                    .context("无法解析上游主机")?,
+                CONNECT_TIMEOUT,
+            )?,
+        };
+        upstream.write_all(lines.join("\r\n").as_bytes())?;
+        upstream.write_all(b"\r\n\r\n")?;
+        upstream.write_all(&body)?;
+        upstream.flush()?;
+        let mut upstream = BufReader::new(upstream);
+        let response = read_head(&mut upstream)?.context("上游没有响应")?;
+        let mut status_line = response.line.splitn(3, ' ');
+        let _version = status_line.next();
+        let status = status_line.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+        let reason = status_line.next().unwrap_or("").to_string();
+        let response_body = read_body(&mut upstream, &response, shared.config.max_body, true)?;
+        Ok(Response {
+            status,
+            reason,
+            headers: response.headers,
+            body: response_body,
+        })
+    })();
+    let response = match outcome {
+        Ok(response) => response,
+        Err(error) => {
+            #[cfg(test)]
+            eprintln!("plain upstream error: {error:#}");
+            respond_error(&mut client, 502, &format!("MITM 转发失败：{error}"))?;
+            return Ok(());
+        }
+    };
+    write_response(&mut client, &response)?;
+    // A plain HTTP proxy connection is closed after one request. Send FIN
+    // before dropping and drain what the client already queued, so Windows does
+    // not turn the close into a reset.
+    let _ = client.flush();
+    let _ = client.shutdown(std::net::Shutdown::Write);
+    let _ = client.set_read_timeout(Some(Duration::from_millis(100)));
+    let mut sink = [0u8; 512];
+    loop {
+        match reader.read(&mut sink) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+    if shared.config.capture {
+        let record = ExchangeStart {
+            started,
+            start,
+            method: method.to_string(),
+            url: target,
+            request_header: header_map(&request.headers),
+            request: body,
+        };
+        shared.capture.push(
+            record.finish(response.status, &response.headers, response.body, ""),
+            shared.config.max_body,
+        );
+    }
+    Ok(())
+}
+
+fn tunnel(mut client: TcpStream, target: &str, shared: &Shared) -> Result<()> {
+    let (host, port) = split_target(target)?;
+    let mut upstream = connect_target(shared.config.upstream, &host, port)?;
+    client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
+    client.flush()?;
+    client.set_read_timeout(None)?;
+    client.set_write_timeout(None)?;
+    upstream.set_read_timeout(None)?;
+    upstream.set_write_timeout(None)?;
+    let mut client_read = client.try_clone()?;
+    let mut upstream_write = upstream.try_clone()?;
+    let relay = thread::spawn(move || {
+        let _ = std::io::copy(&mut client_read, &mut upstream_write);
+        let _ = upstream_write.shutdown(std::net::Shutdown::Write);
+    });
+    let mut upstream_read = upstream;
+    let _ = std::io::copy(&mut upstream_read, &mut client);
+    let _ = client.shutdown(std::net::Shutdown::Write);
+    let _ = relay.join();
+    Ok(())
+}
+
+fn server_tls(
+    issued: &super::ca::Issued,
+    stream: TcpStream,
+) -> Result<StreamOwned<ServerConnection, TcpStream>> {
+    let certs = vec![CertificateDer::from(pem_der(&issued.cert_pem))];
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(pem_der(&issued.key_pem)));
+    let mut config = ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certs, key)?;
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(StreamOwned::new(
+        ServerConnection::new(Arc::new(config))?,
+        stream,
+    ))
+}
+
+fn client_tls(
+    host: &str,
+    port: u16,
+    shared: &Shared,
+) -> Result<StreamOwned<ClientConnection, TcpStream>> {
+    let stream = connect_target(shared.config.upstream, host, port)?;
+    let _ = stream.set_nodelay(true);
+    let mut config = ClientConfig::builder()
+        .with_root_certificates(shared.roots.as_ref().clone())
+        .with_no_client_auth();
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    let name = match IpAddr::from_str(host) {
+        Ok(ip) => ServerName::IpAddress(ip.into()),
+        Err(_) => ServerName::try_from(host.to_string()).context("无效的上游主机名")?,
+    };
+    let mut stream = StreamOwned::new(
+        ClientConnection::new(Arc::new(config), name)?,
+        stream,
+    );
+    while stream.conn.is_handshaking() {
+        stream
+            .conn
+            .complete_io(&mut stream.sock)
+            .context("上游 TLS 握手失败")?;
+    }
+    Ok(stream)
+}
+
+struct Response {
+    status: u16,
+    reason: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+fn forward(
+    request: &Head,
+    path: &str,
+    host: &str,
+    port: u16,
+    body: &[u8],
+    shared: &Shared,
+) -> Result<Response> {
+    let tls = client_tls(host, port, shared)?;
+    let mut upstream = Buffered::new(tls);
+    let mut lines = Vec::new();
+    let method = request.line.split_whitespace().next().unwrap_or("GET");
+    lines.push(format!("{method} {path} HTTP/1.1"));
+    let mut has_host = false;
+    for (name, value) in &request.headers {
+        if hop_by_hop(name) || name.eq_ignore_ascii_case("content-length") {
+            continue;
+        }
+        if name.eq_ignore_ascii_case("host") {
+            has_host = true;
+        }
+        lines.push(format!("{name}: {value}"));
+    }
+    if !has_host {
+        lines.push(format!("Host: {host}"));
+    }
+    let connection = request
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("connection"))
+        .map(|(_, value)| value.to_ascii_lowercase())
+        .unwrap_or_default();
+    lines.push("Connection: close".into());
+    if !body.is_empty() || method.eq_ignore_ascii_case("POST") || method.eq_ignore_ascii_case("PUT")
+    {
+        lines.push(format!("Content-Length: {}", body.len()));
+    }
+    let head = lines.join("\r\n") + "\r\n\r\n";
+    upstream.write_all(head.as_bytes())?;
+    upstream.write_all(body)?;
+    upstream.flush()?;
+    let response = read_head(&mut upstream)?.context("上游没有响应")?;
+    let mut status_line = response.line.splitn(3, ' ');
+    let _version = status_line.next();
+    let status = status_line
+        .next()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    let reason = status_line.next().unwrap_or("").to_string();
+    let body = read_body(&mut upstream, &response, shared.config.max_body, true)?;
+    let mut headers = response.headers.clone();
+    if connection.contains("close") {
+        headers.push(("Connection".into(), "close".into()));
+    }
+    Ok(Response {
+        status,
+        reason,
+        headers,
+        body,
+    })
+}
+
+fn write_response<W: Write>(stream: &mut W, response: &Response) -> Result<()> {
+    let mut head = format!("HTTP/1.1 {} {}\r\n", response.status, response.reason);
+    for (name, value) in &response.headers {
+        if hop_by_hop(name) || name.eq_ignore_ascii_case("content-length") {
+            continue;
+        }
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    head.push_str(&format!("Content-Length: {}\r\n", response.body.len()));
+    head.push_str("Connection: close\r\n\r\n");
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(&response.body)?;
+    stream.flush()?;
+    Ok(())
+}
+
+fn respond_error<W: Write>(stream: &mut W, status: u16, message: &str) -> Result<()> {
+    let body = message.as_bytes();
+    let head = format!(
+        "HTTP/1.1 {status} Error\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()?;
+    Ok(())
+}
+
+fn connect_target(proxy: Option<SocketAddr>, host: &str, port: u16) -> Result<TcpStream> {
+    let mut stream = match proxy {
+        Some(proxy) => {
+            let mut stream = TcpStream::connect_timeout(&proxy, CONNECT_TIMEOUT)
+                .with_context(|| format!("无法连接上游代理 {proxy}"))?;
+            stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+            stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
+            write!(stream, "CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n")?;
+            stream.flush()?;
+            let response = {
+                let mut reader = BufReader::new(stream.try_clone()?);
+                read_head(&mut reader)?.context("上游代理没有响应")?
+            };
+            let status = response
+                .line
+                .split_whitespace()
+                .nth(1)
+                .and_then(|value| value.parse::<u16>().ok())
+                .unwrap_or(0);
+            if status != 200 {
+                bail!("上游代理拒绝 CONNECT {host}:{port}：{}", response.line);
+            }
+            stream
+        }
+        None => {
+            let address = (host, port)
+                .to_socket_addrs()?
+                .next()
+                .context("无法解析上游主机")?;
+            TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?
+        }
+    };
+    stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(30)))?;
+    Ok(stream)
+}
+
+struct Head {
+    line: String,
+    headers: Vec<(String, String)>,
+}
+
+fn read_head<R: BufRead>(reader: &mut R) -> Result<Option<Head>> {
+    let mut line = String::new();
+    let mut total = 0usize;
+    loop {
+        line.clear();
+        if reader.read_line(&mut line)? == 0 {
+            return Ok(None);
+        }
+        total += line.len();
+        if total > MAX_HEAD {
+            bail!("请求头超过 64 KiB");
+        }
+        if !line.trim().is_empty() {
+            break;
+        }
+    }
+    let line = line.trim_end_matches(['\r', '\n']).to_string();
+    let mut headers = Vec::new();
+    loop {
+        let mut header = String::new();
+        if reader.read_line(&mut header)? == 0 {
+            bail!("请求头意外结束");
+        }
+        total += header.len();
+        if total > MAX_HEAD {
+            bail!("请求头超过 64 KiB");
+        }
+        let header = header.trim_end_matches(['\r', '\n']);
+        if header.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = header.split_once(':') {
+            headers.push((name.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    Ok(Some(Head { line, headers }))
+}
+
+fn read_body<R: Read>(
+    reader: &mut R,
+    head: &Head,
+    limit: usize,
+    eof_delimited: bool,
+) -> Result<Vec<u8>> {
+    if head
+        .headers
+        .iter()
+        .any(|(name, value)| name.eq_ignore_ascii_case("transfer-encoding") && value.contains("chunked"))
+    {
+        return read_chunked(reader, limit);
+    }
+    let length = head
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, value)| value.trim().parse::<usize>().ok());
+    if let Some(length) = length {
+        if length > limit {
+            bail!("body 超过 {limit} 字节上限");
+        }
+        let mut body = vec![0u8; length];
+        reader.read_exact(&mut body)?;
+        return Ok(body);
+    }
+    if eof_delimited {
+        let mut body = Vec::new();
+        reader
+            .take(limit as u64 + 1)
+            .read_to_end(&mut body)
+            .context("读取响应 body 失败")?;
+        if body.len() > limit {
+            bail!("body 超过 {limit} 字节上限");
+        }
+        return Ok(body);
+    }
+    Ok(Vec::new())
+}
+
+fn read_chunked<R: Read>(reader: &mut R, limit: usize) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    loop {
+        let mut line = String::new();
+        let mut bytes = [0u8; 1];
+        loop {
+            reader.read_exact(&mut bytes)?;
+            line.push(bytes[0] as char);
+            if line.ends_with("\r\n") {
+                break;
+            }
+            if line.len() > 128 {
+                bail!("chunk 长度行过长");
+            }
+        }
+        let size = usize::from_str_radix(
+            line.trim().split(';').next().unwrap_or("").trim(),
+            16,
+        )
+        .context("无效的 chunk 长度")?;
+        if size == 0 {
+            loop {
+                let mut trailer = String::new();
+                if read_line_bytes(reader, &mut trailer)? == 0 || trailer.trim().is_empty() {
+                    break;
+                }
+            }
+            break;
+        }
+        if body.len() + size > limit {
+            bail!("body 超过 {limit} 字节上限");
+        }
+        let start = body.len();
+        body.resize(start + size, 0);
+        reader.read_exact(&mut body[start..])?;
+        let mut crlf = [0u8; 2];
+        reader.read_exact(&mut crlf)?;
+    }
+    Ok(body)
+}
+
+fn read_line_bytes<R: Read>(reader: &mut R, out: &mut String) -> Result<usize> {
+    let mut total = 0usize;
+    loop {
+        let mut byte = [0u8; 1];
+        if reader.read(&mut byte)? == 0 {
+            return Ok(total);
+        }
+        total += 1;
+        out.push(byte[0] as char);
+        if out.ends_with("\r\n") {
+            return Ok(total);
+        }
+        if total > MAX_HEAD {
+            bail!("行超过 64 KiB");
+        }
+    }
+}
+
+fn header_map(headers: &[(String, String)]) -> BTreeMap<String, Vec<String>> {    let mut map = BTreeMap::new();
+    for (name, value) in headers {
+        map.entry(name.clone())
+            .or_insert_with(Vec::new)
+            .push(value.clone());
+    }
+    map
+}
+
+fn hop_by_hop(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "connection"
+            | "proxy-connection"
+            | "keep-alive"
+            | "te"
+            | "trailer"
+            | "transfer-encoding"
+            | "upgrade"
+            | "proxy-authorization"
+    )
+}
+
+fn split_target(target: &str) -> Result<(String, u16)> {
+    match target.rsplit_once(':') {
+        Some((host, port)) if !host.is_empty() => Ok((
+            host.trim_matches(['[', ']']).to_string(),
+            port.parse().unwrap_or(443),
+        )),
+        _ => Ok((target.to_string(), 443)),
+    }
+}
+
+fn request_path(target: &str, host: &str, port: u16) -> (String, String) {
+    if let Ok(url) = url::Url::parse(target) {
+        let path = match url.query() {
+            Some(query) => format!("{}?{query}", url.path()),
+            None => url.path().to_string(),
+        };
+        return (path, target.to_string());
+    }
+    let url = if port == 443 {
+        format!("https://{host}{target}")
+    } else {
+        format!("https://{host}:{port}{target}")
+    };
+    (target.to_string(), url)
+}
+
+/// The upstream list semantics: first match wins, `-host` excludes, `*` is a
+/// glob. An empty list decrypts nothing.
+pub fn decrypts(patterns: &[String], host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    for pattern in patterns {
+        let pattern = pattern.trim();
+        if pattern.is_empty() || pattern.starts_with('#') {
+            continue;
+        }
+        let (excluded, pattern) = match pattern.strip_prefix('-') {
+            Some(rest) => (true, rest.trim()),
+            None => (false, pattern),
+        };
+        if glob(pattern, &host) {
+            return !excluded;
+        }
+    }
+    false
+}
+
+fn glob(pattern: &str, host: &str) -> bool {
+    let pattern = pattern.to_ascii_lowercase();
+    if !pattern.contains('*') {
+        return pattern == host;
+    }
+    let parts: Vec<&str> = pattern.split('*').collect();
+    let mut rest = host;
+    for (index, part) in parts.iter().enumerate() {
+        if part.is_empty() {
+            continue;
+        }
+        if index == 0 {
+            if !rest.starts_with(part) {
+                return false;
+            }
+            rest = &rest[part.len()..];
+        } else if index == parts.len() - 1 {
+            return rest.ends_with(part);
+        } else {
+            match rest.find(part) {
+                Some(position) => rest = &rest[position + part.len()..],
+                None => return false,
+            }
+        }
+    }
+    true
+}
+
+fn pem_der(pem: &str) -> Vec<u8> {
+    let encoded: String = pem
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect();
+    base64::decode(&encoded)
+}
+
+/// A read-ahead wrapper that leaves buffered bytes for the body after a header.
+struct Buffered<S> {
+    inner: S,
+    buffer: Vec<u8>,
+    start: usize,
+}
+
+impl<S: Read> Buffered<S> {
+    fn new(inner: S) -> Self {
+        Self {
+            inner,
+            buffer: Vec::new(),
+            start: 0,
+        }
+    }
+    fn fill(&mut self) -> std::io::Result<usize> {
+        if self.start > 0 {
+            self.buffer.drain(..self.start);
+            self.start = 0;
+        }
+        let mut chunk = [0u8; 8192];
+        let read = self.inner.read(&mut chunk)?;
+        self.buffer.extend_from_slice(&chunk[..read]);
+        Ok(read)
+    }
+    fn get_mut(&mut self) -> &mut S {
+        &mut self.inner
+    }
+}
+
+impl<S: Read> Read for Buffered<S> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if self.start < self.buffer.len() {
+            let available = &self.buffer[self.start..];
+            let take = available.len().min(out.len());
+            out[..take].copy_from_slice(&available[..take]);
+            self.start += take;
+            return Ok(take);
+        }
+        self.inner.read(out)
+    }
+}
+
+impl<S: Write> Write for Buffered<S> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.inner.write(bytes)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl<S: Read> BufRead for Buffered<S> {
+    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+        if self.start >= self.buffer.len() {
+            let read = self.fill()?;
+            if read == 0 {
+                return Ok(&[]);
+            }
+        }
+        Ok(&self.buffer[self.start..])
+    }
+    fn consume(&mut self, amount: usize) {
+        self.start = (self.start + amount).min(self.buffer.len());
+    }
+}
+
+struct ExchangeStart {
+    started: Instant,
+    start: String,
+    method: String,
+    url: String,
+    request_header: BTreeMap<String, Vec<String>>,
+    request: Vec<u8>,
+}
+
+struct Finished {
+    detail: MitmExchange,
+    request_body: Vec<u8>,
+    response_body: Vec<u8>,
+}
+
+impl ExchangeStart {
+    fn finish(
+        self,
+        status: u16,
+        headers: &[(String, String)],
+        response_body: Vec<u8>,
+        error: &str,
+    ) -> Finished {
+        let duration = self.started.elapsed().as_millis() as i64;
+        let request_size = self.request.len() as i64;
+        let response_size = response_body.len() as i64;
+        Finished {
+            detail: MitmExchange {
+                id: 0,
+                start: self.start,
+                pending: false,
+                duration,
+                ttfb: 0,
+                method: self.method,
+                url: self.url,
+                original_url: String::new(),
+                proto: "HTTP/1.1".into(),
+                status: status as i64,
+                request_size,
+                response_size,
+                error: error.to_string(),
+                connection: String::new(),
+                request_header: self.request_header,
+                response_header: header_map(headers),
+                actions: Vec::<MitmAction>::new(),
+            },
+            request_body: self.request,
+            response_body,
+        }
+    }
+}
+
+/// Bounded exchange history. Entries and their bodies are dropped oldest-first
+/// when either the count or the byte quota is reached.
+pub struct Capture {
+    inner: Mutex<Captured>,
+    next: AtomicI64,
+    entries: usize,
+    bytes: usize,
+}
+
+struct Captured {
+    order: VecDeque<i64>,
+    records: HashMap<i64, Record>,
+    bytes: usize,
+}
+
+struct Record {
+    detail: MitmExchange,
+    request_body: MitmBody,
+    response_body: MitmBody,
+    stored: usize,
+}
+
+impl Capture {
+    fn new(entries: usize, bytes: usize) -> Self {
+        Self {
+            inner: Mutex::new(Captured {
+                order: VecDeque::new(),
+                records: HashMap::new(),
+                bytes: 0,
+            }),
+            next: AtomicI64::new(1),
+            entries: entries.max(1),
+            bytes: bytes.max(1),
+        }
+    }
+
+    fn push(&self, mut finished: Finished, max_body: usize) {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        finished.detail.id = id;
+        let request_body = capture_body(
+            &finished.request_body,
+            &finished.detail.request_header,
+            max_body,
+        );
+        let response_body = capture_body(
+            &finished.response_body,
+            &finished.detail.response_header,
+            max_body,
+        );
+        let stored = request_body.data.len() + response_body.data.len();
+        let record = Record {
+            detail: finished.detail,
+            request_body,
+            response_body,
+            stored,
+        };
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.bytes += stored;
+            inner.order.push_back(id);
+            inner.records.insert(id, record);
+            while inner.order.len() > self.entries || inner.bytes > self.bytes {
+                let Some(oldest) = inner.order.pop_front() else {
+                    break;
+                };
+                if let Some(removed) = inner.records.remove(&oldest) {
+                    inner.bytes = inner.bytes.saturating_sub(removed.stored);
+                }
+            }
+        }
+    }
+
+    pub fn summaries(&self) -> Vec<MitmExchangeSummary> {
+        let inner = match self.inner.lock() {
+            Ok(inner) => inner,
+            Err(_) => return Vec::new(),
+        };
+        inner
+            .order
+            .iter()
+            .filter_map(|id| inner.records.get(id))
+            .map(|record| {
+                let detail = &record.detail;
+                MitmExchangeSummary {
+                    id: detail.id,
+                    start: detail.start.clone(),
+                    pending: detail.pending,
+                    duration: detail.duration,
+                    method: detail.method.clone(),
+                    url: detail.url.clone(),
+                    status: detail.status,
+                    request_size: detail.request_size,
+                    response_size: detail.response_size,
+                    error: detail.error.clone(),
+                }
+            })
+            .collect()
+    }
+
+    pub fn exchange(&self, id: i64) -> Option<MitmExchange> {
+        self.inner
+            .lock()
+            .ok()?
+            .records
+            .get(&id)
+            .map(|record| record.detail.clone())
+    }
+
+    pub fn body(&self, id: i64, response: bool) -> Option<MitmBody> {
+        let inner = self.inner.lock().ok()?;
+        let record = inner.records.get(&id)?;
+        Some(if response {
+            record.response_body.clone()
+        } else {
+            record.request_body.clone()
+        })
+    }
+}
+
+fn capture_body(
+    bytes: &[u8],
+    headers: &BTreeMap<String, Vec<String>>,
+    max_body: usize,
+) -> MitmBody {
+    if bytes.is_empty() {
+        return MitmBody::default();
+    }
+    let truncated = bytes.len() > max_body;
+    let slice = &bytes[..bytes.len().min(max_body)];
+    MitmBody {
+        data: base64::encode(slice),
+        truncated,
+        encoding: body::header_value(headers, "content-encoding").to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read as _, Write as _};
+
+    fn temporary() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-mitm-proxy-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Local servers close immediately after a short response; Windows can turn
+    /// that close into a reset even though every byte arrived. A test asserts on
+    /// the bytes, so a reset after them is treated as end of stream.
+    fn read_all(stream: &mut impl Read) -> String {
+        let mut bytes = Vec::new();
+        let mut buffer = [0u8; 2048];
+        loop {
+            match stream.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => bytes.extend_from_slice(&buffer[..read]),
+                Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => break,
+                Err(error) => panic!("读取代理响应失败：{error}"),
+            }
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    #[test]
+    fn the_hostname_list_uses_first_match_and_exclusions() {
+        let patterns = vec![
+            "-private.example.com".to_string(),
+            "*.example.com".to_string(),
+            "api.test".to_string(),
+        ];
+        assert!(decrypts(&patterns, "a.example.com"));
+        assert!(!decrypts(&patterns, "private.example.com"));
+        assert!(decrypts(&patterns, "api.test"));
+        assert!(!decrypts(&patterns, "other.test"));
+        assert!(!decrypts(&[], "api.test"));
+        assert!(decrypts(&["*".into()], "anything.test"));
+        assert!(!decrypts(&["-blocked.test".into(), "*".into()], "blocked.test"));
+    }
+
+    #[test]
+    fn an_unlisted_host_is_tunnelled_byte_for_byte() {
+        let data = temporary();
+        let echo = TcpListener::bind("127.0.0.1:0").unwrap();
+        let echo_port = echo.local_addr().unwrap().port();
+        let echo_thread = thread::spawn(move || {
+            let (mut stream, _) = echo.accept().unwrap();
+            let mut request = [0u8; 4];
+            stream.read_exact(&mut request).unwrap();
+            assert_eq!(&request, b"ping");
+            stream.write_all(b"pong").unwrap();
+        });
+        let proxy = Proxy::start(Config {
+            data,
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: None,
+            decrypt: Vec::new(),
+            capture: true,
+            capture_entries: 10,
+            capture_bytes: 1 << 20,
+            max_body: 1 << 20,
+            extra_roots: Vec::new(),
+        })
+        .unwrap();
+        let mut client = TcpStream::connect(proxy.address()).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        client
+            .write_all(format!("CONNECT 127.0.0.1:{echo_port} HTTP/1.1\r\n\r\n").as_bytes())
+            .unwrap();
+        let mut reader = BufReader::new(client.try_clone().unwrap());
+        let response = read_head(&mut reader).unwrap().unwrap();
+        assert!(response.line.contains("200"));
+        client.write_all(b"ping").unwrap();
+        let mut answer = [0u8; 4];
+        reader.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer, b"pong");
+        echo_thread.join().unwrap();
+        settle();
+    }
+
+    fn settle() {
+        // Session threads outlive their test by a few milliseconds and can keep
+        // a reused loopback port busy for the next test.
+        thread::sleep(Duration::from_millis(500));
+    }
+
+    fn connect_proxy() -> (SocketAddr, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = thread::spawn(move || {
+            let (mut client, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(client.try_clone().unwrap());
+            let head = read_head(&mut reader).unwrap().unwrap();
+            let target = head.line.split_whitespace().nth(1).unwrap().to_string();
+            let (host, port) = split_target(&target).unwrap();
+            let mut upstream = TcpStream::connect((host.as_str(), port)).unwrap();
+            client
+                .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                .unwrap();
+            let mut client_read = client.try_clone().unwrap();
+            let mut upstream_write = upstream.try_clone().unwrap();
+            let _relay = thread::spawn(move || {
+                let _ = std::io::copy(&mut client_read, &mut upstream_write);
+                let _ = upstream_write.shutdown(std::net::Shutdown::Write);
+            });
+            let _ = std::io::copy(&mut upstream, &mut client);
+            let _ = client.shutdown(std::net::Shutdown::Write);
+        });
+        (address, handle)
+    }
+
+    #[test]
+    fn an_unlisted_host_tunnels_through_the_upstream_proxy() {
+        let data = temporary();
+        let echo = TcpListener::bind("127.0.0.1:0").unwrap();
+        let echo_port = echo.local_addr().unwrap().port();
+        let echo_thread = thread::spawn(move || {
+            let (mut stream, _) = echo.accept().unwrap();
+            let mut request = [0u8; 4];
+            stream.read_exact(&mut request).unwrap();
+            stream.write_all(b"pong").unwrap();
+        });
+        let (upstream, proxy_thread) = connect_proxy();
+        let proxy = Proxy::start(Config {
+            data,
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: Some(upstream),
+            decrypt: Vec::new(),
+            capture: false,
+            capture_entries: 10,
+            capture_bytes: 1 << 20,
+            max_body: 1 << 20,
+            extra_roots: Vec::new(),
+        })
+        .unwrap();
+        let mut client = TcpStream::connect(proxy.address()).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        client
+            .write_all(format!("CONNECT 127.0.0.1:{echo_port} HTTP/1.1\r\n\r\n").as_bytes())
+            .unwrap();
+        let mut reader = BufReader::new(client.try_clone().unwrap());
+        let response = read_head(&mut reader).unwrap().unwrap();
+        assert!(response.line.contains("200"));
+        client.write_all(b"ping").unwrap();
+        let mut answer = [0u8; 4];
+        reader.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer, b"pong");
+        echo_thread.join().unwrap();
+        proxy_thread.join().unwrap();
+        settle();
+    }
+
+    #[test]
+    fn a_plain_http_request_is_forwarded_and_captured() {
+        let data = temporary();
+        let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin_port = origin.local_addr().unwrap().port();
+        let origin_thread = thread::spawn(move || {
+            let (mut stream, _) = origin.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let request = read_head(&mut reader).unwrap().unwrap();
+            #[cfg(test)]
+            eprintln!("origin request: {:?}", request.line);
+            assert!(request.line.starts_with("GET /hello"), "{}", request.line);
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
+                .unwrap();
+            stream.flush().unwrap();
+            thread::sleep(Duration::from_millis(50));
+        });
+        let proxy = Proxy::start(Config {
+            data,
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: None,
+            decrypt: Vec::new(),
+            capture: true,
+            capture_entries: 10,
+            capture_bytes: 1 << 20,
+            max_body: 1 << 20,
+            extra_roots: Vec::new(),
+        })
+        .unwrap();
+        let mut client = TcpStream::connect(proxy.address()).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        client
+            .write_all(
+                format!(
+                    "GET http://127.0.0.1:{origin_port}/hello HTTP/1.1\r\nHost: 127.0.0.1:{origin_port}\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+        let answer = read_all(&mut client);
+        assert!(answer.contains("200 OK"), "{answer}");
+        assert!(answer.ends_with("hello"), "{answer}");
+        origin_thread.join().unwrap();
+        let summaries = proxy.capture().summaries();
+        assert_eq!(summaries.len(), 1);
+        assert!(summaries[0].url.ends_with("/hello"));
+        settle();
+    }
+
+    #[test]
+    fn a_listed_host_is_decrypted_forwarded_and_captured() {
+        let data = temporary();
+        let authority = Authority::load_or_create(&data).unwrap();
+        let issued = authority.issue("127.0.0.1").unwrap();
+        let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin_port = origin.local_addr().unwrap().port();
+        let origin_thread = thread::spawn(move || {
+            let (stream, _) = origin.accept().unwrap();
+            let config = ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(
+                    vec![CertificateDer::from(pem_der(&issued.cert_pem))],
+                    PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(pem_der(&issued.key_pem))),
+                )
+                .unwrap();
+            let mut tls = StreamOwned::new(
+                ServerConnection::new(Arc::new(config)).unwrap(),
+                stream,
+            );
+            let mut reader = BufReader::new(&mut tls);
+            let request = read_head(&mut reader).unwrap().unwrap();
+            assert!(request.line.starts_with("GET /"));
+            reader
+                .get_mut()
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
+                .unwrap();
+            reader.get_mut().flush().unwrap();
+            thread::sleep(Duration::from_millis(50));
+        });
+        let info = authority.info();
+        let proxy = Proxy::start(Config {
+            data,
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: None,
+            decrypt: vec!["127.0.0.1".into()],
+            capture: true,
+            capture_entries: 10,
+            capture_bytes: 1 << 20,
+            max_body: 1 << 20,
+            extra_roots: vec![CertificateDer::from(pem_der(&info.pem))],
+        })
+        .unwrap();
+        let mut client = TcpStream::connect(proxy.address()).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        client
+            .write_all(
+                format!("CONNECT 127.0.0.1:{origin_port} HTTP/1.1\r\n\r\n").as_bytes(),
+            )
+            .unwrap();
+        let mut reader = BufReader::new(client.try_clone().unwrap());
+        let response = read_head(&mut reader).unwrap().unwrap();
+        assert!(response.line.contains("200"));
+        drop(reader);
+        let mut roots = RootCertStore::empty();
+        roots
+            .add(CertificateDer::from(pem_der(&info.pem)))
+            .unwrap();
+        let mut config = ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        let mut tls = StreamOwned::new(
+            ClientConnection::new(
+                Arc::new(config),
+                ServerName::IpAddress("127.0.0.1".parse::<IpAddr>().unwrap().into()),
+            )
+            .unwrap(),
+            client,
+        );
+        tls.write_all(
+            format!(
+                "GET /hello HTTP/1.1\r\nHost: 127.0.0.1:{origin_port}\r\nConnection: close\r\n\r\n"
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        tls.flush().unwrap();
+        let answer = read_all(&mut tls);
+        assert!(answer.contains("200 OK"), "{answer}");
+        assert!(answer.ends_with("hello"), "{answer}");
+        origin_thread.join().unwrap();
+
+        let summaries = proxy.capture().summaries();
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].status, 200);
+        assert_eq!(summaries[0].method, "GET");
+        assert!(summaries[0].url.ends_with("/hello"));
+        let id = summaries[0].id;
+        let captured = proxy.capture().body(id, true).unwrap();
+        assert_eq!(base64::decode(&captured.data), b"hello");
+        settle();
+    }
+}

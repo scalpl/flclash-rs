@@ -1,0 +1,1866 @@
+{
+  "baseline": "0.30.0 before MITM",
+  "date": "2026-11-10 Asia/Shanghai",
+  "files": [
+    {
+      "path": "src/api.rs",
+      "bytes": 17501,
+      "sha256": "b1637af9a9c37fd020b3f3e40436ad6ea1b3c537abfb60395b8df6924c63fc5c"
+    },
+    {
+      "path": "src/bootstrap.rs",
+      "bytes": 19732,
+      "sha256": "dd9ae572740b04e947d80d1703999d587e8d8f280305e42e9bd2f2ece251daca"
+    },
+    {
+      "path": "src/configuration.rs",
+      "bytes": 21883,
+      "sha256": "98a3abec605b6f07a4d8c0f821836fb401ff0706ab28fe181a8e5e89b0724650"
+    },
+    {
+      "path": "src/configuration_tests.rs",
+      "bytes": 22283,
+      "sha256": "69aec50af6c216bf9343f179252eba9095f7d87804adedde8a11398dc13801fe"
+    },
+    {
+      "path": "src/configuration_ui.rs",
+      "bytes": 3002,
+      "sha256": "11254371e3eba893b36baf3f593a1478acec901b3f8dfd982e533d79c6dd7322"
+    },
+    {
+      "path": "src/credentials.rs",
+      "bytes": 3304,
+      "sha256": "fc39cabe55e3fb2fbb2c9a213ff4ecf26c6a5300691e11002c41a6d8d0688d37"
+    },
+    {
+      "path": "src/custom_profiles.rs",
+      "bytes": 14756,
+      "sha256": "253b7dd80a3ed14f304f7740d8a68e94ae95a71f4d94934f3a3761e2e100ac42"
+    },
+    {
+      "path": "src/dashboard.rs",
+      "bytes": 5237,
+      "sha256": "22401d0bfe9204b577ffc362cb8ee1d5d18322353ec5c9db9e9bc0209b6917d0"
+    },
+    {
+      "path": "src/dashboard_ui.rs",
+      "bytes": 15623,
+      "sha256": "b2e8d2c2aece4c0940d7ef3ce52d8d71898a05ecd352cf3dbd1a2128d2c87cf7"
+    },
+    {
+      "path": "src/delay.rs",
+      "bytes": 15910,
+      "sha256": "b14db19713e8916540f06e9a4d8b7cae3483574c85e272f42dcb33ee1726bd35"
+    },
+    {
+      "path": "src/event_core.rs",
+      "bytes": 36910,
+      "sha256": "6bf36f369af11b9083969bcdfd0fb5893663991683c28ea6cde32e40d8964834"
+    },
+    {
+      "path": "src/flags.rs",
+      "bytes": 2769,
+      "sha256": "6eb9996f67a3768726435b5e3df3ba72c35b038c249b82f35fe35edc94b0c212"
+    },
+    {
+      "path": "src/flag_assets.rs",
+      "bytes": 17250,
+      "sha256": "da6dca42172254a0b50068dbc6ed9018f6ebd6e4f215911a63d9e92ea59727e3"
+    },
+    {
+      "path": "src/history.rs",
+      "bytes": 16216,
+      "sha256": "b93491cab0c3c72f4e7436df124d539f97965282bf944c4de3391474a247b00c"
+    },
+    {
+      "path": "src/logs.rs",
+      "bytes": 12646,
+      "sha256": "c7c691fa88b5e7e854d1b88fb178ddae5b7889180b554637c206df03cfbf0f66"
+    },
+    {
+      "path": "src/log_ui.rs",
+      "bytes": 12367,
+      "sha256": "cbc14d871d7d62f877654d9cab39057683f649efd59417808509085b89731570"
+    },
+    {
+      "path": "src/main.rs",
+      "bytes": 43037,
+      "sha256": "4fbfa128846ab6bc8587d8f3b5f6f0c5a312407111f16a70f3f77e3faf153c4e"
+    },
+    {
+      "path": "src/platform.rs",
+      "bytes": 18360,
+      "sha256": "bc5087773ba4788b3fa517fd286f8227c12ee2d42f4dce97cb2170008aee9ec1"
+    },
+    {
+      "path": "src/preview.rs",
+      "bytes": 97418,
+      "sha256": "400bc830e3b280883f4e13ac00228776a802bce6c4da3e36b580fd1d49e76118"
+    },
+    {
+      "path": "src/profile_ops.rs",
+      "bytes": 13279,
+      "sha256": "ae60e40d741bee7a7e6a81c6a1c7d1423f746e0ede6d58498cd52e1a67a12784"
+    },
+    {
+      "path": "src/proxies.rs",
+      "bytes": 13093,
+      "sha256": "aab219507fd5ccc46e728dd663dea472acc81d094b7adde9d451b9cbe7e5a963"
+    },
+    {
+      "path": "src/requests.rs",
+      "bytes": 8661,
+      "sha256": "72a121cd61b14add45a360daa2376b3eb7c5a3583f6a571d205450f1bbb61e59"
+    },
+    {
+      "path": "src/request_ui.rs",
+      "bytes": 20461,
+      "sha256": "bf80c1e0f912f82624060ab6f6fd3ce369f1b1aacda224fbe7f63065ec6ef68a"
+    },
+    {
+      "path": "src/request_view.rs",
+      "bytes": 24453,
+      "sha256": "26cfc9155c54e1498cbf4bc89893af89c0985a8aa647c01b9f502582101d13e8"
+    },
+    {
+      "path": "src/resource_downloads.rs",
+      "bytes": 5172,
+      "sha256": "b718639ca688d2d0daa3bbecf10effb171910c80806da25b5295d51d886821f7"
+    },
+    {
+      "path": "src/selection.rs",
+      "bytes": 2898,
+      "sha256": "ebe189c960931164ac235f622a6504e37d43e0ffdf25940a695d2e90f82ce10b"
+    },
+    {
+      "path": "src/store.rs",
+      "bytes": 33318,
+      "sha256": "2fb4bfb6f837cb20e97b43a4d296b24299c3e4d680a045de17600597a8af45f4"
+    },
+    {
+      "path": "src/subscriptions.rs",
+      "bytes": 26551,
+      "sha256": "b0921b90198fb1e5538e70d76f1c5816c0794ec69cf2c20b3c32cd3dc3e6b1e4"
+    },
+    {
+      "path": "src/tools.rs",
+      "bytes": 27394,
+      "sha256": "28c2d53bf09c952fc21788fa0ddce270ceb5fdb86e93d7c60b74329842ee33d9"
+    },
+    {
+      "path": "src/ui_models.rs",
+      "bytes": 1581,
+      "sha256": "cff36023bb6b2d640fec1a09e1cac5b95e49a933be3701912245a4aa18d11728"
+    },
+    {
+      "path": "src/worker.rs",
+      "bytes": 187868,
+      "sha256": "7594723f6a81795a323aadb75576933819aa506ded1c4c226f0752779bd1096a"
+    },
+    {
+      "path": "src/config_script/console.rs",
+      "bytes": 1197,
+      "sha256": "1274b99448a2d6d96a42526985a3e353a31e6b60b08fb9e4afc9c1f854972d7f"
+    },
+    {
+      "path": "src/config_script/mod.rs",
+      "bytes": 9965,
+      "sha256": "bf240638cbcc604a2ad08cea5f5f5a731ed1b07d33d4ecb62ba33a34686ea8fd"
+    },
+    {
+      "path": "src/config_script/UPSTREAM.md",
+      "bytes": 798,
+      "sha256": "c2c74140d31ff8593b7e256c291ef864220af3fa531bbe06bdca437ccd42f4ac"
+    },
+    {
+      "path": "src/hotkeys/keys.rs",
+      "bytes": 7933,
+      "sha256": "cd3eb1871e62a8d7d1c880a00e7d2e8ab91fd40f90473abcf9eeaa1cf351a697"
+    },
+    {
+      "path": "src/hotkeys/mod.rs",
+      "bytes": 10125,
+      "sha256": "a1ff7d471ab865b0d3338507c234a91b49c13ebec9c7e2cabdd6257d482668ee"
+    },
+    {
+      "path": "src/hotkeys/native.rs",
+      "bytes": 4264,
+      "sha256": "7df414e4cb7ea6c3c26aeb124b9bcea87068baeafd8cf8e4baa18f3eb330b701"
+    },
+    {
+      "path": "src/hotkeys/owner.rs",
+      "bytes": 3055,
+      "sha256": "8ea8b0eb4040879c2b4b045a697c4fff1a81acf90b710ac40ddd4abcc4d01c6a"
+    },
+    {
+      "path": "src/hotkeys/physical.rs",
+      "bytes": 9993,
+      "sha256": "213b7d5bc376ef016974547e9f884251d14090b3089b369e2c2d6304a7b1529b"
+    },
+    {
+      "path": "src/hotkeys/ui.rs",
+      "bytes": 11925,
+      "sha256": "f6c072268d4b04ba31629b2c0b0ec16d2b7fbd5b27c693f98a20d463644bbf59"
+    },
+    {
+      "path": "ui/app.slint",
+      "bytes": 147426,
+      "sha256": "38f5f6ab899a8d012ee638c11cd2567fc9f3cb1544f12f93f7c030b7076e61cf"
+    },
+    {
+      "path": "ui/configuration.slint",
+      "bytes": 24581,
+      "sha256": "8e3712e218095c9a2aa6844e889236cff7ca63fe0b8fd6eef1373ffc7aacfa8d"
+    },
+    {
+      "path": "ui/log-scrollbar.slint",
+      "bytes": 3749,
+      "sha256": "8e844762f0093263505420ba939048c7f802b1c1516064c5595ebb9f890f12c6"
+    },
+    {
+      "path": "ui/flags/AC.svg",
+      "bytes": 21616,
+      "sha256": "f95ec0e8f66249296769e3563df403831fe37fae2f2a4f507b3d64e6b0cd97e4"
+    },
+    {
+      "path": "ui/flags/AD.svg",
+      "bytes": 6356,
+      "sha256": "f0230c4a9fb00767520dc48e1629132245bf8c40eb7e86197d62fa1f09af502f"
+    },
+    {
+      "path": "ui/flags/AE.svg",
+      "bytes": 576,
+      "sha256": "e35aa623ce30aba54b34cfa7d9258302e64d79115c149cf1521b5359433988aa"
+    },
+    {
+      "path": "ui/flags/AF.svg",
+      "bytes": 25470,
+      "sha256": "ebd3fc3ff4ad9d4340680de18ecd8dad8d274838baa944a82eb12dc3db672b96"
+    },
+    {
+      "path": "ui/flags/AG.svg",
+      "bytes": 1006,
+      "sha256": "7396044e81c542156601321dd902b07e5d22efd02b37bbab9a3dd4042f8a3979"
+    },
+    {
+      "path": "ui/flags/AI.svg",
+      "bytes": 4833,
+      "sha256": "ea72f964fca162b4f207a79d14ea122c60896035c10772927d9452715ec71748"
+    },
+    {
+      "path": "ui/flags/AL.svg",
+      "bytes": 10395,
+      "sha256": "3b463e40f250ae7957cd437841a19b658892459498d46045dc7575b3600d5e70"
+    },
+    {
+      "path": "ui/flags/AM.svg",
+      "bytes": 510,
+      "sha256": "87ee45779783c57fd9f8a98cfdccfbaeba8a3f600519f2e0e115549b40d861bd"
+    },
+    {
+      "path": "ui/flags/AO.svg",
+      "bytes": 1960,
+      "sha256": "566765af9cf44d3d3355d4ceae5284f4f10b57fca8f0ae2e461bc9d63b3d3212"
+    },
+    {
+      "path": "ui/flags/AQ.svg",
+      "bytes": 2157,
+      "sha256": "5af8e2058280dac2f7e0eab5bf399f41a4d5d2e4f58b896b3f4f0c42bdafd10b"
+    },
+    {
+      "path": "ui/flags/AR.svg",
+      "bytes": 2481,
+      "sha256": "9cdc32f66203a1e565f0e3e436c90ecb9b67d3c076f1a7c527749c0af5b554dd"
+    },
+    {
+      "path": "ui/flags/AS.svg",
+      "bytes": 7839,
+      "sha256": "22c5eadc82fe5033a9831ada5100feb565103f92828f1ca5fdee24c28cdb80b9"
+    },
+    {
+      "path": "ui/flags/AT.svg",
+      "bytes": 471,
+      "sha256": "de8496ef2dc0532d7cab737842a456c893e6e97877426e5e36e17860c0c5f317"
+    },
+    {
+      "path": "ui/flags/AU.svg",
+      "bytes": 1720,
+      "sha256": "eaae609501960aab764970da52d090f010657aa231637576bf3d71e21c9ceb78"
+    },
+    {
+      "path": "ui/flags/AW.svg",
+      "bytes": 830,
+      "sha256": "b98b1f97169b4409d4b2da14c8a3cd31dd19f24da49299231caf9f8cdc6c2c7d"
+    },
+    {
+      "path": "ui/flags/AX.svg",
+      "bytes": 711,
+      "sha256": "adf01f2f5fd3237393ab94bb3c7c2b19ec4465bea372f6620f70f482136d2173"
+    },
+    {
+      "path": "ui/flags/AZ.svg",
+      "bytes": 1054,
+      "sha256": "5e8db38e854d1e76e505e575389ce75ab9b3bd54455301409498b2a14e9f7760"
+    },
+    {
+      "path": "ui/flags/BA.svg",
+      "bytes": 1222,
+      "sha256": "c59872fe123a4ad72994b3bc2a3c5c45dd4db6da168a8de4c9d152ce0659c058"
+    },
+    {
+      "path": "ui/flags/BB.svg",
+      "bytes": 1129,
+      "sha256": "73b6dcc8168b69e15455fa65c7a53ccea537b9cc5ed676e22d4d7eb2a984ad18"
+    },
+    {
+      "path": "ui/flags/BD.svg",
+      "bytes": 666,
+      "sha256": "cf6684468a01c5ad2e727e8a17c4bc0e18c010e78c4ce90ede04fed9263775ae"
+    },
+    {
+      "path": "ui/flags/BE.svg",
+      "bytes": 522,
+      "sha256": "bd12386f368ddd997f1bbcfa2753cd8da30535b74b61d818b6e124eae0fc83ad"
+    },
+    {
+      "path": "ui/flags/BF.svg",
+      "bytes": 670,
+      "sha256": "8c0a0a203cc1d6d6ed9b7680d3c0224d7ca1c7a9dc7fce6d8892f1d9af551e59"
+    },
+    {
+      "path": "ui/flags/BG.svg",
+      "bytes": 512,
+      "sha256": "12a796a121d0827418660a28b453fd4cc78b2c4dad892c1992df5bcb8f5b6497"
+    },
+    {
+      "path": "ui/flags/BH.svg",
+      "bytes": 535,
+      "sha256": "03397992b4a0a539835df6655cbc63d9d82b8a3680008f12a08df9b880327c09"
+    },
+    {
+      "path": "ui/flags/BI.svg",
+      "bytes": 2043,
+      "sha256": "e4c748e6ec9a8f6c9d5048350262e0c8c7b983f45add04851658528b105ea2a2"
+    },
+    {
+      "path": "ui/flags/BJ.svg",
+      "bytes": 511,
+      "sha256": "ab1e5385c120c8bf51587693ccb8a87f480c53b0e4922606e40e8fc11ca91f71"
+    },
+    {
+      "path": "ui/flags/BL.svg",
+      "bytes": 7891,
+      "sha256": "49449d156f8ef76e0f8daa5978e70f31003fc47a8b93a4ff358578969c58441a"
+    },
+    {
+      "path": "ui/flags/BM.svg",
+      "bytes": 7661,
+      "sha256": "35bba37c6a09011a9e7d7916aa97b581e1c6d98a64bf3ef9b494794f3da24420"
+    },
+    {
+      "path": "ui/flags/BN.svg",
+      "bytes": 4679,
+      "sha256": "574aff87baf97153cb9016ea2dac25c98085c171041625e696bab0f924de666b"
+    },
+    {
+      "path": "ui/flags/BO.svg",
+      "bytes": 7108,
+      "sha256": "f9726ead574a98322341d61b098a025f7c7b19da816fae00877809da18d552d7"
+    },
+    {
+      "path": "ui/flags/BQ.svg",
+      "bytes": 1142,
+      "sha256": "e0ac9b75ac83d38e847692c0b7b44aac2fcddac4b527047c42f5059b2c018182"
+    },
+    {
+      "path": "ui/flags/BR.svg",
+      "bytes": 1236,
+      "sha256": "fdd809ddb1b1a00ff8b0605517d2f75d666c468ffd9902a7168f36a57d3d320d"
+    },
+    {
+      "path": "ui/flags/BS.svg",
+      "bytes": 634,
+      "sha256": "eba715141432b7a81dbdf59e968867b0e0ed6f131be822b84775681b5a6324ad"
+    },
+    {
+      "path": "ui/flags/BT.svg",
+      "bytes": 9187,
+      "sha256": "6043d7abfcb17c4d6b8f410f9f4323544485e3777bbf585ef42dbb5b3a142285"
+    },
+    {
+      "path": "ui/flags/BV.svg",
+      "bytes": 665,
+      "sha256": "ca55a7bd678f2c7848f366bdeca99ccba9d04f26f430fb0381db0fc4b4ebba6f"
+    },
+    {
+      "path": "ui/flags/BW.svg",
+      "bytes": 533,
+      "sha256": "0ae313d5b57a975edcb1adec68ad456ac6d327348764325bef8cf0f663a83f66"
+    },
+    {
+      "path": "ui/flags/BY.svg",
+      "bytes": 1735,
+      "sha256": "860d5d4fd84f0005aa8a065b45b0754be1a7424ce456dd0efa431884b5bfcc48"
+    },
+    {
+      "path": "ui/flags/BZ.svg",
+      "bytes": 18763,
+      "sha256": "efd929e5668aa85021d75788b441047cca29a89d1b72356711c7a0e1db212e79"
+    },
+    {
+      "path": "ui/flags/CA.svg",
+      "bytes": 1026,
+      "sha256": "d248f9aa61b384ecce8e6b1e55522cdf6932a764c0a9fca35919b34490ed317b"
+    },
+    {
+      "path": "ui/flags/CC.svg",
+      "bytes": 2142,
+      "sha256": "4bfca0fe79a828c4c438a14bdcec9012171b2643cbf5409756ae1f3e7a1a5135"
+    },
+    {
+      "path": "ui/flags/CD.svg",
+      "bytes": 726,
+      "sha256": "c545bca1d609c1b81d98cc28abbf0f741a0e6725b584c0f36dff8bac69415d62"
+    },
+    {
+      "path": "ui/flags/CF.svg",
+      "bytes": 741,
+      "sha256": "33fc79ffe34c0d2306259b272d566d555fabd98a13557a9bacf517348f4cc9cb"
+    },
+    {
+      "path": "ui/flags/CG.svg",
+      "bytes": 553,
+      "sha256": "d8495daed9821c295a6aa91ba77bed6b609b96945b0ab515ba3984b7e2c1e412"
+    },
+    {
+      "path": "ui/flags/CH.svg",
+      "bytes": 489,
+      "sha256": "7f7f9edea6a54b1bfcd647bf069813fcbe11b6166404ee9d3537b8f31cc1c777"
+    },
+    {
+      "path": "ui/flags/CI.svg",
+      "bytes": 514,
+      "sha256": "ec37eba24bd227967942d20fd7d9ff1eecd0c4e47d9c40ff2970e6a58c2b2bce"
+    },
+    {
+      "path": "ui/flags/CK.svg",
+      "bytes": 2315,
+      "sha256": "91b8e6584ea6d94203de5d08de84e9c43c3bb35ba799e80fbd5cf9606d522a31"
+    },
+    {
+      "path": "ui/flags/CL.svg",
+      "bytes": 694,
+      "sha256": "e59f75c3d74d68fd2e162f1ca6cd38556d8e6ceca58d04569f6635c6bcac151f"
+    },
+    {
+      "path": "ui/flags/CM.svg",
+      "bytes": 660,
+      "sha256": "12de45949bbfedcf49f189fda917eda1190695afeb1de1f64fce32228fd2b516"
+    },
+    {
+      "path": "ui/flags/CN.svg",
+      "bytes": 838,
+      "sha256": "25316b8d891622f271f5437938052403af8e785f9b6ed17514fc362b52062536"
+    },
+    {
+      "path": "ui/flags/CO.svg",
+      "bytes": 512,
+      "sha256": "8a438e3e699fb9c055e860678215a68a0cafcebf2d7e5b5234698588e3d46fa8"
+    },
+    {
+      "path": "ui/flags/CP.svg",
+      "bytes": 518,
+      "sha256": "89bb769aa4f6b08e9f4ef4a94e1845fb81a4691a3d5b63daafece1082d9e67a1"
+    },
+    {
+      "path": "ui/flags/CR.svg",
+      "bytes": 2169,
+      "sha256": "933f557b82f3f2090a399a48d61c6dee9bea9a94711cebc23260f435da61e2a3"
+    },
+    {
+      "path": "ui/flags/CU.svg",
+      "bytes": 742,
+      "sha256": "0e209e67df8cfa3bf1806e4017dbe73b6fd37fa08860879a74158c840c2b7399"
+    },
+    {
+      "path": "ui/flags/CV.svg",
+      "bytes": 1336,
+      "sha256": "effa48861517ee5d39aa0f68c348ab6313ea776252a8e211f97fa4e823b8a633"
+    },
+    {
+      "path": "ui/flags/CW.svg",
+      "bytes": 847,
+      "sha256": "483bcef4888c735226f1a30994e476629de44a20ef0a639b032b0dcb25d7b7e5"
+    },
+    {
+      "path": "ui/flags/CX.svg",
+      "bytes": 2694,
+      "sha256": "7a6a1dea9a44edca9e109ae16cbbcdf282e3822bbcbf98ef23dcdb880efa5619"
+    },
+    {
+      "path": "ui/flags/CY.svg",
+      "bytes": 6655,
+      "sha256": "6273dd7c45f1f97a6fcdb066645e706e9dc1fd72c4fe212bcae025c86ed9c740"
+    },
+    {
+      "path": "ui/flags/CZ.svg",
+      "bytes": 506,
+      "sha256": "5b68ceabb29b66374758704844c88a257919b72a159d2847962f6ed7fd44f356"
+    },
+    {
+      "path": "ui/flags/DE.svg",
+      "bytes": 512,
+      "sha256": "189dae3efecd7caeab7a29fd2fc9f4f2ee555d04ae6b13ad291af806469003dd"
+    },
+    {
+      "path": "ui/flags/DG.svg",
+      "bytes": 16778,
+      "sha256": "3d56da83ed7707600399fe9f54f082e702673e3d13dad6da626404a8eaad3262"
+    },
+    {
+      "path": "ui/flags/DJ.svg",
+      "bytes": 657,
+      "sha256": "963bb5eafef06c4fcd15c20791c3484365081ae74e69d2c5067594f9311f3d49"
+    },
+    {
+      "path": "ui/flags/DK.svg",
+      "bytes": 503,
+      "sha256": "994f9e10878e07f5be0168960b198e422d8da03418651731589246941245ba3c"
+    },
+    {
+      "path": "ui/flags/DM.svg",
+      "bytes": 4563,
+      "sha256": "9cfe88f095eebd3ee584fec3c7114ee3f0991116b160b03260665b38efd92bf4"
+    },
+    {
+      "path": "ui/flags/DO.svg",
+      "bytes": 10852,
+      "sha256": "851c15c9e1de70f5b983672c7c8f749123d206176b8c8c0729ec341cc7ab6052"
+    },
+    {
+      "path": "ui/flags/DZ.svg",
+      "bytes": 990,
+      "sha256": "9eb97f424645a97543ff8534d33abbe8d2a63753a8eb050accda378d7f606290"
+    },
+    {
+      "path": "ui/flags/EA.svg",
+      "bytes": 1290,
+      "sha256": "397b51a334057dcf61cb1110dfe6da646eca7e38b511165f08633a36282be7aa"
+    },
+    {
+      "path": "ui/flags/EC.svg",
+      "bytes": 4153,
+      "sha256": "9e5172f026d78ed02bb30fe80c34d72cdc3c21970b111614f51464eebb59edcc"
+    },
+    {
+      "path": "ui/flags/EE.svg",
+      "bytes": 510,
+      "sha256": "0347c1578b8ca958cd7d783312165d14635ab2fa40d38416054c3265244fcd64"
+    },
+    {
+      "path": "ui/flags/EG.svg",
+      "bytes": 4205,
+      "sha256": "5c66cb0290890690f89753111ad5e13e1f6e3c9b63f0414061a11e24fe1b0e26"
+    },
+    {
+      "path": "ui/flags/EH.svg",
+      "bytes": 1015,
+      "sha256": "f3d4241c361aff59da238cfbde6e214a4a98e8a6b141eb4ebd54e1782dd813f6"
+    },
+    {
+      "path": "ui/flags/emoji-1f30d.svg",
+      "bytes": 2908,
+      "sha256": "7914ba67cd95be465c3147d73921f7a82bf19b666b1459534088036566b5b8fa"
+    },
+    {
+      "path": "ui/flags/emoji-1f30e.svg",
+      "bytes": 3119,
+      "sha256": "485ca4b619388130d1e85e65059a5d2bef84bda76fa340c1d1fc380753d27e2a"
+    },
+    {
+      "path": "ui/flags/emoji-1f30f.svg",
+      "bytes": 4871,
+      "sha256": "ba26132bfec411a063a7b91cbf363a648e16f2b49cda7a0c389ff29fc5a6c69c"
+    },
+    {
+      "path": "ui/flags/emoji-1f34e.svg",
+      "bytes": 1459,
+      "sha256": "f91d234d3776ced2b92e603a26458fa975e1a6868d64016649296be51b9386ae"
+    },
+    {
+      "path": "ui/flags/emoji-1f3a7.svg",
+      "bytes": 1507,
+      "sha256": "73539a763064f5993799c6418dd44d82b82ef39b408ac402053ec983d01d8916"
+    },
+    {
+      "path": "ui/flags/emoji-1f3ac.svg",
+      "bytes": 850,
+      "sha256": "3da078bead06e0fe5a11c514fdb9b6b496befd1613029f34c102af72b4e7743d"
+    },
+    {
+      "path": "ui/flags/emoji-1f3ae.svg",
+      "bytes": 3231,
+      "sha256": "eecfd419ceec8787732f2ba3ef541efa838c5bdfc9f925f81372cda97dfa2f8a"
+    },
+    {
+      "path": "ui/flags/emoji-1f3af.svg",
+      "bytes": 2837,
+      "sha256": "c58628c81626052a782015ebd3f387b300ef7e6c4be904ced74d8401fc4c2faf"
+    },
+    {
+      "path": "ui/flags/emoji-1f41f.svg",
+      "bytes": 2778,
+      "sha256": "70e27c12fdfa929c7d911bc4a08b6ceb431f505cda6172d88195c858111d6849"
+    },
+    {
+      "path": "ui/flags/emoji-1f4a8.svg",
+      "bytes": 1203,
+      "sha256": "e5aecff27fe79e1009c80f85a8072436dc79c5d4c57e23db1743092a6096360c"
+    },
+    {
+      "path": "ui/flags/emoji-1f4e2.svg",
+      "bytes": 1868,
+      "sha256": "a86d0efaafe97489489faeaaa19159d4bcf5c87c2766d24536adca7897326cb0"
+    },
+    {
+      "path": "ui/flags/emoji-1f4f2.svg",
+      "bytes": 1063,
+      "sha256": "e942e9f7599f9b31bfc455f3af6f5f8ace37924e86721e6874f21110a48b693d"
+    },
+    {
+      "path": "ui/flags/emoji-1f642.svg",
+      "bytes": 1313,
+      "sha256": "400af905ef2f166c2c313f04544f9ef6d7998aa62092540dc67dd1302d4edba5"
+    },
+    {
+      "path": "ui/flags/emoji-1f6a7.svg",
+      "bytes": 825,
+      "sha256": "8a3a610056e9ceb24898d9f8278fe0e78e44b44adc9337e925d1e0d2e0d70d2a"
+    },
+    {
+      "path": "ui/flags/emoji-1f6d1.svg",
+      "bytes": 339,
+      "sha256": "b686287bfebd3abf2c230f4205c17091d628c8c8ff7b2185063c2c436b5c1f4f"
+    },
+    {
+      "path": "ui/flags/emoji-1f9f2.svg",
+      "bytes": 2110,
+      "sha256": "973c1c6e461c764120988351b8092ce256681a4388f36a90b7772a28b0a3c4bf"
+    },
+    {
+      "path": "ui/flags/emoji-24c2.svg",
+      "bytes": 1113,
+      "sha256": "e15e7a3031e67813faea187216ed4b605a97968a439bb639db2a22a8715b9977"
+    },
+    {
+      "path": "ui/flags/ER.svg",
+      "bytes": 6167,
+      "sha256": "66e4ba9de67bb5f0a90d1cff51a182aa17d9b4d047beadcb65d45192f7f33c49"
+    },
+    {
+      "path": "ui/flags/ES.svg",
+      "bytes": 1290,
+      "sha256": "397b51a334057dcf61cb1110dfe6da646eca7e38b511165f08633a36282be7aa"
+    },
+    {
+      "path": "ui/flags/ET.svg",
+      "bytes": 1523,
+      "sha256": "884fa33fc66095e0d7442833f96696a6049826e101255b108a3c5d7bd053b254"
+    },
+    {
+      "path": "ui/flags/EU.svg",
+      "bytes": 1288,
+      "sha256": "eeb07f07925213b30428e6534e66bb07b1d6611bfa2880b72cb64a6febcd0bc7"
+    },
+    {
+      "path": "ui/flags/FI.svg",
+      "bytes": 623,
+      "sha256": "b4f76575f1e174e58bfe265de0e099930153a7fe133d05c6a2cf6fb5d5bceefc"
+    },
+    {
+      "path": "ui/flags/FJ.svg",
+      "bytes": 8753,
+      "sha256": "e10cf239522e83395da9d4b2aad12fac33afb0ea5d2ce41636d5f127a44bbd10"
+    },
+    {
+      "path": "ui/flags/FK.svg",
+      "bytes": 8839,
+      "sha256": "d1943d5c9730bb8cac1440c9c029d4a2f262ecb35782148545faaeb3f15f419d"
+    },
+    {
+      "path": "ui/flags/FM.svg",
+      "bytes": 721,
+      "sha256": "48f5f12442149fd76a93a6deb878b90ab3976166f5264b867952be1b46639a55"
+    },
+    {
+      "path": "ui/flags/FO.svg",
+      "bytes": 779,
+      "sha256": "dc96cc80287e7a386af851d8c4e6608e9bd05872f74a97ef8d134cfb72fc6b94"
+    },
+    {
+      "path": "ui/flags/FR.svg",
+      "bytes": 518,
+      "sha256": "89bb769aa4f6b08e9f4ef4a94e1845fb81a4691a3d5b63daafece1082d9e67a1"
+    },
+    {
+      "path": "ui/flags/GA.svg",
+      "bytes": 512,
+      "sha256": "6f6d7cdd4f6707129eb013a2193412d7439edd28f7d31790d0c4b0bf94ca8973"
+    },
+    {
+      "path": "ui/flags/GB.svg",
+      "bytes": 1200,
+      "sha256": "12add505ecb9e4885064e28f1afb25d7231fdd9f77e4a5420484b478322edfcf"
+    },
+    {
+      "path": "ui/flags/GD.svg",
+      "bytes": 1714,
+      "sha256": "43812c2f6ec284a538a58c8bc9f14045e809ba10b25ea620dbdf080989bc3b48"
+    },
+    {
+      "path": "ui/flags/GE.svg",
+      "bytes": 1615,
+      "sha256": "6f21a92e77299fceb3b328ba6cd30f55704f4ebcf9f6a890db703faf181fa9dc"
+    },
+    {
+      "path": "ui/flags/GF.svg",
+      "bytes": 698,
+      "sha256": "919b37080f4f50f1c93018a07a6aeea5e4ca1eeccebbe3a7070cb14d0b0140fe"
+    },
+    {
+      "path": "ui/flags/GG.svg",
+      "bytes": 635,
+      "sha256": "cf13cc87f03b1a350eae67a6f81b1fae325415d3c6ffc233ab1e846d07bdfdc1"
+    },
+    {
+      "path": "ui/flags/GH.svg",
+      "bytes": 764,
+      "sha256": "7628a2d43e6e8adf73f8a8b9f2d9f6b745d1d878702b441a53d0da0438b160c3"
+    },
+    {
+      "path": "ui/flags/GI.svg",
+      "bytes": 2932,
+      "sha256": "02d20c72ac3c1d1472c7f6e7b03e94bc0625f61faf9d77578d6b94cd5005b0a2"
+    },
+    {
+      "path": "ui/flags/GL.svg",
+      "bytes": 885,
+      "sha256": "21af4545e07ef52679f6fbc3573cc797ac83de9e8bc0eb66b34f3239c78ab348"
+    },
+    {
+      "path": "ui/flags/GM.svg",
+      "bytes": 593,
+      "sha256": "caf1b4f403a0cf206ffa34c415ebcd9fe598610adeb423652d106e4157b6e004"
+    },
+    {
+      "path": "ui/flags/GN.svg",
+      "bytes": 514,
+      "sha256": "f53574cc874b6373c95aa97c4e52c9ad03f740124024fab6173e37a8d3864c2c"
+    },
+    {
+      "path": "ui/flags/GP.svg",
+      "bytes": 9353,
+      "sha256": "452b136cf26d8fd5cb50f2f1cb67372b2747c631ecc9c12f09a992022942d7df"
+    },
+    {
+      "path": "ui/flags/GQ.svg",
+      "bytes": 5305,
+      "sha256": "e790176c4200fbf597666e0f910c3582a2edd571844a33d297877a6c59895d86"
+    },
+    {
+      "path": "ui/flags/GR.svg",
+      "bytes": 842,
+      "sha256": "cd932517c90e2883c49e01274c3f4fcafa4cc267afa596831f1bcf45759ee886"
+    },
+    {
+      "path": "ui/flags/GS.svg",
+      "bytes": 12638,
+      "sha256": "66b881981be7d0e0b5d8359b03623f945ac70b71a0122f09ea61c2b307b85156"
+    },
+    {
+      "path": "ui/flags/GT.svg",
+      "bytes": 10162,
+      "sha256": "a440692c5912d5ea75970475a5f32bf8882a0bf96620a84b388f3203add6c1fd"
+    },
+    {
+      "path": "ui/flags/GU.svg",
+      "bytes": 8475,
+      "sha256": "112bd90a4e1cc2c5e7eb584c4d1dd15c997010c0471af9cea9eef88e620eb991"
+    },
+    {
+      "path": "ui/flags/GW.svg",
+      "bytes": 696,
+      "sha256": "1bf64e6974b10101043745f08968be20855314cec57a97a00faf93fd10825363"
+    },
+    {
+      "path": "ui/flags/GY.svg",
+      "bytes": 780,
+      "sha256": "0a733b365f0cb42cb8350aa7cd99e631c02002dde13e61f11ce04bc87ef9ceeb"
+    },
+    {
+      "path": "ui/flags/HK.svg",
+      "bytes": 6048,
+      "sha256": "6c4b7776b027ddfcf0627f83e57db246c1287e20f254d983044309a2c2135efe"
+    },
+    {
+      "path": "ui/flags/HM.svg",
+      "bytes": 1720,
+      "sha256": "eaae609501960aab764970da52d090f010657aa231637576bf3d71e21c9ceb78"
+    },
+    {
+      "path": "ui/flags/HN.svg",
+      "bytes": 877,
+      "sha256": "3a875227c3f4eadc55997e335790993ac54841437269382cc9e743a9fe0f7ed3"
+    },
+    {
+      "path": "ui/flags/HR.svg",
+      "bytes": 1536,
+      "sha256": "950dbbabc3c11718b6eb90cdbd534784e85ee729d8f3cc60b535baae8ae4fe3a"
+    },
+    {
+      "path": "ui/flags/HT.svg",
+      "bytes": 5871,
+      "sha256": "5021d5d79a1e0b8ffd3e49f9a64c1d43b5ad912d44f98f26d9d6245ccca99311"
+    },
+    {
+      "path": "ui/flags/HU.svg",
+      "bytes": 510,
+      "sha256": "130c7a655d951a84d00ceb7e8d2aa4997eb29523ca41ad2e2b2249af1aab4ea9"
+    },
+    {
+      "path": "ui/flags/IC.svg",
+      "bytes": 7906,
+      "sha256": "732d6381cf029aaec10fd1eca4d14034e7670880ea8f28a0a61eea327b9eafe6"
+    },
+    {
+      "path": "ui/flags/ID.svg",
+      "bytes": 454,
+      "sha256": "06b0ec84dcc1fcc3060d6650ad7ad4484d8076c73a8620b97cac8b0fd0f1a97a"
+    },
+    {
+      "path": "ui/flags/IE.svg",
+      "bytes": 514,
+      "sha256": "c3a52cce3767728ec1b2fa1f45a651751e906f05ad83865350c4d91a594eda0c"
+    },
+    {
+      "path": "ui/flags/IL.svg",
+      "bytes": 1060,
+      "sha256": "f5b1c242fd4e7a4cbcdaf923b5e6bfd8b0d3aff531e5bec73095c1796a8ebd2f"
+    },
+    {
+      "path": "ui/flags/IM.svg",
+      "bytes": 2973,
+      "sha256": "2cb2bf654c149b8114a94a1277d52d98dd78ee2c7df3cce2eb1b99e03e76fb2d"
+    },
+    {
+      "path": "ui/flags/IN.svg",
+      "bytes": 3791,
+      "sha256": "e6657e4677a013503ea154f517c933e30b24b5ceb758330621881278ea1ea505"
+    },
+    {
+      "path": "ui/flags/IO.svg",
+      "bytes": 16778,
+      "sha256": "3d56da83ed7707600399fe9f54f082e702673e3d13dad6da626404a8eaad3262"
+    },
+    {
+      "path": "ui/flags/IQ.svg",
+      "bytes": 1818,
+      "sha256": "9cdc3414eca3d7ad321ad60e643518b5ff05f0bc0666b7d7dc89dcea4a3646e7"
+    },
+    {
+      "path": "ui/flags/IR.svg",
+      "bytes": 1755,
+      "sha256": "424e48414c23d8f2a3af8f970fbde09bf533d45173129f7a5da16d8ced3f6e71"
+    },
+    {
+      "path": "ui/flags/IS.svg",
+      "bytes": 707,
+      "sha256": "a6b4f0d076aa5956c9023943cbe67115c8a02be03e1f349629be0472a4c7edbe"
+    },
+    {
+      "path": "ui/flags/IT.svg",
+      "bytes": 518,
+      "sha256": "7a8fbf983cb08769df522ab6332ead8bd48ac1f622c115e689972001c57559d3"
+    },
+    {
+      "path": "ui/flags/JE.svg",
+      "bytes": 12540,
+      "sha256": "6ce83c6ee6ae99b653849422f0f26bf013ac6b2a6457834f0b9cb517702157ef"
+    },
+    {
+      "path": "ui/flags/JM.svg",
+      "bytes": 775,
+      "sha256": "d98a67ec8130aec648607b26a4de513aa62de9ad4198bed08df40c810fa81396"
+    },
+    {
+      "path": "ui/flags/JO.svg",
+      "bytes": 791,
+      "sha256": "a666cfdc6552ecc7ec5376010599b849728c260eb1155b45e7c448e97f0a85e7"
+    },
+    {
+      "path": "ui/flags/JP.svg",
+      "bytes": 666,
+      "sha256": "b32ed7cd67baf629d5ed8a9c85c799460296c1fc642eb0632ac69803f1f216e4"
+    },
+    {
+      "path": "ui/flags/KE.svg",
+      "bytes": 2653,
+      "sha256": "c4a0f4273f792e1e82e2983ebf1e285f7f98f65bcd52b83c1f06dc5da35aef22"
+    },
+    {
+      "path": "ui/flags/KG.svg",
+      "bytes": 7065,
+      "sha256": "c9ff04696349efc9038e12acc090e8cace7d72acdd41577909cd7889b1c7f856"
+    },
+    {
+      "path": "ui/flags/KH.svg",
+      "bytes": 1685,
+      "sha256": "436650fd1c7e05425c333ef23d0eb380beedce0eb28a92b4d2253caf691cd643"
+    },
+    {
+      "path": "ui/flags/KI.svg",
+      "bytes": 8672,
+      "sha256": "a521bfd31a9587b9210fb012c2838b3c7aff046ec833bf8035131b8ce7d416f0"
+    },
+    {
+      "path": "ui/flags/KM.svg",
+      "bytes": 1329,
+      "sha256": "f849141c1edcce11c962d6116ddca58b415f8a75dfac247c6d310cada57332e7"
+    },
+    {
+      "path": "ui/flags/KN.svg",
+      "bytes": 812,
+      "sha256": "cce26b1c6becc436b2d66cf937daa68ff1ecb26e30cd34c0fdd4e12bbcf96670"
+    },
+    {
+      "path": "ui/flags/KP.svg",
+      "bytes": 872,
+      "sha256": "5707466d5ea7f2660ef2ef0e1637917d05681a6e2dd04af20454c51eb3c969ce"
+    },
+    {
+      "path": "ui/flags/KR.svg",
+      "bytes": 1641,
+      "sha256": "7803bc271fcaff0b2c3faac35227998b1c08d7088d5ce0ca8cc04e652e9acdcc"
+    },
+    {
+      "path": "ui/flags/KW.svg",
+      "bytes": 643,
+      "sha256": "edfe29e73024106a5eaab1b97ad500ce327c0f50cb8fa301c27e25856ebb0048"
+    },
+    {
+      "path": "ui/flags/KY.svg",
+      "bytes": 10461,
+      "sha256": "9d9e9ecb85f538df61d61c9d1f4c8820dfb84133fc599d469766e8a6a209f5fe"
+    },
+    {
+      "path": "ui/flags/KZ.svg",
+      "bytes": 23051,
+      "sha256": "7a06af875b6e8bd6a6fa688d4a79b78e31e8a65697c710e4c698dfb192e65116"
+    },
+    {
+      "path": "ui/flags/LA.svg",
+      "bytes": 978,
+      "sha256": "0561369cd861bbd87640e4d790a131bedfb2833fc46869809d30d823f5d8b1b5"
+    },
+    {
+      "path": "ui/flags/LB.svg",
+      "bytes": 6494,
+      "sha256": "7138be4b695d9a33e871309cc8abcda67b8a657576588757738b5fc61ecb91d3"
+    },
+    {
+      "path": "ui/flags/LC.svg",
+      "bytes": 617,
+      "sha256": "3c740a7a110f0b9d81257a85c4c9fc5e3a7b546767100b3629e8c4dc0631916f"
+    },
+    {
+      "path": "ui/flags/LI.svg",
+      "bytes": 3298,
+      "sha256": "8dabb023bcbb7a103805dd73bde5879547c502ea7c8c0cd80fde109307cab62f"
+    },
+    {
+      "path": "ui/flags/LK.svg",
+      "bytes": 6576,
+      "sha256": "4cebb65c265f8af95638c7b4f17cfade9cd828beec90c394898818ac52ce590f"
+    },
+    {
+      "path": "ui/flags/LR.svg",
+      "bytes": 799,
+      "sha256": "d1951659fbd31717c5dccc5600e4239e1d584f504532ff6dfa6187b39d9862c8"
+    },
+    {
+      "path": "ui/flags/LS.svg",
+      "bytes": 1747,
+      "sha256": "ea556c81d48ffa860c5d13b729984d9c308c517aae3ce3166590e84bbae7f3e1"
+    },
+    {
+      "path": "ui/flags/LT.svg",
+      "bytes": 510,
+      "sha256": "90025b43f0054bf3eb29cf078d92c6dc0a55fc2a27fb9cbd4d1c4b2379f4ab4e"
+    },
+    {
+      "path": "ui/flags/LU.svg",
+      "bytes": 510,
+      "sha256": "3ca8177a662cc5b333afeefe2893684af9a3afb496cdf52d33ea4bc86f3705a7"
+    },
+    {
+      "path": "ui/flags/LV.svg",
+      "bytes": 471,
+      "sha256": "e4528fb0d7b123a5bd54b0fb980b4fccbbcc750b75f964c9ff0b3955ccbc6bbd"
+    },
+    {
+      "path": "ui/flags/LY.svg",
+      "bytes": 1172,
+      "sha256": "f94b36619e640c08603e862d0c177e9362ebe58c5ac8da73a864438592dd14b6"
+    },
+    {
+      "path": "ui/flags/MA.svg",
+      "bytes": 652,
+      "sha256": "82a9a8369862b3f1912284d767fe153ebb9f885b89dd1ebcbb556fa7621eca3c"
+    },
+    {
+      "path": "ui/flags/MC.svg",
+      "bytes": 449,
+      "sha256": "a81e6dfc21e00b5e1a0ec35cd8d27d33b60a0753d4e521efe678e25f962f2d5a"
+    },
+    {
+      "path": "ui/flags/MD.svg",
+      "bytes": 1395,
+      "sha256": "6071415f9010ce616720f0cf5cfcdf2686d9ecc7e9b476ac83b262d3f368e1fa"
+    },
+    {
+      "path": "ui/flags/ME.svg",
+      "bytes": 3396,
+      "sha256": "814a9ae2b2856ea76964e9827c013194a0cb0b913e6df3a1e19fc4ffb500fdc1"
+    },
+    {
+      "path": "ui/flags/MF.svg",
+      "bytes": 518,
+      "sha256": "89bb769aa4f6b08e9f4ef4a94e1845fb81a4691a3d5b63daafece1082d9e67a1"
+    },
+    {
+      "path": "ui/flags/MG.svg",
+      "bytes": 511,
+      "sha256": "126e7549cddc80b8873e12b6c61130d3897dadcd7c313373857f351bf5957bcf"
+    },
+    {
+      "path": "ui/flags/MH.svg",
+      "bytes": 960,
+      "sha256": "3f77ecbe09312f3d2ac4d08d3507888315722a76a28200c5109e01c20557c71a"
+    },
+    {
+      "path": "ui/flags/MK.svg",
+      "bytes": 1282,
+      "sha256": "f98efb52010716c2983e651467621d87f3c79be838f843e5345158bf4ed8e2b0"
+    },
+    {
+      "path": "ui/flags/ML.svg",
+      "bytes": 514,
+      "sha256": "9e30e73b5a355d900c31a7940436fa381967275e0166a1e88b4ce274b9feddb6"
+    },
+    {
+      "path": "ui/flags/MM.svg",
+      "bytes": 622,
+      "sha256": "4a7b71b9c781e2d099a39e7920a24259d5694198922f2667c1c7fcaf6b8f71b7"
+    },
+    {
+      "path": "ui/flags/MN.svg",
+      "bytes": 1930,
+      "sha256": "49487958c6213f127d74e7ad1d9d3d5d55550480c30821f3cf30e71613bb0a35"
+    },
+    {
+      "path": "ui/flags/MO.svg",
+      "bytes": 5970,
+      "sha256": "61ff4f4501277706adc5f351bcae6ddeb31bf5734e89e9197411149fb0da2056"
+    },
+    {
+      "path": "ui/flags/MP.svg",
+      "bytes": 32132,
+      "sha256": "b08008fba0e39e4c483ad33f1eeebdc161a8ae44a24d561a6b30791e0b0e4179"
+    },
+    {
+      "path": "ui/flags/MQ.svg",
+      "bytes": 5937,
+      "sha256": "8550620b9ae7e232d0118495350016e7dd5528b8bbc85b0a2090bd996811e2f6"
+    },
+    {
+      "path": "ui/flags/MR.svg",
+      "bytes": 912,
+      "sha256": "8a5efe8edd2083428206426f2fc8e71d6136d6ed96cac2f456f033304e5e1b99"
+    },
+    {
+      "path": "ui/flags/MS.svg",
+      "bytes": 6246,
+      "sha256": "de2178a40c37f69f1ff4c7741b1f0ce09fcabe3d3998a6882c3097bb1842bf42"
+    },
+    {
+      "path": "ui/flags/MT.svg",
+      "bytes": 4216,
+      "sha256": "daac02e896cb3c90052682d1743c14381ce052a7d19b926b81b3c5d3deaa5c78"
+    },
+    {
+      "path": "ui/flags/MU.svg",
+      "bytes": 569,
+      "sha256": "bda33a08131cd9721a7c51be9f35b8c7edbce1bca69e6c10858553e7d5a148fa"
+    },
+    {
+      "path": "ui/flags/MV.svg",
+      "bytes": 715,
+      "sha256": "633edab53b45b1bbd8dd48e1b022a78526e6d1f341a2754179588bfa9ae17988"
+    },
+    {
+      "path": "ui/flags/MW.svg",
+      "bytes": 1136,
+      "sha256": "7989eb3d96fb43af8b5edda921c59a0161ebed2c036df2b705eb706b45d4fa8d"
+    },
+    {
+      "path": "ui/flags/MX.svg",
+      "bytes": 7587,
+      "sha256": "34724c8140c6b6372738a6c9c07f5db5537ba84297654f9c8945ea529a8fb205"
+    },
+    {
+      "path": "ui/flags/MY.svg",
+      "bytes": 1435,
+      "sha256": "2817917bbf77a4024b6c7dfab58c9a1629e0aa47a7e7a65ca487e2d20fc5c390"
+    },
+    {
+      "path": "ui/flags/MZ.svg",
+      "bytes": 1877,
+      "sha256": "9464c599488f217597d3d2e823f741b73c4a4901c3147b6db5b8f8fe4c5e8e57"
+    },
+    {
+      "path": "ui/flags/NA.svg",
+      "bytes": 1427,
+      "sha256": "513a0df559f15f266187f8f91a68823017bae50dd807afca697746916ff2e5e1"
+    },
+    {
+      "path": "ui/flags/NC.svg",
+      "bytes": 3341,
+      "sha256": "bc455a66ad4caf313dc90ae9a1870c91361acbe41e95e7af3d48c345c425faac"
+    },
+    {
+      "path": "ui/flags/NE.svg",
+      "bytes": 782,
+      "sha256": "2d91c81a16af17dc133144b897fd8883a1fc04ddf7aebb741b7c03d89e6c7a71"
+    },
+    {
+      "path": "ui/flags/NF.svg",
+      "bytes": 15467,
+      "sha256": "043aae7152b081d5eb4b8b5cd839275803ef3d3c78693d16972d1021f8c6ecce"
+    },
+    {
+      "path": "ui/flags/NG.svg",
+      "bytes": 514,
+      "sha256": "db80fe061d86be11a20ff6e184063cc40ae8ef79be9d3ad76220358565246c67"
+    },
+    {
+      "path": "ui/flags/NI.svg",
+      "bytes": 2880,
+      "sha256": "02f7806d4fb793e383b0d9068441db459d607114d10cf1d7f2865cbc8fa4b162"
+    },
+    {
+      "path": "ui/flags/NL.svg",
+      "bytes": 510,
+      "sha256": "da92f3d2706672387cc3e7c379126c7957ba315b0bed8779a5f75a43bab2a06f"
+    },
+    {
+      "path": "ui/flags/NO.svg",
+      "bytes": 707,
+      "sha256": "0f0ac98462a7ca79d56ab133632fed5afd6f0d1c2c7024d12542a0841cd195d9"
+    },
+    {
+      "path": "ui/flags/NOTICE.md",
+      "bytes": 1046,
+      "sha256": "7fb4c57092445a014df51f03cab6c8e939480c71e112265cc8e95a9e9562f466"
+    },
+    {
+      "path": "ui/flags/NP.svg",
+      "bytes": 708,
+      "sha256": "ae400f112779ace0008d44f5db044bbe6730b62c04854d7c37b70b34a0f65531"
+    },
+    {
+      "path": "ui/flags/NR.svg",
+      "bytes": 683,
+      "sha256": "f3b2c06b865b16d7cf26edb66f424a0acd15d02d0b7b55202b9cd7d2aa7996ca"
+    },
+    {
+      "path": "ui/flags/NU.svg",
+      "bytes": 1651,
+      "sha256": "4f73e1a5946f2eea0dd27ecf322488cedb453848f49f0427f06293463f2c958b"
+    },
+    {
+      "path": "ui/flags/NZ.svg",
+      "bytes": 2200,
+      "sha256": "3c7f8310039644c026727b9cea00dc6cd133aca03eb6dd670cd8e09885bd9621"
+    },
+    {
+      "path": "ui/flags/OM.svg",
+      "bytes": 1530,
+      "sha256": "1991edf0208354a4c848a32d1ef64c2e25794da1b510a45e0a3bc79c90bf666f"
+    },
+    {
+      "path": "ui/flags/PA.svg",
+      "bytes": 753,
+      "sha256": "88ead13289edc5ecfe9102cd621f36bab1df733bb6c3ac39759806c8230e917a"
+    },
+    {
+      "path": "ui/flags/PE.svg",
+      "bytes": 514,
+      "sha256": "bb8a7aa089d9b1c07c3fb91030d9cd4d593c8599e8370ca0a580765882d84801"
+    },
+    {
+      "path": "ui/flags/PF.svg",
+      "bytes": 4980,
+      "sha256": "a67d7b9be0e6f35e3da115917524c5090700339d273137f4d6ec8ba8dd537a0b"
+    },
+    {
+      "path": "ui/flags/PG.svg",
+      "bytes": 4245,
+      "sha256": "6c5169d23f8d4eb0d21d7e868d279aa8fc5fef9f2ade3c1de940fe1856c1093e"
+    },
+    {
+      "path": "ui/flags/PH.svg",
+      "bytes": 1999,
+      "sha256": "b43f040d76d18d75d27e1ebd1a275c550819b4793047c87f95f832bf6a3b0903"
+    },
+    {
+      "path": "ui/flags/PK.svg",
+      "bytes": 1314,
+      "sha256": "fe7660d45455bc023765786e5247972257acd0ade97b0f3d0e9dea21698e7708"
+    },
+    {
+      "path": "ui/flags/PL.svg",
+      "bytes": 452,
+      "sha256": "7b12f3d5f26fc4a525ad02a74476cdab279dd12f0296f0d325367086555b4263"
+    },
+    {
+      "path": "ui/flags/PM.svg",
+      "bytes": 16650,
+      "sha256": "1465417014cd4f07ec05a816d8a16b6a370bfc82148df209aabf39ca8b27f49f"
+    },
+    {
+      "path": "ui/flags/PN.svg",
+      "bytes": 7635,
+      "sha256": "2167d6634e0cc28e887d5eaffef4dd8cade592030ee74d15349dce6de5dc4e15"
+    },
+    {
+      "path": "ui/flags/PR.svg",
+      "bytes": 888,
+      "sha256": "15f99ba2e70757865e66c80a96cd89f1adea42c291102eb16a13074f99be3c46"
+    },
+    {
+      "path": "ui/flags/PS.svg",
+      "bytes": 639,
+      "sha256": "1bd50f2fc595f2df68cab156b3ae5dfa94f2784918ed43a488716528efa103a3"
+    },
+    {
+      "path": "ui/flags/PT.svg",
+      "bytes": 1924,
+      "sha256": "646eb3c1c0bac34eb5ac942107ce6a22fe3a1116dd1846bfaf2a6c76c4f2192f"
+    },
+    {
+      "path": "ui/flags/PW.svg",
+      "bytes": 659,
+      "sha256": "2246bbaecf5ab23cd3ee49c19c45d358468f4897aa2a8f84752f002119839e13"
+    },
+    {
+      "path": "ui/flags/PY.svg",
+      "bytes": 3524,
+      "sha256": "b3a8cf5f6ecd91aa99e40de59cd28ffabc20796ef37bef7437371e3fc8d4c3b6"
+    },
+    {
+      "path": "ui/flags/QA.svg",
+      "bytes": 584,
+      "sha256": "55f1f2056e76a6abf6842f1c79416965c32b91f2ecb2532b9ebd1ddbd78b60de"
+    },
+    {
+      "path": "ui/flags/RE.svg",
+      "bytes": 677,
+      "sha256": "53acfdc5f01f60f3e175981f57bb63edef414743ef6e64e33c71f00cb3a5777b"
+    },
+    {
+      "path": "ui/flags/RO.svg",
+      "bytes": 514,
+      "sha256": "74c7ed9c702c21c17cecfdc0e11c1172ce85a2a7b7476b238d4326b66209ca0c"
+    },
+    {
+      "path": "ui/flags/RS.svg",
+      "bytes": 8609,
+      "sha256": "1559c2b9d975eccbcea4c48ce88507bfab28691695c09740579a75d897f57a45"
+    },
+    {
+      "path": "ui/flags/RU.svg",
+      "bytes": 514,
+      "sha256": "73a49d985bc4a4606624359dceb92ea2e90e07b3e77325a0bc60f5186eea470a"
+    },
+    {
+      "path": "ui/flags/RW.svg",
+      "bytes": 1543,
+      "sha256": "d52eaf957a4822935e0a877bab2bd45da45e2a08da02d1ebd242ea19d8e6a6c7"
+    },
+    {
+      "path": "ui/flags/SA.svg",
+      "bytes": 13967,
+      "sha256": "07824401e4c634555ec75c9f677a1676afe805e9a7b642f85f95457963d48519"
+    },
+    {
+      "path": "ui/flags/SB.svg",
+      "bytes": 1695,
+      "sha256": "aee1147a221d903ce0db7b12bd041df71cff9b028f610b42573d24ab16a5a89f"
+    },
+    {
+      "path": "ui/flags/SC.svg",
+      "bytes": 703,
+      "sha256": "8e38104bd0462da974640161d2098bd9cff31abd9a5067aa9a4cb7dcb8725d02"
+    },
+    {
+      "path": "ui/flags/SD.svg",
+      "bytes": 639,
+      "sha256": "c17198040dad0ccab24e36b4fa7abbb3bc9c67f9e0e2087d68e007957f73e37f"
+    },
+    {
+      "path": "ui/flags/SE.svg",
+      "bytes": 503,
+      "sha256": "b60efa536c65b5afab3de0c9331beb076846f4e9afb253373090cfd5aed5f3c3"
+    },
+    {
+      "path": "ui/flags/SG.svg",
+      "bytes": 1238,
+      "sha256": "5066b76e7835cfecb3274971b654541b8fb2773e0542c6f5952d2a705b49ec00"
+    },
+    {
+      "path": "ui/flags/SH.svg",
+      "bytes": 5282,
+      "sha256": "01a52f599977b7d166e0d53bf5bc71c5ac3f33b53344d63f382f765f5fa765c5"
+    },
+    {
+      "path": "ui/flags/SI.svg",
+      "bytes": 2575,
+      "sha256": "a1b2c7228b81dbbc83276e88ed3f1020226a54040dadb75be0318ac68e552697"
+    },
+    {
+      "path": "ui/flags/SJ.svg",
+      "bytes": 707,
+      "sha256": "0f0ac98462a7ca79d56ab133632fed5afd6f0d1c2c7024d12542a0841cd195d9"
+    },
+    {
+      "path": "ui/flags/SK.svg",
+      "bytes": 2314,
+      "sha256": "a463d6810e6ca8bcbaa6c7a55009d69c8cf9f6fb83cfb8337441403692a1f759"
+    },
+    {
+      "path": "ui/flags/SL.svg",
+      "bytes": 510,
+      "sha256": "af9c9d47e71fe09df1e1b6d0627159391bd07fb036cdcb0434de0f1056576104"
+    },
+    {
+      "path": "ui/flags/SM.svg",
+      "bytes": 9741,
+      "sha256": "79420eb0ab3bbc105dd7b266f0473f7e3fac60dc6cbc5453941cdf2b1b01dc4c"
+    },
+    {
+      "path": "ui/flags/SN.svg",
+      "bytes": 626,
+      "sha256": "b8ae3ed77f95276eb79e393fc85fb5bd57f95f3e724d3a737fc426f6d33aa8be"
+    },
+    {
+      "path": "ui/flags/SO.svg",
+      "bytes": 502,
+      "sha256": "9d59ec20a58ce4581f0832c8df6be7240908aa1e196650f0f5f0acbae11eecd2"
+    },
+    {
+      "path": "ui/flags/SR.svg",
+      "bytes": 815,
+      "sha256": "51b20fad4cf988df48fcd8a49b65cfcf1150ad0468406f76197b876de9a60d83"
+    },
+    {
+      "path": "ui/flags/SS.svg",
+      "bytes": 832,
+      "sha256": "9fb9e52986ea66f95bea7fb340569307729fdb901ac555162f7909acec97a987"
+    },
+    {
+      "path": "ui/flags/ST.svg",
+      "bytes": 762,
+      "sha256": "5cc9ef499ca3c55da7291ce18d0c8425703abb4648671d2a7c1b0d0572d4a3a2"
+    },
+    {
+      "path": "ui/flags/SV.svg",
+      "bytes": 5552,
+      "sha256": "7bd2699a64f160565775322373967dd343a9eab394ee23f5d48a1025eccd56c4"
+    },
+    {
+      "path": "ui/flags/SX.svg",
+      "bytes": 4190,
+      "sha256": "f1c918ab18bfe33778b70c4a9964d71eb1dc5f211137eedd1c0477af2e30c7cc"
+    },
+    {
+      "path": "ui/flags/SY.svg",
+      "bytes": 695,
+      "sha256": "f0c6ef7c59f682b5d417158cfb4c8ab0f8761c53514058bba1ed0796b02584e9"
+    },
+    {
+      "path": "ui/flags/SZ.svg",
+      "bytes": 6200,
+      "sha256": "38429a1b1ebbd4c77b0406e9edbc589b4c31b173b9454db5d406ee9002a41de5"
+    },
+    {
+      "path": "ui/flags/TA.svg",
+      "bytes": 15190,
+      "sha256": "ec6992c9d0ca92ff086d230cc1b1976515be7b94f4c42b72e31c2bdb83ee911a"
+    },
+    {
+      "path": "ui/flags/TC.svg",
+      "bytes": 6891,
+      "sha256": "0705192d8dad56f367756b79d75ebd104b69e513c60758368b8c460762248a28"
+    },
+    {
+      "path": "ui/flags/TD.svg",
+      "bytes": 514,
+      "sha256": "b9a6a9c865fd6f5af89e10ff3f855a93aa181199666c512a6b3a05d48d571035"
+    },
+    {
+      "path": "ui/flags/TF.svg",
+      "bytes": 1285,
+      "sha256": "18ea1e33363f65e22df1c5acb6d517586345877b5d352ad34b4980f2f8cb7666"
+    },
+    {
+      "path": "ui/flags/TG.svg",
+      "bytes": 750,
+      "sha256": "734bc97b1eaa997664c999fec1608aee00faf875db1131c6c65f7e8604a909c4"
+    },
+    {
+      "path": "ui/flags/TH.svg",
+      "bytes": 626,
+      "sha256": "1ec2f6496d8a12555e9fe0e5047e149785752bd3d0fc4ca7bc0b78b9b9d91af5"
+    },
+    {
+      "path": "ui/flags/TJ.svg",
+      "bytes": 2703,
+      "sha256": "5a6825ad4d89c85438c4e43c57fe952e5550a3fbe56ee5f47171ebe6a84a2702"
+    },
+    {
+      "path": "ui/flags/TK.svg",
+      "bytes": 1178,
+      "sha256": "e2b44fc7a7b87c54e673cf0afd83111f985c6254431c90609fa2f1374a33b692"
+    },
+    {
+      "path": "ui/flags/TL.svg",
+      "bytes": 734,
+      "sha256": "c889823771457cd5da94af92f15a62adfe877eb752f6d102c9b9b3b4848e21a9"
+    },
+    {
+      "path": "ui/flags/TM.svg",
+      "bytes": 5005,
+      "sha256": "da12c6e1deea595bcca720bbe4824997aa597310ecf1b5a4029b8527fc301efd"
+    },
+    {
+      "path": "ui/flags/TN.svg",
+      "bytes": 1190,
+      "sha256": "828b96c7b1035033de195804ee4bc72534346f43776072425b4dee75ff898fd6"
+    },
+    {
+      "path": "ui/flags/TO.svg",
+      "bytes": 602,
+      "sha256": "d7e74db35e7c59cb125dce1c7c20ff4429f98724cc29bb67d90a21bb29f95f75"
+    },
+    {
+      "path": "ui/flags/TR.svg",
+      "bytes": 891,
+      "sha256": "236dae4509e43ab27f4b3ca88078887b4c756ad5b7c0ad1adde125683e2b7913"
+    },
+    {
+      "path": "ui/flags/TT.svg",
+      "bytes": 607,
+      "sha256": "e56d8048b2ee0ce4e0e1ca3100c6ab9e06a22c154f32fc8fc966628a7d422097"
+    },
+    {
+      "path": "ui/flags/TV.svg",
+      "bytes": 2380,
+      "sha256": "97b1e28f7325df32600750a8933dc3d5c4c84e281a13eda0b36f7b2eae94489b"
+    },
+    {
+      "path": "ui/flags/TW.svg",
+      "bytes": 1833,
+      "sha256": "a187bccee37e9356df97ac10142e8e2df731bde7aa1676a42c38d720b99fc437"
+    },
+    {
+      "path": "ui/flags/TZ.svg",
+      "bytes": 624,
+      "sha256": "9598940fa8421c19583727da70cec18ae9707d5f129ca599cbf8e53d3b8ba052"
+    },
+    {
+      "path": "ui/flags/UA.svg",
+      "bytes": 454,
+      "sha256": "66021ee79e5bc702830a577c134c5a6e030431204e14b3b1e83c72e74e281f6f"
+    },
+    {
+      "path": "ui/flags/UG.svg",
+      "bytes": 3349,
+      "sha256": "ddc547ae2a9d344474954dac92732a40d60cef6955dd8920554c42b98c0516d5"
+    },
+    {
+      "path": "ui/flags/UM.svg",
+      "bytes": 2336,
+      "sha256": "730a471c94eb3e72d4f498a9f6bd43d5363ab0e4e0e87cd626595ea63b81c957"
+    },
+    {
+      "path": "ui/flags/UN.svg",
+      "bytes": 26719,
+      "sha256": "fecc09f032e44531b758b956f979d83394d979c839f58ba7cd0f256106a18574"
+    },
+    {
+      "path": "ui/flags/US.svg",
+      "bytes": 2336,
+      "sha256": "730a471c94eb3e72d4f498a9f6bd43d5363ab0e4e0e87cd626595ea63b81c957"
+    },
+    {
+      "path": "ui/flags/UY.svg",
+      "bytes": 1799,
+      "sha256": "48af296a92450d69dfd3c5a3f09ba76bc70a0fe7e1339a901ff976fd07c10482"
+    },
+    {
+      "path": "ui/flags/UZ.svg",
+      "bytes": 1694,
+      "sha256": "5bb025789476c030628b24b053ca8176bfbd121d21bbb1c81cad776c80a5bde2"
+    },
+    {
+      "path": "ui/flags/VA.svg",
+      "bytes": 7617,
+      "sha256": "04e4b01335b0880de7f193cbb827d40bff9419784e24e13653d66e538f6ddf39"
+    },
+    {
+      "path": "ui/flags/VC.svg",
+      "bytes": 651,
+      "sha256": "ad20f574b5d676e7c8b6a570ee6afc630980d2b93ce3b5ff9b213680219b35bd"
+    },
+    {
+      "path": "ui/flags/VE.svg",
+      "bytes": 1835,
+      "sha256": "4777e0709a515f8cdae472ab140a8cfcdf9924d4fea552bfba82fd2c8007b3d9"
+    },
+    {
+      "path": "ui/flags/VG.svg",
+      "bytes": 10727,
+      "sha256": "5c0d93150d6ec316199d43a8313979cec669e2a8f6222b6529a545981877bee6"
+    },
+    {
+      "path": "ui/flags/VI.svg",
+      "bytes": 7962,
+      "sha256": "e8e524665440597a0a26b3abe82d91c51cc1e91727b3fb406063cf5436b2c8a6"
+    },
+    {
+      "path": "ui/flags/VN.svg",
+      "bytes": 502,
+      "sha256": "5e47cdebe2a0244a9e08e313b0436c1e5c7783923be52715c069bb35e52adcb6"
+    },
+    {
+      "path": "ui/flags/VU.svg",
+      "bytes": 1686,
+      "sha256": "7931b01fa865fc723712aebf5e125f0f158457533c9b37b8760d02c2b9aa958a"
+    },
+    {
+      "path": "ui/flags/WF.svg",
+      "bytes": 800,
+      "sha256": "996a1068e15e08e21f415f54c8ec3c6464b710714bd7a64208544590345674b3"
+    },
+    {
+      "path": "ui/flags/WS.svg",
+      "bytes": 1226,
+      "sha256": "715a8d126c4da6c5e072991ed71f3e87e4f6761f7f88abc89d270aa3b879a832"
+    },
+    {
+      "path": "ui/flags/XK.svg",
+      "bytes": 4650,
+      "sha256": "b3e954c56af36cf945cda1e91e3cc62cd05e579d550a92fd9d61ef5d12f96a6b"
+    },
+    {
+      "path": "ui/flags/YE.svg",
+      "bytes": 512,
+      "sha256": "17d56a89c57a57f6cebd137325319dfce5877c455c3c11ec6594ff62d1879137"
+    },
+    {
+      "path": "ui/flags/YT.svg",
+      "bytes": 10152,
+      "sha256": "e3bc98233a13dc9b26fc36084948748b5f2633162bc5423e29f9c461b4ec2b76"
+    },
+    {
+      "path": "ui/flags/ZA.svg",
+      "bytes": 806,
+      "sha256": "4b617bdb6058fb507686cf395576d1b0f0d4a8e04f5196f31388e984ba3d7ddf"
+    },
+    {
+      "path": "ui/flags/ZM.svg",
+      "bytes": 3739,
+      "sha256": "77687d660ebad7fa45492b00d8447e72cb0c5b52f280871bef8b91067a9382cf"
+    },
+    {
+      "path": "ui/flags/ZW.svg",
+      "bytes": 2932,
+      "sha256": "7f2108704882f5f102e5c08244dc6bbd74bb0a4f06d66ddafed2f210267853c8"
+    },
+    {
+      "path": "ui/icons/add.svg",
+      "bytes": 343,
+      "sha256": "92a8a64496f0028d9cdd8ddd2e3ae58f4e6057465e8bf8fff6e3944f2f18c907"
+    },
+    {
+      "path": "ui/icons/bolt-filled.svg",
+      "bytes": 226,
+      "sha256": "a0ca980c88ef5a2d90368051e053ca3d6db04dec280d5f6b62fd8a787c9b76a3"
+    },
+    {
+      "path": "ui/icons/bolt.svg",
+      "bytes": 198,
+      "sha256": "bfb85e8341f4b3e5b9a253106abefcce48ca34213ff5d81df28789d46e2f4713"
+    },
+    {
+      "path": "ui/icons/broom.svg",
+      "bytes": 347,
+      "sha256": "93d2540080fb96683ef383ed0462159600c696f0cd636d3598a915c030ee5e4e"
+    },
+    {
+      "path": "ui/icons/check.svg",
+      "bytes": 209,
+      "sha256": "250cd8bb95c792d2ef60b57a98ab3c7e409e1d96b2ba8f55356d048e7ef2542d"
+    },
+    {
+      "path": "ui/icons/chevron-down.svg",
+      "bytes": 204,
+      "sha256": "eb8ad811bd87886351e4a5f0cb8d21289c46b8df31384b757fc42bc919c03f04"
+    },
+    {
+      "path": "ui/icons/close.svg",
+      "bytes": 190,
+      "sha256": "00eec16601be36bcdcf0a382eae1b03cfa9325b073269c02d6190c3f954ecbf8"
+    },
+    {
+      "path": "ui/icons/connections.svg",
+      "bytes": 212,
+      "sha256": "fbd6d8d8dda514ddfa948f8523b18ebd6005901c1e61089123a5b16834178fdd"
+    },
+    {
+      "path": "ui/icons/dashboard.svg",
+      "bytes": 382,
+      "sha256": "02fdbba960a784827eed518b8b9c8f64ebaca7e10abc2a09e636837f3e23925d"
+    },
+    {
+      "path": "ui/icons/delete.svg",
+      "bytes": 247,
+      "sha256": "ecd878734d7f3b2f42e6fecde9a33fdd58740bc4911e3fc2a70329089fe1874e"
+    },
+    {
+      "path": "ui/icons/edit.svg",
+      "bytes": 239,
+      "sha256": "c1d16ec3f6852dbfbcca2df1c81b1c830effc47f2fabc20abda01a5ed9ea3ffd"
+    },
+    {
+      "path": "ui/icons/ellipsis.svg",
+      "bytes": 201,
+      "sha256": "09f2267709422d55facac8bf1ee450b8730403321ef4390f3a52cb069a89228c"
+    },
+    {
+      "path": "ui/icons/export.svg",
+      "bytes": 221,
+      "sha256": "1f7dbc7a87335f68bebdfccceaaf34348dd60df3b3fbdc089d27817837380e9e"
+    },
+    {
+      "path": "ui/icons/logs.svg",
+      "bytes": 268,
+      "sha256": "12337a37e7267c0b4690e274f575e80cdbc2732bd22856a0ebf81a69af698f1c"
+    },
+    {
+      "path": "ui/icons/pause.svg",
+      "bytes": 200,
+      "sha256": "d0b5fbd6dc01d092ff96dd51f5d54ce04088005c3b6481272474baed301db689"
+    },
+    {
+      "path": "ui/icons/pin.svg",
+      "bytes": 248,
+      "sha256": "fec2824d170d8f134fc1b6f26ba4a4d856581edb4dbcfb7f26274e206fe7e52f"
+    },
+    {
+      "path": "ui/icons/power-badge.svg",
+      "bytes": 3146,
+      "sha256": "b827df6349b6d81c9a3dc5fd547b13e9483fb8823ae728c63daf8a6b41b6477a"
+    },
+    {
+      "path": "ui/icons/power.svg",
+      "bytes": 200,
+      "sha256": "0911c415d241074dd4043fa990e46111919938ad995cbf3d2daae7a4e3780e52"
+    },
+    {
+      "path": "ui/icons/profiles.svg",
+      "bytes": 233,
+      "sha256": "ea25a77da65939dc4a6fab4e7a942dadc0df11702b14e92cea7603353b98ea8f"
+    },
+    {
+      "path": "ui/icons/proxies.svg",
+      "bytes": 241,
+      "sha256": "02a37478cb7afbfc7d14b6fb682088b68c23754f504fcdb567fd4d8c87210371"
+    },
+    {
+      "path": "ui/icons/refresh.svg",
+      "bytes": 514,
+      "sha256": "bde575771e420f7a47192a1507750157620c3e3101facb56c01c9aada827eef7"
+    },
+    {
+      "path": "ui/icons/search.svg",
+      "bytes": 217,
+      "sha256": "fffeed436ff339e974fef3e404384e2d923f1eb92946924747ad89cbcdb7a169"
+    },
+    {
+      "path": "ui/icons/sidebar.svg",
+      "bytes": 239,
+      "sha256": "f374a069fa7971685970bb32fef9699d033e8a69889b02419ae0553ca334efa3"
+    },
+    {
+      "path": "ui/icons/sort.svg",
+      "bytes": 174,
+      "sha256": "a87d814fe5242d77467bb62d14b59367ada24e55582e90b6ba14b70600127e83"
+    },
+    {
+      "path": "ui/icons/status-background.svg",
+      "bytes": 241,
+      "sha256": "b41f67c243bf4aae403d824d293fa8ff93d315e5fdc03080ad4532076b976a81"
+    },
+    {
+      "path": "ui/icons/tools.svg",
+      "bytes": 251,
+      "sha256": "5f361a343bc2bb4b6742434346e81a612b155f9d847cd93388610234c6c1a654"
+    },
+    {
+      "path": "ui/icons/tray.svg",
+      "bytes": 207,
+      "sha256": "281ee4c91eeb9b0649b898be2e4df59232d33621cf980332e8ee44e9827e8dd4"
+    },
+    {
+      "path": "ui/icons/upload.svg",
+      "bytes": 258,
+      "sha256": "0d67dc826ae8be1228fbc96283e27f60194b3c7bab090b921cd50ba2ab3532da"
+    },
+    {
+      "path": "scripts/build.ps1",
+      "bytes": 4030,
+      "sha256": "f1b5dc4fa35268f80d8636269ce698aa2f4a81c6c649871c27829fdc0c62b5a3"
+    },
+    {
+      "path": "scripts/env.ps1",
+      "bytes": 1536,
+      "sha256": "3b190dfcf28b54e287790842d5010abfa13cf8e2768e80e54ccef8cffc5801d0"
+    },
+    {
+      "path": "scripts/extract_flags.py",
+      "bytes": 3522,
+      "sha256": "b5b9ab47019235ea11243213f7ddf0814ca08805c9dc26f7f8a98a66e2409095"
+    },
+    {
+      "path": "scripts/run.ps1",
+      "bytes": 633,
+      "sha256": "040d45d3b50a87670d8fe32ddc12105765c9d987abef898cc04dd76e7ba2e5a5"
+    },
+    {
+      "path": "scripts/setup-c.ps1",
+      "bytes": 1024,
+      "sha256": "6ec1adceb84ad62411d51337ee1ddd23f215b819f21eab2751cf9458a2af74bc"
+    },
+    {
+      "path": "scripts/setup.ps1",
+      "bytes": 1457,
+      "sha256": "2d7c2eb9f9fae7827128a863c827a51b9dec0edaea3d3bbae14eacafb479487d"
+    },
+    {
+      "path": "scripts/zig-cc.cmd",
+      "bytes": 201,
+      "sha256": "31d95140ead06fd20842219348107de7c0d57448afddd40d7a4dfe13de36a29a"
+    },
+    {
+      "path": "tests/fixtures/profile_config.json",
+      "bytes": 1818,
+      "sha256": "c10bfb866c4c053be6f22274a73bfb42742ab791b1dddbe1e442c4453a90d1e1"
+    },
+    {
+      "path": "tests/fixtures/profile_script.js",
+      "bytes": 7161,
+      "sha256": "24822b0384e81c9002a1fc09d772a98c1307ebf983da1be077fd92b94e8d322f"
+    },
+    {
+      "path": "licenses/qrcode-MIT.txt",
+      "bytes": 1052,
+      "sha256": "7f865e72ab3644ea5887aa1f352aa435b36d139c35a964f47091e7dc02722e9a"
+    },
+    {
+      "path": "licenses/quickjs-MIT.txt",
+      "bytes": 1212,
+      "sha256": "96f73f9d2a16c21a36b418f06073be26e7d6d5e7c1bc99756b21a4f2c74ef171"
+    },
+    {
+      "path": "licenses/README.md",
+      "bytes": 925,
+      "sha256": "f5615fe076acb3ec169b0ddf1039a00851ceeaa7c05996870030761f416bd646"
+    },
+    {
+      "path": "licenses/regex-MIT.txt",
+      "bytes": 1071,
+      "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+    },
+    {
+      "path": "licenses/rquickjs-MIT.txt",
+      "bytes": 1111,
+      "sha256": "976ad3d07927343ab99b31510625acba89eac8e0e517c712925620ddeda91b70"
+    },
+    {
+      "path": "licenses/unicode-segmentation-MIT.txt",
+      "bytes": 1071,
+      "sha256": "7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0"
+    },
+    {
+      "path": "core/EVENT-CORE-NOTICE.md",
+      "bytes": 1391,
+      "sha256": "d5549027644163f6c59477c6e0e74465d0452f563d5fe193b7bfb7d52004947e"
+    },
+    {
+      "path": "core/FlClashCore.exe",
+      "bytes": 71186944,
+      "sha256": "d5097d4ea34f2975a7a7188dac9554d6b309c2abbf21a94c0a4111aca23bb8d0"
+    },
+    {
+      "path": "core/mihomo.exe",
+      "bytes": 61304320,
+      "sha256": "926bfea2ce48a247d6a7ce4cf641980e416202d5e40fe4ee5c949089ace0e197"
+    },
+    {
+      "path": "core/NOTICE.md",
+      "bytes": 533,
+      "sha256": "a3054f44cf03f233a5ec5c7aa9b429bfdfc0b00a245eb2a39afef0e46fecef1a"
+    },
+    {
+      "path": "Cargo.toml",
+      "bytes": 1556,
+      "sha256": "09f20fc406fbbcdcae5302d1e736e017a081bf10775971848dfba7a003131836"
+    },
+    {
+      "path": "Cargo.lock",
+      "bytes": 163095,
+      "sha256": "5bf170be9c3c400658790f95355f08b74f7cdbc65b475384b9624f781b6ccf20"
+    },
+    {
+      "path": "build.rs",
+      "bytes": 204,
+      "sha256": "c62ba6506bdc143a82781bd2c8ea583b1de49b8a55764b0b7ea384634a3f1c59"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 2586,
+      "sha256": "1d78abcdc8fa56a0b31a3a096e4e1cc2ead3f7cb663a651678c595eae0a0fc15"
+    },
+    {
+      "path": "dist/current.json",
+      "bytes": 72,
+      "sha256": "8692cab29ce21e3ec1bce3e12aeb9d8adb5e59033d81dd6fa9123915c62056b5"
+    },
+    {
+      "path": "dist/FlClash-RS-v0.30.0.exe",
+      "bytes": 25905152,
+      "sha256": "9c36761cf3aa97a84ab042bb8a8f5c8fb9e93b653e14672f6fde0ebab9a213b6"
+    }
+  ]
+}
