@@ -348,7 +348,7 @@ fn plain_inner(
         )?;
         upstream.flush()?;
         let mut upstream = BufReader::new(upstream);
-        let response = read_head(&mut upstream)?.context("上游没有响应")?;
+        let response = read_final_head(&mut upstream)?;
         let mut status_line = response.line.splitn(3, ' ');
         let _version = status_line.next();
         let status = status_line
@@ -370,6 +370,7 @@ fn plain_inner(
             body: response_body,
             request_body,
             request_total,
+            bodyless: method.eq_ignore_ascii_case("HEAD") || status == 204 || status == 304,
             streamed,
             total,
         })
@@ -495,6 +496,7 @@ struct Response {
     total: usize,
     request_body: Vec<u8>,
     request_total: usize,
+    bodyless: bool,
 }
 
 fn forward<W: Read + Write>(
@@ -545,7 +547,7 @@ fn forward<W: Read + Write>(
         shared.config.max_body,
     )?;
     upstream.flush()?;
-    let response = read_head(&mut upstream)?.context("上游没有响应")?;
+    let response = read_final_head(&mut upstream)?;
     let mut status_line = response.line.splitn(3, ' ');
     let _version = status_line.next();
     let status = status_line
@@ -571,6 +573,7 @@ fn forward<W: Read + Write>(
         body,
         request_body,
         request_total,
+        bodyless: method.eq_ignore_ascii_case("HEAD") || status == 204 || status == 304,
         streamed,
         total,
     })
@@ -894,10 +897,23 @@ fn write_response<W: Write>(stream: &mut W, response: &Response) -> Result<()> {
         }
         head.push_str(&format!("{name}: {value}\r\n"));
     }
-    head.push_str(&format!("Content-Length: {}\r\n", response.body.len()));
+    if !response.bodyless {
+        head.push_str(&format!("Content-Length: {}\r\n", response.body.len()));
+    } else if response.status != 204 {
+        // HEAD / 304 may describe the selected representation without sending it.
+        if let Some((_, length)) = response
+            .headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+        {
+            head.push_str(&format!("Content-Length: {length}\r\n"));
+        }
+    }
     head.push_str("Connection: close\r\n\r\n");
     stream.write_all(head.as_bytes())?;
-    stream.write_all(&response.body)?;
+    if !response.bodyless {
+        stream.write_all(&response.body)?;
+    }
     stream.flush()?;
     Ok(())
 }
@@ -957,6 +973,29 @@ fn connect_target(proxy: Option<SocketAddr>, host: &str, port: u16) -> Result<Tc
 struct Head {
     line: String,
     headers: Vec<(String, String)>,
+}
+
+// Informational responses precede the actual response to this one request.
+fn read_final_head<R: BufRead>(reader: &mut R) -> Result<Head> {
+    for _ in 0..16 {
+        let head = read_head(reader)?.context("上游没有最终响应")?;
+        let code = head
+            .line
+            .split_whitespace()
+            .nth(1)
+            .and_then(|s| s.parse::<u16>().ok())
+            .context("上游状态行无效")?;
+        if code == 101 {
+            bail!("当前 MITM 不支持连接升级");
+        }
+        if (200..600).contains(&code) {
+            return Ok(head);
+        }
+        if !(100..200).contains(&code) {
+            bail!("上游状态码无效");
+        }
+    }
+    bail!("上游中间响应过多")
 }
 
 fn read_head<R: BufRead>(reader: &mut R) -> Result<Option<Head>> {
@@ -1724,6 +1763,39 @@ mod tests {
             4
         )
         .is_err());
+    }
+
+    #[test]
+    fn informational_and_bodyless_responses_keep_http_semantics() {
+        let mut reader=std::io::Cursor::new(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: </style>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+        let final_head = read_final_head(&mut reader).unwrap();
+        assert!(final_head.line.contains("200 OK"));
+        let mut body = [0; 2];
+        reader.read_exact(&mut body).unwrap();
+        assert_eq!(&body, b"ok");
+        assert!(read_final_head(&mut std::io::Cursor::new(
+            b"HTTP/1.1 101 Switching Protocols\r\n\r\n"
+        ))
+        .is_err());
+        for status in [200, 204, 304] {
+            let response = Response {
+                status,
+                reason: "fixture".into(),
+                headers: vec![("Content-Length".into(), "123".into())],
+                body: Vec::new(),
+                streamed: false,
+                total: 0,
+                request_body: Vec::new(),
+                request_total: 0,
+                bodyless: true,
+            };
+            let mut wire = Vec::new();
+            write_response(&mut wire, &response).unwrap();
+            let text = String::from_utf8(wire).unwrap();
+            assert!(text.ends_with("\r\n\r\n"));
+            assert_eq!(text.contains("Content-Length: 123"), status != 204);
+            assert!(!text.contains("Content-Length: 0"));
+        }
     }
 
     fn settle() {

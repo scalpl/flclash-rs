@@ -95,7 +95,14 @@ pub fn fetch(url: &str, proxy: Option<&str>) -> Result<String> {
         .build()?
         .get(url)
         .send()
-        .map_err(|_| anyhow::anyhow!("脚本下载失败，请检查网络、证书或地址"))?;
+        .map_err(|error| {
+            // Only test diagnostics: never print the resource URL or query.
+            #[cfg(test)]
+            eprintln!("script transport: {:?}", error.without_url());
+            #[cfg(not(test))]
+            let _ = error;
+            anyhow::anyhow!("脚本下载失败，请检查网络、证书或地址")
+        })?;
     if !response.status().is_success() {
         bail!("脚本下载失败：HTTP {}", response.status().as_u16());
     }
