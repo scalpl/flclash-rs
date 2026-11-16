@@ -196,35 +196,23 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     let method = request_parts.next().unwrap_or("").to_string();
     let target = request_parts.next().unwrap_or("/").to_string();
     let (path, url) = request_path(&target, &host, port);
-    let request_body = match read_body(&mut stream, &request, shared.config.max_body, false) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            respond_error(&mut stream, 400, &error.to_string())?;
-            return Ok(());
-        }
-    };
-    let record = ExchangeStart {
+    let framing = request_framing(&request)?;
+    let mut record = ExchangeStart {
         started,
         start: start.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
         method: method.clone(),
         url: url.clone(),
         request_header: header_map(&request.headers),
-        request: request_body.clone(),
+        request: Vec::new(),
     };
-    match forward(
-        &request,
-        &path,
-        &host,
-        port,
-        &request_body,
-        shared,
-        &mut stream,
-    ) {
+    match forward(&request, &path, &host, port, framing, shared, &mut stream) {
         Ok(response) => {
+            record.request = response.request_body.clone();
             write_response(&mut stream, &response)?;
             if shared.config.capture {
                 shared.capture.push(
-                    record.finish_sized(
+                    record.finish_transfer(
+                        response.request_total,
                         response.status,
                         &response.headers,
                         response.body,
@@ -307,13 +295,7 @@ fn plain_inner(
         Some(query) => format!("{}?{query}", url.path()),
         None => url.path().to_string(),
     };
-    let body = match read_body(&mut reader, &request, shared.config.max_body, false) {
-        Ok(body) => body,
-        Err(error) => {
-            respond_error(&mut client, 413, &error.to_string())?;
-            return Ok(());
-        }
-    };
+    let framing = request_framing(&request)?;
     let method = request.line.split_whitespace().next().unwrap_or("GET");
     let started = Instant::now();
     let start = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
@@ -324,7 +306,10 @@ fn plain_inner(
     }];
     let mut has_host = false;
     for (name, value) in &request.headers {
-        if hop_by_hop(name) || name.eq_ignore_ascii_case("content-length") {
+        if hop_by_hop(name)
+            || name.eq_ignore_ascii_case("content-length")
+            || name.eq_ignore_ascii_case("expect")
+        {
             continue;
         }
         if name.eq_ignore_ascii_case("host") {
@@ -336,9 +321,7 @@ fn plain_inner(
         lines.push(format!("Host: {host}"));
     }
     lines.push("Connection: close".into());
-    if !body.is_empty() {
-        lines.push(format!("Content-Length: {}", body.len()));
-    }
+    lines.extend(framing.headers());
     let outcome: Result<Response> = (|| {
         let mut upstream = match shared.config.upstream {
             Some(proxy) => TcpStream::connect_timeout(&proxy, CONNECT_TIMEOUT)
@@ -355,7 +338,14 @@ fn plain_inner(
         upstream.set_write_timeout(Some(Duration::from_secs(30)))?;
         upstream.write_all(lines.join("\r\n").as_bytes())?;
         upstream.write_all(b"\r\n\r\n")?;
-        upstream.write_all(&body)?;
+        let (request_body, request_total) = transfer_request(
+            &mut reader,
+            &mut upstream,
+            &mut client,
+            &request,
+            framing,
+            shared.config.max_body,
+        )?;
         upstream.flush()?;
         let mut upstream = BufReader::new(upstream);
         let response = read_head(&mut upstream)?.context("上游没有响应")?;
@@ -378,6 +368,8 @@ fn plain_inner(
             reason,
             headers: response.headers,
             body: response_body,
+            request_body,
+            request_total,
             streamed,
             total,
         })
@@ -415,10 +407,11 @@ fn plain_inner(
             method: method.to_string(),
             url: target,
             request_header: header_map(&request.headers),
-            request: body,
+            request: response.request_body.clone(),
         };
         shared.capture.push(
-            record.finish_sized(
+            record.finish_transfer(
+                response.request_total,
                 response.status,
                 &response.headers,
                 response.body,
@@ -500,14 +493,16 @@ struct Response {
     body: Vec<u8>,
     streamed: bool,
     total: usize,
+    request_body: Vec<u8>,
+    request_total: usize,
 }
 
-fn forward<W: Write>(
+fn forward<W: Read + Write>(
     request: &Head,
     path: &str,
     host: &str,
     port: u16,
-    body: &[u8],
+    framing: RequestFraming,
     shared: &Shared,
     client: &mut W,
 ) -> Result<Response> {
@@ -518,7 +513,10 @@ fn forward<W: Write>(
     lines.push(format!("{method} {path} HTTP/1.1"));
     let mut has_host = false;
     for (name, value) in &request.headers {
-        if hop_by_hop(name) || name.eq_ignore_ascii_case("content-length") {
+        if hop_by_hop(name)
+            || name.eq_ignore_ascii_case("content-length")
+            || name.eq_ignore_ascii_case("expect")
+        {
             continue;
         }
         if name.eq_ignore_ascii_case("host") {
@@ -536,13 +534,16 @@ fn forward<W: Write>(
         .map(|(_, value)| value.to_ascii_lowercase())
         .unwrap_or_default();
     lines.push("Connection: close".into());
-    if !body.is_empty() || method.eq_ignore_ascii_case("POST") || method.eq_ignore_ascii_case("PUT")
-    {
-        lines.push(format!("Content-Length: {}", body.len()));
-    }
+    lines.extend(framing.headers());
     let head = lines.join("\r\n") + "\r\n\r\n";
     upstream.write_all(head.as_bytes())?;
-    upstream.write_all(body)?;
+    let (request_body, request_total) = transfer_request_same(
+        client,
+        &mut upstream,
+        request,
+        framing,
+        shared.config.max_body,
+    )?;
     upstream.flush()?;
     let response = read_head(&mut upstream)?.context("上游没有响应")?;
     let mut status_line = response.line.splitn(3, ' ');
@@ -568,9 +569,144 @@ fn forward<W: Write>(
         reason,
         headers,
         body,
+        request_body,
+        request_total,
         streamed,
         total,
     })
+}
+
+#[derive(Clone, Copy)]
+enum RequestFraming {
+    Empty,
+    Fixed(usize),
+    Chunked,
+}
+impl RequestFraming {
+    fn headers(self) -> Vec<String> {
+        match self {
+            Self::Empty => vec![],
+            Self::Fixed(n) => vec![format!("Content-Length: {n}")],
+            Self::Chunked => vec!["Transfer-Encoding: chunked".into()],
+        }
+    }
+}
+fn request_framing(head: &Head) -> Result<RequestFraming> {
+    let lengths: Vec<_> = head
+        .headers
+        .iter()
+        .filter(|(n, _)| n.eq_ignore_ascii_case("content-length"))
+        .collect();
+    let encodings: Vec<_> = head
+        .headers
+        .iter()
+        .filter(|(n, _)| n.eq_ignore_ascii_case("transfer-encoding"))
+        .collect();
+    if !encodings.is_empty() {
+        if !lengths.is_empty()
+            || encodings.len() != 1
+            || !encodings[0].1.eq_ignore_ascii_case("chunked")
+        {
+            bail!("请求传输编码冲突或不受支持");
+        }
+        return Ok(RequestFraming::Chunked);
+    }
+    if lengths.len() > 1 {
+        bail!("重复的 Content-Length");
+    }
+    if let Some((_, v)) = lengths.first() {
+        if v.is_empty() || !v.bytes().all(|c| c.is_ascii_digit()) {
+            bail!("无效的 Content-Length");
+        }
+        return Ok(RequestFraming::Fixed(v.parse()?));
+    }
+    Ok(RequestFraming::Empty)
+}
+fn expects_continue(head: &Head) -> bool {
+    head.headers
+        .iter()
+        .any(|(n, v)| n.eq_ignore_ascii_case("expect") && v.eq_ignore_ascii_case("100-continue"))
+}
+fn transfer_request<R: Read, W: Write, C: Write>(
+    reader: &mut R,
+    upstream: &mut W,
+    client: &mut C,
+    head: &Head,
+    framing: RequestFraming,
+    limit: usize,
+) -> Result<(Vec<u8>, usize)> {
+    upstream.flush()?;
+    if expects_continue(head) {
+        client.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+        client.flush()?;
+    }
+    upload_body(reader, upstream, framing, limit)
+}
+fn transfer_request_same<C: Read + Write, W: Write>(
+    client: &mut C,
+    upstream: &mut W,
+    head: &Head,
+    framing: RequestFraming,
+    limit: usize,
+) -> Result<(Vec<u8>, usize)> {
+    upstream.flush()?;
+    if expects_continue(head) {
+        client.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+        client.flush()?;
+    }
+    upload_body(client, upstream, framing, limit)
+}
+fn upload_body<R: Read, W: Write>(
+    reader: &mut R,
+    writer: &mut W,
+    framing: RequestFraming,
+    limit: usize,
+) -> Result<(Vec<u8>, usize)> {
+    match framing {
+        RequestFraming::Empty => Ok((Vec::new(), 0)),
+        RequestFraming::Fixed(n) => Ok((copy_prefix(reader, writer, n, limit)?, n)),
+        RequestFraming::Chunked => {
+            let mut prefix = Vec::new();
+            let mut total = 0usize;
+            loop {
+                let mut line = String::new();
+                read_line_bytes(reader, &mut line)?;
+                if !line.ends_with("\r\n") {
+                    bail!("上传 chunk 长度行提前结束");
+                }
+                let n = usize::from_str_radix(line.trim().split(';').next().unwrap_or(""), 16)?;
+                writer.write_all(line.as_bytes())?;
+                if n == 0 {
+                    let mut count = 0usize;
+                    loop {
+                        let mut trailer = String::new();
+                        read_line_bytes(reader, &mut trailer)?;
+                        count += trailer.len();
+                        if count > MAX_HEAD || !trailer.ends_with("\r\n") {
+                            bail!("上传 trailers 无效");
+                        }
+                        writer.write_all(trailer.as_bytes())?;
+                        if trailer == "\r\n" {
+                            break;
+                        }
+                    }
+                    writer.flush()?;
+                    break;
+                }
+                let room = limit.saturating_add(1).saturating_sub(prefix.len());
+                let captured = copy_prefix(reader, writer, n, room.saturating_sub(1))?;
+                prefix.extend_from_slice(&captured[..captured.len().min(room)]);
+                total = total.checked_add(n).context("上传大小溢出")?;
+                let mut end = [0; 2];
+                reader.read_exact(&mut end)?;
+                if end != *b"\r\n" {
+                    bail!("上传 chunk 结束符无效");
+                }
+                writer.write_all(&end)?;
+            }
+            Ok((prefix, total))
+        }
+    }
 }
 
 // Fixed-length large responses are forwarded incrementally; the extra retained
@@ -750,7 +886,10 @@ fn write_response<W: Write>(stream: &mut W, response: &Response) -> Result<()> {
     }
     let mut head = format!("HTTP/1.1 {} {}\r\n", response.status, response.reason);
     for (name, value) in &response.headers {
-        if hop_by_hop(name) || name.eq_ignore_ascii_case("content-length") {
+        if hop_by_hop(name)
+            || name.eq_ignore_ascii_case("content-length")
+            || name.eq_ignore_ascii_case("expect")
+        {
             continue;
         }
         head.push_str(&format!("{name}: {value}\r\n"));
@@ -1141,6 +1280,18 @@ struct Finished {
 }
 
 impl ExchangeStart {
+    fn finish_transfer(
+        self,
+        request_total: usize,
+        status: u16,
+        headers: &[(String, String)],
+        body: Vec<u8>,
+        total: usize,
+    ) -> Finished {
+        let mut record = self.finish_sized(status, headers, body, total);
+        record.detail.request_size = request_total.min(i64::MAX as usize) as i64;
+        record
+    }
     fn finish_sized(
         self,
         status: u16,
@@ -1581,6 +1732,69 @@ mod tests {
         thread::sleep(Duration::from_millis(500));
     }
 
+    #[test]
+    fn uploads_keep_wire_framing_and_capture_only_a_prefix() {
+        let size = 5 * 1024 * 1024;
+        let mut reader = std::io::repeat(0x61).take(size as u64);
+        let mut sent = Vec::new();
+        let (prefix, total) =
+            upload_body(&mut reader, &mut sent, RequestFraming::Fixed(size), 1024).unwrap();
+        assert_eq!(sent.len(), size);
+        assert!(sent.iter().all(|b| *b == 0x61));
+        assert_eq!(total, size);
+        assert_eq!(prefix.len(), 1025);
+        let wire = b"3;ext=yes\r\nabc\r\n4\r\ndefg\r\n0\r\nX-End: yes\r\n\r\n";
+        let mut sent = Vec::new();
+        let (prefix, total) =
+            upload_body(&mut &wire[..], &mut sent, RequestFraming::Chunked, 4).unwrap();
+        assert_eq!(sent, wire);
+        assert_eq!(prefix, b"abcde");
+        assert_eq!(total, 7);
+        assert!(upload_body(
+            &mut &b"3\r\na"[..],
+            &mut std::io::sink(),
+            RequestFraming::Chunked,
+            4
+        )
+        .is_err());
+        for headers in [
+            vec![
+                ("Content-Length".into(), "5".into()),
+                ("Transfer-Encoding".into(), "chunked".into()),
+            ],
+            vec![
+                ("Content-Length".into(), "5".into()),
+                ("Content-Length".into(), "5".into()),
+            ],
+            vec![("Content-Length".into(), "-1".into())],
+        ] {
+            assert!(request_framing(&Head {
+                line: "POST / HTTP/1.1".into(),
+                headers
+            })
+            .is_err());
+        }
+        let head = Head {
+            line: "POST / HTTP/1.1".into(),
+            headers: vec![("Expect".into(), "100-continue".into())],
+        };
+        let mut answer = Vec::new();
+        let mut sent = Vec::new();
+        let (prefix, total) = transfer_request(
+            &mut &b"abc"[..],
+            &mut sent,
+            &mut answer,
+            &head,
+            RequestFraming::Fixed(3),
+            1,
+        )
+        .unwrap();
+        assert_eq!(answer, b"HTTP/1.1 100 Continue\r\n\r\n");
+        assert_eq!(sent, b"abc");
+        assert_eq!(prefix, b"ab");
+        assert_eq!(total, 3);
+    }
+
     fn connect_proxy() -> (SocketAddr, thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -1701,6 +1915,79 @@ mod tests {
         let summaries = proxy.capture().summaries();
         assert_eq!(summaries.len(), 1);
         assert!(summaries[0].url.ends_with("/hello"));
+        drop(client);
+        drop(proxy);
+        settle();
+    }
+
+    #[test]
+    fn a_large_upload_reaches_the_origin_and_records_the_full_size() {
+        let size = 5 * 1024 * 1024;
+        let (received, wait_received) = std::sync::mpsc::channel();
+        let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = origin.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut socket, _) = origin.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut input = BufReader::new(socket.try_clone().unwrap());
+            let head = read_head(&mut input).unwrap().unwrap();
+            assert!(head.line.starts_with("POST /upload "));
+            let body = read_body(&mut input, &head, size + 1, false).unwrap();
+            assert_eq!(body.len(), size);
+            assert!(body.iter().all(|b| *b == 0x61));
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                .unwrap();
+            socket.flush().unwrap();
+            // Content-Length defines the response boundary. Keep the fixture
+            // alive until its peer has received the bytes, rather than racing
+            // a Windows socket close against delivery of the response.
+            wait_received.recv_timeout(Duration::from_secs(5)).unwrap();
+        });
+        let proxy = Proxy::start(Config {
+            data: temporary(),
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: None,
+            decrypt: Vec::new(),
+            capture: true,
+            capture_entries: 10,
+            capture_bytes: 1 << 20,
+            max_body: 1024,
+            extra_roots: Vec::new(),
+        })
+        .unwrap();
+        let mut client = TcpStream::connect(proxy.address()).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(client,"POST http://{address}/upload HTTP/1.1\r\nHost: {address}\r\nContent-Length: {size}\r\nExpect: 100-continue\r\n\r\n").unwrap();
+        let mut response = BufReader::new(client.try_clone().unwrap());
+        assert!(read_head(&mut response)
+            .unwrap()
+            .unwrap()
+            .line
+            .contains("100 Continue"));
+        std::io::copy(&mut std::io::repeat(0x61).take(size as u64), &mut client).unwrap();
+        let head = read_head(&mut response).unwrap().unwrap();
+        assert!(head.line.contains("200 OK"));
+        let mut answer = [0; 2];
+        response.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer, b"ok");
+        received.send(()).unwrap();
+        server.join().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while proxy.capture().summaries().is_empty() {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(10));
+        }
+        let row = &proxy.capture().summaries()[0];
+        assert_eq!(row.request_size, size as i64);
+        let body = proxy.capture().body(row.id, false).unwrap();
+        assert!(body.truncated);
+        assert_eq!(base64::decode(&body.data).len(), 1024);
+        drop(response);
         drop(client);
         drop(proxy);
         settle();

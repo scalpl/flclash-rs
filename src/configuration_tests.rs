@@ -471,15 +471,29 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
     let h = Harness::new();
     h.open("1");
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let fixture_address = listener.local_addr().unwrap();
     let url = format!(
         "http://{}/transform.js?token=never-show",
         listener.local_addr().unwrap()
     );
     let (began, waiting) = mpsc::channel();
     let (release, hold) = mpsc::channel();
+    let (response_received, wait_received) = mpsc::channel();
     let server = std::thread::spawn(move || {
         for step in 0..3 {
-            let (mut socket, _) = listener.accept().unwrap();
+            let mut socket = loop {
+                let (mut candidate, _) = listener.accept().unwrap();
+                candidate
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut first = [0u8; 1];
+                // A proxy may open and abandon a connection before sending a
+                // request. That must not terminate this three-response fixture.
+                if candidate.peek(&mut first).unwrap() == 0 {
+                    continue;
+                }
+                break candidate;
+            };
             socket
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
@@ -512,9 +526,15 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
                 }
             };
             socket.write_all(response.as_bytes()).unwrap();
-            let _ = socket.read_to_end(&mut Vec::new());
+            socket.flush().unwrap();
+            // Wait until the client has processed the response before dropping
+            // this Windows loopback socket. Preserve the HTTP failure checks.
+            wait_received.recv_timeout(Duration::from_secs(5)).unwrap();
         }
     });
+    // Deliberately abandon a preconnection; response slots belong to actual
+    // HTTP requests, not merely accepted TCP sockets.
+    drop(std::net::TcpStream::connect(fixture_address).unwrap());
     let s = h.config(
         "script-save",
         &["", "remote", &url, "function main(c){return c}"],
@@ -537,6 +557,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
     );
     release.send(()).unwrap();
     h.wait(|s| s.script_updating.is_empty());
+    response_received.send(()).unwrap();
     let current = &h.fixture.0.settings().unwrap().config_resources.scripts[0];
     assert_eq!(&*current.content, manual);
     assert_eq!(current.name, "renamed while downloading");
@@ -555,13 +576,19 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
         manual
     );
     let error = h.fail("script-update", &[&id]);
-    assert!(error.error_message.contains("403"), "expected HTTP 403, got: {}", error.error_message);
+    response_received.send(()).unwrap();
+    assert!(
+        error.error_message.contains("403"),
+        "expected HTTP 403, got: {}",
+        error.error_message
+    );
     assert!(!error.error_message.contains("never-show"));
     assert_eq!(
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
         manual
     );
     let error = h.fail("script-update", &[&id]);
+    response_received.send(()).unwrap();
     assert!(error.error_message.contains("4 MiB"));
     assert_eq!(
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
