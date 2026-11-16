@@ -24,7 +24,7 @@
 | 备份与恢复 | `lib/views/backup_and_restore.dart`、`lib/providers/actions/backup.dart` | 部分：本地 ZIP、原生文件选择器、WebDAV PUT/GET 与认证。恢复前完整校验，追加配置并保留本机密钥；已纳入脚本、全局规则、扩展、共享节点与 dialer，恢复重映射 ID / 引用 / 重名并清理失败残留；不支持原版 SQLite 及图标集 / 缓存的全量备份 |
 | 进阶配置 | `lib/views/config/advanced.dart` | 部分：独立 YAML 覆写编辑器、深层对象合并、列表替换、真实内核验证与热加载、失败恢复旧覆写。配置脚本已接入原版引擎；原版完整设置表单和过滤器未迁移；MITM 已单独成页 |
 | 常规 | `lib/views/config/general.dart` | 部分：关闭到托盘、LAN、IPv6、TCP 并发、进程识别、日志级别。已接入原版延迟测试超时选项及自动关闭连接偏好；已补齐静默启动与自动运行；已接入 Windows 当前用户登录启动；自动更新、其他设置未迁移 |
-| MITM | `lib/views/config/mitm.dart`、`lib/providers/mitm.dart`、`lib/common/mitm_trust.dart`、`lib/features/connection/mitm_exchanges.dart` | 部分：自有本地 HTTP/1.1 代理，按主机列表解密、非匹配主机透传、上游仍走 mihomo、普通 HTTP 绝对 URL 转发、有界交换 / body 捕获；本地 CA 首启生成，私钥 DPAPI 保护，工具 → MITM 页可配置并显示指纹 / 文件路径；可检测并用 certutil 安装 / 移除当前用户根证书库信任，安装由用户点击并需系统确认；独立“交换记录”页显示方法 / 状态 / 耗时 / 大小并查看请求响应头与 body 预览。未完成：HTTP/2、WebSocket / QUIC、URL / 头 / body 重写、map-local、MITM 脚本、模块、分享 / 导出 / 重放 / protobuf 解码。详见 docs/MITM_PLAN.md |
+| MITM | `lib/views/config/mitm.dart`、`lib/providers/mitm.dart`、`lib/common/mitm_trust.dart`、`lib/features/connection/mitm_exchanges.dart` | 部分：自有本地 HTTP/1.1 代理，按主机列表解密、非匹配主机透传、上游仍走 mihomo、普通 HTTP 绝对 URL 转发、有界交换 / body 捕获；本地 CA 首启生成，私钥 DPAPI 保护，工具 → MITM 页可配置并显示指纹 / 文件路径；可检测并用 certutil 安装 / 移除当前用户根证书库信任，安装由用户点击并需系统确认；独立“交换记录”页显示方法 / 状态 / 耗时 / 大小并查看请求响应头与 body 预览。支持 HTTP/1.1 有界流式上传 / 下载、在线切换抓包保留历史、链接 / POSIX cURL / 原始请求响应 / 正文复制与 HAR 导出（首次确认）。未完成：HTTP/2、WebSocket / QUIC、URL / 头 / body 重写、map-local、MITM 脚本、模块、重放 / protobuf 解码。详见 docs/MITM_PLAN.md |
 | 关于与免责声明 | `lib/views/about.dart`、`lib/views/disclaimer.dart` | 本项目版本、实现与许可信息；尚未迁移原版更新检查等交互 |
 
 ## 数据行为

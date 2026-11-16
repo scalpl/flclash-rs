@@ -24,6 +24,87 @@ impl Platform for Offscreen {
 pub fn render(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     render_inner(dir, None)
 }
+pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_page(19);
+    app.set_mitm_detail_id("1".into());
+    app.set_mitm_detail("GET https://example.invalid/demo\n状态 200\n\n响应 body\nfixture".into());
+    app.set_mitm_rows(ModelRc::new(VecModel::from(vec![crate::MitmRow {
+        id: "1".into(),
+        title: "GET /demo".into(),
+        subtitle: "200 · 10 ms · ↑0 B ↓7 B".into(),
+        tail: "12:00:00".into(),
+        failed: false,
+    }])));
+    let calls = Rc::new(std::cell::RefCell::new(
+        Vec::<(String, String, String)>::new(),
+    ));
+    let observed = calls.clone();
+    app.on_tool_action(move |action, a, b, _, _| {
+        observed
+            .borrow_mut()
+            .push((action.into(), a.into(), b.into()))
+    });
+    frame(&app, &surface, dir, "mitm-export-ready")?;
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        for pressed in [true, false] {
+            app.window().dispatch_event(if pressed {
+                slint::platform::WindowEvent::PointerPressed {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            } else {
+                slint::platform::WindowEvent::PointerReleased {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            });
+        }
+    };
+    click(1100.0, 468.0);
+    frame(&app, &surface, dir, "mitm-export-menu")?;
+    click(1020.0, 174.0);
+    frame(&app, &surface, dir, "mitm-export-privacy-confirm")?;
+    assert!(calls.borrow().is_empty(), "export must wait for confirmation");
+    click(670.0, 298.0);
+    frame(&app, &surface, dir, "mitm-export-cancelled")?;
+    assert!(calls.borrow().is_empty());
+    app.invoke_mitm_export_request("curl".into());
+    frame(&app, &surface, dir, "mitm-export-confirm-again")?;
+    // A refresh/selection change must not export a different exchange.
+    app.set_mitm_detail_id("2".into());
+    click(772.0, 298.0);
+    frame(&app, &surface, dir, "mitm-export-confirmed")?;
+    assert!(calls
+        .borrow()
+        .contains(&("mitm-copy".into(), "1".into(), "curl".into())));
+    app.set_mitm_detail_id("1".into());
+    app.invoke_mitm_export_request("request".into());
+    assert!(calls
+        .borrow()
+        .contains(&("mitm-copy".into(), "1".into(), "request".into())));
+    app.invoke_mitm_export_request("har".into());
+    assert!(calls
+        .borrow()
+        .contains(&("mitm-export".into(), "1".into(), "har".into())));
+    app.set_dark(true);
+    frame(&app, &surface, dir, "mitm-export-dark")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "mitm-export-narrow")?;
+    click(555.0, 392.0);
+    frame(&app, &surface, dir, "mitm-export-narrow-menu")?;
+    Ok(())
+}
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);

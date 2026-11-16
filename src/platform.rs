@@ -57,6 +57,20 @@ pub fn choose_log_export() -> Result<Option<String>> {
     bail!("此平台尚未接入日志导出文件选择器")
 }
 #[cfg(windows)]
+pub fn choose_mitm_export() -> Result<Option<String>> {
+    choose_file(
+        true,
+        "HTTP Archive (*.har)\0*.har\0所有文件 (*.*)\0*.*\0\0",
+        "har",
+        "导出交换记录",
+        "FlClash-exchange.har",
+    )
+}
+#[cfg(not(windows))]
+pub fn choose_mitm_export() -> Result<Option<String>> {
+    bail!("此平台尚未接入 HAR 保存选择器")
+}
+#[cfg(windows)]
 fn choose_file(
     save: bool,
     filter: &str,

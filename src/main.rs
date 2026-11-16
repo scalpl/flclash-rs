@@ -195,6 +195,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().collect();
     if args
         .get(1)
+        .is_some_and(|a| a == "--render-mitm-export-preview")
+    {
+        return preview::render_mitm_exports(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args
+        .get(1)
         .is_some_and(|a| a == "--render-configuration-preview")
     {
         return preview::render_configuration(std::path::Path::new(
@@ -689,6 +697,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let tx = command_tx.clone();
     let weak = window.as_weak();
     window.on_tool_action(move |action, a, b, c, d| {
+        if action == "mitm-export" {
+            if let Some(window) = weak.upgrade() {
+                match platform::choose_mitm_export() {
+                    Ok(Some(path)) => send(
+                        &tx,
+                        Command::Tool(action.into(), vec![a.into(), path]),
+                        &weak,
+                    ),
+                    Ok(None) => {}
+                    Err(error) => window.set_error_message(error.to_string().into()),
+                }
+            }
+            return;
+        }
         if action == "choose-backup" {
             if let Some(window) = weak.upgrade() {
                 match platform::choose_backup(a == "save") {
@@ -892,8 +914,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             if mitm_revision != s.mitm_revision {
                 mitm_revision = s.mitm_revision;
-                window.set_mitm_rows(ModelRc::new(VecModel::from(s.mitm_rows)));
+                window.set_mitm_rows(ui_models::sync(&window.get_mitm_rows(), s.mitm_rows));
                 window.set_mitm_detail(s.mitm_detail.into());
+                window.set_mitm_detail_id(s.mitm_detail_id.into());
             }
             if configuration_revision != s.settings_revision
                 || configuration_view != s.configuration_view

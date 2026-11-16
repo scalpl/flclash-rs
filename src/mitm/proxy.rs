@@ -52,6 +52,7 @@ pub struct Proxy {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     capture: Arc<Capture>,
+    capturing: Arc<AtomicBool>,
     certificate: super::MitmCertificate,
 }
 
@@ -61,6 +62,7 @@ impl Proxy {
         let certificate = authority.info();
         let roots = Arc::new(root_store(&config.extra_roots)?);
         let capture = Arc::new(Capture::new(config.capture_entries, config.capture_bytes));
+        let capturing = Arc::new(AtomicBool::new(config.capture));
         let listener = TcpListener::bind(config.listen)
             .with_context(|| format!("无法监听 MITM 端口 {}", config.listen))?;
         listener.set_nonblocking(true)?;
@@ -72,6 +74,7 @@ impl Proxy {
             roots,
             config: config.clone(),
             capture: capture.clone(),
+            capturing: capturing.clone(),
         });
         let thread_stop = stop.clone();
         let thread = thread::Builder::new()
@@ -113,6 +116,7 @@ impl Proxy {
             stop,
             thread: Some(thread),
             capture,
+            capturing,
             certificate,
         })
     }
@@ -127,6 +131,10 @@ impl Proxy {
 
     pub fn capture(&self) -> Arc<Capture> {
         self.capture.clone()
+    }
+
+    pub fn set_capture(&self, enabled: bool) {
+        self.capturing.store(enabled, Ordering::Relaxed);
     }
 }
 
@@ -151,6 +159,7 @@ struct Shared {
     roots: Arc<RootCertStore>,
     config: Config,
     capture: Arc<Capture>,
+    capturing: Arc<AtomicBool>,
 }
 
 fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
@@ -209,7 +218,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
         Ok(response) => {
             record.request = response.request_body.clone();
             write_response(&mut stream, &response)?;
-            if shared.config.capture {
+            if shared.capturing.load(Ordering::Relaxed) {
                 shared.capture.push(
                     record.finish_transfer(
                         response.request_total,
@@ -228,7 +237,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
             }
             let message = format!("MITM 转发失败：{error}");
             respond_error(&mut stream, 502, &message)?;
-            if shared.config.capture {
+            if shared.capturing.load(Ordering::Relaxed) {
                 let summary = record.finish(0, &[], Vec::new(), &message);
                 shared.capture.push(summary, shared.config.max_body);
             }
@@ -401,7 +410,7 @@ fn plain_inner(
             Ok(_) => {}
         }
     }
-    if shared.config.capture {
+    if shared.capturing.load(Ordering::Relaxed) {
         let record = ExchangeStart {
             started,
             start,
@@ -1485,6 +1494,17 @@ impl Capture {
             .map(|record| record.detail.clone())
     }
 
+    /// An export must not lose one body to eviction between separate lookups.
+    pub fn snapshot(&self, id: i64) -> Option<(MitmExchange, MitmBody, MitmBody)> {
+        let inner = self.inner.lock().ok()?;
+        let record = inner.records.get(&id)?;
+        Some((
+            record.detail.clone(),
+            record.request_body.clone(),
+            record.response_body.clone(),
+        ))
+    }
+
     pub fn body(&self, id: i64, response: bool) -> Option<MitmBody> {
         let inner = self.inner.lock().ok()?;
         let record = inner.records.get(&id)?;
@@ -1802,6 +1822,50 @@ mod tests {
         // Session threads outlive their test by a few milliseconds and can keep
         // a reused loopback port busy for the next test.
         thread::sleep(Duration::from_millis(500));
+    }
+
+    #[test]
+    fn export_snapshot_survives_eviction_and_capture_toggle_keeps_history() {
+        let data = temporary();
+        let proxy = Proxy::start(Config {
+            data,
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: None,
+            decrypt: Vec::new(),
+            capture: true,
+            capture_entries: 1,
+            capture_bytes: 1 << 20,
+            max_body: 1024,
+            extra_roots: Vec::new(),
+        })
+        .unwrap();
+        let capture = proxy.capture();
+        let make = |label: &str| {
+            ExchangeStart {
+                started: Instant::now(),
+                start: "2026-11-17T00:00:00Z".into(),
+                method: "GET".into(),
+                url: format!("https://example.invalid/{label}"),
+                request_header: BTreeMap::new(),
+                request: b"request".to_vec(),
+            }
+            .finish(200, &[], b"response".to_vec(), "")
+        };
+        capture.push(make("first"), 1024);
+        let id = capture.summaries()[0].id;
+        let snapshot = capture.snapshot(id).unwrap();
+        let address = proxy.address();
+        proxy.set_capture(false);
+        assert!(!proxy.capturing.load(Ordering::Relaxed));
+        assert!(capture.exchange(id).is_some());
+        assert_eq!(proxy.address(), address);
+        proxy.set_capture(true);
+        assert!(proxy.capturing.load(Ordering::Relaxed));
+        capture.push(make("second"), 1024);
+        assert!(capture.exchange(id).is_none());
+        assert!(snapshot.0.url.ends_with("first"));
+        assert_eq!(base64::decode(&snapshot.1.data), b"request");
+        assert_eq!(base64::decode(&snapshot.2.data), b"response");
     }
 
     #[test]

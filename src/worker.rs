@@ -87,6 +87,7 @@ pub struct Snapshot {
     pub mitm_trusted: bool,
     pub mitm_rows: Vec<MitmRow>,
     pub mitm_detail: String,
+    pub mitm_detail_id: String,
     pub mitm_revision: u64,
     pub connected: bool,
     pub busy: bool,
@@ -215,6 +216,7 @@ struct Worker {
     mitm_trusted: bool,
     mitm_rows: Vec<MitmRow>,
     mitm_detail: String,
+    mitm_detail_id: String,
     mitm_revision: u64,
     last_mitm: Instant,
 }
@@ -325,6 +327,7 @@ pub fn run(
         mitm_trusted: false,
         mitm_rows: Vec::new(),
         mitm_detail: String::new(),
+        mitm_detail_id: String::new(),
         mitm_revision: 0,
         last_mitm: Instant::now() - Duration::from_secs(3),
     };
@@ -434,6 +437,8 @@ pub fn run(
                             | "mitm-untrust"
                             | "mitm-refresh"
                             | "mitm-exchange"
+                            | "mitm-copy"
+                            | "mitm-export"
                             | "log-output"
                             | "proxy-behavior"
                             | "hotkey-save"
@@ -1629,6 +1634,7 @@ impl Worker {
         }
         self.mitm_rows.clear();
         self.mitm_detail.clear();
+        self.mitm_detail_id.clear();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
     }
 
@@ -1663,7 +1669,6 @@ impl Worker {
         summaries.reverse();
         summaries
             .into_iter()
-            .take(500)
             .map(|summary| {
                 let path = url::Url::parse(&summary.url)
                     .map(|url| {
@@ -1714,7 +1719,7 @@ impl Worker {
     }
 
     fn tick_mitm(&mut self) -> bool {
-        if self.page != 18 || self.mitm.is_none() {
+        if !matches!(self.page, 18 | 19) || self.mitm.is_none() {
             return false;
         }
         if self.last_mitm.elapsed() < Duration::from_secs(1) {
@@ -1727,6 +1732,7 @@ impl Worker {
     fn open_mitm_exchange(&mut self, id: i64) -> Result<()> {
         let proxy = self.mitm.as_ref().context("MITM 代理未启动")?;
         self.mitm_detail = crate::mitm::proxy::describe(&proxy.capture(), id);
+        self.mitm_detail_id = id.to_string();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
         Ok(())
     }
@@ -1808,8 +1814,23 @@ impl Worker {
                             .collect()
                     })
                     .unwrap_or_default();
+                let restart = self.settings.mitm.enable != next.mitm.enable
+                    || self.settings.mitm.hostname != next.mitm.hostname;
                 self.store.save_settings(&next)?;
                 self.settings = next;
+                if !restart {
+                    if let Some(proxy) = &self.mitm {
+                        proxy.set_capture(capture);
+                        self.refresh_mitm_rows();
+                        self.status = if capture {
+                            "MITM 抓包已开启"
+                        } else {
+                            "MITM 抓包已关闭；已有记录保留"
+                        }
+                        .into();
+                        return Ok(());
+                    }
+                }
                 self.stop_mitm();
                 self.refresh_mitm();
                 if self.proxy_enabled {
@@ -1847,6 +1868,52 @@ impl Worker {
                 } else {
                     "已从当前用户的根证书库移除 CA".into()
                 };
+                return Ok(());
+            }
+            "mitm-copy" | "mitm-export" => {
+                let id: i64 = a.parse().context("无效的交换记录 ID")?;
+                let capture = self.mitm.as_ref().context("MITM 代理未启动")?.capture();
+                let (exchange, request, response) = capture
+                    .snapshot(id)
+                    .context("交换记录已被清理，请重新选择")?;
+                let request = (exchange.request_size != 0 && !exchange.pending).then_some(request);
+                let response =
+                    (exchange.response_size != 0 && !exchange.pending).then_some(response);
+                let format = args.get(1).map(String::as_str).unwrap_or("");
+                if action == "mitm-export" {
+                    if format.is_empty() {
+                        bail!("请选择 HAR 文件保存位置");
+                    }
+                    let text = crate::mitm::export::har(
+                        &exchange,
+                        request.as_ref(),
+                        response.as_ref(),
+                        env!("CARGO_PKG_VERSION"),
+                    );
+                    crate::mitm::export::save(std::path::Path::new(format), &text)?;
+                    self.status = "HAR 已导出".into();
+                } else {
+                    self.clipboard_text = match format {
+                        "link" => exchange.url.clone(),
+                        "curl" => crate::mitm::export::curl(&exchange, request.as_ref()),
+                        "request" => crate::mitm::export::request(&exchange, request.as_ref()),
+                        "response" => crate::mitm::export::response(&exchange, response.as_ref()),
+                        "body" => response
+                            .as_ref()
+                            .map(crate::mitm::body::copy_text)
+                            .unwrap_or_default(),
+                        _ => bail!("未知的交换记录复制格式"),
+                    };
+                    self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
+                    self.status = if request.as_ref().is_some_and(|b| b.truncated)
+                        || response.as_ref().is_some_and(|b| b.truncated)
+                    {
+                        "已复制；抓包正文存在截断"
+                    } else {
+                        "已复制"
+                    }
+                    .into();
+                }
                 return Ok(());
             }
             "mitm-refresh" => {
@@ -3523,15 +3590,11 @@ impl Worker {
                 .as_ref()
                 .map(|proxy| proxy.certificate().fingerprint)
                 .unwrap_or_default(),
-            mitm_ca_path: self
-                .store
-                .dir
-                .join("mitm/ca.pem")
-                .display()
-                .to_string(),
+            mitm_ca_path: self.store.dir.join("mitm/ca.pem").display().to_string(),
             mitm_trusted: self.mitm_trusted,
             mitm_rows: self.mitm_rows.clone(),
             mitm_detail: self.mitm_detail.clone(),
+            mitm_detail_id: self.mitm_detail_id.clone(),
             mitm_revision: self.mitm_revision,
             connected,
             busy,

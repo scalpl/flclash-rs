@@ -838,6 +838,13 @@ export component AppWindow inherits Window {
     in property <bool> mitm-trusted;
     in property <[MitmRow]> mitm-rows;
     in property <string> mitm-detail;
+    in property <string> mitm-detail-id;
+    property <bool> mitm-export-accepted;
+    property <string> mitm-export-format;
+    property <string> mitm-export-id;
+    callback mitm-export-request(string);
+    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-detail-id;root.mitm-export-format=format;mitm-export-menu.close();if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{mitm-export-confirm.show();}}
+
     in property <[LogDisplay]> log-rows;
     in property <[RequestChip]> log-chips;
     in property <string> log-count:"0 / 0 条";
@@ -1550,6 +1557,7 @@ export component AppWindow inherits Window {
                         TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("mitm-exchange", row.id, "", "", ""); } }
                     }
                 }
+                if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{mitm-export-menu.show();}}}
                 if root.mitm-detail != "": TextEdit { text: root.mitm-detail; read-only: true; height: 260px; font-family: "Consolas"; font-size: 12px; }
             }
 
@@ -1629,6 +1637,19 @@ export component AppWindow inherits Window {
             Rectangle {vertical-stretch:1;}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";enabled:!root.busy;clicked=>{profile-delete.close();}}Action {label:"删除";primary:true;destructive:true;enabled:!root.busy;clicked=>{root.profile-action(root.delete-profile-id,"delete");}}}
         }}
+    }
+    mitm-export-menu:=PopupWindow {x:root.width - 260px;y:100px;width:230px;height:280px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:20px;VerticalLayout {padding:8px;spacing:0px;
+            MenuRow {height:44px;label:"复制链接";has-submenu:false;clicked=>{root.mitm-export-request("link");}}
+            MenuRow {height:44px;label:"复制为 cURL（POSIX）";has-submenu:false;clicked=>{root.mitm-export-request("curl");}}
+            MenuRow {height:44px;label:"复制请求";has-submenu:false;clicked=>{root.mitm-export-request("request");}}
+            MenuRow {height:44px;label:"复制响应";has-submenu:false;clicked=>{root.mitm-export-request("response");}}
+            MenuRow {height:44px;label:"复制响应正文";has-submenu:false;clicked=>{root.mitm-export-request("body");}}
+            MenuRow {height:44px;label:"导出 HAR";has-submenu:false;clicked=>{root.mitm-export-request("har");}}
+        }}
+    }
+    mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;
+        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"导出请求数据";}Caption {text:"请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-export-confirm.close();}}Action {label:"继续";primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
         configuration-view:=ConfigurationView {custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:root.error-message;profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;mode:root.configuration-mode;script-id:root.configuration-script-id;match-target:root.configuration-match-target;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;targets:root.configuration-targets;actions:root.configuration-actions;
