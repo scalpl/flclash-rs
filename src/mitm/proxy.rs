@@ -171,7 +171,7 @@ fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
 fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     client.set_read_timeout(Some(Duration::from_secs(30)))?;
     client.set_write_timeout(Some(Duration::from_secs(30)))?;
-    let mut reader = BufReader::new(client.try_clone()?);
+    let mut reader = BufReader::with_capacity(1, client.try_clone()?);
     let head = read_head(&mut reader)?.context("客户端未发送请求")?;
     let mut parts = head.line.split_whitespace();
     let method = parts.next().unwrap_or("");
@@ -351,6 +351,8 @@ fn plain_inner(
                 CONNECT_TIMEOUT,
             )?,
         };
+        upstream.set_read_timeout(Some(Duration::from_secs(30)))?;
+        upstream.set_write_timeout(Some(Duration::from_secs(30)))?;
         upstream.write_all(lines.join("\r\n").as_bytes())?;
         upstream.write_all(b"\r\n\r\n")?;
         upstream.write_all(&body)?;
@@ -597,6 +599,72 @@ fn copy_prefix<R: Read, W: Write>(
     Ok(capture)
 }
 
+// Stream decoded chunks or an EOF-delimited response, retaining only a prefix.
+fn stream_unbounded<R: Read, W: Write>(
+    reader: &mut R,
+    writer: &mut W,
+    chunked: bool,
+    limit: usize,
+) -> Result<(Vec<u8>, usize)> {
+    let mut prefix = Vec::new();
+    let mut total = 0usize;
+    let mut buffer = [0u8; 32768];
+    loop {
+        let mut remaining = if chunked {
+            let mut line = String::new();
+            read_line_bytes(reader, &mut line)?;
+            if !line.ends_with("\r\n") {
+                bail!("chunk 长度行提前结束");
+            }
+            let size = usize::from_str_radix(line.trim().split(';').next().unwrap_or(""), 16)?;
+            if size == 0 {
+                let mut trailers = 0;
+                loop {
+                    let mut line = String::new();
+                    read_line_bytes(reader, &mut line)?;
+                    trailers += line.len();
+                    if trailers > MAX_HEAD {
+                        bail!("trailers 过长");
+                    }
+                    if !line.ends_with("\r\n") {
+                        bail!("trailers 提前结束");
+                    }
+                    if line == "\r\n" {
+                        break;
+                    }
+                }
+                break;
+            }
+            size
+        } else {
+            usize::MAX
+        };
+        while remaining > 0 {
+            let want = remaining.min(buffer.len());
+            let n = reader.read(&mut buffer[..want])?;
+            if n == 0 {
+                if chunked {
+                    bail!("chunk body 提前结束");
+                }
+                writer.flush()?;
+                return Ok((prefix, total));
+            }
+            writer.write_all(&buffer[..n])?;
+            total = total.checked_add(n).context("响应长度溢出")?;
+            let keep = n.min(limit.saturating_add(1).saturating_sub(prefix.len()));
+            prefix.extend_from_slice(&buffer[..keep]);
+            remaining -= n;
+        }
+        let mut crlf = [0; 2];
+        reader.read_exact(&mut crlf)?;
+        if crlf != *b"\r\n" {
+            bail!("chunk 结束符无效");
+        }
+    }
+    writer.flush()?;
+    Ok((prefix, total))
+}
+
 #[derive(Debug)]
 struct ResponseStarted(anyhow::Error);
 impl std::fmt::Display for ResponseStarted {
@@ -635,6 +703,21 @@ fn response_body<R: Read, W: Write>(
         .iter()
         .find(|(n, _)| n.eq_ignore_ascii_case("content-length"))
         .and_then(|(_, v)| v.parse::<usize>().ok());
+    if chunked || length.is_none() {
+        let mut wire = format!("{}\r\n", head.line);
+        for (name, value) in &head.headers {
+            if !hop_by_hop(name) && !name.eq_ignore_ascii_case("content-length") {
+                wire.push_str(&format!("{name}: {value}\r\n"));
+            }
+        }
+        wire.push_str("Connection: close\r\n\r\n");
+        client
+            .write_all(wire.as_bytes())
+            .map_err(|e| ResponseStarted(e.into()))?;
+        let (prefix, total) =
+            stream_unbounded(reader, client, chunked, limit).map_err(ResponseStarted)?;
+        return Ok((prefix, true, total));
+    }
     if !chunked {
         if let Some(length) = length.filter(|n| *n > limit) {
             let mut wire = format!("{}\r\n", head.line);
@@ -705,7 +788,7 @@ fn connect_target(proxy: Option<SocketAddr>, host: &str, port: u16) -> Result<Tc
             )?;
             stream.flush()?;
             let response = {
-                let mut reader = BufReader::new(stream.try_clone()?);
+                let mut reader = BufReader::with_capacity(1, stream.try_clone()?);
                 read_head(&mut reader)?.context("上游代理没有响应")?
             };
             let status = response
@@ -1461,6 +1544,35 @@ mod tests {
         let capture = capture_body(&prefix, &BTreeMap::new(), limit);
         assert!(capture.truncated);
         assert!(copy_prefix(&mut &b"short"[..], &mut std::io::sink(), 100, limit).is_err());
+    }
+
+    #[test]
+    fn chunked_and_eof_streams_preserve_payload_with_bounded_capture() {
+        let mut output = Vec::new();
+        let (prefix, total) = stream_unbounded(
+            &mut &b"5;test=yes\r\nhello\r\n6\r\n world\r\n0\r\nX-End: yes\r\n\r\n"[..],
+            &mut output,
+            true,
+            4,
+        )
+        .unwrap();
+        assert_eq!(output, b"hello world");
+        assert_eq!(prefix, b"hello");
+        assert_eq!(total, 11);
+        let mut output = Vec::new();
+        let (prefix, total) =
+            stream_unbounded(&mut &b"hello world"[..], &mut output, false, 4).unwrap();
+        assert_eq!(output, b"hello world");
+        assert_eq!(prefix, b"hello");
+        assert_eq!(total, 11);
+        assert!(stream_unbounded(&mut &b"3\r\nab"[..], &mut std::io::sink(), true, 4).is_err());
+        assert!(stream_unbounded(
+            &mut &b"1\r\naXX0\r\n\r\n"[..],
+            &mut std::io::sink(),
+            true,
+            4
+        )
+        .is_err());
     }
 
     fn settle() {

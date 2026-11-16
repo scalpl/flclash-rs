@@ -555,7 +555,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
         manual
     );
     let error = h.fail("script-update", &[&id]);
-    assert!(error.error_message.contains("403"));
+    assert!(error.error_message.contains("403"), "expected HTTP 403, got: {}", error.error_message);
     assert!(!error.error_message.contains("never-show"));
     assert_eq!(
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
