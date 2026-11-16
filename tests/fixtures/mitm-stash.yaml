@@ -1,0 +1,85 @@
+#!name=Ignored
+name: Stash Ads
+desc: Blocks ads
+arguments-version: 1
+arguments:
+  policy:
+    type: select
+    title: Policy
+    default: REJECT
+    options:
+      - value: REJECT
+        label: Reject
+      - value: DIRECT
+  verbose:
+    type: switch
+    title: Verbose
+  region:
+    type: input
+    title: Region
+    default: HK
+http:
+  force-http-engine:
+    - a.com:80
+  mitm:
+    - a.com
+    - "*.b.com:*"
+    - c.com:8443
+  url-rewrite:
+    - ^https?://a\.com/ad - reject-img
+    - ^https?://a\.com/old https://a.com/new 307
+    - ^https?://a\.com/in https://a.com/out transparent
+  header-rewrite:
+    - ^https?://a\.com request-del X-Ad
+    - ^https?://a\.com response-add X-Seen 1
+  body-rewrite:
+    - ^https?://a\.com/api response-replace-regex "ad":true "ad":false
+    - ^https?://a\.com/api response-jq del(.ads)
+    - ^https?://a\.com/api response-json-del ads
+  mock:
+    - match: ^https?://a\.com/empty
+      text: '{}'
+      status-code: 200
+      headers:
+        Content-Type: application/json
+    - match: ^https?://a\.com/blob
+      base64: AAEC
+    - match: ^https?://a\.com/lines
+      text: |
+        one
+        two
+  script:
+    - match: ^https?://a\.com/list
+      name: list
+      type: response
+      require-body: true
+      timeout: 10
+      argument: '{"region":${args.region|json},"verbose":${args.verbose|json}}'
+    - match: ^https?://a\.com/req
+      name: missing
+      type: request
+    - match: ^https?://a\.com/x
+      name: list
+      type: dns
+cron:
+  script:
+    - name: checkin
+      cron: '0 8 * * *'
+      timeout: 60
+script-providers:
+  list:
+    url: https://cdn.test/list.js
+    interval: 86400
+  checkin:
+    url: https://cdn.test/checkin.js
+  missing:
+    path: ./local.js
+tiles:
+  - name: panel
+rules:
+  - DOMAIN,ads.a.com,${args.policy}
+  - DOMAIN-SUFFIX,track.a.com,REJECT
+  - RULE-SET,ads,REJECT
+  - DOMAIN,keep.a.com,$${args.policy}
+dns:
+  nameserver: [1.1.1.1]

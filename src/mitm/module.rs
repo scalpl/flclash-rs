@@ -1,0 +1,1663 @@
+//! Module compiler port, tracked against lib/common/mitm_module.dart at be847366.
+//! Compiles Surge, Loon, Quantumult X and Stash forms into native lists.
+//! Compiling scripts never executes them; the module manager must obtain consent
+//! before enabling any script scope. Runtime/editor integration remains separate.
+use super::MitmRules;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
+mod stash;
+static SCRIPT_CALL: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"\bthen\s+script\s*\(").unwrap());
+static CONDITIONAL: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"^(request|response)\s+if\s").unwrap());
+static QX_CONDITIONAL: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"\surl-and-header\s").unwrap());
+static QX_REWRITE: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"^(\S+)\s+url\s+(\S+)\s*(.*)$").unwrap());
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ArgumentType {
+    #[default]
+    Input,
+    Select,
+    Toggle,
+}
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Argument {
+    pub name: String,
+    pub default_value: String,
+    pub kind: ArgumentType,
+    pub options: Vec<String>,
+    pub label: Option<String>,
+    pub description: Option<String>,
+    pub number: bool,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SkipReason {
+    Section,
+    Setting,
+    ScriptType,
+    Event,
+    Disabled,
+    Rule,
+    Policy,
+    Jq,
+    JsonBody,
+    RawHeader,
+    Conditional,
+    RelativeData,
+    NotDownloaded,
+    Unreadable,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Skip {
+    pub section: String,
+    pub line: String,
+    pub reason: SkipReason,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Content {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub system: Option<String>,
+    pub arguments_description: Option<String>,
+    pub arguments: Vec<Argument>,
+    pub declared_script_lines: Vec<String>,
+    pub inserted_hostname: Vec<String>,
+    pub mitm: MitmRules,
+    pub rules: Vec<String>,
+    pub resource_urls: BTreeSet<String>,
+    pub skipped: Vec<Skip>,
+}
+impl Content {
+    fn skip(&mut self, section: &str, line: &str, reason: SkipReason) {
+        self.skipped.push(Skip {
+            section: section.into(),
+            line: line.into(),
+            reason,
+        });
+    }
+}
+
+/// User exclusions precede every module; inserts precede every append, including
+/// appends from earlier modules. This order is significant for host matching.
+pub fn merge(hostname: &[String], modules: &[Content]) -> (MitmRules, Vec<String>) {
+    let mut mitm = MitmRules {
+        hostname: hostname.to_vec(),
+        ..Default::default()
+    };
+    let mut rules = Vec::new();
+    for module in modules {
+        mitm.hostname
+            .extend(module.inserted_hostname.iter().cloned());
+    }
+    for module in modules {
+        mitm.hostname.extend(module.mitm.hostname.iter().cloned());
+        mitm.url_rewrite
+            .extend(module.mitm.url_rewrite.iter().cloned());
+        mitm.header_rewrite
+            .extend(module.mitm.header_rewrite.iter().cloned());
+        mitm.body_rewrite
+            .extend(module.mitm.body_rewrite.iter().cloned());
+        mitm.map_local.extend(module.mitm.map_local.iter().cloned());
+        mitm.script.extend(module.mitm.script.iter().cloned());
+        rules.extend(module.rules.iter().cloned());
+    }
+    (mitm, rules)
+}
+fn comment(s: &str) -> bool {
+    s.starts_with('#') || s.starts_with(';') || s.starts_with("//")
+}
+fn section(s: &str) -> Option<&str> {
+    s.strip_prefix('[')?
+        .strip_suffix(']')
+        .filter(|s| !s.is_empty() && !s.contains(']'))
+        .map(str::trim)
+}
+fn unquote(s: &str) -> &str {
+    if s.len() >= 2
+        && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')))
+    {
+        &s[1..s.len() - 1]
+    } else {
+        s
+    }
+}
+fn quoted(s: &str) -> String {
+    format!("\"{}\"", s.replace('"', "\\\""))
+}
+fn field(s: &str) -> String {
+    if !s.is_empty() && !s.chars().any(|c| c.is_whitespace() || c == '"') {
+        s.into()
+    } else {
+        quoted(s)
+    }
+}
+fn comma_parts(s: &str, nested: bool) -> Vec<&str> {
+    let (mut quoted, mut depth, mut start) = (false, 0i32, 0);
+    let mut out = Vec::new();
+    for (i, c) in s.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            '(' if nested && !quoted => depth += 1,
+            ')' if nested && !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => {
+                out.push(s[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(s[start..].trim());
+    out
+}
+#[derive(Debug)]
+struct Token {
+    text: String,
+    end: usize,
+}
+/// Preserve regex backslashes; quotes open on a double quote or on a single
+/// quote at the start of a value, including `data='{}'`.
+fn tokens(s: &str) -> Option<Vec<Token>> {
+    let mut at = 0;
+    let mut out = Vec::new();
+    while at < s.len() {
+        if matches!(s.as_bytes()[at], b' ' | b'\t') {
+            at += 1;
+            continue;
+        }
+        let start = at;
+        let mut quote = None;
+        let mut text = String::new();
+        while at < s.len() {
+            let c = s[at..].chars().next()?;
+            if let Some(q) = quote {
+                if q == '"' && c == '\\' && s[at + 1..].starts_with('"') {
+                    text.push('"');
+                    at += 2;
+                    continue;
+                }
+                if c == q {
+                    quote = None;
+                } else {
+                    text.push(c);
+                }
+            } else if matches!(c, ' ' | '\t') {
+                break;
+            } else if c == '"' || (c == '\'' && (at == start || s.as_bytes()[at - 1] == b'=')) {
+                quote = Some(c);
+            } else {
+                text.push(c);
+            }
+            at += c.len_utf8();
+        }
+        if quote.is_some() {
+            return None;
+        }
+        out.push(Token { text, end: at });
+    }
+    Some(out)
+}
+fn loon_argument(line: &str) -> Option<Argument> {
+    let (name, values) = line.split_once('=')?;
+    let name = name.trim();
+    let parts = comma_parts(values, false);
+    if name.is_empty() || parts.is_empty() {
+        return None;
+    }
+    let mut arg = Argument {
+        name: name.into(),
+        ..Default::default()
+    };
+    let mut options = Vec::new();
+    for part in parts.iter().skip(1).filter(|s| !s.is_empty()) {
+        match part.split_once('=').map(|(k, v)| (k.trim(), v.trim())) {
+            Some(("tag", v)) => {
+                arg.label = Some(unquote(v).into()).filter(|s: &String| !s.is_empty())
+            }
+            Some(("desc", v)) => {
+                arg.description = Some(unquote(v).into()).filter(|s: &String| !s.is_empty())
+            }
+            Some(("type", v)) => arg.number = v.eq_ignore_ascii_case("number"),
+            _ => options.push(unquote(part).to_string()),
+        }
+    }
+    arg.kind = match parts[0].to_ascii_lowercase().as_str() {
+        "switch" => ArgumentType::Toggle,
+        "select" => ArgumentType::Select,
+        _ => ArgumentType::Input,
+    };
+    arg.default_value = if arg.kind == ArgumentType::Toggle {
+        options
+            .iter()
+            .find(|s| matches!(s.as_str(), "true" | "false"))
+            .cloned()
+            .unwrap_or("false".into())
+    } else {
+        options.first().cloned().unwrap_or_default()
+    };
+    if arg.kind == ArgumentType::Select {
+        arg.options = options;
+    }
+    Some(arg)
+}
+
+pub fn parse(
+    text: &str,
+    values: &BTreeMap<String, String>,
+    resources: &BTreeMap<String, String>,
+) -> Content {
+    let lines: Vec<_> = text.split(['\r', '\n']).map(str::trim).collect();
+    let mut out = Content::default();
+    // Sectioned modules take precedence over YAML, as in the original parser.
+    if !lines.iter().any(|s| section(s).is_some()) {
+        if let Ok(serde_yaml::Value::Mapping(document)) =
+            serde_yaml::from_str::<serde_yaml::Value>(text)
+        {
+            if ["http", "script-providers", "cron", "rules", "tiles"]
+                .iter()
+                .any(|k| document.contains_key(serde_yaml::Value::String((*k).into())))
+            {
+                return stash::parse(&document, text, values, resources);
+            }
+        }
+    }
+    let mut meta = BTreeMap::new();
+    let mut loon = Vec::new();
+    let mut active = "";
+    for line in &lines {
+        if let Some(s) = section(line) {
+            active = s;
+            continue;
+        }
+        if let Some(entry) = line.strip_prefix("#!") {
+            if let Some((key, value)) = entry.split_once('=') {
+                let key = key.trim().to_ascii_lowercase();
+                let value = value.trim();
+                match key.as_str() {
+                    "input" => loon.push(Argument {
+                        name: value.into(),
+                        ..Default::default()
+                    }),
+                    "select" => {
+                        let options: Vec<_> = comma_parts(value, false)
+                            .into_iter()
+                            .filter(|s| !s.is_empty())
+                            .map(|s| unquote(s).to_string())
+                            .collect();
+                        if options.len() > 1 {
+                            loon.push(Argument {
+                                name: options[0].clone(),
+                                default_value: options[1].clone(),
+                                kind: ArgumentType::Select,
+                                options: options[1..].to_vec(),
+                                ..Default::default()
+                            });
+                        }
+                    }
+                    _ => {
+                        meta.entry(key).or_insert(value.to_string());
+                    }
+                }
+            }
+        } else if active.eq_ignore_ascii_case("argument") && !line.is_empty() && !comment(line) {
+            if let Some(arg) = loon_argument(line) {
+                loon.push(arg);
+            }
+        }
+    }
+    let get = |key: &str| {
+        meta.get(key)
+            .map(|s| s.replace("\\n", "\n").trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+    out.name = get("name");
+    out.description = get("desc");
+    out.system = get("system");
+    out.arguments_description = get("arguments-desc");
+    let mut surge = Vec::new();
+    if let Some(arguments) = meta.get("arguments") {
+        for part in comma_parts(arguments, false)
+            .into_iter()
+            .filter(|s| !s.is_empty())
+        {
+            let (name, value) = part.split_once(':').unwrap_or((part, ""));
+            let value = unquote(value.trim());
+            if !name.trim().is_empty() {
+                surge.push(Argument {
+                    name: name.trim().into(),
+                    default_value: value.into(),
+                    kind: if matches!(value, "true" | "false") {
+                        ArgumentType::Toggle
+                    } else {
+                        ArgumentType::Input
+                    },
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    active = "";
+    for raw in lines {
+        if let Some(s) = section(raw) {
+            active = s;
+            continue;
+        }
+        if raw.is_empty() || comment(raw) {
+            continue;
+        }
+        if active.eq_ignore_ascii_case("script")
+            && (raw.contains('{') || script_line(raw).is_some_and(|s| runnable(&s.kind)))
+        {
+            out.declared_script_lines.push(raw.into());
+        }
+        let mut line = raw.to_string();
+        for arg in &surge {
+            line = line.replace(
+                &format!("{{{{{{{}}}}}}}", arg.name),
+                values.get(&arg.name).unwrap_or(&arg.default_value),
+            );
+        }
+        for arg in &loon {
+            let v = values.get(&arg.name).unwrap_or(&arg.default_value);
+            line = line
+                .replace(&format!("${{{}}}", arg.name), v)
+                .replace(&format!("{{{}}}", arg.name), v);
+        }
+        let line = line.trim();
+        if line.is_empty() || comment(line) {
+            continue;
+        }
+        match active.to_ascii_lowercase().as_str() {
+            "argument" => {}
+            "url rewrite" => out.mitm.url_rewrite.push(line.into()),
+            "header rewrite" => out.mitm.header_rewrite.push(line.into()),
+            "body rewrite" => {
+                if matches!(
+                    line.split_whitespace().next(),
+                    Some("http-request-jq" | "http-response-jq")
+                ) {
+                    out.skip(active, line, SkipReason::Jq);
+                } else {
+                    out.mitm.body_rewrite.push(line.into());
+                }
+            }
+            "mitm" => {
+                if let Some((key, value)) = line
+                    .split_once('=')
+                    .filter(|(k, _)| k.trim().eq_ignore_ascii_case("hostname"))
+                {
+                    let _ = key;
+                    let value = value.trim();
+                    let (insert, value) = if let Some(v) = value.strip_prefix("%INSERT%") {
+                        (true, v)
+                    } else {
+                        (false, value.strip_prefix("%APPEND%").unwrap_or(value))
+                    };
+                    let hostnames = value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string);
+                    if insert {
+                        out.inserted_hostname.extend(hostnames);
+                    } else {
+                        out.mitm.hostname.extend(hostnames);
+                    }
+                } else {
+                    out.skip(active, line, SkipReason::Setting);
+                }
+            }
+            "map local" => map_local(&mut out, active, line, resources),
+            "rule" => read_rule(&mut out, active, line),
+            "rewrite" => loon_rewrite(&mut out, active, line, resources),
+            "script" => read_script(&mut out, active, line, raw, &loon, values, resources),
+            "rewrite_local" | "filter_local" | "task_local" => {
+                if !quantumult(&mut out, line, resources) {
+                    out.skip(active, line, SkipReason::Unreadable);
+                }
+            }
+            "" => {
+                quantumult(&mut out, line, resources);
+            }
+            _ => out.skip(active, line, SkipReason::Section),
+        }
+    }
+    out.arguments = surge;
+    out.arguments.extend(loon);
+    out
+}
+fn map_local(out: &mut Content, section: &str, line: &str, resources: &BTreeMap<String, String>) {
+    let Some(tokens) = tokens(line).filter(|t| !t.is_empty()) else {
+        out.skip(section, line, SkipReason::Unreadable);
+        return;
+    };
+    let mut params: Vec<(String, String)> = Vec::new();
+    for token in tokens.iter().skip(1) {
+        let Some((k, v)) = token.text.split_once('=').filter(|(k, _)| !k.is_empty()) else {
+            out.skip(section, line, SkipReason::Unreadable);
+            return;
+        };
+        let k = k.to_ascii_lowercase();
+        if let Some(p) = params.iter_mut().find(|(key, _)| key == &k) {
+            p.1 = v.into();
+        } else {
+            params.push((k, v.into()));
+        }
+    }
+    add_map_local(out, section, line, &tokens[0].text, params, resources);
+}
+fn resource_url(s: &str) -> bool {
+    let lower = s.to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+fn add_map_local(
+    out: &mut Content,
+    section: &str,
+    line: &str,
+    pattern: &str,
+    mut params: Vec<(String, String)>,
+    resources: &BTreeMap<String, String>,
+) {
+    if params
+        .iter()
+        .find(|(k, _)| k == "data-type")
+        .map(|p| p.1.as_str())
+        .unwrap_or("file")
+        == "file"
+    {
+        let source = params
+            .iter()
+            .find(|(k, _)| k == "data")
+            .map(|p| p.1.clone())
+            .unwrap_or_default();
+        let remote = resource_url(&source);
+        if remote {
+            out.resource_urls.insert(source.clone());
+        }
+        let Some(file) = resources.get(&source) else {
+            out.skip(
+                section,
+                line,
+                if remote {
+                    SkipReason::NotDownloaded
+                } else {
+                    SkipReason::RelativeData
+                },
+            );
+            return;
+        };
+        if let Some(p) = params.iter_mut().find(|(k, _)| k == "data") {
+            p.1 = file.clone();
+        } else {
+            params.push(("data".into(), file.clone()));
+        }
+    }
+    let mut result = field(pattern);
+    for (key, value) in params {
+        result.push_str(&format!(" {key}={}", quoted(&value)));
+    }
+    out.mitm.map_local.push(result);
+}
+fn reject(policy: &str) -> Option<&'static str> {
+    match policy.to_ascii_uppercase().as_str() {
+        "REJECT" | "REJECT-DROP" | "REJECT-NO-DROP" => Some("reject"),
+        "REJECT-TINYGIF" | "REJECT-IMG" => Some("reject-img"),
+        "REJECT-DICT" => Some("reject-dict"),
+        "REJECT-ARRAY" => Some("reject-array"),
+        "REJECT-200" => Some("reject-200"),
+        _ => None,
+    }
+}
+fn parts(line: &str) -> Vec<&str> {
+    comma_parts(
+        line,
+        matches!(
+            line.split(',')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_uppercase()
+                .as_str(),
+            "AND" | "OR" | "NOT"
+        ),
+    )
+}
+fn translate(kind: &str, payload: &str, options: &[&str], nested: bool) -> Option<(String, bool)> {
+    let kind = kind.trim().to_ascii_uppercase();
+    if matches!(kind.as_str(), "AND" | "OR" | "NOT") {
+        let inner = payload.trim().strip_prefix('(')?.strip_suffix(')')?;
+        let operands = comma_parts(inner, true);
+        if operands.is_empty() || (kind == "NOT" && operands.len() != 1) {
+            return None;
+        }
+        let mut rules = Vec::new();
+        for operand in operands {
+            let p = parts(operand.strip_prefix('(')?.strip_suffix(')')?);
+            let (body, _) = translate(p[0], p.get(1).copied().unwrap_or(""), &[], true)?;
+            rules.push(format!("({body})"));
+        }
+        return Some((format!("{kind},({})", rules.join(",")), false));
+    }
+    let mut value = unquote(payload.trim()).to_string();
+    if kind == "PROTOCOL" && nested {
+        return Some((
+            format!(
+                "NETWORK,{}",
+                match value.to_ascii_uppercase().as_str() {
+                    "TCP" => "TCP",
+                    "UDP" | "QUIC" => "UDP",
+                    _ => return None,
+                }
+            ),
+            false,
+        ));
+    }
+    let target = match kind.as_str() {
+        "DOMAIN" | "DOMAIN-SUFFIX" | "DOMAIN-KEYWORD" | "DOMAIN-WILDCARD" | "IP-CIDR"
+        | "IP-CIDR6" | "SRC-IP-CIDR" | "DST-PORT" | "SRC-PORT" | "IN-PORT" | "PROCESS-NAME" => {
+            kind.as_str()
+        }
+        "SRC-IP" => "SRC-IP-CIDR",
+        "DEST-PORT" => "DST-PORT",
+        _ => return None,
+    };
+    if target.starts_with("DOMAIN") {
+        if value.is_empty()
+            || value
+                .chars()
+                .any(|c| c.is_whitespace() || matches!(c, ',' | '(' | ')'))
+        {
+            return None;
+        }
+    } else if matches!(target, "IP-CIDR" | "IP-CIDR6" | "SRC-IP-CIDR") {
+        let (host, prefix) = value
+            .split_once('/')
+            .map(|(h, p)| (h, Some(p)))
+            .unwrap_or((&value, None));
+        let ip: std::net::IpAddr = host.parse().ok()?;
+        let bits = if ip.is_ipv4() { 32 } else { 128 };
+        let prefix = prefix.map(|p| p.parse::<u8>().ok()).unwrap_or(Some(bits))?;
+        if prefix > bits {
+            return None;
+        }
+        value = format!("{ip}/{prefix}");
+    } else if target.ends_with("PORT") {
+        if !valid_ports(&value) {
+            return None;
+        }
+    } else if value.is_empty() || value.contains(',') {
+        return None;
+    }
+    Some((
+        format!("{target},{value}"),
+        target.starts_with("IP-CIDR")
+            && options.iter().any(|s| s.eq_ignore_ascii_case("no-resolve")),
+    ))
+}
+fn valid_ports(value: &str) -> bool {
+    !value.is_empty()
+        && value.split('/').all(|range| {
+            let ports: Vec<_> = range.split('-').collect();
+            if ports.is_empty() || ports.len() > 2 {
+                return false;
+            }
+            let parsed: Option<Vec<u16>> = ports
+                .iter()
+                .map(|s| {
+                    if s.is_empty() || s.len() > 5 || !s.bytes().all(|b| b.is_ascii_digit()) {
+                        None
+                    } else {
+                        s.parse().ok()
+                    }
+                })
+                .collect();
+            // Upstream validates each endpoint, not interval ordering; 0 is legal.
+            parsed.is_some()
+        })
+}
+fn read_rule(out: &mut Content, section: &str, line: &str) {
+    let p = parts(line);
+    let policy = p.get(2).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+    if p[0].eq_ignore_ascii_case("URL-REGEX") {
+        if let Some(action) = reject(&policy) {
+            out.mitm.url_rewrite.push(format!(
+                "{} {action}",
+                field(unquote(p.get(1).copied().unwrap_or("")))
+            ));
+        } else {
+            out.skip(section, line, SkipReason::Policy);
+        }
+        return;
+    }
+    let target = match policy.as_str() {
+        "DIRECT" => "DIRECT",
+        "REJECT-DROP" => "REJECT-DROP",
+        p if reject(p).is_some() => "REJECT",
+        _ => {
+            out.skip(section, line, SkipReason::Policy);
+            return;
+        }
+    };
+    match translate(
+        p[0],
+        p.get(1).copied().unwrap_or(""),
+        p.get(3..).unwrap_or(&[]),
+        false,
+    ) {
+        Some((body, no_resolve)) => out.rules.push(format!(
+            "{body},{target}{}",
+            if no_resolve { ",no-resolve" } else { "" }
+        )),
+        None => out.skip(section, line, SkipReason::Rule),
+    }
+}
+fn loon_rewrite(
+    out: &mut Content,
+    section: &str,
+    line: &str,
+    resources: &BTreeMap<String, String>,
+) {
+    if CONDITIONAL.is_match(line) {
+        out.skip(section, line, SkipReason::Conditional);
+        return;
+    }
+    let Some(t) = tokens(line).filter(|t| t.len() >= 2) else {
+        out.skip(section, line, SkipReason::Unreadable);
+        return;
+    };
+    let pattern = field(&t[0].text);
+    let index = if matches!(t[1].text.as_str(), "-" | "_") && t.len() > 2 {
+        2
+    } else {
+        1
+    };
+    let action = t[index].text.to_ascii_lowercase();
+    let rest = line[t[index].end..].trim();
+    if let Some(reject) = reject(&action) {
+        out.mitm.url_rewrite.push(format!("{pattern} {reject}"));
+        return;
+    }
+    if matches!(action.as_str(), "302" | "307" | "header") && t.len() > index + 1 {
+        out.mitm
+            .url_rewrite
+            .push(format!("{pattern} {} {action}", field(&t[index + 1].text)));
+        return;
+    }
+    if action == "url" {
+        out.mitm.url_rewrite.push(line.into());
+        return;
+    }
+    if resource_url(&t[1].text)
+        && t.len() > 2
+        && matches!(
+            t[2].text.to_ascii_lowercase().as_str(),
+            "302" | "307" | "header"
+        )
+    {
+        out.mitm.url_rewrite.push(format!(
+            "{pattern} {} {}",
+            field(&t[1].text),
+            t[2].text.to_ascii_lowercase()
+        ));
+        return;
+    }
+    if t.len() == 2 && !action.contains('-') {
+        out.mitm
+            .url_rewrite
+            .push(format!("{pattern} {}", field(&t[1].text)));
+        return;
+    }
+    let (phase, header) = if let Some(s) = action.strip_prefix("response-") {
+        ("http-response", s)
+    } else {
+        (
+            "http-request",
+            action.strip_prefix("request-").unwrap_or(&action),
+        )
+    };
+    if matches!(
+        header,
+        "header-add" | "header-del" | "header-replace" | "header-replace-regex"
+    ) {
+        out.mitm
+            .header_rewrite
+            .push(format!("{phase} {pattern} {header} {rest}").trim().into());
+        return;
+    }
+    match action.as_str() {
+        "request-body-replace-regex" => out
+            .mitm
+            .body_rewrite
+            .push(format!("http-request {pattern} {rest}")),
+        "response-body-replace-regex" => out
+            .mitm
+            .body_rewrite
+            .push(format!("http-response {pattern} {rest}")),
+        "mock-response-body" => {
+            let mut params = BTreeMap::new();
+            for token in t.iter().skip(2) {
+                if let Some((k, v)) = token.text.split_once('=').filter(|(k, _)| !k.is_empty()) {
+                    params.insert(k.to_ascii_lowercase(), v.to_string());
+                }
+            }
+            let datatype = params
+                .get("data-type")
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or("text".into());
+            let mut mapped = Vec::new();
+            if let Some(path) = params.get("data-path") {
+                mapped.push(("data-type".into(), "file".into()));
+                mapped.push(("data".into(), path.clone()));
+            } else if datatype == "tiny-gif" {
+                mapped.push(("data-type".into(), "tiny-gif".into()));
+            } else {
+                mapped.push((
+                    "data-type".into(),
+                    if params
+                        .get("mock-data-is-base64")
+                        .is_some_and(|v| v == "true")
+                    {
+                        "base64"
+                    } else {
+                        "text"
+                    }
+                    .into(),
+                ));
+                mapped.push((
+                    "data".into(),
+                    params.get("data").cloned().unwrap_or_default(),
+                ));
+            }
+            if let Some(status) = params.get("status-code") {
+                mapped.push(("status-code".into(), status.clone()));
+            }
+            let mime = match datatype.as_str() {
+                "text" => Some("text/plain; charset=utf-8"),
+                "json" => Some("application/json"),
+                "html" => Some("text/html; charset=utf-8"),
+                "javascript" => Some("application/javascript"),
+                "css" => Some("text/css"),
+                "xml" => Some("application/xml"),
+                "png" => Some("image/png"),
+                "jpg" => Some("image/jpeg"),
+                "gif" => Some("image/gif"),
+                _ => None,
+            };
+            if let Some(mime) = mime {
+                mapped.push(("header".into(), format!("Content-Type:{mime}")));
+            }
+            add_map_local(out, section, line, &t[0].text, mapped, resources);
+        }
+        a if a.starts_with("request-body-json-") || a.starts_with("response-body-json-") => {
+            out.skip(section, line, SkipReason::JsonBody)
+        }
+        _ => out.skip(section, line, SkipReason::Unreadable),
+    }
+}
+
+/// Scope covers original declarations as well as resolved content-addressed
+/// script paths, so argument changes/downloaded code changes require re-consent.
+pub fn script_scope(content: &Content) -> BTreeSet<String> {
+    content
+        .declared_script_lines
+        .iter()
+        .chain(&content.mitm.script)
+        .cloned()
+        .collect()
+}
+fn runnable(kind: &str) -> bool {
+    matches!(
+        kind,
+        "http-request" | "http-response" | "cron" | "event" | "generic"
+    )
+}
+fn script_params(text: &str) -> Option<BTreeMap<String, String>> {
+    let mut result = BTreeMap::new();
+    let mut quoted = false;
+    let mut class = false;
+    let mut depth = 0usize;
+    let mut start = 0;
+    let mut skip = false;
+    let add = |part: &str, result: &mut BTreeMap<String, String>| {
+        if let Some((k, v)) = part.split_once('=').filter(|(k, _)| !k.is_empty()) {
+            let v = v.trim();
+            let v = if v.len() >= 2 && v.starts_with('"') && v.ends_with('"') {
+                v[1..v.len() - 1].replace("\\\"", "\"")
+            } else {
+                v.into()
+            };
+            result.insert(k.trim().to_ascii_lowercase(), v);
+        }
+    };
+    for (at, c) in text.char_indices() {
+        if skip {
+            skip = false;
+            continue;
+        }
+        if quoted {
+            if c == '\\' && text[at + 1..].starts_with('"') {
+                skip = true;
+            } else if c == '"' {
+                quoted = false;
+            }
+        } else if c == '\\' {
+            skip = true;
+        } else if c == '"' {
+            quoted = true;
+        } else if class {
+            class = c != ']';
+        } else if c == '[' {
+            class = true;
+        } else if c == '(' || c == '{' {
+            depth += 1;
+        } else if (c == ')' || c == '}') && depth > 0 {
+            depth -= 1;
+        } else if c == ',' && depth == 0 {
+            add(&text[start..at], &mut result);
+            start = at + 1;
+        }
+    }
+    if quoted {
+        return None;
+    }
+    add(&text[start..], &mut result);
+    Some(result)
+}
+struct ScriptLine {
+    name: String,
+    kind: String,
+    params: BTreeMap<String, String>,
+}
+fn script_line(line: &str) -> Option<ScriptLine> {
+    let equals = line.find('=');
+    let params = equals
+        .filter(|n| *n > 0)
+        .and_then(|n| script_params(&line[n + 1..]));
+    let space = line.find(char::is_whitespace);
+    let keyword = space
+        .map(|n| line[..n].to_ascii_lowercase())
+        .unwrap_or_default();
+    if !params.as_ref().is_some_and(|p| p.contains_key("type"))
+        && matches!(
+            keyword.as_str(),
+            "http-request"
+                | "http-response"
+                | "cron"
+                | "event"
+                | "generic"
+                | "dns"
+                | "rule"
+                | "network-changed"
+        )
+    {
+        let rest = line[space?..].trim();
+        // Legacy cron's value is all unquoted words before the first key=value.
+        let first = if keyword == "cron" {
+            let mut end = 0;
+            let mut count = 0;
+            for word in rest.split_whitespace() {
+                if word.contains('=') || word.contains('"') {
+                    break;
+                }
+                end = rest[end..]
+                    .find(word)
+                    .map(|i| end + i + word.len())
+                    .unwrap_or(end);
+                count += 1;
+            }
+            if count > 1 {
+                Some(Token {
+                    text: rest[..end].into(),
+                    end,
+                })
+            } else {
+                tokens(rest).and_then(|t| t.into_iter().next())
+            }
+        } else {
+            tokens(rest).and_then(|t| t.into_iter().next())
+        };
+        let http = keyword.starts_with("http-");
+        let valued = first
+            .as_ref()
+            .is_some_and(|f| http || !f.text.contains('='));
+        if http && !valued {
+            return None;
+        }
+        let mut legacy = script_params(if valued {
+            &rest[first.as_ref()?.end..]
+        } else {
+            rest
+        })?;
+        let value = first.filter(|_| valued).map(|t| t.text).unwrap_or_default();
+        let mut name = legacy.get("tag").cloned().unwrap_or_default();
+        let mut kind = keyword.clone();
+        match keyword.as_str() {
+            "http-request" | "http-response" => {
+                legacy.insert("pattern".into(), value);
+            }
+            "cron" => {
+                legacy.insert("cronexp".into(), value);
+            }
+            "event" => {
+                legacy.insert("event-name".into(), value);
+            }
+            "network-changed" => {
+                kind = "event".into();
+                legacy.insert("event-name".into(), "network-changed".into());
+            }
+            _ => {
+                if name.is_empty() {
+                    name = value;
+                }
+            }
+        }
+        return Some(ScriptLine {
+            name,
+            kind,
+            params: legacy,
+        });
+    }
+    let params = params?;
+    Some(ScriptLine {
+        name: line[..equals?].trim().into(),
+        kind: params
+            .get("type")
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or("generic".into()),
+        params,
+    })
+}
+fn script_value(s: &str) -> String {
+    if s.chars().any(|c| {
+        c.is_whitespace() || matches!(c, ',' | '"' | '=' | '[' | ']' | '(' | ')' | '{' | '}')
+    }) {
+        quoted(s)
+    } else {
+        s.into()
+    }
+}
+fn object_argument(
+    raw: Option<&str>,
+    arguments: &[Argument],
+    values: &BTreeMap<String, String>,
+) -> Option<String> {
+    let text = raw?.trim().strip_prefix('[')?.strip_suffix(']')?;
+    let mut object = serde_json::Map::new();
+    for part in text.split(',') {
+        let name = part.trim().strip_prefix('{')?.strip_suffix('}')?;
+        if name.is_empty() || name.contains(['{', '}']) {
+            return None;
+        }
+        let arg = arguments.iter().find(|a| a.name == name);
+        let value = arg.map(|a| values.get(name).unwrap_or(&a.default_value));
+        let typed = match (arg, value) {
+            (Some(a), Some(v)) if a.kind == ArgumentType::Toggle => {
+                serde_json::Value::Bool(v == "true")
+            }
+            (Some(a), Some(v)) if a.number => v
+                .parse::<serde_json::Number>()
+                .map(serde_json::Value::Number)
+                .unwrap_or_else(|_| v.clone().into()),
+            (_, Some(v)) => v.clone().into(),
+            _ => serde_json::Value::Null,
+        };
+        object.insert(name.into(), typed);
+    }
+    if object.is_empty() {
+        None
+    } else {
+        Some(serde_json::Value::Object(object).to_string())
+    }
+}
+fn read_script(
+    out: &mut Content,
+    section: &str,
+    line: &str,
+    raw: &str,
+    arguments: &[Argument],
+    values: &BTreeMap<String, String>,
+    resources: &BTreeMap<String, String>,
+) {
+    if CONDITIONAL.is_match(line) || SCRIPT_CALL.is_match(line) {
+        out.skip(section, line, SkipReason::Conditional);
+        return;
+    }
+    let Some(parsed) = script_line(line) else {
+        out.skip(section, line, SkipReason::Unreadable);
+        return;
+    };
+    if !runnable(&parsed.kind) {
+        out.skip(section, line, SkipReason::ScriptType);
+        return;
+    }
+    if parsed.kind == "event"
+        && !parsed.params.get("event-name").is_some_and(|s| {
+            matches!(
+                s.as_str(),
+                "network-changed" | "engine-started" | "profile-reloaded"
+            )
+        })
+    {
+        out.skip(section, line, SkipReason::Event);
+        return;
+    }
+    if parsed
+        .params
+        .get("enable")
+        .is_some_and(|s| s.eq_ignore_ascii_case("false"))
+    {
+        out.skip(section, line, SkipReason::Disabled);
+        return;
+    }
+    let path = parsed
+        .params
+        .get("script-path")
+        .map(String::as_str)
+        .unwrap_or("");
+    let mut fields = vec![("type", parsed.kind.clone())];
+    for key in ["pattern", "cronexp", "event-name"] {
+        if let Some(v) = parsed.params.get(key) {
+            fields.push((key, v.clone()));
+        }
+    }
+    let mut after = Vec::new();
+    for key in [
+        "requires-body",
+        "binary-body-mode",
+        "max-size",
+        "timeout",
+        "full-header-mode",
+    ] {
+        if let Some(v) = parsed.params.get(key) {
+            after.push((key, v.clone()));
+        }
+    }
+    let original = script_line(raw);
+    if let Some(object) = object_argument(
+        original
+            .as_ref()
+            .and_then(|s| s.params.get("argument").map(String::as_str)),
+        arguments,
+        values,
+    ) {
+        after.push(("argument-json", object));
+    } else if let Some(argument) = parsed.params.get("argument") {
+        after.push(("argument", argument.clone()));
+    }
+    add_script(
+        out,
+        section,
+        line,
+        &parsed.name,
+        path,
+        fields,
+        after,
+        resources,
+    );
+}
+#[allow(clippy::too_many_arguments)]
+fn add_script(
+    out: &mut Content,
+    section: &str,
+    line: &str,
+    name: &str,
+    path: &str,
+    mut fields: Vec<(&'static str, String)>,
+    after: Vec<(&'static str, String)>,
+    resources: &BTreeMap<String, String>,
+) {
+    let remote = resource_url(path);
+    if remote {
+        out.resource_urls.insert(path.into());
+    }
+    let Some(file) = resources.get(path) else {
+        out.skip(
+            section,
+            line,
+            if remote {
+                SkipReason::NotDownloaded
+            } else {
+                SkipReason::RelativeData
+            },
+        );
+        return;
+    };
+    fields.push(("script-path", file.clone()));
+    fields.extend(after);
+    let title = name.replace(['=', ','], " ").trim().to_string();
+    let name = if title.is_empty() {
+        url::Url::parse(path)
+            .ok()
+            .map(|u| u.path().rsplit('/').next().unwrap_or("").to_string())
+            .unwrap_or_else(|| path.rsplit('/').next().unwrap_or("").to_string())
+    } else {
+        title
+    };
+    out.mitm.script.push(format!(
+        "{name} = {}",
+        fields
+            .iter()
+            .map(|(k, v)| format!("{k}={}", script_value(v)))
+            .collect::<Vec<_>>()
+            .join(",")
+    ));
+}
+
+fn qx_cron(line: &str) -> Option<(String, &str)> {
+    let words: Vec<_> = line.split_whitespace().collect();
+    for count in [5, 6] {
+        if words.len() > count
+            && words[..count].iter().all(|s| {
+                !s.is_empty()
+                    && s.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "*?/, -#".contains(c))
+            })
+            && (words[count].contains("://") || words[count].contains(".js"))
+        {
+            let mut end = 0;
+            for word in &words[..count] {
+                end += line[end..].find(word)? + word.len();
+            }
+            return Some((words[..count].join(" "), line[end..].trim_start()));
+        }
+    }
+    None
+}
+fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String>) -> bool {
+    let lower = line.to_ascii_lowercase();
+    if let Some((key, value)) = line
+        .split_once('=')
+        .filter(|(k, _)| k.trim().eq_ignore_ascii_case("hostname"))
+    {
+        let _ = key;
+        let value = value.trim();
+        let (insert, value) = if let Some(v) = value.strip_prefix("%INSERT%") {
+            (true, v)
+        } else {
+            (false, value.strip_prefix("%APPEND%").unwrap_or(value))
+        };
+        let hosts = value
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if insert {
+            out.inserted_hostname.extend(hosts);
+        } else {
+            out.mitm.hostname.extend(hosts);
+        }
+        return true;
+    }
+    let rule = parts(line);
+    let kind = rule[0].to_ascii_lowercase();
+    if matches!(
+        kind.as_str(),
+        "host"
+            | "host-suffix"
+            | "host-keyword"
+            | "host-wildcard"
+            | "ip-cidr"
+            | "ip6-cidr"
+            | "user-agent"
+            | "geoip"
+            | "ip-asn"
+            | "final"
+    ) && line.contains(',')
+    {
+        let target = match kind.as_str() {
+            "host" => "DOMAIN",
+            "host-suffix" => "DOMAIN-SUFFIX",
+            "host-keyword" => "DOMAIN-KEYWORD",
+            "host-wildcard" => "DOMAIN-WILDCARD",
+            "ip-cidr" => "IP-CIDR",
+            "ip6-cidr" => "IP-CIDR6",
+            _ => {
+                out.skip("filter_local", line, SkipReason::Rule);
+                return true;
+            }
+        };
+        if rule.len() < 3 {
+            out.skip("filter_local", line, SkipReason::Rule);
+            return true;
+        }
+        let translated = format!("{target},{}", rule[1..].join(","));
+        let before = out.skipped.len();
+        read_rule(out, "filter_local", &translated);
+        for skip in &mut out.skipped[before..] {
+            skip.line = line.into();
+        }
+        return true;
+    }
+    let cron = qx_cron(line);
+    if lower.starts_with("event-") || cron.is_some() {
+        let (kind, key, value, rest) = if lower.starts_with("event-network") {
+            (
+                "event",
+                "event-name",
+                "network-changed".to_string(),
+                line["event-network".len()..].trim(),
+            )
+        } else if let Some((expression, rest)) = cron {
+            ("cron", "cronexp", expression, rest)
+        } else {
+            out.skip("task_local", line, SkipReason::ScriptType);
+            return true;
+        };
+        out.declared_script_lines.push(line.into());
+        let (path, args) = rest.split_once(',').unwrap_or((rest, ""));
+        let params = script_params(args).unwrap_or_default();
+        if params
+            .get("enabled")
+            .is_some_and(|s| s.eq_ignore_ascii_case("false"))
+        {
+            out.skip("task_local", line, SkipReason::Disabled);
+            return true;
+        }
+        add_script(
+            out,
+            "task_local",
+            line,
+            params.get("tag").map(String::as_str).unwrap_or(""),
+            path.trim(),
+            vec![("type", kind.into()), (key, value)],
+            vec![("timeout", "120".into())],
+            resources,
+        );
+        return true;
+    }
+    if QX_CONDITIONAL.is_match(line) {
+        out.skip("rewrite_local", line, SkipReason::Conditional);
+        return true;
+    }
+    let Some(captures) = QX_REWRITE.captures(line).map(|c| {
+        [
+            c[1].to_string(),
+            c[2].to_ascii_lowercase(),
+            c[3].trim().to_string(),
+        ]
+    }) else {
+        return false;
+    };
+    let [pattern, kind, rest] = captures;
+    let section = "rewrite_local";
+    let script = match kind.as_str() {
+        "script-request-header" | "script-echo-response" => Some(("http-request", false)),
+        "script-request-body" | "script-analyze-echo-response" => Some(("http-request", true)),
+        "script-response-header" => Some(("http-response", false)),
+        "script-response-body" => Some(("http-response", true)),
+        _ => None,
+    };
+    if let Some((phase, body)) = script {
+        out.declared_script_lines.push(line.into());
+        let mut fields = vec![("type", phase.into()), ("pattern", pattern)];
+        if body {
+            fields.push(("requires-body", "true".into()));
+        }
+        add_script(out, section, line, "", &rest, fields, Vec::new(), resources);
+        return true;
+    }
+    let repeated = rest.find(&kind).filter(|at| *at > 0);
+    match kind.as_str() {
+        "reject" | "reject-img" | "reject-dict" | "reject-array" | "reject-200" => out
+            .mitm
+            .url_rewrite
+            .push(format!("{} {kind}", field(&pattern))),
+        "302" | "307" if !rest.is_empty() && !rest.contains(' ') => out
+            .mitm
+            .url_rewrite
+            .push(format!("{} {} {kind}", field(&pattern), field(&rest))),
+        "request-body" | "response-body" if repeated.is_some() => {
+            let at = repeated.unwrap();
+            out.mitm.body_rewrite.push(format!(
+                "{} {} {} {}",
+                if kind == "request-body" {
+                    "http-request"
+                } else {
+                    "http-response"
+                },
+                field(&pattern),
+                field(rest[..at].trim()),
+                field(rest[at + kind.len()..].trim())
+            ));
+        }
+        "request-header" | "response-header" => out.skip(section, line, SkipReason::RawHeader),
+        "jsonjq-request-body" | "jsonjq-response-body" => out.skip(section, line, SkipReason::Jq),
+        "echo-response" if repeated.is_some() => {
+            let at = repeated.unwrap();
+            let headers: Vec<_> = rest[..at].trim().split(r"\r\n").collect();
+            let mut header = format!("Content-Type:{}", headers[0]);
+            for item in &headers[1..] {
+                if let Some((key, value)) = item.split_once(':').filter(|(k, _)| !k.is_empty()) {
+                    header.push_str(&format!("|{}:{}", key.trim(), value.trim()));
+                }
+            }
+            add_map_local(
+                out,
+                section,
+                line,
+                &pattern,
+                vec![
+                    ("data-type".into(), "file".into()),
+                    ("data".into(), rest[at + kind.len()..].trim().into()),
+                    ("header".into(), header),
+                ],
+                resources,
+            );
+        }
+        _ => out.skip(section, line, SkipReason::Unreadable),
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn surge_metadata_arguments_hosts_and_native_lists_match_upstream() {
+        let text = r##"#!name=Ads
+#!desc=Removes ads\nfrom a few apps
+#!system=ios
+#!arguments=Toggle:true,Path:"a,b"
+[URL Rewrite]
+^https?://example\.com/old https://example.com/new 302
+// comment
+[Header Rewrite]
+http-request ^https://example\.com header-del Cookie
+[Body Rewrite]
+http-response ^https://example\.com/api "ad":{{{Toggle}}} "ad":false
+http-response-jq ^https://example\.com/api 'del(.ad)'
+[MITM]
+hostname = %APPEND% *.example.com, api.example.com
+hostname = %INSERT% -safe.example.com
+skip-server-cert-verify = true
+"##;
+        let c = parse(
+            text,
+            &BTreeMap::from([("Toggle".into(), "false".into())]),
+            &BTreeMap::new(),
+        );
+        assert_eq!(c.name.as_deref(), Some("Ads"));
+        assert_eq!(
+            c.description.as_deref(),
+            Some("Removes ads\nfrom a few apps")
+        );
+        assert_eq!(c.arguments[0].kind, ArgumentType::Toggle);
+        assert_eq!(c.arguments[1].default_value, "a,b");
+        assert_eq!(c.inserted_hostname, ["-safe.example.com"]);
+        assert_eq!(c.mitm.hostname, ["*.example.com", "api.example.com"]);
+        assert!(c.mitm.body_rewrite[0].contains("\"ad\":false"));
+        assert_eq!(
+            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
+            [&SkipReason::Jq, &SkipReason::Setting]
+        );
+    }
+    #[test]
+    fn native_map_local_quotes_regex_and_records_missing_resources() {
+        let text = r##"[Map Local]
+^https://example\.com/a data-type=text data='{"ok": 1}' header='Content-Type:application/json'
+^https://example\.com/b data="https://cdn.example.com/blank.json"
+^https://example\.com/c data="blank.json"
+^https://example\.com/d data="https://cdn.example.com/missing.json"
+^bad data='unterminated
+"##;
+        let c = parse(
+            text,
+            &BTreeMap::new(),
+            &BTreeMap::from([(
+                "https://cdn.example.com/blank.json".into(),
+                "abc.json".into(),
+            )]),
+        );
+        assert_eq!(
+            c.mitm.map_local,
+            [
+                r#"^https://example\.com/a data-type="text" data="{\"ok\": 1}" header="Content-Type:application/json""#,
+                r#"^https://example\.com/b data="abc.json""#
+            ]
+        );
+        assert_eq!(c.resource_urls.len(), 2);
+        assert_eq!(
+            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
+            [
+                &SkipReason::RelativeData,
+                &SkipReason::NotDownloaded,
+                &SkipReason::Unreadable
+            ]
+        );
+    }
+    #[test]
+    fn rejecting_rules_translate_logical_network_and_cidr_without_losing_order() {
+        let c = parse(
+            r##"[Rule]
+DOMAIN-SUFFIX,ads.example.com,REJECT
+DOMAIN,track.example.com,REJECT-TINYGIF,pre-matching
+IP-CIDR,10.0.0.1,REJECT-DROP,no-resolve
+AND,((DOMAIN-SUFFIX,googlevideo.com), (PROTOCOL,UDP)),REJECT
+URL-REGEX,"^https?://example\.com/ad,1",REJECT-DICT
+USER-AGENT,Example*,REJECT
+DOMAIN,proxied.example.com,PROXY
+RULE-SET,https://example.com/list,REJECT
+"##,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert_eq!(
+            c.rules,
+            [
+                "DOMAIN-SUFFIX,ads.example.com,REJECT",
+                "DOMAIN,track.example.com,REJECT",
+                "IP-CIDR,10.0.0.1/32,REJECT-DROP,no-resolve",
+                "AND,((DOMAIN-SUFFIX,googlevideo.com),(NETWORK,UDP)),REJECT"
+            ]
+        );
+        assert_eq!(
+            c.mitm.url_rewrite,
+            [r"^https?://example\.com/ad,1 reject-dict"]
+        );
+        assert_eq!(
+            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
+            [&SkipReason::Rule, &SkipReason::Policy, &SkipReason::Rule]
+        );
+    }
+    #[test]
+    fn loon_arguments_and_rewrites_preserve_regex_and_unicode() {
+        let c = parse(
+            r##"[Argument]
+Block = switch,true,false,tag=拦截广告,desc=Blocks ads
+Region = select,"US","JP",tag=Region
+Count = input,2,type=number
+[Rewrite]
+^https://example\.com/a reject-dict
+^https://example\.com/b - reject
+^https://example\.com/c 302 https://example.com/d
+^https://example\.com/e header-add X-Region {Region}
+^https://example\.com/f response-header-del Set-Cookie
+^https://example\.com/g response-body-replace-regex ad noad
+response if ${url} ~= /x/ then response.header.del("X")
+"##,
+            &BTreeMap::from([("Region".into(), "JP".into())]),
+            &BTreeMap::new(),
+        );
+        assert_eq!(c.arguments[0].label.as_deref(), Some("拦截广告"));
+        assert!(c.arguments[2].number);
+        assert_eq!(c.mitm.url_rewrite.len(), 3);
+        assert_eq!(
+            c.mitm.header_rewrite[0],
+            r"http-request ^https://example\.com/e header-add X-Region JP"
+        );
+        assert_eq!(
+            c.mitm.header_rewrite[1],
+            r"http-response ^https://example\.com/f header-del Set-Cookie"
+        );
+        assert_eq!(
+            c.mitm.body_rewrite,
+            [r"http-response ^https://example\.com/g ad noad"]
+        );
+        assert_eq!(c.skipped[0].reason, SkipReason::Conditional);
+    }
+    #[test]
+    fn merging_places_all_inserts_before_all_appends_and_user_exclusions_first() {
+        let a = parse(
+            "[MITM]\nhostname=%APPEND% *.a\n[URL Rewrite]\na reject",
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        let b = parse(
+            "[MITM]\nhostname=%INSERT% -safe.a\nhostname=%APPEND% *.b\n[URL Rewrite]\nb reject",
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        let (merged, _) = merge(&["-user.a".into()], &[a, b]);
+        assert_eq!(merged.hostname, ["-user.a", "-safe.a", "*.a", "*.b"]);
+        assert_eq!(merged.url_rewrite, ["a reject", "b reject"]);
+    }
+    #[test]
+    fn tokenization_and_port_validation_follow_upstream() {
+        assert!(!valid_ports("70000"));
+        assert!(valid_ports("10-2"));
+        assert!(valid_ports("0"));
+        assert!(!valid_ports("+12"));
+        assert!(valid_ports("80/443/8000-9000"));
+        assert_eq!(tokens(r"^it's\d data='a b'").unwrap()[0].text, r"^it's\d");
+    }
+    #[test]
+    fn quantumult_snippets_filters_bodies_scripts_and_tasks_match_source() {
+        let c = parse(
+            r##"hostname = *.example.com
+host-suffix,ads.example.com,reject
+geoip,cn,direct
+^https://example\.com/ad url reject-dict
+^https://example\.com/api url response-body "ad":true response-body "ad":false
+^https://example\.com/raw url response-header x response-header y
+^https://example\.com/a url script-response-body https://cdn.example.com/a.js
+0 0 * * * https://cdn.example.com/a.js,tag=night
+event-network https://cdn.example.com/a.js,tag=network,enabled=false
+event-timer https://cdn.example.com/a.js
+"##,
+            &BTreeMap::new(),
+            &BTreeMap::from([("https://cdn.example.com/a.js".into(), "hash.js".into())]),
+        );
+        assert_eq!(c.mitm.hostname, ["*.example.com"]);
+        assert_eq!(c.rules, ["DOMAIN-SUFFIX,ads.example.com,REJECT"]);
+        assert_eq!(
+            c.mitm.url_rewrite,
+            [r"^https://example\.com/ad reject-dict"]
+        );
+        assert_eq!(
+            c.mitm.body_rewrite,
+            [r#"http-response ^https://example\.com/api "\"ad\":true" "\"ad\":false""#]
+        );
+        assert_eq!(
+            c.mitm.script,
+            [
+                r"a.js = type=http-response,pattern=^https://example\.com/a,requires-body=true,script-path=hash.js",
+                r#"night = type=cron,cronexp="0 0 * * *",script-path=hash.js,timeout=120"#
+            ]
+        );
+        assert_eq!(c.declared_script_lines.len(), 3);
+        assert_eq!(
+            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
+            [
+                &SkipReason::Rule,
+                &SkipReason::RawHeader,
+                &SkipReason::Disabled,
+                &SkipReason::ScriptType
+            ]
+        );
+    }
+    #[test]
+    fn scripts_resolve_resources_preserve_regex_and_track_consent_scope() {
+        let text = r##"[Script]
+ad = type=http-response,pattern=^https://example\.com/(a,b)/[c,d]{1,3},script-path=https://cdn.example.com/a.js,requires-body=true,timeout=10
+disabled = type=generic,script-path=https://cdn.example.com/off.js,enable=false
+bad = type=dns,script-path=https://cdn.example.com/dns.js
+unknown = type=event,event-name=unknown,script-path=https://cdn.example.com/event.js
+missing = type=generic,script-path=https://cdn.example.com/missing.js
+"##;
+        let c = parse(
+            text,
+            &BTreeMap::new(),
+            &BTreeMap::from([("https://cdn.example.com/a.js".into(), "hash-a.js".into())]),
+        );
+        assert_eq!(
+            c.mitm.script,
+            [
+                r#"ad = type=http-response,pattern="^https://example\.com/(a,b)/[c,d]{1,3}",script-path=hash-a.js,requires-body=true,timeout=10"#
+            ]
+        );
+        assert_eq!(
+            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
+            [
+                &SkipReason::Disabled,
+                &SkipReason::ScriptType,
+                &SkipReason::Event,
+                &SkipReason::NotDownloaded
+            ]
+        );
+        assert_eq!(
+            c.resource_urls,
+            BTreeSet::from([
+                "https://cdn.example.com/a.js".into(),
+                "https://cdn.example.com/missing.js".into()
+            ])
+        );
+        assert_eq!(c.declared_script_lines.len(), 4);
+        let scope = script_scope(&c);
+        assert!(scope.iter().any(|s| s.contains("disabled =")));
+        assert!(scope.contains(&c.mitm.script[0]));
+        let changed = parse(
+            text,
+            &BTreeMap::new(),
+            &BTreeMap::from([("https://cdn.example.com/a.js".into(), "hash-b.js".into())]),
+        );
+        assert_ne!(scope, script_scope(&changed));
+    }
+    #[test]
+    fn loon_legacy_scripts_keep_typed_argument_objects_and_mock_responses() {
+        let c = parse(
+            r##"[Argument]
+Block = switch,true,false
+Count = input,2,type=number
+Region = select,US,JP
+[Script]
+http-response ^https://example\.com script-path=https://cdn.example.com/a.js,argument=[{Block},{Count},{Region},{Missing}],tag=测试
+cron 0 0 * * * script-path=https://cdn.example.com/a.js,tag=定时
+network-changed script-path=https://cdn.example.com/a.js,tag=网络
+[Rewrite]
+^https://example\.com/i mock-response-body data-type=json data="{}" status-code=200
+^https://example\.com/j mock-response-body data-type=json data-path=https://cdn.example.com/j.json
+^https://example\.com/k https://example.com/d 307
+"##,
+            &BTreeMap::from([
+                ("Block".into(), "false".into()),
+                ("Count".into(), "3".into()),
+            ]),
+            &BTreeMap::from([
+                ("https://cdn.example.com/a.js".into(), "hash.js".into()),
+                ("https://cdn.example.com/j.json".into(), "hash.json".into()),
+            ]),
+        );
+        assert_eq!(c.mitm.script.len(), 3, "{:?}", c.skipped);
+        let params = script_params(c.mitm.script[0].split_once(" = ").unwrap().1).unwrap();
+        let object: serde_json::Value = serde_json::from_str(&params["argument-json"]).unwrap();
+        assert_eq!(
+            object,
+            serde_json::json!({"Block":false,"Count":3,"Region":"US","Missing":null})
+        );
+        assert!(c.mitm.script[1].contains("cronexp=\"0 0 * * *\""));
+        assert!(c.mitm.script[2].contains("event-name=network-changed"));
+        assert_eq!(
+            c.mitm.map_local,
+            [
+                r#"^https://example\.com/i data-type="text" data="{}" status-code="200" header="Content-Type:application/json""#,
+                r#"^https://example\.com/j data-type="file" data="hash.json" header="Content-Type:application/json""#
+            ]
+        );
+        assert_eq!(
+            c.mitm.url_rewrite,
+            [r"^https://example\.com/k https://example.com/d 307"]
+        );
+        assert!(c.skipped.is_empty(), "{:?}", c.skipped);
+    }
+}
