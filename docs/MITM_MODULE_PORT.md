@@ -2,7 +2,7 @@
 
 参考提交：FlClash `be84736605527034689c95bf27828ff27d912c5e`。
 
-当前包含模块解析层和本地仓库 / 资源下载适配层，尚未接入模块管理 UI、后台更新调度和代理执行。不能据此称为“模块已经可用”，也不会仅凭解析结果执行下载的脚本。
+当前已接入模块管理 UI、worker 后台更新和主机列表的在线应用。模块重写 / map-local / 脚本执行仍未接入，不能把管理界面称为完整模块运行支持，也不会仅凭解析结果执行下载的脚本。
 
 ## 文件与来源
 
@@ -11,6 +11,9 @@
 | `src/mitm/module.rs` | 参数声明 / 替换、Surge / Loon / Quantumult X 转换、主机与重写列表合并、规则转换、资源引用、脚本声明范围 | `lib/common/mitm_module.dart` |
 | `src/mitm/module/stash.rs` | Stash YAML、参数类型 / JSON 转义、HTTP 各类列表、mock、script-providers、cron | 同文件的 `parseStash`、`_readStash*` |
 | `src/mitm/modules.rs` | 模块索引 / 正文保存、更新、参数、顺序、附件、启用确认、资源缓存 / 下载 / 清理 | `lib/models/common.dart:MitmModule`、`database/mitm_modules.dart`、`providers/actions/mitm_modules.dart` |
+| `src/mitm/manager.rs` | worker 动作、后台导入 / 更新 / 修复、编辑冲突与脚本确认状态 | `providers/actions/mitm_modules.dart`、`features/mitm/module_editor.dart` |
+| `src/mitm_ui.rs`、`ui/mitm-modules.slint` | 工具 → MITM → 模块：列表、详情、参数、附件、解析内容、编辑与确认弹窗 | `views/config/mitm_modules.dart`、`features/mitm/module_editor.dart` |
+| `src/mitm/module/links.rs` | 安装链接解析、附件命名、向 INI 节追加交换记录规则的辅助 | `common/mitm_module.dart` |
 | `tests/fixtures/mitm-stash.yaml` | 原版 Stash 测试样例副本，仅示例域名 | `test/common/mitm_module_test.dart` 中 `a Stash override` |
 | `src/mitm/export.rs` | 已接入交换记录复制 / HAR 文件导出的格式转换 | `lib/common/mitm_export.dart` |
 
@@ -29,12 +32,13 @@
 
 ## 尚待完成
 
-1. 将本地仓库接入 worker 和模块 UI：本地 / 远程模块创建、编辑、更新、删除、参数与排序交互；加入备份恢复。
-2. 原版导入 URI、附件显示命名、后台下载队列 / 自动更新 / 资源修复与 UI 错误反馈。内容哈希存储、16 MiB 下载限制和失败保留旧缓存的底层已实现。
-3. 原版脚本启用 / 代码变化确认，取消时不替换旧模块；定时 / 事件 / 手动任务运行。
+1. 模块备份 / 恢复、完整拖放排序和原版富文本代码编辑器；当前已有上移 / 下移排序及保留草稿的原生文本编辑器。
+2. 交换记录菜单中的“添加拒绝规则 / 添加 map-local 规则”接线；安装链接已可从 URL 导入框使用，相关规则 / 附件命名辅助已移植。
+3. 定时 / 事件 / 手动脚本任务运行。启用和代码变化后的确认已接 UI；取消保持关闭，不代表运行引擎已经可用。
 4. `MitmRules` 校验及代理执行：URL / 头 / body 重写、map-local、MITM JS 上下文。配置脚本 `main(config)` 引擎不能直接当作同一种 API。
-5. 设置与模块编辑 UI，原版交换记录菜单“添加拒绝规则 / 添加 map-local 规则”接线；复制响应 / 正文项目应按原版状态条件显示。
+5. 完整执行前校验 / 无效行反馈；目前详情页显示解析结果和各类跳过原因，未冒充缺失核心的验证结果。交换记录复制响应 / 正文项目仍应按原版状态条件显示。
 6. 完整上游测试样例逐项迁移与管理层 / 网络集成测试。当前 11 个测试覆盖主要语法与固定样例，未宣称全部上游测试完成。
+7. 模块普通 `[Rule]` 规则注入 mihomo 配置；当前仅解析和显示，未应用到内核路由。已在线生效的是解密主机列表。
 
 ## 本地仓库与资源适配层
 
@@ -43,7 +47,7 @@
 - 新增脚本模块默认关闭；启用需调用端明确接受脚本。远程更新比较原始声明与解析后资源路径，有新脚本 / 代码或脚本数增加时关闭。更新保留当前参数和用户关闭状态，旧下载结果不能复活已删除模块或覆盖已变化的同步地址。
 - 内容哈希资源缓存不可被同名不同内容覆盖；远程下载失败保留之前仍存在的文件。传输不继承系统代理，需调用端显式传入管理路由；gzip / deflate 解码与线数据均限制 16 MiB。HTTP 错误保留状态码，不将 URL 查询参数写入错误消息。
 - 清理仅枚举两个自有子目录的受管理文件，不递归删除；保留索引引用、调用端正在保存的 held 文件和非管理文件，并核对规范化后的目录边界。调用端必须在 worker 空闲边界进行清理，不能与后台未登记的保存并行。
-- 存储与下载 API 目前仅被隔离测试使用，未在用户启动应用时自动写入模块目录、下载资源或执行任何脚本。
+- 存储与下载 API 已接模块 UI；导入 / 保存 / 更新由用户操作触发，启用 MITM 后按原版 geo 更新设置进行自动更新和缺失资源修复。解析 / 保存 / 确认均不执行脚本；不操作系统证书信任或代理 / TUN 开关。
 
 ## 已执行验证
 

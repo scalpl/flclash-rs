@@ -53,6 +53,7 @@ pub struct Proxy {
     thread: Option<JoinHandle<()>>,
     capture: Arc<Capture>,
     capturing: Arc<AtomicBool>,
+    decrypt: Arc<Mutex<Vec<String>>>,
     certificate: super::MitmCertificate,
 }
 
@@ -63,6 +64,7 @@ impl Proxy {
         let roots = Arc::new(root_store(&config.extra_roots)?);
         let capture = Arc::new(Capture::new(config.capture_entries, config.capture_bytes));
         let capturing = Arc::new(AtomicBool::new(config.capture));
+        let decrypt = Arc::new(Mutex::new(config.decrypt.clone()));
         let listener = TcpListener::bind(config.listen)
             .with_context(|| format!("无法监听 MITM 端口 {}", config.listen))?;
         listener.set_nonblocking(true)?;
@@ -75,6 +77,7 @@ impl Proxy {
             config: config.clone(),
             capture: capture.clone(),
             capturing: capturing.clone(),
+            decrypt: decrypt.clone(),
         });
         let thread_stop = stop.clone();
         let thread = thread::Builder::new()
@@ -117,6 +120,7 @@ impl Proxy {
             thread: Some(thread),
             capture,
             capturing,
+            decrypt,
             certificate,
         })
     }
@@ -135,6 +139,10 @@ impl Proxy {
 
     pub fn set_capture(&self, enabled: bool) {
         self.capturing.store(enabled, Ordering::Relaxed);
+    }
+    pub fn set_decrypt(&self, hosts: Vec<String>) -> Result<()> {
+        *self.decrypt.lock().map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))? = hosts;
+        Ok(())
     }
 }
 
@@ -160,6 +168,7 @@ struct Shared {
     config: Config,
     capture: Arc<Capture>,
     capturing: Arc<AtomicBool>,
+    decrypt: Arc<Mutex<Vec<String>>>,
 }
 
 fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
@@ -190,7 +199,9 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     }
     drop(reader);
     let (host, port) = split_target(target)?;
-    if !decrypts(&shared.config.decrypt, &host) {
+    let decrypt = shared.decrypt.lock()
+        .map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))?.clone();
+    if !decrypts(&decrypt, &host) {
         return tunnel(client, target, shared);
     }
     client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
@@ -2195,7 +2206,7 @@ mod tests {
             data,
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
-            decrypt: vec!["127.0.0.1".into()],
+            decrypt: Vec::new(),
             capture: true,
             capture_entries: 10,
             capture_bytes: 1 << 20,
@@ -2203,6 +2214,10 @@ mod tests {
             extra_roots: vec![CertificateDer::from(pem_der(&info.pem))],
         })
         .unwrap();
+        // Module changes affect the next CONNECT without restarting the listener.
+        let address = proxy.address();
+        proxy.set_decrypt(vec!["127.0.0.1".into()]).unwrap();
+        assert_eq!(proxy.address(), address);
         let mut client = TcpStream::connect(proxy.address()).unwrap();
         client
             .set_read_timeout(Some(Duration::from_secs(5)))

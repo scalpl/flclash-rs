@@ -89,6 +89,7 @@ pub struct Snapshot {
     pub mitm_detail: String,
     pub mitm_detail_id: String,
     pub mitm_revision: u64,
+    pub mitm_modules: Arc<crate::mitm::manager::View>,
     pub connected: bool,
     pub busy: bool,
     pub owned_core: bool,
@@ -131,6 +132,7 @@ pub struct Snapshot {
 }
 
 struct Worker {
+    mitm_modules: crate::mitm::manager::Manager,
     configuration_view: u64,
     configuration_custom_section: String,
     configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
@@ -242,6 +244,7 @@ pub fn run(
     quit: Arc<AtomicBool>,
 ) {
     let mut worker = Worker {
+        mitm_modules: crate::mitm::manager::Manager::new(store.dir.clone()),
         configuration_view: 0,
         configuration_custom_section: "proxy-groups".into(),
         configuration_custom_rows: Vec::new(),
@@ -418,7 +421,7 @@ pub fn run(
                     {
                         true
                     }
-                    Command::Tool(action, _) => matches!(
+                    Command::Tool(action, _) => action.starts_with("module-") || matches!(
                         action.as_str(),
                         "proxy-toggle"
                             | "proxy-option"
@@ -536,6 +539,10 @@ pub fn run(
                 worker.error_message = error.to_string();
                 emit = true;
             }
+        }
+        match worker.tick_mitm_modules() {
+            Ok(changed)=>emit|=changed,
+            Err(error)=>{worker.error_message=error.to_string();emit=true;}
         }
         emit |= worker.tick_memory();
         emit |= worker.tick_theme();
@@ -1122,6 +1129,9 @@ impl Worker {
             }
             Command::Navigate(page) => {
                 self.page = page;
+                if page == 20 || (page == 18 && self.store.dir.join("mitm/modules.json").is_file()) {
+                    self.mitm_modules.command("module-list",&[])?;
+                }
                 if page == 18 {
                     self.refresh_mitm_trust();
                 }
@@ -1770,7 +1780,7 @@ impl Worker {
             data: self.store.dir.clone(),
             listen: SocketAddr::from(([127, 0, 0, 1], 0)),
             upstream: Some(SocketAddr::from(([127, 0, 0, 1], upstream))),
-            decrypt: self.settings.mitm.hostname.clone(),
+            decrypt: self.module_hosts()?,
             capture: self.settings.mitm.capture,
             capture_entries: self
                 .settings
@@ -1787,6 +1797,13 @@ impl Worker {
     }
 
     fn tool(&mut self, action: &str, args: &[String]) -> Result<()> {
+        if action.starts_with("module-") {
+            let before=self.mitm_modules.view();
+            self.mitm_modules.command(action,args)?;
+            if before.modules!=self.mitm_modules.view().modules{self.apply_module_hosts()?;}
+            self.status="MITM 模块管理；重写与脚本执行尚未接入".into();
+            return Ok(());
+        }
         let a = args.first().map(String::as_str).unwrap_or("");
         match action {
             "mitm" => {
@@ -1831,6 +1848,7 @@ impl Worker {
                         return Ok(());
                     }
                 }
+                self.mitm_modules.request_scan();
                 self.stop_mitm();
                 self.refresh_mitm();
                 if self.proxy_enabled {
@@ -2531,6 +2549,56 @@ impl Worker {
             return Ok(true);
         }
         Ok(before != self.resource_downloads.ids())
+    }
+    fn module_hosts(&self) -> Result<Vec<String>> {
+        if self.store.dir.join("mitm/modules.json").is_file() {
+            Ok(crate::mitm::modules::Repository::new(&self.store.dir)?
+                .compiled(&self.settings.mitm.hostname)?
+                .0
+                .hostname)
+        } else {
+            Ok(self.settings.mitm.hostname.clone())
+        }
+    }
+    fn apply_module_hosts(&mut self) -> Result<()> {
+        if let Some(proxy) = &self.mitm {
+            proxy.set_decrypt(self.module_hosts()?)?;
+        }
+        Ok(())
+    }
+    fn tick_mitm_modules(&mut self) -> Result<bool> {
+        let config = if self.settings.mitm.enable && self.mitm_modules.needs_config() {
+            crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?
+        } else {
+            serde_yaml::Value::Null
+        };
+        let proxy = if self.child.is_some() {
+            self.settings
+                .managed_port
+                .map(|p| format!("http://127.0.0.1:{p}"))
+        } else {
+            None
+        };
+        let before = self.mitm_modules.view();
+        let changed = self.mitm_modules.tick(
+            proxy,
+            self.settings.mitm.enable,
+            &config,
+            crate::subscriptions::unix_now(),
+        )?;
+        if changed {
+            if before.modules != self.mitm_modules.view().modules {
+                self.apply_module_hosts()?;
+                if self.settings.mitm.enable && self.mitm.is_none() {
+                    self.refresh_mitm();
+                }
+            }
+            let view = self.mitm_modules.view();
+            if !view.note.is_empty() {
+                self.status = view.note.clone();
+            }
+        }
+        Ok(changed)
     }
     fn refresh_referenced_profile(&mut self, id: &str) {
         if self.child.is_none() || self.api.is_none() || id == self.settings.active_profile {
@@ -3441,6 +3509,7 @@ impl Worker {
             "—".into()
         };
         let snapshot = Snapshot {
+            mitm_modules: self.mitm_modules.view(),
             configuration_view: self.configuration_view,
             configuration_custom_section: self.configuration_custom_section.clone(),
             configuration_custom_rows: self.configuration_custom_rows.clone(),

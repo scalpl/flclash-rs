@@ -126,7 +126,7 @@ fn deleted_module_download_cannot_restore_deleted_row() {
     assert!(!f.0.join(format!("mitm/modules/{id}.txt")).exists());
 }
 #[test]
-fn install_link_import_runs_off_worker_and_keeps_latest_arguments() {
+fn install_link_import_runs_off_worker_and_keeps_unrelated_editor_open() {
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -188,4 +188,215 @@ fn install_link_import_runs_off_worker_and_keeps_latest_arguments() {
     let row = repo.list().unwrap()[0].clone();
     repo.extend_resources(&row, &BTreeMap::new()).unwrap();
     assert_eq!(repo.list().unwrap()[0].name, "Remote");
+}
+
+#[test]
+fn worker_module_actions_work_without_a_connected_core() {
+    use crate::worker::{Command, Snapshot};
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    };
+    struct Running {
+        tx: mpsc::Sender<Command>,
+        stop: Arc<AtomicBool>,
+        thread: Option<std::thread::JoinHandle<()>>,
+    }
+    impl Drop for Running {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::Relaxed);
+            let _ = self.tx.send(Command::Shutdown);
+            if let Some(thread) = self.thread.take() {
+                thread.join().unwrap();
+            }
+        }
+    }
+    let f = Fixture::new();
+    let (tx, commands) = mpsc::channel();
+    let (publish, rx) = mpsc::sync_channel(32);
+    let stop = Arc::new(AtomicBool::new(false));
+    let done = stop.clone();
+    let dir = f.0.clone();
+    let thread = std::thread::spawn(move || {
+        crate::worker::run(
+            crate::store::Store { dir },
+            crate::store::Settings::default(),
+            commands,
+            publish,
+            done,
+        )
+    });
+    let running = Running {
+        tx,
+        stop,
+        thread: Some(thread),
+    };
+    let until = |test: &dyn Fn(&Snapshot) -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            let snapshot = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert!(
+                snapshot.error_message.is_empty(),
+                "{}",
+                snapshot.error_message
+            );
+            if test(&snapshot) {
+                break snapshot;
+            }
+            assert!(Instant::now() < deadline, "worker module operation stalled");
+        }
+    };
+    until(&|s| !s.busy);
+    running.tx.send(Command::Navigate(20)).unwrap();
+    until(&|s| s.mitm_modules.revision > 0);
+    running
+        .tx
+        .send(Command::Tool("module-new".into(), vec![]))
+        .unwrap();
+    until(&|s| s.mitm_modules.editor.is_some());
+    running
+        .tx
+        .send(Command::Tool(
+            "module-save".into(),
+            vec![
+                "".into(),
+                "#!name=worker fixture\n[MITM]\nhostname=worker.example".into(),
+            ],
+        ))
+        .unwrap();
+    let saved = until(&|s| s.mitm_modules.modules.len() == 1);
+    let module = &saved.mitm_modules.modules[0];
+    assert_eq!(module.name, "worker fixture");
+    assert!(!saved.busy);
+    assert!(!saved.connected);
+    running
+        .tx
+        .send(Command::Tool(
+            "module-open".into(),
+            vec![module.id.to_string()],
+        ))
+        .unwrap();
+    let detail = until(&|s| s.mitm_modules.selected.is_some());
+    assert_eq!(
+        detail.mitm_modules.content.as_ref().unwrap().mitm.hostname,
+        ["worker.example"]
+    );
+}
+
+#[test]
+fn missing_remote_source_is_ignored_until_background_repair_even_with_auto_update_off() {
+    use super::modules::Module;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::mpsc,
+    };
+    let f = Fixture::new();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let mut repo = Repository::new(&f.0).unwrap();
+    repo.create(
+        Module {
+            id: 9,
+            name: "remote fixture".into(),
+            url: Some(format!("http://{address}/module")),
+            ..Default::default()
+        },
+        "[MITM]\nhostname=old.example",
+        BTreeMap::new(),
+        false,
+        false,
+    )
+    .unwrap();
+    std::fs::remove_file(f.0.join("mitm/modules/9.txt")).unwrap();
+    assert_eq!(
+        repo.compiled(&["-user.example".into()]).unwrap().0.hostname,
+        ["-user.example"]
+    );
+    let mut m = f.manager();
+    command(&mut m, "module-open", &["9"]);
+    assert!(m.view().selected.is_some());
+    assert!(m.view().content.is_none());
+    m.tick(None, false, &serde_yaml::Value::Null, 0).unwrap();
+    assert!(m.view().updating.is_empty());
+    let (ack, done) = mpsc::channel();
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut input = Vec::new();
+        let mut byte = [0];
+        while !input.ends_with(b"\r\n\r\n") {
+            socket.read_exact(&mut byte).unwrap();
+            input.push(byte[0]);
+        }
+        let text = "[MITM]\nhostname=restored.example";
+        write!(
+            socket,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{text}",
+            text.len()
+        )
+        .unwrap();
+        socket.flush().unwrap();
+        done.recv_timeout(Duration::from_secs(5)).unwrap();
+    });
+    m.request_scan();
+    m.tick(None, true, &serde_yaml::Value::Null, 0).unwrap();
+    assert!(!m.view().updating.is_empty());
+    wait(&mut m).unwrap();
+    ack.send(()).unwrap();
+    server.join().unwrap();
+    assert_eq!(
+        m.view().content.as_ref().unwrap().mitm.hostname,
+        ["restored.example"]
+    );
+    assert_eq!(
+        repo.compiled(&["-user.example".into()]).unwrap().0.hostname,
+        ["-user.example", "restored.example"]
+    );
+}
+
+#[test]
+fn file_import_arguments_attachments_sorting_and_removal_are_real_repository_actions() {
+    let f = Fixture::new();
+    let mut m = f.manager();
+    let path = f.0.join("source.sgmodule");
+    std::fs::write(&path,"#!name=File module\n#!arguments=Region:JP,Flag:true\n[MITM]\nhostname=api.{{{Region}}}.example\n[Map Local]\n^https://example/api data=reply.json").unwrap();
+    command(&mut m, "module-import-file", &[path.to_str().unwrap()]);
+    wait(&mut m).unwrap();
+    let id = m.view().modules[0].id.to_string();
+    command(&mut m, "module-open", &[&id]);
+    assert!(m.view().content.as_ref().unwrap().mitm.map_local.is_empty());
+    let attachment = f.0.join("reply.json");
+    std::fs::write(&attachment, b"{}").unwrap();
+    command(
+        &mut m,
+        "module-attach",
+        &[&id, attachment.to_str().unwrap()],
+    );
+    assert_eq!(m.view().content.as_ref().unwrap().mitm.map_local.len(), 1);
+    let cached = m.view().selected.as_ref().unwrap().resources["reply.json"].clone();
+    command(&mut m, "module-argument", &[&id, "Region", "SG"]);
+    assert_eq!(
+        m.view().content.as_ref().unwrap().mitm.hostname,
+        ["api.SG.example"]
+    );
+    command(&mut m, "module-new", &[]);
+    command(
+        &mut m,
+        "module-save",
+        &["", "#!name=Second\n[MITM]\nhostname=second.example"],
+    );
+    wait(&mut m).unwrap();
+    assert_eq!(m.view().modules[0].name, "Second");
+    let other = m.view().modules[0].id.to_string();
+    command(&mut m, "module-move", &[&id, "up"]);
+    assert_eq!(m.view().modules[0].name, "File module");
+    command(&mut m, "module-detach", &[&id, "reply.json"]);
+    assert!(!f.0.join("mitm/resources").join(cached).exists());
+    assert!(m.view().selected.as_ref().unwrap().resources.is_empty());
+    command(&mut m, "module-delete", &[&other]);
+    assert_eq!(m.view().modules.len(), 1);
+    assert!(m.view().modules[0].id.to_string() == id);
 }

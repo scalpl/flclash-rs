@@ -1,0 +1,231 @@
+//! Adapt module state to Slint; persistence and network work stay in mitm::manager.
+use crate::mitm::{
+    manager::View,
+    module::{ArgumentType, SkipReason},
+    MitmList,
+};
+use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleRow};
+use slint::{ModelRc, VecModel};
+fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(rows))
+}
+pub fn accept(window: &AppWindow, view: &View) {
+    window.set_mitm_module_rows(crate::ui_models::sync(
+        &window.get_mitm_module_rows(),
+        view.modules
+            .iter()
+            .map(|m| ModuleRow {
+                id: m.id.to_string().into(),
+                name: m.name.clone().into(),
+                subtitle: if m.url.is_some() { "远程" } else { "本地" }.into(),
+                enabled: m.enabled,
+                remote: m.url.is_some(),
+                updating: view.updating.contains(&m.id),
+            })
+            .collect(),
+    ));
+    window.set_mitm_module_busy(view.editor_saving);
+    window.set_mitm_module_note(view.note.clone().into());
+    window.set_mitm_module_selected(
+        view.selected
+            .as_ref()
+            .map(|m| m.id.to_string())
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_name(
+        view.selected
+            .as_ref()
+            .map(|m| m.name.clone())
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_description(
+        view.selected
+            .as_ref()
+            .map(|m| m.description.clone())
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_enabled(view.selected.as_ref().is_some_and(|m| m.enabled));
+    window.set_mitm_module_remote(view.selected.as_ref().is_some_and(|m| m.url.is_some()));
+    window.set_mitm_module_updating(
+        view.selected
+            .as_ref()
+            .is_some_and(|m| view.updating.contains(&m.id)),
+    );
+    window.set_mitm_module_source(
+        view.selected
+            .as_ref()
+            .map(|m| m.url.clone().unwrap_or("本地".into()))
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_updated(
+        view.selected
+            .as_ref()
+            .map(|m| {
+                chrono::DateTime::parse_from_rfc3339(&m.last_update_time)
+                    .map(|d| {
+                        d.with_timezone(&chrono::Local)
+                            .format("%Y-%m-%d %H:%M")
+                            .to_string()
+                    })
+                    .unwrap_or_else(|_| m.last_update_time.clone())
+            })
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_system_tip(
+        view.selected
+            .as_ref()
+            .and_then(|m| m.system.as_ref())
+            .filter(|s| !s.to_ascii_lowercase().contains("windows"))
+            .map(|s| format!("此模块面向 {s} 编写，仍可尝试应用。"))
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_attachments(model(
+        view.selected
+            .as_ref()
+            .map(|m| m.attachments().into_keys().map(Into::into).collect())
+            .unwrap_or_default(),
+    ));
+    let mut groups = Vec::new();
+    let mut arguments = Vec::new();
+    let mut footer = Vec::new();
+    if let (Some(module), Some(content)) = (&view.selected, &view.content) {
+        for item in &content.arguments {
+            let value = module
+                .arguments
+                .get(&item.name)
+                .unwrap_or(&item.default_value);
+            let mut options = item.options.clone();
+            if item.kind == ArgumentType::Select && !options.contains(value) {
+                options.insert(0, value.clone());
+            }
+            arguments.push(ModuleArgumentRow {
+                name: item.name.clone().into(),
+                label: item.label.as_ref().unwrap_or(&item.name).clone().into(),
+                value: value.clone().into(),
+                kind: match item.kind {
+                    ArgumentType::Input => "input",
+                    ArgumentType::Select => "select",
+                    ArgumentType::Toggle => "toggle",
+                }
+                .into(),
+                options: model(options.into_iter().map(Into::into).collect()),
+            });
+            if let Some(description) = &item.description {
+                footer.push(format!(
+                    "{}：{description}",
+                    item.label.as_ref().unwrap_or(&item.name)
+                ));
+            }
+        }
+        if let Some(description) = &content.arguments_description {
+            footer.insert(0, description.clone());
+        }
+        for list in MitmList::ALL {
+            let mut lines = if list == MitmList::Hostname {
+                content.inserted_hostname.clone()
+            } else {
+                Vec::new()
+            };
+            lines.extend(content.mitm.lines(list).iter().cloned());
+            groups.push(ModuleGroup {
+                label: list.label().into(),
+                lines: model(
+                    lines
+                        .into_iter()
+                        .map(|text| ModuleLine {
+                            text: text.into(),
+                            issue: "".into(),
+                        })
+                        .collect(),
+                ),
+            });
+        }
+        groups.push(ModuleGroup {
+            label: "规则".into(),
+            lines: model(
+                content
+                    .rules
+                    .iter()
+                    .map(|text| ModuleLine {
+                        text: text.clone().into(),
+                        issue: "".into(),
+                    })
+                    .collect(),
+            ),
+        });
+        if !content.skipped.is_empty() {
+            groups.push(ModuleGroup {
+                label: "未使用的内容".into(),
+                lines: model(
+                    content
+                        .skipped
+                        .iter()
+                        .map(|s| ModuleLine {
+                            text: s.line.clone().into(),
+                            issue: skip_text(&s.reason, &s.section).into(),
+                        })
+                        .collect(),
+                ),
+            });
+        }
+    }
+    window.set_mitm_module_arguments(model(arguments));
+    window.set_mitm_module_groups(model(groups));
+    window.set_mitm_module_arguments_footer(footer.join("\n").into());
+    window.set_mitm_module_saved(view.saved as i32);
+    if let Some(editor) = &view.editor {
+        if window.get_mitm_module_editor_sequence() != editor.sequence as i32 {
+            window.set_mitm_module_editor_id(editor.id.clone().into());
+            window.set_mitm_module_editor_title(editor.title.clone().into());
+            window.set_mitm_module_editor_source(editor.text.as_str().into());
+            window.set_mitm_module_editor_sequence(editor.sequence as i32);
+        }
+    } else {
+        window.set_mitm_module_editor_sequence(0);
+    }
+    window.set_mitm_module_consent_id(
+        view.consent
+            .as_ref()
+            .map(|c| c.id.to_string())
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_consent_name(
+        view.consent
+            .as_ref()
+            .map(|c| format!("{}（{} 个脚本声明）", c.name, c.scripts))
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_module_consent_sequence(
+        view.consent
+            .as_ref()
+            .map(|c| c.sequence.to_string())
+            .unwrap_or_default()
+            .into(),
+    );
+}
+fn skip_text(reason: &SkipReason, section: &str) -> String {
+    match reason {
+        SkipReason::Section => format!("未使用的节：{section}"),
+        SkipReason::Setting => "未使用的设置".into(),
+        SkipReason::ScriptType => "不支持此脚本类型".into(),
+        SkipReason::Event => "不支持此事件".into(),
+        SkipReason::Disabled => "已被参数关闭".into(),
+        SkipReason::Rule => "无法转换为内核规则".into(),
+        SkipReason::Policy => "仅接受 DIRECT 或拒绝策略".into(),
+        SkipReason::Jq => "不支持 jq 重写".into(),
+        SkipReason::JsonBody => "不支持此 JSON 正文操作".into(),
+        SkipReason::RawHeader => "不支持原始头重写".into(),
+        SkipReason::Conditional => "不支持条件重写".into(),
+        SkipReason::RelativeData => "缺少本地附件".into(),
+        SkipReason::NotDownloaded => "资源尚未下载".into(),
+        SkipReason::Unreadable => "无法解析此行".into(),
+    }
+}

@@ -20,6 +20,7 @@ mod hotkeys;
 mod log_ui;
 mod logs;
 mod mitm;
+mod mitm_ui;
 mod platform;
 mod preview;
 mod profile_ops;
@@ -193,6 +194,11 @@ fn main() {
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().collect();
+    if args.get(1).is_some_and(|a| a == "--render-mitm-modules-preview") {
+        return preview::render_mitm_modules(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args
         .get(1)
         .is_some_and(|a| a == "--render-mitm-export-preview")
@@ -697,6 +703,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let tx = command_tx.clone();
     let weak = window.as_weak();
     window.on_tool_action(move |action, a, b, c, d| {
+        if action == "module-import-file" || action == "module-attach" {
+            if let Some(window) = weak.upgrade() {
+                match platform::choose_mitm_file(action == "module-attach") {
+                    Ok(Some(path)) => send(
+                        &tx,
+                        Command::Tool(action.clone().into(), if action == "module-attach" {
+                            vec![a.into(), path]
+                        } else {
+                            vec![path]
+                        }),
+                        &weak,
+                    ),
+                    Ok(None) => {}
+                    Err(error) => window.set_error_message(error.to_string().into()),
+                }
+            }
+            return;
+        }
         if action == "mitm-export" {
             if let Some(window) = weak.upgrade() {
                 match platform::choose_mitm_export() {
@@ -786,6 +810,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut document_revision = 0;
     let mut clipboard_revision = 0;
     let mut mitm_revision = u64::MAX;
+    let mut mitm_module_revision = u64::MAX;
     let hotkey_poll = hotkey_controller.clone();
     let observed_connection = saw_connection.clone();
     let observed_events = saw_events.clone();
@@ -917,6 +942,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_mitm_rows(ui_models::sync(&window.get_mitm_rows(), s.mitm_rows));
                 window.set_mitm_detail(s.mitm_detail.into());
                 window.set_mitm_detail_id(s.mitm_detail_id.into());
+            }
+            if mitm_module_revision != s.mitm_modules.revision {
+                mitm_module_revision = s.mitm_modules.revision;
+                mitm_ui::accept(&window, &s.mitm_modules);
             }
             if configuration_revision != s.settings_revision
                 || configuration_view != s.configuration_view

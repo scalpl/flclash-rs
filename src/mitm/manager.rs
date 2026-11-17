@@ -28,7 +28,17 @@ pub struct Consent {
     pub scripts: usize,
     scope: BTreeSet<String>,
 }
-impl Consent {pub fn preview(id:i64,name:&str,scripts:usize)->Self{Self{sequence:1,id,name:name.into(),scripts,scope:BTreeSet::new()}}}
+impl Consent {
+    pub fn preview(id: i64, name: &str, scripts: usize) -> Self {
+        Self {
+            sequence: 1,
+            id,
+            name: name.into(),
+            scripts,
+            scope: BTreeSet::new(),
+        }
+    }
+}
 #[derive(Clone, Default)]
 pub struct View {
     pub revision: u64,
@@ -37,6 +47,7 @@ pub struct View {
     pub content: Option<Content>,
     pub updating: Vec<i64>,
     pub editor: Option<Editor>,
+    pub editor_saving: bool,
     pub saved: u64,
     pub consent: Option<Consent>,
     pub note: String,
@@ -91,7 +102,15 @@ impl Manager {
     pub fn view(&self) -> Arc<View> {
         self.view.clone()
     }
-    pub fn needs_config(&self)->bool {self.scan.elapsed()>=Duration::from_secs(60) && self.running.is_none() && self.queue.is_empty() && self.data.join("mitm/modules.json").is_file()}
+    pub fn needs_config(&self) -> bool {
+        self.scan.elapsed() >= Duration::from_secs(60)
+            && self.running.is_none()
+            && self.queue.is_empty()
+            && self.data.join("mitm/modules.json").is_file()
+    }
+    pub fn request_scan(&mut self) {
+        self.scan = Instant::now() - Duration::from_secs(60);
+    }
     fn state(&mut self) -> &mut View {
         Arc::make_mut(&mut self.view)
     }
@@ -120,22 +139,42 @@ impl Manager {
             .cloned();
         let content = selected
             .as_ref()
-            .map(|m| {
-                repo.read(m.id)
-                    .map(|text| module::parse(&text, &m.arguments, &m.resources))
+            .map(|m| match repo.read(m.id) {
+                Ok(text) => Ok(Some(module::parse(&text, &m.arguments, &m.resources))),
+                Err(error)
+                    if error
+                        .downcast_ref::<std::io::Error>()
+                        .is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) =>
+                {
+                    Ok(None)
+                }
+                Err(error) => Err(error),
             })
-            .transpose()?;
+            .transpose()?
+            .flatten();
         let updating = self
             .queue
             .iter()
             .map(|j| j.module.id)
             .chain(self.running.iter().map(|r| r.job.module.id))
             .collect();
+        let editor_saving = self.view.editor.as_ref().is_some_and(|e| {
+            self.queue
+                .iter()
+                .chain(self.running.iter().map(|r| &r.job))
+                .any(|j| j.editor_sequence == Some(e.sequence))
+        });
         let v = self.state();
         v.modules = rows;
         v.selected = selected;
         v.content = content;
+        if v.selected.is_some() && v.content.is_none() {
+            v.note = "模块正文缺失；远程模块可以通过更新恢复".into();
+        } else if v.note == "模块正文缺失；远程模块可以通过更新恢复" {
+            v.note.clear();
+        }
         v.updating = updating;
+        v.editor_saving = editor_saving;
         v.revision = v.revision.wrapping_add(1);
         Ok(())
     }
@@ -174,7 +213,9 @@ impl Manager {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
         let id = || arg(0).parse::<i64>().context("无效的 MITM 模块 ID");
         match action {
-            "module-list" => {}
+            "module-list" => {
+                self.state().selected = None;
+            }
             "module-open" => {
                 self.state().selected = Some(self.row(id()?)?);
             }
@@ -232,6 +273,15 @@ impl Manager {
                 } else {
                     self.row(id()?)?
                 };
+                if !added
+                    && self
+                        .queue
+                        .iter()
+                        .chain(self.running.iter().map(|r| &r.job))
+                        .any(|j| j.module.id == row.id)
+                {
+                    bail!("该模块正在更新，请稍后保存；草稿已保留");
+                }
                 self.enqueue(Job {
                     module: row,
                     source: Source::Text(arg(1).into()),
@@ -392,6 +442,12 @@ impl Manager {
                 self.repo()?.detach(id()?, arg(1))?;
             }
             _ => bail!("未知的 MITM 模块操作"),
+        }
+        if matches!(action, "module-delete" | "module-detach")
+            && self.running.is_none()
+            && self.queue.is_empty()
+        {
+            self.repo()?.clean(&BTreeSet::new())?;
         }
         self.refresh()
     }

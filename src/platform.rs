@@ -5,6 +5,13 @@ use std::{
 };
 
 #[cfg(windows)]
+pub fn choose_mitm_file(attachment:bool)->Result<Option<String>>{
+    choose_file(false,"所有文件 (*.*)\0*.*\0\0","",if attachment{"选择模块附件"}else{"导入 MITM 模块"},"")
+}
+#[cfg(not(windows))]
+pub fn choose_mitm_file(_:bool)->Result<Option<String>>{bail!("此平台尚未接入模块文件选择器")}
+
+#[cfg(windows)]
 pub fn choose_backup(save: bool) -> Result<Option<String>> {
     choose_file(
         save,

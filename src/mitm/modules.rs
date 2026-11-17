@@ -381,11 +381,11 @@ impl Repository {
     pub fn compiled(&self, hostname: &[String]) -> Result<(super::MitmRules, Vec<String>)> {
         let mut contents = Vec::new();
         for row in self.list()?.iter().filter(|m| m.enabled) {
-            contents.push(module::parse(
-                &self.read(row.id)?,
-                &row.arguments,
-                &row.resources,
-            ));
+            match self.read(row.id) {
+                Ok(text)=>contents.push(module::parse(&text,&row.arguments,&row.resources)),
+                Err(error) if error.downcast_ref::<std::io::Error>().is_some_and(|e|e.kind()==std::io::ErrorKind::NotFound)=>{},
+                Err(error)=>return Err(error)
+            }
         }
         Ok(module::merge(hostname, &contents))
     }

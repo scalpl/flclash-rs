@@ -24,6 +24,223 @@ impl Platform for Offscreen {
 pub fn render(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     render_inner(dir, None)
 }
+pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::mitm::{
+        manager::{Consent, Editor, View},
+        modules::Module,
+    };
+    use std::{collections::BTreeMap, sync::Arc};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_page(20);
+    frame(&app, &surface, dir, "modules-empty")?;
+    let source="#!name=本地规则\n#!desc=模块说明示例\n#!system=ios\n#!arguments=Enabled:true,Remark:demo\n[Argument]\nRegion = select,JP,SG,US,tag=地区\n[MITM]\nhostname=%APPEND% *.example.invalid\n[URL Rewrite]\n^https://example.invalid/ad reject\n[Map Local]\n^https://example.invalid/api data-type=text data='{}'\n[Body Rewrite]\nhttp-response-jq ^https://example.invalid 'del(.ad)'";
+    let local = Module {
+        id: 1,
+        name: "本地规则".into(),
+        description: "模块说明示例".into(),
+        system: Some("ios".into()),
+        last_update_time: "2026-11-17T12:00:00+08:00".into(),
+        ..Default::default()
+    };
+    let remote = Module {
+        id: 2,
+        name: "网络优化".into(),
+        enabled: false,
+        url: Some("https://example.invalid/module.sgmodule".into()),
+        scripts: 2,
+        ..Default::default()
+    };
+    let mut view = View {
+        revision: 1,
+        modules: vec![
+            local.clone(),
+            remote.clone(),
+            Module {
+                id: 3,
+                name: "这是一个用于检查窄窗口和省略显示的较长模块名称".into(),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<(
+        String,
+        String,
+        String,
+        String,
+    )>::new()));
+    let observed = calls.clone();
+    app.on_tool_action(move |action, a, b, c, _| {
+        observed
+            .borrow_mut()
+            .push((action.into(), a.into(), b.into(), c.into()))
+    });
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        for down in [true, false] {
+            app.window().dispatch_event(if down {
+                slint::platform::WindowEvent::PointerPressed {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            } else {
+                slint::platform::WindowEvent::PointerReleased {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                }
+            });
+        }
+    };
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-list-light")?;
+    click(1065.0, 203.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-enabled" && c.1 == "1" && c.2 == "false"));
+    click(400.0, 195.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-open" && c.1 == "1"));
+    click(1118.0, 288.0);
+    frame(&app, &surface, dir, "modules-remote-menu")?;
+    click(1050.0, 154.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-update" && c.1 == "2"));
+    click(1142.0, 102.0);
+    frame(&app, &surface, dir, "modules-add-menu")?;
+    click(1045.0, 154.0);
+    assert!(calls.borrow().iter().any(|c| c.0 == "module-new"));
+    view.updating = vec![remote.id];
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-loading")?;
+    let before = calls.borrow().len();
+    click(1065.0, 288.0);
+    click(1118.0, 288.0);
+    assert_eq!(
+        calls.borrow().len(),
+        before,
+        "updating controls must not submit duplicate actions"
+    );
+    view.updating.clear();
+    crate::mitm_ui::accept(&app, &view);
+    app.set_dark(true);
+    frame(&app, &surface, dir, "modules-list-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "modules-list-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    view.selected = Some(local);
+    view.content = Some(crate::mitm::module::parse(
+        source,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+    ));
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-detail-light")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "modules-detail-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(800.0, 600.0),
+            delta_x: 0.0,
+            delta_y: -420.0,
+        });
+    frame(&app, &surface, dir, "modules-detail-arguments")?;
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(800.0, 600.0),
+            delta_x: 0.0,
+            delta_y: -1400.0,
+        });
+    frame(&app, &surface, dir, "modules-detail-rules")?;
+    view.editor = Some(Editor {
+        sequence: 1,
+        id: "1".into(),
+        title: "编辑本地规则".into(),
+        text: Arc::new(source.into()),
+    });
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-editor-light")?;
+    view.consent = Some(Consent::preview(remote.id, &remote.name, remote.scripts));
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-editor-pending-consent")?;
+    click(1094.0, 724.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-save" && c.1 == "1" && c.2 == source));
+    app.set_error_message("保存失败时保留草稿（离屏测试）".into());
+    frame(&app, &surface, dir, "modules-editor-error")?;
+    app.set_error_message("".into());
+    frame(&app, &surface, dir, "modules-editor-restored")?;
+    click(500.0, 400.0);
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: "X".into() });
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: "X".into() });
+    frame(&app, &surface, dir, "modules-editor-dirty")?;
+    click(994.0, 724.0);
+    frame(&app, &surface, dir, "modules-editor-unsaved")?;
+    click(565.0, 286.0);
+    frame(&app, &surface, dir, "modules-editor-returned")?;
+    click(1094.0, 724.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-save" && c.1 == "1" && c.2.contains('X')));
+    click(994.0, 724.0);
+    frame(&app, &surface, dir, "modules-editor-discard-again")?;
+    click(697.0, 286.0);
+    assert!(calls.borrow().iter().any(|c| c.0 == "module-cancel-edit"));
+    view.editor = None;
+    view.saved = 1;
+    crate::mitm_ui::accept(&app, &view);
+    view.consent = Some(Consent::preview(remote.id, &remote.name, remote.scripts));
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-script-consent")?;
+    click(778.0, 346.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-consent-cancel"));
+    view.consent = None;
+    crate::mitm_ui::accept(&app, &view);
+    let mut consent = Consent::preview(remote.id, &remote.name, remote.scripts);
+    consent.sequence = 2;
+    view.consent = Some(consent);
+    crate::mitm_ui::accept(&app, &view);
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.set_dark(true);
+    frame(&app, &surface, dir, "modules-script-consent-narrow-dark")?;
+    click(534.0, 346.0);
+    assert!(calls
+        .borrow()
+        .iter()
+        .any(|c| c.0 == "module-consent-accept" && c.1 == "2" && c.2 == "2"));
+    view.consent = None;
+    view.selected = None;
+    view.content = None;
+    crate::mitm_ui::accept(&app, &view);
+    app.set_page(18);
+    frame(&app, &surface, dir, "modules-back-settings")?;
+    app.set_page(20);
+    frame(&app, &surface, dir, "modules-return-clean")?;
+    Ok(())
+}
 pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
