@@ -26,4 +26,12 @@
 
 `.dev/mitm-live-capture-state-20261118.log` 状态专项中，两项 Capture 生命周期 / 淘汰测试通过；同一过滤器还执行了另外两项既有测试并通过，一项真实核心测试因未加 include-ignored 跳过。这个专项不替代完整串行回归。
 
+## 独立于 Rust 的最小复现
+
+`scripts/diagnostics/loopback_http_matrix.py` 是开发诊断工具，不随应用自动运行。只绑定 `127.0.0.1`，以固定顺序轮换普通 TCP、origin-form HTTP、两个 absolute-form HTTP 文本和有 / 无克隆套接字，总共 32 个样本。URI 里的 `example.invalid` 只是请求文本，脚本不解析域名、不建立外部连接、不读写系统网络设置。
+
+`.dev/probe-http-matrix-20261118.json` 首轮 **30/32**：两个 origin-form HTTP / 无克隆样本发生 10054。将工具整理纳入仓库后，`.dev/loopback-http-matrix-tracked-20261118.json` 仍为 **30/32**：两个失败改为 origin-form / 有克隆和 absolute-form / 有克隆；服务器均已收到完整合成请求并写入 59 字节，客户端收到 0 字节并报 10054。首个四样本探针 `.dev/probe-http-close-20261118.log` 也保留，结果为 3/4。
+
+这些独立 Python 样本说明此类重置可在不运行本项目 Rust 代理 / 事件内核时出现，不能仅以回归失败推定由生命周期状态机造成；也不能据此证明本项目生产传输完全无误。样本有限，不能认定克隆、HTTP 语法、系统设置或某个应用就是原因。没有为获取全绿而重试、删除失败数据或放宽真实应用测试。
+
 仍不支持同一客户端连接的多个 HTTP/1.1 交换、HTTP/2、WebSocket / QUIC、重写与 MITM 脚本执行。传输中已读取但未最终提交的正文不随失败记录保留。
