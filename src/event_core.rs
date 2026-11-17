@@ -713,6 +713,14 @@ mod tests {
         target.set_nonblocking(true).unwrap();
         let serving = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
         let server_running = serving.clone();
+        // This is an isolated, synthetic HTTP origin. Retain protocol evidence
+        // across the existing retry loop without logging user traffic or keys.
+        let origin_counts = std::sync::Arc::new([
+            std::sync::atomic::AtomicUsize::new(0),
+            std::sync::atomic::AtomicUsize::new(0),
+            std::sync::atomic::AtomicUsize::new(0),
+        ]);
+        let server_counts = origin_counts.clone();
         let server = std::thread::spawn(move || {
             // Accept retries too: a startup/relay reset must not turn this fixture
             // into a permanently closed target and obscure the original failure.
@@ -728,6 +736,10 @@ mod tests {
                     }
                     Err(e) => panic!("local fixture accept: {e}"),
                 };
+                server_counts[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                // Windows may inherit the listener's nonblocking mode. A read
+                // timeout does not switch the accepted stream back to blocking.
+                s.set_nonblocking(false).unwrap();
                 s.set_read_timeout(Some(Duration::from_millis(250)))
                     .unwrap();
                 let mut raw = Vec::new();
@@ -741,9 +753,11 @@ mod tests {
                 if !raw.windows(4).any(|b| b == b"\r\n\r\n") {
                     continue;
                 }
-                s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                server_counts[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-FlClash-RS-Test-Origin: native\r\nConnection: close\r\n\r\nok")
                     .unwrap();
                 s.flush().unwrap();
+                server_counts[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let _ = s.read_to_end(&mut Vec::new());
             }
         });
@@ -753,23 +767,39 @@ mod tests {
             .build()
             .unwrap();
         let started = Instant::now();
+        let mut last_status = None;
         let response = loop {
             match web
                 .get(format!("http://{address}/short"))
                 .send()
-                .and_then(|r| r.error_for_status())
+                .and_then(|mut r| {
+                    if let Err(error) = r.error_for_status_ref() {
+                        let status = r.status();
+                        let marker = r.headers().contains_key("x-flclash-rs-test-origin");
+                        let mut prefix = Vec::new();
+                        let read = (&mut r).take(32).read_to_end(&mut prefix);
+                        last_status = Some(format!("status={status}, native_marker={marker}, body_prefix={prefix:02x?}, read={read:?}"));
+                        Err(error)
+                    } else {
+                        assert_eq!(r.headers()["x-flclash-rs-test-origin"], "native");
+                        Ok(r)
+                    }
+                })
                 .and_then(|r| r.text())
             {
                 Ok(value) => break value,
                 Err(error) => {
                     assert!(
                         started.elapsed() < Duration::from_secs(12),
-                        "proxy request: {error}"
+                        "proxy request: {error}; last HTTP result={last_status:?}; origin accepted/headers/replies={:?}; core evidence: {}",
+                        origin_counts.each_ref().map(|n| n.load(std::sync::atomic::Ordering::Relaxed)),
+                        home.join("core.log").display()
                     );
                     std::thread::sleep(Duration::from_millis(50));
                 }
             }
         };
+        eprintln!("isolated origin completed: previous HTTP result={last_status:?}; accepted/headers/replies={:?}", origin_counts.each_ref().map(|n| n.load(std::sync::atomic::Ordering::Relaxed)));
         assert_eq!(response, "ok");
         drop(web);
         serving.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -848,20 +878,43 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         let probe_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        probe_listener.set_nonblocking(true).unwrap();
         let probe_url = format!(
             "http://{}/generate_204",
             probe_listener.local_addr().unwrap()
         );
-        let responder = std::thread::spawn(move || {
-            let (mut socket, _) = probe_listener.accept().unwrap();
+        let responder = std::thread::spawn(move || -> Result<usize, String> {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let (mut socket, _) = loop {
+                match probe_listener.accept() {
+                    Ok(connection) => break connection,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => return Err(format!("probe origin accept: {error}")),
+                }
+            };
+            socket
+                .set_nonblocking(false)
+                .map_err(|error| error.to_string())?;
             socket
                 .set_read_timeout(Some(Duration::from_secs(2)))
-                .unwrap();
+                .map_err(|error| error.to_string())?;
             let mut request = Vec::new();
             let mut chunk = [0; 1024];
             while !request.windows(4).any(|p| p == b"\r\n\r\n") {
-                let n = socket.read(&mut chunk).unwrap();
-                assert!(n > 0 && request.len() < 8192);
+                let n = socket.read(&mut chunk).map_err(|error| {
+                    format!("probe origin read after {} bytes: {error}", request.len())
+                })?;
+                if n == 0 || request.len() >= 8192 {
+                    return Err(format!(
+                        "probe origin incomplete/oversize headers: {} bytes",
+                        request.len()
+                    ));
+                }
                 request.extend_from_slice(&chunk[..n]);
             }
             std::thread::sleep(Duration::from_millis(30));
@@ -869,14 +922,16 @@ mod tests {
                 .write_all(
                     b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                 )
-                .unwrap();
+                .map_err(|error| format!("probe origin reply: {error}"))?;
+            Ok(request.len())
         });
         let probe_value = api.probe("DIRECT", &probe_url, 1000).unwrap();
+        let probe_origin = responder.join().unwrap();
         assert!(
             probe_value.is_some_and(|v| v > 0),
-            "native probe value: {probe_value:?}"
+            "native probe value: {probe_value:?}; origin: {probe_origin:?}"
         );
-        responder.join().unwrap();
+        assert!(probe_origin.is_ok(), "probe origin: {probe_origin:?}");
         let started = Instant::now();
         loop {
             let samples = client.take_delays();
