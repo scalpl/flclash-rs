@@ -839,6 +839,9 @@ export component AppWindow inherits Window {
     in property <bool> mitm-trusted;
     in property <[MitmRow]> mitm-rows;
     in property <string> mitm-detail;
+    in property <string> mitm-detail-request;
+    in property <string> mitm-detail-response;
+    in-out property <int> mitm-detail-tab: 0;
     in property <string> mitm-detail-id;
     in property <string> mitm-detail-url;
     in property <bool> mitm-can-response;
@@ -1627,7 +1630,13 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 260px,100px);}}}
-                if root.mitm-detail != "": TextEdit { text: root.mitm-detail; read-only: true; height: 260px; font-family: "Consolas"; font-size: 12px; }
+                if root.mitm-detail != "": HorizontalLayout { height:36px; spacing: 8px;
+                    Action { label:"概览"; primary:root.mitm-detail-tab==0; clicked=>{root.mitm-detail-tab=0;} }
+                    Action { label:"请求"; primary:root.mitm-detail-tab==1; clicked=>{root.mitm-detail-tab=1;} }
+                    Action { label:"响应"; primary:root.mitm-detail-tab==2; clicked=>{root.mitm-detail-tab=2;} }
+                    Rectangle {horizontal-stretch:1;}
+                }
+                if root.mitm-detail != "": TextEdit { text: root.mitm-detail-tab==0 ? root.mitm-detail : root.mitm-detail-tab==1 ? root.mitm-detail-request : root.mitm-detail-response; read-only: true; height: min(212px,root.height*0.3); font-family: "Consolas"; font-size: 12px; }
             }
 
             if root.page >= 6 && root.tool-info != "": Card { height: 60px; HorizontalLayout { padding: 14px; Caption { text: root.tool-info; wrap: word-wrap; vertical-alignment: center; } } }

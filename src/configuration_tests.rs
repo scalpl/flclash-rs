@@ -527,6 +527,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
                 began.send(()).unwrap();
                 hold.recv_timeout(Duration::from_secs(5)).unwrap();
             }
+            eprintln!("script fixture received complete headers: response_slot={step}, bytes={}", request.len());
             let response = match step {
                 0 => {
                     let body = "function main(c){c.mode='direct';return c}";
@@ -544,6 +545,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
             };
             socket.write_all(response.as_bytes()).unwrap();
             socket.flush().unwrap();
+            eprintln!("script fixture flushed response_slot={step}");
             // Wait until the client has processed the response before dropping
             // this Windows loopback socket. Preserve the HTTP failure checks.
             wait_received.recv_timeout(Duration::from_secs(5)).unwrap();

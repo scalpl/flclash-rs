@@ -281,6 +281,8 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.set_mitm_can_body(true);
     app.set_mitm_can_map_local(true);
     app.set_mitm_detail("GET https://example.invalid/demo\n状态 200\n\n响应 body\nfixture".into());
+    app.set_mitm_detail_request("请求头\nContent-Type: application/json\nX-Repeated: first\nX-Repeated: second\n\n请求正文\n{\"fixture\":true}".into());
+    app.set_mitm_detail_response("响应头\nContent-Type: application/json\n\n响应正文\n{\"result\":\"ok\"}".into());
     app.set_mitm_rows(ModelRc::new(VecModel::from(vec![crate::MitmRow {
         id: "1".into(),
         title: "GET /demo".into(),
@@ -518,6 +520,24 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-row-context-narrow-ready")?;
     right(560.0, 194.0);
     frame(&app, &surface, dir, "mitm-row-context-narrow")?;
+    app.invoke_mitm_export_request("link".into());
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_mitm_detail_tab(0);
+    frame(&app, &surface, dir, "mitm-detail-overview")?;
+    click(374.0, 516.0);
+    assert_eq!(app.get_mitm_detail_tab(), 1, "request detail tab must respond to a real click");
+    frame(&app, &surface, dir, "mitm-detail-request")?;
+    click(468.0, 516.0);
+    assert_eq!(app.get_mitm_detail_tab(), 2, "response detail tab must respond to a real click");
+    frame(&app, &surface, dir, "mitm-detail-response")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "mitm-detail-response-narrow")?;
+    click(374.0, 440.0);
+    assert_eq!(app.get_mitm_detail_tab(), 1, "narrow request tab must respond");
+    click(468.0, 440.0);
+    assert_eq!(app.get_mitm_detail_tab(), 2, "narrow response tab must respond");
+    app.set_dark(true);
+    frame(&app, &surface, dir, "mitm-detail-response-narrow-dark")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

@@ -28,6 +28,7 @@
 | MITM 模块解析 / 管理 / 备份 | `lib/common/mitm_module.dart`、`lib/providers/actions/mitm_modules.dart`、`lib/common/backup.dart:BackupEntries` | `src/mitm/module.rs`、`src/mitm/modules.rs`、`src/mitm/manager.rs`、`src/mitm/backup.rs`、`src/mitm_ui.rs`、`ui/mitm-modules.slint`；具体映射和剩余项见 docs/MITM_MODULE_PORT.md |
 | 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/MITM_MODULE_ROUTING.md |
 | MITM 交换导出及生成规则 | `lib/features/connection/mitm_exchange_menu.dart`、`lib/features/mitm/module_editor.dart`、`lib/common/mitm_export.dart` | `src/mitm/export.rs`、`src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule`、`ui/app.slint`；详情菜单、规则草稿与附件保存见 docs/MITM_EXCHANGE_RULES.md，重写执行仍未完成 |
+| MITM 交换详情标签 | `lib/features/connection/mitm_exchanges.dart:_MitmExchangeDetail / _MitmSideView`、`detail_tabs.dart` | `src/mitm/detail.rs`、`src/worker.rs:load_mitm_detail`、`src/main.rs`、`ui/app.slint`；概览 / 请求 / 响应、重复头与 pending 状态，原生文本控件适配范围和缺口见 docs/MITM_DETAIL_TABS.md |
 
 ## 跟进步骤
 

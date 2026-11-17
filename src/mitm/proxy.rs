@@ -1595,20 +1595,22 @@ pub fn describe(capture: &Capture, id: i64) -> String {
     text.chars().take(24_000).collect()
 }
 
-fn append_headers(text: &mut String, headers: &BTreeMap<String, Vec<String>>) {
+pub(super) fn append_headers(text: &mut String, headers: &BTreeMap<String, Vec<String>>) {
     if headers.is_empty() {
         text.push_str("（无）\n");
         return;
     }
     for (name, values) in headers {
-        text.push_str(name);
-        text.push_str(": ");
-        text.push_str(&values.join(", "));
-        text.push('\n');
+        for value in values {
+            text.push_str(name);
+            text.push_str(": ");
+            text.push_str(value);
+            text.push('\n');
+        }
     }
 }
 
-fn append_body(text: &mut String, body: Option<MitmBody>, headers: &BTreeMap<String, Vec<String>>) {
+pub(super) fn append_body(text: &mut String, body: Option<MitmBody>, headers: &BTreeMap<String, Vec<String>>) {
     let Some(body) = body else {
         text.push_str("（无）\n");
         return;

@@ -87,6 +87,8 @@ pub struct Snapshot {
     pub mitm_trusted: bool,
     pub mitm_rows: Vec<MitmRow>,
     pub mitm_detail: String,
+    pub mitm_detail_request: String,
+    pub mitm_detail_response: String,
     pub mitm_detail_id: String,
     pub mitm_menu: crate::mitm::exchange_rule::Menu,
     pub mitm_revision: u64,
@@ -220,6 +222,8 @@ struct Worker {
     mitm_trusted: bool,
     mitm_rows: Vec<MitmRow>,
     mitm_detail: String,
+    mitm_detail_request: String,
+    mitm_detail_response: String,
     mitm_detail_id: String,
     mitm_menu: crate::mitm::exchange_rule::Menu,
     mitm_revision: u64,
@@ -334,6 +338,8 @@ pub fn run(
         mitm_trusted: false,
         mitm_rows: Vec::new(),
         mitm_detail: String::new(),
+        mitm_detail_request: String::new(),
+        mitm_detail_response: String::new(),
         mitm_detail_id: String::new(),
         mitm_menu: Default::default(),
         mitm_revision: 0,
@@ -1654,6 +1660,8 @@ impl Worker {
         }
         self.mitm_rows.clear();
         self.mitm_detail.clear();
+        self.mitm_detail_request.clear();
+        self.mitm_detail_response.clear();
         self.mitm_detail_id.clear();
         self.mitm_menu = Default::default();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
@@ -1740,9 +1748,16 @@ impl Worker {
 
     fn refresh_mitm_rows(&mut self) {
         self.mitm_rows = self.mitm_rows();
-        self.mitm_menu = self.mitm_detail_id.parse::<i64>().ok()
-            .and_then(|id| self.mitm.as_ref()?.capture().exchange(id))
-            .map(|e| crate::mitm::exchange_rule::Menu::for_exchange(&e)).unwrap_or_default();
+        if let Ok(id) = self.mitm_detail_id.parse::<i64>() {
+            if !self.load_mitm_detail(id) {
+                self.mitm_detail = "记录已不在缓存中（可能已被数量或字节上限清理）。".into();
+                self.mitm_detail_request.clear();
+                self.mitm_detail_response.clear();
+                self.mitm_menu.response = false;
+                self.mitm_menu.body = false;
+                self.mitm_menu.map_local = false;
+            }
+        }
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
         self.last_mitm = Instant::now();
     }
@@ -1759,13 +1774,23 @@ impl Worker {
     }
 
     fn open_mitm_exchange(&mut self, id: i64) -> Result<()> {
-        let proxy = self.mitm.as_ref().context("MITM 代理未启动")?;
-        let detail = proxy.capture().exchange(id).context("交换记录已被清理，请重新选择")?;
-        self.mitm_menu = crate::mitm::exchange_rule::Menu::for_exchange(&detail);
-        self.mitm_detail = crate::mitm::proxy::describe(&proxy.capture(), id);
+        anyhow::ensure!(self.mitm.is_some(), "MITM 代理未启动");
+        anyhow::ensure!(self.load_mitm_detail(id), "交换记录已被清理，请重新选择");
         self.mitm_detail_id = id.to_string();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
         Ok(())
+    }
+
+    fn load_mitm_detail(&mut self, id: i64) -> bool {
+        let Some((exchange, detail)) = self.mitm.as_ref()
+            .and_then(|proxy| crate::mitm::detail::Detail::load(&proxy.capture(), id)) else {
+            return false;
+        };
+        self.mitm_menu = crate::mitm::exchange_rule::Menu::for_exchange(&exchange);
+        self.mitm_detail = detail.overview;
+        self.mitm_detail_request = detail.request;
+        self.mitm_detail_response = detail.response;
+        true
     }
 
     fn refresh_mitm_trust(&mut self) {
@@ -3750,6 +3775,8 @@ impl Worker {
             mitm_trusted: self.mitm_trusted,
             mitm_rows: self.mitm_rows.clone(),
             mitm_detail: self.mitm_detail.clone(),
+            mitm_detail_request: self.mitm_detail_request.clone(),
+            mitm_detail_response: self.mitm_detail_response.clone(),
             mitm_detail_id: self.mitm_detail_id.clone(),
             mitm_menu: self.mitm_menu.clone(),
             mitm_revision: self.mitm_revision,

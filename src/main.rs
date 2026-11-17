@@ -946,7 +946,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 mitm_revision = s.mitm_revision;
                 window.set_mitm_rows(ui_models::sync(&window.get_mitm_rows(), s.mitm_rows));
                 window.set_mitm_detail(s.mitm_detail.into());
+                window.set_mitm_detail_request(s.mitm_detail_request.into());
+                window.set_mitm_detail_response(s.mitm_detail_response.into());
                 window.set_mitm_detail_url(s.mitm_menu.url.into());
+                if window.get_mitm_detail_id().as_str() != s.mitm_detail_id {
+                    window.set_mitm_detail_tab(0);
+                }
                 window.set_mitm_detail_id(s.mitm_detail_id.into());
                 window.set_mitm_can_response(s.mitm_menu.response);
                 window.set_mitm_can_body(s.mitm_menu.body);
