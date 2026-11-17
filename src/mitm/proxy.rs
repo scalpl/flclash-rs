@@ -1640,6 +1640,30 @@ mod tests {
     use super::*;
     use std::io::{Read as _, Write as _};
 
+    // Only owned loopback TLS fixtures use this wrapper. Retain a bounded
+    // encrypted record prefix so a bad record type can be diagnosed without
+    // logging URLs, plaintext headers, bodies or certificate private keys.
+    struct TraceSocket {
+        stream: TcpStream,
+        received: Vec<u8>,
+    }
+    impl Read for TraceSocket {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            let count = self.stream.read(out)?;
+            let keep = count.min(32usize.saturating_sub(self.received.len()));
+            self.received.extend_from_slice(&out[..keep]);
+            Ok(count)
+        }
+    }
+    impl Write for TraceSocket {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.stream.write(bytes)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.stream.flush()
+        }
+    }
+
     fn temporary() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "flclash-mitm-proxy-{}",
@@ -2004,6 +2028,7 @@ mod tests {
 
     #[test]
     fn a_plain_http_request_is_forwarded_and_captured() {
+        let (received, wait_received) = std::sync::mpsc::channel();
         let data = temporary();
         let origin = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin_port = origin.local_addr().unwrap().port();
@@ -2018,7 +2043,7 @@ mod tests {
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
                 .unwrap();
             stream.flush().unwrap();
-            thread::sleep(Duration::from_millis(50));
+            wait_received.recv_timeout(Duration::from_secs(5)).unwrap();
         });
         let proxy = Proxy::start(Config {
             data,
@@ -2047,7 +2072,15 @@ mod tests {
         let answer = read_all(&mut client);
         assert!(answer.contains("200 OK"), "{answer}");
         assert!(answer.ends_with("hello"), "{answer}");
+        received.send(()).unwrap();
         origin_thread.join().unwrap();
+        // FIN reaches the client before the proxy finishes its bounded drain
+        // and publishes history. Wait for publication, not an arbitrary sleep.
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while proxy.capture().summaries().is_empty() {
+            assert!(Instant::now() < deadline, "proxy did not publish the completed request");
+            thread::sleep(Duration::from_millis(10));
+        }
         let summaries = proxy.capture().summaries();
         assert_eq!(summaries.len(), 1);
         assert!(summaries[0].url.ends_with("/hello"));
@@ -2193,15 +2226,16 @@ mod tests {
                 ServerName::IpAddress("127.0.0.1".parse::<IpAddr>().unwrap().into()),
             )
             .unwrap(),
-            client,
+            TraceSocket { stream: client, received: Vec::new() },
         );
-        tls.write_all(
+        if let Err(error) = tls.write_all(
             format!(
                 "GET /hello HTTP/1.1\r\nHost: 127.0.0.1:{origin_port}\r\nConnection: close\r\n\r\n"
             )
             .as_bytes(),
-        )
-        .unwrap();
+        ) {
+            panic!("TLS fixture handshake/write failed: {error}; encrypted record prefix: {:02x?}", tls.sock.received);
+        }
         tls.flush().unwrap();
         let answer = read_all(&mut tls);
         assert!(answer.contains("200 OK"), "{answer}");
