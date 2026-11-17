@@ -12,6 +12,7 @@ pub mod ca;
 pub mod export;
 pub mod module;
 pub mod modules;
+pub mod protobuf;
 pub mod proxy;
 
 use serde::{Deserialize, Serialize};

@@ -1,6 +1,5 @@
 //! FlClash `lib/common/mitm_body.dart`: a captured body made ready to show.
-//! Protobuf / gRPC decoding (`mitm_protobuf.dart`) is not ported yet, so a body
-//! whose type says protobuf reads as binary here; see docs/MITM_PLAN.md.
+//! Protobuf / gRPC formatting follows `lib/common/mitm_protobuf.dart`.
 use super::base64;
 use super::MitmBody;
 use regex::Regex;
@@ -82,6 +81,16 @@ pub fn read(body: &MitmBody, content_type: &str) -> Content {
             ..Content::default()
         };
     }
+    let parsed = if mime.starts_with("application/grpc") {
+        super::protobuf::grpc(&bytes, body.truncated)
+    } else if mime.contains("proto") {
+        super::protobuf::text(&bytes, body.truncated, false)
+    } else {
+        None
+    };
+    if let Some(text) = parsed {
+        return protobuf_content(bytes, text, body.truncated);
+    }
     let charset = declared_charset(&bytes, content_type, &mime);
     match utf8_text(&bytes, body.truncated).and_then(|text| readable_text(&text)) {
         Some(text) => text_content(bytes, &text, &mime, body.truncated, &charset),
@@ -92,12 +101,39 @@ pub fn read(body: &MitmBody, content_type: &str) -> Content {
             charset,
             ..Content::default()
         },
-        None => Content {
-            kind: Kind::Binary,
-            bytes,
-            truncated: body.truncated,
-            ..Content::default()
-        },
+        None => {
+            if !body.truncated && (mime.is_empty() || mime == "application/octet-stream") {
+                if let Some(text) = super::protobuf::text(&bytes, false, true) {
+                    protobuf_content(bytes, text, false)
+                } else {
+                    Content {
+                        kind: Kind::Binary,
+                        bytes,
+                        truncated: body.truncated,
+                        ..Content::default()
+                    }
+                }
+            } else {
+                Content {
+                    kind: Kind::Binary,
+                    bytes,
+                    truncated: body.truncated,
+                    ..Content::default()
+                }
+            }
+        }
+    }
+}
+fn protobuf_content(bytes: Vec<u8>, text: String, truncated: bool) -> Content {
+    Content {
+        kind: Kind::Text,
+        bytes,
+        preview: preview_of(&text),
+        text,
+        language: Some(Language::Text),
+        truncated,
+        format: Some(Format::Protobuf),
+        ..Content::default()
     }
 }
 
@@ -326,6 +362,39 @@ mod tests {
 
     fn read_bytes(bytes: &[u8], content_type: &str) -> Content {
         read(&body(bytes, false, ""), content_type)
+    }
+
+    #[test]
+    fn upstream_protobuf_mime_guessing_and_truncation_reach_body_previews() {
+        let bytes = &[8, 0x96, 1, 0x12, 2, b'h', b'i', 0x1a, 2, 8, 2];
+        let shown = "1: 150\n2: \"hi\"\n3 {\n  1: 2\n}";
+        for mime in ["application/x-protobuf", "application/octet-stream", ""] {
+            let content = read_bytes(bytes, mime);
+            assert_eq!(content.format, Some(Format::Protobuf));
+            assert_eq!(content.text, shown);
+            assert_eq!(content.preview, shown);
+        }
+        assert_eq!(read_bytes(bytes, "font/woff2").kind, Kind::Binary);
+        assert_eq!(read_bytes(&[255, 255, 255], "").kind, Kind::Binary);
+        let cut = read(&body(&bytes[..6], true, ""), "application/protobuf");
+        assert_eq!(cut.text, "1: 150");
+        assert!(cut.truncated);
+        assert_ne!(
+            read(&body(bytes, true, ""), "application/octet-stream").format,
+            Some(Format::Protobuf)
+        );
+        assert_eq!(
+            read(&body(bytes, false, "gzip"), "application/protobuf").kind,
+            Kind::Binary
+        );
+    }
+    #[test]
+    fn grpc_body_preview_is_decoded_while_copy_stays_original_wire_data() {
+        let captured = body(&[0, 0, 0, 0, 2, 8, 1], false, "");
+        let content = read(&captured, "application/grpc-web+proto");
+        assert_eq!(content.format, Some(Format::Protobuf));
+        assert_eq!(content.text, "# 1\n1: 1");
+        assert_eq!(copy_text(&captured), captured.data);
     }
 
     #[test]
