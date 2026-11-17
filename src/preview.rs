@@ -538,6 +538,40 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     assert_eq!(app.get_mitm_detail_tab(), 2, "narrow response tab must respond");
     app.set_dark(true);
     frame(&app, &surface, dir, "mitm-detail-response-narrow-dark")?;
+    let body = crate::mitm::hex::View {
+        sequence:77, title:"响应正文".into(), footer:"正文已截断；只复制已捕获字节。".into(),
+        bytes:(0..=255).cycle().take(4099).collect::<Vec<u8>>().into(),
+    };
+    crate::mitm_ui::body(&app,Some(&body));
+    app.set_page(21);
+    app.set_dark(false);
+    let char_width=app.get_mitm_body_char_width();
+    assert!(char_width>1.0,"hex font measurement must be available");
+    let between=|a,b| (264.0 + (a+b) as f32 * char_width / 2.0) as u32;
+    for (width,columns) in [(1176,16),(between(app.get_mitm_body_line16(),app.get_mitm_body_line12()),12),(between(app.get_mitm_body_line12(),app.get_mitm_body_line8()),8),(between(app.get_mitm_body_line8(),crate::mitm::body::hex_line_length(body.bytes.len(),4) as i32),4)] {
+        surface.set_size(PhysicalSize::new(width,740));
+        frame(&app,&surface,dir,&format!("mitm-hex-{columns}-columns"))?;
+        assert_eq!(app.get_mitm_body_columns(),columns,"hex columns at width {width}");
+    }
+    surface.set_size(PhysicalSize::new(500,740));
+    frame(&app,&surface,dir,"mitm-hex-500px")?;
+    app.set_dark(true);
+    frame(&app,&surface,dir,"mitm-hex-narrow-dark")?;
+    surface.set_size(PhysicalSize::new(1176,816));
+    app.set_dark(false);
+    app.set_mitm_export_accepted(false);
+    frame(&app,&surface,dir,"mitm-hex-copy-ready")?;
+    let before=rules.borrow().len();
+    click(1100.0,102.0);
+    frame(&app,&surface,dir,"mitm-hex-copy-confirm")?;
+    assert_eq!(rules.borrow().len(),before,"Base64 copy must await first export consent");
+    click(760.0,286.0);
+    assert!(rules.borrow().iter().any(|c|c.0=="mitm-body-copy64" && c.1=="77"));
+    crate::mitm_ui::body(&app,None);
+    frame(&app,&surface,dir,"mitm-hex-cleared")?;
+    click(285.0,44.0);
+    assert_eq!(app.get_page(),19,"hex view back button must return to exchanges");
+    frame(&app,&surface,dir,"mitm-hex-back")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

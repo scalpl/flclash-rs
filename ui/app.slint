@@ -612,7 +612,7 @@ component ProxyPane inherits VerticalLayout {
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     preferred-width: 1176px; preferred-height: 816px;
-    min-width: root.page==3 || root.page==15 ? 720px : 1000px; min-height: 640px;
+    min-width: root.page==21 ? 500px : root.page==3 || root.page==15 ? 720px : 1000px; min-height: 640px;
     background: Theme.page;
     default-font-family: "Segoe UI";
     default-font-size: 14px;
@@ -841,6 +841,25 @@ export component AppWindow inherits Window {
     in property <string> mitm-detail;
     in property <string> mitm-detail-request;
     in property <string> mitm-detail-response;
+    in property <bool> mitm-detail-request-body;
+    in property <string> mitm-body-sequence;
+    in property <string> mitm-body-title;
+    in property <string> mitm-body-count;
+    in property <string> mitm-body-footer;
+    in property <[string]> mitm-body-rows4;
+    in property <[string]> mitm-body-rows8;
+    in property <[string]> mitm-body-rows12;
+    in property <[string]> mitm-body-rows16;
+    in property <int> mitm-body-line16;
+    in property <int> mitm-body-line12;
+    in property <int> mitm-body-line8;
+    // Sidebar 220px, content padding 32px, scrollbar clearance 12px.
+    property <length> mitm-body-area-width: max(0px,root.width - 264px);
+    out property <length> mitm-body-char-width: max(1px,hex-measure.preferred-width);
+    out property <int> mitm-body-columns: root.mitm-body-area-width >= root.mitm-body-line16*root.mitm-body-char-width ? 16 : root.mitm-body-area-width >= root.mitm-body-line12*root.mitm-body-char-width ? 12 : root.mitm-body-area-width >= root.mitm-body-line8*root.mitm-body-char-width ? 8 : 4;
+    hex-measure:=Text {text:"0";font-family:"Consolas";font-size:12px;visible:false;}
+    callback mitm-body-copy-request;
+    mitm-body-copy-request()=>{root.mitm-export-format="body64";root.mitm-export-id=root.mitm-body-sequence;if root.mitm-export-accepted {root.tool-action("mitm-body-copy64",root.mitm-export-id,"","","");}else{mitm-export-confirm.show();}}
     in-out property <int> mitm-detail-tab: 0;
     in property <string> mitm-detail-id;
     in property <string> mitm-detail-url;
@@ -873,7 +892,7 @@ export component AppWindow inherits Window {
     in property <string> mitm-module-consent-id;
     in property <string> mitm-module-consent-name;
     in property <string> mitm-module-consent-sequence;
-    property <bool> mitm-export-accepted;
+    in-out property <bool> mitm-export-accepted;
     property <string> mitm-export-format;
     property <string> mitm-export-id;
     property <string> mitm-export-url;
@@ -1016,8 +1035,9 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 height: 44px; spacing: 10px;
                 if root.page == 19 || root.page == 20: Action { label: "返回 MITM"; clicked => { root.page = 18; root.navigate(18); } }
-                if root.page >= 7 && root.page != 15 && root.page != 19 && root.page != 20: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page == 21: Action {label:"返回交换记录";clicked=>{root.page=19;root.navigate(19);}}
+                if root.page >= 7 && root.page != 15 && root.page != 19 && root.page != 20 && root.page != 21: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块","十六进制"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:root.page==3 ? 118px : 144px;height:44px;
                     HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size:24px;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
                     feed-menu := PopupWindow {y:48px;width:180px;height:104px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;spacing:0px;
@@ -1629,7 +1649,9 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 260px,100px);}}}
+                if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}
+                    if (root.mitm-detail-tab==1 && root.mitm-detail-request-body) || (root.mitm-detail-tab==2 && root.mitm-can-body): Action {label:"十六进制";enabled:!root.busy;clicked=>{root.tool-action("mitm-body",root.mitm-detail-id,root.mitm-detail-tab==1 ? "request" : "response","","");}}
+                    Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 260px,100px);}}}
                 if root.mitm-detail != "": HorizontalLayout { height:36px; spacing: 8px;
                     Action { label:"概览"; primary:root.mitm-detail-tab==0; clicked=>{root.mitm-detail-tab=0;} }
                     Action { label:"请求"; primary:root.mitm-detail-tab==1; clicked=>{root.mitm-detail-tab=1;} }
@@ -1637,6 +1659,20 @@ export component AppWindow inherits Window {
                     Rectangle {horizontal-stretch:1;}
                 }
                 if root.mitm-detail != "": TextEdit { text: root.mitm-detail-tab==0 ? root.mitm-detail : root.mitm-detail-tab==1 ? root.mitm-detail-request : root.mitm-detail-response; read-only: true; height: min(212px,root.height*0.3); font-family: "Consolas"; font-size: 12px; }
+            }
+
+            if root.page == 21: VerticalLayout { spacing:12px;
+                HorizontalLayout {spacing:8px;Heading {text:root.mitm-body-title;}Rectangle {horizontal-stretch:1;}
+                    Action {label:"复制 Base64";enabled:!root.busy && root.mitm-body-sequence!="";clicked=>{root.mitm-body-copy-request();}}
+                }
+                Caption {text:root.mitm-body-title+" · "+root.mitm-body-count+" 字节 · 每行 "+root.mitm-body-columns+" 字节";wrap:word-wrap;}
+                if root.mitm-body-footer!="": Caption {text:root.mitm-body-footer;wrap:word-wrap;}
+                if root.mitm-body-sequence=="": Caption {text:"正文已清理，请返回交换记录重新选择。";wrap:word-wrap;}
+                ListView {vertical-stretch:1;
+                    for line in root.mitm-body-columns==16 ? root.mitm-body-rows16 : root.mitm-body-columns==12 ? root.mitm-body-rows12 : root.mitm-body-columns==8 ? root.mitm-body-rows8 : root.mitm-body-rows4: Text {
+                        text:line;font-family:"Consolas";font-size:12px;height:18px;color:Theme.text;wrap:no-wrap;
+                    }
+                }
             }
 
             if root.page >= 6 && root.tool-info != "": Card { height: 60px; HorizontalLayout { padding: 14px; Caption { text: root.tool-info; wrap: word-wrap; vertical-alignment: center; } } }
@@ -1737,7 +1773,7 @@ export component AppWindow inherits Window {
         }}
     }
     mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;
-        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"导出请求数据";}Caption {text:"请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-export-confirm.close();}}Action {label:"继续";primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
+        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"导出请求数据";}Caption {text:"请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-export-confirm.close();}}Action {label:"继续";primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
         configuration-view:=ConfigurationView {custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:root.error-message;profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;mode:root.configuration-mode;script-id:root.configuration-script-id;match-target:root.configuration-match-target;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;targets:root.configuration-targets;actions:root.configuration-actions;

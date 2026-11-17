@@ -89,6 +89,8 @@ pub struct Snapshot {
     pub mitm_detail: String,
     pub mitm_detail_request: String,
     pub mitm_detail_response: String,
+    pub mitm_detail_request_body: bool,
+    pub mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
     pub mitm_detail_id: String,
     pub mitm_menu: crate::mitm::exchange_rule::Menu,
     pub mitm_revision: u64,
@@ -224,6 +226,9 @@ struct Worker {
     mitm_detail: String,
     mitm_detail_request: String,
     mitm_detail_response: String,
+    mitm_detail_request_body: bool,
+    mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
+    mitm_body_sequence: u64,
     mitm_detail_id: String,
     mitm_menu: crate::mitm::exchange_rule::Menu,
     mitm_revision: u64,
@@ -340,6 +345,9 @@ pub fn run(
         mitm_detail: String::new(),
         mitm_detail_request: String::new(),
         mitm_detail_response: String::new(),
+        mitm_detail_request_body: false,
+        mitm_body_view: None,
+        mitm_body_sequence: 0,
         mitm_detail_id: String::new(),
         mitm_menu: Default::default(),
         mitm_revision: 0,
@@ -451,6 +459,8 @@ pub fn run(
                             | "mitm-untrust"
                             | "mitm-refresh"
                             | "mitm-exchange"
+                            | "mitm-body"
+                            | "mitm-body-copy64"
                             | "mitm-copy"
                             | "mitm-copy-link"
                             | "mitm-export"
@@ -1141,6 +1151,7 @@ impl Worker {
                 }
             }
             Command::Navigate(page) => {
+                if self.page == 21 && page != 21 { self.mitm_body_view = None; }
                 self.page = page;
                 if page == 20 || (matches!(page, 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
@@ -1663,6 +1674,8 @@ impl Worker {
         self.mitm_detail_request.clear();
         self.mitm_detail_response.clear();
         self.mitm_detail_id.clear();
+        self.mitm_detail_request_body = false;
+        self.mitm_body_view = None;
         self.mitm_menu = Default::default();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
     }
@@ -1753,6 +1766,7 @@ impl Worker {
                 self.mitm_detail = "记录已不在缓存中（可能已被数量或字节上限清理）。".into();
                 self.mitm_detail_request.clear();
                 self.mitm_detail_response.clear();
+                self.mitm_detail_request_body = false;
                 self.mitm_menu.response = false;
                 self.mitm_menu.body = false;
                 self.mitm_menu.map_local = false;
@@ -1787,6 +1801,7 @@ impl Worker {
             return false;
         };
         self.mitm_menu = crate::mitm::exchange_rule::Menu::for_exchange(&exchange);
+        self.mitm_detail_request_body = !exchange.pending && exchange.request_size > 0;
         self.mitm_detail = detail.overview;
         self.mitm_detail_request = detail.request;
         self.mitm_detail_response = detail.response;
@@ -1943,6 +1958,28 @@ impl Worker {
                 self.clipboard_text = a.to_owned();
                 self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
                 self.status = "链接已复制".into();
+                return Ok(());
+            }
+            "mitm-body" => {
+                let id: i64 = a.parse().context("无效的交换记录 ID")?;
+                let response = match args.get(1).map(String::as_str) {
+                    Some("request") => false,
+                    Some("response") => true,
+                    _ => bail!("无效的正文方向"),
+                };
+                let capture = self.mitm.as_ref().context("MITM 代理未启动")?.capture();
+                let (exchange, request, reply) = capture.snapshot(id).context("交换记录已被清理，请重新选择")?;
+                let sequence = self.mitm_body_sequence.wrapping_add(1).max(1);
+                let view = crate::mitm::hex::View::new(sequence, &exchange, if response {&reply} else {&request}, response)?;
+                self.mitm_body_sequence = sequence;
+                self.mitm_body_view = Some(Arc::new(view));
+                return Ok(());
+            }
+            "mitm-body-copy64" => {
+                let view = self.mitm_body_view.as_ref().context("正文已清理，请重新打开")?;
+                self.clipboard_text = view.base64(a)?;
+                self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
+                self.status = "正文已复制为 Base64".into();
                 return Ok(());
             }
             "mitm-rule" => {
@@ -3777,6 +3814,8 @@ impl Worker {
             mitm_detail: self.mitm_detail.clone(),
             mitm_detail_request: self.mitm_detail_request.clone(),
             mitm_detail_response: self.mitm_detail_response.clone(),
+            mitm_detail_request_body: self.mitm_detail_request_body,
+            mitm_body_view: self.mitm_body_view.clone(),
             mitm_detail_id: self.mitm_detail_id.clone(),
             mitm_menu: self.mitm_menu.clone(),
             mitm_revision: self.mitm_revision,

@@ -816,6 +816,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut clipboard_revision = 0;
     let mut mitm_revision = u64::MAX;
     let mut mitm_module_revision = u64::MAX;
+    let mut mitm_body_sequence = 0;
     let hotkey_poll = hotkey_controller.clone();
     let observed_connection = saw_connection.clone();
     let observed_events = saw_events.clone();
@@ -948,6 +949,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_mitm_detail(s.mitm_detail.into());
                 window.set_mitm_detail_request(s.mitm_detail_request.into());
                 window.set_mitm_detail_response(s.mitm_detail_response.into());
+                window.set_mitm_detail_request_body(s.mitm_detail_request_body);
                 window.set_mitm_detail_url(s.mitm_menu.url.into());
                 if window.get_mitm_detail_id().as_str() != s.mitm_detail_id {
                     window.set_mitm_detail_tab(0);
@@ -960,6 +962,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if mitm_module_revision != s.mitm_modules.revision {
                 mitm_module_revision = s.mitm_modules.revision;
                 mitm_ui::accept(&window, &s.mitm_modules);
+            }
+            let body_sequence = s.mitm_body_view.as_ref().map(|view| view.sequence).unwrap_or(0);
+            if body_sequence != mitm_body_sequence {
+                mitm_body_sequence = body_sequence;
+                mitm_ui::body(&window, s.mitm_body_view.as_deref());
+                if s.mitm_body_view.is_some() {
+                    window.set_page(21);
+                    window.invoke_navigate(21);
+                }
             }
             if configuration_revision != s.settings_revision
                 || configuration_view != s.configuration_view

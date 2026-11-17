@@ -29,6 +29,7 @@
 | 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/MITM_MODULE_ROUTING.md |
 | MITM 交换导出及生成规则 | `lib/features/connection/mitm_exchange_menu.dart`、`lib/features/mitm/module_editor.dart`、`lib/common/mitm_export.dart` | `src/mitm/export.rs`、`src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule`、`ui/app.slint`；详情菜单、规则草稿与附件保存见 docs/MITM_EXCHANGE_RULES.md，重写执行仍未完成 |
 | MITM 交换详情标签 | `lib/features/connection/mitm_exchanges.dart:_MitmExchangeDetail / _MitmSideView`、`detail_tabs.dart` | `src/mitm/detail.rs`、`src/worker.rs:load_mitm_detail`、`src/main.rs`、`ui/app.slint`；概览 / 请求 / 响应、重复头与 pending 状态，原生文本控件适配范围和缺口见 docs/MITM_DETAIL_TABS.md |
+| MITM 正文十六进制 | `lib/features/connection/mitm_body.dart:_MitmHexView`、`lib/common/mitm_body.dart` | `src/mitm/hex.rs`、`src/mitm_ui.rs:HexRows / body`、`src/worker.rs:mitm-body / mitm-body-copy64`、`ui/app.slint`；全量已捕获字节、字体宽度自适应列数及冻结快照 Base64，见 docs/MITM_HEX_VIEW.md |
 
 ## 跟进步骤
 

@@ -6,6 +6,80 @@ use crate::mitm::{
 };
 use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleRow};
 use slint::{Model, ModelRc, VecModel};
+
+/// Standard Slint ListView model: share the captured buffer and format rows on
+/// demand, rather than allocating a string for every byte of a large body.
+struct HexRows {
+    bytes: std::sync::Arc<[u8]>,
+    columns: usize,
+    tracker: slint::ModelNotify,
+}
+impl Model for HexRows {
+    type Data = slint::SharedString;
+    fn row_count(&self) -> usize {
+        self.bytes.len().div_ceil(self.columns)
+    }
+    fn row_data(&self, row: usize) -> Option<Self::Data> {
+        (row < self.row_count()).then(|| {
+            crate::mitm::body::hex_line(&self.bytes, row * self.columns, self.columns).into()
+        })
+    }
+    fn model_tracker(&self) -> &dyn slint::ModelTracker {
+        &self.tracker
+    }
+}
+pub fn body(window: &AppWindow, view: Option<&crate::mitm::hex::View>) {
+    let bytes = view.map(|v| v.bytes.clone()).unwrap_or_default();
+    let rows = |columns| {
+        ModelRc::new(HexRows {
+            bytes: bytes.clone(),
+            columns,
+            tracker: Default::default(),
+        })
+    };
+    window.set_mitm_body_rows4(rows(4));
+    window.set_mitm_body_rows8(rows(8));
+    window.set_mitm_body_rows12(rows(12));
+    window.set_mitm_body_rows16(rows(16));
+    window.set_mitm_body_count(bytes.len().to_string().into());
+    window.set_mitm_body_line16(crate::mitm::body::hex_line_length(bytes.len(), 16) as i32);
+    window.set_mitm_body_line12(crate::mitm::body::hex_line_length(bytes.len(), 12) as i32);
+    window.set_mitm_body_line8(crate::mitm::body::hex_line_length(bytes.len(), 8) as i32);
+    window.set_mitm_body_sequence(
+        view.map(|v| v.sequence.to_string())
+            .unwrap_or_default()
+            .into(),
+    );
+    window.set_mitm_body_title(
+        view.map(|v| v.title.as_str())
+            .unwrap_or("正文已清理")
+            .into(),
+    );
+    window.set_mitm_body_footer(view.map(|v| v.footer.as_str()).unwrap_or_default().into());
+}
+
+#[cfg(test)]
+mod hex_tests {
+    use super::*;
+    #[test]
+    fn every_captured_byte_including_last_row_is_available_at_all_column_widths() {
+        let bytes: std::sync::Arc<[u8]> = (0..=255).cycle().take(4099).collect::<Vec<u8>>().into();
+        for columns in [4, 8, 12, 16] {
+            let rows = HexRows {
+                bytes: bytes.clone(),
+                columns,
+                tracker: Default::default(),
+            };
+            assert_eq!(rows.row_count(), 4099usize.div_ceil(columns));
+            let last = rows.row_count() - 1;
+            assert_eq!(
+                rows.row_data(last).unwrap().as_str(),
+                crate::mitm::body::hex_line(&bytes, last * columns, columns)
+            );
+            assert!(rows.row_data(rows.row_count()).is_none());
+        }
+    }
+}
 fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(rows))
 }
