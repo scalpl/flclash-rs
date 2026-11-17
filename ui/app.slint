@@ -1,4 +1,5 @@
 import { LogScrollbar } from "log-scrollbar.slint";
+import { BodyTextView } from "body-text.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine } from "mitm-modules.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationScriptRow, ConfigurationCustomRow } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette } from "std-widgets.slint";
@@ -850,6 +851,19 @@ export component AppWindow inherits Window {
     in-out property <int> mitm-body-mode:0;
     in property <string> mitm-body-text;
     in property <string> mitm-body-language;
+    in-out property <bool> mitm-find-open;
+    in-out property <string> mitm-find-query;
+    in-out property <bool> mitm-find-case;
+    in-out property <bool> mitm-find-regex;
+    in-out property <string> mitm-find-summary;
+    in-out property <int> mitm-find-count;
+    in-out property <int> mitm-find-anchor:-1;
+    in-out property <int> mitm-find-focus:-1;
+    in-out property <int> mitm-find-selection;
+    property <int> mitm-find-focus-nonce;
+    callback mitm-find-event(string);
+    callback mitm-find-reset;
+    mitm-find-reset=>{root.mitm-find-open=false;root.mitm-find-query="";root.mitm-find-case=false;root.mitm-find-regex=false;root.mitm-find-summary="";root.mitm-find-count=0;root.mitm-find-anchor=-1;root.mitm-find-focus=-1;root.mitm-find-selection+=1;root.mitm-find-event("reset");}
     in property <image> mitm-body-image;
     in property <bool> mitm-body-image-valid;
     in property <int> mitm-body-image-height;
@@ -1671,6 +1685,7 @@ export component AppWindow inherits Window {
 
             if root.page == 21: VerticalLayout { spacing:12px;
                 HorizontalLayout {spacing:8px;Heading {text:root.mitm-body-title;}Rectangle {horizontal-stretch:1;}
+                    if root.mitm-body-kind==1 && root.mitm-body-mode==1: IconAction {icon:@image-url("icons/search.svg");label:"查找正文";enabled:!root.busy;clicked=>{root.mitm-find-open=true;root.mitm-find-focus-nonce+=1;root.mitm-find-event("query");}}
                     Action {label:"复制 Base64";enabled:!root.busy && root.mitm-body-sequence!="";clicked=>{root.mitm-body-copy-request();}}
                 }
                 if root.mitm-body-sequence!="": HorizontalLayout {spacing:8px;
@@ -1687,7 +1702,12 @@ export component AppWindow inherits Window {
                         text:line;font-family:"Consolas";font-size:12px;height:18px;color:Theme.text;wrap:no-wrap;
                     }
                 }
-                if root.mitm-body-mode==1: TextEdit {text:root.mitm-body-text;read-only:true;font-family:"Consolas";font-size:12px;vertical-stretch:1;}
+                if root.mitm-body-mode==1: BodyTextView {text:root.mitm-body-text;vertical-stretch:1;
+                    search-open<=>root.mitm-find-open;query<=>root.mitm-find-query;case-sensitive<=>root.mitm-find-case;regex<=>root.mitm-find-regex;
+                    summary:root.mitm-find-summary;count:root.mitm-find-count;anchor:root.mitm-find-anchor;focus-offset:root.mitm-find-focus;selection-nonce:root.mitm-find-selection;focus-nonce:root.mitm-find-focus-nonce;
+                    foreground:Theme.text;surface:Theme.side;accent:Theme.accent;on-accent:Theme.dark ? #05294a : white;
+                    request(action)=>{root.mitm-find-event(action);}
+                }
                 if root.mitm-body-mode==2: Rectangle {vertical-stretch:1;
                     if root.mitm-body-image-valid: Image {x:0px;y:0px;source:root.mitm-body-image;width:parent.width;height:min(240px,parent.height,root.mitm-body-image-height*1px,parent.width*root.mitm-body-image-height/max(1,root.mitm-body-image-width));image-fit:contain;}
                     if !root.mitm-body-image-valid: Caption {x:0px;y:0px;text:"无法预览图片，可切换十六进制查看原始字节。";width:parent.width;wrap:word-wrap;}

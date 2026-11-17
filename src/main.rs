@@ -21,6 +21,7 @@ mod log_ui;
 mod logs;
 mod mitm;
 mod mitm_ui;
+mod mitm_find_ui;
 mod platform;
 mod preview;
 mod profile_ops;
@@ -285,6 +286,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let saw_events = Rc::new(Cell::new(false));
     let expect_events = settings.event_core;
     let window = AppWindow::new()?;
+    let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
     if !settings.active_profile.is_empty() {

@@ -271,6 +271,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    let find_controller=crate::mitm_find_ui::Controller::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -633,6 +634,76 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     assert!(!app.get_mitm_body_image_valid());
     assert_eq!(app.get_mitm_body_image().size().width,0);
     frame(&app,&surface,dir,"mitm-body-content-cleared")?;
+    let find_text="标题😀\nPort port sport\n".to_owned()+&"正文普通行\n".repeat(1000)+"尾部Port";
+    let data=crate::mitm::MitmBody {data:crate::mitm::base64::encode(find_text.as_bytes()),..Default::default()};
+    let mut view=crate::mitm::hex::View::new(91,&exchange,&data,true)?;
+    view.show_content=true;
+    crate::mitm_ui::body(&app,Some(&view));
+    app.set_page(21);
+    frame(&app,&surface,dir,"mitm-find-ready")?;
+    let key=|text:slint::SharedString| {
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {text:text.clone()});
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased {text});
+    };
+    click(400.0,300.0);
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {text:slint::platform::Key::Control.into()});
+    key("f".into());
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased {text:slint::platform::Key::Control.into()});
+    assert!(app.get_mitm_find_open(),"Ctrl+F must open the native finder");
+    frame(&app,&surface,dir,"mitm-find-open")?;
+    for ch in ["p","o","r","t"] {key(ch.into());}
+    let wait_count=|count:i32| {
+        let deadline=Instant::now()+std::time::Duration::from_secs(3);
+        loop {
+            find_controller.poll();slint::platform::update_timers_and_animations();
+            if app.get_mitm_find_count()==count && !app.get_mitm_find_summary().contains("查找中") {break;}
+            assert!(Instant::now()<deadline,"find result: {}",app.get_mitm_find_summary());
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    wait_count(4);
+    assert_eq!(app.get_mitm_find_query(),"port");
+    assert_eq!(app.get_mitm_find_anchor(),find_text.find("Port").unwrap() as i32);
+    frame(&app,&surface,dir,"mitm-find-default")?;
+    key(slint::platform::Key::Return.into());
+    assert_eq!(app.get_mitm_find_summary(),"2/4");
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {text:slint::platform::Key::Shift.into()});
+    key(slint::platform::Key::Return.into());
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased {text:slint::platform::Key::Shift.into()});
+    assert_eq!(app.get_mitm_find_summary(),"1/4");
+    click(1072.0,228.0);
+    assert_eq!(app.get_mitm_find_summary(),"4/4","previous button must wrap to the last match");
+    assert_eq!(app.get_mitm_find_anchor(),find_text.rfind("Port").unwrap() as i32);
+    frame(&app,&surface,dir,"mitm-find-tail")?;
+    click(920.0,228.0);assert!(app.get_mitm_find_case());wait_count(2);
+    frame(&app,&surface,dir,"mitm-find-case")?;
+    click(956.0,228.0);assert!(app.get_mitm_find_regex());
+    app.set_mitm_find_query("(?<=尾部)Port".into());app.invoke_mitm_find_event("query".into());wait_count(1);
+    assert_eq!(app.get_mitm_find_anchor(),find_text.rfind("Port").unwrap() as i32);
+    frame(&app,&surface,dir,"mitm-find-lookbehind")?;
+    app.set_mitm_find_query("[".into());app.invoke_mitm_find_event("query".into());wait_count(0);
+    assert_eq!(app.get_mitm_find_summary(),"无结果");
+    frame(&app,&surface,dir,"mitm-find-invalid")?;
+    app.set_mitm_find_query("^正文".into());app.invoke_mitm_find_event("query".into());wait_count(1000);
+    frame(&app,&surface,dir,"mitm-find-multiline")?;
+    app.set_mitm_find_regex(false);app.set_mitm_find_query("😀".into());app.invoke_mitm_find_event("query".into());wait_count(1);
+    assert_eq!((app.get_mitm_find_anchor(),app.get_mitm_find_focus()),(6,10));
+    surface.set_size(PhysicalSize::new(500,740));
+    frame(&app,&surface,dir,"mitm-find-unicode-narrow")?;
+    app.set_dark(true);frame(&app,&surface,dir,"mitm-find-narrow-dark")?;app.set_dark(false);
+    key(slint::platform::Key::Escape.into());
+    assert!(!app.get_mitm_find_open());assert_eq!(app.get_mitm_find_count(),0);
+    assert_eq!(app.get_mitm_find_query(),"😀","closing the panel preserves the query");
+    frame(&app,&surface,dir,"mitm-find-closed")?;
+    surface.set_size(PhysicalSize::new(1176,816));
+    frame(&app,&surface,dir,"mitm-find-reopen-ready")?;
+    click(1032.0,102.0);assert!(app.get_mitm_find_open());wait_count(1);
+    assert_eq!(app.get_mitm_find_query(),"😀");
+    frame(&app,&surface,dir,"mitm-find-reopened")?;
+    crate::mitm_ui::body(&app,None);find_controller.poll();
+    assert_eq!(app.get_mitm_find_query(),"");assert_eq!(app.get_mitm_find_count(),0);
+    assert_eq!(app.get_mitm_find_anchor(),-1);
+    frame(&app,&surface,dir,"mitm-find-reset")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

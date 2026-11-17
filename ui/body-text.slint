@@ -1,0 +1,76 @@
+import { LineEdit, TextEdit } from "std-widgets.slint";
+
+component FindButton inherits Rectangle {
+    in property <string> caption;
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> enabled:true;
+    in property <color> foreground;
+    in property <color> surface;
+    in property <color> accent;
+    in property <color> on-accent:white;
+    callback clicked;
+    width:32px;height:32px;border-radius:16px;
+    background:root.selected ? root.accent : root.surface;
+    opacity:root.enabled ? 1 : 0.4;
+    accessible-role:button;accessible-label:root.label;accessible-enabled:root.enabled;
+    accessible-action-default=>{if root.enabled {root.clicked();}}
+    if root.caption!="": Text {text:root.caption;color:root.selected ? root.on-accent : root.foreground;font-size:14px;horizontal-alignment:center;vertical-alignment:center;}
+    if root.caption=="": Image {source:root.icon;x:6px;y:6px;width:20px;height:20px;colorize:root.foreground;}
+    TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+
+export component BodyTextView inherits Rectangle {
+    min-width:0px;preferred-width:0px;min-height:0px;preferred-height:0px;
+    horizontal-stretch:1;vertical-stretch:1;
+    in property <string> text;
+    in-out property <bool> search-open;
+    in-out property <string> query;
+    in-out property <bool> case-sensitive;
+    in-out property <bool> regex;
+    in property <string> summary;
+    in property <int> count;
+    in property <int> anchor:-1;
+    in property <int> focus-offset:-1;
+    in property <int> selection-nonce;
+    in property <int> focus-nonce;
+    in property <color> foreground;
+    in property <color> surface;
+    in property <color> accent;
+    in property <color> on-accent:white;
+    out property <length> content-y:editor.content-y;
+    callback request(string);
+    property <bool> wide:root.width>=440px;
+    function open-find() {root.search-open=true;field.focus();root.request("query");}
+    function close-find() {root.search-open=false;editor.clear-selection();editor.focus();root.request("close");}
+    function keys(text:string,control:bool,shift:bool)->EventResult {
+        if control && (text=="f" || text=="F" || text=="h" || text=="H") {root.open-find();return accept;}
+        if text==Key.Escape && root.search-open {root.close-find();return accept;}
+        return reject;
+    }
+    changed focus-nonce=>{if root.search-open {field.focus();}}
+    changed selection-nonce=>{if root.anchor>=0 {editor.set-selection-offsets(root.anchor,root.focus-offset);}else{editor.clear-selection();}}
+    init=>{if root.search-open {field.focus();}if root.anchor>=0 {editor.set-selection-offsets(root.anchor,root.focus-offset);}}
+    property <length> bar-height:root.search-open ? (root.wide ? 44px : 84px) : 0px;
+    property <length> navigation-y:root.wide ? 2px : 42px;
+    // Positioned controls avoid feeding width-dependent intrinsic constraints
+    // back into the containing window's layout. The editor owns scrolling.
+    Rectangle {visible:root.search-open;x:0px;y:0px;width:parent.width;height:root.bar-height;
+        field:=LineEdit {x:0px;y:0px;width:max(0px,parent.width - (root.wide ? 260px : 72px));height:36px;
+            text<=>root.query;placeholder-text:"查找正文";
+            edited=>{root.request("query");}
+            key-pressed(event)=>{if event.text==Key.Return {root.request(event.modifiers.shift ? "previous" : "next");return accept;}return root.keys(event.text,event.modifiers.control,event.modifiers.shift);}
+        }
+        FindButton {x:parent.width - (root.wide ? 256px : 68px);y:2px;caption:"Aa";label:"区分大小写";selected:root.case-sensitive;foreground:root.foreground;surface:root.surface;accent:root.accent;on-accent:root.on-accent;clicked=>{root.case-sensitive=!root.case-sensitive;root.request("query");}}
+        FindButton {x:parent.width - (root.wide ? 220px : 32px);y:2px;caption:".*";label:"正则表达式";selected:root.regex;foreground:root.foreground;surface:root.surface;accent:root.accent;on-accent:root.on-accent;clicked=>{root.regex=!root.regex;root.request("query");}}
+        Text {x:root.wide ? parent.width - 184px : 0px;y:root.navigation-y;width:root.wide ? 76px : max(0px,parent.width - 108px);height:32px;text:root.summary;color:root.foreground;font-size:12px;vertical-alignment:center;}
+        FindButton {x:parent.width - 104px;y:root.navigation-y;icon:@image-url("icons/chevron-up.svg");label:"上一个匹配";enabled:root.count>0;foreground:root.foreground;surface:root.surface;clicked=>{root.request("previous");}}
+        FindButton {x:parent.width - 68px;y:root.navigation-y;icon:@image-url("icons/chevron-down.svg");label:"下一个匹配";enabled:root.count>0;foreground:root.foreground;surface:root.surface;clicked=>{root.request("next");}}
+        FindButton {x:parent.width - 32px;y:root.navigation-y;icon:@image-url("icons/close.svg");label:"关闭查找";foreground:root.foreground;surface:root.surface;clicked=>{root.close-find();}}
+    }
+    editor:=TextEdit {x:0px;y:root.bar-height;width:parent.width;height:max(0px,parent.height - root.bar-height);
+        text:root.text;read-only:true;font-family:"Consolas";font-size:12px;
+        key-pressed(event)=>{return root.keys(event.text,event.modifiers.control,event.modifiers.shift);}
+    }
+}

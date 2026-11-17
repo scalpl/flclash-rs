@@ -13,6 +13,7 @@ pub mod ca;
 pub mod export;
 pub mod detail;
 pub mod hex;
+pub mod find;
 pub mod exchange_rule;
 pub mod manager;
 #[cfg(test)]

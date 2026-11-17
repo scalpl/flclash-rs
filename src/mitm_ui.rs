@@ -98,6 +98,7 @@ pub fn body(window: &AppWindow, view: Option<&crate::mitm::hex::View>) {
             })
             .unwrap_or_default(),
     );
+    window.invoke_mitm_find_reset();
 }
 
 #[cfg(test)]

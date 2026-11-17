@@ -100,7 +100,13 @@ impl View {
                 None
             },
             bytes: content.bytes.into(),
-            text: content.text.into(),
+            // EditorPage -> CodeForgeDocument normalizes CRLF before searching.
+            // Keep bare CR and the captured bytes unchanged, like the source.
+            text: if content.text.contains('\r') {
+                content.text.replace("\r\n", "\n").into()
+            } else {
+                content.text.into()
+            },
             language: content.language,
             show_content: false,
         })
