@@ -37,6 +37,17 @@ fn menu_matches_original_pending_status_and_size_conditions() {
         e.status = status;
         e.response_size = size;
         let m = Menu::for_exchange(&e);
+        let summary = serde_json::from_value(serde_json::to_value(&e).unwrap()).unwrap();
+        let from_row = Menu::for_summary(&summary);
+        assert_eq!(
+            (
+                &from_row.url,
+                from_row.response,
+                from_row.body,
+                from_row.map_local
+            ),
+            (&m.url, m.response, m.body, m.map_local)
+        );
         assert_eq!(
             (m.response, m.body, m.map_local),
             (response, body, map_local)

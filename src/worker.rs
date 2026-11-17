@@ -446,6 +446,7 @@ pub fn run(
                             | "mitm-refresh"
                             | "mitm-exchange"
                             | "mitm-copy"
+                            | "mitm-copy-link"
                             | "mitm-export"
                             | "mitm-rule"
                             | "log-output"
@@ -1709,7 +1710,12 @@ impl Worker {
                 } else {
                     summary.status.to_string()
                 };
+                let menu = crate::mitm::exchange_rule::Menu::for_summary(&summary);
                 MitmRow {
+                    url: menu.url.into(),
+                    can_response: menu.response,
+                    can_body: menu.body,
+                    can_map_local: menu.map_local,
                     id: summary.id.to_string().into(),
                     title: format!("{} {}", summary.method, path).into(),
                     subtitle: format!(
@@ -1906,6 +1912,12 @@ impl Worker {
                 } else {
                     "已从当前用户的根证书库移除 CA".into()
                 };
+                return Ok(());
+            }
+            "mitm-copy-link" => {
+                self.clipboard_text = a.to_owned();
+                self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
+                self.status = "链接已复制".into();
                 return Ok(());
             }
             "mitm-rule" => {

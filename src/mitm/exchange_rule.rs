@@ -1,5 +1,5 @@
 //! features/connection/mitm_exchange_menu.dart: menu capabilities and drafts.
-use super::{base64, body, module::links, MitmBody, MitmExchange};
+use super::{base64, body, module::links, MitmBody, MitmExchange, MitmExchangeSummary};
 use anyhow::{bail, Result};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -8,16 +8,24 @@ use std::{
 
 #[derive(Clone, Default)]
 pub struct Menu {
+    pub url: String,
     pub response: bool,
     pub body: bool,
     pub map_local: bool,
 }
 impl Menu {
     pub fn for_exchange(e: &MitmExchange) -> Self {
+        Self::from_parts(&e.url, e.pending, e.status, e.response_size)
+    }
+    pub fn for_summary(e: &MitmExchangeSummary) -> Self {
+        Self::from_parts(&e.url, e.pending, e.status, e.response_size)
+    }
+    fn from_parts(url: &str, pending: bool, status: i64, size: i64) -> Self {
         Self {
-            response: e.status != 0,
-            body: !e.pending && e.response_size > 0,
-            map_local: !e.pending && e.status != 0,
+            url: url.into(),
+            response: status != 0,
+            body: !pending && size > 0,
+            map_local: !pending && status != 0,
         }
     }
 }

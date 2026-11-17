@@ -276,6 +276,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.show()?;
     app.set_page(19);
     app.set_mitm_detail_id("1".into());
+    app.set_mitm_detail_url("https://example.invalid/demo".into());
     app.set_mitm_can_response(true);
     app.set_mitm_can_body(true);
     app.set_mitm_can_map_local(true);
@@ -286,6 +287,10 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         subtitle: "200 · 10 ms · ↑0 B ↓7 B".into(),
         tail: "12:00:00".into(),
         failed: false,
+        url: "https://example.invalid/demo".into(),
+        can_response: true,
+        can_body: true,
+        can_map_local: true,
     }])));
     let calls = Rc::new(std::cell::RefCell::new(
         Vec::<(String, String, String)>::new(),
@@ -436,6 +441,83 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         ..Default::default()
     }])));
     frame(&app, &surface, dir, "mitm-rule-targets-narrow-long")?;
+    click(610.0, 700.0);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    let complete = crate::MitmRow {
+        id: "1".into(),
+        title: "GET /complete".into(),
+        subtitle: "200".into(),
+        url: "https://example.invalid/complete".into(),
+        can_response: true,
+        can_body: true,
+        can_map_local: true,
+        ..Default::default()
+    };
+    let pending = crate::MitmRow {
+        id: "2".into(),
+        title: "GET /pending".into(),
+        subtitle: "进行中".into(),
+        url: "https://example.invalid/pending?token=fixture-only".into(),
+        ..Default::default()
+    };
+    app.set_mitm_rows(ModelRc::new(VecModel::from(vec![
+        complete.clone(),
+        pending.clone(),
+    ])));
+    app.set_mitm_detail_id("1".into());
+    frame(&app, &surface, dir, "mitm-row-context-ready")?;
+    let right = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerPressed {
+                position,
+                button: slint::platform::PointerEventButton::Right,
+            });
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerReleased {
+                position,
+                button: slint::platform::PointerEventButton::Right,
+            });
+    };
+    let before = rules.borrow().len();
+    right(400.0, 232.0);
+    frame(&app, &surface, dir, "mitm-row-context-pending")?;
+    assert_eq!(
+        rules.borrow().len(),
+        before,
+        "row menu must not fetch a detail merely to open"
+    );
+    app.set_mitm_detail_id("other-selection".into());
+    app.set_mitm_rows(ModelRc::new(VecModel::from(Vec::<crate::MitmRow>::new())));
+    frame(&app, &surface, dir, "mitm-row-context-evicted")?;
+    click(450.0, 262.0);
+    assert!(
+        rules.borrow().contains(&(
+            "mitm-copy-link".into(),
+            pending.url.to_string(),
+            "".into(),
+            "".into()
+        )),
+        "retained summary link callback: {:?}",
+        rules.borrow()
+    );
+    app.set_mitm_rows(ModelRc::new(VecModel::from(vec![complete.clone()])));
+    frame(&app, &surface, dir, "mitm-row-context-complete-ready")?;
+    right(400.0, 176.0);
+    frame(&app, &surface, dir, "mitm-row-context-complete")?;
+    click(450.0, 470.0);
+    frame(&app, &surface, dir, "mitm-row-context-rule-target")?;
+    app.set_mitm_detail_id("2".into());
+    click(950.0, 130.0);
+    assert!(rules
+        .borrow()
+        .contains(&("mitm-rule".into(), "1".into(), "reject".into(), "".into())));
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "mitm-row-context-narrow-ready")?;
+    right(560.0, 194.0);
+    frame(&app, &surface, dir, "mitm-row-context-narrow")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -776,6 +858,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
                 subtitle: "200 · 32 ms · ↑120 B ↓1.2 KB".into(),
                 tail: "12:01:02".into(),
                 failed: false,
+                ..Default::default()
             },
             crate::MitmRow {
                 id: "11".into(),
@@ -783,6 +866,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
                 subtitle: "错误 · 15 ms · ↑340 B ↓0 B".into(),
                 tail: "12:00:58".into(),
                 failed: true,
+                ..Default::default()
             },
         ])));
         app.set_mitm_detail(

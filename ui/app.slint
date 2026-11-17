@@ -75,7 +75,7 @@ export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:
 export struct ProfileRow { custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
 export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,route:string,source:string}
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
-export struct MitmRow { id: string, title: string, subtitle: string, tail: string, failed: bool }
+export struct MitmRow { id: string, title: string, subtitle: string, tail: string, failed: bool, url:string, can-response:bool,can-body:bool,can-map-local:bool }
 export struct HotKeyRow {id:int,section:string,label:string,combination:string,bound:bool,failure:string}
 
 export struct RequestRow { id: string, process: string, target: string, outbound: string, network: string, rule: string, up-speed: string, down-speed: string, total: string, upload: string, download: string }
@@ -840,6 +840,7 @@ export component AppWindow inherits Window {
     in property <[MitmRow]> mitm-rows;
     in property <string> mitm-detail;
     in property <string> mitm-detail-id;
+    in property <string> mitm-detail-url;
     in property <bool> mitm-can-response;
     in property <bool> mitm-can-body;
     in property <bool> mitm-can-map-local;
@@ -872,13 +873,23 @@ export component AppWindow inherits Window {
     property <bool> mitm-export-accepted;
     property <string> mitm-export-format;
     property <string> mitm-export-id;
+    property <string> mitm-export-url;
+    property <string> mitm-menu-id;
+    property <string> mitm-menu-url;
+    property <bool> mitm-menu-response;
+    property <bool> mitm-menu-body;
+    property <bool> mitm-menu-map-local;
+    property <length> mitm-menu-x: root.width - 260px;
+    property <length> mitm-menu-y: 100px;
+    callback mitm-menu-open(string,string,bool,bool,bool,length,length);
+    mitm-menu-open(id,url,response,body,map-local,x,y)=>{root.mitm-menu-id=id;root.mitm-menu-url=url;root.mitm-menu-response=response;root.mitm-menu-body=body;root.mitm-menu-map-local=map-local;root.mitm-menu-x=x;root.mitm-menu-y=y;mitm-export-menu.show();}
     callback mitm-export-request(string);
-    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-detail-id;root.mitm-export-format=format;mitm-export-menu.close();if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{mitm-export-confirm.show();}}
+    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-menu-id!="" ? root.mitm-menu-id : root.mitm-detail-id;root.mitm-export-url=root.mitm-menu-id!="" ? root.mitm-menu-url : root.mitm-detail-url;root.mitm-menu-id="";root.mitm-export-format=format;mitm-export-menu.close();if format=="link" && root.mitm-export-url!="" {root.tool-action("mitm-copy-link",root.mitm-export-url,"","","");}else if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{mitm-export-confirm.show();}}
     property <string> mitm-rule-exchange;
     property <string> mitm-rule-kind;
     property <string> mitm-rule-target;
     callback mitm-rule-request(string);
-    mitm-rule-request(kind)=>{root.mitm-rule-exchange=root.mitm-detail-id;root.mitm-rule-kind=kind;mitm-export-menu.close();mitm-rule-targets.show();}
+    mitm-rule-request(kind)=>{root.mitm-rule-exchange=root.mitm-menu-id!="" ? root.mitm-menu-id : root.mitm-detail-id;root.mitm-menu-id="";root.mitm-rule-kind=kind;mitm-export-menu.close();mitm-rule-targets.show();}
     callback mitm-rule-target-chosen(string);
     mitm-rule-target-chosen(id)=>{root.mitm-rule-target=id;root.tool-action("mitm-rule",root.mitm-rule-exchange,root.mitm-rule-kind,id,"");mitm-rule-targets.close();}
 
@@ -1601,7 +1612,7 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; }
                     Action { label: "刷新"; enabled: !root.busy; clicked => { root.tool-action("mitm-refresh", "", "", "", ""); } }
                 }
-                Caption { text: "只保留最近 2,000 条 / 64 MiB，仅在本机内存；点击记录查看请求、响应头和 body。"; wrap: word-wrap; }
+                Caption { text: "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"; wrap: word-wrap; }
                 if root.mitm-rows.length == 0: Caption { text: "启用 MITM 并产生请求后显示。"; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center; }
                 if root.mitm-rows.length > 0: ListView { vertical-stretch: 1;
                     for row in root.mitm-rows: Rectangle { height: 56px;
@@ -1610,10 +1621,12 @@ export component AppWindow inherits Window {
                             Caption { text: row.subtitle; color: row.failed ? #c85858 : Theme.muted; font-size: 11px; overflow: elide; }
                         }
                         Text { x: parent.width - 72px; width: 72px; height: 56px; text: row.tail; color: Theme.muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
-                        TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("mitm-exchange", row.id, "", "", ""); } }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("mitm-exchange", row.id, "", "", ""); }
+                            pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.mitm-menu-open(row.id,row.url,row.can-response,row.can-body,row.can-map-local,self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}}
+                        }
                     }
                 }
-                if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{mitm-export-menu.show();}}}
+                if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 260px,100px);}}}
                 if root.mitm-detail != "": TextEdit { text: root.mitm-detail; read-only: true; height: 260px; font-family: "Consolas"; font-size: 12px; }
             }
 
@@ -1694,16 +1707,16 @@ export component AppWindow inherits Window {
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";enabled:!root.busy;clicked=>{profile-delete.close();}}Action {label:"删除";primary:true;destructive:true;enabled:!root.busy;clicked=>{root.profile-action(root.delete-profile-id,"delete");}}}
         }}
     }
-    mitm-export-menu:=PopupWindow {x:root.width - 260px;y:100px;width:230px;height:16px + 44px*(5+(root.mitm-can-response ? 1 : 0)+(root.mitm-can-body ? 1 : 0)+(root.mitm-can-map-local ? 1 : 0));close-policy:close-on-click-outside;
+    mitm-export-menu:=PopupWindow {x:max(12px,min(root.width - self.width - 12px,root.mitm-menu-x));y:max(12px,min(root.height - self.height - 12px,root.mitm-menu-y));width:280px;height:16px + 44px*(5+(root.mitm-menu-response ? 1 : 0)+(root.mitm-menu-body ? 1 : 0)+(root.mitm-menu-map-local ? 1 : 0));close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:20px;VerticalLayout {padding:8px;spacing:0px;
             MenuRow {height:44px;label:"复制链接";has-submenu:false;clicked=>{root.mitm-export-request("link");}}
             MenuRow {height:44px;label:"复制为 cURL（POSIX）";has-submenu:false;clicked=>{root.mitm-export-request("curl");}}
             MenuRow {height:44px;label:"复制请求";has-submenu:false;clicked=>{root.mitm-export-request("request");}}
-            if root.mitm-can-response: MenuRow {height:44px;label:"复制响应";has-submenu:false;clicked=>{root.mitm-export-request("response");}}
-            if root.mitm-can-body: MenuRow {height:44px;label:"复制响应正文";has-submenu:false;clicked=>{root.mitm-export-request("body");}}
+            if root.mitm-menu-response: MenuRow {height:44px;label:"复制响应";has-submenu:false;clicked=>{root.mitm-export-request("response");}}
+            if root.mitm-menu-body: MenuRow {height:44px;label:"复制响应正文";has-submenu:false;clicked=>{root.mitm-export-request("body");}}
             MenuRow {height:44px;label:"导出 HAR";has-submenu:false;clicked=>{root.mitm-export-request("har");}}
             MenuRow {height:44px;label:"添加拒绝规则";clicked=>{root.mitm-rule-request("reject");}}
-            if root.mitm-can-map-local: MenuRow {height:44px;label:"添加 map-local 规则";clicked=>{root.mitm-rule-request("map-local");}}
+            if root.mitm-menu-map-local: MenuRow {height:44px;label:"添加 map-local 规则";clicked=>{root.mitm-rule-request("map-local");}}
         }}
     }
     mitm-rule-targets:=PopupWindow {x:max(20px,root.width - 350px);y:100px;width:min(320px,root.width - 40px);height:min(root.height - 160px,68px+44px*root.mitm-local-module-rows.length);close-policy:close-on-click-outside;

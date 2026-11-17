@@ -385,6 +385,19 @@ fn worker_module_actions_work_without_a_connected_core() {
         }
     };
     until(&|s| !s.busy);
+    running
+        .tx
+        .send(Command::Tool(
+            "mitm-copy-link".into(),
+            vec!["https://example.invalid/retired?token=fixture-only".into()],
+        ))
+        .unwrap();
+    let copied = until(&|s| s.clipboard_revision > 0);
+    assert_eq!(
+        copied.clipboard_text,
+        "https://example.invalid/retired?token=fixture-only"
+    );
+    assert!(!copied.connected);
     running.tx.send(Command::Navigate(20)).unwrap();
     until(&|s| s.mitm_modules.revision > 0);
     running
