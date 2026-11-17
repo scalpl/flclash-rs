@@ -25,6 +25,8 @@
 | 原版内核 IPC | `core` 中消息、管道与事件协议 | `src/event_core.rs`；HTTP 兼容接口集中在 `src/api.rs` |
 | 订阅调度与编辑 | `lib/models/profile.dart`、`lib/providers/actions/profiles.dart`、`lib/views/profiles/edit.dart`、`lib/application.dart`、`lib/common/request.dart` | `src/subscriptions.rs`（20 分钟扫描 / 后台下载 / 解压 / 取消）、`src/store.rs`（持久化和事务回退）、`src/worker.rs`（最新编辑与运行内核协调）、`ui/app.slint`；默认与重试规则随上游核对，不另加退避算法 |
 | 配置、备份、资源 | `lib/providers/actions/backup.dart`、`lib/views/config`、`lib/views/resources.dart` | `src/store.rs`、`src/tools.rs`、`src/bootstrap.rs` |
+| MITM 模块解析 / 管理 / 备份 | `lib/common/mitm_module.dart`、`lib/providers/actions/mitm_modules.dart`、`lib/common/backup.dart:BackupEntries` | `src/mitm/module.rs`、`src/mitm/modules.rs`、`src/mitm/manager.rs`、`src/mitm/backup.rs`、`src/mitm_ui.rs`、`ui/mitm-modules.slint`；具体映射和剩余项见 docs/MITM_MODULE_PORT.md |
+| 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/MITM_MODULE_ROUTING.md |
 
 ## 跟进步骤
 

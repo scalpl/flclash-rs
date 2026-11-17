@@ -55,7 +55,7 @@ export component MitmModulesView inherits Rectangle {
             if root.selected-id=="" && root.rows.length>1: Icon {label:"排序";icon:@image-url("icons/sort.svg");clicked=>{root.sorting=!root.sorting;}}
             if root.selected-id=="": Icon {label:"添加模块";icon:@image-url("icons/add.svg");clicked=>{add.show();}}
         }
-        Label {text:"主机列表可用于解密。URL、头、正文重写、map-local 与脚本执行仍在移植，下面显示解析结果。";}
+        Label {text:"主机列表用于解密，普通规则应用到自有内核。URL、头、正文重写、map-local 与脚本执行仍在移植。";}
         if root.error!="": Label {text:root.error;color:#d94e5a;}
         if root.note!="": Label {text:root.note;}
         if root.selected-id=="" && root.rows.length==0: Rectangle {vertical-stretch:1;Label {text:"暂无 MITM 模块，点击右上角添加";horizontal-alignment:center;vertical-alignment:center;}}

@@ -602,7 +602,7 @@ impl Manager {
             self.offer(&saved)?;
         }
         self.state().note = if done.failed == 0 {
-            "模块已保存；当前仅接入模块管理，重写与脚本执行尚未接入".into()
+            "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入".into()
         } else {
             format!(
                 "模块已保存；{} 项资源下载失败，保留可用的旧缓存",

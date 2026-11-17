@@ -1,4 +1,5 @@
 //! Cross-feature regression against an owned event core, never the user's instance.
+
 use crate::{
     api::Api,
     profile_ops::tests::Fixture,
@@ -35,6 +36,9 @@ impl Drop for Harness {
 }
 impl Harness {
     fn new() -> Self {
+        Self::with_mitm(false)
+    }
+    fn with_mitm(mitm: bool) -> Self {
         use std::net::TcpListener;
         let fixture = Fixture::new();
         for (id,custom,yaml) in [
@@ -50,6 +54,7 @@ impl Harness {
             secret: "configuration-regression".into(),
             active_profile: "1".into(),
             event_core: true,
+            mitm: crate::mitm::Mitm { enable: mitm, ..Default::default() },
             auto_run: Some(true),
             ..Default::default()
         };
@@ -86,6 +91,7 @@ impl Harness {
         assert!(initial.owned_core, "{}", initial.error_message);
         h
     }
+    #[track_caller]
     fn wait(&self, predicate: impl Fn(&Snapshot) -> bool) -> Snapshot {
         let start = Instant::now();
         loop {
@@ -98,8 +104,9 @@ impl Harness {
             }
             assert!(
                 start.elapsed() < Duration::from_secs(25),
-                "timed out: {}",
-                s.error_message
+                "timed out: {}; connected={}, busy={}, modules={}, editor={}, updating={}",
+                s.error_message, s.connected, s.busy, s.mitm_modules.modules.len(),
+                s.mitm_modules.editor.is_some(), s.mitm_modules.updating.len()
             );
         }
     }
@@ -110,6 +117,10 @@ impl Harness {
                 args.iter().map(|s| s.to_string()).collect(),
             ))
             .unwrap();
+    }
+    fn tool(&self, action: &str, args: &[&str]) {
+        eprintln!("MITM test action: {action}");
+        self.tx.send(Command::Tool(action.into(), args.iter().map(|s| s.to_string()).collect())).unwrap();
     }
     fn open(&self, id: &str) -> Snapshot {
         let before = self.opened.get();
@@ -596,4 +607,199 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
     );
     server.join().unwrap();
     assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "rule");
+}
+
+#[test]
+#[ignore = "owned event core; module routing rules, validation and rollback"]
+fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rules() {
+    let h = Harness::with_mitm(true);
+    h.tool("module-new", &[]);
+    h.wait(|s| s.mitm_modules.editor.is_some());
+    h.tool(
+        "module-save",
+        &[
+            "",
+            "#!name=Runtime\n#!arguments=Host:first.example\n[Rule]\nDOMAIN,{{{Host}}},REJECT",
+        ],
+    );
+    let s = h.wait(|s| {
+        (s.mitm_modules.modules.len() == 1 && s.mitm_modules.updating.is_empty())
+            || !s.error_message.is_empty()
+    });
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    let id = s.mitm_modules.modules[0].id.to_string();
+    let live = || h.api.get(&["rules"]).unwrap()["rules"].clone();
+    assert_eq!(live()[0]["payload"], "first.example");
+    assert_eq!(live()[0]["proxy"], "REJECT");
+    h.tool("module-argument", &[&id, "Host", "changed.example"]);
+    let s = h.wait(|s| {
+        s.mitm_modules.modules[0]
+            .arguments
+            .get("Host")
+            .is_some_and(|v| v == "changed.example")
+            || !s.error_message.is_empty()
+    });
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(live()[0]["payload"], "changed.example");
+    h.tool("module-enabled", &[&id, "false"]);
+    h.wait(|s| !s.mitm_modules.modules[0].enabled || !s.error_message.is_empty());
+    assert_eq!(live().as_array().unwrap().len(), 1);
+    h.tool("module-enabled", &[&id, "true"]);
+    h.wait(|s| s.mitm_modules.modules[0].enabled || !s.error_message.is_empty());
+    let before_rules = live();
+    let before_file = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
+    h.tool("module-edit", &[&id]);
+    h.wait(|s| s.mitm_modules.editor.is_some());
+    // Prevent preparation of the validation candidate, without corrupting the
+    // module parser or weakening the existing core-validation path.
+    let validation_path = h.fixture.0.dir.join(format!("edit-candidate-{}.yaml", std::process::id()));
+    std::fs::create_dir(&validation_path).unwrap();
+    h.tool(
+        "module-save",
+        &[&id, "#!name=Runtime\n[Rule]\nDOMAIN,saved-before-validation.example,REJECT"],
+    );
+    let s = h.wait(|s| !s.error_message.is_empty());
+    assert!(
+        s.error_message.contains("旧内核配置保留"),
+        "{}",
+        s.error_message
+    );
+    assert_eq!(live(), before_rules);
+    assert_eq!(
+        std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
+        before_file
+    );
+    assert!(crate::mitm::modules::Repository::new(&h.fixture.0.dir)
+        .unwrap()
+        .read(id.parse().unwrap())
+        .unwrap()
+        .contains("saved-before-validation.example"));
+    std::fs::remove_dir(validation_path).unwrap();
+    h.tx.send(Command::ClearError).unwrap();
+    h.wait(|s| s.error_message.is_empty());
+    h.tool("module-edit", &[&id]);
+    h.wait(|s| s.mitm_modules.editor.is_some());
+    h.tool(
+        "module-save",
+        &[
+            &id,
+            "#!name=Runtime\n[Rule]\nDOMAIN,repaired.example,REJECT",
+        ],
+    );
+    let s = h.wait(|s| {
+        s.mitm_modules.editor.is_none() && s.mitm_modules.updating.is_empty()
+            || !s.error_message.is_empty()
+    });
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(live()[0]["payload"], "repaired.example");
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let old_rules = live();
+        let old_file = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(h.fixture.0.dir.join("runtime.yaml"))
+            .unwrap();
+        h.tool("module-enabled", &[&id, "false"]);
+        let s = h.wait(|s| !s.error_message.is_empty());
+        assert!(
+            s.error_message.contains("旧内核配置已恢复"),
+            "{}",
+            s.error_message
+        );
+        assert_eq!(live(), old_rules);
+        assert_eq!(
+            std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
+            old_file
+        );
+        drop(lock);
+        h.tx.send(Command::ClearError).unwrap();
+        h.wait(|s| s.error_message.is_empty());
+        h.tool("module-enabled", &[&id, "true"]);
+        h.wait(|s| s.mitm_modules.modules[0].enabled);
+    }
+    h.tool("mitm", &["false", "", "false"]);
+    let s = h.wait(|s| !s.settings.mitm.enable || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(live().as_array().unwrap().len(), 1);
+    h.tool("mitm", &["true", "", "false"]);
+    let s = h.wait(|s| s.settings.mitm.enable || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(live()[0]["payload"], "repaired.example");
+    assert!(!h.fixture.0.dir.join("proxy-backup.json").exists());
+}
+
+#[test]
+#[ignore = "owned test core exposed as an external controller to a second client"]
+fn mitm_module_rules_do_not_modify_an_attached_external_core() {
+    let external = Harness::new();
+    let before = external.api.get(&["rules"]).unwrap();
+    let fixture = Fixture::new();
+    fixture
+        .0
+        .commit_profile(
+            &Profile {
+                id: "1".into(),
+                ..Default::default()
+            },
+            b"proxies: []\nrules: ['MATCH,REJECT']",
+            None,
+        )
+        .unwrap();
+    let mut settings = external.fixture.0.settings().unwrap();
+    settings.auto_run = Some(false);
+    settings.event_core = false;
+    settings.mitm.enable = true;
+    fixture.0.save_settings(&settings).unwrap();
+    let (tx, commands) = mpsc::channel();
+    let (publish, rx) = mpsc::sync_channel(32);
+    let quit = Arc::new(AtomicBool::new(false));
+    let stop = quit.clone();
+    let home = fixture.0.dir.clone();
+    let connect = settings.clone();
+    let thread = std::thread::spawn(move || {
+        crate::worker::run(
+            crate::store::Store { dir: home },
+            settings,
+            commands,
+            publish,
+            stop,
+        )
+    });
+    let client = Harness {
+        fixture,
+        tx,
+        rx,
+        quit,
+        thread: Some(thread),
+        api: Api::new(&connect.endpoint, &connect.secret).unwrap(),
+        saved: Cell::new(0),
+        opened: Cell::new(0),
+        view: Cell::new(0),
+    };
+    client.wait(|s| !s.owned_core);
+    client.tx.send(Command::Connect(connect)).unwrap();
+    let s = client.wait(|s| s.connected || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert!(!s.owned_core);
+    client.tool("module-new", &[]);
+    client.wait(|s| s.mitm_modules.editor.is_some());
+    client.tool(
+        "module-save",
+        &[
+            "",
+            "#!name=External safe\n[Rule]\nDOMAIN,external-unchanged.example,REJECT",
+        ],
+    );
+    let s = client.wait(|s| {
+        s.mitm_modules.modules.len() == 1 && s.mitm_modules.updating.is_empty()
+            || !s.error_message.is_empty()
+    });
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(external.api.get(&["rules"]).unwrap(), before);
+    assert!(!client.fixture.0.dir.join("runtime.yaml").exists());
+    drop(client);
+    assert!(external.api.get(&["version"]).is_ok());
 }

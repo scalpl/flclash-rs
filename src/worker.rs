@@ -133,6 +133,7 @@ pub struct Snapshot {
 
 struct Worker {
     mitm_modules: crate::mitm::manager::Manager,
+    module_rules_live: Option<Vec<String>>,
     configuration_view: u64,
     configuration_custom_section: String,
     configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
@@ -245,6 +246,7 @@ pub fn run(
 ) {
     let mut worker = Worker {
         mitm_modules: crate::mitm::manager::Manager::new(store.dir.clone()),
+        module_rules_live: None,
         configuration_view: 0,
         configuration_custom_section: "proxy-groups".into(),
         configuration_custom_rows: Vec::new(),
@@ -1537,6 +1539,9 @@ impl Worker {
                 }
                 self.poll()?;
                 self.status = "独立内核已连接，系统代理和虚拟网卡需手动开启".into();
+                self.module_rules_live = Some(crate::mitm::runtime::rules(
+                    &self.store.dir, self.settings.mitm.enable,
+                )?);
                 self.refresh_mitm();
             }
             "stop" => {
@@ -1800,8 +1805,8 @@ impl Worker {
         if action.starts_with("module-") {
             let before=self.mitm_modules.view();
             self.mitm_modules.command(action,args)?;
-            if before.modules!=self.mitm_modules.view().modules{self.apply_module_hosts()?;}
-            self.status="MITM 模块管理；重写与脚本执行尚未接入".into();
+            if before.modules!=self.mitm_modules.view().modules{self.apply_module_changes()?;}
+            self.status="MITM 模块已保存；普通规则用于自有内核，重写与脚本执行尚未接入".into();
             return Ok(());
         }
         let a = args.first().map(String::as_str).unwrap_or("");
@@ -1834,7 +1839,12 @@ impl Worker {
                 let restart = self.settings.mitm.enable != next.mitm.enable
                     || self.settings.mitm.hostname != next.mitm.hostname;
                 self.store.save_settings(&next)?;
-                self.settings = next;
+                let previous = std::mem::replace(&mut self.settings, next);
+                if let Err(error) = self.apply_module_rules() {
+                    self.settings = previous;
+                    self.store.save_settings(&self.settings)?;
+                    return Err(error);
+                }
                 if !restart {
                     if let Some(proxy) = &self.mitm {
                         proxy.set_capture(capture);
@@ -2249,7 +2259,7 @@ impl Worker {
                 let count = result?;
                 self.mitm_modules.command("module-list", &[])?;
                 self.mitm_modules.request_scan();
-                self.apply_module_hosts()?;
+                self.apply_module_changes()?;
                 self.settings_revision += 1;
                 self.tool_info =
                     format!("已恢复 {count} 个配置及备份中的 MITM 模块，现有内容保留；远程模块启用 MITM 后重新下载");
@@ -2564,10 +2574,42 @@ impl Worker {
             Ok(self.settings.mitm.hostname.clone())
         }
     }
-    fn apply_module_hosts(&mut self) -> Result<()> {
+    fn apply_module_changes(&mut self) -> Result<()> {
+        self.apply_module_rules()?;
         if let Some(proxy) = &self.mitm {
             proxy.set_decrypt(self.module_hosts()?)?;
         }
+        Ok(())
+    }
+    fn apply_module_rules(&mut self) -> Result<()> {
+        // An attached external controller never receives local module changes.
+        if self.child.is_none() || self.api.is_none() || self.settings.active_profile.is_empty() {
+            return Ok(());
+        }
+        let rules = crate::mitm::runtime::rules(&self.store.dir, self.settings.mitm.enable)?;
+        if self.module_rules_live.as_ref() == Some(&rules) {
+            return Ok(());
+        }
+        let raw = crate::profile_ops::raw(&self.store, &self.settings.active_profile)?;
+        let candidate = self.store.runtime_content(&self.settings, &raw)?;
+        crate::profile_ops::validate_runtime(&self.store, &candidate)
+            .context("模块已保存，但规则校验失败；旧内核配置保留")?;
+        let previous = std::fs::read(self.store.dir.join("runtime.yaml"))?;
+        let result = self
+            .reload_profile(
+                &String::from_utf8_lossy(&candidate),
+                &self.settings.active_profile,
+            )
+            .and_then(|_| self.store.write("runtime.yaml", &candidate));
+        if let Err(error) = result {
+            self.reload_profile(
+                &String::from_utf8_lossy(&previous),
+                &self.settings.active_profile,
+            )
+            .context("模块规则应用失败，恢复旧内核配置也失败")?;
+            return Err(error.context("模块已保存，但规则应用失败；旧内核配置已恢复"));
+        }
+        self.module_rules_live = Some(rules);
         Ok(())
     }
     fn tick_mitm_modules(&mut self) -> Result<bool> {
@@ -2592,7 +2634,7 @@ impl Worker {
         )?;
         if changed {
             if before.modules != self.mitm_modules.view().modules {
-                self.apply_module_hosts()?;
+                self.apply_module_changes()?;
                 if self.settings.mitm.enable && self.mitm.is_none() {
                     self.refresh_mitm();
                 }

@@ -2,7 +2,7 @@
 
 参考提交：FlClash `be84736605527034689c95bf27828ff27d912c5e`。
 
-当前已接入模块管理 UI、worker 后台更新和主机列表的在线应用。模块重写 / map-local / 脚本执行仍未接入，不能把管理界面称为完整模块运行支持，也不会仅凭解析结果执行下载的脚本。
+当前已接入模块管理 UI、worker 后台更新、主机列表在线应用，以及普通 `[Rule]` 规则前置和自有内核更新。模块重写 / map-local / 脚本执行仍未接入，不能把管理界面称为完整模块运行支持，也不会仅凭解析结果执行下载的脚本。
 
 ## 文件与来源
 
@@ -13,6 +13,7 @@
 | `src/mitm/modules.rs` | 模块索引 / 正文保存、更新、参数、顺序、附件、启用确认、资源缓存 / 下载 / 清理 | `lib/models/common.dart:MitmModule`、`database/mitm_modules.dart`、`providers/actions/mitm_modules.dart` |
 | `src/mitm/manager.rs` | worker 动作、后台导入 / 更新 / 修复、编辑冲突与脚本确认状态 | `providers/actions/mitm_modules.dart`、`features/mitm/module_editor.dart` |
 | `src/mitm/backup.rs` | 本地模块正文 / 附件备份、索引追加恢复、失败文件回滚 | `common/backup.dart:BackupEntries`、`providers/actions/backup.dart` |
+| `src/mitm/runtime.rs`、`src/store.rs`、`src/worker.rs` | 普通模块规则前置到最终配置、自有内核校验 / 更新 / 回滚 | `providers/state/profile.dart`、`common/task.dart:makeRealProfileTask` |
 | `src/mitm_ui.rs`、`ui/mitm-modules.slint` | 工具 → MITM → 模块：列表、详情、参数、附件、解析内容、编辑与确认弹窗 | `views/config/mitm_modules.dart`、`features/mitm/module_editor.dart` |
 | `src/mitm/module/links.rs` | 安装链接解析、附件命名、向 INI 节追加交换记录规则的辅助 | `common/mitm_module.dart` |
 | `tests/fixtures/mitm-stash.yaml` | 原版 Stash 测试样例副本，仅示例域名 | `test/common/mitm_module_test.dart` 中 `a Stash override` |
@@ -39,7 +40,8 @@
 4. `MitmRules` 校验及代理执行：URL / 头 / body 重写、map-local、MITM JS 上下文。配置脚本 `main(config)` 引擎不能直接当作同一种 API。
 5. 完整执行前校验 / 无效行反馈；目前详情页显示解析结果和各类跳过原因，未冒充缺失核心的验证结果。交换记录复制响应 / 正文项目仍应按原版状态条件显示。
 6. 完整上游测试样例逐项迁移与管理层 / 网络集成测试。当前 11 个测试覆盖主要语法与固定样例，未宣称全部上游测试完成。
-7. 模块普通 `[Rule]` 规则注入 mihomo 配置；当前仅解析和显示，未应用到内核路由。已在线生效的是解密主机列表。
+
+普通 `[Rule]` 注入及自有内核应用已完成，来源、测试和失败边界见 `MITM_MODULE_ROUTING.md`；附加外部控制器不会被本地模块变更更新。
 
 ## 本地仓库与资源适配层
 

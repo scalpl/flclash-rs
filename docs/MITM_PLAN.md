@@ -62,10 +62,11 @@
 - [x] 证书信任：用 crypt32 读取当前用户 Root 库中的 SHA-1 指纹；设置页显示“已信任 / 未信任”，安装 / 移除按钮分别调用 `certutil -addstore -user Root` 和 `certutil -user -delstore Root`，安装需 Windows 系统确认，不自动执行。
 - [ ] HTTP/2、WebSocket 升级、QUIC；当前固定 HTTP/1.1，`h2` 设置尚未生效。
 - [x] HTTP/1.1 流式 body：固定长度、chunked、EOF 响应及固定长度 / chunked 上传边转发边捕获有界前缀，超出抓包上限标记截断；支持 Expect: 100-continue。仍未完成上传时上游提前拒绝 / 全双工。
-- [ ] URL / 头 / body 重写、map-local、MITM 脚本、模块与模块导入导出。
-- [x] 模块解析层：Surge / Loon / Quantumult X / Stash 主体语法、参数、资源引用、规则和脚本列表转换；模块管理已接入，实际执行仍未完成，来源和缺口见 `docs/MITM_MODULE_PORT.md`。
+- [ ] URL / 头 / body 重写、map-local、MITM 脚本与完整模块执行；模块管理、安装链接导入及 RS 备份已接入。
+- [x] 模块解析层：Surge / Loon / Quantumult X / Stash 主体语法、参数、资源引用、规则和脚本列表转换；普通规则已接自有内核，重写 / map-local / 脚本执行仍未完成，来源和缺口见 `docs/MITM_MODULE_PORT.md`。
 - [x] 本地模块仓库 / 资源适配层：模型持久化、更新时保留用户修改、脚本变更重新确认、附件、排序、内容哈希缓存、16 MiB 下载限制、失败旧资源保留和有界目录清理；已接 worker / 模块 UI / 后台调度及 RS 本地 / WebDAV 备份恢复，原版 SQLite 互通仍未完成。
 - [x] 工具 → MITM → 模块管理：新建 / 编辑、URL / 文件导入、更新 / 删除、参数 / 附件、上移下移、解析与跳过原因、草稿返回与脚本确认；模块主机列表在线应用。运行层重写 / map-local / 脚本未完成，页面明确说明。
+- [x] 普通模块规则前置到最终配置，遵循总开关、模块启用状态 / 顺序 / 参数；变更校验后更新自有内核，提交失败恢复旧配置，附加外部控制器不更新。详见 `docs/MITM_MODULE_ROUTING.md`。
 - [x] 交换记录导出：链接、POSIX cURL、原始请求 / 响应、响应正文复制和 HAR 1.2 文件；首次敏感数据导出按原版要求确认，截断正文保留标记，HAR 写入失败保留原文件。
 - [x] 交换记录：工具 → MITM → “交换记录”列表，显示方法 / 路径 / 状态 / 耗时 / 上下行大小 / 时间，点击查看请求与响应头、body 预览；仅保留本机内存，1 秒刷新。
 - [ ] 交换记录分页 / 手动清理 / 重放；正文是合并后的只读文本，不是原版多标签详情。Protobuf / gRPC 解码已接入，但 HTTP/2 gRPC 传输仍待实现。

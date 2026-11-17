@@ -18,6 +18,7 @@ pub mod module;
 pub mod modules;
 pub mod protobuf;
 pub mod proxy;
+pub mod runtime;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
