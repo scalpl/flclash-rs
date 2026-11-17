@@ -1740,7 +1740,7 @@ impl Worker {
                         .unwrap_or(summary.start.as_str())
                         .to_string()
                         .into(),
-                    failed: !summary.error.is_empty() || summary.status == 0,
+                    failed: !summary.error.is_empty(),
                 }
             })
             .collect()

@@ -199,8 +199,11 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     }
     drop(reader);
     let (host, port) = split_target(target)?;
-    let decrypt = shared.decrypt.lock()
-        .map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))?.clone();
+    let decrypt = shared
+        .decrypt
+        .lock()
+        .map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))?
+        .clone();
     if !decrypts(&decrypt, &host) {
         return tunnel(client, target, shared);
     }
@@ -209,8 +212,14 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     #[cfg(test)]
     {
         // Attribute the CONNECT response without recording URLs, bodies or keys.
-        eprintln!("native CONNECT accepted: local={:?}, peer={:?}", client.local_addr(), client.peer_addr());
-        client.write_all(b"HTTP/1.1 200 Connection Established\r\nX-FlClash-RS-Test-Connect: native\r\n\r\n")?;
+        eprintln!(
+            "native CONNECT accepted: local={:?}, peer={:?}",
+            client.local_addr(),
+            client.peer_addr()
+        );
+        client.write_all(
+            b"HTTP/1.1 200 Connection Established\r\nX-FlClash-RS-Test-Connect: native\r\n\r\n",
+        )?;
     }
     client.flush()?;
     let issued = shared.authority.issue(&host)?;
@@ -232,21 +241,31 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
         request_header: header_map(&request.headers),
         request: Vec::new(),
     };
-    match forward(&request, &path, &host, port, framing, shared, &mut stream) {
+    let live = shared
+        .capturing
+        .load(Ordering::Relaxed)
+        .then(|| shared.capture.begin(&record, shared.config.max_body));
+    match forward(
+        &request,
+        &path,
+        &host,
+        port,
+        framing,
+        shared,
+        &mut stream,
+        live.as_ref(),
+    ) {
         Ok(response) => {
             record.request = response.request_body.clone();
             write_response(&mut stream, &response)?;
-            if shared.capturing.load(Ordering::Relaxed) {
-                shared.capture.push(
-                    record.finish_transfer(
-                        response.request_total,
-                        response.status,
-                        &response.headers,
-                        response.body,
-                        response.total,
-                    ),
-                    shared.config.max_body,
-                );
+            if let Some(live) = live {
+                live.finish(record.finish_transfer(
+                    response.request_total,
+                    response.status,
+                    &response.headers,
+                    response.body,
+                    response.total,
+                ));
             }
         }
         Err(error) => {
@@ -254,11 +273,11 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
                 return Err(error);
             }
             let message = format!("MITM 转发失败：{error}");
-            respond_error(&mut stream, 502, &message)?;
-            if shared.capturing.load(Ordering::Relaxed) {
+            if let Some(live) = live {
                 let summary = record.finish(0, &[], Vec::new(), &message);
-                shared.capture.push(summary, shared.config.max_body);
+                live.finish(summary);
             }
+            respond_error(&mut stream, 502, &message)?;
         }
     }
     stream.get_mut().conn.send_close_notify();
@@ -278,7 +297,6 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     }
     Ok(())
 }
-
 fn plain(
     client: TcpStream,
     reader: BufReader<TcpStream>,
@@ -326,6 +344,18 @@ fn plain_inner(
     let method = request.line.split_whitespace().next().unwrap_or("GET");
     let started = Instant::now();
     let start = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let mut record = ExchangeStart {
+        started,
+        start,
+        method: method.to_string(),
+        url: target.clone(),
+        request_header: header_map(&request.headers),
+        request: Vec::new(),
+    };
+    let live = shared
+        .capturing
+        .load(Ordering::Relaxed)
+        .then(|| shared.capture.begin(&record, shared.config.max_body));
     let mut lines = vec![if shared.config.upstream.is_some() {
         format!("{method} {target} HTTP/1.1")
     } else {
@@ -375,6 +405,7 @@ fn plain_inner(
         )?;
         upstream.flush()?;
         let mut upstream = BufReader::new(upstream);
+        let first_byte = response_first_byte(&mut upstream)?;
         let response = read_final_head(&mut upstream)?;
         let mut status_line = response.line.splitn(3, ' ');
         let _version = status_line.next();
@@ -383,6 +414,9 @@ fn plain_inner(
             .and_then(|value| value.parse().ok())
             .unwrap_or(0);
         let reason = status_line.next().unwrap_or("").to_string();
+        if let Some(live) = &live {
+            live.response(status, &response.headers, first_byte);
+        }
         let (response_body, streamed, total) = response_body(
             &mut upstream,
             &mut client,
@@ -410,11 +444,24 @@ fn plain_inner(
             }
             #[cfg(test)]
             eprintln!("plain upstream error: {error:#}");
+            if let Some(live) = live {
+                live.finish(record.finish(0, &[], Vec::new(), "上游转发失败"));
+            }
             respond_error(&mut client, 502, &format!("MITM 转发失败：{error}"))?;
             return Ok(());
         }
     };
     write_response(&mut client, &response)?;
+    if let Some(live) = live {
+        record.request = response.request_body.clone();
+        live.finish(record.finish_transfer(
+            response.request_total,
+            response.status,
+            &response.headers,
+            response.body,
+            response.total,
+        ));
+    }
     // A plain HTTP proxy connection is closed after one request. Send FIN
     // before dropping and drain what the client already queued, so Windows does
     // not turn the close into a reset.
@@ -428,29 +475,8 @@ fn plain_inner(
             Ok(_) => {}
         }
     }
-    if shared.capturing.load(Ordering::Relaxed) {
-        let record = ExchangeStart {
-            started,
-            start,
-            method: method.to_string(),
-            url: target,
-            request_header: header_map(&request.headers),
-            request: response.request_body.clone(),
-        };
-        shared.capture.push(
-            record.finish_transfer(
-                response.request_total,
-                response.status,
-                &response.headers,
-                response.body,
-                response.total,
-            ),
-            shared.config.max_body,
-        );
-    }
     Ok(())
 }
-
 fn tunnel(mut client: TcpStream, target: &str, shared: &Shared) -> Result<()> {
     let (host, port) = split_target(target)?;
     let mut upstream = connect_target(shared.config.upstream, &host, port)?;
@@ -526,6 +552,10 @@ struct Response {
     bodyless: bool,
 }
 
+fn response_first_byte<R: BufRead>(reader: &mut R) -> Result<Instant> {
+    anyhow::ensure!(!reader.fill_buf()?.is_empty(), "上游未返回响应");
+    Ok(Instant::now())
+}
 fn forward<W: Read + Write>(
     request: &Head,
     path: &str,
@@ -534,6 +564,7 @@ fn forward<W: Read + Write>(
     framing: RequestFraming,
     shared: &Shared,
     client: &mut W,
+    live: Option<&LiveCapture<'_>>,
 ) -> Result<Response> {
     let tls = client_tls(host, port, shared)?;
     let mut upstream = Buffered::new(tls);
@@ -574,6 +605,7 @@ fn forward<W: Read + Write>(
         shared.config.max_body,
     )?;
     upstream.flush()?;
+    let first_byte = response_first_byte(&mut upstream)?;
     let response = read_final_head(&mut upstream)?;
     let mut status_line = response.line.splitn(3, ' ');
     let _version = status_line.next();
@@ -582,6 +614,9 @@ fn forward<W: Read + Write>(
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
     let reason = status_line.next().unwrap_or("").to_string();
+    if let Some(live) = live {
+        live.response(status, &response.headers, first_byte);
+    }
     let (body, streamed, total) = response_body(
         &mut upstream,
         client,
@@ -605,7 +640,6 @@ fn forward<W: Read + Write>(
         total,
     })
 }
-
 #[derive(Clone, Copy)]
 enum RequestFraming {
     Empty,
@@ -1330,6 +1364,7 @@ impl<S: Read> BufRead for Buffered<S> {
     }
 }
 
+#[derive(Clone)]
 struct ExchangeStart {
     started: Instant,
     start: String,
@@ -1344,7 +1379,6 @@ struct Finished {
     request_body: Vec<u8>,
     response_body: Vec<u8>,
 }
-
 impl ExchangeStart {
     fn finish_transfer(
         self,
@@ -1427,6 +1461,83 @@ struct Record {
     stored: usize,
 }
 
+/// Reserve the ID at request start and settle it on every exit path. Eviction
+/// wins over a late completion; dropping a session must never leave it pending.
+struct LiveCapture<'a> {
+    capture: &'a Capture,
+    id: Option<i64>,
+    started: Instant,
+    max_body: usize,
+}
+
+impl LiveCapture<'_> {
+    fn response(&self, status: u16, headers: &[(String, String)], first_byte: Instant) {
+        if let Ok(mut inner) = self.capture.inner.lock() {
+            if let Some(record) = self.id.and_then(|id| inner.records.get_mut(&id)) {
+                record.detail.status = status.into();
+                record.detail.response_header = header_map(headers);
+                record.detail.ttfb = first_byte
+                    .saturating_duration_since(self.started)
+                    .as_millis()
+                    .min(i64::MAX as u128) as i64;
+            }
+        }
+    }
+    fn finish(mut self, finished: Finished) {
+        if let Some(id) = self.id.take() {
+            let mut record = Record::new(finished, id, self.max_body);
+            if let Ok(mut inner) = self.capture.inner.lock() {
+                // Do not resurrect an entry removed by either history quota.
+                let Some(old) = inner.records.remove(&id) else {
+                    return;
+                };
+                record.detail.ttfb = old.detail.ttfb;
+                inner.bytes = inner.bytes.saturating_sub(old.stored) + record.stored;
+                inner.records.insert(id, record);
+                self.capture.trim(&mut inner);
+            }
+        }
+    }
+}
+
+impl Drop for LiveCapture<'_> {
+    fn drop(&mut self) {
+        let Some(id) = self.id.take() else {
+            return;
+        };
+        if let Ok(mut inner) = self.capture.inner.lock() {
+            if let Some(record) = inner.records.get_mut(&id) {
+                record.detail.pending = false;
+                record.detail.duration =
+                    self.started.elapsed().as_millis().min(i64::MAX as u128) as i64;
+                record.detail.error = "交换中断（客户端或上游连接未正常完成）".into();
+            }
+        }
+    }
+}
+
+impl Record {
+    fn new(mut finished: Finished, id: i64, max_body: usize) -> Self {
+        finished.detail.id = id;
+        let request_body = capture_body(
+            &finished.request_body,
+            &finished.detail.request_header,
+            max_body,
+        );
+        let response_body = capture_body(
+            &finished.response_body,
+            &finished.detail.response_header,
+            max_body,
+        );
+        let stored = request_body.data.len() + response_body.data.len();
+        Self {
+            detail: finished.detail,
+            request_body,
+            response_body,
+            stored,
+        }
+    }
+}
 impl Capture {
     fn new(entries: usize, bytes: usize) -> Self {
         Self {
@@ -1441,37 +1552,43 @@ impl Capture {
         }
     }
 
-    fn push(&self, mut finished: Finished, max_body: usize) {
+    fn begin(&self, start: &ExchangeStart, max_body: usize) -> LiveCapture<'_> {
+        let mut pending = start.clone().finish(0, &[], Vec::new(), "");
+        pending.detail.pending = true;
+        pending.detail.duration = 0;
+        let id = self.insert(pending, max_body);
+        LiveCapture {
+            capture: self,
+            id: Some(id),
+            started: start.started,
+            max_body,
+        }
+    }
+
+    #[cfg(test)]
+    fn push(&self, finished: Finished, max_body: usize) {
+        self.insert(finished, max_body);
+    }
+
+    fn insert(&self, finished: Finished, max_body: usize) -> i64 {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
-        finished.detail.id = id;
-        let request_body = capture_body(
-            &finished.request_body,
-            &finished.detail.request_header,
-            max_body,
-        );
-        let response_body = capture_body(
-            &finished.response_body,
-            &finished.detail.response_header,
-            max_body,
-        );
-        let stored = request_body.data.len() + response_body.data.len();
-        let record = Record {
-            detail: finished.detail,
-            request_body,
-            response_body,
-            stored,
-        };
+        let record = Record::new(finished, id, max_body);
         if let Ok(mut inner) = self.inner.lock() {
-            inner.bytes += stored;
+            inner.bytes += record.stored;
             inner.order.push_back(id);
             inner.records.insert(id, record);
-            while inner.order.len() > self.entries || inner.bytes > self.bytes {
-                let Some(oldest) = inner.order.pop_front() else {
-                    break;
-                };
-                if let Some(removed) = inner.records.remove(&oldest) {
-                    inner.bytes = inner.bytes.saturating_sub(removed.stored);
-                }
+            self.trim(&mut inner);
+        }
+        id
+    }
+
+    fn trim(&self, inner: &mut Captured) {
+        while inner.order.len() > self.entries || inner.bytes > self.bytes {
+            let Some(oldest) = inner.order.pop_front() else {
+                break;
+            };
+            if let Some(removed) = inner.records.remove(&oldest) {
+                inner.bytes = inner.bytes.saturating_sub(removed.stored);
             }
         }
     }
@@ -1912,6 +2029,170 @@ mod tests {
         assert_eq!(base64::decode(&snapshot.2.data), b"response");
     }
 
+    fn live_fixture() -> ExchangeStart {
+        ExchangeStart {
+            started: Instant::now(),
+            start: "2026-11-18T00:00:00Z".into(),
+            method: "POST".into(),
+            url: "http://example.invalid/live".into(),
+            request_header: BTreeMap::from([("Content-Type".into(), vec!["text/plain".into()])]),
+            request: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn live_capture_keeps_one_id_publishes_headers_and_settles_all_exit_paths() {
+        let capture = Capture::new(8, 4096);
+        let mut start = live_fixture();
+        let live = capture.begin(&start, 1024);
+        let id = capture.summaries()[0].id;
+        assert!(capture.exchange(id).unwrap().pending);
+        assert!(
+            !super::super::exchange_rule::Menu::for_exchange(&capture.exchange(id).unwrap())
+                .map_local
+        );
+        let first_byte = start.started + Duration::from_millis(17);
+        live.response(
+            200,
+            &[("Content-Type".into(), "text/plain".into())],
+            first_byte,
+        );
+        let pending = capture.exchange(id).unwrap();
+        assert!(pending.pending);
+        assert_eq!(pending.status, 200);
+        assert_eq!(pending.ttfb, 17);
+        start.request = b"request".to_vec();
+        live.finish(start.finish(
+            200,
+            &[("Content-Type".into(), "text/plain".into())],
+            b"response".to_vec(),
+            "",
+        ));
+        let (done, request, response) = capture.snapshot(id).unwrap();
+        assert!(!done.pending);
+        assert_eq!(done.ttfb, 17);
+        assert_eq!(capture.summaries().len(), 1);
+        assert_eq!(base64::decode(&request.data), b"request");
+        assert_eq!(base64::decode(&response.data), b"response");
+        let start = live_fixture();
+        let live = capture.begin(&start, 1024);
+        let abandoned = capture.summaries().last().unwrap().id;
+        drop(live);
+        let done = capture.exchange(abandoned).unwrap();
+        assert!(!done.pending);
+        assert!(done.error.contains("交换中断"));
+    }
+
+    #[test]
+    fn completing_evicted_live_requests_never_resurrects_records_or_exceeds_byte_quota() {
+        let capture = Capture::new(1, 16);
+        let first = live_fixture();
+        let live = capture.begin(&first, 1024);
+        let old = capture.summaries()[0].id;
+        let second = live_fixture();
+        let other = capture.begin(&second, 1024);
+        let current = capture.summaries()[0].id;
+        live.finish(first.finish(200, &[], b"old".to_vec(), ""));
+        assert!(capture.exchange(old).is_none());
+        assert_eq!(capture.summaries()[0].id, current);
+        other.finish(second.finish(200, &[], vec![0; 128], ""));
+        assert!(capture.summaries().is_empty());
+        assert_eq!(capture.inner.lock().unwrap().bytes, 0);
+    }
+
+    #[test]
+    fn an_inflight_http_exchange_is_visible_and_finishes_after_capture_is_disabled() {
+        let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = origin.local_addr().unwrap();
+        let (began, waiting) = std::sync::mpsc::channel();
+        let (release, held) = std::sync::mpsc::channel();
+        let server = thread::spawn(move || {
+            for step in 0..2 {
+                let (mut socket, _) = origin.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut input = BufReader::new(socket.try_clone().unwrap());
+                assert!(read_head(&mut input).unwrap().is_some());
+                if step == 0 {
+                    began.send(()).unwrap();
+                    held.recv_timeout(Duration::from_secs(5)).unwrap();
+                }
+                socket
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                    )
+                    .unwrap();
+                socket.flush().unwrap();
+                let _ = input.read_to_end(&mut Vec::new());
+            }
+        });
+        let proxy = Proxy::start(Config {
+            data: temporary(),
+            listen: "127.0.0.1:0".parse().unwrap(),
+            upstream: None,
+            decrypt: Vec::new(),
+            capture: true,
+            capture_entries: 10,
+            capture_bytes: 1 << 20,
+            max_body: 1024,
+            extra_roots: Vec::new(),
+        })
+        .unwrap();
+        let proxy_address = proxy.address();
+        let request = move || {
+            let mut socket = TcpStream::connect(proxy_address).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            write!(
+                socket,
+                "GET http://{address}/live HTTP/1.1\r\nHost: {address}\r\n\r\n"
+            )
+            .unwrap();
+            read_all(&mut socket)
+        };
+        let client = thread::spawn(request);
+        waiting.recv_timeout(Duration::from_secs(5)).unwrap();
+        let capture = proxy.capture();
+        let pending = capture.summaries();
+        assert_eq!(pending.len(), 1);
+        assert!(pending[0].pending);
+        let id = pending[0].id;
+        proxy.set_capture(false);
+        release.send(()).unwrap();
+        let answer = client.join().unwrap();
+        let observed = capture.exchange(id).map(|row| {
+            (
+                row.pending,
+                row.status,
+                row.request_size,
+                row.response_size,
+                row.error,
+            )
+        });
+        assert!(
+            answer.ends_with("ok"),
+            "client received {} bytes, prefix={:02x?}; capture={observed:?}",
+            answer.len(),
+            &answer.as_bytes()[..answer.len().min(32)]
+        );
+        let done = capture.exchange(id).unwrap();
+        assert!(!done.pending);
+        assert_eq!(done.status, 200);
+        assert_eq!(done.response_size, 2);
+        assert_eq!(base64::decode(&capture.body(id, true).unwrap().data), b"ok");
+        assert!(request().ends_with("ok"));
+        assert_eq!(
+            capture.summaries().len(),
+            1,
+            "capture-off requests must not appear on completion"
+        );
+        server.join().unwrap();
+        drop(proxy);
+        settle();
+    }
+
     #[test]
     fn uploads_keep_wire_framing_and_capture_only_a_prefix() {
         let size = 5 * 1024 * 1024;
@@ -2094,10 +2375,9 @@ mod tests {
         assert!(answer.ends_with("hello"), "{answer}");
         received.send(()).unwrap();
         origin_thread.join().unwrap();
-        // FIN reaches the client before the proxy finishes its bounded drain
-        // and publishes history. Wait for publication, not an arbitrary sleep.
+        // An ID is now published at request start; await finalization too.
         let deadline = Instant::now() + Duration::from_secs(3);
-        while proxy.capture().summaries().is_empty() {
+        while !proxy.capture().summaries().iter().any(|r| !r.pending) {
             assert!(Instant::now() < deadline, "proxy did not publish the completed request");
             thread::sleep(Duration::from_millis(10));
         }
@@ -2167,7 +2447,7 @@ mod tests {
         received.send(()).unwrap();
         server.join().unwrap();
         let deadline = Instant::now() + Duration::from_secs(3);
-        while proxy.capture().summaries().is_empty() {
+        while !proxy.capture().summaries().iter().any(|r| !r.pending) {
             assert!(Instant::now() < deadline);
             thread::sleep(Duration::from_millis(10));
         }
