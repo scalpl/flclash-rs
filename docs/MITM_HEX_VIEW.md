@@ -15,7 +15,7 @@
 
 ## 仍未迁移
 
-富媒体图片直接预览、正文完整文本编辑器的高亮 / 折叠等功能仍未完成。十六进制页不代表 HTTP/2、gRPC 传输、WebSocket / QUIC、重写或 MITM 脚本已经实现。
+已补静态图片预览和完整文本只读查看，见 MITM_BODY_CONTENT.md；动画及语法高亮 / 搜索 / 折叠仍未完整迁移。十六进制页不代表 HTTP/2、gRPC 传输、WebSocket / QUIC、重写或 MITM 脚本已经实现。
 
 当前代码在 `port/mitm-live-capture` 工作分支，真实网络回归尚有未解决的重置问题，不替换稳定发布程序。具体检查结果记录在 `PROGRESS_2026-11-18.md`。
 

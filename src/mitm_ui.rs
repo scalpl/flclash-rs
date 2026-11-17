@@ -1,4 +1,4 @@
-//! Adapt module state to Slint; persistence and network work stay in mitm::manager.
+//! Adapt module and frozen body state to Slint; network work stays in the worker.
 use crate::mitm::{
     manager::View,
     module::{ArgumentType, SkipReason},
@@ -56,6 +56,48 @@ pub fn body(window: &AppWindow, view: Option<&crate::mitm::hex::View>) {
             .into(),
     );
     window.set_mitm_body_footer(view.map(|v| v.footer.as_str()).unwrap_or_default().into());
+    let kind = view
+        .map(|v| match v.kind {
+            crate::mitm::body::Kind::Binary => 0,
+            crate::mitm::body::Kind::Text => 1,
+            crate::mitm::body::Kind::Image => 2,
+        })
+        .unwrap_or(0);
+    window.set_mitm_body_kind(kind);
+    window.set_mitm_body_mode(if view.is_some_and(|v| v.show_content) {
+        kind
+    } else {
+        0
+    });
+    window.set_mitm_body_text(view.map(|v| v.text.as_ref()).unwrap_or_default().into());
+    window.set_mitm_body_language(
+        view.and_then(|v| v.language)
+            .map(|language| match language {
+                crate::mitm::body::Language::Text => "普通文本",
+                crate::mitm::body::Language::Json => "JSON",
+                crate::mitm::body::Language::JavaScript => "JavaScript",
+                crate::mitm::body::Language::Xml => "XML",
+            })
+            .unwrap_or("")
+            .into(),
+    );
+    let preview = view.and_then(|v| v.image.as_ref());
+    window.set_mitm_body_image_valid(preview.is_some());
+    window.set_mitm_body_image_height(preview.map(|image| image.height as i32).unwrap_or(0));
+    window.set_mitm_body_image_width(preview.map(|image| image.width as i32).unwrap_or(0));
+    window.set_mitm_body_image(
+        preview
+            .map(|image| {
+                slint::Image::from_rgba8(
+                    slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                        &image.rgba,
+                        image.width,
+                        image.height,
+                    ),
+                )
+            })
+            .unwrap_or_default(),
+    );
 }
 
 #[cfg(test)]

@@ -1970,7 +1970,12 @@ impl Worker {
                 let capture = self.mitm.as_ref().context("MITM 代理未启动")?.capture();
                 let (exchange, request, reply) = capture.snapshot(id).context("交换记录已被清理，请重新选择")?;
                 let sequence = self.mitm_body_sequence.wrapping_add(1).max(1);
-                let view = crate::mitm::hex::View::new(sequence, &exchange, if response {&reply} else {&request}, response)?;
+                let mut view = crate::mitm::hex::View::new(sequence, &exchange, if response {&reply} else {&request}, response)?;
+                view.show_content = match args.get(2).map(String::as_str).unwrap_or("") {
+                    "" | "hex" => false,
+                    "preview" => true,
+                    _ => bail!("无效的正文显示方式"),
+                };
                 self.mitm_body_sequence = sequence;
                 self.mitm_body_view = Some(Arc::new(view));
                 return Ok(());

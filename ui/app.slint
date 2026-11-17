@@ -846,6 +846,14 @@ export component AppWindow inherits Window {
     in property <string> mitm-body-title;
     in property <string> mitm-body-count;
     in property <string> mitm-body-footer;
+    in property <int> mitm-body-kind;
+    in-out property <int> mitm-body-mode:0;
+    in property <string> mitm-body-text;
+    in property <string> mitm-body-language;
+    in property <image> mitm-body-image;
+    in property <bool> mitm-body-image-valid;
+    in property <int> mitm-body-image-height;
+    in property <int> mitm-body-image-width;
     in property <[string]> mitm-body-rows4;
     in property <[string]> mitm-body-rows8;
     in property <[string]> mitm-body-rows12;
@@ -1037,7 +1045,7 @@ export component AppWindow inherits Window {
                 if root.page == 19 || root.page == 20: Action { label: "返回 MITM"; clicked => { root.page = 18; root.navigate(18); } }
                 if root.page == 21: Action {label:"返回交换记录";clicked=>{root.page=19;root.navigate(19);}}
                 if root.page >= 7 && root.page != 15 && root.page != 19 && root.page != 20 && root.page != 21: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块","十六进制"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:root.page==3 ? 118px : 144px;height:44px;
                     HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size:24px;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
                     feed-menu := PopupWindow {y:48px;width:180px;height:104px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;spacing:0px;
@@ -1650,7 +1658,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}
-                    if (root.mitm-detail-tab==1 && root.mitm-detail-request-body) || (root.mitm-detail-tab==2 && root.mitm-can-body): Action {label:"十六进制";enabled:!root.busy;clicked=>{root.tool-action("mitm-body",root.mitm-detail-id,root.mitm-detail-tab==1 ? "request" : "response","","");}}
+                    if (root.mitm-detail-tab==1 && root.mitm-detail-request-body) || (root.mitm-detail-tab==2 && root.mitm-can-body): Action {label:"查看正文";enabled:!root.busy;clicked=>{root.tool-action("mitm-body",root.mitm-detail-id,root.mitm-detail-tab==1 ? "request" : "response","preview","");}}
                     Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 260px,100px);}}}
                 if root.mitm-detail != "": HorizontalLayout { height:36px; spacing: 8px;
                     Action { label:"概览"; primary:root.mitm-detail-tab==0; clicked=>{root.mitm-detail-tab=0;} }
@@ -1665,13 +1673,24 @@ export component AppWindow inherits Window {
                 HorizontalLayout {spacing:8px;Heading {text:root.mitm-body-title;}Rectangle {horizontal-stretch:1;}
                     Action {label:"复制 Base64";enabled:!root.busy && root.mitm-body-sequence!="";clicked=>{root.mitm-body-copy-request();}}
                 }
-                Caption {text:root.mitm-body-title+" · "+root.mitm-body-count+" 字节 · 每行 "+root.mitm-body-columns+" 字节";wrap:word-wrap;}
+                if root.mitm-body-sequence!="": HorizontalLayout {spacing:8px;
+                    if root.mitm-body-kind==1: Action {label:"完整文本";primary:root.mitm-body-mode==1;clicked=>{root.mitm-body-mode=1;}}
+                    if root.mitm-body-kind==2: Action {label:"图片";primary:root.mitm-body-mode==2;clicked=>{root.mitm-body-mode=2;}}
+                    Action {label:"十六进制";primary:root.mitm-body-mode==0;clicked=>{root.mitm-body-mode=0;}}
+                    Rectangle {horizontal-stretch:1;}
+                }
+                Caption {text:root.mitm-body-title+" · "+root.mitm-body-count+" 字节"+(root.mitm-body-mode==0 ? " · 每行 "+root.mitm-body-columns+" 字节" : root.mitm-body-mode==1 ? " · "+root.mitm-body-language : "");wrap:word-wrap;}
                 if root.mitm-body-footer!="": Caption {text:root.mitm-body-footer;wrap:word-wrap;}
                 if root.mitm-body-sequence=="": Caption {text:"正文已清理，请返回交换记录重新选择。";wrap:word-wrap;}
-                ListView {vertical-stretch:1;
+                if root.mitm-body-mode==0: ListView {vertical-stretch:1;
                     for line in root.mitm-body-columns==16 ? root.mitm-body-rows16 : root.mitm-body-columns==12 ? root.mitm-body-rows12 : root.mitm-body-columns==8 ? root.mitm-body-rows8 : root.mitm-body-rows4: Text {
                         text:line;font-family:"Consolas";font-size:12px;height:18px;color:Theme.text;wrap:no-wrap;
                     }
+                }
+                if root.mitm-body-mode==1: TextEdit {text:root.mitm-body-text;read-only:true;font-family:"Consolas";font-size:12px;vertical-stretch:1;}
+                if root.mitm-body-mode==2: Rectangle {vertical-stretch:1;
+                    if root.mitm-body-image-valid: Image {x:0px;y:0px;source:root.mitm-body-image;width:parent.width;height:min(240px,parent.height,root.mitm-body-image-height*1px,parent.width*root.mitm-body-image-height/max(1,root.mitm-body-image-width));image-fit:contain;}
+                    if !root.mitm-body-image-valid: Caption {x:0px;y:0px;text:"无法预览图片，可切换十六进制查看原始字节。";width:parent.width;wrap:word-wrap;}
                 }
             }
 

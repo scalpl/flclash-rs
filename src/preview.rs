@@ -541,6 +541,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     let body = crate::mitm::hex::View {
         sequence:77, title:"响应正文".into(), footer:"正文已截断；只复制已捕获字节。".into(),
         bytes:(0..=255).cycle().take(4099).collect::<Vec<u8>>().into(),
+        kind:crate::mitm::body::Kind::Binary,text:Default::default(),language:None,image:None,show_content:false,
     };
     crate::mitm_ui::body(&app,Some(&body));
     app.set_page(21);
@@ -572,6 +573,66 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     click(285.0,44.0);
     assert_eq!(app.get_page(),19,"hex view back button must return to exchanges");
     frame(&app,&surface,dir,"mitm-hex-back")?;
+    let exchange:crate::mitm::MitmExchange=serde_json::from_value(serde_json::json!({"id":1,"start":"fixture","response-header":{"Content-Type":["text/plain; charset=utf-8"]}}))?;
+    let full_text="完整正文行\n".repeat(7000)+"末尾验证";
+    let data=crate::mitm::MitmBody {data:crate::mitm::base64::encode(full_text.as_bytes()),..Default::default()};
+    let mut view=crate::mitm::hex::View::new(88,&exchange,&data,true)?;
+    view.show_content=true;
+    crate::mitm_ui::body(&app,Some(&view));
+    app.set_page(21);
+    assert_eq!(app.get_mitm_body_mode(),1);
+    assert!(app.get_mitm_body_text().ends_with("末尾验证"));
+    assert!(app.get_mitm_body_text().chars().count()>24_000);
+    frame(&app,&surface,dir,"mitm-body-full-text")?;
+    click(400.0,300.0);
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {text:slint::platform::Key::Control.into()});
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {text:slint::platform::Key::End.into()});
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased {text:slint::platform::Key::End.into()});
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased {text:slint::platform::Key::Control.into()});
+    frame(&app,&surface,dir,"mitm-body-full-text-end")?;
+    click(373.0,150.0);
+    assert_eq!(app.get_mitm_body_mode(),0);
+    frame(&app,&surface,dir,"mitm-body-text-as-hex")?;
+    click(279.0,150.0);
+    assert_eq!(app.get_mitm_body_mode(),1);
+    frame(&app,&surface,dir,"mitm-body-text-return")?;
+    surface.set_size(PhysicalSize::new(500,740));
+    frame(&app,&surface,dir,"mitm-body-text-narrow")?;
+    use image::ImageEncoder;
+    let raster=image::RgbaImage::from_fn(640,360,|x,y|image::Rgba([((x/5)%256) as u8,((y/2)%256) as u8,210,if x<320 {255}else{120}]));
+    let mut png=Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png).write_image(raster.as_raw(),640,360,image::ExtendedColorType::Rgba8)?;
+    let mut image_exchange=exchange.clone();
+    image_exchange.response_header.insert("Content-Type".into(),vec!["image/png".into()]);
+    let data=crate::mitm::MitmBody {data:crate::mitm::base64::encode(&png),..Default::default()};
+    let mut view=crate::mitm::hex::View::new(89,&image_exchange,&data,true)?;
+    view.show_content=true;
+    crate::mitm_ui::body(&app,Some(&view));
+    assert!(app.get_mitm_body_image_valid());
+    assert_eq!(app.get_mitm_body_mode(),2);
+    frame(&app,&surface,dir,"mitm-body-image-narrow")?;
+    surface.set_size(PhysicalSize::new(1176,816));
+    frame(&app,&surface,dir,"mitm-body-image-wide")?;
+    app.set_dark(true);
+    frame(&app,&surface,dir,"mitm-body-image-dark")?;
+    app.set_dark(false);
+    click(373.0,150.0);
+    assert_eq!(app.get_mitm_body_mode(),0);
+    frame(&app,&surface,dir,"mitm-body-image-as-hex")?;
+    let data=crate::mitm::MitmBody {data:crate::mitm::base64::encode(b"broken image"),..Default::default()};
+    let mut view=crate::mitm::hex::View::new(90,&image_exchange,&data,true)?;
+    view.show_content=true;
+    crate::mitm_ui::body(&app,Some(&view));
+    assert!(!app.get_mitm_body_image_valid());
+    frame(&app,&surface,dir,"mitm-body-image-fallback")?;
+    click(373.0,150.0);
+    assert_eq!(app.get_mitm_body_mode(),0);
+    frame(&app,&surface,dir,"mitm-body-broken-as-hex")?;
+    crate::mitm_ui::body(&app,None);
+    assert!(app.get_mitm_body_text().is_empty());
+    assert!(!app.get_mitm_body_image_valid());
+    assert_eq!(app.get_mitm_body_image().size().width,0);
+    frame(&app,&surface,dir,"mitm-body-content-cleared")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
