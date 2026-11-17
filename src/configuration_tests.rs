@@ -500,10 +500,16 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
                 let mut first = [0u8; 1];
                 // A proxy may open and abandon a connection before sending a
                 // request. That must not terminate this three-response fixture.
-                if candidate.peek(&mut first).unwrap() == 0 {
-                    continue;
+                match candidate.peek(&mut first) {
+                    Ok(0) => continue,
+                    // Windows can report an abandoned preconnection as RST
+                    // instead of EOF. Neither has sent an HTTP request, so
+                    // neither consumes a response slot. Real request failures
+                    // and all response assertions remain failures below.
+                    Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => continue,
+                    Ok(_) => break candidate,
+                    Err(error) => panic!("script fixture initial read failed: {error}"),
                 }
-                break candidate;
             };
             socket
                 .set_read_timeout(Some(Duration::from_secs(5)))
