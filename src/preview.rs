@@ -24,6 +24,27 @@ impl Platform for Offscreen {
 pub fn render(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     render_inner(dir, None)
 }
+pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    app.set_page(10);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    frame(&app, &surface, dir, "backup-light")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "backup-dark")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "backup-narrow-dark")?;
+    app.set_dark(false);
+    frame(&app, &surface, dir, "backup-narrow-light")?;
+    app.hide()?;
+    Ok(())
+}
 pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use crate::mitm::{
         manager::{Consent, Editor, View},

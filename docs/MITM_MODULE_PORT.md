@@ -12,6 +12,7 @@
 | `src/mitm/module/stash.rs` | Stash YAML、参数类型 / JSON 转义、HTTP 各类列表、mock、script-providers、cron | 同文件的 `parseStash`、`_readStash*` |
 | `src/mitm/modules.rs` | 模块索引 / 正文保存、更新、参数、顺序、附件、启用确认、资源缓存 / 下载 / 清理 | `lib/models/common.dart:MitmModule`、`database/mitm_modules.dart`、`providers/actions/mitm_modules.dart` |
 | `src/mitm/manager.rs` | worker 动作、后台导入 / 更新 / 修复、编辑冲突与脚本确认状态 | `providers/actions/mitm_modules.dart`、`features/mitm/module_editor.dart` |
+| `src/mitm/backup.rs` | 本地模块正文 / 附件备份、索引追加恢复、失败文件回滚 | `common/backup.dart:BackupEntries`、`providers/actions/backup.dart` |
 | `src/mitm_ui.rs`、`ui/mitm-modules.slint` | 工具 → MITM → 模块：列表、详情、参数、附件、解析内容、编辑与确认弹窗 | `views/config/mitm_modules.dart`、`features/mitm/module_editor.dart` |
 | `src/mitm/module/links.rs` | 安装链接解析、附件命名、向 INI 节追加交换记录规则的辅助 | `common/mitm_module.dart` |
 | `tests/fixtures/mitm-stash.yaml` | 原版 Stash 测试样例副本，仅示例域名 | `test/common/mitm_module_test.dart` 中 `a Stash override` |
@@ -32,7 +33,7 @@
 
 ## 尚待完成
 
-1. 模块备份 / 恢复、完整拖放排序和原版富文本代码编辑器；当前已有上移 / 下移排序及保留草稿的原生文本编辑器。
+1. 完整拖放排序和原版富文本代码编辑器；当前已有上移 / 下移排序及保留草稿的原生文本编辑器。模块已接 RS 本地 / WebDAV 备份恢复，尚不支持原版 SQLite 备份，边界见 `MITM_MODULE_BACKUP.md`。
 2. 交换记录菜单中的“添加拒绝规则 / 添加 map-local 规则”接线；安装链接已可从 URL 导入框使用，相关规则 / 附件命名辅助已移植。
 3. 定时 / 事件 / 手动脚本任务运行。启用和代码变化后的确认已接 UI；取消保持关闭，不代表运行引擎已经可用。
 4. `MitmRules` 校验及代理执行：URL / 头 / body 重写、map-local、MITM JS 上下文。配置脚本 `main(config)` 引擎不能直接当作同一种 API。

@@ -79,6 +79,25 @@ fn local_module_editor_persists_and_stale_save_keeps_newer_source() {
         .contains("newer.example"));
     assert!(m.view().editor.is_some());
 }
+
+#[test]
+fn restore_waits_for_module_jobs_and_unfinished_user_actions() {
+    let f = Fixture::new();
+    let mut m = f.manager();
+    assert!(m.ensure_restore_idle().is_ok());
+    command(&mut m, "module-new", &[]);
+    assert!(m.ensure_restore_idle().is_err());
+    command(&mut m, "module-cancel-edit", &[]);
+    assert!(m.ensure_restore_idle().is_ok());
+    command(
+        &mut m,
+        "module-import-url",
+        &["https://example.invalid/module"],
+    );
+    assert!(m.ensure_restore_idle().is_err());
+    // The job remains queued; this test never contacts the network.
+    assert_eq!(m.view().updating.len(), 1);
+}
 #[test]
 fn script_offer_cancel_and_changed_scope_require_fresh_confirmation() {
     let f = Fixture::new();

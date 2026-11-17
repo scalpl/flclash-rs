@@ -194,6 +194,11 @@ fn main() {
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().collect();
+    if args.get(1).is_some_and(|a| a == "--render-backup-preview") {
+        return preview::render_backup(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-mitm-modules-preview") {
         return preview::render_mitm_modules(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,

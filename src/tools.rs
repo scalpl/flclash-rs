@@ -18,6 +18,8 @@ struct SavedProfile {
 }
 #[derive(Serialize, Deserialize)]
 struct Backup {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mitm_modules: Option<crate::mitm::backup::Saved>,
     #[serde(default)]
     config_resources: Option<crate::configuration::Resources>,
     format: String,
@@ -139,6 +141,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         bail!("当前选中的配置不存在，无法创建完整备份");
     }
     let backup = Backup {
+        mitm_modules: crate::mitm::backup::capture(&store.dir, MAX_ARCHIVE as usize / 2)?,
         config_resources: Some(settings.config_resources.clone()),
         format: "flclash-rs-config".into(),
         version: 1,
@@ -201,6 +204,9 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         bail!("不支持的备份格式或版本");
     }
     parse_overrides(&backup.overrides)?;
+    if let Some(modules) = &backup.mitm_modules {
+        modules.validate()?;
+    }
     if backup.profiles.len() > 1000 {
         bail!("备份配置数量超过 1000");
     }
@@ -368,6 +374,11 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     restored_settings.close_to_tray = backup.close_to_tray;
     restored_settings.auto_run = backup.auto_run;
     restored_settings.silent_launch = backup.silent_launch;
+    let mut module_restore = backup
+        .mitm_modules
+        .as_ref()
+        .map(|modules| modules.install(&store.dir))
+        .transpose()?;
     let result = (|| -> Result<()> {
         save_overrides(store, &backup.overrides)?;
         store.write("profiles.json", &serde_json::to_vec_pretty(&list)?)?;
@@ -381,6 +392,9 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         return Err(error);
     }
     *settings = restored_settings;
+    if let Some(restored) = &mut module_restore {
+        restored.commit();
+    }
     created.committed = true;
     Ok(count)
 }
@@ -463,6 +477,7 @@ mod tests {
     fn restoring_old_backup_preserves_local_log_preference() {
         let target = temp();
         let mut manifest = serde_json::to_value(Backup {
+            mitm_modules: None,
             format: "flclash-rs-config".into(),
             version: 1,
             active: String::new(),
@@ -607,6 +622,7 @@ mod tests {
         target.write("profiles.json", b"[]").unwrap();
         save_overrides(&target, "ipv6: false").unwrap();
         let backup = Backup {
+            mitm_modules: None,
             config_resources: None,
             format: "flclash-rs-config".into(),
             version: 1,

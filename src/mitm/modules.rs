@@ -477,7 +477,7 @@ fn validate_resources(resources: &BTreeMap<String, String>) -> Result<()> {
     }
     Ok(())
 }
-fn validate(module: &Module) -> Result<()> {
+pub(super) fn validate(module: &Module) -> Result<()> {
     if module.id <= 0 {
         bail!("无效的 MITM 模块 ID");
     }

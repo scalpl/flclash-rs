@@ -2223,6 +2223,7 @@ impl Worker {
                 );
             }
             "restore" | "dav-restore" => {
+                self.mitm_modules.ensure_restore_idle()?;
                 if self.api.is_some() || self.child.is_some() {
                     bail!("恢复前请停止本程序的内核并断开连接，恢复后再启动");
                 }
@@ -2246,9 +2247,12 @@ impl Worker {
                     let _ = std::fs::remove_file(temporary);
                 }
                 let count = result?;
+                self.mitm_modules.command("module-list", &[])?;
+                self.mitm_modules.request_scan();
+                self.apply_module_hosts()?;
                 self.settings_revision += 1;
                 self.tool_info =
-                    format!("已恢复 {count} 个配置，现有配置保留；点击启动加载恢复的配置");
+                    format!("已恢复 {count} 个配置及备份中的 MITM 模块，现有内容保留；远程模块启用 MITM 后重新下载");
             }
             "save-overrides" => {
                 self.save_overrides(a)?;

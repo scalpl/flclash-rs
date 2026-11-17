@@ -7,6 +7,7 @@
 //! tells a missing method apart from a failed one instead of pretending the
 //! feature works. Progress and open core work: docs/MITM_PLAN.md.
 pub mod base64;
+pub mod backup;
 pub mod body;
 pub mod ca;
 pub mod export;

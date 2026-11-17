@@ -111,6 +111,15 @@ impl Manager {
     pub fn request_scan(&mut self) {
         self.scan = Instant::now() - Duration::from_secs(60);
     }
+    pub fn ensure_restore_idle(&self) -> Result<()> {
+        if self.running.is_some() || !self.queue.is_empty() {
+            bail!("MITM 模块正在下载，请完成后再恢复备份");
+        }
+        if self.view.editor.is_some() || self.view.consent.is_some() {
+            bail!("请先完成或取消 MITM 模块编辑和脚本确认，再恢复备份");
+        }
+        Ok(())
+    }
     fn state(&mut self) -> &mut View {
         Arc::make_mut(&mut self.view)
     }

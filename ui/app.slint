@@ -1452,13 +1452,20 @@ export component AppWindow inherits Window {
                     Caption { text: "设置保存为独立覆写，更新订阅时保留；连接本地内核时重新加载生效。"; wrap: word-wrap; }
                 }
             }
-            if root.page == 10: ScrollView {
-                VerticalLayout { spacing: 18px;
-                    Card { height: 260px; VerticalLayout { padding: 22px; spacing: 14px;
+            if root.page == 10: backup-scroll := ScrollView {
+                min-width: 0px;
+                content-width: self.visible-width;
+                horizontal-scrollbar-policy: always-off;
+                VerticalLayout { width: backup-scroll.visible-width; min-width: 0px; spacing: 18px;
+                    backup-card := Card { min-width: 0px; height: max(260px, 216px + backup-path-label.preferred-height + backup-description.preferred-height + (self.width < 480px ? 50px : 0px)); VerticalLayout { padding: 22px; spacing: 14px;
                         Heading { text: "本地配置备份"; }
-                        Caption { text: "ZIP 文件路径（备份使用新文件名；恢复填写已有文件）"; }
+                        backup-path-label := Caption { width: backup-card.width - 44px; height: self.preferred-height; text: "ZIP 文件路径（备份使用新文件名；恢复填写已有文件）"; wrap: word-wrap; }
                         HorizontalLayout { spacing: 8px;
                             LineEdit { text <=> root.backup-path; horizontal-stretch: 1; }
+                            if backup-card.width >= 480px: Action { label: "选择文件"; enabled: !root.busy; clicked => { root.tool-action("choose-backup", "open", "", "", ""); } }
+                            if backup-card.width >= 480px: Action { label: "另存为"; enabled: !root.busy; clicked => { root.tool-action("choose-backup", "save", "", "", ""); } }
+                        }
+                        if backup-card.width < 480px: HorizontalLayout { spacing: 10px;
                             Action { label: "选择文件"; enabled: !root.busy; clicked => { root.tool-action("choose-backup", "open", "", "", ""); } }
                             Action { label: "另存为"; enabled: !root.busy; clicked => { root.tool-action("choose-backup", "save", "", "", ""); } }
                         }
@@ -1466,9 +1473,9 @@ export component AppWindow inherits Window {
                             Action { label: "备份"; primary: true; enabled: !root.busy; clicked => { root.tool-action("backup", root.backup-path, "", "", ""); } }
                             Action { label: "恢复"; enabled: !root.busy && !root.connected && !root.owned-core; clicked => { root.tool-action("restore", root.backup-path, "", "", ""); } }
                         }
-                        Caption { text: "包含订阅、配置、主题与覆写。恢复会追加配置，保留本机控制器及密钥；请先停止内核并断开连接。"; wrap: word-wrap; }
+                        backup-description := Caption { width: backup-card.width - 44px; height: self.preferred-height; text: "包含订阅、配置、主题、覆写及 MITM 模块。本地模块正文和附件会备份，远程缓存会重新下载。恢复会追加内容并保留本机控制器及密钥；请先停止内核并断开连接。"; wrap: word-wrap; }
                     } }
-                    Card { height: 355px; VerticalLayout { padding: 22px; spacing: 14px;
+                    dav-card := Card { min-width: 0px; height: max(355px, 338px + dav-description.preferred-height); VerticalLayout { padding: 22px; spacing: 14px;
                         Heading { text: "WebDAV"; }
                         LineEdit { text <=> root.dav-url; placeholder-text: "https://dav.example.com/backups/config.zip（完整文件 URL）"; }
                         LineEdit { text <=> root.dav-user; placeholder-text: "用户名"; }
@@ -1477,13 +1484,13 @@ export component AppWindow inherits Window {
                             Action { label: "备份并上传"; primary: true; enabled: !root.busy; clicked => { root.tool-action("dav-backup", root.backup-path, root.dav-url, root.dav-user, root.dav-password); } }
                             Action { label: "下载并恢复"; enabled: !root.busy && !root.connected && !root.owned-core; clicked => { root.tool-action("dav-restore", root.backup-path, root.dav-url, root.dav-user, root.dav-password); } }
                         }
-                        Caption { text: "当前为 FlClash RS 配置备份格式，不包含数据库缓存，也不能直接恢复原版 SQLite 备份。"; wrap: word-wrap; }
+                        dav-description := Caption { width: dav-card.width - 44px; height: self.preferred-height; text: "当前为 FlClash RS 配置备份格式，不包含数据库缓存，也不能直接恢复原版 SQLite 备份。"; wrap: word-wrap; }
                     } }
                 }
             }
             if root.page == 11: VerticalLayout {
                 Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。"; wrap: word-wrap; }
-                Caption { text: "独立代理端口和控制器由本程序管理。扩展规则与脚本通过各配置的“扩展”入口管理；MITM 暂缓。"; wrap: word-wrap; }
+                Caption { text: "独立代理端口和控制器由本程序管理。扩展规则与脚本通过各配置的“扩展”入口管理；MITM 请在工具页管理。"; wrap: word-wrap; }
                 TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px; vertical-stretch: 1; }
                 HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => { root.tool-action("save-overrides", root.override-text, "", "", ""); } } }
             }
