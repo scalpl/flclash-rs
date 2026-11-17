@@ -204,7 +204,14 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     if !decrypts(&decrypt, &host) {
         return tunnel(client, target, shared);
     }
+    #[cfg(not(test))]
     client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
+    #[cfg(test)]
+    {
+        // Attribute the CONNECT response without recording URLs, bodies or keys.
+        eprintln!("native CONNECT accepted: local={:?}, peer={:?}", client.local_addr(), client.peer_addr());
+        client.write_all(b"HTTP/1.1 200 Connection Established\r\nX-FlClash-RS-Test-Connect: native\r\n\r\n")?;
+    }
     client.flush()?;
     let issued = shared.authority.issue(&host)?;
     let tls = server_tls(&issued, client)?;
@@ -2223,11 +2230,12 @@ mod tests {
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
         client
-            .write_all(format!("CONNECT 127.0.0.1:{origin_port} HTTP/1.1\r\n\r\n").as_bytes())
+            .write_all(format!("CONNECT 127.0.0.1:{origin_port} HTTP/1.1\r\nHost: 127.0.0.1:{origin_port}\r\n\r\n").as_bytes())
             .unwrap();
         let mut reader = BufReader::new(client.try_clone().unwrap());
         let response = read_head(&mut reader).unwrap().unwrap();
         assert!(response.line.contains("200"));
+        assert!(response.headers.iter().any(|(name,value)|name.eq_ignore_ascii_case("X-FlClash-RS-Test-Connect") && value=="native"), "CONNECT response was not identified as the native test proxy");
         drop(reader);
         let mut roots = RootCertStore::empty();
         roots.add(CertificateDer::from(pem_der(&info.pem))).unwrap();
