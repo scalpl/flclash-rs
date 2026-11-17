@@ -10,6 +10,9 @@ pub mod base64;
 pub mod body;
 pub mod ca;
 pub mod export;
+pub mod manager;
+#[cfg(test)]
+mod manager_tests;
 pub mod module;
 pub mod modules;
 pub mod protobuf;

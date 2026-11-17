@@ -1,0 +1,611 @@
+//! Worker-owned module actions and background downloads. UI never performs I/O.
+use super::{
+    module::{self, Content},
+    modules::{self, EnableResult, Module, Repository},
+};
+use anyhow::{bail, Context, Result};
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    path::PathBuf,
+    sync::{mpsc, Arc},
+    time::{Duration, Instant},
+};
+
+pub const TEMPLATE: &str =
+    "#!name=MITM 模块\n#!desc=\n\n[URL Rewrite]\n\n[MITM]\nhostname = %APPEND%\n";
+#[derive(Clone, Default)]
+pub struct Editor {
+    pub sequence: u64,
+    pub id: String,
+    pub title: String,
+    pub text: Arc<String>,
+}
+#[derive(Clone, Default)]
+pub struct Consent {
+    pub sequence: u64,
+    pub id: i64,
+    pub name: String,
+    pub scripts: usize,
+    scope: BTreeSet<String>,
+}
+impl Consent {pub fn preview(id:i64,name:&str,scripts:usize)->Self{Self{sequence:1,id,name:name.into(),scripts,scope:BTreeSet::new()}}}
+#[derive(Clone, Default)]
+pub struct View {
+    pub revision: u64,
+    pub modules: Vec<Module>,
+    pub selected: Option<Module>,
+    pub content: Option<Content>,
+    pub updating: Vec<i64>,
+    pub editor: Option<Editor>,
+    pub saved: u64,
+    pub consent: Option<Consent>,
+    pub note: String,
+}
+#[derive(Clone)]
+enum Source {
+    Text(String),
+    File(PathBuf),
+    Url(String),
+}
+#[derive(Clone)]
+struct Job {
+    module: Module,
+    source: Source,
+    added: bool,
+    edited: bool,
+    resources_only: bool,
+    editor_sequence: Option<u64>,
+    expected: Option<String>,
+}
+struct Download {
+    job: Job,
+    text: String,
+    resources: BTreeMap<String, String>,
+    failed: usize,
+}
+struct Running {
+    job: Job,
+    rx: mpsc::Receiver<Result<Download>>,
+}
+pub struct Manager {
+    data: PathBuf,
+    view: Arc<View>,
+    queue: VecDeque<Job>,
+    running: Option<Running>,
+    sequence: u64,
+    editor_base: Option<String>,
+    scan: Instant,
+}
+impl Manager {
+    pub fn new(data: PathBuf) -> Self {
+        Self {
+            data,
+            view: Arc::new(View::default()),
+            queue: VecDeque::new(),
+            running: None,
+            sequence: 0,
+            editor_base: None,
+            scan: Instant::now() - Duration::from_secs(60),
+        }
+    }
+    pub fn view(&self) -> Arc<View> {
+        self.view.clone()
+    }
+    pub fn needs_config(&self)->bool {self.scan.elapsed()>=Duration::from_secs(60) && self.running.is_none() && self.queue.is_empty() && self.data.join("mitm/modules.json").is_file()}
+    fn state(&mut self) -> &mut View {
+        Arc::make_mut(&mut self.view)
+    }
+    fn next(&mut self) -> u64 {
+        self.sequence = self.sequence.wrapping_add(1);
+        self.sequence
+    }
+    fn repo(&self) -> Result<Repository> {
+        Repository::new(&self.data)
+    }
+    fn row(&self, id: i64) -> Result<Module> {
+        self.repo()?
+            .list()?
+            .into_iter()
+            .find(|m| m.id == id)
+            .context("MITM 模块不存在")
+    }
+    fn refresh(&mut self) -> Result<()> {
+        let repo = self.repo()?;
+        let rows = repo.list()?;
+        let selected = self
+            .view
+            .selected
+            .as_ref()
+            .and_then(|old| rows.iter().find(|m| m.id == old.id))
+            .cloned();
+        let content = selected
+            .as_ref()
+            .map(|m| {
+                repo.read(m.id)
+                    .map(|text| module::parse(&text, &m.arguments, &m.resources))
+            })
+            .transpose()?;
+        let updating = self
+            .queue
+            .iter()
+            .map(|j| j.module.id)
+            .chain(self.running.iter().map(|r| r.job.module.id))
+            .collect();
+        let v = self.state();
+        v.modules = rows;
+        v.selected = selected;
+        v.content = content;
+        v.updating = updating;
+        v.revision = v.revision.wrapping_add(1);
+        Ok(())
+    }
+    fn offer(&mut self, module: &Module) -> Result<()> {
+        if module.enabled || module.scripts == 0 {
+            return Ok(());
+        }
+        let text = self.repo()?.read(module.id)?;
+        let scope =
+            module::script_scope(&module::parse(&text, &module.arguments, &module.resources));
+        let consent = Consent {
+            sequence: self.next(),
+            id: module.id,
+            name: module.name.clone(),
+            scripts: module.scripts,
+            scope,
+        };
+        self.state().consent = Some(consent);
+        Ok(())
+    }
+    fn enqueue(&mut self, job: Job) {
+        if !self
+            .queue
+            .iter()
+            .any(|j| j.module.id == job.module.id && (!job.resources_only || j.resources_only))
+            && (job.resources_only
+                || !self
+                    .running
+                    .as_ref()
+                    .is_some_and(|r| r.job.module.id == job.module.id))
+        {
+            self.queue.push_back(job);
+        }
+    }
+    pub fn command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let id = || arg(0).parse::<i64>().context("无效的 MITM 模块 ID");
+        match action {
+            "module-list" => {}
+            "module-open" => {
+                self.state().selected = Some(self.row(id()?)?);
+            }
+            "module-back" => {
+                self.state().selected = None;
+            }
+            "module-new" | "module-edit" => {
+                let row = if action == "module-edit" {
+                    Some(self.row(id()?)?)
+                } else {
+                    None
+                };
+                if row.as_ref().is_some_and(|m| m.url.is_some()) {
+                    bail!("远程模块不能直接编辑，请使用更新");
+                }
+                let text = row
+                    .as_ref()
+                    .map(|m| self.repo()?.read(m.id))
+                    .transpose()?
+                    .unwrap_or(TEMPLATE.into());
+                self.editor_base = row.as_ref().map(|_| text.clone());
+                let editor = Editor {
+                    sequence: self.next(),
+                    id: row.as_ref().map(|m| m.id.to_string()).unwrap_or_default(),
+                    title: row.map(|m| m.name).unwrap_or("新建 MITM 模块".into()),
+                    text: Arc::new(text),
+                };
+                self.state().editor = Some(editor);
+            }
+            "module-cancel-edit" => {
+                self.state().editor = None;
+                self.editor_base = None;
+            }
+            "module-save" => {
+                let editor = self
+                    .view
+                    .editor
+                    .as_ref()
+                    .context("模块编辑器已关闭")?
+                    .clone();
+                if editor.id != arg(0) {
+                    bail!("模块编辑上下文已变化");
+                }
+                if self
+                    .queue
+                    .iter()
+                    .chain(self.running.iter().map(|r| &r.job))
+                    .any(|j| j.editor_sequence == Some(editor.sequence))
+                {
+                    bail!("模块正在保存");
+                }
+                let added = editor.id.is_empty();
+                let row = if added {
+                    new_module("MITM 模块".into(), None)
+                } else {
+                    self.row(id()?)?
+                };
+                self.enqueue(Job {
+                    module: row,
+                    source: Source::Text(arg(1).into()),
+                    added,
+                    edited: true,
+                    resources_only: false,
+                    editor_sequence: Some(editor.sequence),
+                    expected: self.editor_base.clone(),
+                });
+            }
+            "module-import-url" => {
+                let urls = module::links::urls(arg(0));
+                if urls.is_empty() {
+                    bail!("请输入有效的模块 URL 或安装链接");
+                }
+                let existing = self.repo()?.list()?;
+                let mut added = false;
+                for url in urls {
+                    if existing.iter().any(|m| m.url.as_deref() == Some(&url))
+                        || self
+                            .queue
+                            .iter()
+                            .any(|j| j.module.url.as_deref() == Some(&url))
+                        || self
+                            .running
+                            .as_ref()
+                            .is_some_and(|r| r.job.module.url.as_deref() == Some(&url))
+                    {
+                        continue;
+                    }
+                    let name = url::Url::parse(&url)
+                        .ok()
+                        .and_then(|u| {
+                            u.path_segments()
+                                .and_then(|mut p| p.rfind(|p| !p.is_empty()))
+                                .map(str::to_string)
+                        })
+                        .unwrap_or("MITM 模块".into());
+                    self.enqueue(Job {
+                        module: new_module(stem(&name), Some(url.clone())),
+                        source: Source::Url(url),
+                        added: true,
+                        edited: false,
+                        resources_only: false,
+                        editor_sequence: None,
+                        expected: None,
+                    });
+                    added = true;
+                }
+                if !added {
+                    bail!("模块已存在或正在导入");
+                }
+            }
+            "module-import-file" => {
+                let path = PathBuf::from(arg(0));
+                let name = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("MITM 模块")
+                    .to_string();
+                self.enqueue(Job {
+                    module: new_module(name, None),
+                    source: Source::File(path),
+                    added: true,
+                    edited: false,
+                    resources_only: false,
+                    editor_sequence: None,
+                    expected: None,
+                });
+            }
+            "module-update" => {
+                let row = self.row(id()?)?;
+                self.queue_update(row, false)?;
+            }
+            "module-delete" => {
+                self.repo()?.delete(id()?)?;
+                self.queue.retain(|j| j.module.id != id().unwrap_or(0));
+            }
+            "module-move" => {
+                let rows = self.repo()?.list()?;
+                let mut ids: Vec<_> = rows.iter().map(|m| m.id).collect();
+                let at = ids
+                    .iter()
+                    .position(|v| *v == id().unwrap_or(0))
+                    .context("MITM 模块不存在")?;
+                let next = match arg(1) {
+                    "up" => at.saturating_sub(1),
+                    "down" => (at + 1).min(ids.len() - 1),
+                    _ => bail!("无效的模块排序方向"),
+                };
+                ids.swap(at, next);
+                self.repo()?.reorder(&ids)?;
+            }
+            "module-enabled" => {
+                let enabled = match arg(1) {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的模块开关"),
+                };
+                if self.repo()?.set_enabled(id()?, enabled, false)? != EnableResult::Saved {
+                    self.offer(&self.row(id()?)?)?;
+                }
+            }
+            "module-consent-cancel" => {
+                self.state().consent = None;
+            }
+            "module-consent-accept" => {
+                let consent = self
+                    .view
+                    .consent
+                    .as_ref()
+                    .context("脚本确认已失效")?
+                    .clone();
+                if consent.id != id()? || consent.sequence.to_string() != arg(1) {
+                    bail!("脚本确认上下文已变化");
+                }
+                let row = self.row(consent.id)?;
+                let mut repo = self.repo()?;
+                let scope = module::script_scope(&module::parse(
+                    &repo.read(row.id)?,
+                    &row.arguments,
+                    &row.resources,
+                ));
+                if scope != consent.scope {
+                    self.offer(&row)?;
+                    bail!("模块脚本已变化，请重新确认");
+                }
+                repo.set_enabled(row.id, true, true)?;
+                self.state().consent = None;
+            }
+            "module-argument" => {
+                let mut row = self.row(id()?)?;
+                let parsed =
+                    module::parse(&self.repo()?.read(row.id)?, &row.arguments, &row.resources);
+                if !parsed.arguments.iter().any(|a| a.name == arg(1)) {
+                    bail!("模块参数已变化，请重新打开");
+                }
+                row.arguments.insert(arg(1).into(), arg(2).into());
+                let missing = self.repo()?.set_arguments(row.id, row.arguments)?;
+                let current = self.row(row.id)?;
+                if row.enabled && !current.enabled {
+                    self.offer(&current)?;
+                }
+                if !missing.is_empty() {
+                    self.queue_update(current, true)?;
+                }
+            }
+            "module-attach" => {
+                let path = PathBuf::from(arg(1));
+                let data = read_file(&path)?;
+                let name = path
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .context("附件文件名无效")?;
+                self.repo()?.attach(id()?, name, &data)?;
+            }
+            "module-detach" => {
+                self.repo()?.detach(id()?, arg(1))?;
+            }
+            _ => bail!("未知的 MITM 模块操作"),
+        }
+        self.refresh()
+    }
+    fn queue_update(&mut self, row: Module, resources_only: bool) -> Result<()> {
+        let source = if !resources_only {
+            match &row.url {
+                Some(url) => Source::Url(url.clone()),
+                None => Source::Text(self.repo()?.read(row.id)?),
+            }
+        } else {
+            Source::Text(self.repo()?.read(row.id)?)
+        };
+        let expected = self.repo()?.read(row.id).ok();
+        self.enqueue(Job {
+            module: row,
+            source,
+            added: false,
+            edited: false,
+            resources_only,
+            editor_sequence: None,
+            expected,
+        });
+        Ok(())
+    }
+    pub fn tick(
+        &mut self,
+        proxy: Option<String>,
+        enabled: bool,
+        config: &serde_yaml::Value,
+        now: u64,
+    ) -> Result<bool> {
+        let mut changed = false;
+        if self.scan.elapsed() >= Duration::from_secs(60)
+            && self.running.is_none()
+            && self.queue.is_empty()
+        {
+            self.scan = Instant::now();
+            if enabled && self.data.join("mitm/modules.json").is_file() {
+                let repo = self.repo()?;
+                let interval = config["geo-update-interval"]
+                    .as_u64()
+                    .unwrap_or(24)
+                    .saturating_mul(3600);
+                for row in repo.list()? {
+                    let has_text = repo.read(row.id).is_ok();
+                    if row.url.is_none() && !has_text {
+                        continue;
+                    }
+                    let missing = !has_text
+                        || row
+                            .resources
+                            .values()
+                            .any(|name| !self.data.join("mitm/resources").join(name).is_file());
+                    let last = chrono::DateTime::parse_from_rfc3339(&row.last_update_time)
+                        .ok()
+                        .map(|d| d.timestamp().max(0) as u64)
+                        .unwrap_or(0);
+                    let due = config["geo-auto-update"].as_bool() == Some(true)
+                        && row.url.is_some()
+                        && last.saturating_add(interval) < now;
+                    if missing || due {
+                        self.queue_update(row, false)?;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        let done = self.running.as_ref().and_then(|r| match r.rx.try_recv() {
+            Ok(result) => Some(result),
+            Err(mpsc::TryRecvError::Disconnected) => {
+                Some(Err(anyhow::anyhow!("MITM 模块下载任务中断")))
+            }
+            Err(_) => None,
+        });
+        if let Some(done) = done {
+            self.running = None;
+            changed = true;
+            let result = self.apply(done);
+            self.refresh()?;
+            if self.queue.is_empty() {
+                self.repo()?.clean(&BTreeSet::new())?;
+            }
+            result?;
+        }
+        if self.running.is_none() {
+            if let Some(job) = self.queue.pop_front() {
+                let (tx, rx) = mpsc::channel();
+                let task = job.clone();
+                let data = self.data.clone();
+                std::thread::Builder::new()
+                    .name("mitm-module-download".into())
+                    .spawn(move || {
+                        let _ = tx.send(download(task, &data, proxy.as_deref()));
+                    })?;
+                self.running = Some(Running { job, rx });
+                changed = true;
+            }
+        }
+        if changed {
+            self.refresh()?;
+        }
+        Ok(changed)
+    }
+    fn apply(&mut self, result: Result<Download>) -> Result<()> {
+        let done = result?;
+        let mut repo = self.repo()?;
+        let saved = if done.job.added {
+            repo.create(
+                done.job.module.clone(),
+                &done.text,
+                done.resources,
+                done.job.edited,
+                done.job.edited,
+            )?
+        } else {
+            // A stale local editor/download must not overwrite a later edit.
+            if repo.read(done.job.module.id).ok() != done.job.expected {
+                bail!("模块正文已变化，未应用旧下载结果");
+            }
+            if done.job.resources_only {
+                repo.extend_resources(&done.job.module, &done.resources)?;
+                self.row(done.job.module.id)?
+            } else {
+                repo.update(
+                    &done.job.module,
+                    &done.text,
+                    done.resources,
+                    done.job.edited,
+                )?
+            }
+        };
+        let reopen = done
+            .job
+            .editor_sequence
+            .is_some_and(|s| self.view.editor.as_ref().is_some_and(|e| e.sequence == s));
+        if reopen {
+            let view = self.state();
+            view.editor = None;
+            view.saved = view.saved.wrapping_add(1);
+            self.editor_base = None;
+        }
+        if done.job.added || (done.job.module.enabled && !saved.enabled) {
+            self.offer(&saved)?;
+        }
+        self.state().note = if done.failed == 0 {
+            "模块已保存；当前仅接入模块管理，重写与脚本执行尚未接入".into()
+        } else {
+            format!(
+                "模块已保存；{} 项资源下载失败，保留可用的旧缓存",
+                done.failed
+            )
+        };
+        Ok(())
+    }
+}
+fn download(job: Job, data: &std::path::Path, proxy: Option<&str>) -> Result<Download> {
+    let text = match &job.source {
+        Source::Text(s) => s.clone(),
+        Source::File(p) => String::from_utf8(read_file(p)?).context("模块不是 UTF-8 文本")?,
+        Source::Url(url) => String::from_utf8(modules::fetch_resource(url, proxy)?)
+            .context("模块不是 UTF-8 文本")?,
+    };
+    let content = module::parse(&text, &job.module.arguments, &job.module.resources);
+    let mut repo = Repository::new(data)?;
+    let urls = if job.resources_only {
+        content
+            .resource_urls
+            .difference(&job.module.resources.keys().cloned().collect())
+            .cloned()
+            .collect()
+    } else {
+        content.resource_urls
+    };
+    let (resources, failed) = repo.fetch_resources(&urls, &job.module.resources, |url| {
+        modules::fetch_resource(url, proxy)
+    })?;
+    Ok(Download {
+        job,
+        text,
+        resources,
+        failed: failed.len(),
+    })
+}
+fn read_file(path: &std::path::Path) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(modules::MAX_RESOURCE_SIZE as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > modules::MAX_RESOURCE_SIZE {
+        bail!("MITM 文件超过 16 MiB");
+    }
+    Ok(bytes)
+}
+fn stem(name: &str) -> String {
+    name.rsplit_once('.')
+        .filter(|(s, _)| !s.is_empty())
+        .map(|(s, _)| s)
+        .unwrap_or(name)
+        .into()
+}
+fn new_module(name: String, url: Option<String>) -> Module {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static ID: AtomicI64 = AtomicI64::new(0);
+    let clock = chrono::Utc::now().timestamp_millis().saturating_mul(1000);
+    let id = ID
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
+            Some(clock.max(old + 1))
+        })
+        .unwrap();
+    Module {
+        id: clock.max(id + 1),
+        name,
+        url,
+        ..Default::default()
+    }
+}

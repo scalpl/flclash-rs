@@ -6,6 +6,7 @@ use super::MitmRules;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 mod stash;
+pub mod links;
 static SCRIPT_CALL: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"\bthen\s+script\s*\(").unwrap());
 static CONDITIONAL: LazyLock<regex::Regex> =

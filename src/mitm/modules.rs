@@ -360,6 +360,11 @@ impl Repository {
         row.resources.remove(filename);
         self.index(&rows)
     }
+    pub fn extend_resources(&mut self,original:&Module,resources:&BTreeMap<String,String>)->Result<()> {
+        validate_resources(resources)?;let mut rows=self.list()?;let row=rows.iter_mut().find(|m|m.id==original.id).context("MITM 模块已被删除")?;
+        if row.url!=original.url {bail!("MITM 模块同步地址已变化");}
+        row.resources.extend(resources.iter().map(|(k,v)|(k.clone(),v.clone())));self.index(&rows)
+    }
     pub fn delete(&mut self, id: i64) -> Result<()> {
         let mut rows = self.list()?;
         let Some(index) = rows.iter().position(|m| m.id == id) else {
