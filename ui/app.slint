@@ -162,7 +162,7 @@ component MenuRow inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     HorizontalLayout {
         padding-left: 22px; padding-right: 22px; spacing: 14px;
-        Text { text: root.label; color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px; vertical-alignment: center; }
+        Text { text: root.label; color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px; vertical-alignment: center; horizontal-stretch:1;min-width:0px;overflow:elide; }
         Rectangle { horizontal-stretch: 1; }
         if root.detail == "✓": Rectangle { width: 18px; Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; colorize: Theme.accent; } }
         if root.detail != "✓": Caption { text: root.detail; vertical-alignment: center; }
@@ -840,6 +840,10 @@ export component AppWindow inherits Window {
     in property <[MitmRow]> mitm-rows;
     in property <string> mitm-detail;
     in property <string> mitm-detail-id;
+    in property <bool> mitm-can-response;
+    in property <bool> mitm-can-body;
+    in property <bool> mitm-can-map-local;
+    in property <[ModuleRow]> mitm-local-module-rows;
     in property <[ModuleRow]> mitm-module-rows;
     in property <string> mitm-module-selected;
     in property <string> mitm-module-name;
@@ -860,6 +864,7 @@ export component AppWindow inherits Window {
     in property <string> mitm-module-editor-id;
     in property <string> mitm-module-editor-title;
     in property <string> mitm-module-editor-source;
+    in property <bool> mitm-module-editor-modified;
     in property <int> mitm-module-saved;
     in property <string> mitm-module-consent-id;
     in property <string> mitm-module-consent-name;
@@ -869,6 +874,13 @@ export component AppWindow inherits Window {
     property <string> mitm-export-id;
     callback mitm-export-request(string);
     mitm-export-request(format)=>{root.mitm-export-id=root.mitm-detail-id;root.mitm-export-format=format;mitm-export-menu.close();if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{mitm-export-confirm.show();}}
+    property <string> mitm-rule-exchange;
+    property <string> mitm-rule-kind;
+    property <string> mitm-rule-target;
+    callback mitm-rule-request(string);
+    mitm-rule-request(kind)=>{root.mitm-rule-exchange=root.mitm-detail-id;root.mitm-rule-kind=kind;mitm-export-menu.close();mitm-rule-targets.show();}
+    callback mitm-rule-target-chosen(string);
+    mitm-rule-target-chosen(id)=>{root.mitm-rule-target=id;root.tool-action("mitm-rule",root.mitm-rule-exchange,root.mitm-rule-kind,id,"");mitm-rule-targets.close();}
 
     in property <[LogDisplay]> log-rows;
     in property <[RequestChip]> log-chips;
@@ -1577,7 +1589,7 @@ export component AppWindow inherits Window {
                 selected-enabled:root.mitm-module-enabled;selected-remote:root.mitm-module-remote;selected-updating:root.mitm-module-updating;
                 source:root.mitm-module-source;updated:root.mitm-module-updated;system-tip:root.mitm-module-system-tip;arguments-footer:root.mitm-module-arguments-footer;
                 arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;attachments:root.mitm-module-attachments;
-                editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;saved-nonce:root.mitm-module-saved;
+                editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;
                 consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-sequence:root.mitm-module-consent-sequence;
                 request(a,b,c,d)=>{root.tool-action(a,b,c,d,"");}
             }
@@ -1682,14 +1694,24 @@ export component AppWindow inherits Window {
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";enabled:!root.busy;clicked=>{profile-delete.close();}}Action {label:"删除";primary:true;destructive:true;enabled:!root.busy;clicked=>{root.profile-action(root.delete-profile-id,"delete");}}}
         }}
     }
-    mitm-export-menu:=PopupWindow {x:root.width - 260px;y:100px;width:230px;height:280px;close-policy:close-on-click-outside;
+    mitm-export-menu:=PopupWindow {x:root.width - 260px;y:100px;width:230px;height:16px + 44px*(5+(root.mitm-can-response ? 1 : 0)+(root.mitm-can-body ? 1 : 0)+(root.mitm-can-map-local ? 1 : 0));close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:20px;VerticalLayout {padding:8px;spacing:0px;
             MenuRow {height:44px;label:"复制链接";has-submenu:false;clicked=>{root.mitm-export-request("link");}}
             MenuRow {height:44px;label:"复制为 cURL（POSIX）";has-submenu:false;clicked=>{root.mitm-export-request("curl");}}
             MenuRow {height:44px;label:"复制请求";has-submenu:false;clicked=>{root.mitm-export-request("request");}}
-            MenuRow {height:44px;label:"复制响应";has-submenu:false;clicked=>{root.mitm-export-request("response");}}
-            MenuRow {height:44px;label:"复制响应正文";has-submenu:false;clicked=>{root.mitm-export-request("body");}}
+            if root.mitm-can-response: MenuRow {height:44px;label:"复制响应";has-submenu:false;clicked=>{root.mitm-export-request("response");}}
+            if root.mitm-can-body: MenuRow {height:44px;label:"复制响应正文";has-submenu:false;clicked=>{root.mitm-export-request("body");}}
             MenuRow {height:44px;label:"导出 HAR";has-submenu:false;clicked=>{root.mitm-export-request("har");}}
+            MenuRow {height:44px;label:"添加拒绝规则";clicked=>{root.mitm-rule-request("reject");}}
+            if root.mitm-can-map-local: MenuRow {height:44px;label:"添加 map-local 规则";clicked=>{root.mitm-rule-request("map-local");}}
+        }}
+    }
+    mitm-rule-targets:=PopupWindow {x:max(20px,root.width - 350px);y:100px;width:min(320px,root.width - 40px);height:min(root.height - 160px,68px+44px*root.mitm-local-module-rows.length);close-policy:close-on-click-outside;
+        Card {VerticalLayout {padding:8px;spacing:0px;
+            MenuRow {height:44px;label:"新建模块";has-submenu:false;clicked=>{root.mitm-rule-target-chosen("");}}
+            if root.mitm-local-module-rows.length>0: ScrollView {VerticalLayout {spacing:0px;for row in root.mitm-local-module-rows: MenuRow {height:44px;label:row.name;has-submenu:false;
+                clicked=>{root.mitm-rule-target-chosen(row.id);}
+            }}}
         }}
     }
     mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;

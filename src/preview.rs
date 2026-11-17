@@ -193,6 +193,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         id: "1".into(),
         title: "编辑本地规则".into(),
         text: Arc::new(source.into()),
+        modified: false,
     });
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-editor-light")?;
@@ -275,6 +276,9 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.show()?;
     app.set_page(19);
     app.set_mitm_detail_id("1".into());
+    app.set_mitm_can_response(true);
+    app.set_mitm_can_body(true);
+    app.set_mitm_can_map_local(true);
     app.set_mitm_detail("GET https://example.invalid/demo\n状态 200\n\n响应 body\nfixture".into());
     app.set_mitm_rows(ModelRc::new(VecModel::from(vec![crate::MitmRow {
         id: "1".into(),
@@ -295,6 +299,8 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-export-ready")?;
     let click = |x: f32, y: f32| {
         let position = slint::LogicalPosition::new(x, y);
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
         for pressed in [true, false] {
             app.window().dispatch_event(if pressed {
                 slint::platform::WindowEvent::PointerPressed {
@@ -313,7 +319,10 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-export-menu")?;
     click(1020.0, 174.0);
     frame(&app, &surface, dir, "mitm-export-privacy-confirm")?;
-    assert!(calls.borrow().is_empty(), "export must wait for confirmation");
+    assert!(
+        calls.borrow().is_empty(),
+        "export must wait for confirmation"
+    );
     click(670.0, 298.0);
     frame(&app, &surface, dir, "mitm-export-cancelled")?;
     assert!(calls.borrow().is_empty());
@@ -341,6 +350,92 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-export-narrow")?;
     click(555.0, 392.0);
     frame(&app, &surface, dir, "mitm-export-narrow-menu")?;
+    app.invoke_mitm_export_request("link".into());
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(false);
+    app.set_mitm_detail_id("1".into());
+    let rules = Rc::new(std::cell::RefCell::new(Vec::<(
+        String,
+        String,
+        String,
+        String,
+    )>::new()));
+    let observed = rules.clone();
+    app.on_tool_action(move |action, a, b, c, _| {
+        observed
+            .borrow_mut()
+            .push((action.into(), a.into(), b.into(), c.into()))
+    });
+    app.set_mitm_local_module_rows(ModelRc::new(VecModel::from(vec![crate::ModuleRow {
+        id: "9".into(),
+        name: "本地规则（用于交换记录草稿）".into(),
+        ..Default::default()
+    }])));
+    click(1100.0, 468.0);
+    frame(&app, &surface, dir, "mitm-rule-menu")?;
+    click(1020.0, 438.0);
+    frame(&app, &surface, dir, "mitm-rule-targets")?;
+    app.set_mitm_detail_id("2".into());
+    frame(&app, &surface, dir, "mitm-rule-refreshed-selection")?;
+    click(950.0, 174.0);
+    assert!(
+        rules.borrow().contains(&(
+            "mitm-rule".into(),
+            "1".into(),
+            "map-local".into(),
+            "9".into()
+        )),
+        "target callback: {:?}",
+        rules.borrow()
+    );
+    app.invoke_mitm_rule_request("reject".into());
+    frame(&app, &surface, dir, "mitm-rule-new-target")?;
+    click(950.0, 130.0);
+    assert!(rules
+        .borrow()
+        .contains(&("mitm-rule".into(), "2".into(), "reject".into(), "".into())));
+    app.set_mitm_can_response(false);
+    app.set_mitm_can_body(false);
+    app.set_mitm_can_map_local(false);
+    click(1100.0, 468.0);
+    frame(&app, &surface, dir, "mitm-rule-pending-menu")?;
+    app.invoke_mitm_export_request("link".into());
+    let mut view = crate::mitm::manager::View {
+        saved: 1,
+        ..Default::default()
+    };
+    view.editor = Some(crate::mitm::manager::Editor {
+        sequence: 7,
+        id: "9".into(),
+        title: "添加交换记录规则".into(),
+        text: std::sync::Arc::new("[URL Rewrite]\n^https://example.invalid/api reject\n".into()),
+        modified: true,
+    });
+    crate::mitm_ui::accept(&app, &view);
+    assert_eq!(app.get_page(), 20);
+    frame(&app, &surface, dir, "mitm-rule-editor")?;
+    let before = rules.borrow().len();
+    click(994.0, 724.0);
+    frame(&app, &surface, dir, "mitm-rule-generated-unsaved")?;
+    assert_eq!(
+        rules.borrow().len(),
+        before,
+        "generated draft must ask before discarding"
+    );
+    click(697.0, 286.0);
+    assert!(rules.borrow().iter().any(|c| c.0 == "module-cancel-edit"));
+    view.editor = None;
+    crate::mitm_ui::accept(&app, &view);
+    app.set_page(19);
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.invoke_mitm_rule_request("reject".into());
+    frame(&app, &surface, dir, "mitm-rule-targets-narrow")?;
+    app.set_mitm_local_module_rows(ModelRc::new(VecModel::from(vec![crate::ModuleRow {
+        id: "9".into(),
+        name: "用于检查窄窗口和省略显示的较长本地模块名称".into(),
+        ..Default::default()
+    }])));
+    frame(&app, &surface, dir, "mitm-rule-targets-narrow-long")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

@@ -18,6 +18,7 @@
 | `src/mitm/module/links.rs` | 安装链接解析、附件命名、向 INI 节追加交换记录规则的辅助 | `common/mitm_module.dart` |
 | `tests/fixtures/mitm-stash.yaml` | 原版 Stash 测试样例副本，仅示例域名 | `test/common/mitm_module_test.dart` 中 `a Stash override` |
 | `src/mitm/export.rs` | 已接入交换记录复制 / HAR 文件导出的格式转换 | `lib/common/mitm_export.dart` |
+| `src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule` | 交换记录生成拒绝 / map-local 草稿、完整响应附件、Stash 复制回退 | `features/connection/mitm_exchange_menu.dart`、`features/mitm/module_editor.dart` |
 
 ## 本批已实现的解析行为
 
@@ -35,10 +36,10 @@
 ## 尚待完成
 
 1. 完整拖放排序和原版富文本代码编辑器；当前已有上移 / 下移排序及保留草稿的原生文本编辑器。模块已接 RS 本地 / WebDAV 备份恢复，尚不支持原版 SQLite 备份，边界见 `MITM_MODULE_BACKUP.md`。
-2. 交换记录菜单中的“添加拒绝规则 / 添加 map-local 规则”接线；安装链接已可从 URL 导入框使用，相关规则 / 附件命名辅助已移植。
+2. 交换记录列表行上的完整上下文菜单；当前复制 / 导出及添加拒绝 / map-local 草稿已接在详情菜单，目标选择及附件保存见 `MITM_EXCHANGE_RULES.md`。
 3. 定时 / 事件 / 手动脚本任务运行。启用和代码变化后的确认已接 UI；取消保持关闭，不代表运行引擎已经可用。
 4. `MitmRules` 校验及代理执行：URL / 头 / body 重写、map-local、MITM JS 上下文。配置脚本 `main(config)` 引擎不能直接当作同一种 API。
-5. 完整执行前校验 / 无效行反馈；目前详情页显示解析结果和各类跳过原因，未冒充缺失核心的验证结果。交换记录复制响应 / 正文项目仍应按原版状态条件显示。
+5. 完整执行前校验 / 无效行反馈；目前详情页显示解析结果和各类跳过原因，未冒充缺失核心的验证结果。交换记录复制响应 / 正文及 map-local 项目已按原版状态条件显示，并在后端复核。
 6. 完整上游测试样例逐项迁移与管理层 / 网络集成测试。当前 11 个测试覆盖主要语法与固定样例，未宣称全部上游测试完成。
 
 普通 `[Rule]` 注入及自有内核应用已完成，来源、测试和失败边界见 `MITM_MODULE_ROUTING.md`；附加外部控制器不会被本地模块变更更新。

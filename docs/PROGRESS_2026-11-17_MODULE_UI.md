@@ -14,7 +14,7 @@
 
 ## 安装链接与编辑辅助
 
-`src/mitm/module/links.rs` 对照 `lib/common/mitm_module.dart`，解析 HTTP/HTTPS、Surge、Loon、Shadowrocket、Stash/Clash、Quantumult X 安装链接；仅导入其中的模块 URL，不把节点订阅 / 其它资源混入。还移植了 URL 转拒绝 / map-local 规则、附件命名和 INI 节追加辅助；这些规则编辑辅助尚未接交换记录菜单。
+`src/mitm/module/links.rs` 对照 `lib/common/mitm_module.dart`，解析 HTTP/HTTPS、Surge、Loon、Shadowrocket、Stash/Clash、Quantumult X 安装链接；仅导入其中的模块 URL，不把节点订阅 / 其它资源混入。还移植了 URL 转拒绝 / map-local 规则、附件命名和 INI 节追加辅助；这些辅助已在后续批次接入交换详情菜单（`MITM_EXCHANGE_RULES.md`）。
 
 ## 当前验证
 

@@ -1,5 +1,124 @@
 use super::manager::*;
 use super::modules::Repository;
+
+#[test]
+fn exchange_rule_attachments_join_only_after_save_and_generated_drafts_are_dirty() {
+    let f = Fixture::new();
+    let mut m = f.manager();
+    let e: super::MitmExchange = serde_json::from_value(serde_json::json!({"id":1,"start":"","method":"GET","url":"https://example.invalid/reply.bin","status":201,"response-size":3})).unwrap();
+    let body = super::MitmBody {
+        data: super::base64::encode(&[0, 255, 4]),
+        ..Default::default()
+    };
+    assert!(m
+        .rule(None, "map-local", &e, Some(&body))
+        .unwrap()
+        .is_none());
+    let editor = m.view().editor.as_ref().unwrap().clone();
+    assert!(editor.modified);
+    assert!(editor.text.contains("data=reply.bin"));
+    assert!(m.view().modules.is_empty());
+    assert_eq!(
+        std::fs::read_dir(f.0.join("mitm/resources"))
+            .unwrap()
+            .count(),
+        0
+    );
+    assert!(m.rule(None, "reject", &e, None).is_err());
+    command(&mut m, "module-cancel-edit", &[]);
+    assert_eq!(
+        std::fs::read_dir(f.0.join("mitm/resources"))
+            .unwrap()
+            .count(),
+        0
+    );
+    m.rule(None, "map-local", &e, Some(&body)).unwrap();
+    let text = m.view().editor.as_ref().unwrap().text.clone();
+    command(&mut m, "module-save", &["", &text]);
+    wait(&mut m).unwrap();
+    let row = m.view().modules[0].clone();
+    let cached = &row.attachments()["reply.bin"];
+    assert_eq!(
+        std::fs::read(f.0.join("mitm/resources").join(cached)).unwrap(),
+        [0, 255, 4]
+    );
+    assert!(Repository::new(&f.0)
+        .unwrap()
+        .read(row.id)
+        .unwrap()
+        .contains("[Map Local]"));
+    m.rule(Some(row.id), "map-local", &e, Some(&body)).unwrap();
+    assert!(m
+        .view()
+        .editor
+        .as_ref()
+        .unwrap()
+        .text
+        .contains("reply-2.bin"));
+    let original = Repository::new(&f.0).unwrap().read(row.id).unwrap();
+    command(&mut m, "module-cancel-edit", &[]);
+    assert_eq!(
+        Repository::new(&f.0).unwrap().read(row.id).unwrap(),
+        original
+    );
+}
+
+#[test]
+fn stash_rule_is_copied_and_late_attachment_changes_do_not_get_overwritten() {
+    use super::modules::Module;
+    let f = Fixture::new();
+    let mut repo = Repository::new(&f.0).unwrap();
+    repo.create(
+        Module {
+            id: 1,
+            name: "Stash".into(),
+            ..Default::default()
+        },
+        "http:\n  mitm: ['*.example.invalid']\n",
+        BTreeMap::new(),
+        false,
+        false,
+    )
+    .unwrap();
+    let mut m = f.manager();
+    let e: super::MitmExchange = serde_json::from_value(serde_json::json!({"id":1,"start":"","url":"https://example.invalid/reply.bin","status":200,"response-size":3})).unwrap();
+    let copied = m.rule(Some(1), "reject", &e, None).unwrap().unwrap();
+    assert!(copied.ends_with(" reject"));
+    assert!(m.view().editor.is_none());
+    repo.create(
+        Module {
+            id: 2,
+            ..Default::default()
+        },
+        "[MITM]\nhostname=example.invalid",
+        BTreeMap::new(),
+        false,
+        false,
+    )
+    .unwrap();
+    let body = super::MitmBody {
+        data: super::base64::encode(b"old"),
+        ..Default::default()
+    };
+    m.rule(Some(2), "map-local", &e, Some(&body)).unwrap();
+    repo.attach(2, "reply.bin", b"newer").unwrap();
+    let draft = m.view().editor.as_ref().unwrap().text.clone();
+    command(&mut m, "module-save", &["2", &draft]);
+    assert!(wait(&mut m).is_err());
+    assert!(m.view().editor.is_some());
+    let name = repo
+        .list()
+        .unwrap()
+        .into_iter()
+        .find(|m| m.id == 2)
+        .unwrap()
+        .attachments()["reply.bin"]
+        .clone();
+    assert_eq!(
+        std::fs::read(f.0.join("mitm/resources").join(name)).unwrap(),
+        b"newer"
+    );
+}
 use std::{
     collections::BTreeMap,
     path::PathBuf,

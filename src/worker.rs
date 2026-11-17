@@ -88,6 +88,7 @@ pub struct Snapshot {
     pub mitm_rows: Vec<MitmRow>,
     pub mitm_detail: String,
     pub mitm_detail_id: String,
+    pub mitm_menu: crate::mitm::exchange_rule::Menu,
     pub mitm_revision: u64,
     pub mitm_modules: Arc<crate::mitm::manager::View>,
     pub connected: bool,
@@ -220,6 +221,7 @@ struct Worker {
     mitm_rows: Vec<MitmRow>,
     mitm_detail: String,
     mitm_detail_id: String,
+    mitm_menu: crate::mitm::exchange_rule::Menu,
     mitm_revision: u64,
     last_mitm: Instant,
 }
@@ -333,6 +335,7 @@ pub fn run(
         mitm_rows: Vec::new(),
         mitm_detail: String::new(),
         mitm_detail_id: String::new(),
+        mitm_menu: Default::default(),
         mitm_revision: 0,
         last_mitm: Instant::now() - Duration::from_secs(3),
     };
@@ -444,6 +447,7 @@ pub fn run(
                             | "mitm-exchange"
                             | "mitm-copy"
                             | "mitm-export"
+                            | "mitm-rule"
                             | "log-output"
                             | "proxy-behavior"
                             | "hotkey-save"
@@ -1131,7 +1135,7 @@ impl Worker {
             }
             Command::Navigate(page) => {
                 self.page = page;
-                if page == 20 || (page == 18 && self.store.dir.join("mitm/modules.json").is_file()) {
+                if page == 20 || (matches!(page, 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
                 }
                 if page == 18 {
@@ -1650,6 +1654,7 @@ impl Worker {
         self.mitm_rows.clear();
         self.mitm_detail.clear();
         self.mitm_detail_id.clear();
+        self.mitm_menu = Default::default();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
     }
 
@@ -1729,6 +1734,9 @@ impl Worker {
 
     fn refresh_mitm_rows(&mut self) {
         self.mitm_rows = self.mitm_rows();
+        self.mitm_menu = self.mitm_detail_id.parse::<i64>().ok()
+            .and_then(|id| self.mitm.as_ref()?.capture().exchange(id))
+            .map(|e| crate::mitm::exchange_rule::Menu::for_exchange(&e)).unwrap_or_default();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
         self.last_mitm = Instant::now();
     }
@@ -1746,6 +1754,8 @@ impl Worker {
 
     fn open_mitm_exchange(&mut self, id: i64) -> Result<()> {
         let proxy = self.mitm.as_ref().context("MITM 代理未启动")?;
+        let detail = proxy.capture().exchange(id).context("交换记录已被清理，请重新选择")?;
+        self.mitm_menu = crate::mitm::exchange_rule::Menu::for_exchange(&detail);
         self.mitm_detail = crate::mitm::proxy::describe(&proxy.capture(), id);
         self.mitm_detail_id = id.to_string();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
@@ -1898,6 +1908,21 @@ impl Worker {
                 };
                 return Ok(());
             }
+            "mitm-rule" => {
+                let id: i64 = a.parse().context("无效的交换记录 ID")?;
+                let kind = args.get(1).map(String::as_str).unwrap_or("");
+                let target = args.get(2).filter(|s| !s.is_empty()).map(|s| s.parse::<i64>()).transpose().context("无效的模块 ID")?;
+                let capture = self.mitm.as_ref().context("MITM 代理未启动")?.capture();
+                let (exchange, _, response) = capture.snapshot(id).context("交换记录已被清理，请重新选择")?;
+                if let Some(line) = self.mitm_modules.rule(target, kind, &exchange, Some(&response))? {
+                    self.clipboard_text = line;
+                    self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
+                    self.status = "Stash 模块不支持直接追加 INI 规则，规则已复制".into();
+                } else {
+                    self.status = "规则草稿已打开，保存后加入模块；重写执行尚未接入".into();
+                }
+                return Ok(());
+            }
             "mitm-copy" | "mitm-export" => {
                 let id: i64 = a.parse().context("无效的交换记录 ID")?;
                 let capture = self.mitm.as_ref().context("MITM 代理未启动")?.capture();
@@ -1908,6 +1933,10 @@ impl Worker {
                 let response =
                     (exchange.response_size != 0 && !exchange.pending).then_some(response);
                 let format = args.get(1).map(String::as_str).unwrap_or("");
+                let menu = crate::mitm::exchange_rule::Menu::for_exchange(&exchange);
+                if action == "mitm-copy" && ((format == "response" && !menu.response) || (format == "body" && !menu.body)) {
+                    bail!("当前交换记录没有可复制的响应内容");
+                }
                 if action == "mitm-export" {
                     if format.is_empty() {
                         bail!("请选择 HAR 文件保存位置");
@@ -3710,6 +3739,7 @@ impl Worker {
             mitm_rows: self.mitm_rows.clone(),
             mitm_detail: self.mitm_detail.clone(),
             mitm_detail_id: self.mitm_detail_id.clone(),
+            mitm_menu: self.mitm_menu.clone(),
             mitm_revision: self.mitm_revision,
             connected,
             busy,

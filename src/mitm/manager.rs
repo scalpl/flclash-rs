@@ -19,6 +19,7 @@ pub struct Editor {
     pub id: String,
     pub title: String,
     pub text: Arc<String>,
+    pub modified: bool,
 }
 #[derive(Clone, Default)]
 pub struct Consent {
@@ -67,6 +68,7 @@ struct Job {
     resources_only: bool,
     editor_sequence: Option<u64>,
     expected: Option<String>,
+    attachments: BTreeMap<String, Arc<Vec<u8>>>,
 }
 struct Download {
     job: Job,
@@ -85,6 +87,7 @@ pub struct Manager {
     running: Option<Running>,
     sequence: u64,
     editor_base: Option<String>,
+    editor_attachments: BTreeMap<String, Arc<Vec<u8>>>,
     scan: Instant,
 }
 impl Manager {
@@ -96,6 +99,7 @@ impl Manager {
             running: None,
             sequence: 0,
             editor_base: None,
+            editor_attachments: BTreeMap::new(),
             scan: Instant::now() - Duration::from_secs(60),
         }
     }
@@ -119,6 +123,48 @@ impl Manager {
             bail!("请先完成或取消 MITM 模块编辑和脚本确认，再恢复备份");
         }
         Ok(())
+    }
+    pub fn rule(
+        &mut self,
+        target: Option<i64>,
+        kind: &str,
+        exchange: &super::MitmExchange,
+        response: Option<&super::MitmBody>,
+    ) -> Result<Option<String>> {
+        if self.view.editor.is_some() {
+            bail!("请先保存或取消当前模块草稿");
+        }
+        let row = target.map(|id| self.row(id)).transpose()?;
+        if row.as_ref().is_some_and(|m| m.url.is_some()) {
+            bail!("只能向本地模块添加规则");
+        }
+        let text = target
+            .map(|id| self.repo()?.read(id))
+            .transpose()?
+            .unwrap_or(TEMPLATE.into());
+        let names = row
+            .as_ref()
+            .map(|r| r.attachments().into_keys().collect())
+            .unwrap_or_default();
+        let draft = super::exchange_rule::prepare(kind, exchange, response, &names)?;
+        let Some(edited) = module::links::add_line(&text, draft.section, &draft.line) else {
+            return Ok(Some(draft.line));
+        };
+        self.command(
+            if target.is_some() {
+                "module-edit"
+            } else {
+                "module-new"
+            },
+            &target.map(|id| vec![id.to_string()]).unwrap_or_default(),
+        )?;
+        self.editor_attachments = draft.attachments;
+        let view = self.state();
+        let editor = view.editor.as_mut().context("模块编辑器未打开")?;
+        editor.text = Arc::new(edited);
+        editor.modified = true;
+        view.revision = view.revision.wrapping_add(1);
+        Ok(None)
     }
     fn state(&mut self) -> &mut View {
         Arc::make_mut(&mut self.view)
@@ -232,6 +278,9 @@ impl Manager {
                 self.state().selected = None;
             }
             "module-new" | "module-edit" => {
+                if self.view.editor.is_some() {
+                    bail!("请先保存或取消当前模块草稿");
+                }
                 let row = if action == "module-edit" {
                     Some(self.row(id()?)?)
                 } else {
@@ -251,12 +300,15 @@ impl Manager {
                     id: row.as_ref().map(|m| m.id.to_string()).unwrap_or_default(),
                     title: row.map(|m| m.name).unwrap_or("新建 MITM 模块".into()),
                     text: Arc::new(text),
+                    modified: false,
                 };
                 self.state().editor = Some(editor);
+                self.editor_attachments.clear();
             }
             "module-cancel-edit" => {
                 self.state().editor = None;
                 self.editor_base = None;
+                self.editor_attachments.clear();
             }
             "module-save" => {
                 let editor = self
@@ -299,6 +351,7 @@ impl Manager {
                     resources_only: false,
                     editor_sequence: Some(editor.sequence),
                     expected: self.editor_base.clone(),
+                    attachments: self.editor_attachments.clone(),
                 });
             }
             "module-import-url" => {
@@ -337,6 +390,7 @@ impl Manager {
                         resources_only: false,
                         editor_sequence: None,
                         expected: None,
+                        attachments: BTreeMap::new(),
                     });
                     added = true;
                 }
@@ -359,6 +413,7 @@ impl Manager {
                     resources_only: false,
                     editor_sequence: None,
                     expected: None,
+                    attachments: BTreeMap::new(),
                 });
             }
             "module-update" => {
@@ -478,6 +533,7 @@ impl Manager {
             resources_only,
             editor_sequence: None,
             expected,
+            attachments: BTreeMap::new(),
         });
         Ok(())
     }
@@ -572,6 +628,12 @@ impl Manager {
                 done.job.edited,
             )?
         } else {
+            let current = self.row(done.job.module.id)?;
+            for name in done.job.attachments.keys() {
+                if current.resources.get(name) != done.job.module.resources.get(name) {
+                    bail!("附件已变化，未应用旧草稿；请重新选择附件名称");
+                }
+            }
             // A stale local editor/download must not overwrite a later edit.
             if repo.read(done.job.module.id).ok() != done.job.expected {
                 bail!("模块正文已变化，未应用旧下载结果");
@@ -597,6 +659,7 @@ impl Manager {
             view.editor = None;
             view.saved = view.saved.wrapping_add(1);
             self.editor_base = None;
+            self.editor_attachments.clear();
         }
         if done.job.added || (done.job.module.enabled && !saved.enabled) {
             self.offer(&saved)?;
@@ -619,8 +682,18 @@ fn download(job: Job, data: &std::path::Path, proxy: Option<&str>) -> Result<Dow
         Source::Url(url) => String::from_utf8(modules::fetch_resource(url, proxy)?)
             .context("模块不是 UTF-8 文本")?,
     };
-    let content = module::parse(&text, &job.module.arguments, &job.module.resources);
     let mut repo = Repository::new(data)?;
+    let mut known = job.module.resources.clone();
+    let mut attached = BTreeMap::new();
+    for (name, bytes) in &job.attachments {
+        if known.contains_key(name) {
+            bail!("附件名称已存在，请重新打开规则草稿");
+        }
+        let cached = repo.store_resource(name, bytes)?;
+        known.insert(name.clone(), cached.clone());
+        attached.insert(name.clone(), cached);
+    }
+    let content = module::parse(&text, &job.module.arguments, &known);
     let urls = if job.resources_only {
         content
             .resource_urls
@@ -630,9 +703,9 @@ fn download(job: Job, data: &std::path::Path, proxy: Option<&str>) -> Result<Dow
     } else {
         content.resource_urls
     };
-    let (resources, failed) = repo.fetch_resources(&urls, &job.module.resources, |url| {
-        modules::fetch_resource(url, proxy)
-    })?;
+    let (mut resources, failed) =
+        repo.fetch_resources(&urls, &known, |url| modules::fetch_resource(url, proxy))?;
+    resources.extend(attached);
     Ok(Download {
         job,
         text,

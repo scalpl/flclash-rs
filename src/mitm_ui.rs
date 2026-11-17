@@ -5,11 +5,15 @@ use crate::mitm::{
     MitmList,
 };
 use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleRow};
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(rows))
 }
 pub fn accept(window: &AppWindow, view: &View) {
+    if view.editor.is_some() && window.get_page() == 19 {
+        window.set_page(20);
+        window.invoke_navigate(20);
+    }
     window.set_mitm_module_rows(crate::ui_models::sync(
         &window.get_mitm_module_rows(),
         view.modules
@@ -22,6 +26,14 @@ pub fn accept(window: &AppWindow, view: &View) {
                 remote: m.url.is_some(),
                 updating: view.updating.contains(&m.id),
             })
+            .collect(),
+    ));
+    window.set_mitm_local_module_rows(crate::ui_models::sync(
+        &window.get_mitm_local_module_rows(),
+        window
+            .get_mitm_module_rows()
+            .iter()
+            .filter(|r| !r.remote)
             .collect(),
     ));
     window.set_mitm_module_busy(view.editor_saving);
@@ -180,6 +192,7 @@ pub fn accept(window: &AppWindow, view: &View) {
     window.set_mitm_module_arguments_footer(footer.join("\n").into());
     window.set_mitm_module_saved(view.saved as i32);
     if let Some(editor) = &view.editor {
+        window.set_mitm_module_editor_modified(editor.modified);
         if window.get_mitm_module_editor_sequence() != editor.sequence as i32 {
             window.set_mitm_module_editor_id(editor.id.clone().into());
             window.set_mitm_module_editor_title(editor.title.clone().into());

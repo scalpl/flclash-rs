@@ -35,6 +35,7 @@ export component MitmModulesView inherits Rectangle {
     in property<string> source;in property<string> updated;in property<string> system-tip;in property<string> arguments-footer;
     in property<[ModuleArgumentRow]> arguments;in property<[ModuleGroup]> groups;in property<[string]> attachments;
     in property<int> editor-sequence;in property<string> editor-id;in property<string> editor-title;in property<string> editor-source;in property<int> saved-nonce;
+    in property<bool> editor-modified;
     in property<string> consent-id;in property<string> consent-name;in property<string> consent-sequence;
     property<string> editor-code;property<string> url;property<bool> sorting;
     property<bool> editor-active;property<bool> consent-pending;
@@ -43,10 +44,10 @@ export component MitmModulesView inherits Rectangle {
     property<string> argument-name;property<string> argument-label;property<string> argument-value;
     property<string> lines-title;property<[ModuleLine]> lines;
     callback request(string,string,string,string);
-    callback dismiss-editor;dismiss-editor=>{if root.editor-code!=root.editor-source {discard.show();}else{editor.close();root.request("module-cancel-edit","","","");}}
+    callback dismiss-editor;dismiss-editor=>{if root.editor-code!=root.editor-source || root.editor-modified {discard.show();}else{editor.close();root.request("module-cancel-edit","","","");}}
     changed dark=>{Colors.dark=root.dark;}init=>{Colors.dark=root.dark;if root.editor-sequence>0{root.editor-active=true;root.editor-code=root.editor-source;editor.show();}if root.consent-sequence!=""{if root.editor-active{root.consent-pending=true;}else{consent.show();}}}
-    changed editor-sequence=>{if root.editor-sequence>0 {root.editor-active=true;root.editor-code=root.editor-source;editor.show();}else{root.editor-active=false;if root.consent-pending && root.consent-sequence!=""{root.consent-pending=false;consent.show();}}}
-    changed saved-nonce=>{editor.close();discard.close();}
+    changed editor-sequence=>{if root.editor-sequence>0 {root.editor-active=true;root.editor-code=root.editor-source;editor.show();}else{root.editor-active=false;editor.close();discard.close();if root.consent-pending && root.consent-sequence!=""{root.consent-pending=false;consent.show();}}}
+    changed saved-nonce=>{if root.editor-sequence==0 {editor.close();discard.close();}}
     changed consent-sequence=>{if root.consent-sequence!=""{if root.editor-active{root.consent-pending=true;}else{consent.show();}}else{root.consent-pending=false;consent.close();}}
     VerticalLayout {spacing:12px;
         HorizontalLayout {height:36px;spacing:8px;

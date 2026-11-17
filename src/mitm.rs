@@ -11,6 +11,7 @@ pub mod backup;
 pub mod body;
 pub mod ca;
 pub mod export;
+pub mod exchange_rule;
 pub mod manager;
 #[cfg(test)]
 mod manager_tests;
