@@ -49,6 +49,8 @@ pub struct Snapshot {
     pub configuration_custom_section: String,
     pub configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
     pub configuration_custom_token: String,
+    pub configuration_delete_revision: u64,
+    pub configuration_delete: Vec<String>,
     pub script_updating: Vec<String>,
     pub configuration_profile: Option<crate::store::Profile>,
     pub configuration_targets: Vec<String>,
@@ -144,6 +146,8 @@ struct Worker {
     configuration_custom_section: String,
     configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
     configuration_custom_token: String,
+    configuration_delete_revision: u64,
+    configuration_delete: Vec<String>,
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
@@ -251,6 +255,8 @@ pub fn run(
         configuration_custom_section: "proxy-groups".into(),
         configuration_custom_rows: Vec::new(),
         configuration_custom_token: String::new(),
+        configuration_delete_revision: 0,
+        configuration_delete: Vec::new(),
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
@@ -2474,7 +2480,7 @@ impl Worker {
         let raw = self.custom_virtual_raw()?;
         let supplied = if action == "custom-group-save" {
             arg(6)
-        } else if action == "custom-delete" {
+        } else if matches!(action, "custom-delete" | "custom-delete-preview") {
             arg(1)
         } else {
             arg(2)
@@ -2483,6 +2489,12 @@ impl Worker {
             bail!("配置已变化，请关闭编辑器并重新打开此项目");
         }
         let section = &self.configuration_custom_section;
+        if action == "custom-delete-preview" {
+            let message = crate::config_dependencies::delete_message(&self.store, &self.configuration_profile_id, section, arg(0), &raw)?;
+            self.configuration_delete = vec![self.configuration_profile_id.clone(), section.clone(), arg(0).into(), arg(1).into(), arg(2).into(), message];
+            self.configuration_delete_revision = self.configuration_delete_revision.wrapping_add(1);
+            return Ok(());
+        }
         let next = match action {
             "custom-delete" => crate::custom_profiles::edit(&raw, section, arg(0), None)?,
             "custom-move" => {
@@ -3659,6 +3671,8 @@ impl Worker {
             configuration_custom_section: self.configuration_custom_section.clone(),
             configuration_custom_rows: self.configuration_custom_rows.clone(),
             configuration_custom_token: self.configuration_custom_token.clone(),
+            configuration_delete_revision: self.configuration_delete_revision,
+            configuration_delete: self.configuration_delete.clone(),
             script_updating: self.resource_downloads.ids(),
             configuration_profile: self.store.profiles().ok().and_then(|list| {
                 list.into_iter()

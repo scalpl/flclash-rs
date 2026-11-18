@@ -141,3 +141,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：节点与策略组引用
 
 同一固定 FlClash 的 `models/references.dart`（renamedDnsServer / renamedProxies / renamedPicks）、`providers/database.dart:_renameProxyIn` 及 `test/models/references_test.dart` → `src/config_proxy_references.rs`、`custom_profiles.rs`、worker 配置事务及 tools 备份恢复。保留按配置的同名组判定、显式成员选择和严格转义语义，详见 docs/PROXY_REFERENCE_RENAMES.md。
+
+
+## 0.31 开发分支：删除依赖查询
+
+固定 FlClash `providers/actions/profiles.dart:proxyUsers / groupsInUse`、`models/references.dart:proxyNamesInUse / dnsServerProxies`、`views/profiles/custom/groups.dart` / `custom_proxies.dart`、`arb/intl_zh_CN.arb` → config_dependencies.rs、worker 只读预查询及原生确认弹层。依赖读取与 UI 分离，查询上下文和请求序号保护异步结果，范围见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。

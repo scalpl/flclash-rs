@@ -24,6 +24,35 @@ fn fragment_name(text: &str) -> String {
         .replace(',', "%2C")
         .replace(';', "%3B")
 }
+/// mihomo decodes the whole fragment, then the last part without '=' wins.
+pub fn dns_proxies(server: &str) -> Vec<String> {
+    let (head, fragment) = server
+        .split_once('#')
+        .map_or((server, None), |(h, f)| (h, Some(f)));
+    let mut result = Vec::new();
+    if let Some((scheme, host)) = head.split_once("://") {
+        if matches!(
+            scheme.to_ascii_lowercase().as_str(),
+            "ts" | "tailscale" | "et" | "easytier"
+        ) {
+            let host = &host[..host.find(['/', '?']).unwrap_or(host.len())];
+            if !host.is_empty() {
+                result.push(decoded_or_self(host).into_owned());
+            }
+        }
+    }
+    if let Some(fragment) = fragment {
+        if let Some(dialer) = decoded_or_self(fragment)
+            .split('&')
+            .filter(|p| !p.contains('='))
+            .last()
+            .filter(|p| !p.is_empty())
+        {
+            result.push(dialer.into());
+        }
+    }
+    result
+}
 pub fn dns_server(server: &str, names: &HashMap<String, String>) -> String {
     let (head, fragment) = server
         .split_once('#')

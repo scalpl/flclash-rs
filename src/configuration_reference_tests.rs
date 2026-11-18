@@ -2,6 +2,77 @@ use super::*;
 use serde_yaml::Value;
 
 #[test]
+#[ignore = "owned event core; dependency preview reads fresh profiles without modifying configuration"]
+fn dependency_delete_preview_is_fresh_read_only_and_keeps_validation() {
+    let h = Harness::new();
+    h.open("1");
+    h.command("node-import", &["local-one"]);
+    let imported = h.wait(|s| {
+        !s.settings.config_resources.local_proxies.is_empty() || !s.error_message.is_empty()
+    });
+    assert!(imported.error_message.is_empty());
+    h.open("2");
+    let s = h.section("proxies");
+    let row = &s.configuration_custom_rows[0];
+    let paths = [
+        "profiles/2.yaml",
+        "profiles/3.yaml",
+        "profiles.json",
+        "settings.json",
+        "runtime.yaml",
+    ];
+    let before: Vec<_> = paths
+        .iter()
+        .map(|p| std::fs::read(h.fixture.0.dir.join(p)).unwrap())
+        .collect();
+    let live = h.api.get(&["rules"]).unwrap();
+    h.command("custom-delete-preview", &[&row.key, &row.token, "ticket-1"]);
+    let prompt = h.wait(|s| s.configuration_delete_revision > 0 || !s.error_message.is_empty());
+    assert!(prompt.error_message.is_empty(), "{}", prompt.error_message);
+    assert_eq!(
+        &prompt.configuration_delete[..5],
+        &["2", "proxies", &row.key, &row.token, "ticket-1"]
+    );
+    assert!(prompt.configuration_delete[5].contains("fixture-3"));
+    assert!(!prompt.configuration_delete[5].contains("fixture-1"));
+    assert!(!prompt.configuration_delete[5].contains("fixture-2"));
+    assert_eq!(h.api.get(&["rules"]).unwrap(), live);
+    for (path, bytes) in paths.iter().zip(&before) {
+        assert_eq!(std::fs::read(h.fixture.0.dir.join(path)).unwrap(), *bytes);
+    }
+    // A newly introduced local group shadows the shared node in this profile.
+    std::fs::write(h.fixture.0.dir.join("profiles/3.yaml"), "proxies: []\nproxy-groups: [{name: local-one, type: select, proxies: [REJECT]}, {name: Parent, type: select, proxies: [local-one]}]\nrules: ['MATCH,local-one']\n").unwrap();
+    h.command("custom-delete-preview", &[&row.key, &row.token, "ticket-2"]);
+    let fresh = h.wait(|s| {
+        s.configuration_delete_revision > prompt.configuration_delete_revision
+            || !s.error_message.is_empty()
+    });
+    assert!(fresh.error_message.is_empty());
+    assert!(!fresh.configuration_delete[5].contains("fixture-3"));
+    assert!(fresh.configuration_delete[5].starts_with("确定删除"));
+    h.fail(
+        "custom-delete-preview",
+        &[&row.key, "stale", "stale-ticket"],
+    );
+    h.fail("custom-delete-preview", &["9999", &row.token, "missing"]);
+    let s = h.section("proxy-groups");
+    let row = &s.configuration_custom_rows[0];
+    h.command("custom-delete-preview", &[&row.key, &row.token, "group"]);
+    let group = h.wait(|s| {
+        s.configuration_delete_revision > fresh.configuration_delete_revision
+            || !s.error_message.is_empty()
+    });
+    assert!(group.error_message.is_empty());
+    assert!(group.configuration_delete[5].contains("DNS 或 NTP"));
+    h.fail("custom-delete", &[&row.key, &row.token]);
+    assert_eq!(
+        std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(),
+        before[0]
+    );
+    assert_eq!(h.api.get(&["rules"]).unwrap(), live);
+}
+
+#[test]
 #[ignore = "owned event core; shared node/group rename, shadowing, selections and backup collisions"]
 fn proxy_renames_keep_dns_picks_shadowed_groups_and_rollback_consistent() {
     let h = Harness::new();

@@ -19,7 +19,7 @@
 ## 尚未覆盖
 
 - 自定义配置“整份导入并拆成共享订阅 / 规则资源”的完整原版流程；现有普通 YAML 导入和自定义逐项编辑不能代替它。
-- 各代理协议全部原生表单、完整 provider 表单与关联删除提示；当前 YAML 编辑保留字段，但不等于原表单完整移植。
+- 各代理协议全部原生表单、完整 provider 表单、批量操作与共享 provider 关联删除提示；节点 / 策略组逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。当前 YAML 编辑保留字段，但不等于原表单完整移植。
 - 已补直接与嵌套 RULE-SET、DNS / sniffer 的规则集合改名引用（详见 docs/CONFIGURATION_REFERENCES.md）；共享 provider 数据库跨配置传播、子规则名称 / 目标仍未完成；节点 DNS / NTP / 默认选项及选择状态已有引用适配，见 docs/PROXY_REFERENCE_RENAMES.md。
 - 完整代码编辑器的语法高亮、行号、查找替换和原版“编辑页统一暂存再提交”生命周期。
 - 图标集资源、原版 SQLite 全量备份、语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。

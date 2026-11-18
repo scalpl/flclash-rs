@@ -6,6 +6,7 @@ mod config_script;
 mod configuration;
 mod config_references;
 mod config_proxy_references;
+mod config_dependencies;
 #[cfg(test)]
 mod configuration_tests;
 mod configuration_ui;
@@ -815,6 +816,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut configuration_saved = 0;
     let mut configuration_revision = u64::MAX;
     let mut configuration_view = 0;
+    let mut configuration_delete_revision = 0;
     let mut configuration_updating = Vec::new();
     let mut document_revision = 0;
     let mut clipboard_revision = 0;
@@ -982,6 +984,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 } else if let Some(view)=&s.mitm_body_view {
                     send(&tx,Command::Tool("mitm-body-discard".into(),vec![view.ticket.clone()]),&weak);
+                }
+            }
+            if configuration_delete_revision != s.configuration_delete_revision {
+                configuration_delete_revision = s.configuration_delete_revision;
+                if let [profile, section, key, token, ticket, message] = s.configuration_delete.as_slice() {
+                    window.invoke_configuration_delete_ready(profile.as_str().into(), section.as_str().into(), key.as_str().into(), token.as_str().into(), ticket.as_str().into(), message.as_str().into());
                 }
             }
             if configuration_revision != s.settings_revision
