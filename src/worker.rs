@@ -1008,6 +1008,7 @@ impl Worker {
     fn command(&mut self, command: Command) -> Result<()> {
         let barrier = match &command {
             Command::Connect(_) | Command::Profile(_, _) | Command::SaveProfileFile(_, _) => true,
+            Command::Configuration(action, _) => matches!(action.as_str(), "custom-save" | "custom-group-save"),
             Command::Action(action) => matches!(
                 action.as_str(),
                 "connect"
@@ -2540,14 +2541,18 @@ impl Worker {
                 }
                 if let (Some(old), Some(new)) = (&old_name, &new_name) {
                     if old != new {
-                        crate::custom_profiles::rename_target(&mut value, old, new)?;
+                        let follows = crate::config_proxy_references::can_rename_node(&value, old, new);
+                        if follows {
+                            crate::config_proxy_references::rename_picks(profile, &value, &std::collections::HashMap::from([(old.clone(), new.clone())]), false);
+                            crate::custom_profiles::rename_target(&mut value, old, new)?;
+                        }
                         if let Some(d) = profile.proxy_dialers.remove(old) {
                             if profile.id != self.configuration_profile_id {
                                 profile.proxy_dialers.insert(new.clone(), d);
                             }
                         }
                         for d in profile.proxy_dialers.values_mut() {
-                            if d == old {
+                            if follows && d == old {
                                 *d = new.clone();
                             }
                         }
@@ -2585,6 +2590,22 @@ impl Worker {
         let original_y: serde_yaml::Value = serde_yaml::from_slice(&original)?;
         next_y["proxies"] = original_y["proxies"].clone();
         let next = serde_yaml::to_string(&next_y)?.into_bytes();
+        if section == "proxy-groups" && matches!(action, "custom-save" | "custom-group-save") {
+            if let Some((old, new)) = arg(0).parse::<usize>().ok().and_then(|i| {
+                Some((original_y["proxy-groups"][i]["name"].as_str()?, next_y["proxy-groups"][i]["name"].as_str()?))
+            }).filter(|(old, new)| old != new) {
+                let mut profiles = self.store.profiles()?;
+                let profile = profiles.iter_mut().find(|p| p.id == self.configuration_profile_id).context("配置不存在")?;
+                crate::config_proxy_references::rename_picks(profile, &original_y, &std::collections::HashMap::from([(old.into(), new.into())]), true);
+                for dialer in profile.proxy_dialers.values_mut() {
+                    if dialer == old { *dialer = new.into(); }
+                }
+                self.commit_configuration_files(self.settings.clone(), profiles, vec![(self.configuration_profile_id.clone(), next)])?;
+                self.refresh_custom_view()?;
+                self.configuration_saved = self.configuration_saved.wrapping_add(1);
+                return Ok(());
+            }
+        }
         let (edit, _) =
             crate::profile_ops::FileEdit::open(&self.store, &self.configuration_profile_id)?;
         self.file_edit = Some(edit);
@@ -2911,9 +2932,11 @@ impl Worker {
             None
         };
         if apply {
-            if let Err(error) = self.reload_profile(
+            let selected = profiles.iter().find(|p| p.id == self.settings.active_profile).map(|p| p.selected_map.clone()).unwrap_or_default();
+            if let Err(error) = self.api()?.reload_profile(
                 &String::from_utf8_lossy(runtime.as_ref().unwrap()),
-                &self.settings.active_profile,
+                &selected,
+                &self.selected_for(&self.settings.active_profile)?,
             ) {
                 self.reload_profile(old.as_deref().unwrap(), &self.settings.active_profile)
                     .context("应用失败且恢复旧配置失败")?;
@@ -2934,6 +2957,14 @@ impl Worker {
         }
         self.settings = next;
         self.settings_revision += 1;
+        if let Some(p) = profiles.iter().find(|p| p.id == self.settings.active_profile) {
+            if previous.iter().find(|old| old.id == p.id).is_some_and(|old| old.selected_map != p.selected_map || old.current_group_name != p.current_group_name || old.unfold_set != p.unfold_set) {
+                self.group = p.current_group_name.clone();
+                self.unfolded = p.unfold_set.clone();
+                self.forced_picks = p.selected_map.clone();
+                self.state_profile = Some(p.id.clone());
+            }
+        }
         if apply {
             self.last_poll = Instant::now() - Duration::from_secs(3);
         }

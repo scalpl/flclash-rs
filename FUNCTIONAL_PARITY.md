@@ -60,3 +60,5 @@
 
 
 0.31 开发分支补充：规则集合改名已接入原版直接 / 嵌套规则、DNS 与 sniffer 引用转换；仍按单配置存储适配，不能视为共享 provider 数据库完整迁移。源码映射、保留字段与剩余引用缺口见 docs/CONFIGURATION_REFERENCES.md。
+
+0.31 开发分支续补：共享节点 / 策略组改名同步 DNS / NTP、默认节点 / 空组回退和每配置选择状态；保留原版同名策略组与 provider 选择语义，备份重名也复用引用映射。仍是自定义 YAML 存储适配，范围与剩余缺口见 docs/PROXY_REFERENCE_RENAMES.md。

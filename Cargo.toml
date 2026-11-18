@@ -10,6 +10,7 @@ build = "build.rs"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 rquickjs = { version = "=0.12.0", default-features = false }
 regex = "=1.13.1"
+percent-encoding = "=2.3.2"
 unicode-segmentation = "=1.13.3"
 slint = { version = "=1.18.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18", "accessibility", "system-tray", "unstable-winit-030"] }
 reqwest = { version = "0.12", features = ["blocking", "json"] }

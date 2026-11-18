@@ -135,4 +135,9 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 ## 0.31 开发分支：规则集合引用改名
 
-固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库及节点 / 选择状态引用仍待补，详见 docs/CONFIGURATION_REFERENCES.md。
+固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库仍待补；节点 / 选择状态续补见下节，详见 docs/CONFIGURATION_REFERENCES.md。
+
+
+## 0.31 开发分支：节点与策略组引用
+
+同一固定 FlClash 的 `models/references.dart`（renamedDnsServer / renamedProxies / renamedPicks）、`providers/database.dart:_renameProxyIn` 及 `test/models/references_test.dart` → `src/config_proxy_references.rs`、`custom_profiles.rs`、worker 配置事务及 tools 备份恢复。保留按配置的同名组判定、显式成员选择和严格转义语义，详见 docs/PROXY_REFERENCE_RENAMES.md。

@@ -328,13 +328,13 @@ fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
     );
     h.tx.send(Command::Profile("1".into(), "edit-file".into()))
         .unwrap();
-    h.wait(|s| s.document_edit_id == "1" && s.document_revision > 0);
+    let opened = h.wait(|s| s.document_edit_id == "1" && s.document_revision > 0);
     h.tx.send(Command::SaveProfileFile(
         "1".into(),
         "proxies: [{name: provider-new, type: direct}]\nrules: ['MATCH,DIRECT']\n".into(),
     ))
     .unwrap();
-    let saved = h.wait(|s| s.file_saved >= 3 || !s.error_message.is_empty());
+    let saved = h.wait(|s| s.file_saved > opened.file_saved || !s.error_message.is_empty());
     assert!(saved.error_message.is_empty(), "{}", saved.error_message);
     let started = Instant::now();
     loop {

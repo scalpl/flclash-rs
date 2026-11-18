@@ -201,7 +201,9 @@ pub fn edit(raw: &[u8], section: &str, key: &str, text: Option<&str>) -> Result<
             bail!("项目不存在");
         }
         if let Some((old, new)) = rename {
-            rename_target(&mut y, &old, &new)?;
+            if section == "proxy-groups" || crate::config_proxy_references::can_rename_node(&y, &old, &new) {
+                rename_target(&mut y, &old, &new)?;
+            }
         }
     } else {
         if key.trim().is_empty() {
@@ -224,6 +226,7 @@ pub fn edit(raw: &[u8], section: &str, key: &str, text: Option<&str>) -> Result<
     Ok(serde_yaml::to_string(&y)?.into_bytes())
 }
 pub fn rename_target(y: &mut Value, old: &str, new: &str) -> Result<()> {
+    crate::config_proxy_references::rename_overrides(y, &std::collections::HashMap::from([(old.into(), new.into())]));
     if let Some(groups) = y["proxy-groups"].as_sequence_mut() {
         for group in groups {
             if let Some(members) = group["proxies"].as_sequence_mut() {
@@ -259,6 +262,7 @@ pub fn rename_targets(
     y: &mut Value,
     names: &std::collections::HashMap<String, String>,
 ) -> Result<()> {
+    crate::config_proxy_references::rename_overrides(y, names);
     if let Some(groups) = y["proxy-groups"].as_sequence_mut() {
         for group in groups {
             if let Some(members) = group["proxies"].as_sequence_mut() {

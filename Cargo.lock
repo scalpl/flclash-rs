@@ -1315,6 +1315,7 @@ dependencies = [
  "flate2",
  "global-hotkey",
  "image",
+ "percent-encoding",
  "qrcode",
  "rcgen",
  "regex",

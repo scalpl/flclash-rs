@@ -326,7 +326,9 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         item.profile.extension.validate()?;
         if item.profile.custom {
             let mut y = validate_profile(item.yaml.as_bytes())?;
-            crate::custom_profiles::rename_targets(&mut y, &local_names)?;
+            let scoped_names = local_names.iter().filter(|(old, new)| crate::config_proxy_references::can_rename_node(&y, old, new)).map(|(old, new)| (old.clone(), new.clone())).collect();
+            crate::config_proxy_references::rename_picks(&mut item.profile, &y, &scoped_names, false);
+            crate::custom_profiles::rename_targets(&mut y, &scoped_names)?;
             item.yaml = serde_yaml::to_string(&y)?;
             item.profile.proxy_dialers = item
                 .profile
@@ -335,7 +337,7 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
                 .map(|(k, v)| {
                     (
                         local_names.get(&k).cloned().unwrap_or(k),
-                        local_names.get(&v).cloned().unwrap_or(v),
+                        scoped_names.get(&v).cloned().unwrap_or(v),
                     )
                 })
                 .collect();
