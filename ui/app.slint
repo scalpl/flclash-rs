@@ -1,4 +1,5 @@
 import { LogScrollbar } from "log-scrollbar.slint";
+import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine } from "mitm-modules.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationScriptRow, ConfigurationCustomRow } from "configuration.slint";
@@ -1658,17 +1659,13 @@ export component AppWindow inherits Window {
                     Action { label: "刷新"; enabled: !root.busy; clicked => { root.tool-action("mitm-refresh", "", "", "", ""); } }
                 }
                 Caption { text: "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"; wrap: word-wrap; }
-                if root.mitm-rows.length == 0: Caption { text: "启用 MITM 并产生请求后显示。"; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center; }
+                if root.mitm-rows.length == 0: Caption { text: root.mitm-capture ? "暂无 HTTP 请求" : "抓包未开启"; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center; }
                 if root.mitm-rows.length > 0: ListView { vertical-stretch: 1;
-                    for row in root.mitm-rows: Rectangle { height: 56px;
-                        VerticalLayout { padding-top: 5px; padding-bottom: 5px; spacing: 3px;
-                            Text { text: row.title; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
-                            Caption { text: row.subtitle; color: row.failed ? #c85858 : Theme.muted; font-size: 11px; overflow: elide; }
-                        }
-                        Text { x: parent.width - 72px; width: 72px; height: 56px; text: row.tail; color: Theme.muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
-                        TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("mitm-exchange", row.id, "", "", ""); }
-                            pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.mitm-menu-open(row.id,row.url,row.can-response,row.can-body,row.can-map-local,self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}}
-                        }
+                    for row in root.mitm-rows: MitmExchangeItem {
+                        title:row.title;subtitle:row.subtitle;elapsed:row.tail;failed:row.failed;
+                        foreground:Theme.text;muted:Theme.muted;error:Theme.dark ? #ffb4ab : #ba1a1a;hover:Theme.selected;
+                        opened=>{root.tool-action("mitm-exchange",row.id,"","","");}
+                        context(x,y)=>{root.mitm-menu-open(row.id,row.url,row.can-response,row.can-body,row.can-map-local,x,y);}
                     }
                 }
                 if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}

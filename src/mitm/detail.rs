@@ -77,7 +77,7 @@ impl Detail {
     }
 }
 
-fn millis(value: i64) -> String {
+pub(super) fn millis(value: i64) -> String {
     if value < 1000 {
         format!("{value} ms")
     } else {

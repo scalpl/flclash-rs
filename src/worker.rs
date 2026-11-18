@@ -235,19 +235,6 @@ struct Worker {
     last_mitm: Instant,
 }
 
-fn byte_text(value: i64) -> String {
-    if value < 0 {
-        return "—".into();
-    }
-    if value < 1024 {
-        format!("{value} B")
-    } else if value < 1024 * 1024 {
-        format!("{:.1} KB", value as f64 / 1024.0)
-    } else {
-        format!("{:.1} MB", value as f64 / (1024.0 * 1024.0))
-    }
-}
-
 pub fn run(
     store: Store,
     settings: Settings,
@@ -1711,51 +1698,7 @@ impl Worker {
         summaries.reverse();
         summaries
             .into_iter()
-            .map(|summary| {
-                let path = url::Url::parse(&summary.url)
-                    .map(|url| {
-                        let mut path = url.path().to_string();
-                        if let Some(query) = url.query() {
-                            path.push('?');
-                            path.push_str(query);
-                        }
-                        path
-                    })
-                    .unwrap_or_else(|_| summary.url.clone());
-                let state = if summary.pending {
-                    "进行中".to_string()
-                } else if !summary.error.is_empty() {
-                    "错误".into()
-                } else if summary.status == 0 {
-                    "失败".into()
-                } else {
-                    summary.status.to_string()
-                };
-                let menu = crate::mitm::exchange_rule::Menu::for_summary(&summary);
-                MitmRow {
-                    url: menu.url.into(),
-                    can_response: menu.response,
-                    can_body: menu.body,
-                    can_map_local: menu.map_local,
-                    id: summary.id.to_string().into(),
-                    title: format!("{} {}", summary.method, path).into(),
-                    subtitle: format!(
-                        "{} · {} ms · ↑{} ↓{}",
-                        state,
-                        summary.duration,
-                        byte_text(summary.request_size),
-                        byte_text(summary.response_size)
-                    )
-                    .into(),
-                    tail: summary
-                        .start
-                        .get(11..19)
-                        .unwrap_or(summary.start.as_str())
-                        .to_string()
-                        .into(),
-                    failed: !summary.error.is_empty(),
-                }
-            })
+            .map(|summary| crate::mitm_ui::exchange_row(&summary))
             .collect()
     }
 

@@ -287,8 +287,8 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.set_mitm_rows(ModelRc::new(VecModel::from(vec![crate::MitmRow {
         id: "1".into(),
         title: "GET /demo".into(),
-        subtitle: "200 · 10 ms · ↑0 B ↓7 B".into(),
-        tail: "12:00:00".into(),
+        subtitle: "200".into(),
+        tail: "10 ms".into(),
         failed: false,
         url: "https://example.invalid/demo".into(),
         can_response: true,
@@ -704,6 +704,36 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     assert_eq!(app.get_mitm_find_query(),"");assert_eq!(app.get_mitm_find_count(),0);
     assert_eq!(app.get_mitm_find_anchor(),-1);
     frame(&app,&surface,dir,"mitm-find-reset")?;
+
+    // List rows use the production adapter: metadata must not diverge in previews.
+    app.set_page(19);app.set_mitm_detail("".into());app.set_mitm_capture(true);
+    surface.set_size(PhysicalSize::new(1176,816));
+    let summary = |id, url:&str, status, duration, pending, error:&str| {
+        serde_json::from_value::<crate::mitm::MitmExchangeSummary>(serde_json::json!({
+            "id":id,"start":"2026-11-18T12:00:00Z","method":"GET","url":url,
+            "status":status,"duration":duration,"pending":pending,"error":error
+        })).unwrap()
+    };
+    let list_rows=vec![
+        summary(101,"https://example.invalid/complete",200,999,false,""),
+        summary(102,"https://example.invalid/waiting",0,10000,true,""),
+        summary(103,"https://example.invalid/headers-ready",200,10000,true,""),
+        summary(104,"https://example.invalid/a-long-path/that-must-wrap-without-covering-the-trailing-duration?fixture=yes",502,1234,false,"上游转发失败：这是用于两行错误展示的合成说明，保留实际错误内容；窄窗口也不能与右侧耗时重叠。"),
+        summary(105,&format!("https://example.invalid/{}?fixture=yes","long-path-segment/".repeat(12)),204,60000,false,""),
+    ];
+    app.set_mitm_rows(ModelRc::new(VecModel::from(list_rows.iter().map(crate::mitm_ui::exchange_row).collect::<Vec<_>>())));
+    frame(&app,&surface,dir,"mitm-list-source-light")?;
+    click(400.0,176.0);
+    assert!(rules.borrow().iter().any(|call| call.0=="mitm-exchange" && call.1=="101"),"row click must retain summary identity");
+    right(400.0,232.0);frame(&app,&surface,dir,"mitm-list-source-pending-menu")?;
+    click(450.0,262.0);
+    assert!(rules.borrow().iter().any(|call|call.0=="mitm-copy-link" && call.1==list_rows[1].url),"pending menu must retain its own URL");
+    app.set_dark(true);frame(&app,&surface,dir,"mitm-list-source-dark")?;
+    surface.set_size(PhysicalSize::new(620,740));frame(&app,&surface,dir,"mitm-list-source-narrow-dark")?;
+    app.set_dark(false);frame(&app,&surface,dir,"mitm-list-source-narrow-light")?;
+    app.set_mitm_rows(ModelRc::new(VecModel::from(Vec::<crate::MitmRow>::new())));
+    frame(&app,&surface,dir,"mitm-list-source-empty")?;
+    app.set_mitm_capture(false);frame(&app,&surface,dir,"mitm-list-source-capture-off")?;
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

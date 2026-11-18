@@ -7,6 +7,18 @@ use crate::mitm::{
 use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleRow};
 use slint::{Model, ModelRc, VecModel};
 
+/// Summary identity and menu capabilities stay tied to the same captured row.
+pub fn exchange_row(summary: &crate::mitm::MitmExchangeSummary) -> crate::MitmRow {
+    let view = crate::mitm::list::Item::from_summary(summary);
+    let menu = crate::mitm::exchange_rule::Menu::for_summary(summary);
+    crate::MitmRow {
+        id: summary.id.to_string().into(),
+        title: view.title.into(), subtitle: view.outcome.into(), tail: view.elapsed.into(),
+        failed: view.failed, url: menu.url.into(),
+        can_response: menu.response, can_body: menu.body, can_map_local: menu.map_local,
+    }
+}
+
 /// Standard Slint ListView model: share the captured buffer and format rows on
 /// demand, rather than allocating a string for every byte of a large body.
 struct HexRows {
