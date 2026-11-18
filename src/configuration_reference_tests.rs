@@ -332,6 +332,22 @@ sniffer:
         .iter()
         .find(|r| r.name == "Old")
         .unwrap();
+    h.command("custom-delete-preview", &[&row.key, &row.token, "provider"]);
+    let preview = h.wait(|s| s.configuration_delete_revision > 0 || !s.error_message.is_empty());
+    assert!(
+        preview.error_message.is_empty(),
+        "{}",
+        preview.error_message
+    );
+    assert!(preview.configuration_delete[5].contains("fixture-2"));
+    let before = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
+    let runtime = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
+    h.fail("custom-delete", &[&row.key, &row.token]);
+    assert_eq!(crate::profile_ops::raw(&h.fixture.0, "2").unwrap(), before);
+    assert_eq!(
+        std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
+        runtime
+    );
     let saved = h.config("custom-save", &[&row.key, &row.yaml, &row.token, "Renamed"]);
     let raw = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
     let value: Value = serde_yaml::from_slice(&raw).unwrap();

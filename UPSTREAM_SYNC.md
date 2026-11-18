@@ -146,3 +146,5 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：删除依赖查询
 
 固定 FlClash `providers/actions/profiles.dart:proxyUsers / groupsInUse`、`models/references.dart:proxyNamesInUse / dnsServerProxies`、`views/profiles/custom/groups.dart` / `custom_proxies.dart`、`arb/intl_zh_CN.arb` → config_dependencies.rs、worker 只读预查询及原生确认弹层。依赖读取与 UI 分离，查询上下文和请求序号保护异步结果，范围见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
+
+集合删除依赖续补：`providers/actions/clash_providers.dart:profilesReferencing`、`views/config/providers.dart:_handleDelete`、`models/references.dart:RuleReferences.ruleSets / ProfileOverrides.ruleSets` → config_references.rs 的 rule_sets 读取与 config_dependencies.rs 的集合提示。与改名共用 matcher 名称范围解析，保留单配置定义的存储适配边界。

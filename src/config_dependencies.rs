@@ -110,6 +110,17 @@ pub fn delete_message(
         .context("项目已不存在，请重新打开")?;
     let name = &item.1;
     let profiles = store.profiles()?;
+    if matches!(section, "rule-providers" | "proxy-providers") && provider_in_use(&y, section, name)
+    {
+        let profile = profiles
+            .iter()
+            .find(|p| p.id == current)
+            .context("配置不存在")?;
+        return Ok(format!(
+            "{name} 仍被 {} 使用，删除后这些配置会异常。确定删除吗？",
+            profile.name
+        ));
+    }
     if section == "proxy-groups" {
         let profile = profiles
             .iter()
@@ -141,10 +152,36 @@ pub fn delete_message(
     }
     Ok(format!("确定删除 {name}？"))
 }
+fn provider_in_use(y: &Value, section: &str, name: &str) -> bool {
+    match section {
+        "rule-providers" => crate::config_references::rule_sets(y).contains(name),
+        "proxy-providers" => y["proxy-groups"]
+            .as_sequence()
+            .into_iter()
+            .flatten()
+            .any(|g| {
+                g["use"]
+                    .as_sequence()
+                    .into_iter()
+                    .flatten()
+                    .any(|v| v.as_str() == Some(name))
+            }),
+        _ => false,
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn provider_users_do_not_confuse_group_members_or_policy_values() {
+        let value: Value = serde_yaml::from_str("proxy-groups: [{name: G, use: [Pool], proxies: [Member]}]\nrules: ['NOT,((RULE-SET,Rules)),G']\ndns: {nameserver-policy: {'rule-set:DnsRules': 'rule-set:ServerValue'}}").unwrap();
+        assert!(provider_in_use(&value, "proxy-providers", "Pool"));
+        assert!(!provider_in_use(&value, "proxy-providers", "Member"));
+        assert!(provider_in_use(&value, "rule-providers", "Rules"));
+        assert!(provider_in_use(&value, "rule-providers", "DnsRules"));
+        assert!(!provider_in_use(&value, "rule-providers", "ServerValue"));
+    }
     #[test]
     fn effective_dns_fragment_and_proxy_hosts_follow_upstream() {
         use crate::config_proxy_references::dns_proxies;
