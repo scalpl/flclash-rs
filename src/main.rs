@@ -948,7 +948,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if mitm_revision != s.mitm_revision {
                 mitm_revision = s.mitm_revision;
                 window.set_mitm_rows(ui_models::sync(&window.get_mitm_rows(), s.mitm_rows));
+                mitm_ui::detail_session(&window,&s.mitm_detail_id);
                 window.set_mitm_detail(s.mitm_detail.into());
+                window.set_mitm_detail_exists(s.mitm_detail_exists);
                 window.set_mitm_detail_request(s.mitm_detail_request.into());
                 window.set_mitm_detail_response(s.mitm_detail_response.into());
                 window.set_mitm_detail_request_body(s.mitm_detail_request_body);
@@ -968,10 +970,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let body_sequence = s.mitm_body_view.as_ref().map(|view| view.sequence).unwrap_or(0);
             if body_sequence != mitm_body_sequence {
                 mitm_body_sequence = body_sequence;
-                mitm_ui::body(&window, s.mitm_body_view.as_deref());
-                if s.mitm_body_view.is_some() {
-                    window.set_page(21);
-                    window.invoke_navigate(21);
+                let accepted=s.mitm_body_view.as_ref().is_none_or(|view| window.invoke_mitm_body_eligible(view.ticket.clone().into()));
+                if accepted {
+                    mitm_ui::body(&window, s.mitm_body_view.as_deref());
+                    if s.mitm_body_view.is_some() {
+                        window.invoke_mitm_body_enter();
+                        window.set_page(21);
+                        window.invoke_navigate(21);
+                    }
+                } else if let Some(view)=&s.mitm_body_view {
+                    send(&tx,Command::Tool("mitm-body-discard".into(),vec![view.ticket.clone()]),&weak);
                 }
             }
             if configuration_revision != s.settings_revision

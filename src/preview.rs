@@ -277,6 +277,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.show()?;
     app.set_page(19);
     app.set_mitm_detail_id("1".into());
+    app.set_mitm_detail_exists(true);
     app.set_mitm_detail_url("https://example.invalid/demo".into());
     app.set_mitm_can_response(true);
     app.set_mitm_can_body(true);
@@ -304,6 +305,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
             .borrow_mut()
             .push((action.into(), a.into(), b.into()))
     });
+    app.invoke_mitm_detail_present("1".into(),"https://example.invalid/demo".into());
     frame(&app, &surface, dir, "mitm-export-ready")?;
     let click = |x: f32, y: f32| {
         let position = slint::LogicalPosition::new(x, y);
@@ -323,9 +325,9 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
             });
         }
     };
-    click(1100.0, 468.0);
+    click(1100.0, 38.0);
     frame(&app, &surface, dir, "mitm-export-menu")?;
-    click(1020.0, 174.0);
+    click(1020.0, 146.0);
     frame(&app, &surface, dir, "mitm-export-privacy-confirm")?;
     assert!(
         calls.borrow().is_empty(),
@@ -356,7 +358,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-export-dark")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "mitm-export-narrow")?;
-    click(555.0, 392.0);
+    click(555.0, 38.0);
     frame(&app, &surface, dir, "mitm-export-narrow-menu")?;
     app.invoke_mitm_export_request("link".into());
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -379,9 +381,9 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         name: "本地规则（用于交换记录草稿）".into(),
         ..Default::default()
     }])));
-    click(1100.0, 468.0);
+    click(1100.0, 38.0);
     frame(&app, &surface, dir, "mitm-rule-menu")?;
-    click(1020.0, 438.0);
+    click(1020.0, 410.0);
     frame(&app, &surface, dir, "mitm-rule-targets")?;
     app.set_mitm_detail_id("2".into());
     frame(&app, &surface, dir, "mitm-rule-refreshed-selection")?;
@@ -405,7 +407,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.set_mitm_can_response(false);
     app.set_mitm_can_body(false);
     app.set_mitm_can_map_local(false);
-    click(1100.0, 468.0);
+    click(1100.0, 38.0);
     frame(&app, &surface, dir, "mitm-rule-pending-menu")?;
     app.invoke_mitm_export_request("link".into());
     let mut view = crate::mitm::manager::View {
@@ -523,24 +525,24 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-row-context-narrow")?;
     app.invoke_mitm_export_request("link".into());
     surface.set_size(PhysicalSize::new(1176, 816));
-    app.set_mitm_detail_tab(0);
+    app.invoke_mitm_detail_present(app.get_mitm_detail_id(),app.get_mitm_detail_url());
     frame(&app, &surface, dir, "mitm-detail-overview")?;
-    click(374.0, 516.0);
+    click(1176.0-app.get_desktop_sheet_width()/2.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 1, "request detail tab must respond to a real click");
     frame(&app, &surface, dir, "mitm-detail-request")?;
-    click(468.0, 516.0);
+    click(1176.0-16.0-(app.get_desktop_sheet_width()-32.0)/6.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 2, "response detail tab must respond to a real click");
     frame(&app, &surface, dir, "mitm-detail-response")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "mitm-detail-response-narrow")?;
-    click(374.0, 440.0);
+    click(620.0-app.get_desktop_sheet_width()/2.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 1, "narrow request tab must respond");
-    click(468.0, 440.0);
+    click(620.0-16.0-(app.get_desktop_sheet_width()-32.0)/6.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 2, "narrow response tab must respond");
     app.set_dark(true);
     frame(&app, &surface, dir, "mitm-detail-response-narrow-dark")?;
     let body = crate::mitm::hex::View {
-        sequence:77, title:"响应正文".into(), footer:"正文已截断；只复制已捕获字节。".into(),
+        sequence:77, ticket:String::new(), title:"响应正文".into(), footer:"正文已截断；只复制已捕获字节。".into(),
         bytes:(0..=255).cycle().take(4099).collect::<Vec<u8>>().into(),
         kind:crate::mitm::body::Kind::Binary,text:Default::default(),language:None,image:None,show_content:false,
     };
@@ -725,6 +727,8 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app,&surface,dir,"mitm-list-source-light")?;
     click(400.0,176.0);
     assert!(rules.borrow().iter().any(|call| call.0=="mitm-exchange" && call.1=="101"),"row click must retain summary identity");
+    assert!(app.get_mitm_detail_opened());app.invoke_mitm_detail_close();
+    frame(&app,&surface,dir,"mitm-list-source-detail-closed")?;
     right(400.0,232.0);frame(&app,&surface,dir,"mitm-list-source-pending-menu")?;
     click(450.0,262.0);
     assert!(rules.borrow().iter().any(|call|call.0=="mitm-copy-link" && call.1==list_rows[1].url),"pending menu must retain its own URL");
@@ -734,6 +738,77 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.set_mitm_rows(ModelRc::new(VecModel::from(Vec::<crate::MitmRow>::new())));
     frame(&app,&surface,dir,"mitm-list-source-empty")?;
     app.set_mitm_capture(false);frame(&app,&surface,dir,"mitm-list-source-capture-off")?;
+    // Real desktop sheet geometry and modal/nested-popup behavior.
+    app.set_mitm_detail_id("101".into());app.set_mitm_detail_url("https://example.invalid/sheet".into());
+    app.set_mitm_detail("基本信息\nURL：https://example.invalid/sheet\n状态：200\n".into());
+    app.set_mitm_detail_request("请求头\nX-Fixture：request\n".into());
+    app.set_mitm_detail_response("响应头\nSet-Cookie：fixture=one\nSet-Cookie：fixture=two\n".into());
+    app.set_mitm_detail_request_body(true);app.set_mitm_can_response(true);app.set_mitm_can_body(true);app.set_mitm_can_map_local(true);
+    app.invoke_mitm_detail_present("101".into(),app.get_mitm_detail_url());
+    for (width,expected) in [(700,360.0),(1280,512.0),(1920,560.0),(1000,400.0)] {
+        surface.set_size(PhysicalSize::new(width,800));
+        frame(&app,&surface,dir,&format!("mitm-sheet-width-{width}"))?;
+        assert!((app.get_desktop_sheet_width()-expected).abs()<0.1);
+        assert!(app.get_mitm_detail_opened());
+    }
+    surface.set_size(PhysicalSize::new(1280,800));frame(&app,&surface,dir,"mitm-sheet-menu-ready")?;
+    click(1202.0,38.0);frame(&app,&surface,dir,"mitm-sheet-menu-nested")?;
+    assert!(app.get_mitm_detail_opened(),"export menu must not replace its sheet");
+    let escape=|| {for pressed in [true,false] {app.window().dispatch_event(if pressed {
+        slint::platform::WindowEvent::KeyPressed {text:slint::platform::Key::Escape.into()}
+    }else{slint::platform::WindowEvent::KeyReleased {text:slint::platform::Key::Escape.into()}});}};
+    escape();frame(&app,&surface,dir,"mitm-sheet-menu-escaped")?;
+    assert!(app.get_mitm_detail_opened(),"first Escape dismisses only the nested menu");
+    escape();frame(&app,&surface,dir,"mitm-sheet-escaped")?;
+    assert!(!app.get_mitm_detail_opened());
+    app.set_mitm_rows(ModelRc::new(VecModel::from((0..200).map(|n| {let mut row=complete.clone();row.id=(n+1).to_string().into();row.title=format!("GET /background/{n}").into();row}).collect::<Vec<_>>())));
+    frame(&app,&surface,dir,"mitm-sheet-scroll-ready")?;
+    app.set_mitm_list_scroll_y(-500.0);frame(&app,&surface,dir,"mitm-sheet-scroll-set")?;
+    assert!((app.get_mitm_list_scroll_y()+500.0).abs()<1.0);
+    app.invoke_mitm_detail_present("101".into(),app.get_mitm_detail_url());frame(&app,&surface,dir,"mitm-sheet-body-request-ready")?;
+    click(1024.0,90.0);assert_eq!(app.get_mitm_detail_tab(),1);
+    click(1024.0,138.0);let cancelled=app.get_mitm_body_ticket();
+    assert!(!cancelled.is_empty());assert!(app.invoke_mitm_body_eligible(cancelled.clone()));
+    app.invoke_mitm_detail_close();assert!(!app.invoke_mitm_body_eligible(cancelled.clone()),"closing rejects a delayed body reply");
+    frame(&app,&surface,dir,"mitm-sheet-body-cancelled")?;
+    app.invoke_mitm_detail_present("101".into(),app.get_mitm_detail_url());frame(&app,&surface,dir,"mitm-sheet-body-reopened")?;
+    click(1184.0,90.0);assert_eq!(app.get_mitm_detail_tab(),2);
+    click(1024.0,138.0);let ticket=app.get_mitm_body_ticket();
+    assert_ne!(ticket,cancelled);assert!(!app.invoke_mitm_body_eligible(cancelled));assert!(app.invoke_mitm_body_eligible(ticket.clone()));
+    let mut sheet_body=crate::mitm::hex::View::new(120,&exchange,&crate::mitm::MitmBody {data:crate::mitm::base64::encode(b"sheet body"),..Default::default()},true)?;
+    sheet_body.ticket=ticket.into();sheet_body.show_content=true;
+    crate::mitm_ui::body(&app,Some(&sheet_body));app.invoke_mitm_body_enter();app.set_page(21);
+    frame(&app,&surface,dir,"mitm-sheet-body-page")?;assert!(!app.get_mitm_detail_opened());
+    click(285.0,44.0);frame(&app,&surface,dir,"mitm-sheet-body-return-initial")?;
+    let restored_deadline=Instant::now()+std::time::Duration::from_millis(250);
+    while (app.get_mitm_list_scroll_y()+500.0).abs()>=1.0 && Instant::now()<restored_deadline {
+        slint::platform::update_timers_and_animations();std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    frame(&app,&surface,dir,"mitm-sheet-body-return")?;
+    assert_eq!(app.get_page(),19);assert!(app.get_mitm_detail_opened());assert_eq!(app.get_mitm_detail_tab(),2);
+    assert!((app.get_mitm_list_scroll_y()+500.0).abs()<1.0,"returning from body preserves list scroll");
+    crate::mitm_ui::body(&app,None);assert!(app.get_mitm_detail_opened());
+    app.set_mitm_detail(crate::mitm::detail::CLEARED_MESSAGE.into());
+    app.set_mitm_detail_request("".into());app.set_mitm_detail_response("".into());app.set_mitm_detail_tab(0);
+    app.set_mitm_detail_exists(false);
+    app.set_mitm_detail_request_body(false);app.set_mitm_can_response(false);app.set_mitm_can_body(false);app.set_mitm_can_map_local(false);
+    frame(&app,&surface,dir,"mitm-sheet-evicted")?;
+    let before=rules.borrow().len();click(100.0,300.0);frame(&app,&surface,dir,"mitm-sheet-barrier-closed")?;
+    assert!(!app.get_mitm_detail_opened());assert_eq!(rules.borrow().len(),before,"barrier click must not reach the sidebar");assert_eq!(app.get_page(),19);
+    app.invoke_mitm_detail_present("999".into(),"https://example.invalid/loading".into());
+    frame(&app,&surface,dir,"mitm-sheet-loading")?;
+    app.set_mitm_detail_id("999".into());app.set_mitm_detail_exists(true);app.set_mitm_detail("新请求详情".into());
+    app.set_dark(true);frame(&app,&surface,dir,"mitm-sheet-loaded-dark")?;app.set_dark(false);
+    app.set_page(6);frame(&app,&surface,dir,"mitm-sheet-navigation-away")?;assert!(!app.get_mitm_detail_opened());
+    app.set_page(19);frame(&app,&surface,dir,"mitm-sheet-navigation-closed")?;
+    assert!(!app.get_mitm_detail_opened(),"ordinary navigation must not resurrect a dismissed sheet");
+    assert!(app.get_mitm_list_scroll_y().abs()<1.0);
+    app.invoke_mitm_detail_present("999".into(),app.get_mitm_detail_url());frame(&app,&surface,dir,"mitm-sheet-runtime-ready")?;
+    crate::mitm_ui::detail_session(&app,"");app.set_mitm_detail_id("".into());app.set_mitm_detail_exists(false);
+    frame(&app,&surface,dir,"mitm-sheet-runtime-stopped")?;
+    assert!(!app.get_mitm_detail_opened());assert!(app.get_mitm_sheet_id().is_empty());assert!(app.get_mitm_body_ticket().is_empty());
+
+
     Ok(())
 }
 pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

@@ -7,6 +7,13 @@ use crate::mitm::{
 use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleRow};
 use slint::{Model, ModelRc, VecModel};
 
+/// Runtime stop clears the selected ID: close its sheet and body return route.
+pub fn detail_session(window: &AppWindow, next_id: &str) {
+    if next_id.is_empty() && !window.get_mitm_detail_id().is_empty() {
+        window.invoke_mitm_detail_close();
+    }
+}
+
 /// Summary identity and menu capabilities stay tied to the same captured row.
 pub fn exchange_row(summary: &crate::mitm::MitmExchangeSummary) -> crate::MitmRow {
     let view = crate::mitm::list::Item::from_summary(summary);

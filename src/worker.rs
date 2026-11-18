@@ -87,6 +87,7 @@ pub struct Snapshot {
     pub mitm_trusted: bool,
     pub mitm_rows: Vec<MitmRow>,
     pub mitm_detail: String,
+    pub mitm_detail_exists: bool,
     pub mitm_detail_request: String,
     pub mitm_detail_response: String,
     pub mitm_detail_request_body: bool,
@@ -224,6 +225,7 @@ struct Worker {
     mitm_trusted: bool,
     mitm_rows: Vec<MitmRow>,
     mitm_detail: String,
+    mitm_detail_exists: bool,
     mitm_detail_request: String,
     mitm_detail_response: String,
     mitm_detail_request_body: bool,
@@ -330,6 +332,7 @@ pub fn run(
         mitm_trusted: false,
         mitm_rows: Vec::new(),
         mitm_detail: String::new(),
+        mitm_detail_exists: false,
         mitm_detail_request: String::new(),
         mitm_detail_response: String::new(),
         mitm_detail_request_body: false,
@@ -448,6 +451,7 @@ pub fn run(
                             | "mitm-exchange"
                             | "mitm-body"
                             | "mitm-body-copy64"
+                            | "mitm-body-discard"
                             | "mitm-copy"
                             | "mitm-copy-link"
                             | "mitm-export"
@@ -1658,6 +1662,7 @@ impl Worker {
         }
         self.mitm_rows.clear();
         self.mitm_detail.clear();
+        self.mitm_detail_exists=false;
         self.mitm_detail_request.clear();
         self.mitm_detail_response.clear();
         self.mitm_detail_id.clear();
@@ -1706,7 +1711,8 @@ impl Worker {
         self.mitm_rows = self.mitm_rows();
         if let Ok(id) = self.mitm_detail_id.parse::<i64>() {
             if !self.load_mitm_detail(id) {
-                self.mitm_detail = "记录已不在缓存中（可能已被数量或字节上限清理）。".into();
+                self.mitm_detail_exists=false;
+                self.mitm_detail = crate::mitm::detail::CLEARED_MESSAGE.into();
                 self.mitm_detail_request.clear();
                 self.mitm_detail_response.clear();
                 self.mitm_detail_request_body = false;
@@ -1730,9 +1736,14 @@ impl Worker {
         true
     }
 
-    fn open_mitm_exchange(&mut self, id: i64) -> Result<()> {
-        anyhow::ensure!(self.mitm.is_some(), "MITM 代理未启动");
-        anyhow::ensure!(self.load_mitm_detail(id), "交换记录已被清理，请重新选择");
+    fn open_mitm_exchange(&mut self, id: i64, url: &str) -> Result<()> {
+        if !self.load_mitm_detail(id) {
+            self.mitm_detail_exists=false;
+            self.mitm_detail = crate::mitm::detail::CLEARED_MESSAGE.into();
+            self.mitm_detail_request.clear();self.mitm_detail_response.clear();
+            self.mitm_detail_request_body=false;
+            self.mitm_menu=crate::mitm::exchange_rule::Menu {url:url.into(),..Default::default()};
+        }
         self.mitm_detail_id = id.to_string();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
         Ok(())
@@ -1743,6 +1754,7 @@ impl Worker {
             .and_then(|proxy| crate::mitm::detail::Detail::load(&proxy.capture(), id)) else {
             return false;
         };
+        self.mitm_detail_exists=true;
         self.mitm_menu = crate::mitm::exchange_rule::Menu::for_exchange(&exchange);
         self.mitm_detail_request_body = !exchange.pending && exchange.request_size > 0;
         self.mitm_detail = detail.overview;
@@ -1919,8 +1931,13 @@ impl Worker {
                     "preview" => true,
                     _ => bail!("无效的正文显示方式"),
                 };
+                view.ticket = args.get(3).cloned().unwrap_or_default();
                 self.mitm_body_sequence = sequence;
                 self.mitm_body_view = Some(Arc::new(view));
+                return Ok(());
+            }
+            "mitm-body-discard" => {
+                crate::mitm::hex::View::discard_if_ticket(&mut self.mitm_body_view,a);
                 return Ok(());
             }
             "mitm-body-copy64" => {
@@ -2002,7 +2019,7 @@ impl Worker {
             }
             "mitm-exchange" => {
                 let id: i64 = a.parse().context("无效的交换记录 ID")?;
-                self.open_mitm_exchange(id)?;
+                self.open_mitm_exchange(id, args.get(1).map(String::as_str).unwrap_or(""))?;
                 return Ok(());
             }
             "client-error" => bail!("{a}"),
@@ -3760,6 +3777,7 @@ impl Worker {
             mitm_trusted: self.mitm_trusted,
             mitm_rows: self.mitm_rows.clone(),
             mitm_detail: self.mitm_detail.clone(),
+            mitm_detail_exists: self.mitm_detail_exists,
             mitm_detail_request: self.mitm_detail_request.clone(),
             mitm_detail_response: self.mitm_detail_response.clone(),
             mitm_detail_request_body: self.mitm_detail_request_body,
@@ -3835,6 +3853,10 @@ fn normalize(values: &VecDeque<u64>) -> Vec<f32> {
     let max = values.iter().copied().max().unwrap_or(1).max(1024) as f32;
     values.iter().map(|value| *value as f32 / max).collect()
 }
+
+#[cfg(test)]
+#[path = "worker_mitm_sheet_tests.rs"]
+mod mitm_sheet_tests;
 
 #[cfg(test)]
 mod tests {

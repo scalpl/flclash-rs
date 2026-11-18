@@ -635,7 +635,15 @@ export component AppWindow inherits Window {
     callback profile-order-move(int,int);
     callback profile-order-save;
     in-out property <int> page: 0;
-    changed page => { root.search = ""; root.proxy-search-open = false; }
+    changed page => {
+        root.search = ""; root.proxy-search-open = false;
+        if root.page==19 && root.mitm-sheet-resume && root.mitm-sheet-id!="" {
+            root.mitm-sheet-resume=false;mitm-detail-sheet.show();
+        } else if root.page!=19 {
+            if root.page!=21 {root.mitm-sheet-resume=false;root.mitm-sheet-id="";root.mitm-body-ticket="";root.mitm-list-scroll-y=0px;root.mitm-list-restore=false;}
+            mitm-detail-sheet.close();
+        }
+    }
     in-out property <bool> proxy-search-open: false;
     in-out property <bool> dark <=> Theme.dark;
     changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
@@ -678,7 +686,8 @@ export component AppWindow inherits Window {
     in property <int> locate-nonce;
     property <string> proxy-menu-section;
     out property <length> proxy-width: root.proxy-picker-open ? root.picker-width - 40px : root.width - 264px;
-    property <length> picker-width:clamp(root.width*0.4,360px,560px);
+    out property <length> desktop-sheet-width:clamp(root.width*0.4,360px,560px);
+    property <length> picker-width:root.desktop-sheet-width;
     out property <bool> proxy-picker-open:proxy-picker.is-open;
     property <string> picker-group;
     property <bool> picker-session-active;
@@ -840,7 +849,15 @@ export component AppWindow inherits Window {
     in property <string> mitm-ca-path;
     in property <bool> mitm-trusted;
     in property <[MitmRow]> mitm-rows;
+    in-out property <length> mitm-list-scroll-y;
+    property <length> mitm-list-saved-y;
+    property <bool> mitm-list-restore;
+    // Native ListView recreation resets its offset; restore once after layout.
+    Timer {interval:16ms;running:root.page==19 && root.mitm-list-restore && root.mitm-rows.length>0;
+        triggered=>{root.mitm-list-scroll-y=root.mitm-list-saved-y;root.mitm-list-restore=false;}}
+
     in property <string> mitm-detail;
+    in property <bool> mitm-detail-exists;
     in property <string> mitm-detail-request;
     in property <string> mitm-detail-response;
     in property <bool> mitm-detail-request-body;
@@ -883,6 +900,38 @@ export component AppWindow inherits Window {
     hex-measure:=Text {text:"0";font-family:"Consolas";font-size:12px;visible:false;}
     callback mitm-body-copy-request;
     mitm-body-copy-request()=>{root.mitm-export-format="body64";root.mitm-export-id=root.mitm-body-sequence;if root.mitm-export-accepted {root.tool-action("mitm-body-copy64",root.mitm-export-id,"","","");}else{mitm-export-confirm.show();}}
+    out property <bool> mitm-detail-opened:mitm-detail-sheet.is-open;
+    in-out property <string> mitm-sheet-id;
+    property <string> mitm-sheet-url;
+    property <bool> mitm-sheet-resume;
+    in-out property <string> mitm-body-ticket;
+    property <int> mitm-body-request;
+    callback mitm-detail-present(string,string);
+    mitm-detail-present(id,url)=>{
+        root.mitm-sheet-id=id;root.mitm-sheet-url=url;root.mitm-detail-tab=0;
+        root.mitm-sheet-resume=false;root.mitm-body-ticket="";mitm-detail-sheet.show();
+    }
+    callback mitm-detail-open(string,string);
+    mitm-detail-open(id,url)=>{root.mitm-detail-present(id,url);root.tool-action("mitm-exchange",id,url,"","");}
+    callback mitm-detail-close;
+    mitm-detail-close=>{root.mitm-sheet-resume=false;root.mitm-body-ticket="";if root.page!=19 {root.mitm-list-restore=false;}mitm-detail-sheet.close();}
+    changed mitm-detail-opened=>{
+        if !root.mitm-detail-opened && root.page!=21 {root.mitm-sheet-resume=false;root.mitm-body-ticket="";root.mitm-sheet-id="";}
+    }
+    callback mitm-body-open;
+    mitm-body-open=>{
+        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && root.mitm-detail-opened {
+            root.mitm-body-request+=1;root.mitm-body-ticket=root.mitm-sheet-id+":"+root.mitm-body-request;
+            root.tool-action("mitm-body",root.mitm-sheet-id,root.mitm-detail-tab==1 ? "request" : "response","preview",root.mitm-body-ticket);
+        }
+    }
+    callback mitm-body-eligible(string)->bool;
+    mitm-body-eligible(ticket)=>{return ticket=="" || (root.page==19 && root.mitm-detail-opened && root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ticket==root.mitm-body-ticket);}
+    callback mitm-body-enter;
+    mitm-body-enter=>{
+        root.mitm-sheet-resume=root.mitm-detail-opened;root.mitm-body-ticket="";
+        if root.mitm-sheet-resume {root.mitm-list-saved-y=root.mitm-list-scroll-y;root.mitm-list-restore=true;}
+    }
     in-out property <int> mitm-detail-tab: 0;
     in property <string> mitm-detail-id;
     in property <string> mitm-detail-url;
@@ -1660,24 +1709,15 @@ export component AppWindow inherits Window {
                 }
                 Caption { text: "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"; wrap: word-wrap; }
                 if root.mitm-rows.length == 0: Caption { text: root.mitm-capture ? "暂无 HTTP 请求" : "抓包未开启"; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center; }
-                if root.mitm-rows.length > 0: ListView { vertical-stretch: 1;
+                if root.mitm-rows.length > 0: ListView { vertical-stretch: 1;content-y <=> root.mitm-list-scroll-y;
                     for row in root.mitm-rows: MitmExchangeItem {
                         title:row.title;subtitle:row.subtitle;elapsed:row.tail;failed:row.failed;
                         foreground:Theme.text;muted:Theme.muted;error:Theme.dark ? #ffb4ab : #ba1a1a;hover:Theme.selected;
-                        opened=>{root.tool-action("mitm-exchange",row.id,"","","");}
+                        opened=>{root.mitm-detail-open(row.id,row.url);}
                         context(x,y)=>{root.mitm-menu-open(row.id,row.url,row.can-response,row.can-body,row.can-map-local,x,y);}
                     }
                 }
-                if root.mitm-detail != "": HorizontalLayout {Caption {text:"交换详情";vertical-alignment:center;}Rectangle {horizontal-stretch:1;}
-                    if (root.mitm-detail-tab==1 && root.mitm-detail-request-body) || (root.mitm-detail-tab==2 && root.mitm-can-body): Action {label:"查看正文";enabled:!root.busy;clicked=>{root.tool-action("mitm-body",root.mitm-detail-id,root.mitm-detail-tab==1 ? "request" : "response","preview","");}}
-                    Action {label:"复制 / 导出";enabled:!root.busy && root.mitm-detail-id!="";clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 260px,100px);}}}
-                if root.mitm-detail != "": HorizontalLayout { height:36px; spacing: 8px;
-                    Action { label:"概览"; primary:root.mitm-detail-tab==0; clicked=>{root.mitm-detail-tab=0;} }
-                    Action { label:"请求"; primary:root.mitm-detail-tab==1; clicked=>{root.mitm-detail-tab=1;} }
-                    Action { label:"响应"; primary:root.mitm-detail-tab==2; clicked=>{root.mitm-detail-tab=2;} }
-                    Rectangle {horizontal-stretch:1;}
-                }
-                if root.mitm-detail != "": TextEdit { text: root.mitm-detail-tab==0 ? root.mitm-detail : root.mitm-detail-tab==1 ? root.mitm-detail-request : root.mitm-detail-response; read-only: true; height: min(212px,root.height*0.3); font-family: "Consolas"; font-size: 12px; }
+
             }
 
             if root.page == 21: VerticalLayout { spacing:12px;
@@ -1728,6 +1768,36 @@ export component AppWindow inherits Window {
                 Rectangle {height:96px;background:Theme.side;border-radius:12px;border-width:2px;border-color:Theme.accent;Text {text:root.hotkey-draft;color:Theme.text;font-size:24px;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;}}
                 Text {text:root.hotkey-note;color:root.hotkey-can-save ? Theme.muted : #d94e5a;font-size:12px;wrap:word-wrap;vertical-stretch:1;}
                 HorizontalLayout {spacing:10px;Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{root.hotkey-finish("cancel");}}if root.hotkey-has-binding: Action {label:"移除";destructive:true;clicked=>{root.hotkey-finish("remove");}}Action {label:"保存";primary:true;enabled:root.hotkey-can-save;clicked=>{root.hotkey-finish("save");}}}
+            }
+        }
+    }
+    mitm-sheet-anchor:=Rectangle {x:0px;y:0px;width:0px;height:0px;
+        mitm-detail-sheet:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:close-on-click-outside;
+            Rectangle {background:#0006;
+                TouchArea {clicked=>{root.mitm-detail-close();}}
+                Rectangle {x:parent.width - self.width;width:root.desktop-sheet-width;height:parent.height;background:Theme.page;
+                    TouchArea {clicked=>{}}
+                    FocusScope {init=>{self.focus();}}
+                    VerticalLayout {padding:16px;spacing:12px;
+                        HorizontalLayout {height:44px;spacing:8px;
+                            Text {text:"请求详情";font-size:20px;font-weight:600;color:Theme.text;vertical-alignment:center;horizontal-stretch:1;}
+                            if root.mitm-detail-exists: IconAction {icon:@image-url("icons/ellipsis.svg");label:"复制 / 导出";enabled:!root.busy && root.mitm-sheet-id==root.mitm-detail-id;
+                                clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 60px,72px);}}
+                            IconAction {icon:@image-url("icons/close.svg");label:"关闭请求详情";clicked=>{root.mitm-detail-close();}}
+                        }
+                        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id: HorizontalLayout {height:36px;spacing:8px;
+                            Action {horizontal-stretch:1;label:"概览";primary:root.mitm-detail-tab==0;clicked=>{root.mitm-detail-tab=0;}}
+                            Action {horizontal-stretch:1;label:"请求";primary:root.mitm-detail-tab==1;clicked=>{root.mitm-detail-tab=1;}}
+                            Action {horizontal-stretch:1;label:"响应";primary:root.mitm-detail-tab==2;clicked=>{root.mitm-detail-tab=2;}}
+                        }
+                        if root.error-message!="": Caption {text:root.error-message;color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;max-lines:3;overflow:elide;}
+                        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ((root.mitm-detail-tab==1 && root.mitm-detail-request-body) || (root.mitm-detail-tab==2 && root.mitm-can-body)):
+                            Action {label:"查看正文";enabled:!root.busy;clicked=>{root.mitm-body-open();}}
+                        if root.mitm-sheet-id!=root.mitm-detail-id: Caption {text:"正在加载…";vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
+                        if root.mitm-sheet-id==root.mitm-detail-id: TextEdit {text:!root.mitm-detail-exists || root.mitm-detail-tab==0 ? root.mitm-detail : root.mitm-detail-tab==1 ? root.mitm-detail-request : root.mitm-detail-response;
+                            read-only:true;min-width:0px;vertical-stretch:1;font-family:"Consolas";font-size:12px;}
+                    }
+                }
             }
         }
     }

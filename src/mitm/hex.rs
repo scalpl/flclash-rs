@@ -6,6 +6,8 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub struct View {
     pub sequence: u64,
+    /// UI request identity; empty retains direct-tool compatibility.
+    pub ticket: String,
     pub title: String,
     pub footer: String,
     pub bytes: Arc<[u8]>,
@@ -86,6 +88,7 @@ impl View {
         }
         Ok(Self {
             sequence,
+            ticket: String::new(),
             title: if response {
                 "响应正文"
             } else {
@@ -112,6 +115,14 @@ impl View {
         })
     }
 
+    /// A cancelled old UI request must not release a newer frozen body.
+    pub fn discard_if_ticket(current: &mut Option<Arc<Self>>, ticket: &str) -> bool {
+        if current.as_ref().is_some_and(|view| view.ticket==ticket) {
+            *current=None;
+            true
+        } else {false}
+    }
+
     pub fn base64(&self, sequence: &str) -> Result<String> {
         ensure!(
             sequence == self.sequence.to_string(),
@@ -123,6 +134,19 @@ impl View {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cancelling_an_old_sheet_body_does_not_discard_a_newer_snapshot() {
+        let exchange:super::MitmExchange=serde_json::from_value(serde_json::json!({"id":1,"start":"fixture"})).unwrap();
+        let body=super::MitmBody {data:super::super::base64::encode(b"frozen"),..Default::default()};
+        let mut view=super::View::new(1,&exchange,&body,true).unwrap();view.ticket="new-request".into();
+        let mut current=Some(std::sync::Arc::new(view));
+        assert!(!super::View::discard_if_ticket(&mut current,"old-request"));
+        assert_eq!(current.as_ref().unwrap().base64("1").unwrap(),body.data);
+        assert!(super::View::discard_if_ticket(&mut current,"new-request"));
+        assert!(current.is_none());
+        assert!(!super::View::discard_if_ticket(&mut current,"new-request"));
+    }
+
     use super::*;
     #[test]
     fn copy_uses_frozen_wire_bytes_instead_of_formatted_json_and_rejects_stale_confirmation() {

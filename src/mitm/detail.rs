@@ -2,6 +2,9 @@
 //! Read a single capture snapshot so eviction cannot mix headers and bodies.
 use super::{proxy::Capture, MitmBody, MitmExchange};
 
+/// intl_zh_CN.arb:httpRequestCleared.
+pub const CLEARED_MESSAGE: &str = "这条请求的记录已清除";
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Detail {
     pub overview: String,
