@@ -33,6 +33,8 @@
 | MITM 正文图片 / 全文 | `lib/features/connection/mitm_body.dart:MitmBodySection`、`lib/pages/editor.dart` | `src/mitm/hex.rs:View / preview_image`、`src/mitm_ui.rs:body`、`ui/app.slint`；静态图片 240px、完整文本只读查看、原始字节导出不受显示影响；保留缺口及 codec 许可见 docs/MITM_BODY_CONTENT.md |
 | MITM 正文查找 | `lib/pages/editor.dart:FindPanel`、`plugins/code_forge/lib/code_forge/find_controller.dart / keyboard_shortcuts.dart / controller.dart` | `src/mitm/find.rs`、`src/mitm_find_ui.rs`、`ui/body-text.slint`；后台 ECMAScript 查询、原生字节偏移选择、大小写 / 正则 / 快捷键、440px 换行；高亮及光标差异见 docs/MITM_BODY_FIND.md |
 
+自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/MITM_HOP_HEADERS.md。
+
 ## 跟进步骤
 
 1. 保留现有基线，获取目标版本到单独的参考目录；记录目标提交和子模块提交。先阅读上述入口的差异，再扩展检查其调用方和数据模型。

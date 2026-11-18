@@ -13,7 +13,7 @@ use rustls::{
     ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, StreamOwned,
 };
 use std::{
-    collections::{BTreeMap, HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     io::{BufRead, BufReader, Read, Write},
     net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs},
     path::PathBuf,
@@ -362,9 +362,8 @@ fn plain_inner(
         format!("{method} {path} HTTP/1.1")
     }];
     let mut has_host = false;
-    for (name, value) in &request.headers {
-        if hop_by_hop(name)
-            || name.eq_ignore_ascii_case("content-length")
+    for (name, value) in forwarded_headers(&request.headers) {
+        if name.eq_ignore_ascii_case("content-length")
             || name.eq_ignore_ascii_case("expect")
         {
             continue;
@@ -572,9 +571,8 @@ fn forward<W: Read + Write>(
     let method = request.line.split_whitespace().next().unwrap_or("GET");
     lines.push(format!("{method} {path} HTTP/1.1"));
     let mut has_host = false;
-    for (name, value) in &request.headers {
-        if hop_by_hop(name)
-            || name.eq_ignore_ascii_case("content-length")
+    for (name, value) in forwarded_headers(&request.headers) {
+        if name.eq_ignore_ascii_case("content-length")
             || name.eq_ignore_ascii_case("expect")
         {
             continue;
@@ -905,8 +903,8 @@ fn response_body<R: Read, W: Write>(
         .and_then(|(_, v)| v.parse::<usize>().ok());
     if chunked || length.is_none() {
         let mut wire = format!("{}\r\n", head.line);
-        for (name, value) in &head.headers {
-            if !hop_by_hop(name) && !name.eq_ignore_ascii_case("content-length") {
+        for (name, value) in forwarded_headers(&head.headers) {
+            if !name.eq_ignore_ascii_case("content-length") {
                 wire.push_str(&format!("{name}: {value}\r\n"));
             }
         }
@@ -921,8 +919,8 @@ fn response_body<R: Read, W: Write>(
     if !chunked {
         if let Some(length) = length.filter(|n| *n > limit) {
             let mut wire = format!("{}\r\n", head.line);
-            for (name, value) in &head.headers {
-                if !hop_by_hop(name) && !name.eq_ignore_ascii_case("content-length") {
+            for (name, value) in forwarded_headers(&head.headers) {
+                if !name.eq_ignore_ascii_case("content-length") {
                     wire.push_str(&format!("{name}: {value}\r\n"));
                 }
             }
@@ -949,9 +947,8 @@ fn write_response<W: Write>(stream: &mut W, response: &Response) -> Result<()> {
         return Ok(());
     }
     let mut head = format!("HTTP/1.1 {} {}\r\n", response.status, response.reason);
-    for (name, value) in &response.headers {
-        if hop_by_hop(name)
-            || name.eq_ignore_ascii_case("content-length")
+    for (name, value) in forwarded_headers(&response.headers) {
+        if name.eq_ignore_ascii_case("content-length")
             || name.eq_ignore_ascii_case("expect")
         {
             continue;
@@ -1199,6 +1196,22 @@ fn header_map(headers: &[(String, String)]) -> BTreeMap<String, Vec<String>> {
             .push(value.clone());
     }
     map
+}
+
+// RFC 9110 section 7.6.1: Connection options name additional fields that
+// belong to this hop. Scan all Connection lines before forwarding any field;
+// retain the original header list separately for capture and export.
+fn forwarded_headers(headers: &[(String, String)]) -> impl Iterator<Item = &(String, String)> {
+    let options: HashSet<String> = headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("connection"))
+        .flat_map(|(_, value)| value.split(','))
+        .map(|token| token.trim().to_ascii_lowercase())
+        .filter(|token| !token.is_empty())
+        .collect();
+    headers.iter().filter(move |(name, _)| {
+        !hop_by_hop(name) && !options.contains(&name.to_ascii_lowercase())
+    })
 }
 
 fn hop_by_hop(name: &str) -> bool {
@@ -1771,6 +1784,10 @@ pub(super) fn append_body(text: &mut String, body: Option<MitmBody>, headers: &B
         text.push_str("（body 已截断）\n");
     }
 }
+
+#[cfg(test)]
+#[path = "proxy_header_tests.rs"]
+mod header_tests;
 
 #[cfg(test)]
 mod tests {

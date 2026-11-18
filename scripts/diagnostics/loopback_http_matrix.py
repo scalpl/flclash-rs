@@ -7,6 +7,7 @@ The URI containing example.invalid is only request text; it is never resolved.
 import json
 import socket
 import threading
+import time
 
 
 def main():
@@ -27,12 +28,20 @@ def main():
             for name in names[round_index:] + names[:round_index]:
                 for clone in (False, True):
                     row = {"round": round_index, "case": name, "clone": clone}
+                    started = time.monotonic_ns()
+
+                    def stage(name):
+                        row[name + "_ms"] = (time.monotonic_ns() - started) / 1_000_000
+
                     response = b"pong" if name == "tcp" else b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
 
                     def serve():
                         try:
                             connection, _ = listener.accept()
                             with connection as server:
+                                row["server_local"] = server.getsockname()
+                                row["server_peer"] = server.getpeername()
+                                stage("accepted")
                                 server.settimeout(2)
                                 reader = server.dup() if clone else server
                                 try:
@@ -44,14 +53,18 @@ def main():
                                             return
                                         raw += chunk
                                     row["request_received"] = raw == requests[name]
+                                    stage("request_complete")
                                     server.sendall(response)
                                     row["written"] = len(response)
+                                    stage("response_written")
                                     server.shutdown(socket.SHUT_WR)
+                                    stage("write_shutdown")
                                     try:
                                         while reader.recv(512):
                                             pass
                                     except OSError as error:
                                         row["drain_error"] = error.errno
+                                    stage("drain_complete")
                                 finally:
                                     if clone:
                                         reader.close()
@@ -63,20 +76,35 @@ def main():
                     answer = b""
                     try:
                         with socket.create_connection(address, 2) as client:
+                            row["client_local"] = client.getsockname()
+                            row["client_peer"] = client.getpeername()
+                            stage("connected")
                             client.settimeout(2)
                             client.sendall(requests[name])
                             while True:
                                 chunk = client.recv(2048)
                                 if not chunk:
+                                    stage("client_eof")
                                     break
+                                if not answer:
+                                    stage("client_first_byte")
                                 answer += chunk
                     except OSError as error:
                         row["client_error"] = error.errno
+                        stage("client_error")
                     thread.join(3)
                     if thread.is_alive():
                         raise RuntimeError("diagnostic server exceeded its bounded wait")
                     row["received"] = len(answer)
                     row["exact_response"] = answer == response
+                    row["same_connection"] = (
+                        row.get("client_local") == row.get("server_peer")
+                        and row.get("client_peer") == row.get("server_local")
+                        and "client_local" in row and "server_local" in row
+                    )
+                    if not row["exact_response"]:
+                        # Only synthetic probe bytes, never real application traffic.
+                        row["received_prefix_hex"] = answer[:32].hex()
                     rows.append(row)
 
     summary = []
