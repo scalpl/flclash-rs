@@ -4,6 +4,7 @@ mod api;
 mod bootstrap;
 mod config_script;
 mod configuration;
+mod config_references;
 #[cfg(test)]
 mod configuration_tests;
 mod configuration_ui;

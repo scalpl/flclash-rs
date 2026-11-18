@@ -62,17 +62,10 @@ pub fn edit_named(raw: &[u8], section: &str, old: &str, name: &str, text: &str) 
             }
         }
         if section == "rule-providers" {
-            if let Some(rules) = y["rules"].as_sequence_mut() {
-                for item in rules {
-                    if let Some(s) = item.as_str() {
-                        let mut r = crate::configuration::Rule::parse(s)?;
-                        if r.action == "RULE-SET" && r.content == old {
-                            r.content = name.into();
-                            *item = r.raw().into();
-                        }
-                    }
-                }
-            }
+            crate::config_references::rename_rule_sets(
+                &mut y,
+                &std::collections::HashMap::from([(old.to_owned(), name.to_owned())]),
+            );
         }
     }
     edit(

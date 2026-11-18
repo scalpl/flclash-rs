@@ -131,3 +131,8 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 详细逐项映射与边界见 CONFIGURATION_PARITY.md。新增引擎直接保留原版 Rust script 模块与测试，来源记录在 src/config_script/UPSTREAM.md；适配逻辑在 configuration.rs，自定义资源与引用在 custom_profiles.rs，异步脚本下载在 resource_downloads.rs，持久化 / 内核事务在 store.rs / worker.rs，UI 单独在 configuration.slint / configuration_ui.rs。ProfilesNotifier.put 的订阅改名跟随也属于这条管线，候选运行配置使用同一批待提交 Profile 元数据，不从旧磁盘元数据重建。
 
 QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、licenses/rquickjs-MIT.txt。C 引擎编译使用项目内便携 Zig，scripts/setup-c.ps1 固定官方版本和 SHA-256；编译器不随桌面程序运行，也不改用户全局工具链。
+
+
+## 0.31 开发分支：规则集合引用改名
+
+固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库及节点 / 选择状态引用仍待补，详见 docs/CONFIGURATION_REFERENCES.md。

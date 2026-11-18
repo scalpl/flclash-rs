@@ -57,3 +57,6 @@
 `n0.30.0：116 项完整串行测试、最终发布 EXE 的 201 个离屏状态 / 操作断言及隔离后台会话通过。配置管线范围和缺口见 CONFIGURATION_PARITY.md，详细记录见 VALIDATION.md。
 
 2026-11-10 状态更新：用户已要求实现 MITM，撤销此前暂缓。现有自有 HTTP/1.1 本地代理、本地 CA 和设置页；HTTP/2、脚本 / 重写、证书自动安装和交换详情 UI 仍未完成。旧记录保留为历史依据，详见 docs/MITM_PLAN.md。
+
+
+0.31 开发分支补充：规则集合改名已接入原版直接 / 嵌套规则、DNS 与 sniffer 引用转换；仍按单配置存储适配，不能视为共享 provider 数据库完整迁移。源码映射、保留字段与剩余引用缺口见 docs/CONFIGURATION_REFERENCES.md。
