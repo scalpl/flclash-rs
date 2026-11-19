@@ -44,6 +44,10 @@ pub fn in_use(
             return Ok(true);
         }
     }
+    // Authorized sub-rules extension; upstream custom profiles have none.
+    if crate::custom_sub_rules::targets(y, name)? {
+        return Ok(true);
+    }
     if profile.proxy_dialers.values().any(|v| v == name)
         || y["proxies"]
             .as_sequence()
@@ -110,6 +114,11 @@ pub fn delete_message(
         .context("项目已不存在，请重新打开")?;
     let name = &item.1;
     let profiles = store.profiles()?;
+    if section == "sub-rules" && crate::custom_sub_rules::sub_rule_in_use(&y, name)? {
+        return Ok(format!(
+            "{name} 仍被当前配置的 SUB-RULE 规则使用，删除后这些规则会失效。确定删除吗？"
+        ));
+    }
     if matches!(section, "rule-providers" | "proxy-providers") && provider_in_use(&y, section, name)
     {
         let profile = profiles
@@ -154,7 +163,10 @@ pub fn delete_message(
 }
 fn provider_in_use(y: &Value, section: &str, name: &str) -> bool {
     match section {
-        "rule-providers" => crate::config_references::rule_sets(y).contains(name),
+        "rule-providers" => {
+            crate::config_references::rule_sets(y).contains(name)
+                || crate::custom_sub_rules::rule_sets(y).contains(name)
+        }
         "proxy-providers" => y["proxy-groups"]
             .as_sequence()
             .into_iter()
@@ -181,6 +193,10 @@ mod tests {
         assert!(provider_in_use(&value, "rule-providers", "Rules"));
         assert!(provider_in_use(&value, "rule-providers", "DnsRules"));
         assert!(!provider_in_use(&value, "rule-providers", "ServerValue"));
+        let sub: Value =
+            serde_yaml::from_str("sub-rules: {child: ['AND,((RULE-SET,Inner),(NETWORK,TCP)),x']}")
+                .unwrap();
+        assert!(provider_in_use(&sub, "rule-providers", "Inner"));
     }
     #[test]
     fn effective_dns_fragment_and_proxy_hosts_follow_upstream() {
@@ -209,6 +225,7 @@ mod tests {
             "rules: ['AND,((NETWORK,TCP),(DST-PORT,80)),x']",
             "proxies: [{name: a, dialer-proxy: x}]",
             "ntp: {dialer-proxy: x}",
+            "sub-rules: {child: ['DOMAIN,a.invalid,x']}",
             "dns: {nameserver-policy: {a: '1; 2#x'}}",
             "dns: {proxy-server-nameserver-policy: {a: ['1', '2#x']}}",
         ] {

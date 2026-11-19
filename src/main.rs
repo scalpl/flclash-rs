@@ -12,6 +12,7 @@ mod configuration_tests;
 mod configuration_ui;
 mod credentials;
 mod custom_profiles;
+mod custom_sub_rules;
 mod dashboard;
 mod dashboard_ui;
 mod delay;

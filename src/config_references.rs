@@ -68,7 +68,7 @@ fn entry(text: &str, names: &HashMap<String, String>, policy_key: bool) -> Strin
     format!("{}{renamed}{}", &text[..start], &text[end..])
 }
 
-fn collect_rule(text: &str, result: &mut HashSet<String>) {
+pub(crate) fn collect_rule(text: &str, result: &mut HashSet<String>) {
     match text
         .split(',')
         .next()
@@ -147,7 +147,27 @@ pub fn rule_sets(config: &Value) -> HashSet<String> {
     result
 }
 
-fn update(value: &mut Value, rename: impl FnOnce(&str) -> String) -> bool {
+/// RuleReferences.renamedRuleSets on one rule string.
+pub(crate) fn renamed_rule(text: &str, names: &HashMap<String, String>) -> String {
+    match text
+        .split(',')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase()
+        .as_str()
+    {
+        "RULE-SET" => leading()
+            .replace(text, |capture: &Captures<'_>| replacement(capture, names))
+            .into_owned(),
+        "AND" | "OR" | "NOT" | "SUB-RULE" => nested()
+            .replace_all(text, |capture: &Captures<'_>| replacement(capture, names))
+            .into_owned(),
+        _ => text.into(),
+    }
+}
+
+pub(crate) fn update(value: &mut Value, rename: impl FnOnce(&str) -> String) -> bool {
     let Value::String(text) = value else {
         return false;
     };
@@ -168,24 +188,7 @@ pub fn rename_rule_sets(config: &mut Value, names: &HashMap<String, String>) -> 
     let mut changed = false;
     if let Some(rules) = config.get_mut("rules").and_then(Value::as_sequence_mut) {
         for rule in rules {
-            changed |= update(rule, |text| {
-                match text
-                    .split(',')
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .to_ascii_uppercase()
-                    .as_str()
-                {
-                    "RULE-SET" => leading()
-                        .replace(text, |capture: &Captures<'_>| replacement(capture, names))
-                        .into_owned(),
-                    "AND" | "OR" | "NOT" | "SUB-RULE" => nested()
-                        .replace_all(text, |capture: &Captures<'_>| replacement(capture, names))
-                        .into_owned(),
-                    _ => text.into(),
-                }
-            });
+            changed |= update(rule, |text| renamed_rule(text, names));
         }
     }
     if let Some(dns) = config.get_mut("dns") {
