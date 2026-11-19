@@ -69,6 +69,9 @@ pub struct Snapshot {
     pub custom_import_revision: u64,
     pub custom_import_prompt: Vec<String>,
     pub custom_import_busy: bool,
+    /// Shared proxy names and every custom profile's group names, for the
+    /// node form's duplicate-name issue (customProxyIssues).
+    pub configuration_taken_names: Vec<String>,
     pub script_updating: Vec<String>,
     pub configuration_profile: Option<crate::store::Profile>,
     pub configuration_targets: Vec<String>,
@@ -173,6 +176,7 @@ struct Worker {
     custom_import_prompt: Vec<String>,
     custom_import_download: Option<CustomImportDownload>,
     custom_import_pending: Option<PendingCustomImport>,
+    configuration_taken_names: Vec<String>,
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
@@ -288,6 +292,7 @@ pub fn run(
         custom_import_prompt: Vec::new(),
         custom_import_download: None,
         custom_import_pending: None,
+        configuration_taken_names: Vec::new(),
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
@@ -2490,6 +2495,24 @@ impl Worker {
             self.configuration_custom_rows =
                 crate::custom_profiles::view(&raw, &self.configuration_custom_section)?;
             self.configuration_custom_token = crate::custom_profiles::token(&raw);
+            let mut taken: Vec<String> = self
+                .settings
+                .config_resources
+                .local_proxies
+                .iter()
+                .filter_map(|p| p["name"].as_str().map(str::to_owned))
+                .collect();
+            for p in self.store.profiles()?.into_iter().filter(|p| p.custom) {
+                let y = crate::store::validate_profile(&crate::profile_ops::raw(&self.store, &p.id)?)?;
+                taken.extend(
+                    y["proxy-groups"]
+                        .as_sequence()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|g| g["name"].as_str().map(str::to_owned)),
+                );
+            }
+            self.configuration_taken_names = taken;
             self.configuration_targets = crate::configuration::targets(&raw);
         } else {
             self.configuration_custom_rows.clear();
@@ -4005,6 +4028,7 @@ impl Worker {
             custom_import_revision: self.custom_import_revision,
             custom_import_prompt: self.custom_import_prompt.clone(),
             custom_import_busy: self.custom_import_download.is_some(),
+            configuration_taken_names: self.configuration_taken_names.clone(),
             script_updating: self.resource_downloads.ids(),
             configuration_profile: self.store.profiles().ok().and_then(|list| {
                 list.into_iter()

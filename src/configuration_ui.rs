@@ -84,3 +84,80 @@ pub fn accept(
             .collect::<Vec<_>>(),
     )));
 }
+
+/// custom_proxies.dart _EditCustomProxyView: the node form lives on the UI
+/// thread and hands the editor back its YAML after every edit. Returns the
+/// names a node may not take, which the caller keeps current.
+pub fn install_proxy_form(window: &AppWindow) -> std::rc::Rc<std::cell::RefCell<Vec<String>>> {
+    use crate::{model, proxy_form, ProxyFormRow};
+    use slint::{ComponentHandle, Model, SharedString};
+    use std::rc::Rc;
+    let taken_names: Rc<std::cell::RefCell<Vec<String>>> = Default::default();
+    let form: Rc<std::cell::RefCell<Option<proxy_form::ProxyForm>>> = Default::default();
+    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
+    window.set_configuration_proxy_rows(ModelRc::from(rows.clone()));
+    let weak = window.as_weak();
+    let taken = taken_names.clone();
+    let to_ui = |r: proxy_form::Row| ProxyFormRow {
+        kind: r.kind.into(),
+        key: r.key.into(),
+        title: r.title.into(),
+        value: r.value.into(),
+        hint: r.hint.into(),
+        choices: model(r.choices.into_iter().map(SharedString::from).collect()),
+        keys: model(r.keys.into_iter().map(SharedString::from).collect()),
+        removable: r.removable,
+        invalid: r.invalid,
+    };
+    window.on_configuration_proxy_form(move |action, key, value| {
+        let Some(window) = weak.upgrade() else {
+            return SharedString::new();
+        };
+        let mut state = form.borrow_mut();
+        let (code, rebuild) = if action == "open" {
+            // The node's own saved name is not a duplicate of itself.
+            let mut taken = taken.borrow().clone();
+            if let Some(i) = taken.iter().position(|n| *n == key.as_str()) {
+                taken.remove(i);
+            }
+            match proxy_form::ProxyForm::open(&value, taken.into_iter().collect(), key.is_empty()) {
+                Ok(next) => {
+                    *state = Some(next);
+                    (value.to_string(), true)
+                }
+                Err(_) => {
+                    *state = None;
+                    return SharedString::new();
+                }
+            }
+        } else {
+            let Some(current) = state.as_mut() else {
+                return SharedString::new();
+            };
+            match current.edit(&action, &key, &value) {
+                // Text edits keep their rows, and so their cursors.
+                Ok(changed) => (current.code(), changed || action != "text"),
+                Err(error) => {
+                    window.set_error_message(error.to_string().into());
+                    (current.code(), false)
+                }
+            }
+        };
+        let current = state.as_ref().unwrap();
+        let next: Vec<ProxyFormRow> = current.rows().into_iter().map(to_ui).collect();
+        if rebuild || next.len() != rows.row_count() {
+            rows.set_vec(next);
+        } else {
+            // Keep values current too, for any row the view re-creates; an
+            // edited field's own text binding is already detached.
+            for (i, row) in next.into_iter().enumerate() {
+                if rows.row_data(i).is_some_and(|old| old != row) {
+                    rows.set_row_data(i, row);
+                }
+            }
+        }
+        window.set_configuration_proxy_issues(current.issues().join("；").into());
+        code.into()
+    });
+    taken_names
+}

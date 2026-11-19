@@ -1,6 +1,7 @@
 import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox } from "std-widgets.slint";
 export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, enabled:bool}
 export struct ConfigurationScriptRow {token:string, id:string, name:string, url:string, content:string, detail:string, updating:bool}
+export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],removable:bool,invalid:bool}
 export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string}
 global Colors {in-out property <bool> dark;out property <color> card:dark ? #29292f : #fffbff;out property <color> side:dark ? #25252a : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? #9bc5ff : #007aff;out property <color> selected:dark ? #293f60 : #e3ecff;}
 component Button inherits Rectangle {
@@ -17,10 +18,29 @@ component IconButton inherits Rectangle {
     touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size:15px;overflow:elide;min-width:0px;}
+/// custom_proxies.dart _EditCustomProxyView rows; edits go back to Rust.
+component ProxyFormRowView inherits Rectangle {
+    in property <ProxyFormRow> entry;in property <bool> busy;callback edit(string,string,string);
+    height:root.entry.kind=="header" ? 34px : (root.entry.kind=="list" || root.entry.kind=="map") ? 112px : 44px;
+    if root.entry.kind=="header": Text {x:4px;y:12px;text:root.entry.title;color:Colors.muted;font-size:13px;font-weight:600;}
+    if root.entry.kind!="header": HorizontalLayout {spacing:8px;alignment:stretch;
+        if root.entry.removable: IconButton {icon:@image-url("icons/delete.svg");label:"移除 " + root.entry.title;enabled:!root.busy;clicked=>{root.edit("remove",root.entry.key,"");}}
+        if root.entry.kind!="add": Text {width:150px;text:root.entry.title;color:root.entry.invalid ? #c85858 : Colors.text;font-size:14px;vertical-alignment:center;overflow:elide;}
+        if root.entry.kind=="text" || root.entry.kind=="number": LineEdit {min-height:36px;max-height:36px;horizontal-stretch:1;enabled:!root.busy;text:root.entry.value;placeholder-text:root.entry.hint;input-type:root.entry.kind=="number" ? InputType.number : InputType.text;edited(t)=>{root.edit("text",root.entry.key,t);}}
+        if root.entry.kind=="secret": LineEdit {min-height:36px;max-height:36px;horizontal-stretch:1;enabled:!root.busy;text:root.entry.value;placeholder-text:root.entry.hint;input-type:InputType.password;edited(t)=>{root.edit("text",root.entry.key,t);}}
+        if root.entry.kind=="toggle": HorizontalLayout {horizontal-stretch:1;alignment:end;CheckBox {enabled:!root.busy;checked:root.entry.value=="true";toggled=>{root.edit("toggle",root.entry.key,self.checked ? "true" : "false");}}}
+        if root.entry.kind=="choice": ComboBox {min-height:32px;max-height:32px;horizontal-stretch:1;enabled:!root.busy;model:root.entry.choices;current-value:root.entry.value;selected(v)=>{root.edit("choice",root.entry.key,v);}}
+        if root.entry.kind=="list" || root.entry.kind=="map": TextEdit {horizontal-stretch:1;height:104px;read-only:root.busy;text:root.entry.value;placeholder-text:root.entry.kind=="map" ? "每行一项：名称: 值" : "每行一项";edited(t)=>{root.edit(root.entry.kind,root.entry.key,t);}}
+        if root.entry.kind=="add": ComboBox {min-height:32px;max-height:32px;horizontal-stretch:1;enabled:!root.busy;model:root.entry.choices;current-index:0;selected(v)=>{if self.current-index>0 {root.edit("add","",root.entry.keys[self.current-index - 1]);}}}
+    }
+}
 export component ConfigurationView inherits Rectangle {
     in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
     property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="proxy-providers" ? "代理集合" : "规则集合";
     in property <string> custom-base-token;
+    in property <[ProxyFormRow]> proxy-rows;in property <string> proxy-issues;
+    callback proxy-form(string,string,string)->string;
+    callback open-proxy-form;open-proxy-form=>{root.custom-form=false;if root.custom-section=="proxies" {root.custom-form=root.proxy-form("open",root.custom-key=="" ? "" : root.custom-name,root.custom-code)!="";}}
     callback group-save(string,string,string,string,string,string,string);
     callback script-save(string,string,string,string,string);
     callback encode-group(string,string,string,string,string)->string;
@@ -39,13 +59,13 @@ export component ConfigurationView inherits Rectangle {
     in property <[string]> targets;in property <[string]> actions;
     in-out property <string> tab:"rules";
     callback request(string,string,string,string,string);callback closed;
-    callback opened;opened=>{root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
+    callback opened;opened=>{root.editor-visible=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
-    callback saved;saved=>{root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
+    callback saved;saved=>{root.editor-visible=false;root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <bool> draft-no-resolve;property <bool> draft-src;
     property <bool> rule-params:root.draft-action=="GEOIP" || root.draft-action=="IP-ASN" || root.draft-action=="IP-CIDR" || root.draft-action=="IP-CIDR6" || root.draft-action=="IP-SUFFIX" || root.draft-action=="RULE-SET";
     property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
-    callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;custom-editor.show();}
+    callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;root.editor-visible=true;custom-editor.show();}
     property <bool> delete-visible;property <bool> delete-pending;property <int> delete-serial;property <string> delete-ticket;
     changed custom-section=>{root.delete-visible=false;root.delete-pending=false;delete-popup.close();}
     in property <[string]> delete-response;
@@ -53,7 +73,12 @@ export component ConfigurationView inherits Rectangle {
     in property <[string]> import-response;
     property <string> import-kind;property <string> import-message;property <string> import-nonce;property <string> import-url;property <bool> import-visible;
     changed import-response=>{if root.import-response.length==3 {root.import-kind=root.import-response[0];root.import-message=root.import-response[1];root.import-nonce=root.import-response[2];root.import-visible=true;import-popup.show();}}
-    changed width=>{if root.delete-visible {delete-popup.close();delete-popup.show();}if root.import-visible {import-popup.close();import-popup.show();}}
+    property <bool> editor-visible;
+    // The parent popup moves after this view's width changes, so re-anchor
+    // the open child popups one tick later, against its new position.
+    property <bool> reanchor;
+    changed width=>{root.reanchor=true;}
+    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;if root.editor-visible {custom-editor.close();custom-editor.show();}if root.delete-visible {delete-popup.close();delete-popup.show();}if root.import-visible {import-popup.close();import-popup.show();}}}
     callback delete-handled(bool);
     changed delete-response=>{if root.delete-response.length==6 {root.delete-handled(root.delete-ready(root.delete-response[0],root.delete-response[1],root.delete-response[2],root.delete-response[3],root.delete-response[4],root.delete-response[5]));}}
     callback delete-ready(string,string,string,string,string,string)->bool;
@@ -113,12 +138,12 @@ export component ConfigurationView inherits Rectangle {
             ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","代理集合","规则集合"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="proxy-providers" ? 3 : 4;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="代理集合" ? "proxy-providers" : "rule-providers","","","");}}
             Rectangle {horizontal-stretch:1;}
             import-button:=Button {label:root.importing ? "正在导入…" : "导入";enabled:!root.busy && !root.importing;clicked=>{import-menu.show();}}
-            Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=root.custom-section=="proxy-groups";root.custom-code=root.custom-section=="proxy-groups" ? "name: 新策略组\ntype: select\nproxies: [DIRECT]\n" : root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "type: http\nurl: https://example.invalid/provider.yaml\ninterval: 86400\n";if root.custom-section=="proxy-groups" {root.custom-name="新策略组";}root.open-custom-editor();}}
+            Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=root.custom-section=="proxy-groups";root.custom-code=root.custom-section=="proxy-groups" ? "name: 新策略组\ntype: select\nproxies: [DIRECT]\n" : root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "type: http\nurl: https://example.invalid/provider.yaml\ninterval: 86400\n";if root.custom-section=="proxy-groups" {root.custom-name="新策略组";}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
         }
         if root.custom: Label {text:"策略组 / 节点 / 规则 / 集合。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
         if root.custom: ListView {vertical-stretch:1;for item[i] in root.custom-rows: Rectangle {height:76px;background:Colors.side;border-radius:18px;
             HorizontalLayout {padding:10px;spacing:8px;VerticalLayout {Label {text:item.name;font-weight:600;}Label {text:item.kind;font-size:12px;color:Colors.muted;}}
-                IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.custom-key=item.key;root.custom-name=item.name;root.custom-token=item.token;root.custom-code=item.yaml;root.custom-kind=item.kind;root.custom-members=item.members;root.custom-providers=item.providers;root.custom-form=root.custom-section=="proxy-groups";root.open-custom-editor();}}
+                IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.custom-key=item.key;root.custom-name=item.name;root.custom-token=item.token;root.custom-code=item.yaml;root.custom-kind=item.kind;root.custom-members=item.members;root.custom-providers=item.providers;root.custom-form=root.custom-section=="proxy-groups";if root.custom-section=="proxies" {root.open-proxy-form();}root.open-custom-editor();}}
                 IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="custom-delete";root.delete-a=item.key;root.delete-b=item.token;root.delete-name=item.name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",item.key,item.token,root.delete-ticket,"");}}
                 if root.custom-section=="proxies" || root.custom-section=="proxy-groups" || root.custom-section=="rules": Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("custom-move",i,max(0,min(root.custom-rows.length - 1,i+round((self.mouse-y - self.start)/76px))),item.token,"");}}}}
             }
@@ -128,8 +153,12 @@ export component ConfigurationView inherits Rectangle {
     }
     custom-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
-            HorizontalLayout {Label {text:"自定义配置 · "+root.section-label;font-size:20px;font-weight:700;horizontal-stretch:1;}if root.custom-section=="proxy-groups": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {let code=root.encode-group(root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code);if code!=""{root.custom-code=code;root.custom-form=false;}}else{let parsed=root.parse-group(root.custom-code);if parsed.name!=""{root.custom-name=parsed.name;root.custom-kind=parsed.kind;root.custom-members=parsed.members;root.custom-providers=parsed.providers;root.custom-form=true;}}}}}
-            if root.custom-form: ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
+            HorizontalLayout {Label {text:"自定义配置 · "+root.section-label;font-size:20px;font-weight:700;horizontal-stretch:1;}if root.custom-section=="proxies": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{root.open-proxy-form();}}}if root.custom-section=="proxy-groups": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {let code=root.encode-group(root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code);if code!=""{root.custom-code=code;root.custom-form=false;}}else{let parsed=root.parse-group(root.custom-code);if parsed.name!=""{root.custom-name=parsed.name;root.custom-kind=parsed.kind;root.custom-members=parsed.members;root.custom-providers=parsed.providers;root.custom-form=true;}}}}}
+            if root.custom-form && root.custom-section=="proxies" && root.proxy-issues!="": Label {text:root.proxy-issues;color:#c85858;wrap:word-wrap;}
+            if root.custom-form && root.custom-section=="proxies": ScrollView {vertical-stretch:1;VerticalLayout {spacing:2px;padding-right:12px;
+                for row in root.proxy-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{root.custom-code=root.proxy-form(a,k,v);}}
+            }}
+            if root.custom-form && root.custom-section=="proxy-groups": ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
                 Label {text:"名称";}LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.custom-name;}
                 Label {text:"类型";}ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["select","url-test","fallback","load-balance"];current-value<=>root.custom-kind;}
                 Label {text:"节点 / 策略组（每行一个）";}TextEdit {read-only:root.busy;height:110px;text<=>root.custom-members;}
@@ -142,8 +171,8 @@ export component ConfigurationView inherits Rectangle {
                 TextEdit {vertical-stretch:1;text<=>root.custom-code;font-family:"Consolas";font-size:13px;read-only:root.busy;}
             }
             if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.custom-discard: Button {label:"继续编辑";clicked=>{root.custom-discard=false;}}Button {label:root.custom-discard ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.custom-discard || !root.custom-dirty {custom-editor.close();}else{root.custom-discard=true;}}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{
-                if root.custom-form {root.group-save(root.custom-key,root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code,root.custom-token);}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.custom-discard: Button {label:"继续编辑";clicked=>{root.custom-discard=false;}}Button {label:root.custom-discard ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.custom-discard || !root.custom-dirty {root.editor-visible=false;custom-editor.close();}else{root.custom-discard=true;}}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{
+                if root.custom-form && root.custom-section=="proxy-groups" {root.group-save(root.custom-key,root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code,root.custom-token);}
                 else {root.request("custom-save",root.custom-key,root.custom-code,root.custom-token,root.custom-name);}
             }}}
         }}

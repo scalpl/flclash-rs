@@ -173,3 +173,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：分享链接列表转换
 
 固定 FlClash `lib/core/controller.dart:validateProfile`（validateConfig 失败后 convertProxies，非空则写 `{proxies}` 再校验）、`lib/core/interface.dart:convertProxies`、`core/proxy.go:handleConvertProxies`（`proxy.convert`）→ `src/event_core.rs:call_once / convert_proxies`（与 decrypt_config 共用短暂会话）、`src/subscriptions.rs:convert_links / plaintext_config`（下载与编辑页上传共用，对应 views/profiles/edit.dart:_uploadProfileFile → saveFile）。适配：以结构校验失败作为转换触发点，再走真实内核校验。
+
+
+## 0.31 开发分支：原生节点表单
+
+固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（ProxyFieldLabel / isCredential / _OptionSection / hintText、_EditCustomProxyView 的 _shown / _untouched / _syncShown / _updateOption / _handleAddedOption / _handleRemoveOption / build）、`lib/providers/state/custom.dart:customProxyIssues`、中文文案 `lib/l10n/intl/messages_zh_CN.dart` → `src/proxy_form.rs`（模型）、`src/configuration_ui.rs:install_proxy_form`（UI 线程适配）、`ui/configuration.slint:ProxyFormRowView`。

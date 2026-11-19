@@ -820,6 +820,8 @@ pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>
     }))?;
     let app = AppWindow::new()?;
     crate::flags::install(&app);
+    let taken = crate::configuration_ui::install_proxy_form(&app);
+    *taken.borrow_mut() = vec!["Local".into(), "Main".into()];
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
     configuration_examples(&app, &surface, dir)
@@ -1127,6 +1129,87 @@ fn configuration_examples(
     click(1037.0, 274.0);
     frame(app, surface, dir, "configuration-import-notice-closed")?;
     assert_eq!(calls.borrow().len(), before_notice, "the notice only closes");
+    // custom_proxies.dart _EditCustomProxyView as a native form.
+    let row_y = |key: &str| -> f32 {
+        let mut top = 101.0;
+        for row in app.get_configuration_proxy_rows().iter() {
+            let height = match row.kind.as_str() {
+                "header" => 34.0,
+                "list" | "map" => 112.0,
+                _ => 44.0,
+            };
+            if row.key == key {
+                return top + height / 2.0;
+            }
+            top += height + 2.0;
+        }
+        panic!("no form row {key}");
+    };
+    let has = |key: &str| app.get_configuration_proxy_rows().iter().any(|r| r.key == key);
+    let keys = |keys: &[&str]| {
+        for k in keys {
+            let text: slint::SharedString = (*k).into();
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+        }
+    };
+    let select_all = || {
+        let control: slint::SharedString = slint::platform::Key::Control.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: control.clone() });
+        keys(&["a"]);
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
+    };
+    click(970.0, 197.0);
+    frame(app, surface, dir, "configuration-proxy-form")?;
+    assert!(has("password") && has("cipher") && !has("uuid"), "an ss form shows its own fields");
+    click(575.0, row_y("add"));
+    frame(app, surface, dir, "configuration-proxy-add-open")?;
+    click(165.0, 697.0);
+    frame(app, surface, dir, "configuration-proxy-option-added")?;
+    assert!(
+        app.get_configuration_proxy_rows().iter().any(|r| r.key == "udp-over-tcp" && r.removable && r.value == "true"),
+        "an added toggle option starts on and can be removed"
+    );
+    click(107.0, row_y("udp-over-tcp"));
+    frame(app, surface, dir, "configuration-proxy-option-removed")?;
+    assert!(!has("udp-over-tcp"));
+    click(650.0, row_y("type"));
+    frame(app, surface, dir, "configuration-proxy-type-open")?;
+    click(280.0, 435.0);
+    frame(app, surface, dir, "configuration-proxy-vmess")?;
+    assert!(has("uuid") && has("alterId") && !has("password"), "vmess reads uuid and alterId, not a password");
+    click(900.0, row_y("name"));
+    select_all();
+    keys(&["M", "a", "i", "n"]);
+    frame(app, surface, dir, "configuration-proxy-duplicate")?;
+    assert!(app.get_configuration_proxy_issues().contains("名称 Main 已被其他代理或策略组使用"));
+    assert!(app.get_configuration_proxy_rows().iter().any(|r| r.key == "name" && r.invalid));
+    select_all();
+    keys(&["V", "m"]);
+    assert_eq!(app.get_configuration_proxy_issues(), "");
+    app.set_dark(true);
+    frame(app, surface, dir, "configuration-proxy-form-dark")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-proxy-form-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(false);
+    click(1050.0, 76.0);
+    frame(app, surface, dir, "configuration-proxy-code")?;
+    click(1050.0, 76.0);
+    frame(app, surface, dir, "configuration-proxy-form-again")?;
+    assert!(has("uuid"), "the form reopens from the edited code");
+    click(1050.0, 740.0);
+    let saved = calls.borrow().last().unwrap().clone();
+    assert_eq!(saved[0], "custom-save", "the form saves through custom-save");
+    let code: serde_yaml::Value = serde_yaml::from_str(&saved[2])?;
+    assert_eq!(code["name"], "Vm");
+    assert_eq!(code["type"], "vmess");
+    // withType keeps a cipher vmess also accepts (upstream custom_state_test).
+    assert_eq!(code["cipher"], "aes-128-gcm");
+    assert_eq!(code["alterId"], 0);
+    assert!(code.get("password").is_none());
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-proxy-saved")?;
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);

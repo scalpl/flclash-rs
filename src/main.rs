@@ -30,6 +30,7 @@ mod platform;
 mod preview;
 mod profile_ops;
 mod proxies;
+mod proxy_form;
 mod proxy_schema;
 mod request_ui;
 mod request_view;
@@ -150,7 +151,7 @@ fn send(tx: &mpsc::SyncSender<Command>, command: Command, window: &slint::Weak<A
         }
     }
 }
-fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
+pub(crate) fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     Rc::new(VecModel::from(items)).into()
 }
 fn sparkline(values: &[f32], color: &str) -> slint::Image {
@@ -669,6 +670,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
+    let taken_names = configuration_ui::install_proxy_form(&window);
     window.on_configuration_group_parse({
         let weak = window.as_weak();
         move |code| match custom_profiles::row(&code) {
@@ -1016,6 +1018,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             window.set_configuration_importing(s.custom_import_busy);
+            *taken_names.borrow_mut() = s.configuration_taken_names.clone();
             if custom_import_revision != s.custom_import_revision {
                 custom_import_revision = s.custom_import_revision;
                 if let [kind, message, nonce] = s.custom_import_prompt.as_slice() {
