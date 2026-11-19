@@ -66,3 +66,5 @@
 0.31 开发分支续补：节点 / 策略组逐项删除前由后台查询最新依赖并显示原版确认文案，防止迟到结果误弹；仍保留内核校验和回退，不自动改写引用。多选 / 批量与共享 provider 提示尚未完整迁移，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
 
 0.31 开发分支续补：本地代理集合 / 规则集合删除前依赖提示，读取 use、直接 / 嵌套 RULE-SET、DNS / sniffer，区分 fake-IP 规则模式；集合仍按单配置存储，尚非共享 provider SQLite 资源模型，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
+
+2026-11-19 验证更新：用户关闭 AdGuard 后，1320299 同一源码完整串行 **245/245**、默认回环 32/32 与单探针 1/1；无生产传输补丁，证据见 docs/NETWORK_ADGUARD_COMPARISON_2026-11-19.md。此结果不表示未完成的 MITM / 配置功能已完成，也不保证开启过滤后的兼容性。
