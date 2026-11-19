@@ -30,6 +30,7 @@ mod platform;
 mod preview;
 mod profile_ops;
 mod proxies;
+mod proxy_schema;
 mod request_ui;
 mod request_view;
 mod requests;

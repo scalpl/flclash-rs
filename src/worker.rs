@@ -2577,7 +2577,7 @@ impl Worker {
             }
             for node in &mut nodes {
                 if let Some(map) = node.as_mapping_mut() {
-                    map.remove(serde_yaml::Value::String("dialer-proxy".into()));
+                    map.shift_remove(serde_yaml::Value::String("dialer-proxy".into()));
                 }
             }
             settings.config_resources.local_proxies =

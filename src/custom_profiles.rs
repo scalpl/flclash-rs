@@ -116,7 +116,7 @@ pub fn group_code(
         } else {
             y.as_mapping_mut()
                 .unwrap()
-                .remove(Value::String(key.into()));
+                .shift_remove(Value::String(key.into()));
         }
     }
     Ok(serde_yaml::to_string(&y)?)
@@ -222,7 +222,7 @@ pub fn edit(raw: &[u8], section: &str, key: &str, text: Option<&str>) -> Result<
             }
             rows.insert(key.into(), value);
         } else {
-            rows.remove(Value::String(key.into()));
+            rows.shift_remove(Value::String(key.into()));
         }
     }
     Ok(serde_yaml::to_string(&y)?.into_bytes())

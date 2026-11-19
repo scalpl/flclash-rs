@@ -16,6 +16,10 @@
 
 验证入口：`cargo test --offline --locked -- --include-ignored --test-threads=1`，`--render-configuration-preview`、`--render-layout-preview`。`configuration_tests.rs` 组合检查规则 / 脚本 / 共享节点 / 关联订阅 / 文件锁失败回退 / 备份重名 / HTTP 403 与超大响应 / 并发编辑。离屏预览包含真实点击断言与深浅色、窄窗口；不操作用户桌面。
 
+## 代理协议字段表（整份导入第 1 批）
+
+`src/proxy_schema.rs` 移植原版 `clash_config.dart` 的 28 种协议类型、ProxyField 路径 / 类型、必填键、表单字段、账户键、按协议 / 传输 / 插件提供的可选项、选项值和大小写无关的嵌套路径编辑（改类型保留同义值、改值丢弃失效选项）。这是整份自定义导入身份去重与原生节点表单的共同基础；**当前尚无界面或导入流程调用它**，不能据此宣称节点表单或整份导入已完成。
+
 ## 授权扩展：子规则
 
 原版 be847366 自定义配置没有 sub-rules，`custom_import.dart` 会丢弃 SUB-RULE 并提示。用户于 2026-11-19 明确选择保留本项目的“子规则”分类作为扩展。`src/custom_sub_rules.rs` 让它与已移植的引用规则一致：节点 / 策略组改名跟随子规则目标，规则集合改名跟随子规则内直接与嵌套 RULE-SET，子规则改名跟随所有 SUB-RULE 引用；删除节点 / 策略组 / 规则集合 / 子规则时的依赖提示同样读取子规则。这不是原版流程，跟进上游时不必寻找对应源码。
