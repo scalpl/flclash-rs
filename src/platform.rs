@@ -35,6 +35,21 @@ pub fn choose_profile_file() -> Result<Option<String>> {
         "",
     )
 }
+/// custom.dart _handleImportFromFile.
+#[cfg(windows)]
+pub fn choose_custom_import() -> Result<Option<String>> {
+    choose_file(
+        false,
+        "YAML 配置 (*.yaml;*.yml)\0*.yaml;*.yml\0所有文件 (*.*)\0*.*\0\0",
+        "yaml",
+        "通过文件导入",
+        "",
+    )
+}
+#[cfg(not(windows))]
+pub fn choose_custom_import() -> Result<Option<String>> {
+    bail!("此平台尚未接入文件选择器")
+}
 #[cfg(not(windows))]
 pub fn choose_profile_file() -> Result<Option<String>> {
     bail!("此平台尚未接入配置文件选择器")

@@ -45,6 +45,18 @@ pub enum Command {
     Tool(String, Vec<String>),
     Shutdown,
 }
+struct CustomImportDownload {
+    profile: String,
+    token: String,
+    receive: mpsc::Receiver<Result<Vec<u8>>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+struct PendingCustomImport {
+    profile: String,
+    token: String,
+    nonce: String,
+    plan: crate::custom_import::CustomProfileImport,
+}
 #[derive(Default)]
 pub struct Snapshot {
     pub configuration_view: u64,
@@ -53,6 +65,10 @@ pub struct Snapshot {
     pub configuration_custom_token: String,
     pub configuration_delete_revision: u64,
     pub configuration_delete: Vec<String>,
+    /// custom.dart import: [kind ("confirm" | "notice"), message, nonce].
+    pub custom_import_revision: u64,
+    pub custom_import_prompt: Vec<String>,
+    pub custom_import_busy: bool,
     pub script_updating: Vec<String>,
     pub configuration_profile: Option<crate::store::Profile>,
     pub configuration_targets: Vec<String>,
@@ -153,6 +169,10 @@ struct Worker {
     configuration_custom_token: String,
     configuration_delete_revision: u64,
     configuration_delete: Vec<String>,
+    custom_import_revision: u64,
+    custom_import_prompt: Vec<String>,
+    custom_import_download: Option<CustomImportDownload>,
+    custom_import_pending: Option<PendingCustomImport>,
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
@@ -264,6 +284,10 @@ pub fn run(
         configuration_custom_token: String::new(),
         configuration_delete_revision: 0,
         configuration_delete: Vec::new(),
+        custom_import_revision: 0,
+        custom_import_prompt: Vec::new(),
+        custom_import_download: None,
+        custom_import_pending: None,
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
@@ -661,7 +685,17 @@ impl Worker {
             profiles?;
             changed = true;
         }
-        let proxy = if self.connected
+        let proxy = self.local_proxy();
+        changed |= self.tick_custom_import();
+        changed |= self
+            .updates
+            .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
+        changed |= self.tick_mitm();
+        Ok(changed)
+    }
+    /// The owned core's local mixed port, for downloads made through it.
+    fn local_proxy(&self) -> Option<String> {
+        if self.connected
             && url::Url::parse(&self.settings.endpoint)
                 .ok()
                 .is_some_and(|u| matches!(u.host_str(), Some("localhost" | "127.0.0.1")))
@@ -686,12 +720,7 @@ impl Worker {
                 })
         } else {
             None
-        };
-        changed |= self
-            .updates
-            .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
-        changed |= self.tick_mitm();
-        Ok(changed)
+        }
     }
     fn finish_update(&mut self, completed: crate::subscriptions::Completed) -> Result<()> {
         self.flush_selections(true)?;
@@ -2455,6 +2484,252 @@ impl Worker {
         self.configuration_view = self.configuration_view.wrapping_add(1);
         Ok(())
     }
+    /// custom.dart _import: read the bytes, then replace a non-empty profile
+    /// only after the user confirms.
+    fn custom_import_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let profile = self.configuration_profile_id.clone();
+        match action {
+            "custom-import-file" => {
+                self.custom_import_token(&profile, arg(1))?;
+                let path = std::path::Path::new(arg(0));
+                if std::fs::metadata(path).context("无法读取所选文件")?.len() > 4 * 1024 * 1024 {
+                    bail!("文件超过 4 MiB");
+                }
+                let bytes = std::fs::read(path).context("无法读取所选文件")?;
+                self.custom_import_read(&profile, arg(1), &bytes)
+            }
+            "custom-import-url" => {
+                if self.custom_import_download.is_some() {
+                    bail!("正在导入，请稍候");
+                }
+                self.custom_import_token(&profile, arg(1))?;
+                let url = arg(0).trim().to_string();
+                let proxy = self.local_proxy();
+                let (send, receive) = mpsc::channel();
+                let thread = std::thread::Builder::new()
+                    .name("custom-import".into())
+                    .spawn(move || {
+                        let _ = send.send(crate::subscriptions::download_import(
+                            &url,
+                            proxy.as_deref(),
+                        ));
+                    })?;
+                self.custom_import_download = Some(CustomImportDownload {
+                    profile,
+                    token: arg(1).into(),
+                    receive,
+                    thread: Some(thread),
+                });
+                self.status = "正在下载导入配置…".into();
+                Ok(())
+            }
+            "custom-import-confirm" | "custom-import-cancel" => {
+                let Some(pending) = self
+                    .custom_import_pending
+                    .take()
+                    .filter(|p| p.nonce == arg(0) && p.profile == profile)
+                else {
+                    bail!("该导入已失效，请重新导入");
+                };
+                if action == "custom-import-cancel" {
+                    self.status = "已取消导入".into();
+                    return Ok(());
+                }
+                self.apply_custom_import(&pending.profile, &pending.token, pending.plan)
+            }
+            _ => bail!("未知导入操作"),
+        }
+    }
+    fn custom_import_token(&self, profile: &str, token: &str) -> Result<()> {
+        if profile != self.configuration_profile_id
+            || token != crate::custom_profiles::token(&self.custom_virtual_raw()?)
+        {
+            bail!("配置已变化，请重新打开此配置后导入");
+        }
+        Ok(())
+    }
+    fn tick_custom_import(&mut self) -> bool {
+        let Some(download) = self.custom_import_download.as_mut() else {
+            return false;
+        };
+        let result = match download.receive.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return false,
+            Err(mpsc::TryRecvError::Disconnected) => Err(anyhow::anyhow!("导入下载异常结束")),
+        };
+        let mut download = self.custom_import_download.take().unwrap();
+        if let Some(thread) = download.thread.take() {
+            let _ = thread.join();
+        }
+        let outcome = result.and_then(|bytes| {
+            self.custom_import_token(&download.profile, &download.token)?;
+            self.custom_import_read(&download.profile, &download.token, &bytes)
+        });
+        if let Err(error) = outcome {
+            self.error_message = format!("导入：{error:#}");
+            self.status = self.error_message.clone();
+        }
+        true
+    }
+    /// ProfilesAction.readCustomImport: what the app already holds.
+    fn custom_import_app(&self, profile: &str) -> Result<crate::custom_import::ImportApp> {
+        let mut app = crate::custom_import::ImportApp::default();
+        for p in self.store.profiles()? {
+            app.profile_labels.insert(p.name.clone());
+            if !p.custom && p.remote() {
+                app.profile_sources.push((
+                    crate::custom_import::ProviderSource {
+                        url: p.source.trim().into(),
+                        age_secret_key: p.age_secret_key.clone(),
+                    },
+                    p.name.clone(),
+                ));
+            }
+            if p.custom && p.id != profile {
+                let y = crate::store::validate_profile(&crate::profile_ops::raw(
+                    &self.store,
+                    &p.id,
+                )?)?;
+                for g in y["proxy-groups"].as_sequence().into_iter().flatten() {
+                    if let Some(name) = g["name"].as_str() {
+                        app.group_names.insert(name.into());
+                    }
+                }
+            }
+        }
+        // Rule sets stay inside each custom profile here, so none are shared.
+        app.proxies = self
+            .settings
+            .config_resources
+            .local_proxies
+            .iter()
+            .map(|p| p.as_ref().clone())
+            .collect();
+        Ok(app)
+    }
+    fn custom_import_read(&mut self, profile: &str, token: &str, bytes: &[u8]) -> Result<()> {
+        let app = self.custom_import_app(profile)?;
+        let plan = crate::custom_import::read(bytes, &app).map_err(anyhow::Error::new)?;
+        let current = self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == profile)
+            .context("配置不存在")?;
+        let raw = crate::store::validate_profile(&crate::profile_ops::raw(&self.store, profile)?)?;
+        if crate::custom_import::is_empty(&raw, current.proxy_dialers.len()) {
+            return self.apply_custom_import(profile, token, plan);
+        }
+        let nonce = crate::configuration::fresh_id();
+        self.custom_import_pending = Some(PendingCustomImport {
+            profile: profile.into(),
+            token: token.into(),
+            nonce: nonce.clone(),
+            plan,
+        });
+        self.custom_import_prompt = vec![
+            "confirm".into(),
+            "导入会替换此配置现有的策略组、规则和设置".into(),
+            nonce,
+        ];
+        self.custom_import_revision = self.custom_import_revision.wrapping_add(1);
+        Ok(())
+    }
+    /// ProfilesAction.importCustomProfile: providers are saved before the
+    /// groups naming them and loaded afterwards. Adapter: the custom file,
+    /// shared proxies and dialers commit in one validated transaction, and
+    /// the profiles it added are removed again if that fails.
+    fn apply_custom_import(
+        &mut self,
+        profile: &str,
+        token: &str,
+        plan: crate::custom_import::CustomProfileImport,
+    ) -> Result<()> {
+        self.custom_import_token(profile, token)?;
+        let base = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let existing: std::collections::HashSet<String> =
+            self.store.profiles()?.into_iter().map(|p| p.id).collect();
+        let mut created: Vec<crate::store::Profile> = Vec::new();
+        let rollback = |store: &Store, created: &[crate::store::Profile]| {
+            for p in created.iter().rev() {
+                let _ = store.remove_profile(&p.id, None, None);
+            }
+        };
+        for (index, provider) in plan.proxy_providers.iter().enumerate() {
+            let mut id = base + index as u128;
+            while existing.contains(&id.to_string()) {
+                id += plan.proxy_providers.len() as u128 + 1;
+            }
+            let remote = !provider.url.is_empty();
+            let p = crate::store::Profile {
+                id: id.to_string(),
+                name: provider.label.clone(),
+                source: provider.url.clone(),
+                auto_update: remote,
+                age_secret_key: provider.age_secret_key.clone(),
+                last_update: (!remote).then(crate::subscriptions::unix_now),
+                ..Default::default()
+            };
+            // A remote provider starts empty and is downloaded afterwards; a
+            // local one keeps its inline proxies (a file one starts empty).
+            let content = if !remote && !provider.content.is_empty() {
+                provider.content.as_bytes().to_vec()
+            } else {
+                b"proxies: []\n".to_vec()
+            };
+            if let Err(error) = self.store.commit_profile(&p, &content, None) {
+                rollback(&self.store, &created);
+                return Err(error.context(format!("无法添加代理集合 {}", provider.label)));
+            }
+            created.push(p);
+        }
+        let result = (|| -> Result<()> {
+            let mut settings = self.settings.clone();
+            settings
+                .config_resources
+                .local_proxies
+                .extend(plan.proxies.iter().cloned().map(|m| Arc::new(serde_yaml::Value::Mapping(m))));
+            let mut profiles = self.store.profiles()?;
+            let target = profiles
+                .iter_mut()
+                .find(|p| p.id == profile)
+                .context("配置不存在")?;
+            target.proxy_dialers = plan.dialers.iter().cloned().collect();
+            let raw =
+                crate::store::validate_profile(&crate::profile_ops::raw(&self.store, profile)?)?;
+            let next = serde_yaml::to_string(&crate::custom_import::apply(&raw, &plan))?;
+            self.commit_configuration_files(settings, profiles, vec![(profile.into(), next.into_bytes())])
+        })();
+        if let Err(error) = result {
+            rollback(&self.store, &created);
+            return Err(error);
+        }
+        for p in created.into_iter().filter(|p| p.remote()) {
+            self.queue_update(p, false)?;
+        }
+        self.refresh_custom_view()?;
+        self.configuration_saved = self.configuration_saved.wrapping_add(1);
+        self.status = format!(
+            "已导入 {} 个策略组、{} 条规则",
+            plan.proxy_groups.len(),
+            plan.rules.len()
+        );
+        if plan.dropped_sub_rules > 0 {
+            self.custom_import_prompt = vec![
+                "notice".into(),
+                format!(
+                    "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则",
+                    plan.dropped_sub_rules
+                ),
+                String::new(),
+            ];
+            self.custom_import_revision = self.custom_import_revision.wrapping_add(1);
+        }
+        Ok(())
+    }
     fn custom_virtual_raw(&self) -> Result<Vec<u8>> {
         let raw = crate::profile_ops::raw(&self.store, &self.configuration_profile_id)?;
         let profile = self
@@ -2504,6 +2779,9 @@ impl Worker {
             .any(|p| p.id == self.configuration_profile_id && p.custom)
         {
             bail!("请先打开自定义配置");
+        }
+        if action.starts_with("custom-import") {
+            return self.custom_import_command(action, args);
         }
         if action == "custom-section" {
             if !crate::custom_profiles::SECTIONS.contains(&arg(0)) {
@@ -3710,6 +3988,9 @@ impl Worker {
             configuration_custom_token: self.configuration_custom_token.clone(),
             configuration_delete_revision: self.configuration_delete_revision,
             configuration_delete: self.configuration_delete.clone(),
+            custom_import_revision: self.custom_import_revision,
+            custom_import_prompt: self.custom_import_prompt.clone(),
+            custom_import_busy: self.custom_import_download.is_some(),
             script_updating: self.resource_downloads.ids(),
             configuration_profile: self.store.profiles().ok().and_then(|list| {
                 list.into_iter()

@@ -39,7 +39,7 @@ export component ConfigurationView inherits Rectangle {
     in property <[string]> targets;in property <[string]> actions;
     in-out property <string> tab:"rules";
     callback request(string,string,string,string,string);callback closed;
-    callback opened;opened=>{root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
+    callback opened;opened=>{root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     callback saved;saved=>{root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <bool> draft-no-resolve;property <bool> draft-src;
@@ -49,7 +49,11 @@ export component ConfigurationView inherits Rectangle {
     property <bool> delete-visible;property <bool> delete-pending;property <int> delete-serial;property <string> delete-ticket;
     changed custom-section=>{root.delete-visible=false;root.delete-pending=false;delete-popup.close();}
     in property <[string]> delete-response;
-    changed width=>{if root.delete-visible {delete-popup.close();delete-popup.show();}}
+    in property <bool> importing;
+    in property <[string]> import-response;
+    property <string> import-kind;property <string> import-message;property <string> import-nonce;property <string> import-url;property <bool> import-visible;
+    changed import-response=>{if root.import-response.length==3 {root.import-kind=root.import-response[0];root.import-message=root.import-response[1];root.import-nonce=root.import-response[2];root.import-visible=true;import-popup.show();}}
+    changed width=>{if root.delete-visible {delete-popup.close();delete-popup.show();}if root.import-visible {import-popup.close();import-popup.show();}}
     callback delete-handled(bool);
     changed delete-response=>{if root.delete-response.length==6 {root.delete-handled(root.delete-ready(root.delete-response[0],root.delete-response[1],root.delete-response[2],root.delete-response[3],root.delete-response[4],root.delete-response[5]));}}
     callback delete-ready(string,string,string,string,string,string)->bool;
@@ -108,6 +112,7 @@ export component ConfigurationView inherits Rectangle {
         if root.custom: HorizontalLayout {spacing:10px;
             ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","代理集合","规则集合"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="proxy-providers" ? 3 : 4;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="代理集合" ? "proxy-providers" : "rule-providers","","","");}}
             Rectangle {horizontal-stretch:1;}
+            import-button:=Button {label:root.importing ? "正在导入…" : "导入";enabled:!root.busy && !root.importing;clicked=>{import-menu.show();}}
             Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=root.custom-section=="proxy-groups";root.custom-code=root.custom-section=="proxy-groups" ? "name: 新策略组\ntype: select\nproxies: [DIRECT]\n" : root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "type: http\nurl: https://example.invalid/provider.yaml\ninterval: 86400\n";if root.custom-section=="proxy-groups" {root.custom-name="新策略组";}root.open-custom-editor();}}
         }
         if root.custom: Label {text:"策略组 / 节点 / 规则 / 集合。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
@@ -170,6 +175,31 @@ export component ConfigurationView inherits Rectangle {
             HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.discard-code: Button {label:"继续编辑";clicked=>{root.discard-code=false;}}
                 Button {label:root.discard-code ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.discard-code || !root.script-dirty {script-editor.close();}else{root.discard-code=true;}}}
                 Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{root.script-save(root.draft-script-id,root.draft-name,root.draft-url,root.draft-code,root.draft-script-token);}}
+            }
+        }}
+    }
+    import-menu:=PopupWindow {x:max(8px,root.width - 236px);y:112px;width:220px;height:104px;close-policy:close-on-click-outside;
+        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
+            VerticalLayout {padding:6px;
+                Rectangle {height:46px;border-radius:12px;background:url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:"通过URL导入";color:Colors.text;font-size:14px;vertical-alignment:center;}url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.import-url="";import-menu.close();import-url-popup.show();}}}
+                Rectangle {height:46px;border-radius:12px;background:file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:"通过文件导入";color:Colors.text;font-size:14px;vertical-alignment:center;}file-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.request("custom-import-file","",root.custom-base-token,"","");import-menu.close();}}}
+            }
+        }
+    }
+    import-url-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:200px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;Label {text:"通过URL导入";font-size:20px;font-weight:700;}
+            LineEdit {min-height:36px;max-height:36px;placeholder-text:"https://";text<=>root.import-url;}
+            Rectangle {vertical-stretch:1;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:"取消";clicked=>{import-url-popup.close();}}Button {label:"导入";primary:true;enabled:!root.busy && root.import-url!="";clicked=>{root.request("custom-import-url",root.import-url,root.custom-base-token,"","");import-url-popup.close();}}}
+        }}
+    }
+    import-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:200px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;Label {text:"导入";font-size:20px;font-weight:700;}
+            Text {x:4px;width:max(1px,root.width - 88px);text:root.import-message;wrap:word-wrap;color:Colors.text;font-size:15px;vertical-stretch:1;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
+                if root.import-kind=="confirm": Button {label:"取消";enabled:!root.busy;clicked=>{root.request("custom-import-cancel",root.import-nonce,"","","");root.import-visible=false;import-popup.close();}}
+                if root.import-kind=="confirm": Button {label:"替换";primary:true;enabled:!root.busy;clicked=>{root.request("custom-import-confirm",root.import-nonce,"","","");root.import-visible=false;import-popup.close();}}
+                if root.import-kind!="confirm": Button {label:"确定";primary:true;clicked=>{root.import-visible=false;import-popup.close();}}
             }
         }}
     }

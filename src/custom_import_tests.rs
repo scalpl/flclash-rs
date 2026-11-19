@@ -394,3 +394,37 @@ fn unique_labels_and_free_names_follow_upstream_counters() {
     assert_eq!(free_proxy_name("A", &mut taken), "A-02");
     assert_eq!(link_proxy_name(&y("{name: '-02', type: ss}")), "ss");
 }
+
+#[test]
+fn apply_replaces_groups_rules_sets_and_override_sections_only() {
+    let plan = read0("rule-providers:
+  web: {type: http, behavior: domain, url: 'https://example.invalid/w', path: ./w.yaml}
+  local: {type: file, behavior: ipcidr, path: ./l.yaml}
+proxy-groups:
+  - {name: G, type: select, proxies: [DIRECT]}
+rules: ['RULE-SET,web,G', 'MATCH,G']
+ntp: {enable: true}
+");
+    let raw = y("proxies: []
+proxy-groups: [{name: Old, type: select, proxies: [DIRECT]}]
+rules: ['MATCH,Old']
+dns: {enable: true}
+sub-rules: {x: ['MATCH,DIRECT']}
+mode: rule
+");
+    assert!(!is_empty(&raw, 0));
+    assert!(is_empty(&y("proxies: []
+proxy-groups: []
+rules: []
+"), 0));
+    assert!(!is_empty(&y("proxies: []
+"), 1));
+    let next = apply(&raw, &plan);
+    assert_eq!(next["mode"], "rule");
+    assert!(next.get("dns").is_none() && next.get("sub-rules").is_none());
+    assert_eq!(next["ntp"], y("{enable: true}"));
+    assert_eq!(next["rules"], y("['RULE-SET,web,G', 'MATCH,G']"));
+    assert_eq!(next["rule-providers"]["web"], y("{type: http, behavior: domain, url: 'https://example.invalid/w'}"));
+    assert_eq!(next["rule-providers"]["local"], y("{type: inline, behavior: ipcidr, payload: []}"));
+    assert_eq!(next["proxies"], y("[]"));
+}

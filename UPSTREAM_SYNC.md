@@ -163,3 +163,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：age 加密配置
 
 固定 FlClash `lib/core/controller.dart:validateProfile`、`lib/core/interface.dart:decryptConfig`、`core/config.go:handleDecryptConfig`（方法名 `config.decrypt`）、`lib/common/file.dart:isAgeEncrypted / _ageArmorHeader`、`lib/common/exception.dart:AgeSecretKeyRequiredException`、`lib/providers/actions/profiles.dart:_withAgeSecretKey`、`lib/common/dialog.dart:showAgeSecretKeyInput`、`lib/views/profiles/edit.dart:_AgeSecretKeyField` 及 `models/profile.dart:ageSecretKey` → `src/event_core.rs:decrypt_config`（拆出 spawn，复用随包事件内核）、`src/subscriptions.rs:AGE_ARMOR_HEADER / AgeSecretKeyRequired / decrypt_age`、`src/store.rs:Profile.age_secret_key`（DPAPI，适配层）、worker `Command::AgeKey` 与 `ui/app.slint` 的加密提示 / 编辑字段。测试夹具 `tests/fixtures/age` 由 `scripts/diagnostics/age_fixture.py`（RFC 向量自检的纯标准库 age v1 加密器）生成，并经随包内核实际解密验证。
+
+
+## 0.31 开发分支：自定义整份导入应用与入口
+
+固定 FlClash `lib/views/profiles/custom/custom.dart`（导入菜单、_handleImportFromUrl / _handleImportFromFile / _import / _isEmpty、替换确认、丢弃 SUB-RULE 提示）、`lib/providers/actions/profiles.dart:readCustomImport / importCustomProfile`、`lib/common/request.dart:getFileResponseForUrl` → worker `custom_import_command / custom_import_app / custom_import_read / apply_custom_import / tick_custom_import`、`src/subscriptions.rs:download_import`、`src/custom_import.rs:apply / is_empty / rule_provider_definition`（规则集合存储适配）、`src/platform.rs:choose_custom_import`、`ui/configuration.slint` 导入菜单与对话框。测试：`src/custom_import_apply_tests.rs`（真实内核）与 `custom_import_tests.rs` 的 apply 单元测试。

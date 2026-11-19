@@ -362,6 +362,40 @@ impl Drop for Jobs {
     }
 }
 
+/// custom.dart _handleImportFromUrl: request.getFileResponseForUrl then
+/// decompressUnlabeled, bounded like a subscription download.
+pub fn download_import(url: &str, proxy: Option<&str>) -> Result<Vec<u8>> {
+    let parsed = url::Url::parse(url.trim()).context("URL 无效")?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        bail!("请输入 http 或 https 地址");
+    }
+    let mut builder = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30));
+    if let Some(proxy) = proxy {
+        builder = builder.proxy(reqwest::Proxy::all(proxy)?);
+    }
+    let response = builder
+        .build()?
+        .get(parsed)
+        .header("User-Agent", "clash.meta/flclash-rs")
+        .send()
+        // Never echo the URL, which may carry a token.
+        .map_err(|_| anyhow::anyhow!("下载失败，请检查网络、证书或地址"))?;
+    if !response.status().is_success() {
+        bail!("服务器返回 HTTP {}", response.status().as_u16());
+    }
+    let mut bytes = Vec::new();
+    response
+        .take((MAX_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .context("读取响应失败")?;
+    if bytes.len() > MAX_BYTES {
+        bail!("内容超过 4 MiB");
+    }
+    decode(bytes)
+}
 /// lib/common/file.dart `_ageArmorHeader`.
 pub const AGE_ARMOR_HEADER: &[u8] = b"-----BEGIN AGE ENCRYPTED FILE-----";
 /// common/exception.dart AgeSecretKeyRequiredException: the download is an

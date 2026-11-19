@@ -10,8 +10,6 @@
 //! Adaptation: upstream decodes overrides into typed models; here a section
 //! keeps the raw values of the keys upstream knows, and the real core check
 //! that every custom profile save runs validates them.
-// `read` gains its caller (URL / file import into a custom profile) next batch.
-#![cfg_attr(not(test), allow(dead_code))]
 use crate::proxy_schema::{scalar_text, CustomProxy};
 use serde_yaml::{Mapping, Value};
 use std::collections::{HashMap, HashSet};
@@ -25,8 +23,11 @@ pub enum ImportIssue {
 impl std::fmt::Display for ImportIssue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Unreadable => write!(f, "不是可导入的配置"),
-            Self::RuleType(item) => write!(f, "{item}：规则文本无效"),
+            // importConfigInvalid / failedItem(item, ruleTextInvalid)
+            Self::Unreadable => write!(f, "此文件不是可导入的配置"),
+            Self::RuleType(item) => {
+                write!(f, "{item}：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT")
+            }
             Self::Entry { item, detail } => write!(f, "{item}：{detail}"),
         }
     }
@@ -71,6 +72,9 @@ pub struct CustomProfileImport {
     /// dns / ntp / sniffer / tun sections holding only upstream's known keys.
     pub overrides: Mapping,
     pub dropped_sub_rules: usize,
+    /// Adapter: the source mapping of each added rule provider, by label,
+    /// since this app keeps rule sets inside the custom profile.
+    pub rule_provider_definitions: Vec<(String, Mapping)>,
 }
 
 const IMPORTED_SECTIONS: &[&str] = &[
@@ -337,6 +341,8 @@ pub fn import_proxy(
 struct ImportedProviders {
     names: Vec<(String, String)>,
     added: Vec<ImportedProvider>,
+    /// Each added provider's own mapping, by label (adapter: see `apply`).
+    definitions: Vec<(String, Mapping)>,
 }
 impl ImportedProviders {
     fn get(&self, key: &str) -> Option<&String> {
@@ -361,7 +367,7 @@ fn import_providers(
             by_url.push((source.url.clone(), label.clone()));
         }
     }
-    let mut result = ImportedProviders { names: vec![], added: vec![] };
+    let mut result = ImportedProviders { names: vec![], added: vec![], definitions: vec![] };
     for (key, provider) in entries(section) {
         if !provider.is_mapping() || key.trim().is_empty() {
             continue;
@@ -411,6 +417,7 @@ fn import_providers(
                 }
                 _ => String::new(),
             };
+            result.definitions.push((fresh.clone(), provider.as_mapping().cloned().unwrap_or_default()));
             result.added.push(ImportedProvider {
                 label: fresh.clone(),
                 url,
@@ -857,7 +864,106 @@ pub fn read(bytes: &[u8], app: &ImportApp) -> Result<CustomProfileImport> {
         proxy_provider_options: options,
         overrides,
         dropped_sub_rules: dropped,
+        rule_provider_definitions: rule_providers.definitions,
     })
+}
+
+/// Adapter for the in-profile rule sets: upstream keeps a shared provider and
+/// loads its URL or content; here the custom profile holds the definition.
+/// A remote set keeps its source mapping less `path`, which named a file on
+/// the source machine; an inline set keeps its payload; any other local set
+/// starts empty, as upstream adds a local provider with empty content.
+fn rule_provider_definition(provider: &ImportedProvider, source: &Mapping) -> Mapping {
+    if !provider.url.is_empty() {
+        let mut map = source.clone();
+        map.shift_remove("path");
+        return map;
+    }
+    if source.get("type").and_then(Value::as_str) == Some("inline") {
+        return source.clone();
+    }
+    let mut map = Mapping::new();
+    map.insert("type".into(), "inline".into());
+    map.insert(
+        "behavior".into(),
+        source.get("behavior").cloned().unwrap_or_else(|| "classical".into()),
+    );
+    if let Some(format) = source.get("format") {
+        map.insert("format".into(), format.clone());
+    }
+    map.insert("payload".into(), Value::Sequence(vec![]));
+    map
+}
+
+/// profiles.dart importCustomProfile for the custom profile file: groups,
+/// rules, provider options, rule sets and override sections are replaced,
+/// as upstream replaces the profile's groups, rules and overrides. The
+/// shared proxies and dialers are the caller's (they live outside the file).
+pub fn apply(raw: &Value, plan: &CustomProfileImport) -> Value {
+    let mut y = raw.clone();
+    if !y.is_mapping() {
+        y = Value::Mapping(Mapping::new());
+    }
+    let map = y.as_mapping_mut().unwrap();
+    for key in ["dns", "ntp", "sniffer", "tun", "sub-rules"] {
+        map.shift_remove(key);
+    }
+    map.insert(
+        "proxy-groups".into(),
+        Value::Sequence(plan.proxy_groups.iter().cloned().map(Value::Mapping).collect()),
+    );
+    map.insert(
+        "rules".into(),
+        Value::Sequence(plan.rules.iter().cloned().map(Value::from).collect()),
+    );
+    map.insert(
+        "proxy-providers".into(),
+        Value::Mapping(
+            plan.proxy_provider_options
+                .iter()
+                .map(|(label, options)| (label.clone().into(), Value::Mapping(options.clone())))
+                .collect(),
+        ),
+    );
+    map.insert(
+        "rule-providers".into(),
+        Value::Mapping(
+            plan.rule_providers
+                .iter()
+                .map(|provider| {
+                    let source = plan
+                        .rule_provider_definitions
+                        .iter()
+                        .find(|(label, _)| *label == provider.label)
+                        .map(|(_, m)| m.clone())
+                        .unwrap_or_default();
+                    (provider.label.clone().into(), Value::Mapping(rule_provider_definition(provider, &source)))
+                })
+                .collect(),
+        ),
+    );
+    if !map.contains_key("proxies") {
+        map.insert("proxies".into(), Value::Sequence(vec![]));
+    }
+    for (key, section) in &plan.overrides {
+        map.insert(key.clone(), section.clone());
+    }
+    y
+}
+
+/// Whether a custom profile holds anything an import would replace
+/// (custom.dart `_isEmpty`: overrides, groups, rules and dialers).
+pub fn is_empty(raw: &Value, dialers: usize) -> bool {
+    let empty = |key: &str| match raw.get(key) {
+        None | Some(Value::Null) => true,
+        Some(Value::Sequence(s)) => s.is_empty(),
+        Some(Value::Mapping(m)) => m.is_empty(),
+        _ => false,
+    };
+    dialers == 0
+        && ["proxy-groups", "rules", "dns", "ntp", "sniffer", "tun", "proxy-providers", "rule-providers"]
+            .iter()
+            .all(|k| empty(k))
 }
 
 #[cfg(test)]

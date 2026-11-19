@@ -621,6 +621,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let tx = command_tx.clone();
         let weak = window.as_weak();
         move |action, a, b, c, d| {
+            // The native picker runs here; the worker only reads the chosen path.
+            let a = if action == "custom-import-file" {
+                match platform::choose_custom_import() {
+                    Ok(Some(path)) => path.into(),
+                    Ok(None) => return,
+                    Err(error) => {
+                        if let Some(w) = weak.upgrade() {
+                            w.set_error_message(error.to_string().into());
+                        }
+                        return;
+                    }
+                }
+            } else {
+                a
+            };
             send(
                 &tx,
                 Command::Configuration(action.into(), vec![a.into(), b.into(), c.into(), d.into()]),
@@ -829,6 +844,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut configuration_revision = u64::MAX;
     let mut configuration_view = 0;
     let mut configuration_delete_revision = 0;
+    let mut custom_import_revision = 0;
     let mut configuration_updating = Vec::new();
     let mut document_revision = 0;
     let mut age_request_revision = 0;
@@ -997,6 +1013,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 } else if let Some(view)=&s.mitm_body_view {
                     send(&tx,Command::Tool("mitm-body-discard".into(),vec![view.ticket.clone()]),&weak);
+                }
+            }
+            window.set_configuration_importing(s.custom_import_busy);
+            if custom_import_revision != s.custom_import_revision {
+                custom_import_revision = s.custom_import_revision;
+                if let [kind, message, nonce] = s.custom_import_prompt.as_slice() {
+                    window.invoke_configuration_import_prompt(
+                        kind.as_str().into(),
+                        message.as_str().into(),
+                        nonce.as_str().into(),
+                    );
                 }
             }
             if configuration_delete_revision != s.configuration_delete_revision {

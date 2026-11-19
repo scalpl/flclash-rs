@@ -1,6 +1,8 @@
 //! Cross-feature regression against an owned event core, never the user's instance.
 #[path = "configuration_reference_tests.rs"]
 mod reference_tests;
+#[path = "custom_import_apply_tests.rs"]
+mod custom_import_apply_tests;
 
 use crate::{
     api::Api,

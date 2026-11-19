@@ -1067,6 +1067,66 @@ fn configuration_examples(
     assert!(!app.get_configuration_delete_accepted());
     app.invoke_show_configuration();
     frame(app, surface, dir, "configuration-delete-view-reopened")?;
+    frame(app, surface, dir, "configuration-import-ready")?;
+    // custom.dart import menu: URL / file, replace confirmation and notice.
+    let calls_before = calls.borrow().len();
+    click(974.0, 120.0);
+    frame(app, surface, dir, "configuration-import-menu")?;
+    click(987.0, 173.0);
+    frame(app, surface, dir, "configuration-import-url")?;
+    click(1037.0, 274.0);
+    assert_eq!(calls.borrow().len(), calls_before, "an empty URL must not import");
+    click(500.0, 190.0);
+    for ch in "https://example.invalid/custom.yaml".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    frame(app, surface, dir, "configuration-import-url-filled")?;
+    click(1037.0, 274.0);
+    let token = app.get_configuration_custom_token().to_string();
+    assert!(
+        calls.borrow().iter().any(|c| c[0] == "custom-import-url"
+            && c[1] == "https://example.invalid/custom.yaml"
+            && c[2] == token),
+        "URL import must dispatch the address and the edit token"
+    );
+    app.set_configuration_importing(true);
+    frame(app, surface, dir, "configuration-importing")?;
+    click(974.0, 120.0);
+    frame(app, surface, dir, "configuration-importing-menu-blocked")?;
+    app.set_configuration_importing(false);
+    click(974.0, 120.0);
+    click(987.0, 219.0);
+    assert!(
+        calls.borrow().iter().any(|c| c[0] == "custom-import-file" && c[2] == token),
+        "file import must dispatch the edit token"
+    );
+    let replace = "导入会替换此配置现有的策略组、规则和设置";
+    app.invoke_configuration_import_prompt("confirm".into(), replace.into(), "n1".into());
+    frame(app, surface, dir, "configuration-import-confirm-light")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "configuration-import-confirm-dark")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-import-confirm-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(false);
+    frame(app, surface, dir, "configuration-import-confirm-restored")?;
+    click(955.0, 274.0);
+    frame(app, surface, dir, "configuration-import-cancelled")?;
+    assert!(calls.borrow().iter().any(|c| c[0] == "custom-import-cancel" && c[1] == "n1"));
+    assert!(!calls.borrow().iter().any(|c| c[0] == "custom-import-confirm"));
+    app.invoke_configuration_import_prompt("confirm".into(), replace.into(), "n2".into());
+    click(1037.0, 274.0);
+    frame(app, surface, dir, "configuration-import-confirmed")?;
+    assert!(calls.borrow().iter().any(|c| c[0] == "custom-import-confirm" && c[1] == "n2"));
+    let notice = "自定义配置不支持子规则，已丢弃 2 条 SUB-RULE 规则";
+    app.invoke_configuration_import_prompt("notice".into(), notice.into(), "".into());
+    frame(app, surface, dir, "configuration-import-notice")?;
+    let before_notice = calls.borrow().len();
+    click(1037.0, 274.0);
+    frame(app, surface, dir, "configuration-import-notice-closed")?;
+    assert_eq!(calls.borrow().len(), before_notice, "the notice only closes");
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);
