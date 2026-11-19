@@ -93,7 +93,7 @@ pub fn bundled() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-pub use windows::{start, Client};
+pub use windows::{decrypt_config, start, Client};
 
 #[cfg(windows)]
 mod windows {
@@ -407,6 +407,61 @@ mod windows {
         selected: Value,
         probe_timeout: u64,
     ) -> Result<Host> {
+        let (mut child, client, events) = spawn(executable, home, endpoint, secret, probe_timeout)?;
+        let initialize = (|| -> Result<()> {
+            client.call("core.init", json!({"home-dir":home,"version":0}))?;
+            client.apply(&fs::read_to_string(runtime)?, selected)?;
+            client.call("listener.start", Value::Null)?;
+            Ok(())
+        })();
+        match initialize {
+            Ok(()) => Ok(Host {
+                child,
+                client,
+                events,
+            }),
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(error)
+            }
+        }
+    }
+    /// core/config.go handleDecryptConfig through a short-lived core of our
+    /// own, as upstream's controller.validateProfile does before validating:
+    /// no config is applied and no listener starts. `home` is a scratch
+    /// directory the caller owns.
+    pub fn decrypt_config(
+        executable: &Path,
+        home: &Path,
+        path: &Path,
+        age_secret_key: &str,
+    ) -> std::result::Result<String, CallError> {
+        let (mut child, client, _events) = spawn(executable, home, "", "", 0)
+            .map_err(|error| CallError::ipc(error.to_string()))?;
+        let result = client
+            .call_checked("core.init", json!({"home-dir":home,"version":0}))
+            .and_then(|_| {
+                client.call_checked(
+                    "config.decrypt",
+                    json!({"path":path,"age-secret-key":age_secret_key}),
+                )
+            });
+        drop(client);
+        let _ = child.kill();
+        let _ = child.wait();
+        match result? {
+            Value::String(text) => Ok(text),
+            other => Err(CallError::new("invalid_reply", format!("内核返回了非文本解密结果：{}", other))),
+        }
+    }
+    fn spawn(
+        executable: &Path,
+        home: &Path,
+        endpoint: &str,
+        secret: &str,
+        probe_timeout: u64,
+    ) -> Result<(Child, Client, Receiver<Event>)> {
         let name = format!(
             r"\\.\pipe\FlClashRS-{}",
             crate::credentials::random_secret()?
@@ -508,17 +563,10 @@ mod windows {
                 secret: secret.into(),
                 probe_timeout: AtomicU64::new(probe_timeout),
             }));
-            client.call("core.init", json!({"home-dir":home,"version":0}))?;
-            client.apply(&fs::read_to_string(runtime)?, selected)?;
-            client.call("listener.start", Value::Null)?;
             Ok((client, rx))
         })();
         match initialize {
-            Ok((client, events)) => Ok(Host {
-                child,
-                client,
-                events,
-            }),
+            Ok((client, events)) => Ok((child, client, events)),
             Err(error) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -562,6 +610,10 @@ impl Client {
 pub fn start(_: &Path, _: &Path, _: &Path, _: &str, _: &str, _: Value, _: u64) -> Result<Host> {
     bail!("当前事件内核适配仅支持 Windows")
 }
+#[cfg(not(windows))]
+pub fn decrypt_config(_: &Path, _: &Path, _: &Path, _: &str) -> std::result::Result<String, CallError> {
+    Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
+}
 
 #[cfg(all(test, windows))]
 mod tests {
@@ -579,6 +631,25 @@ mod tests {
         assert!(missing.not_implemented());
         assert_eq!(missing.to_string(), "原版内核：unknown method: mitm.body");
         assert!(!CallError::ipc("pipe closed").not_implemented());
+    }
+    #[test]
+    #[ignore = "requires the locally bundled FlClashCore.exe"]
+    fn native_core_decrypts_an_age_config_only_with_its_key() {
+        // Fixture from scripts/diagnostics/age_fixture.py (test-only keys).
+        let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/age");
+        let home = std::env::temp_dir().join(format!(
+            "flclash-age-test-{}",
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let core = bundled().expect("bundled core");
+        let key = fs::read_to_string(fixtures.join("test-identity.txt")).unwrap();
+        let plain = decrypt_config(&core, &home, &fixtures.join("encrypted.yaml"), key.trim()).unwrap();
+        assert_eq!(plain, fs::read_to_string(fixtures.join("plain.yaml")).unwrap());
+        let other = fs::read_to_string(fixtures.join("other-identity.txt")).unwrap();
+        let error = decrypt_config(&core, &home, &fixtures.join("encrypted.yaml"), other.trim()).unwrap_err();
+        assert!(!error.message.contains(other.trim()), "error must not echo the key");
+        let _ = fs::remove_dir_all(&home);
     }
     #[test]
     #[ignore = "requires the locally bundled FlClashCore.exe"]

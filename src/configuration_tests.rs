@@ -354,6 +354,7 @@ fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
         "".into(),
         false,
         "1440".into(),
+        String::new(),
     ))
     .unwrap();
     h.wait(|s| s.profile_saved > 0 || !s.error_message.is_empty());

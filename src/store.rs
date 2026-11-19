@@ -93,8 +93,41 @@ fn default_auto_update() -> bool {
 fn default_update_minutes() -> u64 {
     1440
 }
+/// models/profile.dart ageSecretKey, kept in profiles.json only as a
+/// DPAPI blob for this user and machine. A blob another machine wrote (for
+/// example from a restored backup) reads as no key, so the next update asks
+/// for it again instead of failing to load every profile.
+mod protected_key {
+    use serde::{Deserialize, Deserializer, Serializer};
+    pub fn serialize<S: Serializer>(key: &str, serializer: S) -> Result<S::Ok, S::Error> {
+        let blob = crate::credentials::protect(key).map_err(serde::ser::Error::custom)?;
+        serializer.serialize_str(&blob.iter().map(|b| format!("{b:02x}")).collect::<String>())
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+        let text = Option::<String>::deserialize(deserializer)?.unwrap_or_default();
+        let bytes: Option<Vec<u8>> = (text.len() % 2 == 0)
+            .then(|| {
+                (0..text.len())
+                    .step_by(2)
+                    .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+                    .collect()
+            })
+            .flatten();
+        Ok(bytes
+            .filter(|b| !b.is_empty())
+            .and_then(|b| crate::credentials::unprotect(&b).ok())
+            .unwrap_or_default())
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Profile {
+    #[serde(
+        default,
+        rename = "age_secret_key_dpapi",
+        with = "protected_key",
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub age_secret_key: String,
     #[serde(default)]
     pub proxy_dialers: std::collections::HashMap<String, String>,
     #[serde(default)]
@@ -122,6 +155,7 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            age_secret_key: String::new(),
             proxy_dialers: Default::default(),
             extension: Default::default(),
             custom: false,

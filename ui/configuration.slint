@@ -19,7 +19,7 @@ component IconButton inherits Rectangle {
 component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size:15px;overflow:elide;min-width:0px;}
 export component ConfigurationView inherits Rectangle {
     in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
-    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="proxy-providers" ? "代理集合" : root.custom-section=="rule-providers" ? "规则集合" : "子规则";
+    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="proxy-providers" ? "代理集合" : "规则集合";
     in property <string> custom-base-token;
     callback group-save(string,string,string,string,string,string,string);
     callback script-save(string,string,string,string,string);
@@ -106,9 +106,9 @@ export component ConfigurationView inherits Rectangle {
             }
         }}
         if root.custom: HorizontalLayout {spacing:10px;
-            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","代理集合","规则集合","子规则"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="proxy-providers" ? 3 : root.custom-section=="rule-providers" ? 4 : 5;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="代理集合" ? "proxy-providers" : value=="规则集合" ? "rule-providers" : "sub-rules","","","");}}
+            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","代理集合","规则集合"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="proxy-providers" ? 3 : 4;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="代理集合" ? "proxy-providers" : "rule-providers","","","");}}
             Rectangle {horizontal-stretch:1;}
-            Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=root.custom-section=="proxy-groups";root.custom-code=root.custom-section=="proxy-groups" ? "name: 新策略组\ntype: select\nproxies: [DIRECT]\n" : root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : root.custom-section=="sub-rules" ? "- DOMAIN,example.invalid,DIRECT\n" : "type: http\nurl: https://example.invalid/provider.yaml\ninterval: 86400\n";if root.custom-section=="proxy-groups" {root.custom-name="新策略组";}root.open-custom-editor();}}
+            Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=root.custom-section=="proxy-groups";root.custom-code=root.custom-section=="proxy-groups" ? "name: 新策略组\ntype: select\nproxies: [DIRECT]\n" : root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "type: http\nurl: https://example.invalid/provider.yaml\ninterval: 86400\n";if root.custom-section=="proxy-groups" {root.custom-name="新策略组";}root.open-custom-editor();}}
         }
         if root.custom: Label {text:"策略组 / 节点 / 规则 / 集合。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
         if root.custom: ListView {vertical-stretch:1;for item[i] in root.custom-rows: Rectangle {height:76px;background:Colors.side;border-radius:18px;
@@ -133,7 +133,7 @@ export component ConfigurationView inherits Rectangle {
                 TextEdit {read-only:root.busy;height:150px;text<=>root.custom-code;font-family:"Consolas";font-size:12px;}
             }}
             if !root.custom-form: VerticalLayout {spacing:8px;
-                if root.custom-section=="proxy-providers" || root.custom-section=="rule-providers" || root.custom-section=="sub-rules": LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.custom-name;placeholder-text:"集合 / 子规则名称";}
+                if root.custom-section=="proxy-providers" || root.custom-section=="rule-providers": LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.custom-name;placeholder-text:"集合名称";}
                 TextEdit {vertical-stretch:1;text<=>root.custom-code;font-family:"Consolas";font-size:13px;read-only:root.busy;}
             }
             if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}

@@ -13,7 +13,6 @@ mod configuration_ui;
 mod credentials;
 mod custom_import;
 mod custom_profiles;
-mod custom_sub_rules;
 mod dashboard;
 mod dashboard_ui;
 mod delay;
@@ -766,13 +765,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
-    window.on_save_profile(move |id, name, source, auto, minutes| {
+    window.on_save_profile(move |id, name, source, auto, minutes, age_key| {
         send(
             &tx,
-            Command::SaveProfile(id.into(), name.into(), source.into(), auto, minutes.into()),
+            Command::SaveProfile(
+                id.into(),
+                name.into(),
+                source.into(),
+                auto,
+                minutes.into(),
+                age_key.into(),
+            ),
             &weak,
         )
     });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_submit_age_key(move |id, key| send(&tx, Command::AgeKey(id.into(), key.into()), &weak));
     let tx = command_tx.clone();
     let weak = window.as_weak();
     window.on_save_general(move |allow_lan, ipv6, log, process, concurrent| {
@@ -822,6 +831,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut configuration_delete_revision = 0;
     let mut configuration_updating = Vec::new();
     let mut document_revision = 0;
+    let mut age_request_revision = 0;
     let mut clipboard_revision = 0;
     let mut mitm_revision = u64::MAX;
     let mut mitm_module_revision = u64::MAX;
@@ -1025,6 +1035,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if s.configuration_saved != configuration_saved {
                 configuration_saved = s.configuration_saved;
                 window.invoke_configuration_saved();
+            }
+            if s.age_request_revision != age_request_revision {
+                age_request_revision = s.age_request_revision;
+                window.set_age_request_id(s.age_request_id.as_str().into());
+                window.set_age_request_name(s.age_request_name.as_str().into());
+                window.invoke_show_profile_age_key();
             }
             if s.document_revision != document_revision {
                 document_revision = s.document_revision;

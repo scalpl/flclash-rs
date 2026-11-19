@@ -24,7 +24,9 @@ pub enum Command {
     Configuration(String, Vec<String>),
     LoadProfileFile(String, String),
     SaveProfileFile(String, String),
-    SaveProfile(String, String, String, bool, String),
+    SaveProfile(String, String, String, bool, String, String),
+    /// The age secret key for a new import the core found encrypted; empty cancels.
+    AgeKey(String, String),
     Connect(Settings),
     Action(String),
     Navigate(i32),
@@ -129,6 +131,9 @@ pub struct Snapshot {
     pub profiles: Vec<crate::ProfileRow>,
     pub importing: bool,
     pub profile_saved: u64,
+    pub age_request_revision: u64,
+    pub age_request_id: String,
+    pub age_request_name: String,
     pub document_revision: u64,
     pub document_title: String,
     pub document: Arc<String>,
@@ -160,6 +165,8 @@ struct Worker {
     file_saved: u64,
     clipboard_revision: u64,
     clipboard_text: String,
+    age_request: Option<crate::store::Profile>,
+    age_request_revision: u64,
     document_revision: u64,
     document_title: String,
     document: Arc<String>,
@@ -269,6 +276,8 @@ pub fn run(
         file_saved: 0,
         clipboard_revision: 0,
         clipboard_text: String::new(),
+        age_request: None,
+        age_request_revision: 0,
         document_revision: 0,
         document_title: String::new(),
         document: Default::default(),
@@ -422,7 +431,8 @@ pub fn run(
                     | Command::Search(_)
                     | Command::ProxyPicker(_, _, _)
                     | Command::Import(_, _)
-                    | Command::SaveProfile(_, _, _, _, _)
+                    | Command::AgeKey(_, _)
+                    | Command::SaveProfile(_, _, _, _, _, _)
                     | Command::ClearError => true,
                     Command::Profile(_, action) if action == "update" => true,
                     Command::Action(action)
@@ -614,9 +624,21 @@ impl Worker {
         if let Some(completed) = self.updates.take() {
             let id = completed.request.profile.id.clone();
             let new = completed.request.new;
+            let pending = completed.request.profile.clone();
             match self.finish_update(completed) {
                 Ok(()) => {
                     self.update_errors.remove(&id);
+                }
+                Err(error)
+                    if new
+                        && error
+                            .downcast_ref::<crate::subscriptions::AgeSecretKeyRequired>()
+                            .is_some() =>
+                {
+                    // profiles.dart _withAgeSecretKey: ask, then retry the same import.
+                    self.age_request = Some(pending);
+                    self.age_request_revision = self.age_request_revision.wrapping_add(1);
+                    self.status = error.to_string();
                 }
                 Err(error) => {
                     let message = error.to_string();
@@ -1058,7 +1080,7 @@ impl Worker {
                 self.document_revision = self.document_revision.wrapping_add(1);
             }
             Command::SaveProfileFile(id, text) => self.save_profile_file(&id, &text)?,
-            Command::SaveProfile(id, name, source, auto, minutes) => {
+            Command::SaveProfile(id, name, source, auto, minutes, age_key) => {
                 let old = self
                     .store
                     .profiles()?
@@ -1067,6 +1089,9 @@ impl Worker {
                     .context("配置不存在")?;
                 let mut saved = old.clone();
                 Store::configure_profile_value(&mut saved, &name, &source, auto, &minutes)?;
+                if !saved.custom {
+                    saved.age_secret_key = age_key.trim().into();
+                }
                 let mut profiles = self.store.profiles()?;
                 *profiles
                     .iter_mut()
@@ -1092,7 +1117,7 @@ impl Worker {
                     }
                 }
                 self.commit_configuration_files(self.settings.clone(), profiles, edits)?;
-                if old.source != saved.source {
+                if old.source != saved.source || old.age_secret_key != saved.age_secret_key {
                     self.queue_update(saved, false)?;
                 }
                 self.profile_saved = self.profile_saved.wrapping_add(1);
@@ -1227,6 +1252,17 @@ impl Worker {
             Command::Choose(name) => {
                 self.queue_proxy(&self.group.clone(), &name)?;
                 self.status = format!("已选择 {name}");
+            }
+            Command::AgeKey(id, key) => {
+                let Some(mut profile) = self.age_request.take().filter(|p| p.id == id) else {
+                    bail!("该导入已结束，请重新添加配置");
+                };
+                if key.trim().is_empty() {
+                    self.status = "已取消导入加密配置".into();
+                } else {
+                    profile.age_secret_key = key.trim().into();
+                    self.queue_update(profile, true)?;
+                }
             }
             Command::Import(name, source) => {
                 if source.trim().is_empty() {
@@ -2503,7 +2539,7 @@ impl Worker {
             "custom-save" => {
                 if matches!(
                     section.as_str(),
-                    "proxy-providers" | "rule-providers" | "sub-rules"
+                    "proxy-providers" | "rule-providers"
                 ) {
                     crate::custom_profiles::edit_named(&raw, section, arg(0), arg(3), arg(1))?
                 } else {
@@ -3515,6 +3551,7 @@ impl Worker {
                     })
                     .unwrap_or_default();
                 crate::ProfileRow {
+                    age_key: p.age_secret_key.clone().into(),
                     custom: p.custom,
                     id: p.id.clone().into(),
                     subtitle: p
@@ -3688,6 +3725,23 @@ impl Worker {
             clipboard_text: self.clipboard_text.clone(),
             importing: self.updates.importing(),
             profile_saved: self.profile_saved,
+            age_request_revision: self.age_request_revision,
+            age_request_id: self.age_request.as_ref().map(|p| p.id.clone()).unwrap_or_default(),
+            age_request_name: self
+                .age_request
+                .as_ref()
+                .map(|p| {
+                    if !p.name.trim().is_empty() {
+                        p.name.clone()
+                    } else {
+                        // Never show a full subscription URL, which may carry a token.
+                        url::Url::parse(&p.source)
+                            .ok()
+                            .and_then(|u| u.host_str().map(str::to_owned))
+                            .unwrap_or_else(|| "新配置".into())
+                    }
+                })
+                .unwrap_or_default(),
             document_revision: self.document_revision,
             document_title: self.document_title.clone(),
             document: self.document.clone(),
@@ -3988,6 +4042,7 @@ mod tests {
                 source,
                 false,
                 "60".into(),
+                String::new(),
             ))
             .unwrap();
         let mut acknowledged = false;

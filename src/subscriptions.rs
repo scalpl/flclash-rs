@@ -362,6 +362,44 @@ impl Drop for Jobs {
     }
 }
 
+/// lib/common/file.dart `_ageArmorHeader`.
+pub const AGE_ARMOR_HEADER: &[u8] = b"-----BEGIN AGE ENCRYPTED FILE-----";
+/// common/exception.dart AgeSecretKeyRequiredException: the download is an
+/// age-encrypted config and the profile holds no key yet.
+#[derive(Debug)]
+pub struct AgeSecretKeyRequired;
+impl std::fmt::Display for AgeSecretKeyRequired {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "该配置已用 age 加密，需要填写 age 私钥")
+    }
+}
+impl std::error::Error for AgeSecretKeyRequired {}
+/// core/controller.dart validateProfile: the plaintext replaces the download,
+/// decrypted by a short-lived bundled event core in a scratch home.
+fn decrypt_age(home: &std::path::Path, profile: &Profile, bytes: &[u8]) -> Result<Vec<u8>> {
+    let key = profile.age_secret_key.trim();
+    if key.is_empty() {
+        return Err(AgeSecretKeyRequired.into());
+    }
+    let core = crate::event_core::bundled().context("缺少用于解密的原版事件内核")?;
+    let scratch = home.join(format!("updates/age-{}", profile.id));
+    struct Scratch(PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _scratch = Scratch(scratch.clone());
+    std::fs::create_dir_all(&scratch)?;
+    let path = scratch.join("encrypted.yaml");
+    std::fs::write(&path, bytes)?;
+    let plain = crate::event_core::decrypt_config(&core, &scratch, &path, key)
+        .map_err(|error| anyhow::anyhow!("age 解密失败：{}", error.message))?;
+    if plain.len() > MAX_BYTES {
+        bail!("解密后的订阅内容超过 4 MiB");
+    }
+    Ok(plain.into_bytes())
+}
 fn fetch(
     home: &std::path::Path,
     settings: &Settings,
@@ -439,6 +477,11 @@ fn fetch(
     if cancel.load(Ordering::Relaxed) {
         bail!("更新已取消");
     }
+    let bytes = if bytes.starts_with(AGE_ARMOR_HEADER) {
+        decrypt_age(home, profile, &bytes)?
+    } else {
+        bytes
+    };
     crate::store::validate_profile(&bytes)?;
     let store = Store { dir: home.into() };
     let mut candidate = settings.clone();
@@ -663,6 +706,41 @@ mod tests {
         drop(lock);
     }
 
+    #[test]
+    #[ignore = "bundled FlClash event core decrypt + real mihomo validation"]
+    fn age_encrypted_configs_need_their_key_and_store_plaintext() {
+        // controller.dart validateProfile; fixture from scripts/diagnostics/age_fixture.py.
+        let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/age");
+        let f = Fixture::new();
+        let settings = Settings::default();
+        let cancel = AtomicBool::new(false);
+        let mut p = Profile {
+            id: "7".into(),
+            source: fixtures.join("encrypted.yaml").to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        let error = fetch(&f.0, &settings, &p, None, &cancel).err().unwrap();
+        assert!(error.downcast_ref::<AgeSecretKeyRequired>().is_some(), "{error:#}");
+        let other = std::fs::read_to_string(fixtures.join("other-identity.txt")).unwrap();
+        p.age_secret_key = other.trim().into();
+        let error = format!("{:#}", fetch(&f.0, &settings, &p, None, &cancel).err().unwrap());
+        assert!(error.contains("age 解密失败") && !error.contains(other.trim()), "{error}");
+        p.age_secret_key = std::fs::read_to_string(fixtures.join("test-identity.txt"))
+            .unwrap()
+            .trim()
+            .into();
+        let downloaded = fetch(&f.0, &settings, &p, None, &cancel).unwrap();
+        assert_eq!(downloaded.bytes, std::fs::read(fixtures.join("plain.yaml")).unwrap());
+        assert!(!f.0.join("updates/age-7").exists(), "scratch core home is removed");
+        // profiles.json keeps only a DPAPI blob; it reads back to the same key.
+        let text = serde_json::to_string(&p).unwrap();
+        assert!(!text.contains(&p.age_secret_key) && text.contains("age_secret_key_dpapi"));
+        let read: Profile = serde_json::from_str(&text).unwrap();
+        assert_eq!(read.age_secret_key, p.age_secret_key);
+        let foreign: Profile =
+            serde_json::from_str(r#"{"id":"7","name":"","source":"","age_secret_key_dpapi":"00ff"}"#).unwrap();
+        assert!(foreign.age_secret_key.is_empty());
+    }
     #[test]
     #[ignore = "loopback HTTP + bundled real mihomo validation"]
     fn downloads_validate_metadata_and_failures_preserve_saved_profile() {

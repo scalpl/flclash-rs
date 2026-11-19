@@ -1756,6 +1756,10 @@ fn log_scrollbar_examples(
     surface.set_size(PhysicalSize::new(1176, 816));
     Ok(())
 }
+/// The age key prompt in the 1176x816 layout preview window.
+const AGE_FIELD: (f32, f32) = (588.0, 404.0);
+const AGE_CONFIRM: (f32, f32) = (788.0, 496.0);
+const AGE_CANCEL: (f32, f32) = (712.0, 496.0);
 fn frame(
     app: &AppWindow,
     surface: &MinimalSoftwareWindow,
@@ -2513,6 +2517,7 @@ fn layout_examples(
             id: "1".into(),
             name: "示例订阅".into(),
             source: "https://example.invalid/subscription".into(),
+            age_key: "preview-age-key".into(),
             subtitle: "远程".into(),
             expiry: "2027-01-18".into(),
             detail: "example.invalid".into(),
@@ -2565,13 +2570,14 @@ fn layout_examples(
     frame(app, surface, dir, "profiles-populated-layout")?;
     let saved = Rc::new(std::cell::RefCell::new(None));
     let capture = saved.clone();
-    app.on_save_profile(move |id, name, source, auto, minutes| {
+    app.on_save_profile(move |id, name, source, auto, minutes, age_key| {
         *capture.borrow_mut() = Some((
             id.to_string(),
             name.to_string(),
             source.to_string(),
             auto,
             minutes.to_string(),
+            age_key.to_string(),
         ));
     });
     // Right-click opens the real per-card context menu.
@@ -2591,7 +2597,7 @@ fn layout_examples(
     if saved
         .borrow()
         .as_ref()
-        .is_none_or(|v| v.0 != "1" || v.4 != "1440" || !v.3)
+        .is_none_or(|v| v.0 != "1" || v.4 != "1440" || !v.3 || v.5 != "preview-age-key")
     {
         return Err("profile editor did not dispatch current settings".into());
     }
@@ -2600,6 +2606,39 @@ fn layout_examples(
     app.invoke_profile_editor_done();
     app.set_error_message("".into());
     frame(app, surface, dir, "profile-editor-saved-layout")?;
+    // dialogs.showAgeSecretKeyInput: an encrypted import asks for the key.
+    let age_calls = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let calls = age_calls.clone();
+    app.on_submit_age_key(move |id, key| calls.borrow_mut().push((id.to_string(), key.to_string())));
+    app.set_age_request_id("42".into());
+    app.set_age_request_name("示例加密订阅".into());
+    app.invoke_show_profile_age_key();
+    frame(app, surface, dir, "profile-age-key-layout")?;
+    click(AGE_CONFIRM.0, AGE_CONFIRM.1);
+    if !age_calls.borrow().is_empty() {
+        return Err("an empty age key must not submit".into());
+    }
+    click(AGE_FIELD.0, AGE_FIELD.1);
+    for ch in "AGE-SECRET-KEY-1PREVIEW".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        app.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(WindowEvent::KeyReleased { text });
+    }
+    frame(app, surface, dir, "profile-age-key-filled-layout")?;
+    click(AGE_CONFIRM.0, AGE_CONFIRM.1);
+    frame(app, surface, dir, "profile-age-key-submitted-layout")?;
+    app.invoke_show_profile_age_key();
+    frame(app, surface, dir, "profile-age-key-reopened-layout")?;
+    click(AGE_CANCEL.0, AGE_CANCEL.1);
+    frame(app, surface, dir, "profile-age-key-cancelled-layout")?;
+    if *age_calls.borrow()
+        != [
+            ("42".to_string(), "AGE-SECRET-KEY-1PREVIEW".to_string()),
+            ("42".to_string(), String::new()),
+        ]
+    {
+        return Err(format!("age key prompt dispatched {:?}", age_calls.borrow()).into());
+    }
     let applied = Rc::new(std::cell::RefCell::new(String::new()));
     let profile_calls = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
     let calls = profile_calls.clone();
@@ -2804,7 +2843,8 @@ fn layout_examples(
     context(440.0, 116.0);
     click(550.0, 160.0);
     frame(app, surface, dir, "profile-file-entry")?;
-    click(580.0, 400.0);
+    // Below name, URL and the age key row, as upstream's edit page orders them.
+    click(580.0, 493.0);
     frame(app, surface, dir, "profile-file-loaded")?;
     if !profile_calls
         .borrow()

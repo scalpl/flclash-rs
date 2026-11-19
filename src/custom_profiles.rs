@@ -64,10 +64,6 @@ pub fn edit_named(raw: &[u8], section: &str, old: &str, name: &str, text: &str) 
         if section == "rule-providers" {
             let names = std::collections::HashMap::from([(old.to_owned(), name.to_owned())]);
             crate::config_references::rename_rule_sets(&mut y, &names);
-            crate::custom_sub_rules::rename_rule_sets(&mut y, &names);
-        }
-        if section == "sub-rules" {
-            crate::custom_sub_rules::rename_sub_rule(&mut y, old, name)?;
         }
     }
     edit(
@@ -86,7 +82,6 @@ pub const SECTIONS: &[&str] = &[
     "rules",
     "proxy-providers",
     "rule-providers",
-    "sub-rules",
 ];
 pub fn group_code(
     name: &str,
@@ -217,7 +212,7 @@ pub fn edit(raw: &[u8], section: &str, key: &str, text: Option<&str>) -> Result<
         let rows = y[section].as_mapping_mut().context("配置分类不是对象")?;
         if let Some(text) = text {
             let value: Value = serde_yaml::from_str(text)?;
-            if section != "sub-rules" && !value.is_mapping() {
+            if !value.is_mapping() {
                 bail!("集合定义必须为 YAML 对象");
             }
             rows.insert(key.into(), value);
@@ -258,10 +253,7 @@ pub fn rename_target(y: &mut Value, old: &str, new: &str) -> Result<()> {
             }
         }
     }
-    crate::custom_sub_rules::rename_targets(
-        y,
-        &std::collections::HashMap::from([(old.into(), new.into())]),
-    )
+    Ok(())
 }
 pub fn rename_targets(
     y: &mut Value,
@@ -301,7 +293,7 @@ pub fn rename_targets(
             }
         }
     }
-    crate::custom_sub_rules::rename_targets(y, names)
+    Ok(())
 }
 pub fn move_item(raw: &[u8], section: &str, from: usize, to: usize) -> Result<Vec<u8>> {
     if !matches!(section, "proxies" | "proxy-groups" | "rules") {
@@ -414,18 +406,5 @@ mod tests {
         assert_eq!(y["proxies"][0]["extra"], "retained");
         assert!(edit(&next, "proxies", "1", Some("name: new\ntype: direct")).is_err());
         assert_ne!(token(raw), token(&next));
-    }
-    #[test]
-    fn sub_rule_extension_follows_node_set_and_key_renames() {
-        let raw = b"proxies: [{name: old, type: direct}]\nrules: ['SUB-RULE,(NETWORK,TCP),child']\nrule-providers: {set: {type: http, url: 'https://example.invalid/r.yaml'}}\nsub-rules: {child: ['RULE-SET,set,old']}\n";
-        let next = edit(raw, "proxies", "0", Some("name: new\ntype: direct\n")).unwrap();
-        let y: Value = serde_yaml::from_slice(&next).unwrap();
-        assert_eq!(y["sub-rules"]["child"][0], "RULE-SET,set,new");
-        let next = edit_named(&next, "rule-providers", "set", "set2", "type: http\nurl: 'https://example.invalid/r.yaml'\n").unwrap();
-        let next = edit_named(&next, "sub-rules", "child", "kid", "['RULE-SET,set2,new']").unwrap();
-        let y: Value = serde_yaml::from_slice(&next).unwrap();
-        assert_eq!(y["rules"][0], "SUB-RULE,(NETWORK,TCP),kid");
-        assert_eq!(y["sub-rules"]["kid"][0], "RULE-SET,set2,new");
-        assert!(y["sub-rules"].get("child").is_none());
     }
 }

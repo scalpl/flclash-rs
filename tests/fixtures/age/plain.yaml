@@ -1,0 +1,6 @@
+proxies:
+  - {name: Age Node, type: ss, server: example.invalid, port: 443, cipher: aes-128-gcm, password: fixture}
+proxy-groups:
+  - {name: Proxy, type: select, proxies: [Age Node]}
+rules:
+  - MATCH,Proxy

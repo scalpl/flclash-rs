@@ -7,7 +7,7 @@
 | `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置标准 / 脚本模式、附加规则优先于全局规则、独立禁用全局规则、MATCH 显式目标或最后 MATCH 回退、增删改与拖动排序 |
 | `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
 | `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
-| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则、代理集合、规则集合的 YAML 编辑与增删（另有用户授权的“子规则”扩展，原版无此分类，见下）；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
+| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则、代理集合、规则集合的 YAML 编辑与增删（与原版一样没有“子规则”分类）；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
 | `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
 | `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
 | 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复重映射 ID、禁用引用和节点重名，失败清理新增文件；保留目标机器密钥 |
@@ -22,11 +22,11 @@
 
 ## 自定义整份导入规划层（第 2 批）
 
-`src/custom_import.rs` 按原版读取整份配置并给出：新增 / 复用的代理集合（按 URL 与 age 密钥匹配已有订阅，重名用 `(n)` 避让）、规则集合、共享节点（内容相同或同名同服务器同账户则复用，其余按 `-01` 避让，策略组与 Core 保留名分开处理）、每配置 dialer、改名后的策略组定义与规则（丢弃 SUB-RULE 并计数）、集合选项，以及只含原版已知键的 dns / ntp / sniffer / tun 段。与原版差异：覆写段保留原始值而非类型化模型，靠保存时的真实内核校验；规则集合在本项目仍存于单个配置内。**尚未接入**：应用到自定义配置、创建订阅 / 下载、导入入口与替换确认、SUB-RULE 丢弃提示均在下一批；本项目订阅不支持 age 密钥，带密钥的新集合如何落地也待下一批说明。
+`src/custom_import.rs` 按原版读取整份配置并给出：新增 / 复用的代理集合（按 URL 与 age 密钥匹配已有订阅，重名用 `(n)` 避让）、规则集合、共享节点（内容相同或同名同服务器同账户则复用，其余按 `-01` 避让，策略组与 Core 保留名分开处理）、每配置 dialer、改名后的策略组定义与规则（丢弃 SUB-RULE 并计数）、集合选项，以及只含原版已知键的 dns / ntp / sniffer / tun 段。与原版差异：覆写段保留原始值而非类型化模型，靠保存时的真实内核校验；规则集合在本项目仍存于单个配置内。**尚未接入**：应用到自定义配置、创建订阅 / 下载、导入入口与替换确认、SUB-RULE 丢弃提示均在下一批；订阅已支持 age 私钥（见 FUNCTIONAL_PARITY.md 配置与订阅），带密钥的新集合在下一批按原版连同私钥创建订阅。
 
-## 授权扩展：子规则
+## 子规则：与原版一致
 
-原版 be847366 自定义配置没有 sub-rules，`custom_import.dart` 会丢弃 SUB-RULE 并提示。用户于 2026-11-19 明确选择保留本项目的“子规则”分类作为扩展。`src/custom_sub_rules.rs` 让它与已移植的引用规则一致：节点 / 策略组改名跟随子规则目标，规则集合改名跟随子规则内直接与嵌套 RULE-SET，子规则改名跟随所有 SUB-RULE 引用；删除节点 / 策略组 / 规则集合 / 子规则时的依赖提示同样读取子规则。这不是原版流程，跟进上游时不必寻找对应源码。
+原版 be847366 自定义配置没有 sub-rules。本项目早期版本曾提供“子规则”分类，2026-11-19 用户先授权保留、随后要求整体对齐上游，现已移除该分类、编辑入口及配套引用代码（`custom_sub_rules.rs`）。已有配置文件里的 sub-rules 段不做改写，只是不再提供编辑入口；整份导入按原版丢弃 SUB-RULE 并计数。
 
 ## 尚未覆盖
 

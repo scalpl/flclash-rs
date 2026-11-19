@@ -74,7 +74,7 @@ component ProxySearchBox inherits Rectangle {
 
 export struct NodeRow { pinned:bool, can-pin:bool, importable:bool, name: string, kind: string, delay: string, phase:string, selected: bool }
 export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:string,e:string,f:string, protocol:string, rule:string, duration:string, timestamp:string, download-bytes:string, upload-bytes:string, elapsed-millis:string }
-export struct ProfileRow { custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
+export struct ProfileRow { age-key:string, custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
 export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,route:string,source:string}
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
 export struct MitmRow { id: string, title: string, subtitle: string, tail: string, failed: bool, url:string, can-response:bool,can-body:bool,can-map-local:bool }
@@ -761,7 +761,14 @@ export component AppWindow inherits Window {
     property <bool> edit-profile-remote;
     property <bool> edit-profile-custom;
     property <bool> edit-attempted;
-    callback save-profile(string,string,string,bool,string);
+    callback save-profile(string,string,string,bool,string,string);
+    property <string> edit-profile-age-key;
+    in-out property <string> age-request-id;
+    in-out property <string> age-request-name;
+    property <string> age-request-key;
+    callback submit-age-key(string,string);
+    callback show-profile-age-key;
+    show-profile-age-key=>{root.age-request-key="";root.pending-profile-popup="age-key";}
     in property <string> profile-document;
     in property <bool> configuration-custom;
     in property <string> configuration-custom-section;
@@ -813,7 +820,7 @@ export component AppWindow inherits Window {
     property <string> pending-profile-action-id;
     Timer { interval:1ms; running:root.pending-profile-popup!="" || root.pending-profile-action!="";
         triggered=>{let target=root.pending-profile-popup;let action=root.pending-profile-action;let id=root.pending-profile-action-id;root.pending-profile-popup="";root.pending-profile-action="";root.pending-profile-action-id="";
-            if target=="editor" {profile-editor.show();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}
+            if target=="editor" {profile-editor.show();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}if target=="age-key" {profile-age-key-popup.show();}
             if action!="" {root.profile-action(id,action);}
             if target=="file" {profile-file-popup.show();}
             if target=="configuration" {root.configuration-open-nonce+=1;configuration-popup.show();}
@@ -1362,7 +1369,7 @@ export component AppWindow inherits Window {
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
                             Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
                                 if !root.profile-menu-more: VerticalLayout {spacing:0px;
-                                    MenuRow {height:44px;label:"编辑";has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-custom=false;root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=profile.auto-update;root.edit-profile-interval=profile.interval;root.edit-profile-remote=profile.remote;root.edit-attempted=false;root.action("clear-error");root.pending-profile-popup="editor";profile-actions.close();}}}
+                                    MenuRow {height:44px;label:"编辑";has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-custom=false;root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=profile.auto-update;root.edit-profile-interval=profile.interval;root.edit-profile-remote=profile.remote;root.edit-profile-age-key=profile.age-key;root.edit-attempted=false;root.action("clear-error");root.pending-profile-popup="editor";profile-actions.close();}}}
                                     MenuRow {height:44px;label:profile.custom ? "重命名" : "扩展";has-submenu:false;clicked=>{if profile.custom {root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=false;root.edit-profile-interval=profile.interval;root.edit-profile-remote=false;root.edit-profile-custom=true;root.edit-attempted=false;root.action("clear-error");root.pending-profile-popup="editor";}else{root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";}profile-actions.close();}}
                                     if profile.remote: MenuRow {height:44px;label:"同步";has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="update";profile-actions.close();}}
                                     if !profile.custom: MenuRow {height:44px;label:"更多";clicked=>{root.profile-menu-more=true;}}
@@ -1936,6 +1943,18 @@ export component AppWindow inherits Window {
             HorizontalLayout {Action {label:"自定义配置";enabled:!root.busy;clicked=>{root.configuration-action("new-custom",root.profile-name,"","","");}}Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{profile-add.close();}}Action {label:root.importing ? "正在导入…" : "导入";primary:true;enabled:!root.busy && !root.importing;clicked=>{root.import-profile(root.profile-name,root.profile-source);profile-add.close();}}}
         }}
     }
+    profile-age-key-popup := PopupWindow {x:(root.width - min(480px, root.width - 32px))/2;y:(root.height - 260px)/2;width:min(480px, root.width - 32px);height:260px;close-policy:no-auto-close;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:12px;
+            Heading {text:"配置已加密";}
+            Caption {text:root.age-request-name + "：该配置已用 age 加密，需要 age 私钥才能解密";wrap:word-wrap;}
+            LineEdit {input-type:password;placeholder-text:"age 私钥";text<=>root.age-request-key;}
+            Rectangle {vertical-stretch:1;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
+                Action {label:"取消";clicked=>{root.submit-age-key(root.age-request-id,"");root.age-request-key="";profile-age-key-popup.close();}}
+                Action {label:"确定";primary:true;enabled:!root.busy && root.age-request-key!="";clicked=>{root.submit-age-key(root.age-request-id,root.age-request-key);root.age-request-key="";profile-age-key-popup.close();}}
+            }
+        }}
+    }
     profile-sort := PopupWindow {x:(root.width - 480px)/2;y:(root.height - 480px)/2;width:480px;height:480px;close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
             Heading {text:"配置排序";}
@@ -1962,6 +1981,8 @@ export component AppWindow inherits Window {
                         LineEdit { text <=> root.edit-profile-name; }
                         if root.edit-profile-remote: Caption { text: "URL"; }
                         if root.edit-profile-remote: LineEdit { text <=> root.edit-profile-source; }
+                        if !root.edit-profile-custom: Caption { text: "age 私钥"; }
+                        if !root.edit-profile-custom: LineEdit { input-type: password; placeholder-text: "可选"; text <=> root.edit-profile-age-key; }
                         if !root.edit-profile-remote && !root.edit-profile-custom: Caption { text: "本地配置"; }
                         if !root.edit-profile-custom: Action {label:"配置文件";enabled:!root.busy;clicked=>{root.action("clear-error");root.profile-action(root.edit-profile-id,"edit-file");}}
                         if root.edit-profile-remote: CheckBox { text: "自动更新"; checked <=> root.edit-profile-auto; }
@@ -1974,7 +1995,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout { Rectangle { horizontal-stretch: 1; }
                     Action { label: "取消"; clicked => { profile-editor.close(); } }
                     Action { label: "保存"; primary: true; enabled: !root.busy;
-                        clicked => { root.edit-attempted=true; root.save-profile(root.edit-profile-id,root.edit-profile-name,root.edit-profile-source,root.edit-profile-auto,root.edit-profile-interval); }
+                        clicked => { root.edit-attempted=true; root.save-profile(root.edit-profile-id,root.edit-profile-name,root.edit-profile-source,root.edit-profile-auto,root.edit-profile-interval,root.edit-profile-age-key); }
                     }
                 }
             }
