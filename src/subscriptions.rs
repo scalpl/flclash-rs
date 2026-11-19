@@ -434,6 +434,51 @@ fn decrypt_age(home: &std::path::Path, profile: &Profile, bytes: &[u8]) -> Resul
     }
     Ok(plain.into_bytes())
 }
+/// The proxies the bundled core reads from a share-link list, as
+/// `{proxies: [...]}`; `None` when it finds none or cannot read it, so the
+/// original validation error stands, as upstream returns its first issue.
+/// controller.dart validateProfile before the core check: decrypt an age
+/// file with the profile's key, then turn a share-link list into a config.
+/// A non-config that converts to nothing is returned as it is, for the
+/// caller's own validation to report.
+pub fn plaintext_config(home: &std::path::Path, profile: &Profile, bytes: Vec<u8>) -> Result<Vec<u8>> {
+    let bytes = if bytes.starts_with(AGE_ARMOR_HEADER) {
+        decrypt_age(home, profile, &bytes)?
+    } else {
+        bytes
+    };
+    if crate::store::validate_profile(&bytes).is_ok() {
+        return Ok(bytes);
+    }
+    Ok(convert_links(home, profile, &bytes)?.unwrap_or(bytes))
+}
+fn convert_links(home: &std::path::Path, profile: &Profile, bytes: &[u8]) -> Result<Option<Vec<u8>>> {
+    let Some(core) = crate::event_core::bundled() else {
+        return Ok(None);
+    };
+    let scratch = home.join(format!("updates/links-{}", profile.id));
+    struct Scratch(PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _scratch = Scratch(scratch.clone());
+    std::fs::create_dir_all(&scratch)?;
+    let path = scratch.join("links.txt");
+    std::fs::write(&path, bytes)?;
+    let proxies = match crate::event_core::convert_proxies(&core, &scratch, &path) {
+        Ok(proxies) if !proxies.is_empty() => proxies,
+        _ => return Ok(None),
+    };
+    let mut config = serde_yaml::Mapping::new();
+    config.insert("proxies".into(), serde_yaml::to_value(proxies)?);
+    let text = serde_yaml::to_string(&config)?;
+    if text.len() > MAX_BYTES {
+        bail!("转换后的订阅内容超过 4 MiB");
+    }
+    Ok(Some(text.into_bytes()))
+}
 fn fetch(
     home: &std::path::Path,
     settings: &Settings,
@@ -511,11 +556,7 @@ fn fetch(
     if cancel.load(Ordering::Relaxed) {
         bail!("更新已取消");
     }
-    let bytes = if bytes.starts_with(AGE_ARMOR_HEADER) {
-        decrypt_age(home, profile, &bytes)?
-    } else {
-        bytes
-    };
+    let bytes = plaintext_config(home, profile, bytes)?;
     crate::store::validate_profile(&bytes)?;
     let store = Store { dir: home.into() };
     let mut candidate = settings.clone();
@@ -740,6 +781,49 @@ mod tests {
         drop(lock);
     }
 
+    #[test]
+    #[ignore = "bundled FlClash event core proxy.convert + real mihomo validation"]
+    fn share_link_lists_become_configs_of_their_proxies() {
+        // controller.dart validateProfile -> convertProxies; test-only links.
+        let f = Fixture::new();
+        let settings = Settings::default();
+        let cancel = AtomicBool::new(false);
+        let links = "ss://YWVzLTEyOC1nY206Zml4dHVyZQ@example.invalid:443#SS%20A
+trojan://fixture@example.invalid:443?sni=example.invalid#Trojan%20B
+";
+        let base64 = {
+            const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut out = String::new();
+            for chunk in links.as_bytes().chunks(3) {
+                let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+                for i in 0..4 {
+                    out.push(if i <= chunk.len() { T[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+                }
+            }
+            out
+        };
+        for (name, body) in [("plain.txt", links.to_string()), ("base64.txt", base64)] {
+            let source = f.0.join(name);
+            std::fs::write(&source, body).unwrap();
+            let p = Profile {
+                id: "8".into(),
+                source: source.to_string_lossy().into_owned(),
+                ..Default::default()
+            };
+            let downloaded = fetch(&f.0, &settings, &p, None, &cancel).unwrap();
+            let y: serde_yaml::Value = serde_yaml::from_slice(&downloaded.bytes).unwrap();
+            let names: Vec<_> = y["proxies"].as_sequence().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
+            assert_eq!(names, ["SS A", "Trojan B"], "{name}");
+            assert_eq!(y["proxies"][0]["type"], "ss");
+            assert!(!f.0.join("updates/links-8").exists());
+        }
+        let junk = f.0.join("junk.txt");
+        std::fs::write(&junk, "not a config and not links
+").unwrap();
+        let p = Profile { id: "9".into(), source: junk.to_string_lossy().into_owned(), ..Default::default() };
+        let error = format!("{:#}", fetch(&f.0, &settings, &p, None, &cancel).err().unwrap());
+        assert!(error.contains("YAML") || error.contains("proxies"), "{error}");
+    }
     #[test]
     #[ignore = "bundled FlClash event core decrypt + real mihomo validation"]
     fn age_encrypted_configs_need_their_key_and_store_plaintext() {

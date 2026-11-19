@@ -93,7 +93,7 @@ pub fn bundled() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-pub use windows::{decrypt_config, start, Client};
+pub use windows::{convert_proxies, decrypt_config, start, Client};
 
 #[cfg(windows)]
 mod windows {
@@ -427,32 +427,53 @@ mod windows {
             }
         }
     }
-    /// core/config.go handleDecryptConfig through a short-lived core of our
-    /// own, as upstream's controller.validateProfile does before validating:
-    /// no config is applied and no listener starts. `home` is a scratch
-    /// directory the caller owns.
+    /// One call to a short-lived core of our own, as upstream's controller
+    /// makes to its always-running core: no config is applied and no listener
+    /// starts. `home` is a scratch directory the caller owns.
+    fn call_once(
+        executable: &Path,
+        home: &Path,
+        method: &str,
+        arguments: Value,
+    ) -> std::result::Result<Value, CallError> {
+        let (mut child, client, _events) = spawn(executable, home, "", "", 0)
+            .map_err(|error| CallError::ipc(error.to_string()))?;
+        let result = client
+            .call_checked("core.init", json!({"home-dir":home,"version":0}))
+            .and_then(|_| client.call_checked(method, arguments));
+        drop(client);
+        let _ = child.kill();
+        let _ = child.wait();
+        result
+    }
+    /// core/config.go handleDecryptConfig (`config.decrypt`).
     pub fn decrypt_config(
         executable: &Path,
         home: &Path,
         path: &Path,
         age_secret_key: &str,
     ) -> std::result::Result<String, CallError> {
-        let (mut child, client, _events) = spawn(executable, home, "", "", 0)
-            .map_err(|error| CallError::ipc(error.to_string()))?;
-        let result = client
-            .call_checked("core.init", json!({"home-dir":home,"version":0}))
-            .and_then(|_| {
-                client.call_checked(
-                    "config.decrypt",
-                    json!({"path":path,"age-secret-key":age_secret_key}),
-                )
-            });
-        drop(client);
-        let _ = child.kill();
-        let _ = child.wait();
-        match result? {
+        match call_once(
+            executable,
+            home,
+            "config.decrypt",
+            json!({"path":path,"age-secret-key":age_secret_key}),
+        )? {
             Value::String(text) => Ok(text),
             other => Err(CallError::new("invalid_reply", format!("内核返回了非文本解密结果：{}", other))),
+        }
+    }
+    /// core/proxy.go handleConvertProxies (`proxy.convert`): mihomo's
+    /// ConvertsV2Ray over a share-link list, plain or Base64.
+    pub fn convert_proxies(
+        executable: &Path,
+        home: &Path,
+        path: &Path,
+    ) -> std::result::Result<Vec<Value>, CallError> {
+        match call_once(executable, home, "proxy.convert", json!({"path":path}))? {
+            Value::Array(items) => Ok(items),
+            Value::Null => Ok(vec![]),
+            other => Err(CallError::new("invalid_reply", format!("内核返回了非列表转换结果：{}", other))),
         }
     }
     fn spawn(
@@ -612,6 +633,10 @@ pub fn start(_: &Path, _: &Path, _: &Path, _: &str, _: &str, _: Value, _: u64) -
 }
 #[cfg(not(windows))]
 pub fn decrypt_config(_: &Path, _: &Path, _: &Path, _: &str) -> std::result::Result<String, CallError> {
+    Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
+}
+#[cfg(not(windows))]
+pub fn convert_proxies(_: &Path, _: &Path, _: &Path) -> std::result::Result<Vec<Value>, CallError> {
     Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
 }
 

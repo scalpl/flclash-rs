@@ -168,3 +168,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：自定义整份导入应用与入口
 
 固定 FlClash `lib/views/profiles/custom/custom.dart`（导入菜单、_handleImportFromUrl / _handleImportFromFile / _import / _isEmpty、替换确认、丢弃 SUB-RULE 提示）、`lib/providers/actions/profiles.dart:readCustomImport / importCustomProfile`、`lib/common/request.dart:getFileResponseForUrl` → worker `custom_import_command / custom_import_app / custom_import_read / apply_custom_import / tick_custom_import`、`src/subscriptions.rs:download_import`、`src/custom_import.rs:apply / is_empty / rule_provider_definition`（规则集合存储适配）、`src/platform.rs:choose_custom_import`、`ui/configuration.slint` 导入菜单与对话框。测试：`src/custom_import_apply_tests.rs`（真实内核）与 `custom_import_tests.rs` 的 apply 单元测试。
+
+
+## 0.31 开发分支：分享链接列表转换
+
+固定 FlClash `lib/core/controller.dart:validateProfile`（validateConfig 失败后 convertProxies，非空则写 `{proxies}` 再校验）、`lib/core/interface.dart:convertProxies`、`core/proxy.go:handleConvertProxies`（`proxy.convert`）→ `src/event_core.rs:call_once / convert_proxies`（与 decrypt_config 共用短暂会话）、`src/subscriptions.rs:convert_links / plaintext_config`（下载与编辑页上传共用，对应 views/profiles/edit.dart:_uploadProfileFile → saveFile）。适配：以结构校验失败作为转换触发点，再走真实内核校验。

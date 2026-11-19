@@ -700,7 +700,7 @@ impl Store {
 }
 pub fn validate_profile(raw: &[u8]) -> Result<serde_yaml::Value> {
     let yaml: serde_yaml::Value = serde_yaml::from_slice(raw)
-        .context("需要 Clash/mihomo YAML 配置，不支持 Base64 节点列表")?;
+        .context("需要 Clash/mihomo YAML 配置；订阅下载也接受分享链接列表")?;
     if !yaml.is_mapping()
         || (yaml.get("proxies").is_none() && yaml.get("proxy-providers").is_none())
     {

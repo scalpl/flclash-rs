@@ -1103,6 +1103,20 @@ impl Worker {
                     .filter(|e| e.id == id)
                     .context("编辑会话已失效，请重新打开配置文件")?;
                 let text = crate::profile_ops::load_file(std::path::Path::new(&path))?;
+                // edit.dart _uploadProfileFile -> saveFile -> validateProfile:
+                // an encrypted file or a share-link list becomes the config draft.
+                let profile = self
+                    .store
+                    .profiles()?
+                    .into_iter()
+                    .find(|p| p.id == id)
+                    .context("配置不存在")?;
+                let text = crate::subscriptions::plaintext_config(
+                    &self.store.dir,
+                    &profile,
+                    text.into_bytes(),
+                )
+                .and_then(|bytes| String::from_utf8(bytes).context("配置不是 UTF-8 文本"))?;
                 self.document = Arc::new(text);
                 self.document_edit_id = id;
                 self.document_file_load = true;
@@ -4746,6 +4760,27 @@ mod tests {
         assert_eq!(&*rejected.document, &uploaded);
         session.commands.send(Command::ClearError).unwrap();
         wait(&|s| s.error_message.is_empty());
+        // validateProfile: an uploaded share-link list becomes a config draft.
+        std::fs::write(
+            &selected,
+            "trojan://fixture@example.invalid:443?sni=example.invalid#Upload%20T
+",
+        )
+        .unwrap();
+        session
+            .commands
+            .send(Command::LoadProfileFile(
+                "1".into(),
+                selected.to_string_lossy().into(),
+            ))
+            .unwrap();
+        let converted = wait(&|s| s.document_revision == 3);
+        let draft: serde_yaml::Value = serde_yaml::from_str(&converted.document).unwrap();
+        assert_eq!(draft["proxies"][0]["name"], "Upload T");
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            original.as_bytes()
+        );
         // Preserve newer metadata independently of the loaded YAML document.
         fixture
             .0
@@ -4815,7 +4850,7 @@ mod tests {
             .commands
             .send(Command::Profile("2".into(), "edit-file".into()))
             .unwrap();
-        wait(&|s| s.document_revision == 3);
+        wait(&|s| s.document_revision == 4);
         session
             .commands
             .send(Command::SaveProfileFile(
@@ -4830,7 +4865,7 @@ mod tests {
             .commands
             .send(Command::Profile("1".into(), "edit-file".into()))
             .unwrap();
-        wait(&|s| s.document_revision == 4);
+        wait(&|s| s.document_revision == 5);
         fixture
             .0
             .write("profiles/1.yaml", original.as_bytes())
