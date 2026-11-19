@@ -153,3 +153,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：代理协议字段表
 
 固定 FlClash `lib/models/clash_config.dart`（customProxyTypes、_ssCiphers / _ssrCiphers、`CustomProxyExt`：requiredKeys / fields / credentials / accountKeys / options / _offers / _pluginReads / choicesOf / valueOf / withField / withType / stringMapOf / withEntries / ownedKeysOf）与 `lib/enum/enum.dart`（ProxyField / ProxyFieldKind / IpVersion）→ `src/proxy_schema.rs`，变体顺序与 match 分支保持一一对应。行为测试来自 `test/providers/custom_state_test.dart`；其中扫描 mihomo Go 结构体的测试组依赖 Clash.Meta 子模块，固定参考检出未包含，未移植。上游更新时逐项比对这两处源码。
+
+
+## 0.31 开发分支：自定义整份导入规划层
+
+固定 FlClash `lib/providers/state/custom_import.dart`（readCustomProfileImport / _importProviders / _importProxies / importProxy / _importGroup / _importRule / _knownKeys / _importOverrides / _proxyProviderOptions）及其调用的 `common/string.dart:uniqueLabelFor`、`providers/state/custom.dart:linkProxyName / freeProxyName`、`models/clash_config.dart` 的 ProxyGroup 解码与 definition、ProxyProviderOptions.definition、`enum/enum.dart` 四组覆写键 → `src/custom_import.rs`；测试来自 `test/providers/custom_import_test.dart` 纯规划部分 → `src/custom_import_tests.rs`。`configuration::import_local` 改为调用移植后的 importProxy（按协议账户键判断同一节点）。

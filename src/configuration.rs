@@ -11,95 +11,32 @@ pub const RESERVED: &[&str] = &[
     "PASS-RULE",
     "GLOBAL",
 ];
-fn weak(value: &Value) -> Value {
-    match value {
-        Value::Number(n) => n.to_string().into(),
-        Value::Sequence(v) => Value::Sequence(v.iter().map(weak).collect()),
-        Value::Mapping(m) => Value::Mapping(m.iter().map(|(k, v)| (k.clone(), weak(v))).collect()),
-        _ => value.clone(),
-    }
-}
-fn comparable(value: &Value) -> Value {
-    let mut v = value.clone();
-    if let Some(map) = v.as_mapping_mut() {
-        map.remove(Value::String("name".into()));
-        map.remove(Value::String("dialer-proxy".into()));
-    }
-    weak(&v)
-}
-fn identity(value: &Value) -> Option<Vec<Value>> {
-    if value["server"].as_str().is_none_or(str::is_empty) {
-        return None;
-    }
-    let keys = [
-        "username",
-        "password",
-        "uuid",
-        "psk",
-        "key",
-        "private-key",
-        "auth-str",
-    ];
-    Some(
-        ["name", "type", "server", "port"]
-            .iter()
-            .chain(keys.iter())
-            .map(|k| weak(&value[*k]))
-            .collect(),
-    )
-}
+/// custom_import.dart importProxy: an app proxy that already holds the
+/// definition (same content, or same name / server / account) is reused.
 pub fn import_local(
     resources: &mut Resources,
-    mut definition: Value,
+    definition: Value,
     group_names: &HashSet<String>,
 ) -> Result<(String, bool)> {
-    let name = definition["name"]
-        .as_str()
-        .filter(|s| !s.trim().is_empty())
-        .context("节点定义没有名称")?
-        .trim()
-        .to_string();
     if !definition.is_mapping() {
         bail!("节点定义不是对象");
     }
-    definition
-        .as_mapping_mut()
-        .unwrap()
-        .remove(Value::String("dialer-proxy".into()));
-    if let Some(same) = resources
+    let existing: Vec<Value> = resources
         .local_proxies
         .iter()
-        .find(|v| comparable(v) == comparable(&definition))
-    {
-        return Ok((same["name"].as_str().unwrap().into(), false));
-    }
-    if let Some(id) = identity(&definition) {
-        if let Some(same) = resources
-            .local_proxies
-            .iter()
-            .find(|v| identity(v).as_ref() == Some(&id))
-        {
-            return Ok((same["name"].as_str().unwrap().into(), false));
-        }
-    }
-    let mut taken: HashSet<String> = resources
-        .local_proxies
-        .iter()
-        .filter_map(|v| v["name"].as_str().map(str::to_owned))
-        .chain(group_names.iter().cloned())
-        .chain(RESERVED.iter().map(|s| s.to_string()))
+        .map(|v| v.as_ref().clone())
         .collect();
-    let mut free = name.clone();
-    let mut n = 1;
-    while !taken.insert(free.clone()) {
-        free = format!("{name}-{n:02}");
-        n += 1;
+    let (name, added) = crate::custom_import::import_proxy(&definition, &existing, group_names);
+    if name.trim().is_empty() {
+        bail!("节点定义没有名称");
     }
-    definition["name"] = free.clone().into();
+    let Some(added) = added else {
+        return Ok((name, false));
+    };
     resources
         .local_proxies
-        .push(std::sync::Arc::new(definition));
-    Ok((free, true))
+        .push(std::sync::Arc::new(Value::Mapping(added)));
+    Ok((name, true))
 }
 pub fn inject_local(base: &mut Value, profile: &crate::store::Profile, resources: &Resources) {
     let mut nodes = resources

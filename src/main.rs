@@ -11,6 +11,7 @@ mod config_dependencies;
 mod configuration_tests;
 mod configuration_ui;
 mod credentials;
+mod custom_import;
 mod custom_profiles;
 mod custom_sub_rules;
 mod dashboard;
