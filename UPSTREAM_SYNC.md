@@ -183,3 +183,5 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：节点表单内核校验与快速编辑
 
 固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（_validate / _scheduleValidate 400 ms、_handleQuickEdit、_ShareLinkDialog、_fillFromLink、_handleSaveCustomProxy 的阻止保存）、`lib/providers/state/custom.dart:withUnlinkedFields / importedCustomProxies`、`lib/core/interface.dart:validateProxies / encodeShareLinks / decodeShareLinks / _issues`、`core` 方法 `proxy.validate` / `shareLink.encode` / `shareLink.decode` → `src/proxy_link.rs`、`src/event_core.rs:Helper`、worker `helper_call / proxy_core_command`、`src/configuration_ui.rs:ProxyFormHandle`、`ui/configuration.slint` 快速编辑对话框。
+
+节点表单删除：同一 `custom_proxies.dart` 的 build `action` 分区与 `_handleDelete / _deleteMessage` → `src/proxy_form.rs`（delete 行，仅已有节点）、`ui/configuration.slint`（delete 行、编辑器内嵌确认框，沿用 custom-delete-preview / custom-delete）。

@@ -1274,7 +1274,40 @@ password: p
         app.get_configuration_proxy_rows().iter().any(|r| r.key == "server" && r.value == "b.invalid"),
         "the decoded server reaches the form"
     );
+    // The form's own 删除 (action section): dependency-checked, confirmed
+    // over the editor, which stays open when cancelled.
+    let deletes = || calls.borrow().iter().filter(|c| c[0] == "custom-delete").count();
+    let deletes_before = deletes();
+    click(300.0, row_y("delete"));
+    let preview = calls.borrow().last().unwrap().clone();
+    assert_eq!(preview[0], "custom-delete-preview", "the form delete asks for dependencies first");
+    let users = "Local 仍被 示例自定义配置 使用，删除后这些配置会异常。确定删除吗？";
+    app.invoke_configuration_delete_ready("2".into(), "proxies".into(), preview[1].as_str().into(), preview[2].as_str().into(), preview[3].as_str().into(), users.into());
+    frame(app, surface, dir, "configuration-proxy-delete-confirm")?;
+    assert!(app.get_configuration_delete_accepted());
+    app.set_dark(true);
+    frame(app, surface, dir, "configuration-proxy-delete-dark")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-proxy-delete-narrow")?;
+    frame(app, surface, dir, "configuration-proxy-delete-narrow-settled")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(false);
+    frame(app, surface, dir, "configuration-proxy-delete-restored")?;
+    frame(app, surface, dir, "configuration-proxy-delete-restored-settled")?;
+    click(927.0, 288.0);
+    frame(app, surface, dir, "configuration-proxy-delete-cancelled")?;
+    assert_eq!(deletes(), deletes_before, "cancelling sends no delete");
+    assert!(has("delete"), "cancelling keeps the editor open");
+    click(300.0, row_y("delete"));
+    let preview = calls.borrow().last().unwrap().clone();
+    app.invoke_configuration_delete_ready("2".into(), "proxies".into(), preview[1].as_str().into(), preview[2].as_str().into(), preview[3].as_str().into(), users.into());
+    frame(app, surface, dir, "configuration-proxy-delete-again")?;
+    click(1007.0, 288.0);
+    let deleted = calls.borrow().last().unwrap().clone();
+    assert_eq!(deleted[0], "custom-delete");
+    assert_eq!((deleted[1].as_str(), deleted[2].as_str()), (preview[1].as_str(), preview[2].as_str()));
     app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-proxy-deleted")?;
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);

@@ -374,6 +374,11 @@ impl ProxyForm {
         if !add.keys.is_empty() {
             rows.push(add);
         }
+        // `action` section: an existing node can be deleted from its form.
+        if !self.new {
+            rows.push(Self::header("操作"));
+            rows.push(Row { kind: "delete".into(), key: "delete".into(), title: "删除".into(), ..Default::default() });
+        }
         rows
     }
 
@@ -523,14 +528,15 @@ mod tests {
             kinds(&f),
             [
                 "header:", "text:name", "choice:type", "text:server", "number:port", "choice:cipher",
-                "toggle:udp", "header:", "secret:password", "header:", "toggle:udp-over-tcp", "add:add"
+                "toggle:udp", "header:", "secret:password", "header:", "toggle:udp-over-tcp", "add:add",
+                "header:", "delete:delete"
             ]
         );
         let rows = f.rows();
         assert_eq!(rows[5].choices[0], "aes-128-gcm");
         assert!(rows[10].removable);
         // Remaining options grouped by upstream section, TLS before Other.
-        let add = rows.last().unwrap();
+        let add = rows.iter().find(|r| r.kind == "add").unwrap();
         assert_eq!(add.choices.len(), add.keys.len() + 1);
         let tls = add.choices.iter().position(|c| c.starts_with("TLS ·")).unwrap();
         let other = add.choices.iter().position(|c| c.starts_with("其他 ·")).unwrap();
@@ -588,7 +594,9 @@ mod tests {
     #[test]
     fn issues_match_custom_proxy_issues() {
         assert_eq!(form("{name: '', type: direct}").issues(), ["名称为空"]);
-        assert!(ProxyForm::open("{type: direct}", HashSet::new(), true).unwrap().issues().is_empty());
+        let new = ProxyForm::open("{type: direct}", HashSet::new(), true).unwrap();
+        assert!(new.issues().is_empty());
+        assert!(!new.rows().iter().any(|r| r.kind == "delete"), "a new node has nothing to delete");
         assert_eq!(form("{name: GLOBAL, type: direct}").issues(), ["GLOBAL 是内置策略名，不能在此使用"]);
         assert_eq!(form("{name: Taken, type: direct}").issues(), ["名称 Taken 已被其他代理或策略组使用"]);
         assert!(form("{name: Taken, type: direct}").rows()[1].invalid);
