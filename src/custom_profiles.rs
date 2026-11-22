@@ -46,7 +46,43 @@ pub const SECTIONS: &[&str] = &[
     "proxies",
     "rules",
     "providers",
+    "ntp",
+    "sniffer",
 ];
+/// A settings section (custom.dart _MoreSectionsView: NTP, sniffer) as one
+/// row, its YAML and a summary.
+pub fn override_rows(raw: &[u8], section: &str) -> Result<Vec<crate::ConfigurationCustomRow>> {
+    let spec = crate::override_form::spec(section).context("未知设置分类")?;
+    let y = crate::store::validate_profile(raw)?;
+    let yaml = match y.get(section) {
+        Some(Value::Mapping(m)) if !m.is_empty() => serde_yaml::to_string(&Value::Mapping(m.clone()))?,
+        _ => String::new(),
+    };
+    Ok(vec![crate::ConfigurationCustomRow {
+        key: section.into(),
+        name: spec.title.into(),
+        kind: crate::override_form::OverrideForm::summary(spec, &yaml).into(),
+        yaml: yaml.into(),
+        token: token(raw).into(),
+        ..Default::default()
+    }])
+}
+/// The page's section, removed when nothing is set.
+pub fn save_section(raw: &[u8], section: &str, yaml: &str) -> Result<Vec<u8>> {
+    let mut y = crate::store::validate_profile(raw)?;
+    let value: Value = if yaml.trim().is_empty() { Value::Null } else { serde_yaml::from_str(yaml)? };
+    let map = y.as_mapping_mut().context("配置不是 YAML 对象")?;
+    match value {
+        Value::Mapping(m) if !m.is_empty() => {
+            map.insert(section.into(), Value::Mapping(m));
+        }
+        Value::Mapping(_) | Value::Null => {
+            map.shift_remove(section);
+        }
+        _ => bail!("设置需要 YAML 对象"),
+    }
+    Ok(serde_yaml::to_string(&y)?.into_bytes())
+}
 /// providers.dart CustomProvidersView: the proxy providers the groups `use`
 /// (subscriptions, or a provider the profile defines itself) and the rule
 /// sets the profile references, each marked invalid when nothing provides

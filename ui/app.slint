@@ -783,6 +783,9 @@ export component AppWindow inherits Window {
     in-out property <string> configuration-rule-issues;
     callback configuration-rule-form(string,string,string)->string;
     callback configuration-rules-text()->string;
+    in-out property <[ProxyFormRow]> configuration-override-rows;
+    in-out property <string> configuration-override-issues;
+    callback configuration-override-form(string,string,string)->string;
     in property <string> configuration-profile-id;
     in property <string> configuration-profile-name;
     in property <string> configuration-mode;
@@ -1918,7 +1921,7 @@ export component AppWindow inherits Window {
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
         configuration-view:=ConfigurationView {proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:root.error-message;profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;mode:root.configuration-mode;script-id:root.configuration-script-id;match-target:root.configuration-match-target;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
-            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
+            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
         }
     }
     profile-file-popup := PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(980px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;

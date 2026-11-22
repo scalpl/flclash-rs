@@ -310,3 +310,30 @@ fn custom_rules_mark_missing_targets_duplicate_and_save_form_lines() {
     h.config("custom-rules-quick", &["rules:\n- DOMAIN,x.invalid,C # note\n- 'MATCH,C'\n", &token]);
     assert_eq!(rules(&h), ["DOMAIN,x.invalid,C", "MATCH,C"]);
 }
+
+#[test]
+#[ignore = "owned event core; custom profile NTP and sniffer settings pages"]
+fn settings_pages_write_their_sections_and_reach_the_runtime() {
+    let h = Harness::new();
+    h.tx.send(Command::Profile("2".into(), "apply".into())).unwrap();
+    let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    h.open("2");
+    let s = h.section("ntp");
+    let row = &s.configuration_custom_rows[0];
+    assert_eq!((row.name.as_str(), row.kind.as_str()), ("NTP", "默认"));
+    h.config("custom-save", &["ntp", "enable: true\nserver: time.cloudflare.com\nport: 123\n", &row.token, ""]);
+    let s = h.section("ntp");
+    assert_eq!(s.configuration_custom_rows[0].kind, "已开启 · 3 项设置");
+    assert_eq!(h.runtime()["ntp"]["server"], "time.cloudflare.com");
+    let s = h.section("sniffer");
+    let token = s.configuration_custom_rows[0].token.to_string();
+    h.config("custom-save", &["sniffer", "enable: true\nsniff: {TLS: {ports: ['443']}, HTTP: {ports: ['80', '8080-8090'], override-destination: false}}\nskip-domain: ['+.push.apple.com']\n", &token, ""]);
+    assert_eq!(h.runtime()["sniffer"]["sniff"]["HTTP"]["override-destination"], false);
+    // An emptied page removes its section.
+    let token = h.section("ntp").configuration_custom_rows[0].token.to_string();
+    h.config("custom-save", &["ntp", "{}\n", &token, ""]);
+    let y: Value = serde_yaml::from_slice(&std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap()).unwrap();
+    assert!(y.get("ntp").is_none());
+    assert!(y.get("sniffer").is_some());
+}

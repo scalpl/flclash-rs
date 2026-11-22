@@ -211,3 +211,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 固定 FlClash `lib/views/profiles/custom/rules.dart`（CustomRulesView、_AddOrEditRuleView、_ruleSaveError、_handleDuplicate）、`models/clash_config.dart`（Rule.parse / rawValue / payloadError / _parseRanges）、`enum.dart:RuleAction.hasParams / hasCommaPayload`、`providers/state/custom.dart:customRuleIssues` → `src/rule_form.rs`、`configuration_ui::install_rule_form`、`custom_profiles::duplicate_rule`、worker `custom-duplicate` 与规则列表问题标记。
 - 规则预设与快速编辑：`lib/features/form/rule_preset.dart`、`models/clash_config.dart:encodeRuleList / decodeRuleList`、`rules.dart:_handleQuickEdit / _handleQuickActions` → `src/rule_form.rs`。
+
+## 0.31 开发分支：设置页框架（NTP、域名嗅探）
+
+固定 FlClash `lib/views/config/override.dart`（OverrideView、OverrideSpec、各 OverrideField）、`ntp.dart`、`sniffer.dart`（_SniffField）、`enum.dart:NtpOverrideKey / SnifferOverrideKey`、`models/clash_config.dart:Ntp / Sniffer / SnifferConfig` 默认值 → `src/override_form.rs`、`custom_profiles::override_rows / save_section`、`configuration_ui::install_override_form`。

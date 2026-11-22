@@ -2562,6 +2562,8 @@ impl Worker {
                     &self.settings.config_resources.rule_providers,
                     &self.store.dir,
                 )?
+            } else if crate::override_form::spec(&self.configuration_custom_section).is_some() {
+                crate::custom_profiles::override_rows(&raw, &self.configuration_custom_section)?
             } else {
                 crate::custom_profiles::view(&raw, &self.configuration_custom_section)?
             };
@@ -3018,6 +3020,8 @@ impl Worker {
             "custom-save" => {
                 if section == "providers" {
                     crate::custom_profiles::save_provider_options(&raw, arg(0), arg(1))?
+                } else if crate::override_form::spec(section).is_some() {
+                    crate::custom_profiles::save_section(&raw, section, arg(1))?
                 } else {
                     crate::custom_profiles::edit(&raw, section, arg(0), Some(arg(1)))?
                 }

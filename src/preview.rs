@@ -835,6 +835,7 @@ fn configuration_examples(
     crate::configuration_ui::install_provider_form(app);
     crate::configuration_ui::install_group_form(app);
     crate::configuration_ui::install_rule_form(app);
+    crate::configuration_ui::install_override_form(app);
     let proxy_form = crate::configuration_ui::install_proxy_form(app, {
         let validations = validations.clone();
         move |ticket, code| validations.borrow_mut().push((ticket, code))
@@ -1059,6 +1060,38 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     app.invoke_configuration_saved();
     click(888.0, 120.0);
     frame(app, surface, dir, "configuration-custom-rule-quick")?;
+    app.invoke_configuration_saved();
+    // override.dart pages: NTP and the sniffer.
+    let settings_raw = b"proxies: []
+proxy-groups: [{name: Main, type: select, proxies: [DIRECT]}]
+rules: ['MATCH,Main']
+sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.apple.com']}
+";
+    app.set_configuration_custom_section("sniffer".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::override_rows(settings_raw, "sniffer")?)));
+    frame(app, surface, dir, "configuration-custom-sniffer")?;
+    click(1053.0, 212.0);
+    frame(app, surface, dir, "configuration-custom-sniffer-form")?;
+    app.invoke_configuration_override_form("add".into(), "".into(), "sniff.HTTP".into());
+    let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_override_form("choice".into(), "sniff.HTTP:destination".into(), "已关闭".into())).unwrap();
+    assert_eq!(code["sniff"]["HTTP"]["override-destination"], false);
+    frame(app, surface, dir, "configuration-custom-sniffer-form-edited")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-sniffer-form-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-custom-sniffer-form-restored")?;
+    click(1050.0, 740.0);
+    let save = calls.borrow().iter().rev().find(|v| v[0] == "custom-save").cloned().unwrap();
+    assert_eq!(save[1], "sniffer");
+    assert!(save[2].contains("override-destination: false"), "{}", save[2]);
+    app.invoke_configuration_saved();
+    app.set_configuration_custom_section("ntp".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::override_rows(settings_raw, "ntp")?)));
+    frame(app, surface, dir, "configuration-custom-ntp")?;
+    click(1053.0, 212.0);
+    app.invoke_configuration_override_form("add".into(), "".into(), "port".into());
+    app.invoke_configuration_override_form("text".into(), "port".into(), "70000".into());
+    frame(app, surface, dir, "configuration-custom-ntp-form-issue")?;
     app.invoke_configuration_saved();
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
