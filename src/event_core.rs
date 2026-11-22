@@ -93,7 +93,7 @@ pub fn bundled() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-pub use windows::{convert_proxies, decrypt_config, start, Client};
+pub use windows::{convert_proxies, decrypt_config, start, Client, Helper};
 
 #[cfg(windows)]
 mod windows {
@@ -446,6 +446,39 @@ mod windows {
         let _ = child.wait();
         result
     }
+    /// A short-lived helper core of our own kept for several pure calls
+    /// (proxy.validate, shareLink.*) as upstream's always-running core serves
+    /// them. No config is applied and no listener starts; dropping it ends
+    /// the child process. `home` is a scratch directory the caller owns.
+    pub struct Helper {
+        child: Child,
+        client: Option<Client>,
+    }
+    impl Helper {
+        pub fn start(executable: &Path, home: &Path) -> std::result::Result<Self, CallError> {
+            let (child, client, _events) = spawn(executable, home, "", "", 0)
+                .map_err(|error| CallError::ipc(error.to_string()))?;
+            let mut helper = Self { child, client: Some(client) };
+            helper.call("core.init", json!({"home-dir":home,"version":0}))?;
+            Ok(helper)
+        }
+        pub fn call(&mut self, method: &str, arguments: Value) -> std::result::Result<Value, CallError> {
+            match &self.client {
+                Some(client) => client.call_checked(method, arguments),
+                None => Err(CallError::ipc("辅助内核已结束")),
+            }
+        }
+        pub fn alive(&mut self) -> bool {
+            matches!(self.child.try_wait(), Ok(None))
+        }
+    }
+    impl Drop for Helper {
+        fn drop(&mut self) {
+            self.client.take();
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
     /// core/config.go handleDecryptConfig (`config.decrypt`).
     pub fn decrypt_config(
         executable: &Path,
@@ -636,6 +669,20 @@ pub fn decrypt_config(_: &Path, _: &Path, _: &Path, _: &str) -> std::result::Res
     Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
 }
 #[cfg(not(windows))]
+pub struct Helper;
+#[cfg(not(windows))]
+impl Helper {
+    pub fn start(_: &Path, _: &Path) -> std::result::Result<Self, CallError> {
+        Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
+    }
+    pub fn call(&mut self, _: &str, _: Value) -> std::result::Result<Value, CallError> {
+        Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
+    }
+    pub fn alive(&mut self) -> bool {
+        false
+    }
+}
+#[cfg(not(windows))]
 pub fn convert_proxies(_: &Path, _: &Path, _: &Path) -> std::result::Result<Vec<Value>, CallError> {
     Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
 }
@@ -656,6 +703,38 @@ mod tests {
         assert!(missing.not_implemented());
         assert_eq!(missing.to_string(), "原版内核：unknown method: mitm.body");
         assert!(!CallError::ipc("pipe closed").not_implemented());
+    }
+    #[test]
+    #[ignore = "requires the locally bundled FlClashCore.exe"]
+    fn helper_core_validates_and_round_trips_share_links_then_exits() {
+        let home = std::env::temp_dir().join(format!(
+            "flclash-helper-test-{}",
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let mut helper = Helper::start(&bundled().expect("bundled core"), &home).unwrap();
+        assert!(helper.alive());
+        let issues = helper
+            .call("proxy.validate", json!({"proxies": [
+                {"name": "ok", "type": "trojan", "server": "example.invalid", "port": 443, "password": "fixture"},
+                {"name": "bad", "server": "example.invalid", "port": 443}
+            ]}))
+            .unwrap();
+        assert_eq!(crate::proxy_link::issue_at(&issues, 0), None, "{issues}");
+        assert!(crate::proxy_link::issue_at(&issues, 1).is_some(), "{issues}");
+        let links = helper
+            .call("shareLink.encode", json!({"proxies": [
+                {"name": "Node A", "type": "trojan", "server": "example.invalid", "port": 443, "password": "fixture"}
+            ]}))
+            .unwrap();
+        let link = links[0].as_str().unwrap().to_string();
+        assert!(link.starts_with("trojan://"), "{link}");
+        let decoded = helper.call("shareLink.decode", json!({"lines": [link, "not a link"]})).unwrap();
+        assert_eq!(decoded[0][0]["name"], "Node A", "{decoded}");
+        assert_eq!(decoded[0][0]["server"], "example.invalid");
+        assert!(decoded[1].as_array().is_none_or(|v| v.is_empty()), "{decoded}");
+        drop(helper);
+        let _ = fs::remove_dir_all(&home);
     }
     #[test]
     #[ignore = "requires the locally bundled FlClashCore.exe"]

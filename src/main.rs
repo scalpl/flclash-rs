@@ -31,6 +31,7 @@ mod preview;
 mod profile_ops;
 mod proxies;
 mod proxy_form;
+mod proxy_link;
 mod proxy_schema;
 mod request_ui;
 mod request_view;
@@ -670,7 +671,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
-    let taken_names = configuration_ui::install_proxy_form(&window);
+    let proxy_form = configuration_ui::install_proxy_form(&window, {
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        move |ticket, code| {
+            send(&tx, Command::Configuration("proxy-validate".into(), vec![ticket, code]), &weak)
+        }
+    });
+    let mut proxy_core_revision = 0;
     window.on_configuration_group_parse({
         let weak = window.as_weak();
         move |code| match custom_profiles::row(&code) {
@@ -1018,7 +1026,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             window.set_configuration_importing(s.custom_import_busy);
-            *taken_names.borrow_mut() = s.configuration_taken_names.clone();
+            *proxy_form.taken.borrow_mut() = s.configuration_taken_names.clone();
+            if proxy_core_revision != s.proxy_core_revision {
+                proxy_core_revision = s.proxy_core_revision;
+                proxy_form.accept(&window, &s.proxy_core_reply);
+            }
             if custom_import_revision != s.custom_import_revision {
                 custom_import_revision = s.custom_import_revision;
                 if let [kind, message, nonce] = s.custom_import_prompt.as_slice() {

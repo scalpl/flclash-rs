@@ -72,6 +72,10 @@ pub struct Snapshot {
     /// Shared proxy names and every custom profile's group names, for the
     /// node form's duplicate-name issue (customProxyIssues).
     pub configuration_taken_names: Vec<String>,
+    /// Node form core replies: [ticket, kind ("validate" | "encode" |
+    /// "decode"), value, error].
+    pub proxy_core_revision: u64,
+    pub proxy_core_reply: Vec<String>,
     pub script_updating: Vec<String>,
     pub configuration_profile: Option<crate::store::Profile>,
     pub configuration_targets: Vec<String>,
@@ -177,6 +181,9 @@ struct Worker {
     custom_import_download: Option<CustomImportDownload>,
     custom_import_pending: Option<PendingCustomImport>,
     configuration_taken_names: Vec<String>,
+    proxy_core_revision: u64,
+    proxy_core_reply: Vec<String>,
+    core_helper: Option<(crate::event_core::Helper, Instant)>,
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
@@ -293,6 +300,9 @@ pub fn run(
         custom_import_download: None,
         custom_import_pending: None,
         configuration_taken_names: Vec::new(),
+        proxy_core_revision: 0,
+        proxy_core_reply: Vec::new(),
+        core_helper: None,
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
@@ -464,6 +474,15 @@ pub fn run(
                     | Command::SaveProfile(_, _, _, _, _, _)
                     | Command::ClearError => true,
                     Command::Profile(_, action) if action == "update" => true,
+                    // Node form checks run while the form stays editable.
+                    Command::Configuration(action, _)
+                        if matches!(
+                            action.as_str(),
+                            "proxy-validate" | "share-link-encode" | "share-link-decode"
+                        ) =>
+                    {
+                        true
+                    }
                     Command::Action(action)
                         if matches!(
                             action.as_str(),
@@ -696,6 +715,14 @@ impl Worker {
             .updates
             .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
         changed |= self.tick_mitm();
+        // The helper core serves bursts of form edits, then goes away.
+        if self
+            .core_helper
+            .as_ref()
+            .is_some_and(|(_, used)| used.elapsed() > Duration::from_secs(120))
+        {
+            self.core_helper = None;
+        }
         Ok(changed)
     }
     /// The owned core's local mixed port, for downloads made through it.
@@ -3131,7 +3158,87 @@ impl Worker {
             }
         }
     }
+    /// One pure call (proxy.validate, shareLink.*) on the owned event core
+    /// when it runs, otherwise on a helper core of our own in a scratch home,
+    /// as upstream's always-running core answers them.
+    fn helper_call(&mut self, method: &str, arguments: Value) -> Result<Value> {
+        if let Some(native) = &self.native {
+            return native.call_checked(method, arguments).map_err(|e| anyhow::anyhow!(e.message));
+        }
+        if !self.core_helper.as_mut().is_some_and(|(helper, _)| helper.alive()) {
+            let core = crate::event_core::bundled().context("缺少原版事件内核")?;
+            let home = self.store.dir.join("updates/helper-core");
+            std::fs::create_dir_all(&home)?;
+            let helper = crate::event_core::Helper::start(&core, &home)
+                .map_err(|e| anyhow::anyhow!(e.message))?;
+            self.core_helper = Some((helper, Instant::now()));
+        }
+        let (helper, used) = self.core_helper.as_mut().unwrap();
+        *used = Instant::now();
+        let result = helper.call(method, arguments);
+        if result.as_ref().is_err_and(|e| e.code == crate::event_core::CallError::IPC_ERROR) {
+            self.core_helper = None;
+        }
+        result.map_err(|e| anyhow::anyhow!(e.message))
+    }
+    /// custom_proxies.dart _validate / _handleQuickEdit for the node form.
+    fn proxy_core_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let definition: serde_yaml::Mapping =
+            serde_yaml::from_str(if action == "share-link-decode" { arg(2) } else { arg(1) })
+                .context("节点代码不是 YAML 对象")?;
+        let json = serde_json::to_value(&definition)?;
+        let (kind, outcome) = match action {
+            "proxy-validate" => (
+                "validate",
+                self.helper_call("proxy.validate", json!({"proxies": [json]}))
+                    .map(|reply| crate::proxy_link::issue_at(&reply, 0).unwrap_or_default()),
+            ),
+            "share-link-encode" => (
+                "encode",
+                // A proxy the core cannot link opens the dialog empty.
+                Ok(self
+                    .helper_call("shareLink.encode", json!({"proxies": [json]}))
+                    .ok()
+                    .and_then(|reply| reply.get(0)?.as_str().map(str::to_owned))
+                    .unwrap_or_default()),
+            ),
+            "share-link-decode" => {
+                let own = self
+                    .helper_call("shareLink.encode", json!({"proxies": [json]}))
+                    .ok()
+                    .and_then(|reply| reply.get(0)?.as_str().map(str::to_owned))
+                    .filter(|link| !link.is_empty());
+                let mut lines = vec![arg(1).trim().to_string()];
+                lines.extend(own);
+                // Other nodes' and groups' names, less this node's own.
+                let mut taken = self.configuration_taken_names.clone();
+                if let Some(i) = taken.iter().position(|n| n == arg(3)) {
+                    taken.remove(i);
+                }
+                let taken = taken.into_iter().collect();
+                (
+                    "decode",
+                    self.helper_call("shareLink.decode", json!({"lines": lines})).and_then(|reply| {
+                        let next = crate::proxy_link::decoded(&reply, &definition, &taken)?;
+                        Ok(serde_yaml::to_string(&serde_yaml::Value::Mapping(next))?)
+                    }),
+                )
+            }
+            _ => bail!("未知节点操作"),
+        };
+        let (value, error) = match outcome {
+            Ok(value) => (value, String::new()),
+            Err(error) => (String::new(), format!("{error:#}")),
+        };
+        self.proxy_core_reply = vec![arg(0).into(), kind.into(), value, error];
+        self.proxy_core_revision = self.proxy_core_revision.wrapping_add(1);
+        Ok(())
+    }
     fn configuration_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        if matches!(action, "proxy-validate" | "share-link-encode" | "share-link-decode") {
+            return self.proxy_core_command(action, args);
+        }
         if action == "script-save"
             && args.first().is_some_and(|id| !id.is_empty())
             && args.len() > 4
@@ -4029,6 +4136,8 @@ impl Worker {
             custom_import_prompt: self.custom_import_prompt.clone(),
             custom_import_busy: self.custom_import_download.is_some(),
             configuration_taken_names: self.configuration_taken_names.clone(),
+            proxy_core_revision: self.proxy_core_revision,
+            proxy_core_reply: self.proxy_core_reply.clone(),
             script_updating: self.resource_downloads.ids(),
             configuration_profile: self.store.profiles().ok().and_then(|list| {
                 list.into_iter()

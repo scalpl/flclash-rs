@@ -38,7 +38,15 @@ export component ConfigurationView inherits Rectangle {
     in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
     property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="proxy-providers" ? "代理集合" : "规则集合";
     in property <string> custom-base-token;
-    in property <[ProxyFormRow]> proxy-rows;in property <string> proxy-issues;
+    in property <[ProxyFormRow]> proxy-rows;in property <string> proxy-issues;in property <string> proxy-core-issue;
+    property <bool> save-blocked;
+    // custom_proxies.dart _ShareLinkDialog (快速编辑).
+    in property <[string]> link-response;
+    property <int> link-serial;property <string> link-ticket;property <string> link-initial;property <string> link-text;property <string> link-error;property <bool> link-reading;property <bool> link-show;property <bool> link-hide;
+    changed link-response=>{if root.link-response.length==4 && root.link-response[0]==root.link-ticket {
+        if root.link-response[1]=="encode" {root.link-initial=root.link-response[2];root.link-text=root.link-response[2];root.link-error="";root.link-reading=false;root.link-show=true;}
+        if root.link-response[1]=="decode" {root.link-reading=false;if root.link-response[3]!="" {root.link-error=root.link-response[3];}else{root.link-hide=true;root.custom-code=root.link-response[2];root.save-blocked=false;root.open-proxy-form();}}
+    }}
     callback proxy-form(string,string,string)->string;
     callback open-proxy-form;open-proxy-form=>{root.custom-form=false;if root.custom-section=="proxies" {root.custom-form=root.proxy-form("open",root.custom-key=="" ? "" : root.custom-name,root.custom-code)!="";}}
     callback group-save(string,string,string,string,string,string,string);
@@ -61,7 +69,7 @@ export component ConfigurationView inherits Rectangle {
     callback request(string,string,string,string,string);callback closed;
     callback opened;opened=>{root.editor-visible=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
-    callback saved;saved=>{root.editor-visible=false;root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
+    callback saved;saved=>{root.editor-visible=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <bool> draft-no-resolve;property <bool> draft-src;
     property <bool> rule-params:root.draft-action=="GEOIP" || root.draft-action=="IP-ASN" || root.draft-action=="IP-CIDR" || root.draft-action=="IP-CIDR6" || root.draft-action=="IP-SUFFIX" || root.draft-action=="RULE-SET";
     property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
@@ -153,10 +161,10 @@ export component ConfigurationView inherits Rectangle {
     }
     custom-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
-            HorizontalLayout {Label {text:"自定义配置 · "+root.section-label;font-size:20px;font-weight:700;horizontal-stretch:1;}if root.custom-section=="proxies": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{root.open-proxy-form();}}}if root.custom-section=="proxy-groups": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {let code=root.encode-group(root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code);if code!=""{root.custom-code=code;root.custom-form=false;}}else{let parsed=root.parse-group(root.custom-code);if parsed.name!=""{root.custom-name=parsed.name;root.custom-kind=parsed.kind;root.custom-members=parsed.members;root.custom-providers=parsed.providers;root.custom-form=true;}}}}}
-            if root.custom-form && root.custom-section=="proxies" && root.proxy-issues!="": Label {text:root.proxy-issues;color:#c85858;wrap:word-wrap;}
+            HorizontalLayout {Label {text:"自定义配置 · "+root.section-label;font-size:20px;font-weight:700;horizontal-stretch:1;}if root.custom-section=="proxies" && root.custom-form: Button {label:"快速编辑";enabled:!root.busy;clicked=>{root.link-serial+=1;root.link-ticket="link-"+root.link-serial;root.request("share-link-encode",root.link-ticket,root.custom-code,"","");}}if root.custom-section=="proxies": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{root.open-proxy-form();}}}if root.custom-section=="proxy-groups": Button {label:root.custom-form ? "代码" : "表单";enabled:!root.busy;clicked=>{if root.custom-form {let code=root.encode-group(root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code);if code!=""{root.custom-code=code;root.custom-form=false;}}else{let parsed=root.parse-group(root.custom-code);if parsed.name!=""{root.custom-name=parsed.name;root.custom-kind=parsed.kind;root.custom-members=parsed.members;root.custom-providers=parsed.providers;root.custom-form=true;}}}}}
+            if root.custom-form && root.custom-section=="proxies" && (root.proxy-issues!="" || root.proxy-core-issue!=""): Label {text:(root.save-blocked ? "无法保存：" : "")+root.proxy-issues+(root.proxy-issues!="" && root.proxy-core-issue!="" ? "；" : "")+root.proxy-core-issue;color:#c85858;wrap:word-wrap;}
             if root.custom-form && root.custom-section=="proxies": ScrollView {vertical-stretch:1;VerticalLayout {spacing:2px;padding-right:12px;
-                for row in root.proxy-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{root.custom-code=root.proxy-form(a,k,v);}}
+                for row in root.proxy-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{root.save-blocked=false;root.custom-code=root.proxy-form(a,k,v);}}
             }}
             if root.custom-form && root.custom-section=="proxy-groups": ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
                 Label {text:"名称";}LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.custom-name;}
@@ -171,11 +179,25 @@ export component ConfigurationView inherits Rectangle {
                 TextEdit {vertical-stretch:1;text<=>root.custom-code;font-family:"Consolas";font-size:13px;read-only:root.busy;}
             }
             if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.custom-discard: Button {label:"继续编辑";clicked=>{root.custom-discard=false;}}Button {label:root.custom-discard ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.custom-discard || !root.custom-dirty {root.editor-visible=false;custom-editor.close();}else{root.custom-discard=true;}}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{
-                if root.custom-form && root.custom-section=="proxy-groups" {root.group-save(root.custom-key,root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code,root.custom-token);}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.custom-discard: Button {label:"继续编辑";clicked=>{root.custom-discard=false;}}Button {label:root.custom-discard ? "放弃修改" : "取消";enabled:!root.busy;clicked=>{if root.custom-discard || !root.custom-dirty {root.editor-visible=false;root.proxy-form("close","","");custom-editor.close();}else{root.custom-discard=true;}}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{
+                if root.custom-form && root.custom-section=="proxies" && (root.proxy-issues!="" || root.proxy-core-issue!="") {root.save-blocked=true;}
+                else if root.custom-form && root.custom-section=="proxy-groups" {root.group-save(root.custom-key,root.custom-name,root.custom-kind,root.custom-members,root.custom-providers,root.custom-code,root.custom-token);}
                 else {root.request("custom-save",root.custom-key,root.custom-code,root.custom-token,root.custom-name);}
             }}}
         }}
+        // The quick-edit dialog nests in the editor so showing it keeps the
+        // editor open; outside code asks through link-show / link-hide.
+        Timer {interval:1ms;running:root.link-show || root.link-hide;triggered=>{if root.link-hide {root.link-hide=false;root.link-show=false;link-popup.close();}if root.link-show {root.link-show=false;link-popup.show();}}}
+        link-popup:=PopupWindow {x:20px;y:64px;width:root.width - 60px;height:240px;close-policy:close-on-click-outside;
+            Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:12px;Label {text:"快速编辑";font-size:20px;font-weight:700;}
+                TextEdit {vertical-stretch:1;min-height:72px;read-only:root.link-reading;text<=>root.link-text;placeholder-text:"vless://…";font-family:"Consolas";font-size:13px;}
+                if root.link-error!="": Label {text:root.link-error;color:#c85858;wrap:word-wrap;}
+                HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:"确定";primary:true;enabled:!root.link-reading;clicked=>{
+                    if root.link-text==root.link-initial {link-popup.close();}
+                    else {root.link-reading=true;root.link-error="";root.link-serial+=1;root.link-ticket="link-"+root.link-serial;root.request("share-link-decode",root.link-ticket,root.link-text,root.custom-code,root.custom-key=="" ? "" : root.custom-name);}
+                }}}
+            }}
+        }
     }
     rule-editor:=PopupWindow {x:20px;y:20px;width:root.width - 40px;height:root.height - 40px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;

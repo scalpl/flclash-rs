@@ -820,8 +820,6 @@ pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>
     }))?;
     let app = AppWindow::new()?;
     crate::flags::install(&app);
-    let taken = crate::configuration_ui::install_proxy_form(&app);
-    *taken.borrow_mut() = vec!["Local".into(), "Main".into()];
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
     configuration_examples(&app, &surface, dir)
@@ -832,6 +830,13 @@ fn configuration_examples(
     dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     use crate::configuration::{Extension, Resources, Rule, Script};
+    // The node form handler and its core validation requests (no core here).
+    let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let proxy_form = crate::configuration_ui::install_proxy_form(app, {
+        let validations = validations.clone();
+        move |ticket, code| validations.borrow_mut().push((ticket, code))
+    });
+    *proxy_form.taken.borrow_mut() = vec!["Local".into(), "Main".into()];
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(false);
     app.set_busy(false);
@@ -1193,11 +1198,31 @@ fn configuration_examples(
     frame(app, surface, dir, "configuration-proxy-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(false);
+    // The editor re-anchors one tick after the resize.
+    frame(app, surface, dir, "configuration-proxy-form-restored")?;
     click(1050.0, 76.0);
     frame(app, surface, dir, "configuration-proxy-code")?;
+    assert!(!calls.borrow().last().is_some_and(|c| c[0] == "share-link-encode"));
     click(1050.0, 76.0);
     frame(app, surface, dir, "configuration-proxy-form-again")?;
     assert!(has("uuid"), "the form reopens from the edited code");
+    // _validate: debounced requests carry the current code; only the latest
+    // reply counts, and a core issue blocks saving (showSaveBlocked).
+    // The request goes out 400 ms after the last change.
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    frame(app, surface, dir, "configuration-proxy-validating")?;
+    let (ticket, code) = validations.borrow().last().cloned().expect("the form asks the core to validate");
+    assert!(code.contains("name: Vm") && code.contains("type: vmess"));
+    let reply = |t: &str, v: &str| vec![t.to_string(), "validate".into(), v.to_string(), String::new()];
+    proxy_form.accept(app, &reply(&ticket, "missing uuid"));
+    proxy_form.accept(app, &reply("0", "stale reply"));
+    assert_eq!(app.get_configuration_proxy_core_issue(), "内核无法解析该代理：missing uuid");
+    let before_save = calls.borrow().len();
+    click(1050.0, 740.0);
+    frame(app, surface, dir, "configuration-proxy-save-blocked")?;
+    assert_eq!(calls.borrow().len(), before_save, "a core issue blocks saving: {:?}", calls.borrow().last());
+    proxy_form.accept(app, &reply(&ticket, ""));
+    assert_eq!(app.get_configuration_proxy_core_issue(), "");
     click(1050.0, 740.0);
     let saved = calls.borrow().last().unwrap().clone();
     assert_eq!(saved[0], "custom-save", "the form saves through custom-save");
@@ -1210,6 +1235,46 @@ fn configuration_examples(
     assert!(code.get("password").is_none());
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-proxy-saved")?;
+    // _handleQuickEdit: the node's link, edited and read back through the core.
+    click(970.0, 197.0);
+    click(972.0, 76.0);
+    let encode = calls.borrow().last().unwrap().clone();
+    assert_eq!(encode[0], "share-link-encode", "quick edit asks the core for the node's link");
+    assert!(encode[2].contains("name: Local"));
+    let own = "ss://YWVzLTEyOC1nY206Zml4dHVyZQ@example.invalid:443#Local";
+    app.invoke_configuration_link_reply(encode[1].as_str().into(), "encode".into(), own.into(), "".into());
+    frame(app, surface, dir, "configuration-proxy-link")?;
+    let before_link = calls.borrow().len();
+    click(1027.0, 308.0);
+    assert_eq!(calls.borrow().len(), before_link, "an unchanged link only closes");
+    frame(app, surface, dir, "configuration-proxy-link-closed")?;
+    click(972.0, 76.0);
+    let encode = calls.borrow().last().unwrap().clone();
+    app.invoke_configuration_link_reply(encode[1].as_str().into(), "encode".into(), own.into(), "".into());
+    frame(app, surface, dir, "configuration-proxy-link-reopened")?;
+    click(580.0, 220.0);
+    select_all();
+    keys(&["t", "r", "o", "j", "a", "n", ":", "/", "/", "x"]);
+    click(1027.0, 308.0);
+    let decode = calls.borrow().last().unwrap().clone();
+    assert_eq!(decode[0], "share-link-decode");
+    assert_eq!(decode[2], "trojan://x");
+    assert_eq!(decode[4], "Local", "the node's own name is not taken");
+    app.invoke_configuration_link_reply(decode[1].as_str().into(), "decode".into(), "".into(), "无法从链接中读取代理".into());
+    frame(app, surface, dir, "configuration-proxy-link-error")?;
+    app.invoke_configuration_link_reply(decode[1].as_str().into(), "decode".into(), "name: Local
+type: trojan
+server: b.invalid
+port: 443
+password: p
+".into(), "".into());
+    frame(app, surface, dir, "configuration-proxy-link-applied")?;
+    assert!(has("password") && !has("cipher"), "the form reopens with the link's trojan node");
+    assert!(
+        app.get_configuration_proxy_rows().iter().any(|r| r.key == "server" && r.value == "b.invalid"),
+        "the decoded server reaches the form"
+    );
+    app.invoke_configuration_saved();
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);

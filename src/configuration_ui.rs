@@ -88,11 +88,49 @@ pub fn accept(
 /// custom_proxies.dart _EditCustomProxyView: the node form lives on the UI
 /// thread and hands the editor back its YAML after every edit. Returns the
 /// names a node may not take, which the caller keeps current.
-pub fn install_proxy_form(window: &AppWindow) -> std::rc::Rc<std::cell::RefCell<Vec<String>>> {
+/// What the caller keeps current for the node form: taken names, and the
+/// latest validation ticket so an older core reply is ignored.
+pub struct ProxyFormHandle {
+    pub taken: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
+    pub ticket: std::rc::Rc<std::cell::Cell<u64>>,
+}
+impl ProxyFormHandle {
+    /// custom_proxies.dart _validate: the latest reply only, and a failed
+    /// call leaves the form as it was.
+    pub fn accept(&self, window: &AppWindow, reply: &[String]) {
+        if let [ticket, kind, value, error] = reply {
+            if kind == "validate" {
+                if *ticket == self.ticket.get().to_string() && error.is_empty() {
+                    let issue = if value.is_empty() {
+                        String::new()
+                    } else {
+                        format!("内核无法解析该代理：{value}")
+                    };
+                    window.set_configuration_proxy_core_issue(issue.into());
+                }
+            } else {
+                window.invoke_configuration_link_reply(
+                    ticket.as_str().into(),
+                    kind.as_str().into(),
+                    value.as_str().into(),
+                    error.as_str().into(),
+                );
+            }
+        }
+    }
+}
+pub fn install_proxy_form(
+    window: &AppWindow,
+    validate: impl Fn(String, String) + 'static,
+) -> ProxyFormHandle {
     use crate::{model, proxy_form, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     let taken_names: Rc<std::cell::RefCell<Vec<String>>> = Default::default();
+    let ticket: Rc<std::cell::Cell<u64>> = Default::default();
+    let latest = ticket.clone();
+    let debounce = Rc::new(slint::Timer::default());
+    let validate = Rc::new(validate);
     let form: Rc<std::cell::RefCell<Option<proxy_form::ProxyForm>>> = Default::default();
     let rows = Rc::new(VecModel::<ProxyFormRow>::default());
     window.set_configuration_proxy_rows(ModelRc::from(rows.clone()));
@@ -113,6 +151,12 @@ pub fn install_proxy_form(window: &AppWindow) -> std::rc::Rc<std::cell::RefCell<
         let Some(window) = weak.upgrade() else {
             return SharedString::new();
         };
+        if action == "close" {
+            latest.set(latest.get() + 1);
+            debounce.stop();
+            window.set_configuration_proxy_core_issue("".into());
+            return SharedString::new();
+        }
         let mut state = form.borrow_mut();
         let (code, rebuild) = if action == "open" {
             // The node's own saved name is not a duplicate of itself.
@@ -157,7 +201,16 @@ pub fn install_proxy_form(window: &AppWindow) -> std::rc::Rc<std::cell::RefCell<
             }
         }
         window.set_configuration_proxy_issues(current.issues().join("；").into());
+        // _scheduleValidate: 400 ms after the last change, and on open.
+        if action == "open" {
+            window.set_configuration_proxy_core_issue("".into());
+        }
+        latest.set(latest.get() + 1);
+        let (ticket, pending, validate) = (latest.get(), code.clone(), validate.clone());
+        debounce.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(400), move || {
+            validate(ticket.to_string(), pending.clone());
+        });
         code.into()
     });
-    taken_names
+    ProxyFormHandle { taken: taken_names, ticket }
 }
