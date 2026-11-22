@@ -127,6 +127,78 @@ impl ProxyFormHandle {
         }
     }
 }
+/// providers.dart _ProxyProviderOptionsView on the UI thread: edits go to
+/// the form, which hands the editor back the entry to store. The app
+/// filters (the 筛选 tab's rows) are its presets.
+pub fn install_provider_form(window: &AppWindow) {
+    use crate::{model, provider_form, ProxyFormRow};
+    use slint::{ComponentHandle, Model, SharedString};
+    use std::rc::Rc;
+    let form: Rc<std::cell::RefCell<Option<provider_form::ProviderForm>>> = Default::default();
+    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
+    window.set_configuration_provider_rows(ModelRc::from(rows.clone()));
+    let weak = window.as_weak();
+    window.on_configuration_provider_form(move |action, key, value| {
+        let Some(window) = weak.upgrade() else {
+            return SharedString::new();
+        };
+        let mut state = form.borrow_mut();
+        let rebuild = if action == "open" {
+            let presets = window
+                .get_configuration_filters()
+                .iter()
+                .map(|f| crate::filters::Filter { label: f.label.into(), regex: f.regex.into() })
+                .collect();
+            match provider_form::ProviderForm::open(&key, &value, presets) {
+                Ok(next) => *state = Some(next),
+                Err(error) => {
+                    window.set_error_message(error.to_string().into());
+                    *state = None;
+                    return SharedString::new();
+                }
+            }
+            true
+        } else {
+            let Some(current) = state.as_mut() else {
+                return SharedString::new();
+            };
+            match current.edit(&action, &key, &value) {
+                Ok(changed) => changed,
+                Err(error) => {
+                    window.set_error_message(error.to_string().into());
+                    false
+                }
+            }
+        };
+        let current = state.as_ref().unwrap();
+        let next: Vec<ProxyFormRow> = current
+            .rows()
+            .into_iter()
+            .map(|r| ProxyFormRow {
+                kind: r.kind.into(),
+                key: r.key.into(),
+                title: r.title.into(),
+                value: r.value.into(),
+                hint: r.hint.into(),
+                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
+                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
+                removable: r.removable,
+                invalid: r.invalid,
+            })
+            .collect();
+        if rebuild || next.len() != rows.row_count() {
+            rows.set_vec(next);
+        } else {
+            for (i, row) in next.into_iter().enumerate() {
+                if rows.row_data(i).is_some_and(|old| old != row) {
+                    rows.set_row_data(i, row);
+                }
+            }
+        }
+        window.set_configuration_provider_issues(current.issues().join("；").into());
+        current.code().into()
+    });
+}
 pub fn install_proxy_form(
     window: &AppWindow,
     validate: impl Fn(String, String) + 'static,

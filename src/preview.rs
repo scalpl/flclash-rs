@@ -832,6 +832,7 @@ fn configuration_examples(
     use crate::configuration::{Extension, Resources, Rule, Script};
     // The node form handler and its core validation requests (no core here).
     let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    crate::configuration_ui::install_provider_form(app);
     let proxy_form = crate::configuration_ui::install_proxy_form(app, {
         let validations = validations.clone();
         move |ticket, code| validations.borrow_mut().push((ticket, code))
@@ -2149,6 +2150,37 @@ fn rule_set_examples(
     click(300.0, 219.0);
     frame(app, surface, dir, "filters-narrow-edit")?;
     app.invoke_configuration_saved();
+    surface.set_size(PhysicalSize::new(1176, 816));
+    // providers.dart CustomProvidersView in a custom profile.
+    let raw = "proxies: []\nproxy-groups: [{name: Main, type: select, use: [机场订阅, Gone]}]\nproxy-providers: {机场订阅: {health-check: {enable: true, url: 'https://cp.invalid/generate_204', interval: 300}, filter: '(?i)hk`hong kong', exclude-filter: 'x10'}}\nrules: ['RULE-SET,ads,REJECT', 'RULE-SET,lost,DIRECT', 'MATCH,Main']\n".as_bytes();
+    let custom = crate::store::Profile { id: "2".into(), name: "示例自定义配置".into(), custom: true, ..Default::default() };
+    let subscription = crate::store::Profile { id: "1".into(), name: "机场订阅".into(), last_update: Some(crate::subscriptions::unix_now() - 7200), ..Default::default() };
+    let sets = vec![crate::rule_sets::RuleProvider { label: "ads".into(), ..Default::default() }];
+    let rows = crate::custom_profiles::provider_rows(raw, &[subscription], &sets, dir)?;
+    crate::configuration_ui::accept(app, Some(&custom), &Default::default(), crate::configuration::targets(raw), &[]);
+    app.set_configuration_custom_section("providers".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(rows)));
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "providers-list")?;
+    click(1053.0, 258.0);
+    frame(app, surface, dir, "providers-form")?;
+    click(575.0, 489.0);
+    frame(app, surface, dir, "providers-add-open")?;
+    // Picking an option adds its row a tick later, once the dropdown closed.
+    click(300.0, 578.0);
+    frame(app, surface, dir, "providers-option-added")?;
+    let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_provider_form("text".into(), "timeout".into(), "3000".into())).unwrap();
+    assert_eq!(code["health-check"]["timeout"], 3000);
+    assert_eq!(code["exclude-filter"], "x10");
+    click(1050.0, 740.0);
+    let save = last("custom-save").expect("provider options save");
+    assert_eq!(save[1], "机场订阅");
+    let saved: serde_yaml::Value = serde_yaml::from_str(&save[2]).unwrap();
+    assert_eq!(saved["health-check"]["interval"], 300);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "providers-form-narrow")?;
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "providers-list-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     Ok(())
 }

@@ -38,37 +38,6 @@ pub fn view(raw: &[u8], section: &str) -> Result<Vec<crate::ConfigurationCustomR
         })
         .collect()
 }
-pub fn edit_named(raw: &[u8], section: &str, old: &str, name: &str, text: &str) -> Result<Vec<u8>> {
-    let mut y: Value = serde_yaml::from_slice(raw)?;
-    if !old.is_empty() && old != name {
-        if y[section].get(name).is_some() {
-            bail!("集合名称重复");
-        }
-        y[section]
-            .as_mapping_mut()
-            .context("集合不存在")?
-            .remove(Value::String(old.into()));
-        if section == "proxy-providers" {
-            if let Some(groups) = y["proxy-groups"].as_sequence_mut() {
-                for g in groups {
-                    if let Some(used) = g["use"].as_sequence_mut() {
-                        for item in used {
-                            if item.as_str() == Some(old) {
-                                *item = name.into();
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    edit(
-        &serde_yaml::to_string(&y)?.into_bytes(),
-        section,
-        name,
-        Some(text),
-    )
-}
 use anyhow::{bail, Context, Result};
 use serde_yaml::Value;
 use std::hash::{Hash, Hasher};
@@ -76,8 +45,94 @@ pub const SECTIONS: &[&str] = &[
     "proxy-groups",
     "proxies",
     "rules",
-    "proxy-providers",
+    "providers",
 ];
+/// providers.dart CustomProvidersView: the proxy providers the groups `use`
+/// (subscriptions, or a provider the profile defines itself) and the rule
+/// sets the profile references, each marked invalid when nothing provides
+/// it. Rows carry `providers` = "header" | "proxy" | "rule", `members` =
+/// "invalid" and the stored options entry in `yaml`.
+pub fn provider_rows(
+    raw: &[u8],
+    profiles: &[crate::store::Profile],
+    rule_sets: &[crate::rule_sets::RuleProvider],
+    home: &std::path::Path,
+) -> Result<Vec<crate::ConfigurationCustomRow>> {
+    let y = crate::store::validate_profile(raw)?;
+    let token = token(raw);
+    let mut proxy = Vec::<String>::new();
+    for group in y["proxy-groups"].as_sequence().into_iter().flatten() {
+        for name in group["use"].as_sequence().into_iter().flatten().filter_map(Value::as_str) {
+            if !proxy.iter().any(|p| p == name) {
+                proxy.push(name.into());
+            }
+        }
+    }
+    let mut rule: Vec<String> = crate::config_references::rule_sets(&y).into_iter().collect();
+    rule.sort();
+    let row = |key: String, name: &str, kind: String, providers: &str, invalid: bool, yaml: String| crate::ConfigurationCustomRow {
+        key: key.into(),
+        name: name.into(),
+        yaml: yaml.into(),
+        token: token.as_str().into(),
+        kind: kind.into(),
+        members: if invalid { "invalid" } else { "" }.into(),
+        providers: providers.into(),
+    };
+    let mut rows = Vec::new();
+    if !proxy.is_empty() {
+        rows.push(row("header:proxy".into(), "代理", String::new(), "header", false, String::new()));
+    }
+    for name in &proxy {
+        let own = y["proxy-providers"].get(name.as_str()).filter(|d| d.get("type").is_some()).is_some();
+        let subscription = profiles.iter().find(|p| !p.custom && p.name == *name);
+        let entry = y["proxy-providers"].get(name.as_str()).cloned().unwrap_or(Value::Null);
+        let yaml = if entry.is_null() { String::new() } else { serde_yaml::to_string(&entry)? };
+        let (kind, invalid) = match subscription {
+            Some(p) => (format!("订阅 · {}", p.last_update.map(crate::rule_sets::ago).unwrap_or_else(|| "未更新".into())), false),
+            None if own => ("配置内定义".into(), false),
+            None => (format!("{name} 是一个无效的代理集"), true),
+        };
+        rows.push(row(format!("proxy:{name}"), name, kind, "proxy", invalid, yaml));
+    }
+    if !rule.is_empty() {
+        rows.push(row("header:rule".into(), "规则", String::new(), "header", false, String::new()));
+    }
+    for name in &rule {
+        let own = y["rule-providers"].get(name.as_str()).is_some();
+        let (kind, invalid) = match rule_sets.iter().find(|p| p.label == *name) {
+            Some(set) => (
+                format!("规则集合 · {}", crate::rule_sets::updated(set, home).map(crate::rule_sets::ago).unwrap_or_else(|| "未下载".into())),
+                false,
+            ),
+            None if own => ("配置内定义".into(), false),
+            None => (format!("{name} 不是有效的规则集"), true),
+        };
+        rows.push(row(format!("rule:{name}"), name, kind, "rule", invalid, String::new()));
+    }
+    Ok(rows)
+}
+/// _ProxyProviderItem._handleSave: the options entry under the provider's
+/// name, removed when nothing is left in it.
+pub fn save_provider_options(raw: &[u8], name: &str, entry: &str) -> Result<Vec<u8>> {
+    let mut y: Value = serde_yaml::from_slice(raw)?;
+    let entry: Value = serde_yaml::from_str(entry)?;
+    let entry = match entry {
+        Value::Mapping(m) => m,
+        Value::Null => serde_yaml::Mapping::new(),
+        _ => bail!("代理集合选项需要 YAML 对象"),
+    };
+    if !y["proxy-providers"].is_mapping() {
+        y["proxy-providers"] = serde_yaml::Mapping::new().into();
+    }
+    let map = y["proxy-providers"].as_mapping_mut().unwrap();
+    if entry.is_empty() {
+        map.shift_remove(name);
+    } else {
+        map.insert(name.into(), Value::Mapping(entry));
+    }
+    Ok(serde_yaml::to_string(&y)?.into_bytes())
+}
 pub fn group_code(
     name: &str,
     kind: &str,
@@ -383,6 +438,31 @@ pub fn rename_subscription(raw: &[u8], old: &str, new: &str) -> Result<Option<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn provider_rows_mark_sources_and_options_save_by_name() {
+        let raw = b"proxies: []\nproxy-groups: [{name: A, type: select, use: [Sub, Own, Gone]}, {name: B, type: select, use: [Sub]}]\nproxy-providers:\n  Sub: {health-check: {enable: true, url: 'https://a.invalid'}}\n  Own: {type: http, url: 'https://own.invalid/p.yaml'}\nrule-providers: {mine: {type: inline, behavior: domain, payload: []}}\nrules: ['RULE-SET,shared,DIRECT', 'RULE-SET,mine,DIRECT', 'RULE-SET,lost,DIRECT', 'MATCH,A']\n";
+        let profiles = vec![crate::store::Profile { id: "9".into(), name: "Sub".into(), last_update: Some(crate::subscriptions::unix_now()), ..Default::default() }];
+        let sets = vec![crate::rule_sets::RuleProvider { label: "shared".into(), ..Default::default() }];
+        let rows = provider_rows(raw, &profiles, &sets, std::path::Path::new("/nowhere")).unwrap();
+        let summary: Vec<_> = rows.iter().map(|r| (r.name.to_string(), r.providers.to_string(), r.members == "invalid")).collect();
+        let expected = [
+            ("代理", "header", false), ("Sub", "proxy", false), ("Own", "proxy", false), ("Gone", "proxy", true),
+            ("规则", "header", false), ("lost", "rule", true), ("mine", "rule", false), ("shared", "rule", false),
+        ];
+        assert_eq!(summary, expected.map(|(a, b, c)| (a.to_string(), b.to_string(), c)));
+        assert_eq!(rows[1].kind, "订阅 · 刚刚");
+        assert!(rows[1].yaml.contains("health-check"));
+        assert_eq!(rows[3].kind, "Gone 是一个无效的代理集");
+        assert_eq!(rows[5].kind, "lost 不是有效的规则集");
+        assert_eq!(rows[7].kind, "规则集合 · 未下载");
+        let saved = save_provider_options(raw, "Gone", "filter: hk\n").unwrap();
+        let y: Value = serde_yaml::from_slice(&saved).unwrap();
+        assert_eq!(y["proxy-providers"]["Gone"]["filter"], "hk");
+        let cleared = save_provider_options(&saved, "Sub", "{}").unwrap();
+        let y: Value = serde_yaml::from_slice(&cleared).unwrap();
+        assert!(y["proxy-providers"].get("Sub").is_none(), "an empty entry is removed");
+        assert!(save_provider_options(raw, "Sub", "[1]").is_err());
+    }
     #[test]
     fn rename_keeps_unknown_fields_and_updates_group_rule_and_dialer_references() {
         let raw=b"proxies: [{name: old, type: direct}, {name: second, type: direct, dialer-proxy: old}]\nproxy-groups: [{name: group, type: select, proxies: [old]}]\nrules: ['DOMAIN,a.invalid,old']\ncustom-key: keep\n";

@@ -118,8 +118,15 @@ fn serve(body: &'static str) -> (String, std::sync::Arc<std::sync::atomic::Atomi
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { break };
+            // The whole request head, so the reply never races it.
+            let mut request = Vec::new();
             let mut buffer = [0u8; 4096];
-            let _ = stream.read(&mut buffer);
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                match stream.read(&mut buffer) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => request.extend_from_slice(&buffer[..n]),
+                }
+            }
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         }
@@ -219,4 +226,41 @@ fn filters_page_validates_with_the_core_and_merges_on_restore() {
     assert_eq!(restored, [("香港", "other"), ("same", "same"), ("香港(1)", "(?i)hk")]);
     crate::tools::restore_backup(&destination.0, &mut target, &archive).unwrap();
     assert_eq!(target.config_resources.filters.len(), 3, "a filter already held is not added again");
+}
+
+#[test]
+#[ignore = "owned event core; custom profile providers page and proxy-provider options"]
+fn provider_options_reach_the_injected_provider_and_bad_filters_are_refused() {
+    let h = Harness::new();
+    std::fs::write(
+        h.fixture.0.dir.join("profiles/2.yaml"),
+        "proxies: []\nproxy-groups: [{name: C, type: select, use: [fixture-1]}]\nrules: ['MATCH,C']\n",
+    )
+    .unwrap();
+    h.tx.send(Command::Profile("2".into(), "apply".into())).unwrap();
+    let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    h.open("2");
+    let s = h.section("providers");
+    let rows: Vec<_> = s.configuration_custom_rows.iter().map(|r| (r.name.to_string(), r.providers.to_string())).collect();
+    assert_eq!(rows, [("代理".to_string(), "header".to_string()), ("fixture-1".into(), "proxy".into())]);
+    let token = s.configuration_custom_rows[1].token.to_string();
+    // _ProxyProviderOptionsView save: the entry lands in the file and the
+    // runtime's injected provider carries it beside its own type / path.
+    let entry = "health-check: {enable: true, url: 'https://cp.invalid/generate_204', interval: 120}\nfilter: '(?i)local'\noverride: {additional-prefix: 'P-'}\n";
+    h.config("custom-save", &["fixture-1", entry, &token, "fixture-1"]);
+    let runtime = h.runtime();
+    let provider = &runtime["proxy-providers"]["fixture-1"];
+    assert_eq!(provider["type"], "file");
+    assert_eq!(provider["health-check"]["interval"], 120);
+    assert_eq!(provider["filter"], "(?i)local");
+    assert_eq!(provider["override"]["additional-prefix"], "P-");
+    let names = h.api.get(&["providers", "proxies"]).unwrap()["providers"]["fixture-1"]["proxies"].to_string();
+    assert!(names.contains("P-local-one"), "{names}");
+    // mihomo rejects the regex, so nothing is written.
+    let s = h.section("providers");
+    let token = s.configuration_custom_rows[1].token.to_string();
+    let before = std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap();
+    h.fail("custom-save", &["fixture-1", "filter: '(?<'\n", &token, "fixture-1"]);
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(), before);
 }

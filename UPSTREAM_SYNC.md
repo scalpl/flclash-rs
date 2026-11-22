@@ -198,3 +198,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：规则集合资源入口（第 3 批）
 
 固定 FlClash `lib/providers/actions/proxies.dart:updateProvider`、`lib/views/proxies/providers.dart:_probeFile / _isSyncable`、`lib/providers/actions/clash_providers.dart:remoteProviderOf / syncRemote / _reloadIfReferenced` → `rule_sets::same_definitions / injected`、`Compiles` 记录起始定义、worker `reload_rule_set`、`load_resources` 的 `app-rules:` 行与 `update-resource` 分支、`configuration::affects_runtime` 忽略更新时间。原版无规则集合定时更新。
+
+## 0.31 开发分支：筛选与外部资源
+
+固定 FlClash `lib/views/config/filters.dart`、`lib/models/config.dart:Filter`、`lib/features/form/filter.dart`（filterParts / joinFilterParts / isAppliedTo / checkFilters）、`core/filter.go:handleValidateFilters`（`filter.validate`）→ `src/filters.rs`、worker `filter_command`、`Resources.filters`、`tools.rs` 恢复合并、“筛选”标签；`lib/views/profiles/custom/providers.dart`（CustomProvidersView、_ProviderOption、_ProxyProviderOptionsView）、`members.dart:_ProviderFilters`、`models/clash_config.dart:ProxyProviderOptions.definition`、`providers/state/custom.dart:customReferencedProviders` → `src/provider_form.rs`、`custom_profiles::provider_rows / save_provider_options`、`configuration_ui::install_provider_form`、自定义配置“外部资源”分类。

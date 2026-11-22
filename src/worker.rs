@@ -2549,8 +2549,16 @@ impl Worker {
             .find(|p| p.id == self.configuration_profile_id);
         if profile.is_some_and(|p| p.custom) {
             let raw = self.custom_virtual_raw()?;
-            self.configuration_custom_rows =
-                crate::custom_profiles::view(&raw, &self.configuration_custom_section)?;
+            self.configuration_custom_rows = if self.configuration_custom_section == "providers" {
+                crate::custom_profiles::provider_rows(
+                    &raw,
+                    &self.store.profiles()?,
+                    &self.settings.config_resources.rule_providers,
+                    &self.store.dir,
+                )?
+            } else {
+                crate::custom_profiles::view(&raw, &self.configuration_custom_section)?
+            };
             self.configuration_custom_token = crate::custom_profiles::token(&raw);
             let mut taken: Vec<String> = self
                 .settings
@@ -2955,8 +2963,8 @@ impl Worker {
                 crate::custom_profiles::move_item(&raw, section, arg(0).parse()?, arg(1).parse()?)?
             }
             "custom-save" => {
-                if section == "proxy-providers" {
-                    crate::custom_profiles::edit_named(&raw, section, arg(0), arg(3), arg(1))?
+                if section == "providers" {
+                    crate::custom_profiles::save_provider_options(&raw, arg(0), arg(1))?
                 } else {
                     crate::custom_profiles::edit(&raw, section, arg(0), Some(arg(1)))?
                 }

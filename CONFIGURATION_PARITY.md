@@ -7,7 +7,7 @@
 | `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置标准 / 脚本模式、附加规则优先于全局规则、独立禁用全局规则、MATCH 显式目标或最后 MATCH 回退、增删改与拖动排序 |
 | `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
 | `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
-| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则、代理集合的 YAML 编辑与增删（规则集合改为全局共享，在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
+| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则的 YAML 编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
 | `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
 | `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
 | 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复重映射 ID、禁用引用和节点重名，失败清理新增文件；保留目标机器密钥 |
@@ -48,13 +48,21 @@
 
 适配差异：原版按内核返回的 provider 路径识别应用集合，本项目的控制接口不返回路径，改为按“当前为自定义配置、名称被引用且该配置未自带同名定义”识别（与注入规则一致）。
 
+## 外部资源与筛选
+
+按 `views/config/filters.dart`：“规则与脚本 · 筛选”管理应用级命名筛选（标签 + 正则），新增 / 编辑 / 删除 / 排序；标签非空且不重复，正则由事件内核 `filter.validate`（mihomo regexp2，按反引号分段）检查，内核不可用时不阻止保存（同 `checkFilters` 返回 null）。筛选存于共享资源并随备份，恢复时按正则去重、标签冲突改名。
+
+按 `views/profiles/custom/providers.dart` CustomProvidersView：自定义配置的“外部资源”分类列出策略组 `use` 引用的代理集合（订阅显示最后更新时间）和规则引用的规则集合（显示缓存更新时间），没有来源的标为“X 是一个无效的代理集 / X 不是有效的规则集”。代理集合的选项表单按 `_ProviderOption`：筛选（包含 / 排除，可选用“筛选”预设或自定义正则）与添加设置项（健康检查：测速链接 / 测试间隔 / 超时 / 使用时测试 / 预期状态；名称前缀 / 后缀；UDP / 跳过证书验证 / IP 版本），新增项从原版默认值开始，删除项移除；保存为配置内 `proxy-providers.<名称>`（`ProxyProviderOptions.definition`），运行时并入注入的订阅集合，并由真实内核校验（无效正则被拒绝）。
+
+适配差异：原版的筛选成员是可拖动排序的芯片，这里每个反引号分段一行（包含在前、排除在后），不提供 memberLayout 排序；表单不管理的键（配置自带定义的 `type` / `path` / `dialer-proxy` / `exclude-type`）保存时原样保留；`use` 名称若在配置内有带 `type` 的自带定义也视为有效（原版只认订阅，保留以免已有配置失效）。原版“代理集合”的 YAML 分类已移除。原版筛选页的搜索与多选删除未迁移。下拉“添加”选择延后一帧再重建行，避免下拉弹层未关闭时被销毁（节点表单同样受益）。
+
 ## 子规则：与原版一致
 
 原版 be847366 自定义配置没有 sub-rules。本项目早期版本曾提供“子规则”分类，2026-11-19 用户先授权保留、随后要求整体对齐上游，现已移除该分类、编辑入口及配套引用代码（`custom_sub_rules.rs`）。已有配置文件里的 sub-rules 段不做改写，只是不再提供编辑入口；整份导入按原版丢弃 SUB-RULE 并计数。
 
 ## 尚未覆盖
 
-- 完整 provider 表单、批量操作与共享 provider 关联删除提示；节点 / 策略组 / 本地 provider 定义的逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。当前 YAML 编辑保留字段，但不等于原表单完整移植。
+- 代理集合选项表单已按原版迁移（见“外部资源与筛选”）；批量操作仍未迁移；节点 / 策略组 / 本地 provider 定义的逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。当前 YAML 编辑保留字段，但不等于原表单完整移植。
 - 已补直接与嵌套 RULE-SET、DNS / sniffer 的规则集合改名引用（详见 docs/CONFIGURATION_REFERENCES.md）；共享 provider 数据库跨配置传播仍未完成；节点 DNS / NTP / 默认选项及选择状态已有引用适配，见 docs/PROXY_REFERENCE_RENAMES.md。
 - 完整代码编辑器的语法高亮、行号、查找替换和原版“编辑页统一暂存再提交”生命周期。
 - 图标集资源、原版 SQLite 全量备份、语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
