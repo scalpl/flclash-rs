@@ -283,6 +283,75 @@ pub fn install_group_form(window: &AppWindow) {
         current.code().into()
     });
 }
+/// rules.dart _AddOrEditRuleView on the UI thread, like the group form.
+pub fn install_rule_form(window: &AppWindow) {
+    use crate::{model, rule_form, ProxyFormRow};
+    use slint::{ComponentHandle, Model, SharedString};
+    use std::rc::Rc;
+    let form: Rc<std::cell::RefCell<Option<(rule_form::RuleForm, bool)>>> = Default::default();
+    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
+    window.set_configuration_rule_rows(ModelRc::from(rows.clone()));
+    let weak = window.as_weak();
+    window.on_configuration_rule_form(move |action, key, value| {
+        let Some(window) = weak.upgrade() else {
+            return SharedString::new();
+        };
+        let mut state = form.borrow_mut();
+        let rebuild = match action.as_str() {
+            "open" => {
+                let context = serde_json::from_str(&window.get_configuration_group_context()).unwrap_or_default();
+                *state = Some((rule_form::RuleForm::open(&value, context), false));
+                true
+            }
+            "submit" => {
+                let Some((_, submitted)) = state.as_mut() else {
+                    return SharedString::new();
+                };
+                *submitted = true;
+                false
+            }
+            _ => {
+                let Some((current, _)) = state.as_mut() else {
+                    return SharedString::new();
+                };
+                match current.edit(&action, &key, &value) {
+                    Ok(changed) => changed,
+                    Err(error) => {
+                        window.set_error_message(error.to_string().into());
+                        false
+                    }
+                }
+            }
+        };
+        let (current, submitted) = state.as_ref().unwrap();
+        let next: Vec<ProxyFormRow> = current
+            .rows()
+            .into_iter()
+            .map(|r| ProxyFormRow {
+                kind: r.kind.into(),
+                key: r.key.into(),
+                title: r.title.into(),
+                value: r.value.into(),
+                hint: r.hint.into(),
+                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
+                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
+                removable: r.removable,
+                invalid: r.invalid,
+            })
+            .collect();
+        if rebuild || next.len() != rows.row_count() {
+            rows.set_vec(next);
+        } else {
+            for (i, row) in next.into_iter().enumerate() {
+                if rows.row_data(i).is_some_and(|old| old != row) {
+                    rows.set_row_data(i, row);
+                }
+            }
+        }
+        window.set_configuration_rule_issues(current.issues(*submitted).join("；").into());
+        current.code().into()
+    });
+}
 pub fn install_proxy_form(
     window: &AppWindow,
     validate: impl Fn(String, String) + 'static,

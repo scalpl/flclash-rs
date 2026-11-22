@@ -7,7 +7,7 @@
 | `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置标准 / 脚本模式、附加规则优先于全局规则、独立禁用全局规则、MATCH 显式目标或最后 MATCH 回退、增删改与拖动排序 |
 | `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
 | `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
-| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则的 YAML 编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组按原版 EditProxyGroupView 表单（见“策略组表单”），与代码切换并保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
+| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组与规则的原版表单（见“策略组表单”“规则表单”）、共享本地节点编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组按原版 EditProxyGroupView 表单（见“策略组表单”），与代码切换并保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
 | `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
 | `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
 | 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复重映射 ID、禁用引用和节点重名，失败清理新增文件；保留目标机器密钥 |
@@ -61,6 +61,12 @@
 按 `views/profiles/custom/groups.dart` EditProxyGroupView 与 `members.dart`：常规（名称、代理类型 select / url-test / fallback / load-balance / relay、图标）；节点成员按 `_MemberPicker` 分类添加（基础策略、自动包含全部被引用的代理 / 代理集、本地代理、策略组、代理集、筛选 / 排除筛选预设），成员行显示类别标签，代理与代理集可上下移动并按 `use-position` 保存位置（排在全部代理之后的不写位置，同 `effectiveUsePosition`）；选项按 `_GroupOption` 随类型 / 策略出现（空组兜底、测速链接、测试间隔、超时、最大失败次数、使用时测试、预期状态、容差、默认选中、策略、按入站用户哈希、从列表中隐藏、禁用UDP），新增从原版默认值开始；问题按 `proxyGroupIssues`（名称为空 / 内置名 / 重名、无代理来源、不存在的代理或代理集、循环引用、空组兜底不是代理），新建表单在首次保存前不显示“未填写”类问题，有问题时不能保存。保存写回策略组代码，经原有事务（重命名引用、真实内核校验）。
 
 适配差异：成员移动用上下按钮代替拖动；自动包含与筛选不提供只影响显示的 memberLayout 排序；图标为 URL 文本框（图标集未迁移）；拨号环路交给保存时的内核校验；表单不认识的键原样保留。原“名称 / 类型 / 每行一个成员 / use / 其它 YAML”简化表单已移除。
+
+## 规则表单
+
+按 `views/profiles/custom/rules.dart`：规则列表按 `customRuleIssues` 标出不存在的规则集、策略与无效内容；每条可编辑、复制（插在其后）、删除、排序。表单为基础信息（类型，不含 SUB-RULE；内容，RULE-SET 时改为从共享与配置自带规则集中选择；分流策略，按基础策略 + GLOBAL、策略组、本地代理选择）与附加参数（仅 GEOIP / IP-ASN / IP-CIDR / IP-CIDR6 / IP-SUFFIX / RULE-SET：不解析主机名、匹配来源IP，开启来源时不解析主机名随之开启），保存前按 `_ruleSaveError` 检查（NETWORK 只允许 tcp / udp，端口 / UID 范围，DSCP 不超过 63，内容 / 规则集 / 分流策略不能为空），新表单首次保存前不提示。保存写回规则行，经真实内核校验。
+
+适配差异：原版的类型与策略是分页选择表，这里为下拉；原版“快捷操作”（规则预设）、整表快速编辑、多选删除 / 复制与搜索未迁移（单条代码切换仍可用）。
 
 ## 子规则：与原版一致
 

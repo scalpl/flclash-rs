@@ -264,3 +264,37 @@ fn provider_options_reach_the_injected_provider_and_bad_filters_are_refused() {
     h.fail("custom-save", &["fixture-1", "filter: '(?<'\n", &token, "fixture-1"]);
     assert_eq!(std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(), before);
 }
+
+#[test]
+#[ignore = "owned event core; custom rule list marks, duplicate and form save"]
+fn custom_rules_mark_missing_targets_duplicate_and_save_form_lines() {
+    let h = Harness::new();
+    std::fs::write(
+        h.fixture.0.dir.join("profiles/2.yaml"),
+        "proxies: []\nproxy-groups: [{name: C, type: select, proxies: [DIRECT]}]\nrules: ['DOMAIN,a.invalid,C', 'DOMAIN,b.invalid,Gone', 'MATCH,C']\n",
+    )
+    .unwrap();
+    h.open("2");
+    let s = h.section("rules");
+    let marks: Vec<_> = s.configuration_custom_rows.iter().map(|r| (r.members == "invalid", r.kind.to_string())).collect();
+    assert_eq!(marks[1], (true, "Gone 是一个无效的策略".to_string()));
+    assert!(!marks[0].0 && !marks[2].0);
+    let rules = |h: &Harness| -> Vec<String> {
+        let y: Value = serde_yaml::from_slice(&std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap()).unwrap();
+        y["rules"].as_sequence().unwrap().iter().map(|r| r.as_str().unwrap().to_string()).collect()
+    };
+    // The core refuses the profile while a target is missing; the form's
+    // line for that rule fixes it.
+    let token = s.configuration_custom_rows[0].token.to_string();
+    h.config("custom-save", &["1", "DOMAIN,b.invalid,DIRECT", &token, ""]);
+    let s = h.section("rules");
+    assert!(s.configuration_custom_rows.iter().all(|r| r.members != "invalid"));
+    let token = s.configuration_custom_rows[0].token.to_string();
+    h.config("custom-duplicate", &["0", &token]);
+    assert_eq!(rules(&h), ["DOMAIN,a.invalid,C", "DOMAIN,a.invalid,C", "DOMAIN,b.invalid,DIRECT", "MATCH,C"]);
+    // A new line goes last.
+    let s = h.section("rules");
+    let token = s.configuration_custom_rows[0].token.to_string();
+    h.config("custom-save", &["", "IP-CIDR,10.0.0.0/8,C,src,no-resolve", &token, ""]);
+    assert_eq!(rules(&h).last().unwrap(), "IP-CIDR,10.0.0.0/8,C,src,no-resolve");
+}

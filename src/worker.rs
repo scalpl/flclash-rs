@@ -2604,7 +2604,24 @@ impl Worker {
                     })
                     .collect(),
                 providers: self.store.profiles()?.into_iter().filter(|p| !p.custom).map(|p| p.name).collect(),
+                rule_sets: self
+                    .settings
+                    .config_resources
+                    .rule_providers
+                    .iter()
+                    .map(|p| p.label.clone())
+                    .chain(y["rule-providers"].as_mapping().into_iter().flatten().filter_map(|(k, _)| k.as_str().map(str::to_owned)))
+                    .collect(),
             };
+            // customRuleIssues on the rule list.
+            if self.configuration_custom_section == "rules" {
+                for row in &mut self.configuration_custom_rows {
+                    if let Some(issue) = crate::rule_form::issue(&row.yaml, &context) {
+                        row.members = "invalid".into();
+                        row.kind = issue.into();
+                    }
+                }
+            }
             self.configuration_group_context = serde_json::to_string(&context)?;
             self.configuration_targets = crate::configuration::targets(&raw);
         } else {
@@ -2968,7 +2985,7 @@ impl Worker {
             return Ok(());
         }
         let raw = self.custom_virtual_raw()?;
-        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview") {
+        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview" | "custom-duplicate") {
             arg(1)
         } else {
             arg(2)
@@ -2985,6 +3002,7 @@ impl Worker {
         }
         let next = match action {
             "custom-delete" => crate::custom_profiles::edit(&raw, section, arg(0), None)?,
+            "custom-duplicate" if section == "rules" => crate::custom_profiles::duplicate_rule(&raw, arg(0).parse()?)?,
             "custom-move" => {
                 crate::custom_profiles::move_item(&raw, section, arg(0).parse()?, arg(1).parse()?)?
             }

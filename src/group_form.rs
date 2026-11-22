@@ -57,6 +57,8 @@ pub struct Context {
     pub groups: Vec<(String, String, Vec<String>)>,
     /// Subscriptions a group may `use`.
     pub providers: Vec<String>,
+    /// Rule sets a rule may name: the shared ones and the profile's own.
+    pub rule_sets: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -606,6 +608,7 @@ mod tests {
             nodes: vec![("HK".into(), "ss".into()), ("JP".into(), "vmess".into())],
             groups: vec![("Main".into(), "select".into(), vec!["Auto".into()]), ("Auto".into(), "url-test".into(), vec!["HK".into()])],
             providers: vec!["Sub".into()],
+            rule_sets: vec![],
         }
     }
     #[test]

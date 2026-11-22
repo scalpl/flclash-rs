@@ -834,6 +834,7 @@ fn configuration_examples(
     let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
     crate::configuration_ui::install_provider_form(app);
     crate::configuration_ui::install_group_form(app);
+    crate::configuration_ui::install_rule_form(app);
     let proxy_form = crate::configuration_ui::install_proxy_form(app, {
         let validations = validations.clone();
         move |ticket, code| validations.borrow_mut().push((ticket, code))
@@ -979,6 +980,7 @@ fn configuration_examples(
             nodes: vec![("Local".into(), "ss".into())],
             groups: vec![("Main".into(), "select".into(), vec!["Local".into(), "DIRECT".into()]), ("Automatic".into(), "url-test".into(), vec!["Local".into()])],
             providers: vec!["机场订阅".into()],
+            rule_sets: vec!["ads".into()],
         })?
         .into(),
     );
@@ -1013,6 +1015,34 @@ fn configuration_examples(
     assert!(!save[3].is_empty(), "the edit token goes with the save");
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-custom-group-saved")?;
+    // rules.dart: the rule list marks what the profile lacks; the form edits one.
+    let rules_raw = b"proxies: []
+proxy-groups: [{name: Main, type: select, proxies: [DIRECT]}]
+rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,icmp,Main', 'MATCH,Main']
+";
+    let context = crate::group_form::Context { groups: vec![("Main".into(), "select".into(), vec![])], rule_sets: vec!["ads".into()], ..Default::default() };
+    let mut rule_rows = crate::custom_profiles::view(rules_raw, "rules")?;
+    for row in &mut rule_rows {
+        if let Some(issue) = crate::rule_form::issue(&row.yaml, &context) {
+            row.members = "invalid".into();
+            row.kind = issue.into();
+        }
+    }
+    app.set_configuration_custom_section("rules".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(rule_rows)));
+    frame(app, surface, dir, "configuration-custom-rules")?;
+    click(925.0, 213.0);
+    frame(app, surface, dir, "configuration-custom-rule-form")?;
+    app.invoke_configuration_rule_form("choice".into(), "action".into(), "RULE-SET".into());
+    app.invoke_configuration_rule_form("choice".into(), "rule-set".into(), "ads".into());
+    let code = app.invoke_configuration_rule_form("toggle".into(), "src".into(), "true".into());
+    assert_eq!(code.as_str(), "RULE-SET,ads,Main,src");
+    frame(app, surface, dir, "configuration-custom-rule-form-set")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-rule-form-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-custom-rule-form-restored")?;
+    app.invoke_configuration_saved();
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
         raw, "proxies",

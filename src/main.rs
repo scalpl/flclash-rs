@@ -34,6 +34,7 @@ mod proxies;
 mod proxy_form;
 mod provider_form;
 mod group_form;
+mod rule_form;
 mod proxy_link;
 mod proxy_schema;
 mod request_ui;
@@ -672,6 +673,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     configuration_ui::install_provider_form(&window);
     configuration_ui::install_group_form(&window);
+    configuration_ui::install_rule_form(&window);
     let proxy_form = configuration_ui::install_proxy_form(&window, {
         let tx = command_tx.clone();
         let weak = window.as_weak();

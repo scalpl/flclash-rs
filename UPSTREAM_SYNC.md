@@ -206,3 +206,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：策略组表单
 
 固定 FlClash `lib/views/profiles/custom/groups.dart`（EditProxyGroupView、_GroupOption）、`members.dart`（_GroupMembers、_MemberPicker、_MemberRow）、`providers/state/custom.dart:proxyGroupIssues / proxyGroupLoop / reservedProxyNames`、`enum.dart:GroupType / LoadBalanceStrategy / RuleTarget` → `src/group_form.rs`、`configuration_ui::install_group_form`、worker 策略组上下文（`configuration_group_context`）、表单行 `member` 类型。
+
+## 0.31 开发分支：规则表单
+
+固定 FlClash `lib/views/profiles/custom/rules.dart`（CustomRulesView、_AddOrEditRuleView、_ruleSaveError、_handleDuplicate）、`models/clash_config.dart`（Rule.parse / rawValue / payloadError / _parseRanges）、`enum.dart:RuleAction.hasParams / hasCommaPayload`、`providers/state/custom.dart:customRuleIssues` → `src/rule_form.rs`、`configuration_ui::install_rule_form`、`custom_profiles::duplicate_rule`、worker `custom-duplicate` 与规则列表问题标记。

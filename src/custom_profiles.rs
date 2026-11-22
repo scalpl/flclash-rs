@@ -162,6 +162,14 @@ pub fn items(raw: &[u8], section: &str) -> Result<Vec<(String, String, String)>>
     }
     Ok(items)
 }
+/// CustomRulesView._handleDuplicate: a copy right after the rule.
+pub fn duplicate_rule(raw: &[u8], index: usize) -> Result<Vec<u8>> {
+    let mut y = crate::store::validate_profile(raw)?;
+    let rules = y["rules"].as_sequence_mut().context("配置分类不是列表")?;
+    let rule = rules.get(index).cloned().context("项目已变化，请重新打开")?;
+    rules.insert(index + 1, rule);
+    Ok(serde_yaml::to_string(&y)?.into_bytes())
+}
 pub fn edit(raw: &[u8], section: &str, key: &str, text: Option<&str>) -> Result<Vec<u8>> {
     if !SECTIONS.contains(&section) {
         bail!("未知自定义配置分类");
