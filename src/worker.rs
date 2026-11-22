@@ -72,6 +72,8 @@ pub struct Snapshot {
     /// Shared proxy names and every custom profile's group names, for the
     /// node form's duplicate-name issue (customProxyIssues).
     pub configuration_taken_names: Vec<String>,
+    /// The group form's context (group_form::Context as JSON).
+    pub configuration_group_context: String,
     /// Node form core replies: [ticket, kind ("validate" | "encode" |
     /// "decode"), value, error].
     pub proxy_core_revision: u64,
@@ -79,6 +81,8 @@ pub struct Snapshot {
     pub script_updating: Vec<String>,
     /// ClashProvidersView rows and the open / delete replies.
     pub rule_set_rows: Vec<crate::ConfigurationRuleSetRow>,
+    /// The rows carry this per set; tests wait on the queue itself.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub rule_set_updating: Vec<String>,
     pub rule_set_reply_revision: u64,
     pub rule_set_reply: Vec<String>,
@@ -186,6 +190,7 @@ struct Worker {
     custom_import_download: Option<CustomImportDownload>,
     custom_import_pending: Option<PendingCustomImport>,
     configuration_taken_names: Vec<String>,
+    configuration_group_context: String,
     proxy_core_revision: u64,
     proxy_core_reply: Vec<String>,
     core_helper: Option<(crate::event_core::Helper, Instant)>,
@@ -310,6 +315,7 @@ pub fn run(
         custom_import_download: None,
         custom_import_pending: None,
         configuration_taken_names: Vec::new(),
+        configuration_group_context: String::new(),
         proxy_core_revision: 0,
         proxy_core_reply: Vec::new(),
         core_helper: None,
@@ -1113,7 +1119,7 @@ impl Worker {
     fn command(&mut self, command: Command) -> Result<()> {
         let barrier = match &command {
             Command::Connect(_) | Command::Profile(_, _) | Command::SaveProfileFile(_, _) => true,
-            Command::Configuration(action, _) => matches!(action.as_str(), "custom-save" | "custom-group-save"),
+            Command::Configuration(action, _) => action == "custom-save",
             Command::Action(action) => matches!(
                 action.as_str(),
                 "connect"
@@ -2578,6 +2584,28 @@ impl Worker {
                 );
             }
             self.configuration_taken_names = taken;
+            // customProfileDataProvider for the group form.
+            let y = crate::store::validate_profile(&raw)?;
+            let context = crate::group_form::Context {
+                nodes: self
+                    .settings
+                    .config_resources
+                    .local_proxies
+                    .iter()
+                    .filter_map(|p| Some((p["name"].as_str()?.to_string(), p["type"].as_str().unwrap_or("").to_string())))
+                    .collect(),
+                groups: y["proxy-groups"]
+                    .as_sequence()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|g| {
+                        let proxies = g["proxies"].as_sequence().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_owned)).collect();
+                        Some((g["name"].as_str()?.to_string(), g["type"].as_str().unwrap_or("").to_string(), proxies))
+                    })
+                    .collect(),
+                providers: self.store.profiles()?.into_iter().filter(|p| !p.custom).map(|p| p.name).collect(),
+            };
+            self.configuration_group_context = serde_json::to_string(&context)?;
             self.configuration_targets = crate::configuration::targets(&raw);
         } else {
             self.configuration_custom_rows.clear();
@@ -2940,9 +2968,7 @@ impl Worker {
             return Ok(());
         }
         let raw = self.custom_virtual_raw()?;
-        let supplied = if action == "custom-group-save" {
-            arg(6)
-        } else if matches!(action, "custom-delete" | "custom-delete-preview") {
+        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview") {
             arg(1)
         } else {
             arg(2)
@@ -2968,11 +2994,6 @@ impl Worker {
                 } else {
                     crate::custom_profiles::edit(&raw, section, arg(0), Some(arg(1)))?
                 }
-            }
-            "custom-group-save" => {
-                let code =
-                    crate::custom_profiles::group_code(arg(1), arg(2), arg(3), arg(4), arg(5))?;
-                crate::custom_profiles::edit(&raw, "proxy-groups", arg(0), Some(&code))?
             }
             _ => bail!("未知自定义配置操作"),
         };
@@ -3061,7 +3082,7 @@ impl Worker {
         let original_y: serde_yaml::Value = serde_yaml::from_slice(&original)?;
         next_y["proxies"] = original_y["proxies"].clone();
         let next = serde_yaml::to_string(&next_y)?.into_bytes();
-        if section == "proxy-groups" && matches!(action, "custom-save" | "custom-group-save") {
+        if section == "proxy-groups" && action == "custom-save" {
             if let Some((old, new)) = arg(0).parse::<usize>().ok().and_then(|i| {
                 Some((original_y["proxy-groups"][i]["name"].as_str()?, next_y["proxy-groups"][i]["name"].as_str()?))
             }).filter(|(old, new)| old != new) {
@@ -4694,6 +4715,7 @@ impl Worker {
             custom_import_prompt: self.custom_import_prompt.clone(),
             custom_import_busy: self.custom_import_download.is_some(),
             configuration_taken_names: self.configuration_taken_names.clone(),
+            configuration_group_context: self.configuration_group_context.clone(),
             proxy_core_revision: self.proxy_core_revision,
             proxy_core_reply: self.proxy_core_reply.clone(),
             script_updating: self.resource_downloads.ids(),

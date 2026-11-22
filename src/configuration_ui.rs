@@ -199,6 +199,90 @@ pub fn install_provider_form(window: &AppWindow) {
         current.code().into()
     });
 }
+/// groups.dart EditProxyGroupView on the UI thread. "open" takes the
+/// group's saved name and code (the context is the worker's latest), and
+/// "submit" shows the issues a new form held back.
+pub fn install_group_form(window: &AppWindow) {
+    use crate::{group_form, model, ProxyFormRow};
+    use slint::{ComponentHandle, Model, SharedString};
+    use std::rc::Rc;
+    let form: Rc<std::cell::RefCell<Option<(group_form::GroupForm, bool)>>> = Default::default();
+    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
+    window.set_configuration_group_rows(ModelRc::from(rows.clone()));
+    let weak = window.as_weak();
+    window.on_configuration_group_form(move |action, key, value| {
+        let Some(window) = weak.upgrade() else {
+            return SharedString::new();
+        };
+        let mut state = form.borrow_mut();
+        let rebuild = match action.as_str() {
+            "open" => {
+                let context = serde_json::from_str(&window.get_configuration_group_context()).unwrap_or_default();
+                let presets = window
+                    .get_configuration_filters()
+                    .iter()
+                    .map(|f| crate::filters::Filter { label: f.label.into(), regex: f.regex.into() })
+                    .collect();
+                match group_form::GroupForm::open(&key, &value, context, presets) {
+                    Ok(next) => *state = Some((next, false)),
+                    Err(error) => {
+                        window.set_error_message(error.to_string().into());
+                        *state = None;
+                        return SharedString::new();
+                    }
+                }
+                true
+            }
+            "submit" => {
+                let Some((_, submitted)) = state.as_mut() else {
+                    return SharedString::new();
+                };
+                *submitted = true;
+                false
+            }
+            _ => {
+                let Some((current, _)) = state.as_mut() else {
+                    return SharedString::new();
+                };
+                match current.edit(&action, &key, &value) {
+                    Ok(changed) => changed,
+                    Err(error) => {
+                        window.set_error_message(error.to_string().into());
+                        false
+                    }
+                }
+            }
+        };
+        let (current, submitted) = state.as_ref().unwrap();
+        let deletable = !current.is_new();
+        let next: Vec<ProxyFormRow> = current
+            .rows(deletable)
+            .into_iter()
+            .map(|r| ProxyFormRow {
+                kind: r.kind.into(),
+                key: r.key.into(),
+                title: r.title.into(),
+                value: r.value.into(),
+                hint: r.hint.into(),
+                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
+                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
+                removable: r.removable,
+                invalid: r.invalid,
+            })
+            .collect();
+        if rebuild || next.len() != rows.row_count() {
+            rows.set_vec(next);
+        } else {
+            for (i, row) in next.into_iter().enumerate() {
+                if rows.row_data(i).is_some_and(|old| old != row) {
+                    rows.set_row_data(i, row);
+                }
+            }
+        }
+        window.set_configuration_group_issues(current.issues(*submitted).join("；").into());
+        current.code().into()
+    });
+}
 pub fn install_proxy_form(
     window: &AppWindow,
     validate: impl Fn(String, String) + 'static,

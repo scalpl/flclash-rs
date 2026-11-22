@@ -133,39 +133,6 @@ pub fn save_provider_options(raw: &[u8], name: &str, entry: &str) -> Result<Vec<
     }
     Ok(serde_yaml::to_string(&y)?.into_bytes())
 }
-pub fn group_code(
-    name: &str,
-    kind: &str,
-    members: &str,
-    providers: &str,
-    extra: &str,
-) -> Result<String> {
-    let mut y: Value = serde_yaml::from_str(extra)?;
-    if !y.is_mapping() {
-        bail!("策略组代码需要 YAML 对象");
-    }
-    if !["select", "url-test", "fallback", "load-balance"].contains(&kind) {
-        bail!("未知策略组类型");
-    }
-    y["name"] = name.trim().into();
-    y["type"] = kind.into();
-    for (key, source) in [("proxies", members), ("use", providers)] {
-        let values: Vec<Value> = source
-            .lines()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(Into::into)
-            .collect();
-        if !values.is_empty() {
-            y[key] = Value::Sequence(values);
-        } else {
-            y.as_mapping_mut()
-                .unwrap()
-                .shift_remove(Value::String(key.into()));
-        }
-    }
-    Ok(serde_yaml::to_string(&y)?)
-}
 pub fn token(raw: &[u8]) -> String {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     raw.hash(&mut h);

@@ -192,7 +192,6 @@ pub fn merged(previous: &Mapping, options: &Options) -> Mapping {
 }
 
 pub struct ProviderForm {
-    pub name: String,
     pub options: Options,
     previous: Mapping,
     /// `_shown`: options listed even when added but still empty.
@@ -202,7 +201,8 @@ pub struct ProviderForm {
 }
 
 impl ProviderForm {
-    pub fn open(name: &str, entry_yaml: &str, presets: Vec<crate::filters::Filter>) -> Result<Self> {
+    /// `_name` is the provider's, which the caller saves the entry under.
+    pub fn open(_name: &str, entry_yaml: &str, presets: Vec<crate::filters::Filter>) -> Result<Self> {
         let previous = match serde_yaml::from_str::<Value>(entry_yaml)? {
             Value::Mapping(m) => m,
             Value::Null => Mapping::new(),
@@ -210,7 +210,7 @@ impl ProviderForm {
         };
         let options = Options::parse(&previous);
         let shown = OPTIONS.iter().map(|(k, _, _)| *k).filter(|k| options.is_set(k)).collect();
-        Ok(Self { name: name.into(), options, previous, shown, presets })
+        Ok(Self { options, previous, shown, presets })
     }
 
     /// The entry to store, as YAML.

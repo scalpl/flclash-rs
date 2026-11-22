@@ -833,6 +833,7 @@ fn configuration_examples(
     // The node form handler and its core validation requests (no core here).
     let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
     crate::configuration_ui::install_provider_form(app);
+    crate::configuration_ui::install_group_form(app);
     let proxy_form = crate::configuration_ui::install_proxy_form(app, {
         let validations = validations.clone();
         move |ticket, code| validations.borrow_mut().push((ticket, code))
@@ -859,37 +860,6 @@ fn configuration_examples(
             d.into(),
             e.into(),
         ])
-    });
-    let captured = calls.clone();
-    app.on_configuration_group_save(move |a, b, c, d, e, f, g| {
-        captured.borrow_mut().push(vec![
-            "group-save".into(),
-            a.into(),
-            b.into(),
-            c.into(),
-            d.into(),
-            e.into(),
-            f.into(),
-            g.into(),
-        ])
-    });
-    app.on_configuration_group_encode(|name, kind, members, providers, code| {
-        crate::custom_profiles::group_code(&name, &kind, &members, &providers, &code)
-            .unwrap()
-            .into()
-    });
-    app.on_configuration_group_parse(|code| {
-        let y: serde_yaml::Value = serde_yaml::from_str(&code).unwrap();
-        let raw = serde_yaml::to_string(&serde_yaml::Value::Mapping(
-            serde_yaml::Mapping::from_iter([
-                ("proxies".into(), serde_yaml::Value::Sequence(vec![])),
-                ("proxy-groups".into(), serde_yaml::Value::Sequence(vec![y])),
-            ]),
-        ))
-        .unwrap();
-        crate::custom_profiles::view(raw.as_bytes(), "proxy-groups")
-            .unwrap()
-            .remove(0)
     });
     let click = |x: f32, y: f32| {
         let position = slint::LogicalPosition::new(x, y);
@@ -1003,6 +973,15 @@ fn configuration_examples(
         &[],
     );
     app.set_configuration_custom_section("proxy-groups".into());
+    // The worker's group context: local nodes, the profile's groups, subscriptions.
+    app.set_configuration_group_context(
+        serde_json::to_string(&crate::group_form::Context {
+            nodes: vec![("Local".into(), "ss".into())],
+            groups: vec![("Main".into(), "select".into(), vec!["Local".into(), "DIRECT".into()]), ("Automatic".into(), "url-test".into(), vec!["Local".into()])],
+            providers: vec!["机场订阅".into()],
+        })?
+        .into(),
+    );
     app.set_configuration_custom_token(crate::custom_profiles::token(raw).into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
         raw,
@@ -1012,15 +991,26 @@ fn configuration_examples(
     frame(app, surface, dir, "configuration-custom-groups")?;
     click(970.0, 197.0);
     frame(app, surface, dir, "configuration-custom-group-editor")?;
+    // groups.dart: options apply to the type; a load-balance group offers its strategy.
+    let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_group_form("choice".into(), "type".into(), "load-balance".into())).unwrap();
+    assert_eq!(code["type"], "load-balance");
+    app.invoke_configuration_group_form("add".into(), "".into(), "strategy".into());
+    app.invoke_configuration_group_form("add".into(), "".into(), "provider:机场订阅".into());
+    app.invoke_configuration_group_form("up".into(), "run:2".into(), "".into());
+    frame(app, surface, dir, "configuration-custom-group-form-edited")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-group-form-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-custom-group-form-restored")?;
     click(1050.0, 740.0);
-    assert!(
-        calls.borrow().iter().any(|v| v[0] == "group-save"
-            && v[2] == "Main"
-            && v[3] == "select"
-            && v[4].contains("Local")
-            && !v[7].is_empty()),
-        "group form must dispatch members and the edit token"
-    );
+    let save = calls.borrow().iter().rev().find(|v| v[0] == "custom-save").cloned().expect("group form saves its code");
+    let saved: serde_yaml::Value = serde_yaml::from_str(&save[2]).unwrap();
+    assert_eq!(saved["name"], "Main");
+    assert_eq!(saved["proxies"], serde_yaml::from_str::<serde_yaml::Value>("[Local, DIRECT]").unwrap());
+    assert_eq!(saved["use"][0], "机场订阅");
+    assert_eq!(saved["use-position"]["机场订阅"], 1);
+    assert_eq!(saved["strategy"], "consistent-hashing");
+    assert!(!save[3].is_empty(), "the edit token goes with the save");
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-custom-group-saved")?;
     app.set_configuration_custom_section("proxies".into());

@@ -202,3 +202,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：筛选与外部资源
 
 固定 FlClash `lib/views/config/filters.dart`、`lib/models/config.dart:Filter`、`lib/features/form/filter.dart`（filterParts / joinFilterParts / isAppliedTo / checkFilters）、`core/filter.go:handleValidateFilters`（`filter.validate`）→ `src/filters.rs`、worker `filter_command`、`Resources.filters`、`tools.rs` 恢复合并、“筛选”标签；`lib/views/profiles/custom/providers.dart`（CustomProvidersView、_ProviderOption、_ProxyProviderOptionsView）、`members.dart:_ProviderFilters`、`models/clash_config.dart:ProxyProviderOptions.definition`、`providers/state/custom.dart:customReferencedProviders` → `src/provider_form.rs`、`custom_profiles::provider_rows / save_provider_options`、`configuration_ui::install_provider_form`、自定义配置“外部资源”分类。
+
+## 0.31 开发分支：策略组表单
+
+固定 FlClash `lib/views/profiles/custom/groups.dart`（EditProxyGroupView、_GroupOption）、`members.dart`（_GroupMembers、_MemberPicker、_MemberRow）、`providers/state/custom.dart:proxyGroupIssues / proxyGroupLoop / reservedProxyNames`、`enum.dart:GroupType / LoadBalanceStrategy / RuleTarget` → `src/group_form.rs`、`configuration_ui::install_group_form`、worker 策略组上下文（`configuration_group_context`）、表单行 `member` 类型。

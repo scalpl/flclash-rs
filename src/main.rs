@@ -33,6 +33,7 @@ mod profile_ops;
 mod proxies;
 mod proxy_form;
 mod provider_form;
+mod group_form;
 mod proxy_link;
 mod proxy_schema;
 mod request_ui;
@@ -669,19 +670,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             )
         }
     });
-    window.on_configuration_group_encode({
-        let weak = window.as_weak();
-        move |a, b, c, d, e| match custom_profiles::group_code(&a, &b, &c, &d, &e) {
-            Ok(code) => code.into(),
-            Err(error) => {
-                if let Some(w) = weak.upgrade() {
-                    w.set_error_message(error.to_string().into());
-                }
-                SharedString::default()
-            }
-        }
-    });
     configuration_ui::install_provider_form(&window);
+    configuration_ui::install_group_form(&window);
     let proxy_form = configuration_ui::install_proxy_form(&window, {
         let tx = command_tx.clone();
         let weak = window.as_weak();
@@ -690,40 +680,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let mut proxy_core_revision = 0;
-    window.on_configuration_group_parse({
-        let weak = window.as_weak();
-        move |code| match custom_profiles::row(&code) {
-            Ok(row) => row,
-            Err(error) => {
-                if let Some(w) = weak.upgrade() {
-                    w.set_error_message(error.to_string().into());
-                }
-                ConfigurationCustomRow::default()
-            }
-        }
-    });
-    window.on_configuration_group_save({
-        let tx = command_tx.clone();
-        let weak = window.as_weak();
-        move |a, b, c, d, e, f, g| {
-            send(
-                &tx,
-                Command::Configuration(
-                    "custom-group-save".into(),
-                    vec![
-                        a.into(),
-                        b.into(),
-                        c.into(),
-                        d.into(),
-                        e.into(),
-                        f.into(),
-                        g.into(),
-                    ],
-                ),
-                &weak,
-            )
-        }
-    });
     window.on_save_profile_file(move |id, text| {
         send(&tx, Command::SaveProfileFile(id.into(), text.into()), &weak)
     });
@@ -1040,6 +996,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             window.set_configuration_importing(s.custom_import_busy);
             *proxy_form.taken.borrow_mut() = s.configuration_taken_names.clone();
+            if window.get_configuration_group_context().as_str() != s.configuration_group_context {
+                window.set_configuration_group_context(s.configuration_group_context.as_str().into());
+            }
             if proxy_core_revision != s.proxy_core_revision {
                 proxy_core_revision = s.proxy_core_revision;
                 proxy_form.accept(&window, &s.proxy_core_reply);

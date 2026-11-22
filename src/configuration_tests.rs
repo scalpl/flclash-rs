@@ -240,17 +240,10 @@ fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
     h.open("2");
     let s = h.section("proxy-groups");
     let item = &s.configuration_custom_rows[0];
+    // The group form's save: its code under the group's key.
     h.config(
-        "custom-group-save",
-        &[
-            &item.key,
-            "CustomMain",
-            "select",
-            "local-one\nDIRECT",
-            "",
-            &item.yaml,
-            &item.token,
-        ],
+        "custom-save",
+        &[&item.key, "name: CustomMain\ntype: select\nproxies: [local-one, DIRECT]\n", &item.token, ""],
     );
     let raw = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
     let y: serde_yaml::Value = serde_yaml::from_slice(&raw).unwrap();
@@ -317,16 +310,8 @@ fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
     }
     let s = h.section("proxy-groups");
     h.config(
-        "custom-group-save",
-        &[
-            "",
-            "FromSubscription",
-            "select",
-            "",
-            "fixture-1",
-            "name: FromSubscription\ntype: select\n",
-            &s.configuration_custom_token,
-        ],
+        "custom-save",
+        &["", "name: FromSubscription\ntype: select\nuse: [fixture-1]\n", &s.configuration_custom_token, ""],
     );
     assert_eq!(
         h.api.get(&["proxies"]).unwrap()["proxies"]["FromSubscription"]["all"][0],
