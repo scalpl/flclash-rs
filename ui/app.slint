@@ -1645,13 +1645,13 @@ export component AppWindow inherits Window {
                     Action { label: "更新地理数据库"; enabled: !root.busy && root.connected; clicked => { root.tool-action("update-geo", "", "", "", ""); } }
                     Rectangle { horizontal-stretch: 1; }
                 }
-                Caption { text: "显示当前内核的代理集合、规则集合，以及本机地理数据库。共享规则与脚本可在下方管理，图标资源仍待移植。"; wrap: word-wrap; }
+                Caption { text: "显示当前内核的代理集合、规则集合，以及本机地理数据库。共享规则、脚本与规则集合在“规则与脚本”中管理，图标资源仍待移植。"; wrap: word-wrap; }
                 if root.resource-rows.length == 0: Caption { text: root.connected ? "当前没有资源，请刷新" : "连接内核后加载资源"; }
                 ListView { vertical-stretch: 1;
                     for row in root.resource-rows: Card { height: 80px;
                         HorizontalLayout { padding: 16px; spacing: 12px;
                             VerticalLayout { Heading { text: row.title; overflow: elide; } Caption { text: row.detail; overflow: elide; } }
-                            Action { label: row.tail == "update" ? "更新" : "本地"; enabled: row.tail == "update" && !root.busy; clicked => { root.tool-action("update-resource", row.id, "", "", ""); } }
+                            Action { width: 96px; label: row.tail == "update" ? "更新" : row.tail == "updating" ? "正在更新" : "本地"; enabled: row.tail == "update" && !root.busy; clicked => { root.tool-action("update-resource", row.id, "", "", ""); } }
                         }
                     }
                 }

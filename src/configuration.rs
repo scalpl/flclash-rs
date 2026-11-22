@@ -450,7 +450,7 @@ pub fn affects_runtime(
         // it; reloading an unaffected profile is harmless and avoids reading
         // every profile file here.
         return before.local_proxies != after.local_proxies
-            || before.rule_providers != after.rule_providers
+            || !crate::rule_sets::same_definitions(&before.rule_providers, &after.rule_providers)
             || old.proxy_dialers != new.proxy_dialers;
     }
     let a = &old.extension;

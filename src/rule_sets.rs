@@ -437,6 +437,26 @@ pub fn updated(provider: &RuleProvider, home: &Path) -> Option<u64> {
     modified.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
 }
 
+/// Whether two lists define the same sets for the core. An update time
+/// alone does not, so a refresh reloads the provider instead of the profile
+/// (clash_providers.dart _reloadIfReferenced).
+pub fn same_definitions(a: &[RuleProvider], b: &[RuleProvider]) -> bool {
+    let key = |p: &RuleProvider| (p.id.clone(), p.label.clone(), p.url.clone(), p.behavior.clone(), p.format.clone());
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| key(x) == key(y))
+}
+
+/// The shared sets the active custom profile gets injected, by label: the
+/// sets it references and does not define itself (`remoteProviderOf`
+/// matches by path; here the profile's own definitions are excluded).
+pub fn injected<'a>(raw: &[u8], providers: &'a [RuleProvider]) -> Vec<&'a RuleProvider> {
+    let Ok(y) = serde_yaml::from_slice::<Value>(raw) else { return Vec::new() };
+    let used = crate::config_references::rule_sets(&y);
+    providers
+        .iter()
+        .filter(|p| used.contains(&p.label) && y["rule-providers"].get(p.label.as_str()).is_none())
+        .collect()
+}
+
 /// What a dialog opened on: a sync or another edit changes it.
 pub fn token(provider: &RuleProvider) -> String {
     format!("{}:{}:{}:{}:{}", provider.file_name(), provider.last_update, provider.label, provider.behavior, provider.format)
@@ -459,19 +479,29 @@ pub fn ago(time: u64) -> String {
 #[derive(Default)]
 pub struct Compiles {
     queue: std::collections::VecDeque<(String, bool)>,
-    running: Option<(String, String, std::sync::mpsc::Receiver<anyhow::Result<serde_json::Value>>, std::thread::JoinHandle<()>)>,
+    running: Option<Running>,
+}
+struct Running {
+    id: String,
+    file_name: String,
+    definition: Mapping,
+    receive: std::sync::mpsc::Receiver<anyhow::Result<serde_json::Value>>,
+    thread: std::thread::JoinHandle<()>,
 }
 pub struct Compiled {
     pub id: String,
     /// The set's file name when the job started; a url edited meanwhile
     /// makes the result stale.
     pub file_name: String,
+    /// The injected definition when the job started: a first download or
+    /// first mrs changes it, which only a profile reload picks up.
+    pub definition: Mapping,
     pub result: anyhow::Result<serde_json::Value>,
 }
 impl Compiles {
     /// `download`: fetch the url afresh; otherwise compile the local file.
     pub fn enqueue(&mut self, id: &str, download: bool) {
-        if self.running.as_ref().is_some_and(|(r, _, _, _)| r == id) || self.queue.iter().any(|(q, _)| q == id) {
+        if self.running.as_ref().is_some_and(|r| r.id == id) || self.queue.iter().any(|(q, _)| q == id) {
             return;
         }
         self.queue.push_back((id.into(), download));
@@ -481,7 +511,7 @@ impl Compiles {
     }
     /// Sets waiting for or in a compile, shown as updating.
     pub fn ids(&self) -> Vec<String> {
-        self.running.iter().map(|(id, _, _, _)| id.clone()).chain(self.queue.iter().map(|(id, _)| id.clone())).collect()
+        self.running.iter().map(|r| r.id.clone()).chain(self.queue.iter().map(|(id, _)| id.clone())).collect()
     }
     /// Starts the next job and returns a finished one, if any.
     pub fn tick(
@@ -490,17 +520,15 @@ impl Compiles {
         home: &Path,
         native: Option<crate::event_core::Client>,
     ) -> Option<Compiled> {
-        if let Some((id, file_name, receive, _)) = &self.running {
-            let result = match receive.try_recv() {
+        if let Some(running) = &self.running {
+            let result = match running.receive.try_recv() {
                 Ok(result) => result,
                 Err(std::sync::mpsc::TryRecvError::Empty) => return None,
                 Err(_) => Err(anyhow::anyhow!("规则集合更新异常结束")),
             };
-            let (id, file_name) = (id.clone(), file_name.clone());
-            if let Some((_, _, _, thread)) = self.running.take() {
-                let _ = thread.join();
-            }
-            return Some(Compiled { id, file_name, result });
+            let running = self.running.take()?;
+            let _ = running.thread.join();
+            return Some(Compiled { id: running.id, file_name: running.file_name, definition: running.definition, result });
         }
         let (id, download) = self.queue.pop_front()?;
         let Some(provider) = providers.iter().find(|p| p.id == id).cloned() else {
@@ -508,6 +536,7 @@ impl Compiles {
         };
         let home = home.to_path_buf();
         let file_name = provider.file_name();
+        let definition = provider.definition(&home);
         let (send, receive) = std::sync::mpsc::channel();
         let thread = std::thread::Builder::new()
             .name("rule-set-compile".into())
@@ -529,7 +558,7 @@ impl Compiles {
                 let _ = send.send(result);
             })
             .ok()?;
-        self.running = Some((id, file_name, receive, thread));
+        self.running = Some(Running { id, file_name, definition, receive, thread });
         None
     }
 }
@@ -664,7 +693,24 @@ mod tests {
         assert!(renamed_references(store, "absent", "x").unwrap().is_empty());
     }
 
-    fn migration_fixture() ->(crate::profile_ops::tests::Fixture, crate::store::Settings) {
+    #[test]
+    fn definitions_ignore_update_times_and_injection_skips_own_sets() {
+        let mut a = provider("ads", "", "domain", "text");
+        let mut b = a.clone();
+        b.last_update = 9;
+        assert!(same_definitions(&[a.clone()], &[b.clone()]));
+        b.behavior = "ipcidr".into();
+        assert!(!same_definitions(&[a.clone()], &[b]));
+        assert!(!same_definitions(&[a.clone()], &[]));
+        a.id = "2".into();
+        let sets = vec![provider("web", "", "domain", "text"), provider("own", "", "domain", "text"), provider("unused", "", "domain", "text")];
+        let raw = b"rules: ['RULE-SET,web,REJECT', 'RULE-SET,own,DIRECT']\nrule-providers: {own: {type: inline, behavior: domain, payload: []}}\n";
+        let labels: Vec<_> = injected(raw, &sets).iter().map(|p| p.label.as_str()).collect();
+        assert_eq!(labels, ["web"]);
+        assert!(injected(b"not: [yaml", &sets).is_empty());
+    }
+
+    fn migration_fixture() -> (crate::profile_ops::tests::Fixture, crate::store::Settings) {
         let fixture = crate::profile_ops::tests::Fixture::new();
         let custom = |id: &str| crate::store::Profile {
             id: id.into(),

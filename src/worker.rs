@@ -2508,6 +2508,20 @@ impl Worker {
             }
             "update-resource" => {
                 let (kind, name) = a.split_once(':').context("无效资源")?;
+                if kind == "app-rules" {
+                    let set = self
+                        .settings
+                        .config_resources
+                        .rule_providers
+                        .iter()
+                        .find(|p| p.id == name && p.is_remote())
+                        .context("规则集合已删除")?;
+                    self.rule_set_compiles.enqueue(&set.id, true);
+                    self.tool_info = format!("正在同步规则集合：{}", set.label);
+                    self.load_resources()?;
+                    self.status = self.tool_info.clone();
+                    return Ok(());
+                }
                 if !matches!(kind, "proxies" | "rules") {
                     bail!("该资源不能通过控制接口更新");
                 }
@@ -3653,6 +3667,42 @@ impl Worker {
         }
         Ok(())
     }
+    /// clash_providers.dart _reloadIfReferenced: new content under the same
+    /// definition reloads just that provider when the running profile is
+    /// injected with it; a failed reload falls back to reloading the profile.
+    fn reload_rule_set(&mut self, label: &str, whole: bool) {
+        if self.child.is_none() || self.api.is_none() {
+            return;
+        }
+        let Ok(profiles) = self.store.profiles() else { return };
+        let Some(active) = profiles.iter().find(|p| p.id == self.settings.active_profile && p.custom).cloned() else {
+            return;
+        };
+        let Ok(raw) = crate::profile_ops::raw(&self.store, &active.id) else { return };
+        if !crate::rule_sets::injected(&raw, &self.settings.config_resources.rule_providers)
+            .iter()
+            .any(|p| p.label == label)
+        {
+            return;
+        }
+        let reloaded = if whole {
+            Err(anyhow::anyhow!("集合定义已变化"))
+        } else {
+            self.api().and_then(|api| api.request(Method::PUT, &["providers", "rules", label], None).map(|_| ()))
+        };
+        if let Err(error) = reloaded {
+            if !whole {
+                self.push_log(format!("[客户端] 重新加载规则集合 {label} 失败：{error:#}"));
+            }
+            let fallback = self
+                .store
+                .runtime_with_profiles(&self.settings, &raw, &active, &profiles)
+                .and_then(|yaml| self.reload_profile(&String::from_utf8_lossy(&yaml), &active.id));
+            if let Err(error) = fallback {
+                self.push_log(format!("[客户端] 重新应用配置失败：{error:#}"));
+            }
+        }
+    }
     /// clash_providers.dart putProvider with database.dart ClashProviders.put:
     /// a rename rewrites every custom profile's references with it, and the
     /// old cache goes once the file name changed.
@@ -3682,7 +3732,12 @@ impl Worker {
             Some(slot) => *slot = provider.clone(),
             None => list.push(provider.clone()),
         }
+        let content = restore.is_some();
+        let before = self.settings.config_resources.rule_providers.clone();
         self.commit_rule_sets(next, files, restore)?;
+        if content && crate::rule_sets::same_definitions(&before, &self.settings.config_resources.rule_providers) {
+            self.reload_rule_set(&provider.label, false);
+        }
         if let Some(old) = previous.filter(|old| old.file_name() != provider.file_name()) {
             crate::rule_sets::clear_cache(&old, &self.store.dir);
         }
@@ -3722,7 +3777,21 @@ impl Worker {
             provider.with_info(&info);
             provider.last_update = crate::subscriptions::unix_now();
             let label = provider.label.clone();
+            // A new behavior / format is a change the commit reloads; the
+            // same shape reloads the provider, or the profile when the
+            // injected definition moved (first download or first mrs).
+            let moved = provider.definition(&self.store.dir) != done.definition;
+            let reshaped = !crate::rule_sets::same_definitions(
+                &self.settings.config_resources.rule_providers,
+                &next.config_resources.rule_providers,
+            );
             self.commit_configuration(next, self.store.profiles()?)?;
+            if !reshaped {
+                self.reload_rule_set(&label, moved);
+            }
+            if !self.resources.is_empty() && self.api.is_some() {
+                let _ = self.load_resources();
+            }
             self.status = format!("已更新规则集合：{label}");
             Ok(())
         });
@@ -3972,6 +4041,20 @@ impl Worker {
     fn load_resources(&mut self) -> Result<()> {
         let api = self.api()?;
         let mut rows = Vec::new();
+        let injected: Vec<crate::rule_sets::RuleProvider> = self
+            .store
+            .profiles()?
+            .into_iter()
+            .find(|p| p.id == self.settings.active_profile && p.custom)
+            .and_then(|p| crate::profile_ops::raw(&self.store, &p.id).ok())
+            .map(|raw| {
+                crate::rule_sets::injected(&raw, &self.settings.config_resources.rule_providers)
+                    .into_iter()
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let updating = self.rule_set_compiles.ids();
         for (kind, label) in [("proxies", "代理集合"), ("rules", "规则集合")] {
             let data = api.get(&["providers", kind])?;
             if let Some(providers) = data["providers"].as_object() {
@@ -3980,6 +4063,24 @@ impl Worker {
                     let count = value["ruleCount"]
                         .as_u64()
                         .or_else(|| value["proxies"].as_array().map(|items| items.len() as u64));
+                    // An app rule set: a remote one syncs through the app's
+                    // download (remoteProviderOf / syncRemote), a local one is
+                    // edited on the rule-set page.
+                    if let Some(set) = injected.iter().find(|p| kind == "rules" && p.label == *name) {
+                        let state = if updating.contains(&set.id) { " · 正在更新" } else { "" };
+                        rows.push(ItemRow {
+                            id: format!("app-rules:{}", set.id).into(),
+                            title: name.clone().into(),
+                            detail: format!(
+                                "{label} · 应用{} · {} 项{state}",
+                                if set.is_remote() { "远程" } else { "本地" },
+                                count.map(|n| n.to_string()).unwrap_or_else(|| "—".into())
+                            )
+                            .into(),
+                            tail: if !state.is_empty() { "updating" } else if set.is_remote() { "update" } else { "local" }.into(),
+                        });
+                        continue;
+                    }
                     rows.push(ItemRow {
                         id: format!("{kind}:{name}").into(),
                         title: name.clone().into(),

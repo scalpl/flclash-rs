@@ -194,3 +194,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：规则集合管理页（第 2 批）
 
 固定 FlClash `lib/views/config/providers.dart`（ClashProvidersView、_ProviderForm、_validateProviderUrl、_RuleSetUpdateTime）、`lib/providers/actions/clash_providers.dart`（putProvider、_compileContent、delProvider、profilesUsing、_clearCache）、`lib/providers/database.dart:ClashProviders.put / order`（改名改写 `rulesDao.renameRuleProvider` 与覆写引用）、`lib/features/form/named_url_form.dart` 与 `lib/common/input_entries.dart:parseUrlInput`、`core/provider.go:handleDumpRuleSet` → `src/rule_sets.rs`（label_issue、url_issue、url_stem、parse_urls、users、renamed_references、compile_content、token、ago）、worker `rule_set_command` / `put_rule_set`、`ui/configuration.slint` 规则集合标签与 rs-* 弹窗、`platform::choose_rule_set_import`。
+
+## 0.31 开发分支：规则集合资源入口（第 3 批）
+
+固定 FlClash `lib/providers/actions/proxies.dart:updateProvider`、`lib/views/proxies/providers.dart:_probeFile / _isSyncable`、`lib/providers/actions/clash_providers.dart:remoteProviderOf / syncRemote / _reloadIfReferenced` → `rule_sets::same_definitions / injected`、`Compiles` 记录起始定义、worker `reload_rule_set`、`load_resources` 的 `app-rules:` 行与 `update-resource` 分支、`configuration::affects_runtime` 忽略更新时间。原版无规则集合定时更新。

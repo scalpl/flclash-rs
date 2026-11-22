@@ -1379,6 +1379,20 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.set_upload_chart(sparkline(&[0.0; 60], "#83baff"));
     app.set_download_chart(sparkline(&[0.0; 60], "#007aff"));
     app.show()?;
+    // Resources: a core provider, and shared sets (a remote one syncs).
+    app.set_connected(true);
+    let resource = |id: &str, title: &str, detail: &str, tail: &str| crate::ItemRow {
+        id: id.into(),
+        title: title.into(),
+        detail: detail.into(),
+        tail: tail.into(),
+    };
+    app.set_resource_rows(ModelRc::new(VecModel::from(vec![
+        resource("rules:subscription", "订阅规则", "规则集合 · HTTP · 1200 项", "update"),
+        resource("app-rules:1", "广告拦截", "规则集合 · 应用本地 · 3 项", "local"),
+        resource("app-rules:2", "中国大陆 IP", "规则集合 · 应用远程 · 8412 项", "update"),
+        resource("app-rules:3", "Apple 服务", "规则集合 · 应用远程 · 120 项 · 正在更新", "updating"),
+    ])));
     for dark in [false, true] {
         app.set_dark(dark);
         for (page, name) in [

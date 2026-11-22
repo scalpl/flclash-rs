@@ -107,3 +107,77 @@ fn rule_set_page_creates_renames_edits_and_guards_deletes() {
     assert!(row.remote && !row.editable && !row.updating);
     h.fail("rule-set-import-url", &["", "", "http://127.0.0.1:9/cn.list"]);
 }
+
+/// Serves `body` for every request on a loopback port and counts requests.
+fn serve(body: &'static str) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/remote-set.txt", listener.local_addr().unwrap());
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = hits.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            let mut buffer = [0u8; 4096];
+            let _ = stream.read(&mut buffer);
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        }
+    });
+    (url, hits)
+}
+
+#[test]
+#[ignore = "owned event core and a loopback rule-set server; resources entry and in-place reloads"]
+fn shared_sets_sync_from_resources_and_reload_in_place() {
+    let h = Harness::new();
+    let (url, hits) = serve("+.remote.invalid\n+.second.invalid\n");
+    h.open("");
+    let s = h.config("rule-set-save", &["", "local", "payload: ['+.one.invalid']\n", ""]);
+    let local = s.settings.config_resources.rule_providers[0].clone();
+    h.config("rule-set-import-url", &["remote", &url, ""]);
+    let s = h.wait(|s| s.rule_set_updating.is_empty() && s.status.contains("规则集合"));
+    assert!(s.status.contains("已更新规则集合：remote"), "{}", s.status);
+    let remote = s.settings.config_resources.rule_providers.iter().find(|p| p.label == "remote").unwrap().clone();
+    assert_eq!((remote.behavior.as_str(), remote.format.as_str()), ("domain", "text"));
+    assert!(remote.compiled_path(&h.fixture.0.dir).is_file());
+
+    std::fs::write(
+        h.fixture.0.dir.join("profiles/2.yaml"),
+        "proxies: []\nproxy-groups: [{name: C, type: select, proxies: [DIRECT]}]\nrules: ['RULE-SET,local,REJECT', 'RULE-SET,remote,REJECT', 'MATCH,C']\n",
+    )
+    .unwrap();
+    h.tx.send(Command::Profile("2".into(), "apply".into())).unwrap();
+    let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    h.open("");
+    let count = |name: &str| h.api.get(&["providers", "rules"]).unwrap()["providers"][name]["ruleCount"].as_u64();
+    assert_eq!(count("local"), Some(1));
+    assert_eq!(count("remote"), Some(2));
+
+    // _reloadIfReferenced: same shape, new content, the runtime file stays.
+    let runtime = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
+    let token = crate::rule_sets::token(&local);
+    h.config("rule-set-save", &[&local.id, "local", "payload: ['+.one.invalid', '+.two.invalid', '+.three.invalid']\n", &token]);
+    assert_eq!(count("local"), Some(3));
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(), runtime);
+
+    // The resources page lists the shared sets; the remote one syncs through
+    // the app's download (proxies.dart updateProvider / syncRemote).
+    h.tool("resources", &[]);
+    let s = h.wait(|s| s.resources.iter().any(|r| r.id.starts_with("app-rules:")) || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    let row = |s: &Snapshot, title: &str| s.resources.iter().find(|r| r.title == title).cloned().unwrap();
+    assert_eq!(row(&s, "remote").id, format!("app-rules:{}", remote.id).as_str());
+    assert_eq!(row(&s, "remote").tail, "update");
+    assert_eq!(row(&s, "local").tail, "local");
+    assert!(row(&s, "local").detail.contains("应用本地"), "{}", row(&s, "local").detail);
+    let before = hits.load(std::sync::atomic::Ordering::SeqCst);
+    h.tool("update-resource", &[&format!("app-rules:{}", remote.id)]);
+    let s = h.wait(|s| s.rule_set_updating.is_empty() && (s.status.contains("已更新规则集合") || s.status.contains("失败")));
+    assert!(s.status.contains("已更新规则集合：remote"), "{}", s.status);
+    assert!(hits.load(std::sync::atomic::Ordering::SeqCst) > before, "downloaded again");
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(), runtime, "no profile reload for a same-shape refresh");
+    assert_eq!(row(&s, "remote").tail, "update");
+    assert_eq!(count("remote"), Some(2));
+}
