@@ -6,9 +6,10 @@
 //! provider's name, which the runtime merges into the injected provider.
 //!
 //! Adaptation: the filter members are rows here (one per backtick part,
-//! include then exclude) instead of reorderable chips, and keys this form
-//! does not manage (a profile's own `type` / `path` / `dialer-proxy` /
-//! `exclude-type`) stay in the entry.
+//! include then exclude, titled by the 筛选 preset they come from) without
+//! the display-only reordering (`memberLayout`, which no config carries),
+//! and keys this form does not manage (a profile's own `type` / `path` /
+//! `dialer-proxy` / `exclude-type`) stay in the entry.
 use crate::proxy_form::Row;
 use anyhow::{bail, Result};
 use serde_yaml::{Mapping, Value};
@@ -224,35 +225,29 @@ impl ProviderForm {
     pub fn rows(&self) -> Vec<Row> {
         let header = |title: &str| Row { kind: "header".into(), title: title.into(), ..Default::default() };
         let mut rows = vec![header("筛选")];
+        // _MemberRow: a part shows its preset's label, chipped by its run.
         let preset_of = |part: &str| self.presets.iter().find(|f| f.regex == part).map(|f| f.label.clone());
-        for (kind, title, parts) in [("filter", "包含", &self.options.filter), ("exclude", "排除", &self.options.exclude_filter)] {
+        for (kind, chip, parts) in [("filter", "筛选", &self.options.filter), ("exclude", "排除筛选", &self.options.exclude_filter)] {
             for (i, part) in parts.iter().enumerate() {
                 rows.push(Row {
-                    kind: "text".into(),
+                    kind: "member".into(),
                     key: format!("{kind}:{i}"),
-                    title: match preset_of(part) {
-                        Some(label) => format!("{title} · {label}"),
-                        None => title.into(),
-                    },
-                    value: part.clone(),
-                    hint: "正则".into(),
+                    title: preset_of(part).unwrap_or_else(|| part.clone()),
+                    value: chip.into(),
                     removable: true,
-                    invalid: part.is_empty(),
                     ..Default::default()
                 });
             }
         }
-        // _MemberPicker: presets not yet applied, then a regex of one's own.
+        // _MemberPicker: the 筛选 presets each run does not apply yet.
         let mut choices = vec!["添加筛选".to_string()];
         let mut keys = Vec::new();
-        for (kind, title, applied) in [("filter", "包含", &self.options.filter), ("exclude", "排除", &self.options.exclude_filter)] {
+        for (kind, chip, applied) in [("filter", "筛选", &self.options.filter), ("exclude", "排除筛选", &self.options.exclude_filter)] {
             let value = applied.join("`");
             for preset in self.presets.iter().filter(|p| !p.is_applied_to(&value)) {
-                choices.push(format!("{title}：{}", preset.label));
+                choices.push(format!("{chip} · {}", preset.label));
                 keys.push(format!("{kind}-preset:{}", preset.label));
             }
-            choices.push(format!("{title}：自定义正则"));
-            keys.push(format!("{kind}-custom"));
         }
         rows.push(Row { kind: "add".into(), title: "添加筛选".into(), choices, keys, ..Default::default() });
 
@@ -316,10 +311,6 @@ impl ProviderForm {
                             parts.push(p);
                         }
                     }
-                } else if value == "filter-custom" {
-                    self.options.filter.push(String::new());
-                } else if value == "exclude-custom" {
-                    self.options.exclude_filter.push(String::new());
                 } else if let Some((k, _, _)) = OPTIONS.iter().find(|(k, _, _)| *k == value) {
                     self.options.reset(k);
                     if !self.shown.contains(k) {
@@ -342,14 +333,6 @@ impl ProviderForm {
                 Ok(true)
             }
             "text" => {
-                if let Some((exclude, i)) = part(key) {
-                    let parts = if exclude { &mut self.options.exclude_filter } else { &mut self.options.filter };
-                    if let Some(p) = parts.get_mut(i) {
-                        // A backtick would split the part in two.
-                        *p = value.replace('`', "");
-                    }
-                    return Ok(false);
-                }
                 let number = |v: &str| v.trim().parse::<i64>().ok();
                 match key {
                     "url" => self.options.url = Some(value.into()),
@@ -381,13 +364,9 @@ impl ProviderForm {
         }
     }
 
-    /// Empty filter parts cannot be saved (an empty regex matches nothing).
+    /// The form saves as it is; the core check of the save covers filters.
     pub fn issues(&self) -> Vec<String> {
-        if self.options.filter.iter().chain(&self.options.exclude_filter).any(String::is_empty) {
-            vec!["筛选正则不能为空".into()]
-        } else {
-            Vec::new()
-        }
+        Vec::new()
     }
 }
 
@@ -422,18 +401,20 @@ mod tests {
         let rows = form.rows();
         let kinds: Vec<_> = rows.iter().map(|r| r.kind.as_str()).collect();
         assert_eq!(kinds, ["header", "add", "header", "add"]);
-        assert_eq!(rows[1].keys, ["filter-preset:香港", "filter-custom", "exclude-preset:香港", "exclude-custom"]);
+        assert_eq!(rows[1].keys, ["filter-preset:香港", "exclude-preset:香港"]);
         assert_eq!(rows[3].keys.len(), OPTIONS.len());
         assert!(form.edit("add", "", "filter-preset:香港").unwrap());
         assert_eq!(form.options.filter, ["(?i)hk", "hong kong"]);
         let rows = form.rows();
-        assert_eq!(rows[1].title, "包含");
-        assert!(!rows[3].keys.contains(&"filter-preset:香港".to_string()), "an applied preset is not offered again");
-        form.edit("add", "", "exclude-custom").unwrap();
-        assert!(!form.issues().is_empty());
-        form.edit("text", "exclude:0", "x`2").unwrap();
-        assert_eq!(form.options.exclude_filter, ["x2"]);
-        assert!(form.issues().is_empty());
+        assert_eq!((rows[1].kind.as_str(), rows[1].title.as_str(), rows[1].value.as_str()), ("member", "(?i)hk", "筛选"));
+        assert_eq!(rows[3].keys, ["exclude-preset:香港"], "an applied preset is not offered again");
+        form.edit("add", "", "exclude-preset:香港").unwrap();
+        assert_eq!(form.options.exclude_filter, ["(?i)hk", "hong kong"]);
+        form.edit("remove", "exclude:1", "").unwrap();
+        // A part named by a preset shows the preset's label.
+        let presets = vec![crate::filters::Filter { label: "港".into(), regex: "(?i)hk".into() }];
+        let labelled = ProviderForm::open("sub", "filter: '(?i)hk'", presets).unwrap();
+        assert_eq!(labelled.rows()[1].title, "港");
         form.edit("add", "", "interval").unwrap();
         form.edit("add", "", "url").unwrap();
         let keys: Vec<_> = form.rows().iter().filter(|r| r.removable && !r.key.contains(':')).map(|r| r.key.clone()).collect();
