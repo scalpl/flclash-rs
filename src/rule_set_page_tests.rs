@@ -181,3 +181,42 @@ fn shared_sets_sync_from_resources_and_reload_in_place() {
     assert_eq!(row(&s, "remote").tail, "update");
     assert_eq!(count("remote"), Some(2));
 }
+
+#[test]
+#[ignore = "owned event core; filters page with core regex validation and backup merge"]
+fn filters_page_validates_with_the_core_and_merges_on_restore() {
+    let h = Harness::new();
+    h.open("");
+    let labels = |s: &Snapshot| s.settings.config_resources.filters.iter().map(|f| f.label.clone()).collect::<Vec<_>>();
+    h.config("filter-save", &["", "HK", r"(?i)hk|hong\s*kong"]);
+    h.config("filter-save", &["", "JP", "jp"]);
+    // filter.validate: mihomo's regexp2 rejects it, by part.
+    let s = h.fail("filter-save", &["", "Bad", "jp`(?<"]);
+    assert!(s.error_message.contains("正则无效"), "{}", s.error_message);
+    h.fail("filter-save", &["", "JP", "x"]);
+    h.fail("filter-save", &["", " ", "x"]);
+    let s = h.config("filter-save", &["HK", "香港", "(?i)hk"]);
+    assert_eq!(labels(&s), ["香港", "JP"]);
+    h.command("filter-move", &["1", "0"]);
+    let s = h.wait(|s| labels(s) == ["JP", "香港"] || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    let s = h.config("filter-delete", &["JP"]);
+    assert_eq!(labels(&s), ["香港"]);
+
+    // Restore: an identical filter is kept once, a label held by another
+    // regex moves aside.
+    let archive = h.fixture.0.dir.join("filters-backup.zip");
+    crate::tools::create_backup(&h.fixture.0, &s.settings, &archive).unwrap();
+    let destination = Fixture::new();
+    let mut target = Settings { secret: "filters-target".into(), ..Default::default() };
+    target.config_resources.filters = vec![
+        crate::filters::Filter { label: "香港".into(), regex: "other".into() },
+        crate::filters::Filter { label: "same".into(), regex: "same".into() },
+    ];
+    destination.0.save_settings(&target).unwrap();
+    crate::tools::restore_backup(&destination.0, &mut target, &archive).unwrap();
+    let restored: Vec<_> = target.config_resources.filters.iter().map(|f| (f.label.as_str(), f.regex.as_str())).collect();
+    assert_eq!(restored, [("香港", "other"), ("same", "same"), ("香港(1)", "(?i)hk")]);
+    crate::tools::restore_backup(&destination.0, &mut target, &archive).unwrap();
+    assert_eq!(target.config_resources.filters.len(), 3, "a filter already held is not added again");
+}

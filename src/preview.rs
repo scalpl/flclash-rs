@@ -2122,6 +2122,34 @@ fn rule_set_examples(
     frame(app, surface, dir, "rule-sets-options-resized")?;
     app.invoke_configuration_saved();
     frame(app, surface, dir, "rule-sets-restored")?;
+    // filters.dart FiltersView in the same view.
+    app.set_configuration_filters(ModelRc::new(VecModel::from(vec![
+        crate::ConfigurationFilterRow { label: "香港".into(), regex: r"(?i)hk|hong\s*kong".into() },
+        crate::ConfigurationFilterRow { label: "排除高倍率".into(), regex: r"(?i)\b(x[2-9]|[2-9]x)\b".into() },
+    ])));
+    click(372.0, 120.0);
+    frame(app, surface, dir, "filters-list")?;
+    click(1075.0, 120.0);
+    frame(app, surface, dir, "filters-new")?;
+    click(1037.0, 354.0);
+    let save = last("filter-save").expect("filter save dispatches");
+    assert_eq!(&save[1..4], ["", "", ""]);
+    app.invoke_configuration_saved();
+    click(300.0, 219.0);
+    frame(app, surface, dir, "filters-edit")?;
+    click(1037.0, 354.0);
+    let save = last("filter-save").unwrap();
+    assert_eq!(&save[1..4], ["香港", "香港", r"(?i)hk|hong\s*kong"]);
+    app.invoke_configuration_saved();
+    click(1013.0, 219.0);
+    frame(app, surface, dir, "filters-delete")?;
+    app.invoke_configuration_saved();
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "filters-narrow")?;
+    click(300.0, 219.0);
+    frame(app, surface, dir, "filters-narrow-edit")?;
+    app.invoke_configuration_saved();
+    surface.set_size(PhysicalSize::new(1176, 816));
     Ok(())
 }
 fn frame(

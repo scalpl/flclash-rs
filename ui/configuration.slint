@@ -4,6 +4,8 @@ export struct ConfigurationScriptRow {token:string, id:string, name:string, url:
 export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],removable:bool,invalid:bool}
 export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string}
 // providers.dart ClashProvidersView row.
+// filters.dart FiltersView row.
+export struct ConfigurationFilterRow {label:string,regex:string}
 export struct ConfigurationRuleSetRow {id:string,label:string,behavior:string,url:string,remote:bool,editable:bool,text:bool,updated:string,token:string,updating:bool}
 global Colors {in-out property <bool> dark;out property <color> card:dark ? #29292f : #fffbff;out property <color> side:dark ? #25252a : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? #9bc5ff : #007aff;out property <color> selected:dark ? #293f60 : #e3ecff;}
 component Button inherits Rectangle {
@@ -87,7 +89,11 @@ export component ConfigurationView inherits Rectangle {
         if root.rule-set-response[1]=="open" && root.rule-set-response.length==7 {root.rs-show-editor(root.rule-set-response[2],root.rule-set-response[3],root.rule-set-response[4],root.rule-set-response[5]=="true",root.rule-set-response[6]);}
         if root.rule-set-response[1]=="delete" {root.delete-action="rule-set-delete";root.delete-a=root.rule-set-response[2];root.delete-b="";root.delete-name=root.rule-set-response[3];root.delete-visible=true;delete-popup.show();}
     }}
-    callback rs-close;rs-close=>{root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();rs-url-popup.close();rs-options.close();rs-add-menu.close();}
+    // filters.dart _FilterForm.
+    in property <[ConfigurationFilterRow]> filters;
+    property <string> filter-except;property <string> filter-label;property <string> filter-regex;property <bool> filter-visible;
+    callback filter-open(string,string);filter-open(label,regex)=>{root.filter-except=label;root.filter-label=label;root.filter-regex=regex;root.filter-visible=true;filter-editor.show();}
+    callback rs-close;rs-close=>{root.filter-visible=false;filter-editor.close();root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();rs-url-popup.close();rs-options.close();rs-add-menu.close();}
     callback opened;opened=>{root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     callback saved;saved=>{root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
@@ -107,7 +113,7 @@ export component ConfigurationView inherits Rectangle {
     // the open child popups one tick later, against its new position.
     property <bool> reanchor;
     changed width=>{root.reanchor=true;}
-    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;if root.editor-visible {custom-editor.close();custom-editor.show();if root.editor-delete-visible {root.editor-delete-show=true;}}if root.delete-visible {delete-popup.close();delete-popup.show();}if root.import-visible {import-popup.close();import-popup.show();}if root.rs-editor-visible {rs-editor.close();rs-editor.show();}if root.rs-url-visible {rs-url-popup.close();rs-url-popup.show();}if root.rs-options-visible {rs-options.close();rs-options.show();}}}
+    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;if root.editor-visible {custom-editor.close();custom-editor.show();if root.editor-delete-visible {root.editor-delete-show=true;}}if root.delete-visible {delete-popup.close();delete-popup.show();}if root.import-visible {import-popup.close();import-popup.show();}if root.rs-editor-visible {rs-editor.close();rs-editor.show();}if root.rs-url-visible {rs-url-popup.close();rs-url-popup.show();}if root.rs-options-visible {rs-options.close();rs-options.show();}if root.filter-visible {filter-editor.close();filter-editor.show();}}}
     callback delete-handled(bool);
     changed delete-response=>{if root.delete-response.length==6 {root.delete-handled(root.delete-ready(root.delete-response[0],root.delete-response[1],root.delete-response[2],root.delete-response[3],root.delete-response[4],root.delete-response[5]));}}
     callback delete-ready(string,string,string,string,string,string)->bool;
@@ -132,10 +138,12 @@ export component ConfigurationView inherits Rectangle {
             Button {label:"全局规则";primary:root.tab=="global";clicked=>{root.tab="global";}}
             Button {label:root.profile-id=="" ? "脚本" : "扩展脚本";primary:root.tab=="scripts";clicked=>{root.tab="scripts";}}
             if root.profile-id=="": Button {label:"规则集合";primary:root.tab=="rule-sets";clicked=>{root.tab="rule-sets";}}
+            if root.profile-id=="": Button {label:"筛选";primary:root.tab=="filters";clicked=>{root.tab="filters";}}
             Rectangle {horizontal-stretch:1;}
             if root.tab=="scripts": IconButton {icon:@image-url("icons/refresh.svg");label:"同步全部远程脚本";enabled:!root.busy;clicked=>{root.request("script-update-all","","","","");}}
             IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{
                 if root.tab=="rule-sets" {rs-add-menu.show();}
+                else if root.tab=="filters" {root.filter-open("","");}
                 else if root.tab=="scripts" {root.draft-script-token="";root.draft-script-id="";root.draft-name="新脚本";root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;script-editor.show();}
                 else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}
             }}
@@ -171,7 +179,22 @@ export component ConfigurationView inherits Rectangle {
                 if root.rule-sets.length>1: Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-set-move",i,max(0,min(root.rule-sets.length - 1,i+round((self.mouse-y - self.start)/78px))),"","");}}}}
             }
         }}
-        if root.tab!="scripts" && root.tab!="rule-sets" && !root.custom: ListView {vertical-stretch:1;for rule[i] in (root.tab=="global" ? root.global-rules : root.rules): Rectangle {height:78px;border-radius:18px;background:Colors.side;
+        if root.tab=="filters": Label {text:"命名的正则筛选，可在策略组和代理集合的筛选中选用。";font-size:12px;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="filters" && root.filters.length==0: Label {text:"暂无筛选";color:Colors.muted;horizontal-alignment:center;}
+        if root.tab=="filters": ListView {vertical-stretch:1;for filter[i] in root.filters: Rectangle {height:66px;border-radius:18px;background:Colors.side;
+            HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
+                Rectangle {horizontal-stretch:1;
+                    VerticalLayout {spacing:4px;alignment:center;Label {text:filter.label;font-weight:600;}Label {text:filter.regex;font-family:"Consolas";font-size:12px;color:Colors.accent;}}
+                    TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.filter-open(filter.label,filter.regex);}}
+                }
+                VerticalLayout {alignment:center;horizontal-stretch:0;HorizontalLayout {spacing:8px;
+                    IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.filter-open(filter.label,filter.regex);}}
+                    IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="filter-delete";root.delete-a=filter.label;root.delete-b="";root.delete-name="确定删除当前"+filter.label+"吗？";root.delete-visible=true;delete-popup.show();}}
+                }}
+                if root.filters.length>1: Rectangle {width:32px;Image {x:6px;y:12px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("filter-move",i,max(0,min(root.filters.length - 1,i+round((self.mouse-y - self.start)/66px))),"","");}}}}
+            }
+        }}
+        if root.tab!="scripts" && root.tab!="rule-sets" && root.tab!="filters" && !root.custom: ListView {vertical-stretch:1;for rule[i] in (root.tab=="global" ? root.global-rules : root.rules): Rectangle {height:78px;border-radius:18px;background:Colors.side;
             HorizontalLayout {padding:10px;spacing:8px;
                 if root.tab=="global" && root.profile-id!="": CheckBox {min-height:28px;max-height:28px;checked:rule.enabled;enabled:!root.busy;toggled=>{root.request("rule-enabled",rule.id,self.checked ? "true" : "false","","");}}
                 VerticalLayout {spacing:4px;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size:12px;color:Colors.muted;}}
@@ -358,6 +381,18 @@ export component ConfigurationView inherits Rectangle {
             if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{root.rs-options-visible=false;rs-options.close();}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{root.request("rule-set-options",root.rs-id,root.rs-option-label,root.rs-option-url,root.rs-token);}}}
+        }}
+    }
+    filter-editor:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:280px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:10px;
+            Label {text:root.filter-except=="" ? "添加" : "编辑";font-size:20px;font-weight:700;}
+            Label {text:"标签";font-size:13px;color:Colors.muted;}
+            LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-label;placeholder-text:"必填";}
+            Label {text:"正则";font-size:13px;color:Colors.muted;}
+            LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-regex;placeholder-text:"(?i)hk|hong\\s*kong";font-family:"Consolas";}
+            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            Rectangle {vertical-stretch:1;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{root.filter-visible=false;filter-editor.close();}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{root.request("filter-save",root.filter-except,root.filter-label,root.filter-regex,"");}}}
         }}
     }
     delete-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:220px;close-policy:no-auto-close;

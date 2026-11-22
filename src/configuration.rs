@@ -250,6 +250,8 @@ pub struct Resources {
     pub rule_providers: Vec<crate::rule_sets::RuleProvider>,
     /// Set once the in-profile rule-providers moved to the shared sets.
     pub rule_sets_migrated: bool,
+    /// App-level named filters (models/config.dart Filter).
+    pub filters: Vec<crate::filters::Filter>,
 }
 impl Resources {
     pub fn validate(&self) -> Result<()> {
@@ -278,6 +280,12 @@ impl Resources {
             }
             if p.id.is_empty() || !set_ids.insert(p.id.as_str()) {
                 bail!("重复或空规则集合 ID");
+            }
+        }
+        let mut filter_labels = HashSet::new();
+        for f in &self.filters {
+            if f.label.trim().is_empty() || f.regex.trim().is_empty() || !filter_labels.insert(f.label.as_str()) {
+                bail!("筛选标签或正则为空，或标签重复");
             }
         }
         ids.clear();

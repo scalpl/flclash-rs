@@ -316,6 +316,15 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
             set_labels.insert(set.label.clone(), next.label.clone());
             restored_settings.config_resources.rule_providers.push(next);
         }
+        for filter in resources.filters {
+            let held = &restored_settings.config_resources.filters;
+            // The same regex is already held (perhaps renamed by an earlier restore).
+            if held.iter().any(|f| f.regex == filter.regex) {
+                continue;
+            }
+            let label = crate::custom_import::unique_label(&filter.label, &filter.label, |l| held.iter().any(|f| f.label == l));
+            restored_settings.config_resources.filters.push(crate::filters::Filter { label, ..filter });
+        }
         restored_settings
             .config_resources
             .scripts

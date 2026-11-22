@@ -17,6 +17,7 @@ mod dashboard;
 mod dashboard_ui;
 mod delay;
 mod event_core;
+mod filters;
 mod flag_assets;
 mod flags;
 mod history;

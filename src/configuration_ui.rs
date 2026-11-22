@@ -1,7 +1,7 @@
 use crate::{
     configuration::{Resources, Rule},
     store::Profile,
-    ui_models, AppWindow, ConfigurationRuleRow, ConfigurationScriptRow,
+    ui_models, AppWindow, ConfigurationFilterRow, ConfigurationRuleRow, ConfigurationScriptRow,
 };
 use slint::{ModelRc, VecModel};
 pub fn accept(
@@ -70,6 +70,14 @@ pub fn accept(
                 },
                 updating: updating.contains(&s.id),
             })
+            .collect(),
+    ));
+    w.set_configuration_filters(ui_models::sync(
+        &w.get_configuration_filters(),
+        resources
+            .filters
+            .iter()
+            .map(|f| ConfigurationFilterRow { label: f.label.as_str().into(), regex: f.regex.as_str().into() })
             .collect(),
     ));
     w.set_configuration_targets(ui_models::sync(

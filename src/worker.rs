@@ -3363,6 +3363,9 @@ impl Worker {
         if action.starts_with("rule-set-") {
             return self.rule_set_command(action, args);
         }
+        if action.starts_with("filter-") {
+            return self.filter_command(action, args);
+        }
         if action == "script-update" || action == "script-update-all" {
             for script in self.settings.config_resources.scripts.iter().filter(|s| {
                 if action == "script-update-all" {
@@ -3664,6 +3667,45 @@ impl Worker {
                 self.commit_configuration(next, profiles)?;
             }
             _ => bail!("未知规则集合操作"),
+        }
+        Ok(())
+    }
+    /// filters.dart FiltersView: [except label ("" new), label, regex] saves
+    /// after the core accepts the regex (checkFilters; a core that cannot be
+    /// asked does not block the save), [label] deletes, [from, to] reorders.
+    fn filter_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let mut next = self.settings.clone();
+        let filters = &mut next.config_resources.filters;
+        match action {
+            "filter-save" => {
+                if let Some(issue) = crate::filters::issue(arg(1), arg(2), filters, arg(0)) {
+                    bail!(issue);
+                }
+                let filter = crate::filters::Filter { label: arg(1).trim().into(), regex: arg(2).trim().into() };
+                if let Ok(reply) = self.helper_call("filter.validate", json!({"filters": [filter.regex]})) {
+                    if let Some(message) = crate::proxy_link::issue_at(&reply, 0).filter(|m| !m.is_empty()) {
+                        bail!("正则无效：{message}");
+                    }
+                }
+                let filters = &mut next.config_resources.filters;
+                crate::filters::put(filters, arg(0), filter);
+            }
+            "filter-delete" => filters.retain(|f| f.label != arg(0)),
+            "filter-move" => {
+                let (from, to): (usize, usize) = (arg(0).parse()?, arg(1).parse()?);
+                if from >= filters.len() || to >= filters.len() || from == to {
+                    return Ok(());
+                }
+                let item = filters.remove(from);
+                filters.insert(to, item);
+            }
+            _ => bail!("未知筛选操作"),
+        }
+        let profiles = self.store.profiles()?;
+        self.commit_configuration(next, profiles)?;
+        if action != "filter-move" {
+            self.configuration_saved = self.configuration_saved.wrapping_add(1);
         }
         Ok(())
     }
