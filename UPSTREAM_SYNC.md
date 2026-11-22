@@ -185,3 +185,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（_validate / _scheduleValidate 400 ms、_handleQuickEdit、_ShareLinkDialog、_fillFromLink、_handleSaveCustomProxy 的阻止保存）、`lib/providers/state/custom.dart:withUnlinkedFields / importedCustomProxies`、`lib/core/interface.dart:validateProxies / encodeShareLinks / decodeShareLinks / _issues`、`core` 方法 `proxy.validate` / `shareLink.encode` / `shareLink.decode` → `src/proxy_link.rs`、`src/event_core.rs:Helper`、worker `helper_call / proxy_core_command`、`src/configuration_ui.rs:ProxyFormHandle`、`ui/configuration.slint` 快速编辑对话框。
 
 节点表单删除：同一 `custom_proxies.dart` 的 build `action` 分区与 `_handleDelete / _deleteMessage` → `src/proxy_form.rs`（delete 行，仅已有节点）、`ui/configuration.slint`（delete 行、编辑器内嵌确认框，沿用 custom-delete-preview / custom-delete）。
+
+
+## 0.31 开发分支：全局共享规则集合（第 1 批）
+
+固定 FlClash `lib/models/common.dart:ClashProvider / ClashProviderExt`（fileName、isRemote、isTextContent、isCompiled、path / compiledPath / corePath、withInfo、definition）、`lib/database/clash_providers.dart`、`lib/providers/actions/clash_providers.dart:_compile`、`lib/providers/actions/setup.dart:_resolveInjectedProviders`（规则部分）、`lib/providers/actions/profiles.dart:importCustomProfile`（规则集合部分）、`core/rule_set.go:ruleSetCachePath / handleCompileRuleSet`（`ruleSet.compile`）→ `src/rule_sets.rs`（模型、注入、迁移、Compiles 队列）、`src/event_core.rs:compile_rule_set`、`Resources.rule_providers`、worker `tick_rule_sets`、`tools.rs` 备份字段 `rule_set_contents`。迁移为用户确认的本项目一次性适配。

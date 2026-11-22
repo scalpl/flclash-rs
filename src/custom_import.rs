@@ -868,35 +868,8 @@ pub fn read(bytes: &[u8], app: &ImportApp) -> Result<CustomProfileImport> {
     })
 }
 
-/// Adapter for the in-profile rule sets: upstream keeps a shared provider and
-/// loads its URL or content; here the custom profile holds the definition.
-/// A remote set keeps its source mapping less `path`, which named a file on
-/// the source machine; an inline set keeps its payload; any other local set
-/// starts empty, as upstream adds a local provider with empty content.
-fn rule_provider_definition(provider: &ImportedProvider, source: &Mapping) -> Mapping {
-    if !provider.url.is_empty() {
-        let mut map = source.clone();
-        map.shift_remove("path");
-        return map;
-    }
-    if source.get("type").and_then(Value::as_str) == Some("inline") {
-        return source.clone();
-    }
-    let mut map = Mapping::new();
-    map.insert("type".into(), "inline".into());
-    map.insert(
-        "behavior".into(),
-        source.get("behavior").cloned().unwrap_or_else(|| "classical".into()),
-    );
-    if let Some(format) = source.get("format") {
-        map.insert("format".into(), format.clone());
-    }
-    map.insert("payload".into(), Value::Sequence(vec![]));
-    map
-}
-
 /// profiles.dart importCustomProfile for the custom profile file: groups,
-/// rules, provider options, rule sets and override sections are replaced,
+/// rules, provider options and override sections are replaced,
 /// as upstream replaces the profile's groups, rules and overrides. The
 /// shared proxies and dialers are the caller's (they live outside the file).
 pub fn apply(raw: &Value, plan: &CustomProfileImport) -> Value {
@@ -925,23 +898,8 @@ pub fn apply(raw: &Value, plan: &CustomProfileImport) -> Value {
                 .collect(),
         ),
     );
-    map.insert(
-        "rule-providers".into(),
-        Value::Mapping(
-            plan.rule_providers
-                .iter()
-                .map(|provider| {
-                    let source = plan
-                        .rule_provider_definitions
-                        .iter()
-                        .find(|(label, _)| *label == provider.label)
-                        .map(|(_, m)| m.clone())
-                        .unwrap_or_default();
-                    (provider.label.clone().into(), Value::Mapping(rule_provider_definition(provider, &source)))
-                })
-                .collect(),
-        ),
-    );
+    // Rule sets are the app's (the caller saves plan.rule_providers there).
+    map.shift_remove("rule-providers");
     if !map.contains_key("proxies") {
         map.insert("proxies".into(), Value::Sequence(vec![]));
     }
@@ -961,7 +919,7 @@ pub fn is_empty(raw: &Value, dialers: usize) -> bool {
         _ => false,
     };
     dialers == 0
-        && ["proxy-groups", "rules", "dns", "ntp", "sniffer", "tun", "proxy-providers", "rule-providers"]
+        && ["proxy-groups", "rules", "dns", "ntp", "sniffer", "tun", "proxy-providers"]
             .iter()
             .all(|k| empty(k))
 }

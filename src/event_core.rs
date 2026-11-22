@@ -93,7 +93,7 @@ pub fn bundled() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-pub use windows::{convert_proxies, decrypt_config, start, Client, Helper};
+pub use windows::{compile_rule_set, convert_proxies, decrypt_config, start, Client, Helper};
 
 #[cfg(windows)]
 mod windows {
@@ -496,6 +496,17 @@ mod windows {
             other => Err(CallError::new("invalid_reply", format!("内核返回了非文本解密结果：{}", other))),
         }
     }
+    /// core/rule_set.go handleCompileRuleSet (`ruleSet.compile`) in a
+    /// short-lived core whose home is `home`, so the set lands in its
+    /// `providers/rules` cache.
+    pub fn compile_rule_set(
+        executable: &Path,
+        home: &Path,
+        name: &str,
+        url: &str,
+    ) -> std::result::Result<Value, CallError> {
+        call_once(executable, home, "ruleSet.compile", json!({"name":name,"url":url}))
+    }
     /// core/proxy.go handleConvertProxies (`proxy.convert`): mihomo's
     /// ConvertsV2Ray over a share-link list, plain or Base64.
     pub fn convert_proxies(
@@ -666,6 +677,10 @@ pub fn start(_: &Path, _: &Path, _: &Path, _: &str, _: &str, _: Value, _: u64) -
 }
 #[cfg(not(windows))]
 pub fn decrypt_config(_: &Path, _: &Path, _: &Path, _: &str) -> std::result::Result<String, CallError> {
+    Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
+}
+#[cfg(not(windows))]
+pub fn compile_rule_set(_: &Path, _: &Path, _: &str, _: &str) -> std::result::Result<Value, CallError> {
     Err(CallError::ipc("当前事件内核适配仅支持 Windows"))
 }
 #[cfg(not(windows))]

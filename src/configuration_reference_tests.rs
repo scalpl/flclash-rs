@@ -425,5 +425,12 @@ sniffer:
     let restored: Value =
         serde_yaml::from_slice(&crate::profile_ops::raw(&destination.0, &restored.id).unwrap())
             .unwrap();
-    assert_eq!(restored, value);
+    // Restoring a backup with in-profile sets moves them to the shared sets.
+    let mut expected = value.clone();
+    expected.as_mapping_mut().unwrap().shift_remove("rule-providers");
+    assert_eq!(restored, expected);
+    let labels: Vec<_> = target.config_resources.rule_providers.iter().map(|p| p.label.as_str()).collect();
+    assert_eq!(labels, ["Existing", "Renamed"]);
+    let renamed = &target.config_resources.rule_providers[1];
+    assert!(std::fs::read_to_string(renamed.path(&destination.0.dir)).unwrap().contains("fixture.invalid"));
 }

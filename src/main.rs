@@ -36,6 +36,7 @@ mod proxy_schema;
 mod request_ui;
 mod request_view;
 mod requests;
+mod rule_sets;
 mod resource_downloads;
 mod selection;
 mod store;
@@ -259,6 +260,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let store = store::Store::new()?;
     let mut settings = store.settings()?;
     bootstrap::repair_reserved_ports(&store, &mut settings)?;
+    // One-time move of in-profile rule-providers to the shared sets.
+    rule_sets::migrate(&store, &mut settings)?;
     if args.get(1).is_some_and(|arg| arg == "--initialize") {
         println!(
             "{}",

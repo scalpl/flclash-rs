@@ -690,6 +690,7 @@ impl Store {
         if profile.custom {
             crate::configuration::inject_local(&mut yaml, profile, &settings.config_resources);
             crate::custom_profiles::inject_profiles(&mut yaml, profiles, &self.dir)?;
+            crate::rule_sets::inject(&mut yaml, &settings.config_resources.rule_providers, &self.dir);
         }
         crate::mitm::runtime::prepend(
             &mut yaml,

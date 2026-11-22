@@ -184,6 +184,8 @@ struct Worker {
     proxy_core_revision: u64,
     proxy_core_reply: Vec<String>,
     core_helper: Option<(crate::event_core::Helper, Instant)>,
+    rule_set_compiles: crate::rule_sets::Compiles,
+    rule_sets_checked: bool,
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
@@ -303,6 +305,8 @@ pub fn run(
         proxy_core_revision: 0,
         proxy_core_reply: Vec::new(),
         core_helper: None,
+        rule_set_compiles: Default::default(),
+        rule_sets_checked: false,
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
@@ -437,6 +441,7 @@ pub fn run(
         let mut emit = true;
         let wait = if worker.native.is_some()
             || worker.resource_downloads.active()
+            || worker.rule_set_compiles.active()
             || worker.updates.active()
             || worker.delays.active()
             || worker.selections.active()
@@ -711,6 +716,7 @@ impl Worker {
         }
         let proxy = self.local_proxy();
         changed |= self.tick_custom_import();
+        changed |= self.tick_rule_sets();
         changed |= self
             .updates
             .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
@@ -2662,7 +2668,16 @@ impl Worker {
                 }
             }
         }
-        // Rule sets stay inside each custom profile here, so none are shared.
+        // ProfilesAction.readCustomImport: the shared rule sets by label and url.
+        for p in &self.settings.config_resources.rule_providers {
+            app.rule_provider_labels.insert(p.label.clone());
+            if p.is_remote() {
+                app.rule_provider_sources.push((
+                    crate::custom_import::ProviderSource { url: p.url.clone(), age_secret_key: String::new() },
+                    p.label.clone(),
+                ));
+            }
+        }
         app.proxies = self
             .settings
             .config_resources
@@ -2750,8 +2765,39 @@ impl Worker {
             }
             created.push(p);
         }
+        // importCustomProfile: rule providers become shared sets; a local one
+        // is saved with its content, a remote one is downloaded afterwards.
+        let home = self.store.dir.clone();
+        let mut sets = Vec::new();
+        for provider in &plan.rule_providers {
+            let source = plan
+                .rule_provider_definitions
+                .iter()
+                .find(|(label, _)| *label == provider.label)
+                .map(|(_, m)| m.clone())
+                .unwrap_or_default();
+            let mut set = crate::rule_sets::RuleProvider {
+                id: crate::rule_sets::fresh_id(),
+                label: provider.label.clone(),
+                url: provider.url.clone(),
+                behavior: source.get("behavior").and_then(|v| v.as_str()).filter(|b| crate::rule_sets::BEHAVIORS.contains(b)).unwrap_or("classical").into(),
+                format: source.get("format").and_then(|v| v.as_str()).filter(|f| crate::rule_sets::FORMATS.contains(f)).unwrap_or("yaml").into(),
+                last_update: 0,
+            };
+            if !set.is_remote() {
+                set.format = "yaml".into();
+                let content = if provider.content.is_empty() { "payload: []\n".to_string() } else { provider.content.clone() };
+                let path = set.path(&home);
+                std::fs::create_dir_all(path.parent().unwrap())?;
+                std::fs::write(&path, content)?;
+                set.last_update = crate::subscriptions::unix_now();
+            }
+            sets.push(set);
+        }
+        let set_files: Vec<_> = sets.iter().filter(|s| !s.is_remote()).map(|s| s.path(&home)).collect();
         let result = (|| -> Result<()> {
             let mut settings = self.settings.clone();
+            settings.config_resources.rule_providers.extend(sets.iter().cloned());
             settings
                 .config_resources
                 .local_proxies
@@ -2769,7 +2815,13 @@ impl Worker {
         })();
         if let Err(error) = result {
             rollback(&self.store, &created);
+            for file in &set_files {
+                let _ = std::fs::remove_file(file);
+            }
             return Err(error);
+        }
+        for set in &sets {
+            self.rule_set_compiles.enqueue(&set.id, set.is_remote());
         }
         for p in created.into_iter().filter(|p| p.remote()) {
             self.queue_update(p, false)?;
@@ -3324,6 +3376,45 @@ impl Worker {
         self.commit_configuration(next, profiles)?;
         self.configuration_saved = self.configuration_saved.wrapping_add(1);
         Ok(())
+    }
+    /// clash_providers.dart _compile results: the detected behavior / format
+    /// lands on the set as it is by then, and a referencing profile reloads.
+    fn tick_rule_sets(&mut self) -> bool {
+        if !self.rule_sets_checked {
+            self.rule_sets_checked = true;
+            let home = self.store.dir.clone();
+            for p in &self.settings.config_resources.rule_providers {
+                let missing = !p.core_path(&home).is_file()
+                    || (p.is_compiled() && !p.compiled_path(&home).is_file());
+                if missing && (p.is_remote() || p.path(&home).is_file()) {
+                    self.rule_set_compiles.enqueue(&p.id, p.is_remote() && !p.path(&home).is_file());
+                }
+            }
+        }
+        let providers = self.settings.config_resources.rule_providers.clone();
+        let Some(done) = self
+            .rule_set_compiles
+            .tick(&providers, &self.store.dir, self.native.clone())
+        else {
+            return false;
+        };
+        let outcome = done.result.and_then(|info| {
+            let mut next = self.settings.clone();
+            let Some(provider) = next.config_resources.rule_providers.iter_mut().find(|p| p.id == done.id) else {
+                return Ok(());
+            };
+            provider.with_info(&info);
+            provider.last_update = crate::subscriptions::unix_now();
+            let label = provider.label.clone();
+            self.commit_configuration(next, self.store.profiles()?)?;
+            self.status = format!("已更新规则集合：{label}");
+            Ok(())
+        });
+        if let Err(error) = outcome {
+            self.status = format!("{error:#}");
+            self.push_log(format!("[客户端] {error:#}"));
+        }
+        true
     }
     fn commit_configuration(
         &mut self,

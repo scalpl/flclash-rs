@@ -246,6 +246,10 @@ pub struct Resources {
     pub local_proxies: Vec<std::sync::Arc<Value>>,
     pub rules: Vec<Rule>,
     pub scripts: Vec<Script>,
+    /// App-level rule sets (models/common.dart ClashProvider).
+    pub rule_providers: Vec<crate::rule_sets::RuleProvider>,
+    /// Set once the in-profile rule-providers moved to the shared sets.
+    pub rule_sets_migrated: bool,
 }
 impl Resources {
     pub fn validate(&self) -> Result<()> {
@@ -264,6 +268,16 @@ impl Resources {
             r.validate()?;
             if r.id.is_empty() || !ids.insert(&r.id) {
                 bail!("重复或空规则 ID");
+            }
+        }
+        let mut labels = HashSet::new();
+        let mut set_ids = HashSet::new();
+        for p in &self.rule_providers {
+            if p.label.trim().is_empty() || !labels.insert(p.label.as_str()) {
+                bail!("规则集合名称为空或重复");
+            }
+            if p.id.is_empty() || !set_ids.insert(p.id.as_str()) {
+                bail!("重复或空规则集合 ID");
             }
         }
         ids.clear();
@@ -432,7 +446,11 @@ pub fn affects_runtime(
     after: &Resources,
 ) -> bool {
     if new.custom {
+        // A shared rule-set change counts whether or not this profile names
+        // it; reloading an unaffected profile is harmless and avoids reading
+        // every profile file here.
         return before.local_proxies != after.local_proxies
+            || before.rule_providers != after.rule_providers
             || old.proxy_dialers != new.proxy_dialers;
     }
     let a = &old.extension;

@@ -22,6 +22,9 @@ struct Backup {
     mitm_modules: Option<crate::mitm::backup::Saved>,
     #[serde(default)]
     config_resources: Option<crate::configuration::Resources>,
+    /// Shared local rule sets keep their rules in cache files: (id, content).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    rule_set_contents: Vec<(String, String)>,
     format: String,
     version: u32,
     active: String,
@@ -143,6 +146,13 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
     let backup = Backup {
         mitm_modules: crate::mitm::backup::capture(&store.dir, MAX_ARCHIVE as usize / 2)?,
         config_resources: Some(settings.config_resources.clone()),
+        rule_set_contents: settings
+            .config_resources
+            .rule_providers
+            .iter()
+            .filter(|p| !p.is_remote() && p.is_text_content())
+            .filter_map(|p| Some((p.id.clone(), fs::read_to_string(p.path(&store.dir)).ok()?)))
+            .collect(),
         format: "flclash-rs-config".into(),
         version: 1,
         active: settings.active_profile.clone(),
@@ -232,6 +242,8 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     let mut restored_settings = settings.clone();
     let mut resource_ids = std::collections::HashMap::new();
     let mut local_names = std::collections::HashMap::new();
+    let mut set_labels = std::collections::HashMap::new();
+    let mut set_writes: Vec<(std::path::PathBuf, Vec<u8>)> = Vec::new();
     if let Some(mut resources) = backup.config_resources {
         resources.validate()?;
         let mut group_names = std::collections::HashSet::new();
@@ -273,6 +285,36 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
             let old = rule.id.clone();
             rule.id = crate::configuration::fresh_id();
             resource_ids.insert(old, rule.id.clone());
+        }
+        // Shared rule sets: a remote one already held under its url is
+        // reused; any other takes a fresh id and a free label.
+        for set in resources.rule_providers {
+            let existing = restored_settings
+                .config_resources
+                .rule_providers
+                .iter()
+                .find(|p| set.is_remote() && p.url == set.url)
+                .map(|p| p.label.clone());
+            if let Some(label) = existing {
+                set_labels.insert(set.label.clone(), label);
+                continue;
+            }
+            let mut next = set.clone();
+            next.id = crate::rule_sets::fresh_id();
+            next.label = crate::rule_sets::free_label(&set.label, &restored_settings.config_resources.rule_providers);
+            if !next.is_remote() {
+                let content = backup
+                    .rule_set_contents
+                    .iter()
+                    .find(|(id, _)| *id == set.id)
+                    .map(|(_, c)| c.clone().into_bytes())
+                    .unwrap_or_else(|| b"payload: []\n".to_vec());
+                set_writes.push((next.path(&store.dir), content));
+            } else {
+                next.last_update = 0;
+            }
+            set_labels.insert(set.label.clone(), next.label.clone());
+            restored_settings.config_resources.rule_providers.push(next);
         }
         restored_settings
             .config_resources
@@ -322,6 +364,13 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         paths: Vec::new(),
         committed: false,
     };
+    for (path, content) in &set_writes {
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(path, content)?;
+        created.paths.push(path.clone());
+    }
+    let changed_sets: std::collections::HashMap<String, String> =
+        set_labels.into_iter().filter(|(old, new)| old != new).collect();
     for (index, mut item) in backup.profiles.into_iter().enumerate() {
         item.profile.extension.validate()?;
         if item.profile.custom {
@@ -329,6 +378,7 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
             let scoped_names = local_names.iter().filter(|(old, new)| crate::config_proxy_references::can_rename_node(&y, old, new)).map(|(old, new)| (old.clone(), new.clone())).collect();
             crate::config_proxy_references::rename_picks(&mut item.profile, &y, &scoped_names, false);
             crate::custom_profiles::rename_targets(&mut y, &scoped_names)?;
+            crate::config_references::rename_rule_sets(&mut y, &changed_sets);
             item.yaml = serde_yaml::to_string(&y)?;
             item.profile.proxy_dialers = item
                 .profile
@@ -398,6 +448,9 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         restored.commit();
     }
     created.committed = true;
+    // A backup made before the shared sets still carries in-profile ones.
+    settings.config_resources.rule_sets_migrated = false;
+    crate::rule_sets::migrate(store, settings)?;
     Ok(count)
 }
 fn check_id(id: &str) -> Result<()> {
@@ -480,6 +533,7 @@ mod tests {
         let target = temp();
         let mut manifest = serde_json::to_value(Backup {
             mitm_modules: None,
+            rule_set_contents: Vec::new(),
             format: "flclash-rs-config".into(),
             version: 1,
             active: String::new(),
@@ -625,6 +679,7 @@ mod tests {
         save_overrides(&target, "ipv6: false").unwrap();
         let backup = Backup {
             mitm_modules: None,
+            rule_set_contents: Vec::new(),
             config_resources: None,
             format: "flclash-rs-config".into(),
             version: 1,

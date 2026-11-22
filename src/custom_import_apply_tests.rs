@@ -54,9 +54,15 @@ fn custom_import_replaces_after_confirm_and_rolls_back_refused_results() {
     assert_eq!(groups, ["Relay", "Proxy"]);
     assert_eq!(y["proxy-groups"][1]["use"], serde_yaml::from_str::<Value>("[local, inline]").unwrap());
     assert_eq!(y["rules"], serde_yaml::from_str::<Value>("['RULE-SET,ads,REJECT', 'MATCH,Proxy']").unwrap());
-    assert_eq!(y["rule-providers"]["ads"]["payload"][0], "+.ads.invalid");
-    assert_eq!(y["rule-providers"]["remote-set"]["url"], "https://example.invalid/set.yaml");
-    assert!(y["rule-providers"]["remote-set"].get("path").is_none());
+    // importCustomProfile: the rule providers became the app's shared sets.
+    assert!(y.get("rule-providers").is_none());
+    let sets = &done.settings.config_resources.rule_providers;
+    let ads = sets.iter().find(|p| p.label == "ads").expect("ads is shared");
+    assert!(ads.url.is_empty());
+    assert!(std::fs::read_to_string(ads.path(&h.fixture.0.dir)).unwrap().contains("+.ads.invalid"));
+    let remote = sets.iter().find(|p| p.label == "remote-set").expect("remote-set is shared");
+    assert_eq!(remote.url, "https://example.invalid/set.yaml");
+    assert_eq!(remote.behavior, "domain");
     assert_eq!(y["dns"], serde_yaml::from_str::<Value>("{enable: false, ipv6: false}").unwrap());
     assert_eq!(y["proxy-providers"]["inline"]["health-check"]["interval"], 300);
     assert!(y.get("sub-rules").is_none());

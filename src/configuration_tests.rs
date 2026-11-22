@@ -401,13 +401,19 @@ fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_f
     let source = Fixture::new();
     let destination = Fixture::new();
     let global = Rule::parse("DOMAIN,global.invalid,MATCH").unwrap();
-    let resources=Resources{scripts:vec![Script{id:"script".into(),name:"shared".into(),content:Arc::new("function main(c){return c}".into()),..Default::default()}],rules:vec![global.clone()],local_proxies:vec![Arc::new(serde_yaml::from_str("name: A\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: source\n").unwrap())]};
-    let settings = Settings {
+    let resources=Resources{scripts:vec![Script{id:"script".into(),name:"shared".into(),content:Arc::new("function main(c){return c}".into()),..Default::default()}],rules:vec![global.clone()],local_proxies:vec![Arc::new(serde_yaml::from_str("name: A\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: source\n").unwrap())],..Default::default()};
+    let mut settings = Settings {
         active_profile: "1".into(),
         config_resources: resources,
         secret: "source-only".into(),
         ..Default::default()
     };
+    // Shared rule sets: a local one travels with its rules, a remote one by url.
+    let ads = crate::rule_sets::RuleProvider { id: "ads-id".into(), label: "ads".into(), behavior: "domain".into(), ..Default::default() };
+    std::fs::create_dir_all(ads.path(&source.0.dir).parent().unwrap()).unwrap();
+    std::fs::write(ads.path(&source.0.dir), "payload: ['+.source.invalid']").unwrap();
+    let web = crate::rule_sets::RuleProvider { id: "web-id".into(), label: "web".into(), url: "https://example.invalid/web.yaml".into(), ..Default::default() };
+    settings.config_resources.rule_providers = vec![ads, web];
     source.0.save_settings(&settings).unwrap();
     source
         .0
@@ -427,10 +433,14 @@ fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_f
             None,
         )
         .unwrap();
-    source.0.commit_profile(&Profile{id:"2".into(),name:"custom".into(),custom:true,proxy_dialers:std::collections::HashMap::from([("A".into(),"DIRECT".into())]),..Default::default()},b"proxies: []\nproxy-groups: [{name: Select, type: select, proxies: [A]}]\nrules: ['MATCH,A']\n",None).unwrap();
+    source.0.commit_profile(&Profile{id:"2".into(),name:"custom".into(),custom:true,proxy_dialers:std::collections::HashMap::from([("A".into(),"DIRECT".into())]),..Default::default()},b"proxies: []\nproxy-groups: [{name: Select, type: select, proxies: [A]}]\nrules: ['RULE-SET,ads,REJECT', 'RULE-SET,web,Select', 'MATCH,A']\n",None).unwrap();
     let archive = source.0.dir.join("backup.zip");
     crate::tools::create_backup(&source.0, &settings, &archive).unwrap();
     let mut target=Settings{secret:"target-only".into(),config_resources:Resources{scripts:vec![Script{id:"script".into(),name:"existing".into(),..Default::default()}],local_proxies:vec![Arc::new(serde_yaml::from_str("name: A\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: target\n").unwrap())],..Default::default()},..Default::default()};
+    target.config_resources.rule_providers = vec![
+        crate::rule_sets::RuleProvider { id: "t-ads".into(), label: "ads".into(), ..Default::default() },
+        crate::rule_sets::RuleProvider { id: "t-web".into(), label: "remote".into(), url: "https://example.invalid/web.yaml".into(), ..Default::default() },
+    ];
     destination.0.save_settings(&target).unwrap();
     destination.0.commit_profile(&Profile{id:"8".into(),name:"existing".into(),custom:true,..Default::default()},b"proxies: []\nproxy-groups: [{name: A-01, type: select, proxies: [DIRECT]}]\nrules: ['MATCH,DIRECT']\n",None).unwrap();
     #[cfg(windows)]
@@ -458,6 +468,15 @@ fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_f
     );
     assert_eq!(target.secret, "target-only");
     assert_eq!(target.config_resources.scripts.len(), 2);
+    let sets: Vec<_> = target.config_resources.rule_providers.iter().map(|p| p.label.as_str()).collect();
+    assert_eq!(sets, ["ads", "remote", "ads(1)"], "a held url is reused, a taken label moves");
+    let restored_ads = &target.config_resources.rule_providers[2];
+    assert_ne!(restored_ads.id, "ads-id");
+    assert!(std::fs::read_to_string(restored_ads.path(&destination.0.dir)).unwrap().contains("source.invalid"));
+    let custom = destination.0.profiles().unwrap().into_iter().find(|p| p.name == "custom").unwrap();
+    let custom_yaml: serde_yaml::Value = serde_yaml::from_slice(&crate::profile_ops::raw(&destination.0, &custom.id).unwrap()).unwrap();
+    assert_eq!(custom_yaml["rules"][0], "RULE-SET,ads(1),REJECT");
+    assert_eq!(custom_yaml["rules"][1], "RULE-SET,remote,Select");
     let profiles = destination.0.profiles().unwrap();
     let regular = profiles.iter().find(|p| p.name == "regular").unwrap();
     assert_ne!(regular.extension.script_id, "script");
@@ -475,7 +494,7 @@ fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_f
     let raw = crate::profile_ops::raw(&destination.0, &custom.id).unwrap();
     let y: serde_yaml::Value = serde_yaml::from_slice(&raw).unwrap();
     assert_eq!(y["proxy-groups"][0]["proxies"][0], "A-02");
-    assert_eq!(y["rules"][0], "MATCH,A-02");
+    assert_eq!(y["rules"][2], "MATCH,A-02");
     assert_eq!(custom.proxy_dialers["A-02"], "DIRECT");
 }
 

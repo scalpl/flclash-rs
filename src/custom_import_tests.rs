@@ -424,7 +424,8 @@ rules: []
     assert!(next.get("dns").is_none() && next.get("sub-rules").is_none());
     assert_eq!(next["ntp"], y("{enable: true}"));
     assert_eq!(next["rules"], y("['RULE-SET,web,G', 'MATCH,G']"));
-    assert_eq!(next["rule-providers"]["web"], y("{type: http, behavior: domain, url: 'https://example.invalid/w'}"));
-    assert_eq!(next["rule-providers"]["local"], y("{type: inline, behavior: ipcidr, payload: []}"));
+    // The sets are the app's; the profile keeps none of its own.
+    assert!(next.get("rule-providers").is_none());
+    assert_eq!(plan.rule_providers.len(), 2);
     assert_eq!(next["proxies"], y("[]"));
 }
