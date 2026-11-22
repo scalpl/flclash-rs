@@ -162,6 +162,16 @@ pub fn items(raw: &[u8], section: &str) -> Result<Vec<(String, String, String)>>
     }
     Ok(items)
 }
+/// ProfileRules.putAll (presets go first) and setAll (quick edit).
+pub fn put_rules(raw: &[u8], lines: Vec<String>, replace: bool) -> Result<Vec<u8>> {
+    let mut y = crate::store::validate_profile(raw)?;
+    let mut rules: Vec<Value> = lines.into_iter().map(Value::from).collect();
+    if !replace {
+        rules.extend(y["rules"].as_sequence().cloned().unwrap_or_default());
+    }
+    y["rules"] = Value::Sequence(rules);
+    Ok(serde_yaml::to_string(&y)?.into_bytes())
+}
 /// CustomRulesView._handleDuplicate: a copy right after the rule.
 pub fn duplicate_rule(raw: &[u8], index: usize) -> Result<Vec<u8>> {
     let mut y = crate::store::validate_profile(raw)?;

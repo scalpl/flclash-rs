@@ -2985,7 +2985,7 @@ impl Worker {
             return Ok(());
         }
         let raw = self.custom_virtual_raw()?;
-        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview" | "custom-duplicate") {
+        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview" | "custom-duplicate" | "custom-rule-presets" | "custom-rules-quick") {
             arg(1)
         } else {
             arg(2)
@@ -3003,6 +3003,15 @@ impl Worker {
         let next = match action {
             "custom-delete" => crate::custom_profiles::edit(&raw, section, arg(0), None)?,
             "custom-duplicate" if section == "rules" => crate::custom_profiles::duplicate_rule(&raw, arg(0).parse()?)?,
+            // RulePresetSheet: [comma-separated preset keys, token].
+            "custom-rule-presets" if section == "rules" => {
+                let keys: Vec<&str> = arg(0).split(',').filter(|k| !k.is_empty()).collect();
+                crate::custom_profiles::put_rules(&raw, crate::rule_form::preset_rules(&keys), false)?
+            }
+            // _handleQuickEdit: [the list's text, token].
+            "custom-rules-quick" if section == "rules" => {
+                crate::custom_profiles::put_rules(&raw, crate::rule_form::decode_list(arg(0))?, true)?
+            }
             "custom-move" => {
                 crate::custom_profiles::move_item(&raw, section, arg(0).parse()?, arg(1).parse()?)?
             }

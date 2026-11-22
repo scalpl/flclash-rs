@@ -288,6 +288,15 @@ pub fn install_rule_form(window: &AppWindow) {
     use crate::{model, rule_form, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
+    // _handleQuickEdit: the rule list as encodeRuleList writes it.
+    let weak = window.as_weak();
+    window.on_configuration_rules_text(move || {
+        let Some(window) = weak.upgrade() else {
+            return SharedString::new();
+        };
+        let rules: Vec<String> = window.get_configuration_custom_rows().iter().map(|r| r.yaml.to_string()).collect();
+        rule_form::encode_list(&rules).into()
+    });
     let form: Rc<std::cell::RefCell<Option<(rule_form::RuleForm, bool)>>> = Default::default();
     let rows = Rc::new(VecModel::<ProxyFormRow>::default());
     window.set_configuration_rule_rows(ModelRc::from(rows.clone()));

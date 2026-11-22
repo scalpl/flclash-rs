@@ -1043,6 +1043,23 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-rule-form-restored")?;
     app.invoke_configuration_saved();
+    // RulePresetSheet and the list's quick edit.
+    click(798.0, 120.0);
+    frame(app, surface, dir, "configuration-custom-rule-presets")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-rule-presets-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-custom-rule-presets-restored")?;
+    click(300.0, 170.0);
+    click(300.0, 455.0);
+    frame(app, surface, dir, "configuration-custom-rule-presets-chosen")?;
+    click(1037.0, 614.0);
+    let presets = calls.borrow().iter().rev().find(|v| v[0] == "custom-rule-presets").cloned().expect("presets dispatch");
+    assert_eq!(presets[1], "block-quic,lan-direct,");
+    app.invoke_configuration_saved();
+    click(888.0, 120.0);
+    frame(app, surface, dir, "configuration-custom-rule-quick")?;
+    app.invoke_configuration_saved();
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
         raw, "proxies",

@@ -98,6 +98,100 @@ impl RuleLine {
     }
 }
 
+/// features/form/rule_preset.dart RulePreset: key, label, rules.
+pub const PRESETS: &[(&str, &str, &[&str])] = &[
+    ("block-quic", "屏蔽 QUIC", &["AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP"]),
+    ("block-stun", "屏蔽 STUN", &["AND,((NETWORK,UDP),(DST-PORT,3478/19302)),REJECT-DROP"]),
+    ("block-dot", "屏蔽 DNS over TLS", &["DST-PORT,853,REJECT"]),
+    // Connecting to 0.0.0.0 or :: also reaches a local listener.
+    (
+        "block-loopback",
+        "防止代理回环",
+        &[
+            "IP-CIDR,127.0.0.0/8,REJECT,no-resolve",
+            "IP-CIDR,0.0.0.0/32,REJECT,no-resolve",
+            "IP-CIDR6,::1/128,REJECT,no-resolve",
+            "IP-CIDR6,::/128,REJECT,no-resolve",
+            "AND,((IN-TYPE,TUN),(DST-PORT,853)),REJECT",
+        ],
+    ),
+    ("lan-direct", "局域网直连", &["GEOSITE,private,DIRECT", "GEOIP,LAN,DIRECT,no-resolve"]),
+    ("system-services-direct", "Apple 与 Microsoft 直连", &["GEOSITE,apple,DIRECT", "GEOSITE,microsoft,DIRECT"]),
+    (
+        "bittorrent-direct",
+        "BT 下载直连",
+        &[
+            "GEOSITE,category-public-tracker,DIRECT",
+            "GEOSITE,category-pt,DIRECT",
+            r"PROCESS-NAME-REGEX,(?i)^(qbittorrent|transmission.*|deluge.*|aria2c|motrix|utorrent|bitcomet)(\.exe)?$,DIRECT",
+        ],
+    ),
+];
+
+/// _RulePresetSheetState._handleConfirm: the chosen presets' rules in
+/// preset order.
+pub fn preset_rules(keys: &[&str]) -> Vec<String> {
+    PRESETS
+        .iter()
+        .filter(|(k, _, _)| keys.contains(k))
+        .flat_map(|(_, _, rules)| rules.iter().map(|r| r.to_string()))
+        .collect()
+}
+
+/// encodeRuleList: one YAML list item per rule, quoted only when a plain
+/// scalar would not read back.
+pub fn encode_list(rules: &[String]) -> String {
+    rules
+        .iter()
+        .map(|r| {
+            if r.contains(": ") || r.contains(" #") || r.ends_with(':') {
+                format!("- '{}'\n", r.replace('\'', "''"))
+            } else {
+                format!("- {r}\n")
+            }
+        })
+        .collect()
+}
+
+/// decodeRuleList with CustomRulesView._handleQuickEdit's checks: blank
+/// lines, comments and a `rules:` header are skipped, SUB-RULE lines are
+/// dropped, and the first bad line fails the whole edit.
+pub fn decode_list(content: &str) -> Result<Vec<String>> {
+    let mut rules = Vec::new();
+    for (index, line) in content.lines().enumerate() {
+        let text = line.trim();
+        let header = text.strip_suffix(':').or(text.strip_suffix('：')).is_some_and(|h| h.trim().eq_ignore_ascii_case("rules"));
+        if text.is_empty() || text.starts_with('#') || header {
+            continue;
+        }
+        let item = text.strip_prefix('-').map(str::trim_start).unwrap_or(text);
+        let value = if item.starts_with('\'') || item.starts_with('"') {
+            match serde_yaml::from_str::<serde_yaml::Value>(item) {
+                Ok(serde_yaml::Value::String(s)) => s,
+                _ => item.to_string(),
+            }
+        } else {
+            match item.find(" #") {
+                Some(i) => item[..i].trim_end().to_string(),
+                None => item.to_string(),
+            }
+        };
+        let kind = value.split(',').next().unwrap_or("").trim().to_ascii_uppercase();
+        if !crate::configuration::ACTIONS.contains(&kind.as_str()) {
+            bail!("第 {} 行：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT", index + 1);
+        }
+        let rule = RuleLine::parse(&value);
+        if rule.action == "SUB-RULE" {
+            continue;
+        }
+        if let Some(error) = rule.save_error() {
+            bail!("第 {} 行：{error}", index + 1);
+        }
+        rules.push(rule.raw());
+    }
+    Ok(rules)
+}
+
 /// _parseRanges.
 fn ranges(payload: &str) -> Option<Vec<u64>> {
     if payload == "*" {
@@ -299,6 +393,24 @@ mod tests {
         assert_eq!(issue("DOMAIN,a,Gone", &ctx).as_deref(), Some("Gone 是一个无效的策略"));
         assert_eq!(issue("DOMAIN,a,GLOBAL", &ctx), None);
         assert_eq!(issue("DOMAIN,a,HK", &ctx), None);
+    }
+    #[test]
+    fn presets_and_quick_edit_follow_upstream() {
+        assert_eq!(preset_rules(&["lan-direct", "block-dot"]), ["DST-PORT,853,REJECT", "GEOSITE,private,DIRECT", "GEOIP,LAN,DIRECT,no-resolve"]);
+        for (_, _, rules) in PRESETS {
+            for rule in *rules {
+                assert_eq!(RuleLine::parse(rule).raw(), *rule);
+                assert_eq!(RuleLine::parse(rule).save_error(), None, "{rule}");
+            }
+        }
+        let rules = vec!["DOMAIN,a.invalid,Main".to_string(), "DOMAIN-REGEX,^a: b$,Main".to_string()];
+        let text = encode_list(&rules);
+        assert_eq!(text, "- DOMAIN,a.invalid,Main\n- 'DOMAIN-REGEX,^a: b$,Main'\n");
+        assert_eq!(decode_list(&text).unwrap(), rules);
+        let edited = "rules:\n# a comment\n- DOMAIN,a.invalid,Main # trailing\n\nSUB-RULE,(NETWORK,tcp),sub\nmatch,Main\n";
+        assert_eq!(decode_list(edited).unwrap(), ["DOMAIN,a.invalid,Main", "MATCH,Main"]);
+        assert_eq!(decode_list("- DOMAIN,a,Main\n- BOGUS,x,Main").unwrap_err().to_string(), "第 2 行：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT");
+        assert_eq!(decode_list("NETWORK,icmp,Main").unwrap_err().to_string(), "第 1 行：仅支持 tcp 或 udp");
     }
     #[test]
     fn form_rows_and_edits_follow_add_or_edit_rule_view() {

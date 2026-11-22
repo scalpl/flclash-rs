@@ -66,7 +66,9 @@
 
 按 `views/profiles/custom/rules.dart`：规则列表按 `customRuleIssues` 标出不存在的规则集、策略与无效内容；每条可编辑、复制（插在其后）、删除、排序。表单为基础信息（类型，不含 SUB-RULE；内容，RULE-SET 时改为从共享与配置自带规则集中选择；分流策略，按基础策略 + GLOBAL、策略组、本地代理选择）与附加参数（仅 GEOIP / IP-ASN / IP-CIDR / IP-CIDR6 / IP-SUFFIX / RULE-SET：不解析主机名、匹配来源IP，开启来源时不解析主机名随之开启），保存前按 `_ruleSaveError` 检查（NETWORK 只允许 tcp / udp，端口 / UID 范围，DSCP 不超过 63，内容 / 规则集 / 分流策略不能为空），新表单首次保存前不提示。保存写回规则行，经真实内核校验。
 
-适配差异：原版的类型与策略是分页选择表，这里为下拉；原版“快捷操作”（规则预设）、整表快速编辑、多选删除 / 复制与搜索未迁移（单条代码切换仍可用）。
+“快捷操作”按 `features/form/rule_preset.dart` 提供 7 个预设（屏蔽 QUIC / STUN / DNS over TLS、防止代理回环、局域网直连、Apple 与 Microsoft 直连、BT 下载直连），多选后按预设顺序插到列表最前（`putAll`）；“快速编辑”按 `encodeRuleList` / `decodeRuleList` 把整张规则表作为 YAML 列表编辑（跳过空行、注释与 `rules:` 标题，丢弃 SUB-RULE，任一行无效则整体不保存并提示“第 N 行：…”）。
+
+适配差异：原版的类型与策略是分页选择表，这里为下拉；多选删除 / 复制与搜索未迁移。
 
 ## 子规则：与原版一致
 

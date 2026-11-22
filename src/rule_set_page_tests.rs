@@ -297,4 +297,16 @@ fn custom_rules_mark_missing_targets_duplicate_and_save_form_lines() {
     let token = s.configuration_custom_rows[0].token.to_string();
     h.config("custom-save", &["", "IP-CIDR,10.0.0.0/8,C,src,no-resolve", &token, ""]);
     assert_eq!(rules(&h).last().unwrap(), "IP-CIDR,10.0.0.0/8,C,src,no-resolve");
+    // RulePresetSheet: the chosen presets go first, in preset order.
+    let token = h.section("rules").configuration_custom_token;
+    h.config("custom-rule-presets", &["lan-direct,block-dot,", &token]);
+    assert_eq!(&rules(&h)[..4], ["DST-PORT,853,REJECT", "GEOSITE,private,DIRECT", "GEOIP,LAN,DIRECT,no-resolve", "DOMAIN,a.invalid,C"]);
+    // Quick edit replaces the list; a bad line refuses all of it.
+    let token = h.section("rules").configuration_custom_token;
+    let before = rules(&h);
+    let s = h.fail("custom-rules-quick", &["- DOMAIN,x.invalid,C\n- BOGUS,y,C\n", &token]);
+    assert!(s.error_message.contains("第 2 行"), "{}", s.error_message);
+    assert_eq!(rules(&h), before);
+    h.config("custom-rules-quick", &["rules:\n- DOMAIN,x.invalid,C # note\n- 'MATCH,C'\n", &token]);
+    assert_eq!(rules(&h), ["DOMAIN,x.invalid,C", "MATCH,C"]);
 }
