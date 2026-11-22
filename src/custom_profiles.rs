@@ -48,6 +48,8 @@ pub const SECTIONS: &[&str] = &[
     "providers",
     "ntp",
     "sniffer",
+    "dns",
+    "tun",
 ];
 /// A settings section (custom.dart _MoreSectionsView: NTP, sniffer) as one
 /// row, its YAML and a summary.

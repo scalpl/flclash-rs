@@ -215,3 +215,4 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：设置页框架（NTP、域名嗅探）
 
 固定 FlClash `lib/views/config/override.dart`（OverrideView、OverrideSpec、各 OverrideField）、`ntp.dart`、`sniffer.dart`（_SniffField）、`enum.dart:NtpOverrideKey / SnifferOverrideKey`、`models/clash_config.dart:Ntp / Sniffer / SnifferConfig` 默认值 → `src/override_form.rs`、`custom_profiles::override_rows / save_section`、`configuration_ui::install_override_form`。
+- 设置页补充：`lib/views/config/dns.dart`（DnsOverrideKey、_PolicyField、validateListenAddress / validateCidr）、`tun.dart`（TunOverrideKey、_isRead 的 Windows 键）、`models/clash_config.dart:Dns / FallbackFilter / ProfileTun` 默认值 → `src/override_form.rs` 的 DNS / TUN 规格。

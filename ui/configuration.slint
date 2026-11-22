@@ -57,7 +57,7 @@ component ProxyFormRowView inherits Rectangle {
 }
 export component ConfigurationView inherits Rectangle {
     in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
-    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="ntp" ? "NTP" : root.custom-section=="sniffer" ? "域名嗅探" : "外部资源";
+    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="ntp" ? "NTP" : root.custom-section=="sniffer" ? "域名嗅探" : root.custom-section=="dns" ? "DNS" : root.custom-section=="tun" ? "虚拟网卡" : "外部资源";
     in property <string> custom-base-token;
     in property <[ProxyFormRow]> proxy-rows;in property <string> proxy-issues;in property <string> proxy-core-issue;
     property <bool> save-blocked;
@@ -85,7 +85,7 @@ export component ConfigurationView inherits Rectangle {
     // override.dart OverrideView: a custom profile's NTP / sniffer pages.
     in property <[ProxyFormRow]> override-rows;in property <string> override-issues;
     callback override-form(string,string,string)->string;
-    property <bool> override-section:root.custom-section=="ntp" || root.custom-section=="sniffer";
+    property <bool> override-section:root.custom-section=="ntp" || root.custom-section=="sniffer" || root.custom-section=="dns" || root.custom-section=="tun";
     // RulePresetSheet and the list's quick edit.
     property <[string]> preset-keys:["block-quic","block-stun","block-dot","block-loopback","lan-direct","system-services-direct","bittorrent-direct"];
     property <[string]> preset-labels:["屏蔽 QUIC","屏蔽 STUN","屏蔽 DNS over TLS","防止代理回环","局域网直连","Apple 与 Microsoft 直连","BT 下载直连"];
@@ -247,7 +247,7 @@ export component ConfigurationView inherits Rectangle {
             }
         }}
         if root.custom: HorizontalLayout {spacing:10px;
-            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","外部资源","NTP","域名嗅探"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="ntp" ? 4 : root.custom-section=="sniffer" ? 5 : 3;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="NTP" ? "ntp" : value=="域名嗅探" ? "sniffer" : "providers","","","");}}
+            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","外部资源","DNS","NTP","域名嗅探","虚拟网卡"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="dns" ? 4 : root.custom-section=="ntp" ? 5 : root.custom-section=="sniffer" ? 6 : root.custom-section=="tun" ? 7 : 3;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="DNS" ? "dns" : value=="NTP" ? "ntp" : value=="域名嗅探" ? "sniffer" : value=="虚拟网卡" ? "tun" : "providers","","","");}}
             Rectangle {horizontal-stretch:1;}
             if root.custom-section=="rules": Button {label:"快捷操作";enabled:!root.busy;clicked=>{root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
             if root.custom-section=="rules": Button {label:"快速编辑";enabled:!root.busy;clicked=>{root.quick-text=root.rules-text();root.quick-visible=true;quick-popup.show();}}

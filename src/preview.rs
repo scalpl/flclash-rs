@@ -1093,6 +1093,24 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     app.invoke_configuration_override_form("text".into(), "port".into(), "70000".into());
     frame(app, surface, dir, "configuration-custom-ntp-form-issue")?;
     app.invoke_configuration_saved();
+    let dns_raw = b"proxies: []
+rules: ['MATCH,DIRECT']
+dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserver-policy: {'geosite:cn': '223.5.5.5'}, fallback-filter: {geoip: false}}
+";
+    app.set_configuration_custom_section("dns".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::override_rows(dns_raw, "dns")?)));
+    frame(app, surface, dir, "configuration-custom-dns")?;
+    click(330.0, 118.0);
+    frame(app, surface, dir, "configuration-custom-sections-open")?;
+    click(330.0, 700.0);
+    frame(app, surface, dir, "configuration-custom-sections-closed")?;
+    click(1053.0, 212.0);
+    frame(app, surface, dir, "configuration-custom-dns-form")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-dns-form-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-custom-dns-form-restored")?;
+    app.invoke_configuration_saved();
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
         raw, "proxies",

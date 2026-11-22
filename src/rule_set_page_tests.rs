@@ -337,3 +337,32 @@ fn settings_pages_write_their_sections_and_reach_the_runtime() {
     assert!(y.get("ntp").is_none());
     assert!(y.get("sniffer").is_some());
 }
+
+#[test]
+#[ignore = "owned event core; custom profile DNS and TUN settings pages"]
+fn dns_and_tun_pages_reach_the_runtime_and_bad_values_are_refused() {
+    let h = Harness::new();
+    h.tx.send(Command::Profile("2".into(), "apply".into())).unwrap();
+    let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    h.open("2");
+    let token = h.section("dns").configuration_custom_rows[0].token.to_string();
+    h.config(
+        "custom-save",
+        &["dns", "enable: true\nenhanced-mode: fake-ip\nnameserver: ['223.5.5.5']\nnameserver-policy: {'+.example.invalid': '1.1.1.1'}\nfallback-filter: {geoip: false}\n", &token, ""],
+    );
+    let runtime = h.runtime();
+    assert_eq!(runtime["dns"]["enhanced-mode"], "fake-ip");
+    assert_eq!(runtime["dns"]["nameserver-policy"]["+.example.invalid"], "1.1.1.1");
+    let s = h.section("dns");
+    assert!(s.configuration_custom_rows[0].kind.starts_with("已开启"));
+    // The core refuses what it cannot load, and nothing is written.
+    let token = s.configuration_custom_rows[0].token.to_string();
+    let before = std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap();
+    h.fail("custom-save", &["dns", "enable: true\nenhanced-mode: bogus\n", &token, ""]);
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(), before);
+    let token = h.section("tun").configuration_custom_rows[0].token.to_string();
+    h.config("custom-save", &["tun", "mtu: 1500\nstrict-route: true\n", &token, ""]);
+    let y: Value = serde_yaml::from_slice(&std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap()).unwrap();
+    assert_eq!(y["tun"]["mtu"], 1500);
+}
