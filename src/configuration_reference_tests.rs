@@ -295,12 +295,15 @@ ntp: {enable: false, dialer-proxy: local-one}
 #[ignore = "owned event core; rule-provider rename, save rollback and backup restore"]
 fn provider_references_survive_apply_rejected_edits_and_backup() {
     let h = Harness::new();
+    // Shared sets (ClashProvidersView); the profile only references them.
+    h.open("");
+    h.config("rule-set-save", &["", "Old", "payload: ['+.fixture.invalid']
+", ""]);
+    h.config("rule-set-save", &["", "Existing", "payload: ['+.other.invalid']
+", ""]);
     let sample = r#"
 proxies: []
 proxy-groups: [{name: Route, type: select, proxies: [DIRECT, REJECT]}]
-rule-providers:
-  Old: {type: inline, behavior: domain, payload: ['+.fixture.invalid']}
-  Existing: {type: inline, behavior: domain, payload: ['+.other.invalid']}
 rules:
   - 'OR,((RULE-SET,Old),(DOMAIN-SUFFIX,example.invalid)),Route'
   - 'MATCH,Route'
@@ -317,7 +320,6 @@ sniffer:
   skip-domain: ['rule-set:Old']
 "#;
     std::fs::write(h.fixture.0.dir.join("profiles/2.yaml"), sample).unwrap();
-    h.open("2");
     h.tx.send(Command::Profile("2".into(), "apply".into()))
         .unwrap();
     let applied = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
@@ -326,33 +328,28 @@ sniffer:
         "{}",
         applied.error_message
     );
-    let s = h.section("rule-providers");
-    let row = s
-        .configuration_custom_rows
-        .iter()
-        .find(|r| r.name == "Old")
-        .unwrap();
-    h.command("custom-delete-preview", &[&row.key, &row.token, "provider"]);
-    let preview = h.wait(|s| s.configuration_delete_revision > 0 || !s.error_message.is_empty());
-    assert!(
-        preview.error_message.is_empty(),
-        "{}",
-        preview.error_message
-    );
-    assert!(preview.configuration_delete[5].contains("fixture-2"));
+    h.open("");
+    let old = applied.settings.config_resources.rule_providers.iter().find(|p| p.label == "Old").unwrap().clone();
+    h.command("rule-set-delete-preview", &["ticket", &old.id]);
+    let preview = h.wait(|s| s.rule_set_reply.first().map(String::as_str) == Some("ticket") || !s.error_message.is_empty());
+    assert!(preview.error_message.is_empty(), "{}", preview.error_message);
+    assert!(preview.rule_set_reply[3].contains("fixture-2"));
     let before = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
     let runtime = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
-    h.fail("custom-delete", &[&row.key, &row.token]);
+    // The active profile still needs it, so the core check refuses the delete.
+    h.fail("rule-set-delete", &[&old.id]);
     assert_eq!(crate::profile_ops::raw(&h.fixture.0, "2").unwrap(), before);
     assert_eq!(
         std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
         runtime
     );
-    let saved = h.config("custom-save", &[&row.key, &row.yaml, &row.token, "Renamed"]);
+    let token = crate::rule_sets::token(&old);
+    let saved = h.config("rule-set-options", &[&old.id, "Renamed", "", &token]);
     let raw = crate::profile_ops::raw(&h.fixture.0, "2").unwrap();
     let value: Value = serde_yaml::from_slice(&raw).unwrap();
-    assert!(value["rule-providers"].get("Old").is_none());
-    assert_eq!(value["rule-providers"]["Renamed"]["type"], "inline");
+    assert!(value.get("rule-providers").is_none());
+    assert_eq!(h.runtime()["rule-providers"]["Renamed"]["format"], "mrs");
+    assert!(h.runtime()["rule-providers"].get("Old").is_none());
     assert_eq!(
         value["rules"][0],
         "OR,((RULE-SET,Renamed),(DOMAIN-SUFFIX,example.invalid)),Route"
@@ -378,17 +375,10 @@ sniffer:
     assert_eq!(h.runtime()["rules"], value["rules"]);
     let rules = h.api.get(&["rules"]).unwrap();
     assert!(rules.to_string().contains("Renamed"));
-    h.fail("custom-save", &[&row.key, &row.yaml, &row.token, "Stale"]);
-    let current = h.section("rule-providers");
-    let row = current
-        .configuration_custom_rows
-        .iter()
-        .find(|r| r.name == "Renamed")
-        .unwrap();
-    h.fail(
-        "custom-save",
-        &[&row.key, &row.yaml, &row.token, "Existing"],
-    );
+    h.fail("rule-set-options", &[&old.id, "Stale", "", &token]);
+    let renamed = saved.settings.config_resources.rule_providers.iter().find(|p| p.label == "Renamed").unwrap().clone();
+    let token = crate::rule_sets::token(&renamed);
+    h.fail("rule-set-options", &[&renamed.id, "Existing", "", &token]);
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
@@ -398,7 +388,7 @@ sniffer:
             .share_mode(1)
             .open(h.fixture.0.dir.join("profiles/2.yaml"))
             .unwrap();
-        h.fail("custom-save", &[&row.key, &row.yaml, &row.token, "Blocked"]);
+        h.fail("rule-set-options", &[&renamed.id, "Blocked", "", &token]);
         assert_eq!(
             std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
             runtime
@@ -407,6 +397,9 @@ sniffer:
         drop(lock);
     }
     assert_eq!(crate::profile_ops::raw(&h.fixture.0, "2").unwrap(), raw);
+    // The refused renames left the shared set as it was.
+    let after = h.wait(|s| s.error_message.is_empty());
+    assert!(after.settings.config_resources.rule_providers.iter().any(|p| p.label == "Renamed"));
     let archive = h.fixture.0.dir.join("reference-backup.zip");
     crate::tools::create_backup(&h.fixture.0, &saved.settings, &archive).unwrap();
     let destination = Fixture::new();
@@ -425,12 +418,12 @@ sniffer:
     let restored: Value =
         serde_yaml::from_slice(&crate::profile_ops::raw(&destination.0, &restored.id).unwrap())
             .unwrap();
-    // Restoring a backup with in-profile sets moves them to the shared sets.
+    // The shared sets travel with the backup and keep their content.
     let mut expected = value.clone();
     expected.as_mapping_mut().unwrap().shift_remove("rule-providers");
     assert_eq!(restored, expected);
     let labels: Vec<_> = target.config_resources.rule_providers.iter().map(|p| p.label.as_str()).collect();
-    assert_eq!(labels, ["Existing", "Renamed"]);
-    let renamed = &target.config_resources.rule_providers[1];
+    assert_eq!(labels, ["Renamed", "Existing"]);
+    let renamed = &target.config_resources.rule_providers[0];
     assert!(std::fs::read_to_string(renamed.path(&destination.0.dir)).unwrap().contains("fixture.invalid"));
 }

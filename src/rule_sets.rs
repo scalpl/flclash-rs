@@ -228,26 +228,260 @@ pub fn migrate(store: &crate::store::Store, settings: &mut crate::store::Setting
     Ok((settings.config_resources.rule_providers.len() - added_before, rewritten.len()))
 }
 
+/// `TextInputLimits.name` / `.url`.
+pub const NAME_LIMIT: usize = 64;
+pub const URL_LIMIT: usize = 2048;
+
+/// providers.dart `_validateLabel` (`except`: the set being edited).
+pub fn label_issue(label: &str, providers: &[RuleProvider], except: &str) -> Option<String> {
+    let label = label.trim();
+    if label.is_empty() {
+        return Some("名称不能为空".into());
+    }
+    if label.encode_utf16().count() > NAME_LIMIT {
+        return Some(format!("名称长度不能超过 {NAME_LIMIT}"));
+    }
+    if providers.iter().any(|p| p.id != except && p.label == label) {
+        return Some("名称当前已存在".into());
+    }
+    None
+}
+
+/// providers.dart `_validateProviderUrl`.
+pub fn url_issue(url: &str) -> Option<String> {
+    let url = url.trim();
+    if url.is_empty() {
+        return Some("URL不能为空".into());
+    }
+    if url.len() > URL_LIMIT {
+        return Some(format!("URL长度不能超过 {URL_LIMIT}"));
+    }
+    match url::Url::parse(url) {
+        Ok(u) if matches!(u.scheme(), "http" | "https") => None,
+        _ => Some("仅支持远程资源".into()),
+    }
+}
+
+/// string.dart `fileStem`.
+pub fn file_stem(name: &str) -> &str {
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => &name[..dot],
+        _ => name,
+    }
+}
+
+/// `url.urlFileName.fileStem`: the last non-empty path segment, decoded.
+pub fn url_stem(url: &str) -> String {
+    let segment = url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.path_segments().and_then(|s| s.filter(|s| !s.is_empty()).last().map(str::to_owned)))
+        .unwrap_or_default();
+    let decoded = percent_encoding::percent_decode_str(&segment).decode_utf8_lossy().into_owned();
+    file_stem(&decoded).to_string()
+}
+
+/// A label for a new set (`_uniqueLabel`, fallback `ruleProviders`).
+pub fn new_label(name: &str, taken: &HashSet<String>) -> String {
+    crate::custom_import::unique_label(name, "规则集", |l| taken.contains(l))
+}
+
+/// input_entries.dart `parseUrlInput`: whitespace separates urls, a YAML
+/// list marker / trailing comma / quotes are dropped, repeats collapse and
+/// urls already held are skipped. Issues are (1-based line, url).
+pub struct ParsedUrls {
+    pub entries: Vec<String>,
+    pub skipped_existing: usize,
+    pub issues: Vec<(usize, String)>,
+}
+pub fn parse_urls(text: &str, existing: &HashSet<String>) -> ParsedUrls {
+    let mut parsed = ParsedUrls { entries: Vec::new(), skipped_existing: 0, issues: Vec::new() };
+    let mut seen = HashSet::new();
+    for (index, line) in text.lines().enumerate() {
+        let mut line = line.trim();
+        if let Some(rest) = line.strip_prefix("- ") {
+            line = rest.trim();
+        }
+        if let Some(rest) = line.strip_suffix(',') {
+            line = rest.trim();
+        }
+        for raw in line.split_whitespace() {
+            let url = unquote(raw);
+            if url.is_empty() {
+                continue;
+            }
+            if url_issue(url).is_some() {
+                parsed.issues.push((index + 1, url.to_string()));
+                continue;
+            }
+            if !seen.insert(url.to_string()) {
+                continue;
+            }
+            if existing.contains(url) {
+                parsed.skipped_existing += 1;
+                continue;
+            }
+            parsed.entries.push(url.to_string());
+        }
+    }
+    parsed
+}
+fn unquote(value: &str) -> &str {
+    let bytes = value.as_bytes();
+    if bytes.len() >= 2 && (bytes[0] == b'"' || bytes[0] == b'\'') && bytes[bytes.len() - 1] == bytes[0] {
+        return value[1..value.len() - 1].trim();
+    }
+    value
+}
+
+/// `profilesUsing`: the custom profiles whose rules, DNS or sniffer name the
+/// set (the only profiles a shared set is injected into).
+pub fn users(store: &crate::store::Store, label: &str) -> anyhow::Result<Vec<String>> {
+    let mut names = Vec::new();
+    for profile in store.profiles()?.into_iter().filter(|p| p.custom) {
+        let raw = crate::profile_ops::raw(store, &profile.id)?;
+        let Ok(y) = serde_yaml::from_slice::<Value>(&raw) else { continue };
+        if crate::config_references::rule_sets(&y).contains(label) {
+            names.push(profile.name);
+        }
+    }
+    Ok(names)
+}
+
+/// database.dart `ClashProviders.put` on a rename: every custom profile's
+/// references follow the new label. Returns the rewritten profile files.
+pub fn renamed_references(
+    store: &crate::store::Store,
+    old: &str,
+    new: &str,
+) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
+    let names = std::collections::HashMap::from([(old.to_string(), new.to_string())]);
+    let mut files = Vec::new();
+    for profile in store.profiles()?.into_iter().filter(|p| p.custom) {
+        let raw = crate::profile_ops::raw(store, &profile.id)?;
+        let Ok(mut y) = serde_yaml::from_slice::<Value>(&raw) else { continue };
+        if crate::config_references::rename_rule_sets(&mut y, &names) {
+            files.push((profile.id, serde_yaml::to_string(&y)?.into_bytes()));
+        }
+    }
+    Ok(files)
+}
+
+/// `_clearCache`.
+pub fn clear_cache(provider: &RuleProvider, home: &Path) {
+    let _ = std::fs::remove_file(provider.path(home));
+    let _ = std::fs::remove_file(provider.compiled_path(home));
+}
+
+/// The set's files as they were before a content save, put back when the
+/// save is not committed.
+pub struct PreviousFiles(Vec<(PathBuf, Option<Vec<u8>>)>);
+impl PreviousFiles {
+    pub fn restore(self) {
+        for (path, bytes) in self.0 {
+            match bytes {
+                Some(bytes) => {
+                    let _ = std::fs::write(&path, bytes);
+                }
+                None => {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+        }
+    }
+}
+
+/// clash_providers.dart `_compileContent`: the content is compiled under a
+/// staged name and moved into place only when the core accepted it.
+/// `compile` runs `ruleSet.compile` for a name in the data home.
+pub fn compile_content(
+    provider: &RuleProvider,
+    home: &Path,
+    content: &[u8],
+    compile: impl FnOnce(&str) -> anyhow::Result<serde_json::Value>,
+) -> anyhow::Result<(RuleProvider, PreviousFiles)> {
+    let staged_name = format!("{}.new", provider.file_name());
+    let dir = home.join("providers").join("rules");
+    std::fs::create_dir_all(&dir)?;
+    let staged = dir.join(&staged_name);
+    let staged_mrs = dir.join(format!("{staged_name}.mrs"));
+    let result = (|| {
+        std::fs::write(&staged, content)?;
+        let info = compile(&staged_name)?;
+        let mut next = provider.clone();
+        next.with_info(&info);
+        let previous = PreviousFiles(
+            [next.path(home), next.compiled_path(home)]
+                .into_iter()
+                .map(|p| {
+                    let bytes = std::fs::read(&p).ok();
+                    (p, bytes)
+                })
+                .collect(),
+        );
+        if next.is_compiled() {
+            std::fs::rename(&staged_mrs, next.compiled_path(home))?;
+        } else {
+            let _ = std::fs::remove_file(next.compiled_path(home));
+        }
+        std::fs::rename(&staged, next.path(home))?;
+        Ok((next, previous))
+    })();
+    let _ = std::fs::remove_file(&staged);
+    let _ = std::fs::remove_file(&staged_mrs);
+    result
+}
+
+/// The update time shown beside a set: its cache file's (`_RuleSetUpdateTime`).
+pub fn updated(provider: &RuleProvider, home: &Path) -> Option<u64> {
+    let modified = std::fs::metadata(provider.path(home)).ok()?.modified().ok()?;
+    modified.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
+/// What a dialog opened on: a sync or another edit changes it.
+pub fn token(provider: &RuleProvider) -> String {
+    format!("{}:{}:{}:{}:{}", provider.file_name(), provider.last_update, provider.label, provider.behavior, provider.format)
+}
+
+/// `getLastUpdateTimeDesc(compact: true)`.
+pub fn ago(time: u64) -> String {
+    let age = crate::subscriptions::unix_now().saturating_sub(time);
+    match age {
+        0..=59 => "刚刚".into(),
+        60..=3599 => format!("{} 分钟前", age / 60),
+        3600..=86_399 => format!("{} 小时前", age / 3600),
+        86_400..=2_591_999 => format!("{} 天前", age / 86_400),
+        2_592_000..=31_535_999 => format!("{} 个月前", age / 2_592_000),
+        _ => format!("{} 年前", age / 31_536_000),
+    }
+}
+
 /// clash_providers.dart _compile, one set at a time off the worker thread.
 #[derive(Default)]
 pub struct Compiles {
     queue: std::collections::VecDeque<(String, bool)>,
-    running: Option<(String, std::sync::mpsc::Receiver<anyhow::Result<serde_json::Value>>, std::thread::JoinHandle<()>)>,
+    running: Option<(String, String, std::sync::mpsc::Receiver<anyhow::Result<serde_json::Value>>, std::thread::JoinHandle<()>)>,
 }
 pub struct Compiled {
     pub id: String,
+    /// The set's file name when the job started; a url edited meanwhile
+    /// makes the result stale.
+    pub file_name: String,
     pub result: anyhow::Result<serde_json::Value>,
 }
 impl Compiles {
     /// `download`: fetch the url afresh; otherwise compile the local file.
     pub fn enqueue(&mut self, id: &str, download: bool) {
-        if self.running.as_ref().is_some_and(|(r, _, _)| r == id) || self.queue.iter().any(|(q, _)| q == id) {
+        if self.running.as_ref().is_some_and(|(r, _, _, _)| r == id) || self.queue.iter().any(|(q, _)| q == id) {
             return;
         }
         self.queue.push_back((id.into(), download));
     }
     pub fn active(&self) -> bool {
         self.running.is_some() || !self.queue.is_empty()
+    }
+    /// Sets waiting for or in a compile, shown as updating.
+    pub fn ids(&self) -> Vec<String> {
+        self.running.iter().map(|(id, _, _, _)| id.clone()).chain(self.queue.iter().map(|(id, _)| id.clone())).collect()
     }
     /// Starts the next job and returns a finished one, if any.
     pub fn tick(
@@ -256,23 +490,24 @@ impl Compiles {
         home: &Path,
         native: Option<crate::event_core::Client>,
     ) -> Option<Compiled> {
-        if let Some((id, receive, _)) = &self.running {
+        if let Some((id, file_name, receive, _)) = &self.running {
             let result = match receive.try_recv() {
                 Ok(result) => result,
                 Err(std::sync::mpsc::TryRecvError::Empty) => return None,
                 Err(_) => Err(anyhow::anyhow!("规则集合更新异常结束")),
             };
-            let id = id.clone();
-            if let Some((_, _, thread)) = self.running.take() {
+            let (id, file_name) = (id.clone(), file_name.clone());
+            if let Some((_, _, _, thread)) = self.running.take() {
                 let _ = thread.join();
             }
-            return Some(Compiled { id, result });
+            return Some(Compiled { id, file_name, result });
         }
         let (id, download) = self.queue.pop_front()?;
         let Some(provider) = providers.iter().find(|p| p.id == id).cloned() else {
             return None;
         };
         let home = home.to_path_buf();
+        let file_name = provider.file_name();
         let (send, receive) = std::sync::mpsc::channel();
         let thread = std::thread::Builder::new()
             .name("rule-set-compile".into())
@@ -294,7 +529,7 @@ impl Compiles {
                 let _ = send.send(result);
             })
             .ok()?;
-        self.running = Some((id, receive, thread));
+        self.running = Some((id, file_name, receive, thread));
         None
     }
 }
@@ -360,7 +595,76 @@ mod tests {
         assert_eq!(free_label("ads", &sets), "ads(1)");
     }
 
-    fn migration_fixture() -> (crate::profile_ops::tests::Fixture, crate::store::Settings) {
+    #[test]
+    fn page_inputs_follow_upstream_validation_and_url_parsing() {
+        let sets = vec![provider("ads", "", "domain", "text")];
+        assert_eq!(label_issue(" ", &sets, "").as_deref(), Some("名称不能为空"));
+        assert_eq!(label_issue("ads", &sets, "").as_deref(), Some("名称当前已存在"));
+        assert_eq!(label_issue("ads", &sets, "1"), None, "the set being edited keeps its name");
+        assert!(label_issue(&"x".repeat(65), &sets, "").is_some());
+        assert_eq!(url_issue("ftp://a.invalid/x").as_deref(), Some("仅支持远程资源"));
+        assert_eq!(url_issue("").as_deref(), Some("URL不能为空"));
+        assert_eq!(url_issue("https://a.invalid/x.yaml"), None);
+        assert_eq!(url_stem("https://a.invalid/rules/cn%20list.yaml?x=1"), "cn list");
+        assert_eq!(url_stem("https://a.invalid/"), "");
+        assert_eq!(file_stem(".hidden"), ".hidden");
+        let taken: HashSet<String> = ["ads".to_string()].into();
+        assert_eq!(new_label("ads", &taken), "ads(1)");
+        assert_eq!(new_label("", &taken), "规则集");
+        let existing: HashSet<String> = ["https://a.invalid/held".to_string()].into();
+        let parsed = parse_urls(
+            "- https://a.invalid/one,\n'https://a.invalid/two' https://a.invalid/one\nhttps://a.invalid/held\nnot-a-url",
+            &existing,
+        );
+        assert_eq!(parsed.entries, ["https://a.invalid/one", "https://a.invalid/two"]);
+        assert_eq!(parsed.skipped_existing, 1);
+        assert_eq!(parsed.issues, [(4, "not-a-url".to_string())]);
+        assert_eq!(ago(crate::subscriptions::unix_now() - 3 * 86_400), "3 天前");
+    }
+
+    #[test]
+    fn content_saves_move_staged_files_into_place_and_restore_on_failure() {
+        let home = std::env::temp_dir().join(format!("flclash-rule-set-content-{}", fresh_id()));
+        let set = provider("ads", "", "classical", "yaml");
+        std::fs::create_dir_all(set.path(&home).parent().unwrap()).unwrap();
+        std::fs::write(set.path(&home), "old").unwrap();
+        // The core writes the staged mrs beside the staged source.
+        let (next, previous) = compile_content(&set, &home, b"new", |name| {
+            assert!(name.ends_with(".new"));
+            std::fs::write(home.join("providers/rules").join(format!("{name}.mrs")), "mrs").unwrap();
+            Ok(serde_json::json!({"behavior": "domain", "format": "text"}))
+        })
+        .unwrap();
+        assert_eq!(next.behavior, "domain");
+        assert_eq!(std::fs::read_to_string(next.path(&home)).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(next.compiled_path(&home)).unwrap(), "mrs");
+        previous.restore();
+        assert_eq!(std::fs::read_to_string(set.path(&home)).unwrap(), "old");
+        assert!(!set.compiled_path(&home).exists());
+        // A refused compile leaves the files as they were, with nothing staged.
+        assert!(compile_content(&set, &home, b"bad", |_| anyhow::bail!("invalid")).is_err());
+        assert_eq!(std::fs::read_to_string(set.path(&home)).unwrap(), "old");
+        let names: Vec<_> = std::fs::read_dir(home.join("providers/rules")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn users_and_renames_cover_every_custom_profile() {
+        let (fixture, _) = migration_fixture();
+        let store = &fixture.0;
+        let mut names = users(store, "ads").unwrap();
+        names.sort();
+        assert_eq!(names, ["custom-2", "custom-3"]);
+        assert_eq!(users(store, "dup").unwrap(), ["custom-2"]);
+        let files = renamed_references(store, "ads", "blocked").unwrap();
+        assert_eq!(files.len(), 2);
+        let two: Value = serde_yaml::from_slice(&files.iter().find(|(id, _)| id == "2").unwrap().1).unwrap();
+        assert_eq!(two["rules"][0], "RULE-SET,blocked,REJECT");
+        assert!(renamed_references(store, "absent", "x").unwrap().is_empty());
+    }
+
+    fn migration_fixture() ->(crate::profile_ops::tests::Fixture, crate::store::Settings) {
         let fixture = crate::profile_ops::tests::Fixture::new();
         let custom = |id: &str| crate::store::Profile {
             id: id.into(),

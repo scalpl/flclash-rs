@@ -986,6 +986,7 @@ fn configuration_examples(
     );
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-script-saved")?;
+    rule_set_examples(app, surface, dir, &calls, &click)?;
     let raw=b"proxies: [{name: Local, type: ss, server: example.invalid, port: 443, cipher: aes-128-gcm, password: demo}]\nproxy-groups: [{name: Main, type: select, proxies: [Local, DIRECT]}, {name: Automatic, type: url-test, proxies: [Local]}]\nrules: ['MATCH,Main']\n";
     let custom = crate::store::Profile {
         id: "2".into(),
@@ -2001,6 +2002,114 @@ fn log_scrollbar_examples(
 const AGE_FIELD: (f32, f32) = (588.0, 404.0);
 const AGE_CONFIRM: (f32, f32) = (788.0, 496.0);
 const AGE_CANCEL: (f32, f32) = (712.0, 496.0);
+/// providers.dart ClashProvidersView in the shared 规则与脚本 view: the
+/// list, the add menu, editor / preview, URL import (single and batch),
+/// options and the users prompt, at the normal and a narrow width.
+fn rule_set_examples(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    calls: &Rc<std::cell::RefCell<Vec<Vec<String>>>>,
+    click: &dyn Fn(f32, f32),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let row = |id: &str, label: &str, behavior: &str, url: &str, editable: bool, text: bool, updated: &str, updating: bool| {
+        crate::ConfigurationRuleSetRow {
+            id: id.into(),
+            label: label.into(),
+            behavior: behavior.into(),
+            url: url.into(),
+            remote: !url.is_empty(),
+            editable,
+            text,
+            updated: updated.into(),
+            token: format!("token-{id}").into(),
+            updating,
+        }
+    };
+    crate::configuration_ui::accept(app, None, &Default::default(), crate::configuration::targets(b"proxies: []"), &[]);
+    app.set_configuration_rule_sets(ModelRc::new(VecModel::from(vec![
+        row("ads", "广告拦截", "domain", "", true, true, "刚刚", false),
+        row("cn", "中国大陆 IP", "ipcidr", "https://example.invalid/cn.mrs", false, false, "3 天前", false),
+        row("apple", "Apple 服务", "classical", "https://example.invalid/apple.yaml", false, true, "", true),
+    ])));
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "rule-sets-probe")?;
+    click(290.0, 120.0);
+    frame(app, surface, dir, "rule-sets-list")?;
+    click(1075.0, 120.0);
+    frame(app, surface, dir, "rule-sets-add-menu")?;
+    click(960.0, 157.0);
+    frame(app, surface, dir, "rule-sets-new-editor")?;
+    let last = |kind: &str| calls.borrow().iter().rev().find(|v| v[0] == kind).cloned();
+    let reply = |values: &[&str]| {
+        let values: Vec<slint::SharedString> = values.iter().map(|v| (*v).into()).collect();
+        app.invoke_configuration_rule_set_reply(ModelRc::new(VecModel::from(values)));
+    };
+    // An unchanged new set closes on cancel.
+    click(970.0, 740.0);
+    frame(app, surface, dir, "rule-sets-new-cancelled")?;
+    // A local set opens editable on the worker's reply to its own ticket.
+    click(300.0, 224.0);
+    let open = last("rule-set-open").expect("row click asks for the set");
+    assert_eq!((open[1].as_str(), open[2].as_str()), ("rs-1", "ads"));
+    reply(&["rs-0", "open", "ads", "stale", "", "true", "t"]);
+    frame(app, surface, dir, "rule-sets-stale-reply")?;
+    reply(&["rs-1", "open", "ads", "广告拦截", "payload:\n  - '+.ads.invalid'\n", "true", "token-ads"]);
+    frame(app, surface, dir, "rule-sets-edit")?;
+    click(1050.0, 740.0);
+    let save = last("rule-set-save").expect("save dispatches");
+    assert_eq!(&save[1..5], ["ads", "广告拦截", "payload:\n  - '+.ads.invalid'\n", "token-ads"]);
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "rule-sets-edit-saved")?;
+    // An mrs set previews read-only.
+    click(881.0, 302.0);
+    let open = last("rule-set-open").unwrap();
+    assert_eq!((open[1].as_str(), open[2].as_str()), ("rs-2", "cn"));
+    reply(&["rs-2", "open", "cn", "中国大陆 IP", "1.0.1.0/24\n1.0.2.0/23\n", "false", "token-cn"]);
+    frame(app, surface, dir, "rule-sets-preview")?;
+    click(1050.0, 740.0);
+    frame(app, surface, dir, "rule-sets-preview-closed")?;
+    // _ProviderForm: name and url of a remote set.
+    click(968.0, 302.0);
+    frame(app, surface, dir, "rule-sets-options")?;
+    click(1037.0, 364.0);
+    let options = last("rule-set-options").expect("options save dispatches");
+    assert_eq!(&options[1..5], ["cn", "中国大陆 IP", "https://example.invalid/cn.mrs", "token-cn"]);
+    app.invoke_configuration_saved();
+    // _handleDelete: the prompt waits for the users the worker found.
+    click(1013.0, 224.0);
+    let preview = last("rule-set-delete-preview").expect("delete asks for users first");
+    assert_eq!(preview[2], "ads");
+    frame(app, surface, dir, "rule-sets-delete-pending")?;
+    reply(&[&preview[1], "delete", "ads", "广告拦截 仍被 示例自定义配置 使用，删除后这些配置会异常。确定删除吗？"]);
+    frame(app, surface, dir, "rule-sets-delete")?;
+    app.invoke_configuration_saved();
+    // showNamedUrlsForm: single, then batch.
+    click(1075.0, 120.0);
+    click(960.0, 203.0);
+    frame(app, surface, dir, "rule-sets-url")?;
+    click(1030.0, 132.0);
+    frame(app, surface, dir, "rule-sets-url-batch")?;
+    app.invoke_configuration_saved();
+    // Narrow window: the list, the open menu and a dialog.
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "rule-sets-narrow")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "rule-sets-narrow-dark")?;
+    app.set_dark(false);
+    click(562.0, 120.0);
+    frame(app, surface, dir, "rule-sets-narrow-add-menu")?;
+    click(300.0, 600.0);
+    frame(app, surface, dir, "rule-sets-narrow-menu-closed")?;
+    click(455.0, 302.0);
+    frame(app, surface, dir, "rule-sets-narrow-options")?;
+    // An open dialog follows the view to its new width.
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "rule-sets-options-resized")?;
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "rule-sets-restored")?;
+    Ok(())
+}
 fn frame(
     app: &AppWindow,
     surface: &MinimalSoftwareWindow,

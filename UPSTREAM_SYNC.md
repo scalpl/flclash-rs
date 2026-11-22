@@ -190,3 +190,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 0.31 开发分支：全局共享规则集合（第 1 批）
 
 固定 FlClash `lib/models/common.dart:ClashProvider / ClashProviderExt`（fileName、isRemote、isTextContent、isCompiled、path / compiledPath / corePath、withInfo、definition）、`lib/database/clash_providers.dart`、`lib/providers/actions/clash_providers.dart:_compile`、`lib/providers/actions/setup.dart:_resolveInjectedProviders`（规则部分）、`lib/providers/actions/profiles.dart:importCustomProfile`（规则集合部分）、`core/rule_set.go:ruleSetCachePath / handleCompileRuleSet`（`ruleSet.compile`）→ `src/rule_sets.rs`（模型、注入、迁移、Compiles 队列）、`src/event_core.rs:compile_rule_set`、`Resources.rule_providers`、worker `tick_rule_sets`、`tools.rs` 备份字段 `rule_set_contents`。迁移为用户确认的本项目一次性适配。
+
+## 0.31 开发分支：规则集合管理页（第 2 批）
+
+固定 FlClash `lib/views/config/providers.dart`（ClashProvidersView、_ProviderForm、_validateProviderUrl、_RuleSetUpdateTime）、`lib/providers/actions/clash_providers.dart`（putProvider、_compileContent、delProvider、profilesUsing、_clearCache）、`lib/providers/database.dart:ClashProviders.put / order`（改名改写 `rulesDao.renameRuleProvider` 与覆写引用）、`lib/features/form/named_url_form.dart` 与 `lib/common/input_entries.dart:parseUrlInput`、`core/provider.go:handleDumpRuleSet` → `src/rule_sets.rs`（label_issue、url_issue、url_stem、parse_urls、users、renamed_references、compile_content、token、ago）、worker `rule_set_command` / `put_rule_set`、`ui/configuration.slint` 规则集合标签与 rs-* 弹窗、`platform::choose_rule_set_import`。

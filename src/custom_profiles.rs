@@ -61,10 +61,6 @@ pub fn edit_named(raw: &[u8], section: &str, old: &str, name: &str, text: &str) 
                 }
             }
         }
-        if section == "rule-providers" {
-            let names = std::collections::HashMap::from([(old.to_owned(), name.to_owned())]);
-            crate::config_references::rename_rule_sets(&mut y, &names);
-        }
     }
     edit(
         &serde_yaml::to_string(&y)?.into_bytes(),
@@ -81,7 +77,6 @@ pub const SECTIONS: &[&str] = &[
     "proxies",
     "rules",
     "proxy-providers",
-    "rule-providers",
 ];
 pub fn group_code(
     name: &str,

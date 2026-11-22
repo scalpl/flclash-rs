@@ -7,7 +7,7 @@
 | `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置标准 / 脚本模式、附加规则优先于全局规则、独立禁用全局规则、MATCH 显式目标或最后 MATCH 回退、增删改与拖动排序 |
 | `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
 | `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
-| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则、代理集合、规则集合的 YAML 编辑与增删（与原版一样没有“子规则”分类）；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
+| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组、共享本地节点、规则、代理集合的 YAML 编辑与增删（规则集合改为全局共享，在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组基础表单与代码切换保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
 | `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
 | `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
 | 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复重映射 ID、禁用引用和节点重名，失败清理新增文件；保留目标机器密钥 |
@@ -26,7 +26,7 @@
 
 自定义配置编辑页“导入”菜单提供“通过URL导入”和“通过文件导入”。`src/custom_import.rs` 按原版读取整份配置：新增 / 复用的代理集合（按 URL 与 age 私钥匹配已有订阅，重名用 `(n)` 避让）、规则集合、共享节点（内容相同或同名同服务器同账户则复用，其余按 `-01` 避让，策略组与 Core 保留名分开处理）、每配置 dialer、改名后的策略组定义与规则、集合选项，以及只含原版已知键的 dns / ntp / sniffer / tun 段；丢弃 SUB-RULE 并提示条数。配置非空时先确认“导入会替换此配置现有的策略组、规则和设置”。应用时先把新代理集合存为订阅配置（远程的随后下载，带 age 私钥的连同私钥保存；本地内联集合写入其节点，文件集合为空），再在一次真实内核校验的事务里替换自定义配置文件、追加共享节点、写入 dialer；校验失败则删除刚建的订阅配置，文件与节点池保持原样。
 
-与原版的适配差异：覆写段保留原始值而非类型化模型，靠保存时的真实内核校验；规则集合存于单个自定义配置内（远程集合沿用原定义并去掉源机器的 `path`，内联集合保留 payload，其它本地集合以空 inline 集合开始，对应原版空内容的本地集合），因此导入时没有可复用的共享规则集合；“是否为空”的判断额外计入配置内的代理 / 规则集合，因为导入会替换它们。
+与原版的适配差异：覆写段保留原始值而非类型化模型，靠保存时的真实内核校验；规则集合按原版建为全局共享集合（见下节）；“是否为空”的判断额外计入配置内的代理 / 规则集合，因为导入会替换它们。
 
 ## 全局共享规则集合（第 1 批：存储与运行时）
 
@@ -34,7 +34,13 @@
 
 经用户确认，首次启动把各自定义配置文件中的 `rule-providers` 一次性迁移为共享集合：同 URL 合并，名称冲突改名并改写该配置内引用；迁移前把被改的配置文件备份到 `data/backups/rule-set-migration-<时间>/`，先保存共享集合再改写配置文件，中断时旧定义仍可用。恢复旧备份时对其中的旧式定义同样迁移。
 
-适配差异：缓存文件名用 SHA-256（原版 MD5）；远程集合首次下载完成前以 `http` 类型写入同一缓存路径，由内核自行下载，本地集合在编译完成前直接读取源文件。尚未完成（第 2 / 3 批）：原版规则集合管理页（新建 / 编辑内容 / URL 或文件导入 / 预览 / 更新 / 排序 / 删除提示）、共享集合改名与删除的跨配置引用处理、资源页入口与定时更新；在此之前自定义配置编辑器中旧的“规则集合”分类仍可写入配置内定义，属过渡偏差。
+适配差异：缓存文件名用 SHA-256（原版 MD5）；远程集合首次下载完成前以 `http` 类型写入同一缓存路径，由内核自行下载，本地集合在编译完成前直接读取源文件。尚未完成（第 3 批）：资源页入口与定时更新。
+
+## 规则集合管理页（第 2 批）
+
+按 `views/config/providers.dart` ClashProvidersView 与 `providers/actions/clash_providers.dart`：列表显示名称、behavior 标签、远程 / 本地与缓存文件更新时间；添加菜单为“从零开始 / 通过URL导入 / 通过文件导入”；本地文本集合点击编辑内容，其它集合点击预览（mrs 经内核 `ruleSet.dump` 显示规则）；远程集合可同步；“选项”改名称和远程 URL（URL 变化重新下载并清理旧缓存）；拖动排序；删除前列出引用它的自定义配置（`providerInUse` 提示）。内容保存按 `_compileContent` 先以 `.new` 暂存并由内核编译，成功后才替换缓存文件。改名按 `ClashProviders.put` 同时改写所有自定义配置中的直接 / 嵌套 RULE-SET、DNS 与 sniffer 引用。URL 导入支持单个（名称可选，留空取 URL 文件名）与批量（`parseUrlInput`：空白分隔、去列表标记与引号、已存在跳过）。自定义配置编辑器已移除旧的“规则集合”分类。
+
+适配差异：入口放在共享“规则与脚本”视图的“规则集合”标签（原版在高级配置的自定义资源中，资源页入口属第 3 批）；行菜单改为行内图标（编辑 / 预览、同步、选项、删除）；编辑器名称留空时显示“名称不能为空”而不是另弹名称对话框；远程集合添加后立即保存并在后台下载（原版等下载完成才保存），下载失败时集合保留并在状态栏提示；本程序的配置事务会校验当前配置，因此删除或改动当前自定义配置正在引用的集合若导致内核校验失败会被拒绝（原版允许删除，下次应用时出错）；内容保存时未运行自有内核则临时启动短暂内核编译。
 
 ## 子规则：与原版一致
 

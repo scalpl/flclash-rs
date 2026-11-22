@@ -77,6 +77,11 @@ pub struct Snapshot {
     pub proxy_core_revision: u64,
     pub proxy_core_reply: Vec<String>,
     pub script_updating: Vec<String>,
+    /// ClashProvidersView rows and the open / delete replies.
+    pub rule_set_rows: Vec<crate::ConfigurationRuleSetRow>,
+    pub rule_set_updating: Vec<String>,
+    pub rule_set_reply_revision: u64,
+    pub rule_set_reply: Vec<String>,
     pub configuration_profile: Option<crate::store::Profile>,
     pub configuration_targets: Vec<String>,
     pub configuration_open: u64,
@@ -186,6 +191,9 @@ struct Worker {
     core_helper: Option<(crate::event_core::Helper, Instant)>,
     rule_set_compiles: crate::rule_sets::Compiles,
     rule_sets_checked: bool,
+    /// providers.dart replies: [ticket, kind ("open" | "delete"), ...].
+    rule_set_reply_revision: u64,
+    rule_set_reply: Vec<String>,
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
@@ -307,6 +315,8 @@ pub fn run(
         core_helper: None,
         rule_set_compiles: Default::default(),
         rule_sets_checked: false,
+        rule_set_reply_revision: 0,
+        rule_set_reply: Vec::new(),
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
@@ -2931,10 +2941,7 @@ impl Worker {
                 crate::custom_profiles::move_item(&raw, section, arg(0).parse()?, arg(1).parse()?)?
             }
             "custom-save" => {
-                if matches!(
-                    section.as_str(),
-                    "proxy-providers" | "rule-providers"
-                ) {
+                if section == "proxy-providers" {
                     crate::custom_profiles::edit_named(&raw, section, arg(0), arg(3), arg(1))?
                 } else {
                     crate::custom_profiles::edit(&raw, section, arg(0), Some(arg(1)))?
@@ -3339,6 +3346,9 @@ impl Worker {
         if action == "new-custom" || action.starts_with("custom-") {
             return self.custom_command(action, args);
         }
+        if action.starts_with("rule-set-") {
+            return self.rule_set_command(action, args);
+        }
         if action == "script-update" || action == "script-update-all" {
             for script in self.settings.config_resources.scripts.iter().filter(|s| {
                 if action == "script-update-all" {
@@ -3377,6 +3387,307 @@ impl Worker {
         self.configuration_saved = self.configuration_saved.wrapping_add(1);
         Ok(())
     }
+    /// ClashProvidersView rows: label with the behavior chip, remote / local,
+    /// and the cache file's update time.
+    fn rule_set_rows(&self) -> Vec<crate::ConfigurationRuleSetRow> {
+        let home = &self.store.dir;
+        let updating = self.rule_set_compiles.ids();
+        self.settings
+            .config_resources
+            .rule_providers
+            .iter()
+            .map(|p| crate::ConfigurationRuleSetRow {
+                id: p.id.as_str().into(),
+                label: p.label.as_str().into(),
+                behavior: p.behavior.as_str().into(),
+                url: p.url.as_str().into(),
+                remote: p.is_remote(),
+                editable: !p.is_remote() && p.is_text_content(),
+                text: p.is_text_content(),
+                updated: crate::rule_sets::updated(p, home).map(crate::rule_sets::ago).unwrap_or_default().into(),
+                token: crate::rule_sets::token(p).into(),
+                updating: updating.contains(&p.id),
+            })
+            .collect()
+    }
+    fn set_rule_set_reply(&mut self, reply: Vec<String>) {
+        self.rule_set_reply = reply;
+        self.rule_set_reply_revision = self.rule_set_reply_revision.wrapping_add(1);
+    }
+    /// `ruleSet.compile` for a name in the data home: the owned core when it
+    /// runs, otherwise a short-lived one (the helper's home is elsewhere).
+    fn compile_in_home(&self, name: &str) -> Result<Value> {
+        let reply = match &self.native {
+            Some(client) => client.call_checked("ruleSet.compile", json!({"name": name, "url": ""})),
+            None => {
+                let core = crate::event_core::bundled().context("缺少原版事件内核")?;
+                crate::event_core::compile_rule_set(&core, &self.store.dir, name, "")
+            }
+        };
+        reply.map_err(|e| anyhow::anyhow!("规则集合无效：{}", e.message))
+    }
+    /// Commits the shared sets; on success the rule-set view closes its
+    /// dialog. A failed commit puts back the files a content save replaced.
+    fn commit_rule_sets(
+        &mut self,
+        next: Settings,
+        files: Vec<(String, Vec<u8>)>,
+        previous: Option<crate::rule_sets::PreviousFiles>,
+    ) -> Result<()> {
+        let profiles = self.store.profiles()?;
+        match self.commit_configuration_files(next, profiles, files) {
+            Ok(()) => {
+                self.configuration_saved = self.configuration_saved.wrapping_add(1);
+                Ok(())
+            }
+            Err(error) => {
+                if let Some(previous) = previous {
+                    previous.restore();
+                }
+                Err(error)
+            }
+        }
+    }
+    /// providers.dart ClashProvidersView with clash_providers.dart
+    /// putProvider / delProvider / profilesUsing and ClashProviders.order.
+    fn rule_set_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let home = self.store.dir.clone();
+        let providers = self.settings.config_resources.rule_providers.clone();
+        let find = |id: &str| providers.iter().find(|p| p.id == id).cloned().context("规则集合已删除");
+        // A set a sync or another edit changed since its dialog opened.
+        let current = |id: &str, token: &str| -> Result<crate::rule_sets::RuleProvider> {
+            let provider = find(id)?;
+            if crate::rule_sets::token(&provider) != token {
+                bail!("规则集合已被同步或其它操作修改，请重新打开");
+            }
+            Ok(provider)
+        };
+        match action {
+            // _handleToEditor / _handlePreview: [ticket, id].
+            "rule-set-open" => {
+                let provider = find(arg(1))?;
+                let path = provider.path(&home);
+                let text = if provider.is_text_content() {
+                    match std::fs::read(&path) {
+                        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                        Err(_) if provider.is_remote() => bail!("规则集合尚未下载，请先同步"),
+                        Err(error) => return Err(error).context("无法读取规则集合"),
+                    }
+                } else {
+                    // An mrs set is shown as its rules (core.dumpRuleSet).
+                    match self.helper_call("ruleSet.dump", json!({"path": path}))? {
+                        Value::String(text) => text,
+                        other => bail!("内核返回了非文本规则集合：{other}"),
+                    }
+                };
+                let editable = !provider.is_remote() && provider.is_text_content();
+                self.set_rule_set_reply(vec![
+                    arg(0).into(),
+                    "open".into(),
+                    provider.id.clone(),
+                    provider.label.clone(),
+                    text,
+                    if editable { "true" } else { "false" }.into(),
+                    crate::rule_sets::token(&provider),
+                ]);
+            }
+            // _handleEditorSave: [id ("" for a new set), label, content, token].
+            "rule-set-save" => {
+                let (id, label, content) = (arg(0), arg(1).trim(), arg(2));
+                if let Some(issue) = crate::rule_sets::label_issue(label, &providers, id) {
+                    bail!(issue);
+                }
+                let previous = if id.is_empty() { None } else { Some(current(id, arg(3))?) };
+                let mut provider = previous.clone().unwrap_or_else(|| crate::rule_sets::RuleProvider {
+                    id: crate::rule_sets::fresh_id(),
+                    ..Default::default()
+                });
+                provider.label = label.into();
+                let (mut next, restore) = crate::rule_sets::compile_content(&provider, &home, content.as_bytes(), |name| {
+                    self.compile_in_home(name)
+                })?;
+                next.last_update = crate::subscriptions::unix_now();
+                self.put_rule_set(next, previous, Some(restore))?;
+                self.status = format!("已保存规则集合：{label}");
+            }
+            // _handleImportFromFile: [path].
+            "rule-set-import-file" => {
+                let path = std::path::Path::new(arg(0));
+                let bytes = std::fs::read(path).context("无法读取文件")?;
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let taken = providers.iter().map(|p| p.label.clone()).collect();
+                let label = crate::rule_sets::new_label(crate::rule_sets::file_stem(&name), &taken);
+                let provider =
+                    crate::rule_sets::RuleProvider { id: crate::rule_sets::fresh_id(), label: label.clone(), ..Default::default() };
+                let (mut next, restore) =
+                    crate::rule_sets::compile_content(&provider, &home, &bytes, |name| self.compile_in_home(name))?;
+                next.last_update = crate::subscriptions::unix_now();
+                self.put_rule_set(next, None, Some(restore))?;
+                self.status = format!("已导入规则集合：{label}");
+            }
+            // _handleImportFromUrl: [label, url] or ["", "", batch text].
+            "rule-set-import-url" => {
+                let mut taken: std::collections::HashSet<String> = providers.iter().map(|p| p.label.clone()).collect();
+                let mut added = Vec::new();
+                let mut skipped = 0;
+                if arg(2).trim().is_empty() {
+                    let url = arg(1).trim();
+                    if !arg(0).trim().is_empty() {
+                        if let Some(issue) = crate::rule_sets::label_issue(arg(0), &providers, "") {
+                            bail!(issue);
+                        }
+                    }
+                    if let Some(issue) = crate::rule_sets::url_issue(url) {
+                        bail!(issue);
+                    }
+                    let label = if arg(0).trim().is_empty() {
+                        crate::rule_sets::new_label(&crate::rule_sets::url_stem(url), &taken)
+                    } else {
+                        arg(0).trim().to_string()
+                    };
+                    added.push(crate::rule_sets::RuleProvider {
+                        id: crate::rule_sets::fresh_id(),
+                        label,
+                        url: url.into(),
+                        ..Default::default()
+                    });
+                } else {
+                    let existing = providers.iter().filter(|p| p.is_remote()).map(|p| p.url.clone()).collect();
+                    let parsed = crate::rule_sets::parse_urls(arg(2), &existing);
+                    if let Some((line, url)) = parsed.issues.first() {
+                        bail!("第 {line} 行：{}（{url}）", crate::rule_sets::url_issue(url).unwrap_or_default());
+                    }
+                    skipped = parsed.skipped_existing;
+                    if parsed.entries.is_empty() {
+                        bail!(if skipped > 0 { "这些 URL 均已存在" } else { "URL不能为空" });
+                    }
+                    for url in parsed.entries {
+                        let label = crate::rule_sets::new_label(&crate::rule_sets::url_stem(&url), &taken);
+                        taken.insert(label.clone());
+                        added.push(crate::rule_sets::RuleProvider {
+                            id: crate::rule_sets::fresh_id(),
+                            label,
+                            url,
+                            ..Default::default()
+                        });
+                    }
+                }
+                let mut next = self.settings.clone();
+                next.config_resources.rule_providers.extend(added.iter().cloned());
+                self.commit_rule_sets(next, Vec::new(), None)?;
+                for provider in &added {
+                    self.rule_set_compiles.enqueue(&provider.id, true);
+                }
+                self.status = if skipped > 0 {
+                    format!("正在下载 {} 个规则集合，已跳过 {skipped} 个已存在的 URL", added.len())
+                } else {
+                    format!("正在下载 {} 个规则集合", added.len())
+                };
+            }
+            // _showClashProviderOptions: [id, label, url, token].
+            "rule-set-options" => {
+                let previous = current(arg(0), arg(3))?;
+                if let Some(issue) = crate::rule_sets::label_issue(arg(1), &providers, arg(0)) {
+                    bail!(issue);
+                }
+                let mut provider = previous.clone();
+                provider.label = arg(1).trim().into();
+                if previous.is_remote() {
+                    if let Some(issue) = crate::rule_sets::url_issue(arg(2)) {
+                        bail!(issue);
+                    }
+                    provider.url = arg(2).trim().into();
+                }
+                if provider == previous {
+                    self.configuration_saved = self.configuration_saved.wrapping_add(1);
+                    return Ok(());
+                }
+                let download = provider.file_name() != previous.file_name();
+                let id = provider.id.clone();
+                self.put_rule_set(provider, Some(previous), None)?;
+                if download {
+                    self.rule_set_compiles.enqueue(&id, true);
+                }
+            }
+            // The row's sync: [id].
+            "rule-set-sync" => {
+                let provider = find(arg(0))?;
+                if provider.is_remote() {
+                    self.rule_set_compiles.enqueue(&provider.id, true);
+                }
+            }
+            // _handleDelete's prompt: [ticket, id].
+            "rule-set-delete-preview" => {
+                let provider = find(arg(1))?;
+                let users = crate::rule_sets::users(&self.store, &provider.label)?;
+                let message = if users.is_empty() {
+                    format!("确定删除当前{}吗？", provider.label)
+                } else {
+                    format!("{} 仍被 {} 使用，删除后这些配置会异常。确定删除吗？", provider.label, users.join(", "))
+                };
+                self.set_rule_set_reply(vec![arg(0).into(), "delete".into(), provider.id, message]);
+            }
+            // delProvider: [id].
+            "rule-set-delete" => {
+                let provider = find(arg(0))?;
+                let mut next = self.settings.clone();
+                next.config_resources.rule_providers.retain(|p| p.id != provider.id);
+                self.commit_rule_sets(next, Vec::new(), None)?;
+                crate::rule_sets::clear_cache(&provider, &home);
+                self.status = format!("已删除规则集合：{}", provider.label);
+            }
+            // ClashProviders.order: [from, to].
+            "rule-set-move" => {
+                let (from, to): (usize, usize) = (arg(0).parse()?, arg(1).parse()?);
+                if from >= providers.len() || to >= providers.len() || from == to {
+                    return Ok(());
+                }
+                let mut next = self.settings.clone();
+                let item = next.config_resources.rule_providers.remove(from);
+                next.config_resources.rule_providers.insert(to, item);
+                let profiles = self.store.profiles()?;
+                self.commit_configuration(next, profiles)?;
+            }
+            _ => bail!("未知规则集合操作"),
+        }
+        Ok(())
+    }
+    /// clash_providers.dart putProvider with database.dart ClashProviders.put:
+    /// a rename rewrites every custom profile's references with it, and the
+    /// old cache goes once the file name changed.
+    fn put_rule_set(
+        &mut self,
+        provider: crate::rule_sets::RuleProvider,
+        previous: Option<crate::rule_sets::RuleProvider>,
+        restore: Option<crate::rule_sets::PreviousFiles>,
+    ) -> Result<()> {
+        let files = match &previous {
+            Some(old) if old.label != provider.label => {
+                match crate::rule_sets::renamed_references(&self.store, &old.label, &provider.label) {
+                    Ok(files) => files,
+                    Err(error) => {
+                        if let Some(restore) = restore {
+                            restore.restore();
+                        }
+                        return Err(error);
+                    }
+                }
+            }
+            _ => Vec::new(),
+        };
+        let mut next = self.settings.clone();
+        let list = &mut next.config_resources.rule_providers;
+        match list.iter_mut().find(|p| p.id == provider.id) {
+            Some(slot) => *slot = provider.clone(),
+            None => list.push(provider.clone()),
+        }
+        self.commit_rule_sets(next, files, restore)?;
+        if let Some(old) = previous.filter(|old| old.file_name() != provider.file_name()) {
+            crate::rule_sets::clear_cache(&old, &self.store.dir);
+        }
+        Ok(())
+    }
     /// clash_providers.dart _compile results: the detected behavior / format
     /// lands on the set as it is by then, and a referencing profile reloads.
     fn tick_rule_sets(&mut self) -> bool {
@@ -3400,7 +3711,12 @@ impl Worker {
         };
         let outcome = done.result.and_then(|info| {
             let mut next = self.settings.clone();
-            let Some(provider) = next.config_resources.rule_providers.iter_mut().find(|p| p.id == done.id) else {
+            let Some(provider) = next
+                .config_resources
+                .rule_providers
+                .iter_mut()
+                .find(|p| p.id == done.id && p.file_name() == done.file_name)
+            else {
                 return Ok(());
             };
             provider.with_info(&info);
@@ -4230,6 +4546,10 @@ impl Worker {
             proxy_core_revision: self.proxy_core_revision,
             proxy_core_reply: self.proxy_core_reply.clone(),
             script_updating: self.resource_downloads.ids(),
+            rule_set_rows: self.rule_set_rows(),
+            rule_set_updating: self.rule_set_compiles.ids(),
+            rule_set_reply_revision: self.rule_set_reply_revision,
+            rule_set_reply: self.rule_set_reply.clone(),
             configuration_profile: self.store.profiles().ok().and_then(|list| {
                 list.into_iter()
                     .find(|p| p.id == self.configuration_profile_id)

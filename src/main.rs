@@ -627,8 +627,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let weak = window.as_weak();
         move |action, a, b, c, d| {
             // The native picker runs here; the worker only reads the chosen path.
-            let a = if action == "custom-import-file" {
-                match platform::choose_custom_import() {
+            let a = if action == "custom-import-file" || action == "rule-set-import-file" {
+                let chosen = if action == "custom-import-file" {
+                    platform::choose_custom_import()
+                } else {
+                    platform::choose_rule_set_import()
+                };
+                match chosen {
                     Ok(Some(path)) => path.into(),
                     Ok(None) => return,
                     Err(error) => {
@@ -859,6 +864,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut configuration_delete_revision = 0;
     let mut custom_import_revision = 0;
     let mut configuration_updating = Vec::new();
+    let mut rule_set_rows: Vec<ConfigurationRuleSetRow> = Vec::new();
+    let mut rule_set_reply_revision = 0;
     let mut document_revision = 0;
     let mut age_request_revision = 0;
     let mut clipboard_revision = 0;
@@ -1049,6 +1056,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let [profile, section, key, token, ticket, message] = s.configuration_delete.as_slice() {
                     window.invoke_configuration_delete_ready(profile.as_str().into(), section.as_str().into(), key.as_str().into(), token.as_str().into(), ticket.as_str().into(), message.as_str().into());
                 }
+            }
+            if rule_set_rows != s.rule_set_rows {
+                rule_set_rows = s.rule_set_rows.clone();
+                window.set_configuration_rule_sets(ui_models::sync(&window.get_configuration_rule_sets(), s.rule_set_rows.clone()));
+            }
+            if rule_set_reply_revision != s.rule_set_reply_revision {
+                rule_set_reply_revision = s.rule_set_reply_revision;
+                let reply: Vec<slint::SharedString> = s.rule_set_reply.iter().map(|v| v.as_str().into()).collect();
+                window.invoke_configuration_rule_set_reply(slint::ModelRc::new(slint::VecModel::from(reply)));
             }
             if configuration_revision != s.settings_revision
                 || configuration_view != s.configuration_view

@@ -50,6 +50,21 @@ pub fn choose_custom_import() -> Result<Option<String>> {
 pub fn choose_custom_import() -> Result<Option<String>> {
     bail!("此平台尚未接入文件选择器")
 }
+/// providers.dart _handleImportFromFile: any rule-set file (YAML, text or mrs).
+#[cfg(windows)]
+pub fn choose_rule_set_import() -> Result<Option<String>> {
+    choose_file(
+        false,
+        "规则集合 (*.yaml;*.yml;*.txt;*.list;*.mrs)\0*.yaml;*.yml;*.txt;*.list;*.mrs\0所有文件 (*.*)\0*.*\0\0",
+        "",
+        "通过文件导入",
+        "",
+    )
+}
+#[cfg(not(windows))]
+pub fn choose_rule_set_import() -> Result<Option<String>> {
+    bail!("此平台尚未接入文件选择器")
+}
 #[cfg(not(windows))]
 pub fn choose_profile_file() -> Result<Option<String>> {
     bail!("此平台尚未接入配置文件选择器")

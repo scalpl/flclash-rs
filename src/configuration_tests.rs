@@ -5,6 +5,8 @@ mod reference_tests;
 mod custom_import_apply_tests;
 #[path = "proxy_form_core_tests.rs"]
 mod proxy_form_core_tests;
+#[path = "rule_set_page_tests.rs"]
+mod rule_set_page_tests;
 
 use crate::{
     api::Api,
