@@ -262,6 +262,7 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         .unwrap_or_default();
     if let Some(mut resources) = backup.config_resources {
         resources.validate()?;
+        crate::configuration::migrate_global_exits(&mut resources);
         let mut group_names = std::collections::HashSet::new();
         for profile in store.profiles()?.iter().filter(|p| p.custom) {
             let raw = crate::profile_ops::raw(store, &profile.id)?;
@@ -428,6 +429,7 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         item.profile
             .extension
             .merge_modes(backup_rule_ids.iter().map(String::as_str));
+        item.profile.extension.migrate_exits();
         if let Some(id) = resource_ids.get(&item.profile.extension.script_id) {
             item.profile.extension.script_id = id.clone();
         } else {

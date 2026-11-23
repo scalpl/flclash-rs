@@ -1,7 +1,7 @@
 use crate::{
     configuration::{Resources, Rule},
     store::Profile,
-    ui_models, AppWindow, ConfigurationFilterRow, ConfigurationRuleRow, ConfigurationScriptRow,
+    ui_models, AppWindow, ConfigurationExitOption, ConfigurationExitRow, ConfigurationFilterRow, ConfigurationRuleRow, ConfigurationScriptRow,
 };
 use slint::{ModelRc, SharedString, VecModel};
 use std::rc::Rc;
@@ -36,12 +36,6 @@ pub fn accept(
             .unwrap_or("")
             .into(),
     );
-    w.set_configuration_match_target(
-        profile
-            .map(|p| p.extension.match_target.as_str())
-            .unwrap_or("")
-            .into(),
-    );
     let row = |r: &Rule| ConfigurationRuleRow {
         id: r.id.as_str().into(),
         action: r.action.as_str().into(),
@@ -50,6 +44,7 @@ pub fn accept(
         raw: r.raw().into(),
         no_resolve: r.no_resolve,
         src: r.src,
+        exit: r.custom_exit,
         enabled: profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id)),
     };
     w.set_configuration_rules(ui_models::sync(
@@ -101,6 +96,57 @@ pub fn accept(
             .map(|s| (*s).into())
             .collect::<Vec<_>>(),
     )));
+}
+
+/// added_rules.dart ExitsSection and RuleForm: the exits the profile's
+/// added rules and enabled global rules go to, each with where it goes; the
+/// targets an exit may pick; the targets a rule may name.
+pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resources, context: &crate::configuration::ExitContext) {
+    use crate::configuration::{custom_exits, RULE_TARGETS};
+    let own: &[Rule] = profile.map(|p| p.extension.rules.as_slice()).unwrap_or(&[]);
+    let enabled = resources.rules.iter().filter(|r| profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id)));
+    let names = context.names();
+    let usable = |t: &str| RULE_TARGETS.contains(&t) || names.contains(t);
+    let fallback = context.fallback.as_deref().filter(|f| usable(f));
+    let rows = match profile.filter(|p| !p.custom) {
+        Some(p) => custom_exits(own.iter().chain(enabled))
+            .into_iter()
+            .map(|exit| {
+                let target = p.extension.exit_targets.get(&exit).cloned().unwrap_or_default();
+                let invalid = !target.is_empty() && !usable(&target);
+                let named = names.contains(&exit).then(|| exit.clone());
+                let actual = if !target.is_empty() && !invalid { None } else { named.clone().or(fallback.map(String::from)) };
+                ConfigurationExitRow {
+                    name: exit.as_str().into(),
+                    target: target.into(),
+                    actual: actual.unwrap_or_default().into(),
+                    default_target: named.or(context.fallback.clone()).unwrap_or_default().into(),
+                    invalid,
+                }
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    w.set_configuration_exits(ui_models::sync(&w.get_configuration_exits(), rows));
+    let groups: std::collections::HashSet<&str> = context.groups.iter().map(|(n, _)| n.as_str()).collect();
+    let option = |value: &str, subtitle: &str, header: &str| ConfigurationExitOption { value: value.into(), label: value.into(), subtitle: subtitle.into(), header: header.into() };
+    let mut options = vec![option("", "", "")];
+    let basic: Vec<&str> = RULE_TARGETS.iter().copied().filter(|t| !groups.contains(t)).collect();
+    options.extend(basic.iter().enumerate().map(|(i, t)| option(t, "", if i == 0 { "基础策略" } else { "" })));
+    options.extend(context.groups.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "规则目标" } else { "" })));
+    options.extend(context.proxies.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "代理" } else { "" })));
+    w.set_configuration_exit_options(ui_models::sync(&w.get_configuration_exit_options(), options));
+    w.set_configuration_exit_error(context.error.as_str().into());
+    // RuleForm: the basic targets, the known exits, then a new exit.
+    let choices: Vec<SharedString> = RULE_TARGETS
+        .iter()
+        .map(|t| SharedString::from(*t))
+        .chain(custom_exits(own.iter().chain(&resources.rules)).into_iter().map(SharedString::from))
+        .chain(std::iter::once(SharedString::from("自定义出口")))
+        .collect();
+    if slint::Model::iter(&w.get_configuration_rule_target_choices()).ne(choices.iter().cloned()) {
+        w.set_configuration_rule_target_choices(ModelRc::new(VecModel::from(choices)));
+    }
 }
 
 /// custom_proxies.dart _EditCustomProxyView: the node form lives on the UI

@@ -275,6 +275,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     rule_sets::migrate(&store, &mut settings)?;
     // v0.9.4 schema 24: each profile runs its script and added rules together.
     configuration::migrate_extend_modes(&store, &settings.config_resources)?;
+    // v0.9.4 v25: MATCH placeholders in the global rules become custom exits.
+    if configuration::migrate_global_exits(&mut settings.config_resources) {
+        store.save_settings(&settings)?;
+    }
     if args.get(1).is_some_and(|arg| arg == "--initialize") {
         println!(
             "{}",
@@ -1089,6 +1093,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     &s.settings.config_resources,
                     s.configuration_targets,
                     &s.script_updating,
+                );
+                configuration_ui::accept_exits(
+                    &window,
+                    s.configuration_profile.as_ref(),
+                    &s.settings.config_resources,
+                    &s.configuration_exits,
                 );
             }
             if s.configuration_open != configuration_open {

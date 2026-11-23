@@ -886,7 +886,7 @@ fn configuration_examples(
         }
     };
     let resources = Resources {
-        rules: vec![Rule::parse("DOMAIN-SUFFIX,example.invalid,MATCH")?],
+        rules: vec![Rule { custom_exit: true, ..Rule::parse("DOMAIN-SUFFIX,example.invalid,MATCH")? }],
         scripts: vec![Script {
             id: "demo-script".into(),
             name: "示例转换脚本".into(),
@@ -904,10 +904,19 @@ fn configuration_examples(
             rules: vec![
                 Rule::parse("DOMAIN,service.invalid,REJECT")?,
                 Rule::parse("IP-CIDR,10.0.0.0/8,DIRECT,no-resolve")?,
+                Rule { custom_exit: true, ..Rule::parse("DOMAIN-SUFFIX,openai.invalid,AI")? },
             ],
+            // A picked target the profile no longer has shows red.
+            exit_targets: std::collections::BTreeMap::from([("AI".into(), "已删除的组".into())]),
             ..Default::default()
         },
         ..Default::default()
+    };
+    let exits = crate::configuration::ExitContext {
+        groups: vec![("Proxy".into(), "select".into()), ("Streaming".into(), "url-test".into())],
+        proxies: vec![("香港 01".into(), "ss".into())],
+        fallback: Some("Proxy".into()),
+        error: String::new(),
     };
     crate::configuration_ui::accept(
         app,
@@ -916,9 +925,18 @@ fn configuration_examples(
         crate::configuration::targets(b"proxies: []\nproxy-groups: [{name: Proxy}]\n"),
         &[],
     );
+    crate::configuration_ui::accept_exits(app, Some(&profile), &resources, &exits);
     app.invoke_show_configuration();
     frame(app, surface, dir, "configuration-standard-light")?;
-    click(970.0, 297.0);
+    // ExitsSection: the picker lists default, basic targets, groups, nodes.
+    click(500.0, 672.0);
+    frame(app, surface, dir, "configuration-exit-picker")?;
+    click(420.0, 650.0);
+    assert!(
+        calls.borrow().iter().any(|v| v[0] == "exit-target" && v[1] == "AI" && v[2] == "Streaming"),
+        "picking a group must map the exit"
+    );
+    click(970.0, 259.0);
     frame(app, surface, dir, "configuration-rule-editor")?;
     click(1040.0, 726.0);
     assert!(
@@ -930,6 +948,25 @@ fn configuration_examples(
     );
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-rule-saved")?;
+    // RuleForm: basic targets, the known exits, then 自定义出口.
+    click(1075.0, 166.0);
+    frame(app, surface, dir, "configuration-rule-new")?;
+    click(580.0, 305.0);
+    frame(app, surface, dir, "configuration-rule-target-menu")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(580.0, 450.0),
+        delta_x: 0.0,
+        delta_y: -600.0,
+    });
+    frame(app, surface, dir, "configuration-rule-target-menu-end")?;
+    click(150.0, 574.0);
+    frame(app, surface, dir, "configuration-rule-new-exit")?;
+    click(1040.0, 726.0);
+    assert!(
+        calls.borrow().iter().any(|v| v[0] == "rule-save" && v[4] == "new:"),
+        "a new exit is named in its own field"
+    );
+    click(965.0, 726.0);
     app.set_dark(true);
     frame(app, surface, dir, "configuration-standard-dark")?;
     app.set_dark(false);
@@ -952,7 +989,8 @@ fn configuration_examples(
         &[],
     );
     app.invoke_show_configuration();
-    // v0.9.4: the script row sits above the added rules.
+    crate::configuration_ui::accept_exits(app, Some(&profile), &resources, &exits);
+    // v0.9.4: the script row sits above the added rules, the exits below.
     frame(app, surface, dir, "configuration-extend")?;
     click(620.0, 118.0);
     frame(app, surface, dir, "configuration-extend-script-menu")?;

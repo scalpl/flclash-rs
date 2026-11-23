@@ -88,6 +88,7 @@ pub struct Snapshot {
     pub rule_set_reply: Vec<String>,
     pub configuration_profile: Option<crate::store::Profile>,
     pub configuration_targets: Vec<String>,
+    pub configuration_exits: crate::configuration::ExitContext,
     pub configuration_open: u64,
     pub configuration_saved: u64,
     pub document_file_load: bool,
@@ -208,6 +209,7 @@ struct Worker {
     resource_downloads: crate::resource_downloads::Downloads,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
+    configuration_exits: crate::configuration::ExitContext,
     configuration_profile_id: String,
     configuration_open: u64,
     configuration_saved: u64,
@@ -344,6 +346,7 @@ pub fn run(
         resource_downloads: Default::default(),
         last_resource_scan: Instant::now(),
         configuration_targets: Vec::new(),
+        configuration_exits: Default::default(),
         configuration_profile_id: String::new(),
         configuration_open: 0,
         configuration_saved: 0,
@@ -3656,6 +3659,7 @@ impl Worker {
             };
             self.configuration_profile_id = id;
             self.refresh_custom_view()?;
+            self.refresh_exits()?;
             self.configuration_open = self.configuration_open.wrapping_add(1);
             return Ok(());
         }
@@ -3670,7 +3674,22 @@ impl Worker {
             &mut next.config_resources,
         )?;
         self.commit_configuration(next, profiles)?;
+        self.refresh_exits()?;
         self.configuration_saved = self.configuration_saved.wrapping_add(1);
+        Ok(())
+    }
+    /// added_rules.dart ExitsSection: the profile's outbounds after its
+    /// script and the last MATCH target.
+    fn refresh_exits(&mut self) -> Result<()> {
+        let profile = self.store.profiles()?.into_iter().find(|p| p.id == self.configuration_profile_id && !p.custom);
+        self.configuration_exits = match profile {
+            Some(p) => crate::configuration::ExitContext::read(
+                &crate::profile_ops::raw(&self.store, &p.id)?,
+                &p.extension,
+                &self.settings.config_resources,
+            ),
+            None => Default::default(),
+        };
         Ok(())
     }
     /// ClashProvidersView rows: label with the behavior chip, remote / local,
@@ -5053,6 +5072,7 @@ impl Worker {
                     .find(|p| p.id == self.configuration_profile_id)
             }),
             configuration_targets: self.configuration_targets.clone(),
+            configuration_exits: self.configuration_exits.clone(),
             configuration_open: self.configuration_open,
             configuration_saved: self.configuration_saved,
             document_file_load: self.document_file_load,

@@ -4,7 +4,7 @@
 
 | 原版行为 / 源码 | 原生适配 | 已接入行为 |
 | --- | --- | --- |
-| `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置扩展脚本与附加规则同时生效（v0.9.4 79a6f91：先运行所选脚本，附加规则排在脚本返回的规则前面；旧的脚本模式配置按 schema 24 禁用全部全局规则，标准模式配置清除不再运行的脚本，每份配置只迁移一次，旧备份恢复时同样映射）、附加规则优先于全局规则、独立禁用全局规则、MATCH 显式目标或脚本处理后最后一条 MATCH 回退、增删改与拖动排序 |
+| `providers/state/profile.dart`、`database/rules.dart:queryAddedRules`、`common/task.dart` | `configuration.rs`、`store.rs`、`worker.rs` | 每配置扩展脚本与附加规则同时生效（v0.9.4 79a6f91：先运行所选脚本，附加规则排在脚本返回的规则前面；旧的脚本模式配置按 schema 24 禁用全部全局规则，标准模式配置清除不再运行的脚本，每份配置只迁移一次，旧备份恢复时同样映射）、附加规则优先于全局规则、独立禁用全局规则、自定义出口（v0.9.4 c8b34f2：规则表单“分流策略”可选基础策略、已有出口或新建命名出口；扩展页“出口”列出每个出口的去向，可选默认 / 基础策略 / 策略组 / 节点，默认取同名组或节点、否则脚本处理后最后一条 MATCH 的目标，已不存在的目标标红并同样回退；旧 MATCH 占位与 MATCH-TARGET 按 v25 迁移为名为 MATCH 的出口）、增删改与拖动排序 |
 | `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
 | `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
 | `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组与规则的原版表单（见“策略组表单”“规则表单”）、共享本地节点编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组按原版 EditProxyGroupView 表单（见“策略组表单”），与代码切换并保留未知字段；共享节点重名避让、内容去重、每配置 dialer |

@@ -110,6 +110,38 @@ pub struct Rule {
     pub target: String,
     pub no_resolve: bool,
     pub src: bool,
+    /// models/clash_config.dart Rule.customExit (v0.9.4 c8b34f2): the target
+    /// names a custom exit the profile maps to a group, node or basic target.
+    pub custom_exit: bool,
+}
+/// RuleTarget.ruleTargetNames: what a rule may name besides the profile's
+/// groups and nodes.
+pub const RULE_TARGETS: [&str; 7] = ["DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE", "GLOBAL"];
+/// customExitsOf: the exits these rules go to, in order.
+pub fn custom_exits<'a>(rules: impl IntoIterator<Item = &'a Rule>) -> Vec<String> {
+    let mut exits: Vec<String> = Vec::new();
+    for rule in rules {
+        if rule.custom_exit && !exits.contains(&rule.target) {
+            exits.push(rule.target.clone());
+        }
+    }
+    exits
+}
+/// The v25 upgrade: a rule that used the MATCH placeholder goes to an exit
+/// named MATCH.
+fn mark_match_exits(rules: &mut [Rule]) -> bool {
+    let mut changed = false;
+    for rule in rules {
+        if !rule.custom_exit && rule.target.trim().eq_ignore_ascii_case("MATCH") {
+            rule.custom_exit = true;
+            changed = true;
+        }
+    }
+    changed
+}
+/// Global rules for the v25 upgrade.
+pub fn migrate_global_exits(resources: &mut Resources) -> bool {
+    mark_match_exits(&mut resources.rules)
 }
 impl Rule {
     pub fn parse(raw: &str) -> Result<Self> {
@@ -157,6 +189,7 @@ impl Rule {
             target,
             no_resolve: params.contains(&"no-resolve"),
             src: params.contains(&"src"),
+            custom_exit: false,
         };
         rule.validate()?;
         Ok(rule)
@@ -219,7 +252,11 @@ pub struct Extension {
     /// older build still reads the profile after a downgrade.
     pub mode: String,
     pub script_id: String,
+    /// Read only by the v25 upgrade, which moves it into [exit_targets].
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub match_target: String,
+    /// profiles.dart exitTargets: the target picked for each custom exit.
+    pub exit_targets: std::collections::BTreeMap<String, String>,
     pub rules: Vec<Rule>,
     pub disabled_global: HashSet<String>,
     /// Set once the schema 24 merge of the two extend modes ran for this
@@ -233,6 +270,7 @@ impl Default for Extension {
             mode: "standard".into(),
             script_id: String::new(),
             match_target: String::new(),
+            exit_targets: Default::default(),
             rules: Vec::new(),
             disabled_global: HashSet::new(),
             merged: true,
@@ -372,14 +410,21 @@ pub fn mutate(
             "script-move" => move_item(&mut resources.scripts, arg(0), arg(1))?,
             _ => bail!("未知脚本操作"),
         }
-    } else if action == "match-target" || action == "rule-enabled" {
+    } else if action == "exit-target" || action == "rule-enabled" {
         let e = &mut profiles
             .iter_mut()
             .find(|p| p.id == selected)
             .context("配置不存在")?
             .extension;
         match action {
-            "match-target" => e.match_target = arg(0).into(),
+            // ExitsSection._handleSelect: [exit, target]; empty is default.
+            "exit-target" => {
+                if arg(1).is_empty() {
+                    e.exit_targets.remove(arg(0));
+                } else {
+                    e.exit_targets.insert(arg(0).into(), arg(1).into());
+                }
+            }
             _ => {
                 if arg(1) == "true" {
                     e.disabled_global.remove(arg(0));
@@ -401,8 +446,24 @@ pub fn mutate(
                 .rules
         };
         match action {
+            // [scope, id, raw, "exit" when the target names a custom exit].
             "rule-save" => {
                 let mut rule = Rule::parse(arg(2))?;
+                // RuleForm._issue: a new exit is named in a field of its own.
+                if let Some(name) = arg(3).strip_prefix("new:") {
+                    let name = name.trim();
+                    if name.is_empty() {
+                        bail!("名称不能为空");
+                    }
+                    if name.contains([',', '\n', '\r']) {
+                        bail!("名称不能包含逗号或换行");
+                    }
+                    rule.target = name.into();
+                }
+                rule.custom_exit = arg(3) == "exit" || arg(3).starts_with("new:") || rule.target.eq_ignore_ascii_case("MATCH");
+                if rule.custom_exit && RULE_TARGETS.contains(&rule.target.as_str()) {
+                    bail!("名称当前已存在");
+                }
                 if let Some(old) = list.iter_mut().find(|r| r.id == arg(1)) {
                     rule.id = old.id.clone();
                     *old = rule;
@@ -471,7 +532,7 @@ pub fn affects_runtime(
     let a = &old.extension;
     let b = &new.extension;
     a.rules != b.rules
-        || a.match_target != b.match_target
+        || a.exit_targets != b.exit_targets
         || a.disabled_global != b.disabled_global
         || before.rules != after.rules
         || a.script_id != b.script_id
@@ -507,6 +568,19 @@ impl Extension {
         self.sync_mode();
         true
     }
+    /// database.dart _matchTargetToExit (v25): rules that used MATCH become
+    /// an exit named MATCH and MATCH-TARGET moves into its mapping.
+    pub fn migrate_exits(&mut self) -> bool {
+        let mut changed = mark_match_exits(&mut self.rules);
+        let target = std::mem::take(&mut self.match_target);
+        if !target.trim().is_empty() {
+            self.exit_targets.insert("MATCH".into(), target.trim().into());
+            changed = true;
+        } else if !target.is_empty() {
+            changed = true;
+        }
+        changed
+    }
     pub fn validate(&self) -> Result<()> {
         if !matches!(self.mode.as_str(), "standard" | "script") {
             bail!("未知扩展模式");
@@ -514,8 +588,10 @@ impl Extension {
         for rule in &self.rules {
             rule.validate()?;
         }
-        if self.match_target.contains([',', '\n', '\r']) {
-            bail!("匹配目标无效");
+        for (exit, target) in &self.exit_targets {
+            if exit.trim().is_empty() || target.trim().is_empty() || format!("{exit}{target}").contains([',', '\n', '\r']) {
+                bail!("出口目标无效");
+            }
         }
         Ok(())
     }
@@ -550,8 +626,33 @@ pub fn script(base: &mut Value, extension: &Extension, resources: &Resources) ->
     *base = serde_yaml::to_value(value)?;
     Ok(())
 }
-/// Added rules go ahead of the rules the script returned; a MATCH
-/// placeholder takes the match target, else the last MATCH target left.
+/// outboundNamesOf: the profile's groups and nodes.
+pub fn outbound_names(config: &Value) -> HashSet<String> {
+    ["proxies", "proxy-groups"]
+        .iter()
+        .flat_map(|key| config[*key].as_sequence().into_iter().flatten())
+        .filter_map(|item| item["name"].as_str().map(String::from))
+        .collect()
+}
+/// lastMatchTarget: the target of the last MATCH rule.
+pub fn last_match_target(rules: &Value) -> Option<String> {
+    rules.as_sequence()?.iter().rev().filter_map(Value::as_str).find_map(|s| {
+        Rule::parse(s).ok().filter(|r| r.action == "MATCH" && !r.target.is_empty()).map(|r| r.target)
+    })
+}
+/// exitTargetResolver: the picked target while the profile still has it,
+/// else a group or node of the exit's name, else the last MATCH target;
+/// mihomo sends DIRECT what no rule matches.
+pub fn resolve_exit(exit: &str, targets: &std::collections::BTreeMap<String, String>, outbounds: &HashSet<String>, fallback: Option<&str>) -> String {
+    let usable = |t: &str| RULE_TARGETS.contains(&t) || outbounds.contains(t);
+    match targets.get(exit) {
+        Some(mapped) if usable(mapped) => mapped.clone(),
+        _ if outbounds.contains(exit) => exit.into(),
+        _ => fallback.unwrap_or("DIRECT").into(),
+    }
+}
+/// Added rules go ahead of the rules the script returned; a rule sent to a
+/// custom exit takes the exit's target (task.dart _makeRealProfileTask).
 pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> Result<()> {
     extension.validate()?;
     let old = match base.get("rules") {
@@ -559,16 +660,8 @@ pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> 
         Some(Value::Sequence(v)) => v.clone(),
         _ => bail!("rules 必须是规则列表"),
     };
-    let fallback = if !extension.match_target.trim().is_empty() {
-        Some(extension.match_target.trim().to_string())
-    } else {
-        old.iter().rev().filter_map(Value::as_str).find_map(|s| {
-            Rule::parse(s)
-                .ok()
-                .filter(|r| r.action == "MATCH")
-                .map(|r| r.target)
-        })
-    };
+    let fallback = last_match_target(&Value::Sequence(old.clone()));
+    let outbounds = outbound_names(base);
     let mut all = Vec::new();
     for rule in extension
         .rules
@@ -577,10 +670,8 @@ pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> 
         .filter(|r| !extension.disabled_global.contains(&r.id))
     {
         let mut rule = rule.clone();
-        if rule.target.eq_ignore_ascii_case("MATCH") {
-            if let Some(target) = &fallback {
-                rule.target = target.clone();
-            }
+        if rule.custom_exit {
+            rule.target = resolve_exit(&rule.target, &extension.exit_targets, &outbounds, fallback.as_deref());
         }
         all.push(rule.raw().into());
     }
@@ -589,6 +680,42 @@ pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> 
     Ok(())
 }
 
+/// What the extension page's exits read (added_rules.dart _watchOutbounds /
+/// _watchFallback): the profile's groups and nodes after its script, and
+/// the last MATCH target.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct ExitContext {
+    pub groups: Vec<(String, String)>,
+    pub proxies: Vec<(String, String)>,
+    pub fallback: Option<String>,
+    /// The script failed; the names are the profile file's.
+    pub error: String,
+}
+impl ExitContext {
+    pub fn read(raw: &[u8], extension: &Extension, resources: &Resources) -> Self {
+        let Ok(mut config) = serde_yaml::from_slice::<Value>(raw) else {
+            return Self::default();
+        };
+        let mut error = String::new();
+        let mut scripted = config.clone();
+        match script(&mut scripted, extension, resources) {
+            Ok(()) => config = scripted,
+            Err(e) => error = e.to_string(),
+        }
+        let items = |key: &str| -> Vec<(String, String)> {
+            config[key]
+                .as_sequence()
+                .into_iter()
+                .flatten()
+                .filter_map(|i| Some((i["name"].as_str()?.to_string(), i["type"].as_str().unwrap_or("").to_string())))
+                .collect()
+        };
+        Self { groups: items("proxy-groups"), proxies: items("proxies"), fallback: last_match_target(&config["rules"]), error }
+    }
+    pub fn names(&self) -> HashSet<String> {
+        self.groups.iter().chain(&self.proxies).map(|(n, _)| n.clone()).collect()
+    }
+}
 /// Schema 24 (v0.9.4 79a6f91) for profiles.json: merges every profile
 /// saved by an older build and clears scripts that no longer exist.
 /// Returns how many profiles changed.
@@ -598,6 +725,7 @@ pub fn migrate_extend_modes(store: &crate::store::Store, resources: &Resources) 
     for profile in &mut profiles {
         let e = &mut profile.extension;
         let mut touched = e.merge_modes(resources.rules.iter().map(|r| r.id.as_str()));
+        touched |= e.migrate_exits();
         if !e.script_id.is_empty() && !resources.scripts.iter().any(|s| s.id == e.script_id) {
             e.script_id.clear();
             e.sync_mode();
@@ -648,7 +776,8 @@ mod tests {
     #[test]
     fn rules_keep_profile_before_global_replace_match_target_and_disabled_ids() {
         let mut base: Value = serde_yaml::from_str("rules: ['MATCH,first', 'MATCH,last']").unwrap();
-        let own = Rule::parse("DOMAIN,own.invalid,MATCH").unwrap();
+        let mut own = Rule::parse("DOMAIN,own.invalid,MATCH").unwrap();
+        own.custom_exit = true;
         let global = Rule::parse("DOMAIN,global.invalid,REJECT").unwrap();
         let hidden = Rule::parse("DOMAIN,hidden.invalid,DIRECT").unwrap();
         let e = Extension {
@@ -684,7 +813,7 @@ mod tests {
         };
         let mut e = Extension {
             script_id: "s".into(),
-            rules: vec![Rule::parse("DOMAIN,own.invalid,MATCH").unwrap()],
+            rules: vec![Rule { custom_exit: true, ..Rule::parse("DOMAIN,own.invalid,MATCH").unwrap() }],
             ..Default::default()
         };
         let mut base: Value = serde_yaml::from_str("rules: ['MATCH,DIRECT']").unwrap();
@@ -709,6 +838,38 @@ mod tests {
         assert!(e.merge_modes(["g"]));
         assert_eq!((e.mode.as_str(), e.script_id.as_str()), ("standard", ""));
         assert!(e.disabled_global.is_empty());
+    }
+    #[test]
+    fn custom_exits_resolve_and_old_match_targets_migrate() {
+        let targets = std::collections::BTreeMap::from([("Media".to_string(), "Gone".to_string()), ("AI".to_string(), "US".to_string()), ("Block".to_string(), "REJECT".to_string())]);
+        let outbounds = HashSet::from(["US".to_string(), "Stream".to_string()]);
+        assert_eq!(resolve_exit("AI", &targets, &outbounds, Some("Proxy")), "US");
+        assert_eq!(resolve_exit("Block", &targets, &outbounds, None), "REJECT");
+        // A picked target the profile no longer has falls back.
+        assert_eq!(resolve_exit("Media", &targets, &outbounds, Some("Proxy")), "Proxy");
+        assert_eq!(resolve_exit("Stream", &targets, &outbounds, Some("Proxy")), "Stream");
+        assert_eq!(resolve_exit("Other", &targets, &outbounds, None), "DIRECT");
+
+        let mut base: Value = serde_yaml::from_str("proxies: [{name: US, type: ss}]\nproxy-groups: [{name: Stream, type: select}]\nrules: ['MATCH,Proxy']").unwrap();
+        let rule = |raw: &str| Rule { custom_exit: true, ..Rule::parse(raw).unwrap() };
+        let e = Extension {
+            rules: vec![rule("DOMAIN,a.invalid,AI"), rule("DOMAIN,b.invalid,Stream"), rule("DOMAIN,c.invalid,MATCH"), Rule::parse("DOMAIN,d.invalid,US").unwrap()],
+            exit_targets: std::collections::BTreeMap::from([("AI".into(), "US".into())]),
+            ..Default::default()
+        };
+        rules(&mut base, &e, &Resources::default()).unwrap();
+        let got: Vec<&str> = base["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(got, ["DOMAIN,a.invalid,US", "DOMAIN,b.invalid,Stream", "DOMAIN,c.invalid,Proxy", "DOMAIN,d.invalid,US", "MATCH,Proxy"]);
+        assert_eq!(custom_exits(&e.rules), ["AI", "Stream", "MATCH"]);
+
+        // v25: the MATCH placeholder becomes an exit and MATCH-TARGET its mapping.
+        let mut old: Extension = serde_json::from_str(r#"{"match_target":" Proxy ","rules":[{"id":"1","action":"DOMAIN","content":"x","target":"MATCH"},{"id":"2","action":"DOMAIN","content":"y","target":"DIRECT"}]}"#).unwrap();
+        assert!(old.migrate_exits());
+        assert!(old.rules[0].custom_exit && !old.rules[1].custom_exit);
+        assert_eq!(old.exit_targets.get("MATCH").map(String::as_str), Some("Proxy"));
+        assert!(old.match_target.is_empty());
+        assert!(!old.migrate_exits(), "only once");
+        assert!(!serde_json::to_string(&old).unwrap().contains("match_target"));
     }
     #[test]
     fn nested_and_regex_rules_preserve_commas_and_parameters() {

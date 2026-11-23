@@ -235,7 +235,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | e1669a6 | 选中的覆写键按原样写入（含空值） | 已一致：覆写表单本来就按原样写入，无需改动 |
 | ca2693a | DNS 覆写增加 respect-rules、use-hosts、use-system-hosts、cache-algorithm | 已跟进：APP_DNS 增至 15 项 |
 | 79a6f91 | 配置的脚本与附加规则同时生效（脚本先运行，附加规则排在前面；schema 24 迁移） | 已跟进：扩展页以“扩展脚本”下拉（无 / 各脚本）取代标准 / 脚本模式；`configuration::script` / `rules` 不再按模式跳过；`Extension::merge_modes` + `migrate_extend_modes` 在启动时对旧配置做一次 schema 24 迁移（`merged` 标记），备份恢复按备份自身的全局规则映射；`mode` 仍按是否选了脚本写入，便于降级；删除脚本时从所有配置移除 |
-| c8b34f2 | 附加规则可指向命名的自定义出口 | 待迁移 |
+| c8b34f2 | 附加规则可指向命名的自定义出口 | 已跟进：`Rule.custom_exit`、`Extension.exit_targets`、`configuration::resolve_exit` / `ExitContext`；规则表单分流策略 + 出口名称字段；扩展页出口列表与选择弹窗（脚本失败时显示原因，名称取配置文件）；v25 迁移在启动与备份恢复时执行。未迁移：MITM 模块声明的出口（本项目 MITM 模块无出口声明） |
 | e409406 / ab9c4c8 / ee2a4c1 / e6fc915 / a2e77cc / ae6eece / 053ab26 | 扩展页行、入口与标题调整 | 部分：附加规则说明“在脚本之后插入，排在配置规则前面”已加入；其余行 / 入口调整待核对（本项目扩展页仍为标签式） |
 | 51d5c72 | 按配置设置 / 清除单个组的选择 | 待核对 |
 | 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 待评估：PAC 模式待迁移；rust_api 复用待评估 |

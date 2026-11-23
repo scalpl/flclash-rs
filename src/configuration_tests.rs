@@ -862,3 +862,29 @@ fn stored_profiles_merge_extend_modes_once_on_startup() {
     assert_eq!(migrate_extend_modes(&f.0, &resources).unwrap(), 0);
     assert!(f.0.profiles().unwrap()[0].extension.disabled_global.is_empty());
 }
+
+#[test]
+#[ignore = "owned event core; added rules sent to named custom exits"]
+fn added_rules_reach_named_custom_exits_through_the_core() {
+    let h = Harness::new();
+    h.open("1");
+    // A new exit named in its own field; DIRECT stands in for the target.
+    let s = h.config("rule-save", &["profile", "", "DOMAIN,media.invalid,MATCH", "new:Media"]);
+    let rule = s.configuration_profile.as_ref().unwrap().extension.rules[0].clone();
+    assert!(rule.custom_exit);
+    assert_eq!(rule.target, "Media");
+    assert_eq!(s.configuration_exits.groups[0].0, "pick");
+    assert_eq!(s.configuration_exits.fallback.as_deref(), Some("DIRECT"));
+    // Default: no group of the name, so the last MATCH target.
+    assert_eq!(h.runtime()["rules"][0], "DOMAIN,media.invalid,DIRECT");
+    h.config("exit-target", &["Media", "pick"]);
+    assert_eq!(h.runtime()["rules"][0], "DOMAIN,media.invalid,pick");
+    h.config("exit-target", &["Media", ""]);
+    assert!(h.wait(|s| s.configuration_profile.as_ref().is_some_and(|p| p.extension.exit_targets.is_empty())).error_message.is_empty());
+    // Editing keeps the rule on its exit; a known exit arrives as "exit".
+    h.config("rule-save", &["profile", &rule.id, "DOMAIN,media.invalid,Media", "exit"]);
+    for (flag, message) in [("new:", "名称不能为空"), ("new:a,b", "名称不能包含逗号或换行"), ("new:DIRECT", "名称当前已存在")] {
+        let s = h.fail("rule-save", &["profile", "", "DOMAIN,x.invalid,MATCH", flag]);
+        assert!(s.error_message.contains(message), "{}", s.error_message);
+    }
+}
