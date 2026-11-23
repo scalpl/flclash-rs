@@ -241,7 +241,10 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 已跟进：`src/system_proxy/` 直接复用上游 proxy 模块源码（mod / pac / windows / wininet，改动见其 UPSTREAM.md），开关、退出、断开、内核停止均走上游 start / stop；关闭时按原版设为直连。旧版 proxy-backup.json 只在启动时恢复一次。未带入：Linux / macOS 写入、`--clear-stale-proxy` 命令行入口（本项目无安装器）。以下为此前的部分实现记录，已被取代：PAC 模式已跟进（`src/system_proxy.rs` 移植 proxy/pac.rs 的回环服务与 `%mixed-port%` 替换、`Network.pac_mode / pac_script`、网络页开关与脚本编辑；`platform.rs` 在 PAC 模式写 AutoConfigURL 并关闭手动代理，手动模式暂时移除原 AutoConfigURL，退出时一并恢复）。未复用：rust_api 的 WinINet 按连接写入（含拨号 / VPN 连接）、WM_ENDSESSION 清理与 --clear-stale-proxy；本项目仍写注册表并以备份记录恢复，仅 Windows |
 | 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 无可见差异：本项目只用 Go 事件内核，上游对其报告全部支持 |
 | e57e5ac | mihomo 升到 v1.19.34，编辑器补全 Snell v6 / mode、多用户 shadowsocks 监听、mieru tcp-idle-timeout | 内核已随源码构建升到 v1.19.34；补全部分不适用（只改上游 YAML 编辑器的补全表 clash_schema.dart，本项目未迁移该编辑器；上游节点表单未改） |
-| 95842ba / c620dc9 / 7dcc471 / c593a29 / 45df624 | 桌面生命周期与窗口、托盘、自启动、字体改由 rust_api | 待评估复用 |
+| 7dcc471 | 托盘改由 rust_api 显示 | 已跟进：`src/tray/` 复用上游 tray/windows.rs（勾选标记、深色菜单、资源管理器重启与睡眠唤醒后重新添加、失败重试、`&` 原样显示、快捷键列），菜单 / 状态图标按 `lib/common/tray.dart` Windows 部分移植（`tray/menu.rs`），替换 Slint 自带托盘（其 Windows 实现不画勾选、用 message-only 窗口收不到 TaskbarCreated）。见 src/tray/UPSTREAM.md |
+| c593a29 / 45df624 | 自启动、字体列表改由 rust_api | 已评估：可直接复用（自启动多处理任务管理器的 StartupApproved 开关，启动项名称仍用 FlClashRS；字体列表与现有实现同为 DirectWrite），待迁移 |
+| c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入未提供（会与已安装原版争用协议） |
+| 95842ba | 桌面内核生命周期重构 | 不适用：在 Dart 层，本项目由 worker 管理 |
 | a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
 | aacc062 | 服务状态 / 策略组卡片标题图标 | 不适用：本项目仪表盘卡片标题无图标 |
 | 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧不适用（本项目服务状态 / 出口 IP 只在手动点击时检测，不自动重试，也没有因路由切换保留的失败状态） |

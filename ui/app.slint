@@ -2282,30 +2282,3 @@ export component AppWindow inherits Window {
 
 }
 
-export component AppTray inherits SystemTrayIcon {
-    icon:@image-url("icons/tray.svg");
-    in property <bool> connected;
-    in property <bool> owned-core;
-    in property <bool> system-proxy;
-    in property <bool> tun;
-    in property <string> mode;
-    in property <bool> busy;
-    tooltip:connected ? "FlClash RS · 内核已连接" : "FlClash RS · 内核未连接";
-    callback open-window;
-    callback execute(string);
-    clicked => { root.open-window(); }
-    Menu {
-        MenuItem { title:"打开主界面"; activated => { root.open-window(); } }
-        MenuSeparator {}
-        MenuItem { title:root.owned-core ? "停止独立内核" : root.connected ? "断开内核连接" : "启动并连接内核"; enabled:!root.busy; activated => { root.execute(root.owned-core ? "stop" : root.connected ? "disconnect" : "start"); } }
-        MenuItem { title:"系统代理"; checkable:true; checked:root.system-proxy; enabled:!root.busy && (root.connected || root.system-proxy); activated => { root.execute("system-proxy"); } }
-        MenuItem { title:"虚拟网卡"; checkable:true; checked:root.tun; enabled:root.connected && !root.busy; activated => { root.execute("tun"); } }
-        Menu { title:"出站模式";
-            MenuItem { title:"规则"; checked:root.mode == "rule"; enabled:root.connected && !root.busy; activated => { root.execute("mode:rule"); } }
-            MenuItem { title:"全局"; checked:root.mode == "global"; enabled:root.connected && !root.busy; activated => { root.execute("mode:global"); } }
-            MenuItem { title:"直连"; checked:root.mode == "direct"; enabled:root.connected && !root.busy; activated => { root.execute("mode:direct"); } }
-        }
-        MenuSeparator {}
-        MenuItem { title:"退出客户端"; activated => { root.execute("quit"); } }
-    }
-}

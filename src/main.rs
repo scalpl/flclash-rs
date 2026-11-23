@@ -44,6 +44,7 @@ mod override_form;
 mod proxy_link;
 mod proxy_schema;
 mod system_proxy;
+mod tray;
 mod request_ui;
 mod request_view;
 mod requests;
@@ -202,6 +203,14 @@ fn sparkline(values: &[f32], color: &str) -> slint::Image {
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64"><path d="{path} L240,64 L0,64 Z" fill="{color}" fill-opacity="0.13"/><path d="{path}" fill="none" stroke="{color}" stroke-width="2"/></svg>"#
     );
     slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default()
+}
+
+/// The tray's last menu state and what its start / stop item needs.
+#[derive(Default)]
+struct TrayShared {
+    icons: Option<std::path::PathBuf>,
+    state: Option<tray::menu::State>,
+    owned_core: bool,
 }
 
 fn main() {
@@ -420,34 +429,73 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let visible = Rc::new(Cell::new(!background));
     let quit = Arc::new(AtomicBool::new(false));
     let worker_quit = quit.clone();
+    let tray_dir = store.dir.clone();
     let join = std::thread::Builder::new()
         .name("mihomo-controller".into())
         .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
-    let tray = if smoke { None } else { Some(AppTray::new()?) };
-    if let Some(tray) = tray.as_ref() {
+    // v0.9.4 tray (rust_api tray/windows.rs + common/tray.dart): the menu
+    // is rebuilt from each snapshot; signals come back on the tray thread
+    // and are taken here on the UI thread.
+    let tray_shared: Rc<std::cell::RefCell<TrayShared>> = Rc::new(std::cell::RefCell::new(TrayShared {
+        icons: if smoke { None } else { tray::menu::install_icons(&tray_dir).ok() },
+        ..Default::default()
+    }));
+    let tray_timer = slint::Timer::default();
+    if !smoke {
+        let (signal_tx, signal_rx) = std::sync::mpsc::channel();
+        tray::listen(signal_tx);
         let weak = window.as_weak();
         let tx = command_tx.clone();
         let visible = visible.clone();
-        tray.on_open_window(move || {
-            if let Some(window) = weak.upgrade() {
-                visible.set(true);
-                window.window().set_minimized(false);
-                let _ = window.show();
-                send(&tx, Command::Visible(true), &weak);
+        let shared = tray_shared.clone();
+        tray_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(50), move || {
+            while let Ok(signal) = signal_rx.try_recv() {
+                let open = || {
+                    if let Some(window) = weak.upgrade() {
+                        visible.set(true);
+                        window.window().set_minimized(false);
+                        let _ = window.show();
+                        send(&tx, Command::Visible(true), &weak);
+                    }
+                };
+                match signal.kind {
+                    tray::TraySignalKind::IconActivated => open(),
+                    tray::TraySignalKind::MenuRequested => {
+                        tray::open_menu();
+                    }
+                    tray::TraySignalKind::ItemSelected => {
+                        let shared = shared.borrow();
+                        match tray::menu::pick(signal.item_id) {
+                            Some(tray::menu::Pick::Show) => open(),
+                            // commonAction.toggleRunning: this client's core
+                            // stops; an external one is only disconnected.
+                            Some(tray::menu::Pick::ToggleRunning) => {
+                                let action = if shared.owned_core {
+                                    "stop"
+                                } else if shared.state.as_ref().is_some_and(|s| s.is_start) {
+                                    "disconnect"
+                                } else {
+                                    "start"
+                                };
+                                send(&tx, Command::Action(action.into()), &weak);
+                            }
+                            Some(tray::menu::Pick::Mode(mode)) => send(&tx, Command::Mode(mode.into()), &weak),
+                            Some(tray::menu::Pick::Tun) => send(&tx, Command::Action("tun".into()), &weak),
+                            Some(tray::menu::Pick::SystemProxy) => send(&tx, Command::Action("system-proxy".into()), &weak),
+                            Some(tray::menu::Pick::AutoLaunch) => {
+                                let enabled = shared.state.as_ref().is_some_and(|s| s.auto_launch);
+                                send(&tx, Command::Tool("auto-launch".into(), vec![(!enabled).to_string()]), &weak);
+                            }
+                            Some(tray::menu::Pick::CopyEnv) => send(&tx, Command::Action("hotkey-copy-env".into()), &weak),
+                            Some(tray::menu::Pick::Exit) => {
+                                let _ = slint::quit_event_loop();
+                            }
+                            None => {}
+                        }
+                    }
+                }
             }
         });
-        let weak = window.as_weak();
-        let tx = command_tx.clone();
-        tray.on_execute(move |action| {
-            if action == "quit" {
-                let _ = slint::quit_event_loop();
-            } else if let Some(mode) = action.strip_prefix("mode:") {
-                send(&tx, Command::Mode(mode.into()), &weak);
-            } else {
-                send(&tx, Command::Action(action.into()), &weak);
-            }
-        });
-        tray.show()?;
     }
     let weak = window.as_weak();
     let tx = command_tx.clone();
@@ -819,7 +867,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak = window.as_weak();
     let tx = command_tx.clone();
-    let tray_weak = tray.as_ref().map(AppTray::as_weak);
+    let tray_update = tray_shared.clone();
     let mut settings_revision = 0;
     let weak_order = window.as_weak();
     window.on_profile_order_move(move |from, to| {
@@ -922,13 +970,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     observed_events.set(true);
                 }
             }
-            if let Some(tray) = tray_weak.as_ref().and_then(|tray| tray.upgrade()) {
-                tray.set_connected(s.connected);
-                tray.set_owned_core(s.owned_core);
-                tray.set_system_proxy(s.system_proxy);
-                tray.set_tun(s.tun);
-                tray.set_mode(s.mode.clone().into());
-                tray.set_busy(s.busy);
+            {
+                let mut shared = tray_update.borrow_mut();
+                shared.owned_core = s.owned_core;
+                let state = tray::menu::State {
+                    is_start: s.connected,
+                    tun: s.tun,
+                    system_proxy: s.system_proxy,
+                    mode: s.mode.clone(),
+                    auto_launch: s.settings.auto_launch,
+                    hotkeys: s.settings.hotkeys.clone(),
+                };
+                if shared.state.as_ref() != Some(&state) {
+                    if let Some(icons) = shared.icons.clone() {
+                        tray::show(tray::menu::content(&state, &icons));
+                    }
+                    shared.state = Some(state);
+                }
             }
             if s.settings_revision != settings_revision {
                 settings_revision = s.settings_revision;
@@ -1288,9 +1346,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let result = slint::run_event_loop();
     hotkey_controller.borrow_mut().shutdown(&window);
     let _ = window.hide();
-    if let Some(tray) = tray.as_ref() {
-        let _ = tray.hide();
-    }
+    tray_timer.stop();
+    tray::hide();
     timer.stop();
     // The worker restores any proxy settings it changed before shutting down.
     quit.store(true, Ordering::Relaxed);
