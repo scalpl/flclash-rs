@@ -38,6 +38,8 @@ pub struct Settings {
     pub mitm: crate::mitm::Mitm,
     /// network.dart's desktop rows.
     pub network: crate::network::Network,
+    /// theme.dart: pure black, font and text scale.
+    pub appearance: crate::appearance::Appearance,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -73,6 +75,7 @@ impl Default for Settings {
             hotkeys: Vec::new(),
             mitm: Default::default(),
             network: Default::default(),
+            appearance: Default::default(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }

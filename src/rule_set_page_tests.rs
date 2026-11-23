@@ -452,3 +452,23 @@ b.example
     let s = h.wait(|s| s.error_message.is_empty());
     assert_eq!(s.settings.network.keep_alive_idle, 60);
 }
+
+#[test]
+#[ignore = "owned event core; theme.dart pure black, font and text scale"]
+fn appearance_items_save_and_bad_values_change_nothing() {
+    let h = Harness::new();
+    for (key, value) in [("pure-black", "true"), ("font-family", "Segoe UI"), ("text-scale-enable", "true"), ("text-scale", "1.23")] {
+        h.tool("appearance", &[key, value]);
+    }
+    let s = h.wait(|s| s.settings.appearance.text_scale == 1.25 || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert!(s.settings.appearance.pure_black && s.settings.appearance.text_scale_enable);
+    assert_eq!(s.settings.appearance.font_family.as_deref(), Some("Segoe UI"));
+    let saved: crate::store::Settings = serde_json::from_slice(&std::fs::read(h.fixture.0.dir.join("settings.json")).unwrap()).unwrap();
+    assert_eq!(saved.appearance, s.settings.appearance);
+    h.tool("appearance", &["text-scale", "large"]);
+    h.wait(|s| !s.error_message.is_empty());
+    h.tx.send(Command::ClearError).unwrap();
+    let s = h.wait(|s| s.error_message.is_empty());
+    assert_eq!(s.settings.appearance.text_scale, 1.25);
+}

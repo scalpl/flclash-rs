@@ -27,6 +27,7 @@ mod logs;
 mod mitm;
 mod mitm_ui;
 mod network;
+mod appearance;
 mod mitm_find_ui;
 mod platform;
 mod preview;
@@ -781,6 +782,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.on_submit_age_key(move |id, key| send(&tx, Command::AgeKey(id.into(), key.into()), &weak));
     let tx = command_tx.clone();
     let weak = window.as_weak();
+    // font_family.dart: the installed fonts, read once when the picker opens.
+    let fonts_weak = window.as_weak();
+    window.on_load_fonts(move || {
+        if let Some(window) = fonts_weak.upgrade() {
+            if window.get_font_families().row_count() == 0 {
+                window.set_font_families(model(platform::system_font_families().into_iter().map(SharedString::from).collect()));
+            }
+        }
+    });
     window.on_save_general(move |allow_lan, log, process| {
         let json = serde_json::json!({"allow-lan": allow_lan,
             "log-level": log.as_str(), "find-process-mode": process.as_str()});
@@ -951,6 +961,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_proxy_icon(s.settings.proxy_icon.into());
                 window.set_hide_timeouts(s.settings.hide_timeouts);
                 window.set_override_text(s.override_text.into());
+                apply_appearance(&window, &s.settings.appearance);
                 let net = &s.settings.network;
                 window.set_net_bypass(net.bypass_domain.join("\n").into());
                 window.set_net_bypass_private(net.bypass_private_route);
@@ -1265,4 +1276,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     Ok(())
+}
+
+/// theme.dart's pure black, font and text scale on the window.
+fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
+    let global = window.global::<Appearance>();
+    global.set_pure_black(appearance.pure_black);
+    global.set_text_scale(appearance.effective_scale(platform::system_text_scale()) as f32);
+    window.set_font_family(appearance.font_family.clone().unwrap_or_default().into());
+    window.set_text_scale_custom(appearance.text_scale_enable);
+    window.set_text_scale_value(appearance.text_scale as f32);
 }

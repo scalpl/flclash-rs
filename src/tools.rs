@@ -51,6 +51,8 @@ struct Backup {
     #[serde(default)]
     network: Option<crate::network::Network>,
     #[serde(default)]
+    appearance: Option<crate::appearance::Appearance>,
+    #[serde(default)]
     hotkeys: Option<Vec<crate::hotkeys::Binding>>,
     overrides: String,
     profiles: Vec<SavedProfile>,
@@ -170,6 +172,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         dashboard_view: Some(settings.dashboard_view.clone()),
         proxy_behavior: Some(settings.proxy_behavior.clone()),
         network: Some(settings.network.clone()),
+        appearance: Some(settings.appearance.clone()),
         hotkeys: Some(settings.hotkeys.clone()),
         overrides: overrides(store)?,
         profiles,
@@ -355,6 +358,10 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     if let Some(network) = backup.network {
         network.validate()?;
         restored_settings.network = network;
+    }
+    if let Some(appearance) = backup.appearance {
+        appearance.validate()?;
+        restored_settings.appearance = appearance;
     }
     if let Some(bindings) = backup.hotkeys {
         crate::hotkeys::validate(&bindings)?;
@@ -565,6 +572,7 @@ mod tests {
             dashboard_view: None,
             proxy_behavior: None,
             network: None,
+            appearance: None,
             hotkeys: None,
             config_resources: None,
             overrides: "{}".into(),
@@ -634,6 +642,7 @@ mod tests {
                 )]),
             },
             network: crate::network::Network { stack: "gvisor".into(), keep_alive_idle: 60, ..Default::default() },
+            appearance: crate::appearance::Appearance { pure_black: true, font_family: Some("Segoe UI".into()), text_scale_enable: true, text_scale: 1.2 },
             secret: "never-export".into(),
             ..Default::default()
         };
@@ -669,6 +678,7 @@ mod tests {
         assert!(local.hide_timeouts);
         assert_eq!(local.proxy_behavior, settings.proxy_behavior);
         assert_eq!(local.network, settings.network);
+        assert_eq!(local.appearance, settings.appearance);
         assert_eq!(local.request_view, settings.request_view);
         assert_eq!(local.dashboard_view, settings.dashboard_view);
         assert_eq!(target.profiles().unwrap().len(), 1);
@@ -715,6 +725,7 @@ mod tests {
             dashboard_view: None,
             proxy_behavior: None,
             network: None,
+            appearance: None,
             hotkeys: None,
             overrides: "ipv6: true".into(),
             profiles: vec![SavedProfile {

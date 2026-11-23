@@ -1,20 +1,21 @@
+import { Appearance } from "appearance.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine } from "mitm-modules.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
-import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette } from "std-widgets.slint";
+import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
 global Theme {
     in-out property <bool> dark: false;
-    out property <color> page: dark ? #1d1d22 : #f0edf2;
-    out property <color> side: dark ? #25252a : #e3e2e5;
-    out property <color> card: dark ? #29292f : #fffbff;
+    out property <color> page: dark ? (Appearance.pure-black ? #000000 : #1d1d22) : #f0edf2;
+    out property <color> side: dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;
+    out property <color> card: dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;
     out property <color> text: dark ? #e9e5ed : #24242a;
     out property <color> muted: dark ? #b3aebc : #706b77;
     out property <color> accent: dark ? #9bc5ff : #007aff;
     out property <color> selected: dark ? #293f60 : #e3ecff;
-    out property <color> border: dark ? #37373e : #e9e5ed;
+    out property <color> border: dark ? (Appearance.pure-black ? #2a2a2f : #37373e) : #e9e5ed;
 }
 
 export global ProxyCommands {callback import-node(string);}
@@ -27,7 +28,7 @@ export global FlagIcons {
 component NameLabel inherits Rectangle {
     in property <string> text;
     in property <color> text-color: Theme.text;
-    in property <length> font-size: 14px;
+    in property <length> font-size: 14px * Appearance.text-scale;
     in property <int> weight: 400;
     in property <bool> two-lines: false;
     in property <bool> leading-top: false;
@@ -63,12 +64,12 @@ component ProxySearchBox inherits Rectangle {
     border-radius: 22px; background: Theme.card;
     forward-focus: input;
     Image { x: 12px; y: 11px; width: 22px; height: 22px; source: @image-url("icons/search.svg"); colorize: Theme.text; }
-    input := TextInput { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text <=> root.text; single-line: true; font-size: 15px; color: Theme.text; vertical-alignment: center;
+    input := TextInput { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text <=> root.text; single-line: true; font-size: 15px * Appearance.text-scale; color: Theme.text; vertical-alignment: center;
         init => { self.focus(); }
         edited => { root.edited(self.text); }
         key-pressed(event) => { if event.text == Key.Escape { root.closed(); return accept; } return reject; }
     }
-    if root.text == "": Text { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text: root.placeholder; font-size: 15px; color: Theme.muted; vertical-alignment: center; }
+    if root.text == "": Text { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text: root.placeholder; font-size: 15px * Appearance.text-scale; color: Theme.muted; vertical-alignment: center; }
     IconAction { x: parent.width - 38px; y: 4px; width: 36px; height: 36px; tonal: false; icon: @image-url("icons/close.svg"); label: "关闭搜索"; clicked => { root.closed(); } }
 }
 
@@ -103,7 +104,7 @@ component Action inherits Rectangle {
     opacity: enabled ? 1 : 0.5;
     HorizontalLayout {
         padding-left: root.least < 86px ? 6px : 16px; padding-right: root.least < 86px ? 6px : 16px;
-        Text { text: label; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.dark ? #241537 : white) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px; }
+        Text { text: label; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.dark ? #241537 : white) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px * Appearance.text-scale; }
     }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -122,7 +123,7 @@ component NavItem inherits Rectangle {
     HorizontalLayout {
         spacing: 14px; padding-left: 13px;
         Rectangle { width:21px; Image { width:21px; height:21px; y:(parent.height - self.height)/2; source:root.icon; colorize:Theme.text; } }
-        Text { text: label; color: Theme.text; font-size: 15px; vertical-alignment: center; }
+        Text { text: label; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -133,8 +134,8 @@ component Card inherits Rectangle {
     border-color: Theme.border;
     @children
 }
-component Caption inherits Text { color: Theme.muted; font-size: 13px; }
-component Heading inherits Text { color: Theme.text; font-size: 17px; font-weight: 600; }
+component Caption inherits Text { color: Theme.muted; font-size: 13px * Appearance.text-scale; }
+component Heading inherits Text { color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; }
 
 component Toggle inherits Rectangle {
     in property <bool> checked;
@@ -151,7 +152,7 @@ component ServiceRow inherits Rectangle {
     in property <string> name;
     in property <string> value;
     height: 29px; border-radius: 15px; background: Theme.side;
-    HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text:root.name; color:Theme.text; font-size:11px; vertical-alignment:center; } Caption { text:root.value; font-size:11px; vertical-alignment:center; horizontal-alignment:right; } }
+    HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text:root.name; color:Theme.text; font-size: 11px * Appearance.text-scale; vertical-alignment:center; } Caption { text:root.value; font-size: 11px * Appearance.text-scale; vertical-alignment:center; horizontal-alignment:right; } }
 }
 
 component MenuRow inherits Rectangle {
@@ -166,11 +167,11 @@ component MenuRow inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     HorizontalLayout {
         padding-left: 22px; padding-right: 22px; spacing: 14px;
-        Text { text: root.label; color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px; vertical-alignment: center; horizontal-stretch:1;min-width:0px;overflow:elide; }
+        Text { text: root.label; color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch:1;min-width:0px;overflow:elide; }
         Rectangle { horizontal-stretch: 1; }
         if root.detail == "✓": Rectangle { width: 18px; Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; colorize: Theme.accent; } }
         if root.detail != "✓": Caption { text: root.detail; vertical-alignment: center; }
-        if root.has-submenu: Text { text: "›"; color: Theme.muted; font-size: 24px; vertical-alignment: center; }
+        if root.has-submenu: Text { text: "›"; color: Theme.muted; font-size: 24px * Appearance.text-scale; vertical-alignment: center; }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -183,15 +184,15 @@ component LogCard inherits Rectangle {
     background:Theme.card;border-radius:22px;
     height: source.y + source.height + 16px;
     TouchArea {pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {context.show();}}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
-    Caption {x:16px;y:12px;width:142px;height:20px;text:root.entry.time;font-size:11px;}
+    Caption {x:16px;y:12px;width:142px;height:20px;text:root.entry.time;font-size: 11px * Appearance.text-scale;}
     Rectangle {x:160px;y:12px;width:70px;height:20px;border-radius:10px;background:root.entry.level=="error" ? (Theme.dark ? #60342e : #f8d8d3) : root.entry.level=="warning" ? (Theme.dark ? #524422 : #fff0cc) : Theme.side;
-        Text {text:root.entry.level;color:Theme.text;font-size:12px;horizontal-alignment:center;vertical-alignment:center;}
+        Text {text:root.entry.level;color:Theme.text;font-size: 12px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
         TouchArea {mouse-cursor:pointer;clicked=>{root.level(root.entry.level);}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
     }
-    title := Text {x:16px;y:40px;width:parent.width - 32px;height:self.preferred-height;text:root.entry.title;color:Theme.text;font-size:14px;font-weight:root.entry.route!="" ? 600 : 400;wrap:word-wrap;}
-    message := Text {x:16px;y:title.y + title.height + (root.entry.message!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.message!="" ? self.preferred-height : 0px;text:root.entry.message;color:root.entry.level=="error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.muted;font-size:12px;wrap:word-wrap;}
-    route := Text {x:16px;y:message.y + message.height + (root.entry.route!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.route!="" ? self.preferred-height : 0px;text:root.entry.route;color:Theme.accent;font-size:12px;wrap:word-wrap;}
-    source := Text {x:16px;y:route.y + route.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size:12px;wrap:word-wrap;}
+    title := Text {x:16px;y:40px;width:parent.width - 32px;height:self.preferred-height;text:root.entry.title;color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:root.entry.route!="" ? 600 : 400;wrap:word-wrap;}
+    message := Text {x:16px;y:title.y + title.height + (root.entry.message!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.message!="" ? self.preferred-height : 0px;text:root.entry.message;color:root.entry.level=="error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.muted;font-size: 12px * Appearance.text-scale;wrap:word-wrap;}
+    route := Text {x:16px;y:message.y + message.height + (root.entry.route!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.route!="" ? self.preferred-height : 0px;text:root.entry.route;color:Theme.accent;font-size: 12px * Appearance.text-scale;wrap:word-wrap;}
+    source := Text {x:16px;y:route.y + route.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size: 12px * Appearance.text-scale;wrap:word-wrap;}
     context := PopupWindow {x:16px;y:36px;width:180px;height:60px;Rectangle {background:Theme.card;border-radius:16px;MenuRow {x:8px;y:8px;width:164px;height:44px;label:"复制完整消息";has-submenu:false;clicked=>{root.copy(root.entry.id);context.close();}}}}
 }
 component SpeedCard inherits Card {
@@ -202,9 +203,9 @@ component SpeedCard inherits Card {
     horizontal-stretch: 1;
     VerticalLayout {
         padding: 17px; padding-bottom: 5px; spacing: 8px;
-        Text { text: root.label; color: Theme.text; font-size: 14px; font-weight: 600; }
-        Text { text: root.value; color: Theme.text; font-size: 26px; font-weight: 650; }
-        Caption { text: "实时速率"; font-size: 11px; }
+        Text { text: root.label; color: Theme.text; font-size: 14px * Appearance.text-scale; font-weight: 600; }
+        Text { text: root.value; color: Theme.text; font-size: 26px * Appearance.text-scale; font-weight: 650; }
+        Caption { text: "实时速率"; font-size: 11px * Appearance.text-scale; }
         Image { source: root.chart; height: 58px; image-fit: fill; }
     }
 }
@@ -221,7 +222,7 @@ component DelayLabel inherits Rectangle {
     accessible-role: button; accessible-label: "测试此节点延迟"; accessible-enabled: !root.busy;
     accessible-action-default => { if !root.busy { root.test(); } }
     if root.value == "未测速" || root.value == "": Image { x: root.align-right ? root.width - 13px : 0px; y: 2px; width: 13px; height: 13px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : root.phase=="running" ? @image-url("icons/refresh.svg") : @image-url("icons/bolt.svg"); transform-rotation:root.phase=="running" ? root.turn : 0deg; colorize: Theme.accent; }
-    if root.value != "未测速" && root.value != "": Text { x: 0px; y: 0px; width: parent.width; height: parent.height; text: root.value; font-size: 11px; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
+    if root.value != "未测速" && root.value != "": Text { x: 0px; y: 0px; width: parent.width; height: parent.height; text: root.value; font-size: 11px * Appearance.text-scale; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
     TouchArea { mouse-cursor:pointer;clicked=>{if !root.busy{root.test();}} }
     Tooltip { text: @markdown("测试此节点延迟"); }
 }
@@ -235,8 +236,8 @@ component GroupPill inherits Rectangle {
     border-radius: 18px;
     background: root.selected ? Theme.accent : touch.has-hover ? Theme.border : Theme.card;
     accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
-    measure := Text { text: FlagIcons.label(root.label); font-size: 15px; font-weight: 600; visible: false; }
-    NameLabel { x: 16px; y: 0px; width: root.width - 32px; height: root.height; text: root.label; font-size: 15px; weight: 600; text-color: root.selected ? white : Theme.dark ? Theme.text : #454a56; }
+    measure := Text { text: FlagIcons.label(root.label); font-size: 15px * Appearance.text-scale; font-weight: 600; visible: false; }
+    NameLabel { x: 16px; y: 0px; width: root.width - 32px; height: root.height; text: root.label; font-size: 15px * Appearance.text-scale; weight: 600; text-color: root.selected ? white : Theme.dark ? Theme.text : #454a56; }
     changed selected => { if root.selected { root.reveal(root.x,root.width); } }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -248,7 +249,7 @@ component GroupMenuRow inherits Rectangle {
     height: 44px;
     background: touch.has-hover || root.highlighted ? Theme.selected : transparent;
     accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
-    NameLabel { x: 16px; y: 0px; width: parent.width - 56px; height: parent.height; text: root.label; font-size: 15px; }
+    NameLabel { x: 16px; y: 0px; width: parent.width - 56px; height: parent.height; text: root.label; font-size: 15px * Appearance.text-scale; }
     if root.selected: Image { source: @image-url("icons/check.svg"); x: parent.width - 32px; y: 14px; width: 16px; height: 16px; colorize: Theme.text; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -271,9 +272,9 @@ component ProxyNode inherits Rectangle {
             if root.context-importable: MenuRow {height:44px;has-submenu:false;label:"加入本地节点";clicked=>{node-context.close();ProxyCommands.import-node(root.context-name);}}
         }}
     }
-    NameLabel { x: 12px; y: 8px; width: parent.width - 24px - (root.entry.selected || root.entry.pinned ? 24px : 0px); height: root.card-size == "紧凑" ? 20px : 40px; text: root.entry.name; font-size: 15px; two-lines: root.card-size != "紧凑"; leading-top: true; }
+    NameLabel { x: 12px; y: 8px; width: parent.width - 24px - (root.entry.selected || root.entry.pinned ? 24px : 0px); height: root.card-size == "紧凑" ? 20px : 40px; text: root.entry.name; font-size: 15px * Appearance.text-scale; two-lines: root.card-size != "紧凑"; leading-top: true; }
     if root.entry.selected || root.entry.pinned: Rectangle { x: parent.width - 32px; y: 10px; width: 21px; height: 21px; border-radius: 11px; background: root.entry.selected ? Theme.accent : Theme.side; Image { x: 3px; y: 3px; width: 15px; height: 15px; source: root.entry.pinned ? @image-url("icons/pin.svg") : @image-url("icons/check.svg"); colorize: root.entry.selected ? white : Theme.accent; } }
-    Text { x: 12px; y: root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? parent.width - 24px : parent.width - 94px; height: 18px; text: root.entry.kind; color: Theme.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+    Text { x: 12px; y: root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? parent.width - 24px : parent.width - 94px; height: 18px; text: root.entry.kind; color: Theme.muted; font-size: 13px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
     DelayLabel { x: root.card-size == "宽松" ? 12px : root.width - 76px; y: root.card-size == "宽松" ? 80px : root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? root.width - 24px : 64px; value: root.entry.delay; align-right: root.card-size != "宽松"; phase:root.entry.phase;busy:root.busy || root.entry.phase!=""; test => { root.test(root.entry.name); } }
 }
 component ProxyGrid inherits Rectangle {
@@ -317,14 +318,14 @@ component ProxyGroupCard inherits Rectangle {
         TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
         HorizontalLayout { padding: 10px; spacing: 12px;
             if root.icon-style != "隐藏": Rectangle { width: 40px; height: 40px; border-radius: 13px; background: root.icon-style == "色块" ? Theme.side : transparent;
-                Text { text: root.entry.initial; color: Theme.muted; font-size: 20px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: root.entry.initial; color: Theme.muted; font-size: 20px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
             }
             VerticalLayout { alignment: center; spacing: 3px;
-                NameLabel { text: root.entry.name; font-size: 16px; weight: 600; }
-                NameLabel { text: root.entry.now; text-color: Theme.muted; font-size: 12px; height: 16px; }
+                NameLabel { text: root.entry.name; font-size: 16px * Appearance.text-scale; weight: 600; }
+                NameLabel { text: root.entry.now; text-color: Theme.muted; font-size: 12px * Appearance.text-scale; height: 16px; }
             }
-            Caption { text: root.entry.kind; vertical-alignment: center; font-size: 11px; }
-            if root.verge: Rectangle { width: 38px; height: 26px; border-radius: 13px; background: Theme.selected; Text { text: root.entry.count; color: Theme.accent; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; } }
+            Caption { text: root.entry.kind; vertical-alignment: center; font-size: 11px * Appearance.text-scale; }
+            if root.verge: Rectangle { width: 38px; height: 26px; border-radius: 13px; background: Theme.selected; Text { text: root.entry.count; color: Theme.accent; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } }
             Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; Image { source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; transform-rotation: root.entry.expanded ? 180deg : 0deg; } TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } } }
         }
     }
@@ -340,7 +341,7 @@ component FeedTab inherits Rectangle {
     height:32px; width: max(80px, text.preferred-width + 28px); border-radius: root.selected ? 16px : 10px;
     background: root.selected ? Theme.accent : touch.has-hover ? Theme.selected : (Theme.dark ? #35353c : #efedf1);
     accessible-role:button;accessible-label:root.label;accessible-action-default=>{root.clicked();}
-    text := Text { text:root.label; x:14px; width:parent.width - 28px; height:parent.height; vertical-alignment:center; font-size:13px; font-weight:600; color:root.selected ? (Theme.dark ? #17212f : white) : Theme.muted; }
+    text := Text { text:root.label; x:14px; width:parent.width - 28px; height:parent.height; vertical-alignment:center; font-size: 13px * Appearance.text-scale; font-weight:600; color:root.selected ? (Theme.dark ? #17212f : white) : Theme.muted; }
     touch := TouchArea { mouse-cursor:pointer; clicked => {root.clicked();} }
 }
 export struct RequestColumn { id:string, label:string, left:float, size:float, numeric:bool, mark:string }
@@ -355,7 +356,7 @@ component ProtocolChip inherits Rectangle {
     in property <bool> warning:false;
     width:chip-text.preferred-width+16px;height:24px;border-radius:12px;
     background:root.warning ? (Theme.dark ? #5b4321 : #fff0d5) : Theme.dark ? #35353c : #efedf1;
-    chip-text := Text {x:8px;height:24px;text:root.label;color:root.warning ? (Theme.dark ? #ffdb9e : #855400) : Theme.muted;font-size:11px;vertical-alignment:center;}
+    chip-text := Text {x:8px;height:24px;text:root.label;color:root.warning ? (Theme.dark ? #ffdb9e : #855400) : Theme.muted;font-size: 11px * Appearance.text-scale;vertical-alignment:center;}
 }
 component DashboardGroups inherits Rectangle {
     in property <[SummaryGroup]> groups;
@@ -385,8 +386,8 @@ component DashboardGroups inherits Rectangle {
                         if !FlagIcons.present(tile.group.initial): Text {text:tile.group.initial;color:Theme.muted;font-size:(root.tile-height - 20px)*0.434;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}
                     }
                     VerticalLayout {x:root.tile-height+2px;y:0px;width:max(0px,parent.width - self.x - 14px);height:parent.height;alignment:center;spacing:3px;
-                        NameLabel {text:tile.group.name;font-size:14px;weight:600;}
-                        NameLabel {text:tile.group.now;text-color:Theme.muted;font-size:12px;}
+                        NameLabel {text:tile.group.name;font-size: 14px * Appearance.text-scale;weight:600;}
+                        NameLabel {text:tile.group.now;text-color:Theme.muted;font-size: 12px * Appearance.text-scale;}
                     }
                 touch := TouchArea {mouse-cursor:pointer;clicked=>{root.open(tile.group.name);}}
             }
@@ -413,7 +414,7 @@ component DashboardTable inherits Rectangle {
     VerticalLayout {spacing:3px;
         Rectangle {height:32px;border-radius:12px;background:Theme.dark ? #35353c : #efedf1;
             for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
-                Text {x:8px;width:max(0px,parent.width - 16px);height:32px;text:col.label+col.mark;font-size:12px;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+                Text {x:8px;width:max(0px,parent.width - 16px);height:32px;text:col.label+col.mark;font-size: 12px * Appearance.text-scale;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
                 if root.interactive: TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}}}
             }
             for col[i] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;visible:root.interactive && i<root.columns.length - 1;
@@ -429,9 +430,9 @@ component DashboardTable inherits Rectangle {
             for row[r] in root.rows: Rectangle {y:r*34px;width:parent.width;height:34px;border-radius:12px;background:touch.has-hover ? Theme.selected : mod(r,2)==1 ? (Theme.dark ? #35353c : #efedf1) : transparent;
                 touch := TouchArea {mouse-cursor:pointer;clicked=>{root.detail(row.id);}}
                 for col[i] in root.columns: Rectangle {x:col.left*1px+8px;width:max(0px,col.size*1px - 16px);height:34px;
-                    if col.id=="source": Rectangle {x:0px;y:6px;width:22px;height:22px;border-radius:8px;background:Theme.side;Text {text:row.initial;color:Theme.muted;font-size:11px;horizontal-alignment:center;vertical-alignment:center;}}
-                    NameLabel {x:col.id=="source" ? 30px : 0px;width:max(0px,parent.width - self.x);height:34px;text:root.cell(row,col.id);font-size:12px;visible:!col.numeric;}
-                    if col.numeric: Text {text:root.cell(row,col.id);color:Theme.text;font-size:12px;horizontal-alignment:right;vertical-alignment:center;overflow:elide;}
+                    if col.id=="source": Rectangle {x:0px;y:6px;width:22px;height:22px;border-radius:8px;background:Theme.side;Text {text:row.initial;color:Theme.muted;font-size: 11px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}}
+                    NameLabel {x:col.id=="source" ? 30px : 0px;width:max(0px,parent.width - self.x);height:34px;text:root.cell(row,col.id);font-size: 12px * Appearance.text-scale;visible:!col.numeric;}
+                    if col.numeric: Text {text:root.cell(row,col.id);color:Theme.text;font-size: 12px * Appearance.text-scale;horizontal-alignment:right;vertical-alignment:center;overflow:elide;}
                 }
             }
         }
@@ -470,7 +471,7 @@ component RequestRecords inherits Rectangle {
     Rectangle {x:0px;y:0px;width:root.width;height:root.height;
         if root.table: Rectangle {x:0px;y:0px;width:root.width;height:32px;border-radius:8px;background:Theme.card;
             for col[index] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
-                Text {x:0px;width:parent.width - 8px;height:parent.height;text:col.label+col.mark;color:Theme.muted;font-size:12px;font-weight:600;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+                Text {x:0px;width:parent.width - 8px;height:parent.height;text:col.label+col.mark;color:Theme.muted;font-size: 12px * Appearance.text-scale;font-weight:600;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
                 TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,"",0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-x=min(root.width - 208px,col.left*1px);column-menu.show();}}}
             }
             for col[index] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;
@@ -490,22 +491,22 @@ component RequestRecords inherits Rectangle {
                     if row.group: HorizontalLayout {padding-left:8px;padding-right:8px;spacing:8px;Caption {text:row.collapsed ? "▸" : "▾";vertical-alignment:center;}NameLabel {text:row.group-label;weight:600;}Caption {text:row.count;vertical-alignment:center;}}
                     if !row.group && root.table: Rectangle {
                         for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px - 8px;height:36px;
-                            if col.id!="exit": Text {x:0px;y:0px;width:parent.width;height:parent.height;text:row.cells[i];color:Theme.text;font-size:13px;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
-                            if col.id=="exit": Rectangle {width:min(parent.width,row.exit-size*1px);height:20px;y:8px;border-radius:10px;background:Theme.side;NameLabel {x:6px;width:parent.width - 12px;height:20px;text:row.cells[i];text-color:Theme.muted;font-size:12px;weight:600;}}
+                            if col.id!="exit": Text {x:0px;y:0px;width:parent.width;height:parent.height;text:row.cells[i];color:Theme.text;font-size: 13px * Appearance.text-scale;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+                            if col.id=="exit": Rectangle {width:min(parent.width,row.exit-size*1px);height:20px;y:8px;border-radius:10px;background:Theme.side;NameLabel {x:6px;width:parent.width - 12px;height:20px;text:row.cells[i];text-color:Theme.muted;font-size: 12px * Appearance.text-scale;weight:600;}}
                             if col.id=="rule" || col.id=="exit": TouchArea {mouse-cursor:pointer;clicked=>{root.event("cell-filter",row.id,col.id,0);}}
                         }
                     }
                     if !row.group && !root.table: Rectangle {
 
-                        Text {x:16px;y:10px;width:parent.width - 230px;height:16px;text:row.age+"  "+row.protocol+(row.mitm ? "  MITM" : "");color:Theme.muted;font-size:12px;overflow:elide;}
-                        if root.live: Text {x:parent.width - 210px;y:10px;width:194px;height:16px;text:"↑ "+row.up+"   ↓ "+row.down;color:Theme.muted;font-size:12px;horizontal-alignment:right;}
-                        HorizontalLayout {x:16px;y:32px;width:parent.width - 32px;height:20px;spacing:6px;primary := Text {text:row.target;color:Theme.text;font-size:15px;font-weight:600;overflow:elide;} if row.destination!="": Text {text:row.destination;color:Theme.muted;font-size:13px;overflow:elide;} Rectangle {horizontal-stretch:1;}}
+                        Text {x:16px;y:10px;width:parent.width - 230px;height:16px;text:row.age+"  "+row.protocol+(row.mitm ? "  MITM" : "");color:Theme.muted;font-size: 12px * Appearance.text-scale;overflow:elide;}
+                        if root.live: Text {x:parent.width - 210px;y:10px;width:194px;height:16px;text:"↑ "+row.up+"   ↓ "+row.down;color:Theme.muted;font-size: 12px * Appearance.text-scale;horizontal-alignment:right;}
+                        HorizontalLayout {x:16px;y:32px;width:parent.width - 32px;height:20px;spacing:6px;primary := Text {text:row.target;color:Theme.text;font-size: 15px * Appearance.text-scale;font-weight:600;overflow:elide;} if row.destination!="": Text {text:row.destination;color:Theme.muted;font-size: 13px * Appearance.text-scale;overflow:elide;} Rectangle {horizontal-stretch:1;}}
                         for chip in row.route: Rectangle {x:16px+chip.left*1px;y:58px+chip.top*1px;width:chip.size*1px;height:20px;border-radius:10px;background:chip.kind=="rule" ? transparent : Theme.side;
                             if chip.kind!="rule": Text {x:-16px;width:14px;height:20px;text:"→";color:Theme.muted;vertical-alignment:center;}
-                            NameLabel {x:chip.kind=="rule" ? 0px : 7px;width:parent.width - (chip.kind=="rule" ? 0px : 14px);text:chip.label;text-color:Theme.muted;font-size:12px;weight:chip.kind=="rule" ? 400 : 600;}
+                            NameLabel {x:chip.kind=="rule" ? 0px : 7px;width:parent.width - (chip.kind=="rule" ? 0px : 14px);text:chip.label;text-color:Theme.muted;font-size: 12px * Appearance.text-scale;weight:chip.kind=="rule" ? 400 : 600;}
                             TouchArea {mouse-cursor:pointer;clicked=>{root.event("add-filter",chip.kind,chip.value,0);}}
                         }
-                        Text {x:16px;y:58px+row.route-height*1px;width:parent.width - 32px;height:18px;text:row.source;color:Theme.muted;font-size:13px;overflow:elide;}
+                        Text {x:16px;y:58px+row.route-height*1px;width:parent.width - 32px;height:18px;text:row.source;color:Theme.muted;font-size: 13px * Appearance.text-scale;overflow:elide;}
                     }
                 }
             }
@@ -613,16 +614,28 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
+export { Appearance }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
+    // theme.dart _FontFamilyItem: "" is the default font.
+    in-out property <string> font-family;
+    // theme.dart: the text scale switch, the custom scale and the fonts the
+    // picker lists (font_family.dart).
+    in-out property <bool> text-scale-custom;
+    in-out property <float> text-scale-value: 1;
+    in-out property <[string]> font-families;
+    callback load-fonts();
     preferred-width: 1176px; preferred-height: 816px;
     min-width: root.page==21 ? 500px : root.page==3 || root.page==15 ? 720px : 1000px; min-height: 640px;
     background: Theme.page;
-    default-font-family: "Segoe UI";
-    default-font-size: 14px;
+    default-font-family: root.font-family == "" ? "Segoe UI" : root.font-family;
+    default-font-size: 14px * Appearance.text-scale;
     property <length> dashboard-width: root.width - 264px;
     property <length> dashboard-column: (root.dashboard-width - 42px) / 4;
-    property <length> dashboard-bottom: max(238px, root.height - 540px);
+    // Larger text grows the dashboard's cards (theme.dart text scale);
+    // smaller text keeps their design height.
+    property <float> dashboard-grow: max(1, Appearance.text-scale);
+    property <length> dashboard-bottom: max(238px, root.height - 540px * root.dashboard-grow);
     in-out property <int> dashboard-feed:0;
     in property <[RequestColumn]> dashboard-live-columns;
     in property <[RequestColumn]> dashboard-recent-columns;
@@ -725,7 +738,7 @@ export component AppWindow inherits Window {
     callback proxy-metrics-changed;
     property <string> request-measure-text;
     property <bool> request-measure-bold;
-    request-measure := Text {visible:false;text:root.request-measure-text;font-family:"Segoe UI";font-size:12px;font-weight:root.request-measure-bold ? 600 : 400;}
+    request-measure := Text {visible:false;text:root.request-measure-text;font-family:root.default-font-family;font-size: 12px * Appearance.text-scale;font-weight:root.request-measure-bold ? 600 : 400;}
     callback measure-request-label(string,bool)->float;
     measure-request-label(value,bold)=>{root.request-measure-text=value;root.request-measure-bold=bold;return request-measure.preferred-width/1px;}
     in property <bool> request-table:true;
@@ -750,7 +763,7 @@ export component AppWindow inherits Window {
     request-detail-popup := PopupWindow {x:(root.width - self.width)/2;y:60px;width:min(640px,root.width - 48px);height:min(560px,root.height - 100px);close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:12px;
             HorizontalLayout {Heading {text:"连接详情";}Rectangle {horizontal-stretch:1;}IconAction {icon:@image-url("icons/close.svg");label:"关闭详情";clicked=>{request-detail-popup.close();}}}
-            TextEdit {text:root.request-overview;read-only:true;vertical-stretch:1;font-size:13px;}
+            TextEdit {text:root.request-overview;read-only:true;vertical-stretch:1;font-size: 13px * Appearance.text-scale;}
         }}
     }
     in property <[NodeRow]> nodes;
@@ -938,7 +951,24 @@ export component AppWindow inherits Window {
     property <length> mitm-body-area-width: max(0px,root.width - 264px);
     out property <length> mitm-body-char-width: max(1px,hex-measure.preferred-width);
     out property <int> mitm-body-columns: root.mitm-body-area-width >= root.mitm-body-line16*root.mitm-body-char-width ? 16 : root.mitm-body-area-width >= root.mitm-body-line12*root.mitm-body-char-width ? 12 : root.mitm-body-area-width >= root.mitm-body-line8*root.mitm-body-char-width ? 8 : 4;
-    hex-measure:=Text {text:"0";font-family:"Consolas";font-size:12px;visible:false;}
+    font-popup := PopupWindow { x: (root.width - self.width) / 2; y: 60px; width: min(420px, root.width - 32px); height: min(560px, root.height - 120px); close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; }
+        VerticalLayout { padding: 14px; spacing: 8px;
+            Text { text: "字体"; font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.text; }
+            Rectangle { height: 40px; border-radius: 10px; background: root.font-family == "" ? Theme.selected : transparent;
+                Text { x: 12px; text: "默认"; color: Theme.text; vertical-alignment: center; height: parent.height; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", "", "", ""); font-popup.close(); } }
+            }
+            Text { text: root.font-families.length == 0 ? "未找到已安装字体" : "已安装字体"; font-size: 12px * Appearance.text-scale; color: Theme.muted; }
+            ListView { vertical-stretch: 1;
+                for family in root.font-families: Rectangle { height: 40px; border-radius: 10px; background: root.font-family == family ? Theme.selected : family-touch.has-hover ? Theme.side : transparent;
+                    Text { x: 12px; width: parent.width - 24px; height: parent.height; text: family; font-family: family; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                    family-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", family, "", ""); font-popup.close(); } }
+                }
+            }
+        }
+    }
+    hex-measure:=Text {text:"0";font-family:"Consolas";font-size: 12px * Appearance.text-scale;visible:false;}
     callback mitm-body-copy-request;
     mitm-body-copy-request()=>{root.mitm-export-format="body64";root.mitm-export-id=root.mitm-body-sequence;if root.mitm-export-accepted {root.tool-action("mitm-body-copy64",root.mitm-export-id,"","","");}else{mitm-export-confirm.show();}}
     out property <bool> mitm-detail-opened:mitm-detail-sheet.is-open;
@@ -1155,7 +1185,7 @@ export component AppWindow inherits Window {
                     Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.connected ? #4d9c77 : Theme.muted; }
                     Caption { text: root.connected ? "内核已连接" : "内核未连接"; }
                 }
-                Caption { text: root.app-version + " · Slint"; horizontal-alignment: center; font-size: 11px; }
+                Caption { text: root.app-version + " · Slint"; horizontal-alignment: center; font-size: 11px * Appearance.text-scale; }
             }
         }
         VerticalLayout {
@@ -1165,9 +1195,9 @@ export component AppWindow inherits Window {
                 if root.page == 19 || root.page == 20: Action { label: "返回 MITM"; clicked => { root.page = 18; root.navigate(18); } }
                 if root.page == 21: Action {label:"返回交换记录";clicked=>{root.page=19;root.navigate(19);}}
                 if root.page >= 7 && root.page != 15 && root.page != 19 && root.page != 20 && root.page != 21: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文"][root.page]; font-size: 24px; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:root.page==3 ? 118px : 144px;height:44px;
-                    HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size:24px;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
+                    HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size: 24px * Appearance.text-scale;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
                     feed-menu := PopupWindow {y:48px;width:180px;height:104px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;spacing:0px;
                         for feed in [{name:"运行中",value:"live"},{name:"最近请求",value:"recent"}]: MenuRow {height:44px;label:feed.name;has-submenu:false;detail:(root.page==15)==(feed.value=="recent") ? "✓" : "";clicked=>{root.request-event("feed",feed.value,"",0);feed-menu.close();}}
                     }}}
@@ -1242,7 +1272,7 @@ export component AppWindow inherits Window {
             if root.error-message != "" && root.page != 20: Card {
                 height:130px; border-color:#d98b86;
                 VerticalLayout { padding:14px; spacing:10px;
-                    Text { text:root.error-message; wrap:word-wrap; color:Theme.text; font-size:12px; vertical-stretch:1; }
+                    Text { text:root.error-message; wrap:word-wrap; color:Theme.text; font-size: 12px * Appearance.text-scale; vertical-stretch:1; }
                     HorizontalLayout { spacing:8px;
                         if !root.connected && root.page <= 7: Action { label:"一键初始化并连接"; primary:true; enabled:!root.busy; clicked => { root.action("setup"); } }
                         if !root.connected && root.page <= 7: Action { label:"连接设置"; clicked => { root.page=7; root.navigate(7); } }
@@ -1263,17 +1293,17 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 14px;
                         Card {
-                            height: 176px; width: root.dashboard-column * 2 + 14px;
+                            height: 176px * root.dashboard-grow; width:root.dashboard-column * 2 + 14px;
                             Image { source: @image-url("icons/status-background.svg"); colorize: Theme.selected; x: parent.width * 0.55; width: parent.width * 0.45; height: parent.height; image-fit: fill; }
                             HorizontalLayout {
                                 padding: 20px; spacing: 10px;
                                 VerticalLayout {
                                     spacing: 9px;
-                                    HorizontalLayout { Text { text: "状态"; color: Theme.text; font-weight: 600; } Rectangle { width: 64px; height: 24px; border-radius: 12px; background: root.connected ? #a0fa93 : Theme.side; Text { text: root.connected ? "运行中" : "未连接"; color:root.connected ? #26412b : Theme.text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; } } Rectangle { horizontal-stretch: 1; } }
-                                    Text { text: root.exit-ip; color: Theme.text; font-size: 23px; font-weight: 650; overflow: elide; }
-                                    Caption { text: root.status; overflow: elide; font-size: 11px; }
+                                    HorizontalLayout { Text { text: "状态"; color: Theme.text; font-weight: 600; } Rectangle { width: 64px; height: 24px; border-radius: 12px; background: root.connected ? #a0fa93 : Theme.side; Text { text: root.connected ? "运行中" : "未连接"; color:root.connected ? #26412b : Theme.text; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } } Rectangle { horizontal-stretch: 1; } }
+                                    Text { text: root.exit-ip; color: Theme.text; font-size: 23px * Appearance.text-scale; font-weight: 650; overflow: elide; }
+                                    Caption { text: root.status; overflow: elide; font-size: 11px * Appearance.text-scale; }
                                     Rectangle { vertical-stretch: 1; }
-                                    HorizontalLayout { VerticalLayout { Caption { text: "连接时长"; font-size: 11px; } Text { text: root.uptime; color: Theme.text; font-size: 13px; } } Action { label:root.needs-setup ? "一键初始化" : root.connected ? "检测出口" : "连接"; enabled: !root.busy; clicked => { root.action(root.needs-setup ? "setup" : root.connected ? "detect-ip" : "connect"); } } }
+                                    HorizontalLayout { VerticalLayout { Caption { text: "连接时长"; font-size: 11px * Appearance.text-scale; } Text { text: root.uptime; color: Theme.text; font-size: 13px * Appearance.text-scale; } } Action { label:root.needs-setup ? "一键初始化" : root.connected ? "检测出口" : "连接"; enabled: !root.busy; clicked => { root.action(root.needs-setup ? "setup" : root.connected ? "detect-ip" : "connect"); } } }
                                 }
                                 Rectangle {
                                     width: 84px;
@@ -1292,39 +1322,39 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 14px;
                         Card {
-                            height: 56px; width:root.dashboard-column * 2 + 14px;
+                            height: 56px * root.dashboard-grow; width:root.dashboard-column * 2 + 14px;
                             HorizontalLayout {
                                 padding: 6px; padding-left: 17px; spacing: 6px;
-                                Text { text: "出站模式"; color: Theme.text; font-size: 13px; font-weight: 600; }
+                                Text { text: "出站模式"; color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: 600; }
                                 for item in [{name:"规则",value:"rule"},{name:"全局",value:"global"},{name:"直连",value:"direct"}]: Action { min-width: 60px; label: item.name; primary: root.mode == item.value; enabled: root.connected && !root.busy; clicked => { root.set-mode(item.value); } }
                             }
                         }
                         Card {
-                            height: 56px; width:root.dashboard-column;
-                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: "系统代理"; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
+                            height: 56px * root.dashboard-grow; width:root.dashboard-column;
+                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: "系统代理"; font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
                         }
                         Card {
-                            height: 56px; width:root.dashboard-column;
-                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: "虚拟网卡"; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
+                            height: 56px * root.dashboard-grow; width:root.dashboard-column;
+                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: "虚拟网卡"; font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
                         }
                     }
                     HorizontalLayout {
                         spacing: 14px;
                         Card {
-                            height: 154px; width:root.dashboard-column;
-                            VerticalLayout { padding: 18px; spacing: 10px; Text { text:"内网 IP"; color:Theme.text; font-size:14px; font-weight:600; } Text { text:root.local-ip; color:Theme.text; font-size:22px; font-weight:600; overflow:elide; } Rectangle { height:48px; border-radius:18px; background:Theme.side; VerticalLayout { padding:10px; spacing:3px; Text { text: "本地代理端口"; color:Theme.text; font-size:12px; } Caption { text: root.proxy-port; font-size:11px; } } } }
+                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
+                            VerticalLayout { padding: 18px; spacing: 10px; Text { text:"内网 IP"; color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.local-ip; color:Theme.text; font-size: 22px * Appearance.text-scale; font-weight:600; overflow:elide; } Rectangle { height:48px * root.dashboard-grow; border-radius:18px; background:Theme.side; VerticalLayout { padding:10px; spacing:3px; Text { text: "本地代理端口"; color:Theme.text; font-size: 12px * Appearance.text-scale; } Caption { text: root.proxy-port; font-size: 11px * Appearance.text-scale; } } } }
                         }
                         Card {
-                            height: 154px; width:root.dashboard-column;
-                            VerticalLayout { padding:18px; spacing:10px; Text { text:"配置"; color:Theme.text; font-size:14px; font-weight:600; } Text { text:root.active-profile; color:Theme.text; font-size:16px; overflow:elide; } Caption { text: root.profiles.length + " 个配置"; font-size:11px; } Action { label:"管理配置"; clicked => { root.page=2; root.navigate(2); } } }
+                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
+                            VerticalLayout { padding:18px; spacing:10px; Text { text:"配置"; color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.active-profile; color:Theme.text; font-size: 16px * Appearance.text-scale; overflow:elide; } Caption { text: root.profiles.length + " 个配置"; font-size: 11px * Appearance.text-scale; } Action { label:"管理配置"; clicked => { root.page=2; root.navigate(2); } } }
                         }
                         Card {
-                            height:154px; width:root.dashboard-column;
-                            VerticalLayout { padding:18px; spacing:10px; Text { text:"服务状态"; color:Theme.text; font-size:14px; font-weight:600; } ServiceRow { name:"Google"; value:root.google-delay; } ServiceRow { name:"GitHub"; value:root.github-delay; } TouchArea { height:16px; mouse-cursor:pointer; Text { text:"点击检测服务连通性"; color:Theme.muted; font-size:10px; horizontal-alignment:center; } clicked => { root.action("test-services"); } } }
+                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
+                            VerticalLayout { padding:18px; spacing:10px; Text { text:"服务状态"; color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } ServiceRow { name:"Google"; value:root.google-delay; } ServiceRow { name:"GitHub"; value:root.github-delay; } TouchArea { height:16px; mouse-cursor:pointer; Text { text:"点击检测服务连通性"; color:Theme.muted; font-size: 10px * Appearance.text-scale; horizontal-alignment:center; } clicked => { root.action("test-services"); } } }
                         }
                         Card {
-                            height:154px; width:root.dashboard-column;
-                            VerticalLayout { padding:18px; spacing:9px; Text { text:"内存信息"; color:Theme.text; font-size:14px; font-weight:600; } Text { text:root.memory; color:Theme.text; font-size:23px; font-weight:600; } Rectangle { height:5px; border-radius:3px; background:Theme.accent; } Caption { text:"应用 GUI 工作集"; font-size:11px; } Caption { text:"内核堆 " + root.core-memory; font-size:11px; } }
+                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
+                            VerticalLayout { padding:18px; spacing:9px; Text { text:"内存信息"; color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.memory; color:Theme.text; font-size: 23px * Appearance.text-scale; font-weight:600; } Rectangle { height:5px; border-radius:3px; background:Theme.accent; } Caption { text:"应用 GUI 工作集"; font-size: 11px * Appearance.text-scale; } Caption { text:"内核堆 " + root.core-memory; font-size: 11px * Appearance.text-scale; } }
                         }
                     }
                     HorizontalLayout {
@@ -1351,7 +1381,7 @@ export component AppWindow inherits Window {
                             height:root.dashboard-bottom; width:(root.dashboard-width - 14px) * 0.4;
                             VerticalLayout {
                                 padding:16px; spacing:12px;
-                                HorizontalLayout {spacing:8px;Text {text:"策略组  "+root.groups.length;color:Theme.text;font-size:14px;font-weight:600;vertical-alignment:center;}if root.group-timeouts>0: ProtocolChip {label:root.group-timeouts+" 超时";warning:true;}Rectangle {horizontal-stretch:1;}TouchArea {width:24px;height:24px;Text {text:"›";color:Theme.muted;font-size:25px;horizontal-alignment:center;}clicked=>{root.open-proxy-picker("");}}}
+                                HorizontalLayout {spacing:8px;Text {text:"策略组  "+root.groups.length;color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:600;vertical-alignment:center;}if root.group-timeouts>0: ProtocolChip {label:root.group-timeouts+" 超时";warning:true;}Rectangle {horizontal-stretch:1;}TouchArea {width:24px;height:24px;Text {text:"›";color:Theme.muted;font-size: 25px * Appearance.text-scale;horizontal-alignment:center;}clicked=>{root.open-proxy-picker("");}}}
                                 if root.group-summary.length == 0: Caption { text:"连接内核后显示策略组"; }
                                 DashboardGroups {groups:root.group-summary;compact:(root.dashboard-width>=860px && root.dashboard-width<1040px)||dashboard-scroll.height<824px;
                                     metrics(cols,compact)=>{root.summary-columns=cols;root.summary-compact=compact;}
@@ -1391,7 +1421,7 @@ export component AppWindow inherits Window {
                 }
 
             if root.page == 2: Rectangle {vertical-stretch:1;
-                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:"暂无配置";color:Theme.text;font-size:20px;horizontal-alignment:center;}Caption {text:"添加订阅 URL 或本地 YAML 配置";horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"添加配置";primary:true;clicked=>{profile-add.show();}}Rectangle {horizontal-stretch:1;}}}
+                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:"暂无配置";color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:"添加订阅 URL 或本地 YAML 配置";horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"添加配置";primary:true;clicked=>{profile-add.show();}}Rectangle {horizontal-stretch:1;}}}
                 profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px;
                     property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
                     for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
@@ -1400,15 +1430,15 @@ export component AppWindow inherits Window {
                         }
                         VerticalLayout {x:16px;y:11px;width:parent.width - (profile.active ? 150px : 124px);height:42px;spacing:4px;
                             HorizontalLayout {spacing:8px;
-                                Text {text:profile.name;color:Theme.text;font-size:17px;font-weight:600;overflow:elide;min-width:0px;horizontal-stretch:0;}
+                                Text {text:profile.name;color:Theme.text;font-size: 17px * Appearance.text-scale;font-weight:600;overflow:elide;min-width:0px;horizontal-stretch:0;}
                                 if profile.expiry!="": Rectangle {height:20px;width:date.preferred-width+16px;border-radius:10px;background:profile.expired ? #f5d8d8 : Theme.selected;
-                                    date := Text {x:8px;text:profile.expiry;color:profile.expired ? #c51818 : Theme.accent;font-size:11px;vertical-alignment:center;height:20px;}
+                                    date := Text {x:8px;text:profile.expiry;color:profile.expired ? #c51818 : Theme.accent;font-size: 11px * Appearance.text-scale;vertical-alignment:center;height:20px;}
                                 }
                                 Rectangle {horizontal-stretch:1;}
                             }
-                            Caption {text:profile.state!="" ? profile.state : profile.subtitle;font-size:12px;overflow:elide;color:profile.updating ? Theme.accent : profile.state!="" ? #c85858 : Theme.muted;}
+                            Caption {text:profile.state!="" ? profile.state : profile.subtitle;font-size: 12px * Appearance.text-scale;overflow:elide;color:profile.updating ? Theme.accent : profile.state!="" ? #c85858 : Theme.muted;}
                         }
-                        Caption {x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? "更新中…" : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size:12px;overflow:elide;}
+                        Caption {x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? "更新中…" : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size: 12px * Appearance.text-scale;overflow:elide;}
                         if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check.svg");x:5px;y:5px;width:14px;height:14px;colorize:white;}}
                         if card-touch.has-hover: IconAction {x:parent.width - 36px;y:2px;width:32px;height:28px;icon:@image-url("icons/ellipsis.svg");label:"配置操作（也可右键）";clicked=>{root.profile-menu-more=false;profile-actions.show();}}
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
@@ -1450,7 +1480,7 @@ export component AppWindow inherits Window {
                             height: 68px; width: parent.width;
                             HorizontalLayout {
                                 padding: 14px; spacing: 14px;
-                                VerticalLayout { alignment: center; spacing: 7px; Text { text: record.title; color: Theme.text; overflow: elide; } Caption { text: record.detail; overflow: elide; font-size: 11px; } }
+                                VerticalLayout { alignment: center; spacing: 7px; Text { text: record.title; color: Theme.text; overflow: elide; } Caption { text: record.detail; overflow: elide; font-size: 11px * Appearance.text-scale; } }
                                 Caption { text: record.tail; vertical-alignment: center; }
                                 if root.page == 3: Action { label: "关闭"; enabled: !root.busy; clicked => { root.close-connection(record.id); } }
                             }
@@ -1463,7 +1493,7 @@ export component AppWindow inherits Window {
                 ScrollView {height:48px;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
                     HorizontalLayout {spacing:8px;height:36px;
                         for chip in root.request-chips: Rectangle {width:label.preferred-width+32px;height:36px;border-radius:18px;background:chip.selected ? Theme.selected : Theme.card;
-                            label := Text {x:16px;width:parent.width - 32px;height:parent.height;text:chip.label+(chip.selected && (chip.kind=="app" || chip.kind=="proxy") ? " ×" : "");color:chip.selected ? Theme.accent : Theme.text;font-size:14px;vertical-alignment:center;}
+                            label := Text {x:16px;width:parent.width - 32px;height:parent.height;text:chip.label+(chip.selected && (chip.kind=="app" || chip.kind=="proxy") ? " ×" : "");color:chip.selected ? Theme.accent : Theme.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
                             TouchArea {mouse-cursor:pointer;clicked=>{root.request-event("filter",chip.kind,chip.value,0);}}
                         }
                     }
@@ -1492,13 +1522,13 @@ export component AppWindow inherits Window {
                 if root.history-rows.length == 0: Caption { text: "暂无匹配记录；后续代理连接和 DNS 查询会自动记录。"; }
                 DashboardTable {vertical-stretch:1;feed:2;interactive:false;columns:root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(2,kind,id,n);}
                     rows:root.dashboard-dns;detail(id)=>{root.tool-action("history-detail",id,"","","");}}
-                if root.history-detail != "": TextEdit { text: root.history-detail; read-only: true; height: 170px; font-size: 12px; }
+                if root.history-detail != "": TextEdit { text: root.history-detail; read-only: true; height: 170px; font-size: 12px * Appearance.text-scale; }
             }
             if root.page == 5: VerticalLayout {
                 spacing:12px;
                 Rectangle {property <int> columns:max(1,floor(self.width/106px));height:ceil(root.log-chips.length/self.columns)*40px;
                     for chip[index] in root.log-chips: Rectangle {x:mod(index,parent.columns)*106px;y:floor(index/parent.columns)*40px;width:100px;height:34px;border-radius:17px;background:chip.selected ? Theme.accent : Theme.card;
-                        Text {text:chip.label;color:chip.selected ? (Theme.dark ? #002f64 : white) : Theme.text;font-size:13px;horizontal-alignment:center;vertical-alignment:center;}
+                        Text {text:chip.label;color:chip.selected ? (Theme.dark ? #002f64 : white) : Theme.text;font-size: 13px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.log-event("toggle-level",chip.value);}}
                     }
                 }
@@ -1577,13 +1607,55 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            if root.page == 8: VerticalLayout {
-                Card { height: 160px; VerticalLayout { padding: 24px; spacing: 18px;
-                    Heading { text: "外观"; }
-                    ComboBox { model: ["跟随系统", "浅色", "深色"]; current-value <=> root.theme-mode; selected(value) => { root.tool-action("theme-mode",value,"","",""); } }
-                    Caption { text: "立即应用并保存，重启后保持所选主题。"; }
-                } }
-                Rectangle { vertical-stretch: 1; }
+            if root.page == 8: theme-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+                VerticalLayout { width: theme-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
+                    Heading { text: "主题模式"; }
+                    Card { height: theme-mode-card.preferred-height; theme-mode-card := VerticalLayout { padding: 18px; spacing: 10px;
+                        ComboBox { model: ["跟随系统", "浅色", "深色"]; current-value <=> root.theme-mode; selected(value) => { root.tool-action("theme-mode",value,"","",""); } }
+                        Caption { text: "立即应用并保存，重启后保持所选主题。"; wrap: word-wrap; }
+                    } }
+                    Heading { text: "纯黑模式"; }
+                    Card { height: pure-card.preferred-height; pure-card := VerticalLayout { padding: 18px; spacing: 10px;
+                        HorizontalLayout { spacing: 8px; alignment: start;
+                            Action { label: "标准"; primary: !Appearance.pure-black; enabled: !root.busy; clicked => { root.tool-action("appearance", "pure-black", "false", "", ""); } }
+                            Action { label: "纯黑"; primary: Appearance.pure-black; enabled: !root.busy; clicked => { root.tool-action("appearance", "pure-black", "true", "", ""); } }
+                        }
+                        Caption { text: "纯黑模式用于深色主题，页面背景为纯黑。"; wrap: word-wrap; }
+                    } }
+                    Heading { text: "字体"; }
+                    Card { height: 64px;
+                        HorizontalLayout { padding-left: 18px; padding-right: 14px; spacing: 12px;
+                            Text { text: "Aa"; font-size: 22px * Appearance.text-scale; color: Theme.text; vertical-alignment: center; }
+                            Text { text: root.font-family == "" ? "默认" : root.font-family; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                            Text { text: "›"; font-size: 20px * Appearance.text-scale; color: Theme.muted; vertical-alignment: center; }
+                        }
+                        TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.load-fonts(); font-popup.show(); } }
+                    }
+                    HorizontalLayout { spacing: 8px;
+                        Heading { text: "文本缩放"; horizontal-stretch: 1; vertical-alignment: center; }
+                        if root.text-scale-custom && root.text-scale-value != 1: Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale", "1", "", ""); } }
+                    }
+                    HorizontalLayout { spacing: 8px; alignment: start;
+                        Action { label: "跟随系统"; primary: !root.text-scale-custom; enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale-enable", "false", "", ""); } }
+                        Action { label: "自定义"; primary: root.text-scale-custom; enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale-enable", "true", "", ""); } }
+                    }
+                    Card { height: scale-card.preferred-height; scale-card := VerticalLayout { padding: 18px; spacing: 8px;
+                        HorizontalLayout { spacing: 12px;
+                            VerticalLayout { spacing: 4px; horizontal-stretch: 1;
+                                Text { text: "Aa"; font-size: 20px * Appearance.text-scale; font-weight: 600; color: Theme.text; }
+                                Text { text: "应用内的文字将以这个大小显示"; font-size: 13px * Appearance.text-scale; color: Theme.muted; wrap: word-wrap; }
+                            }
+                            Rectangle { width: 56px; height: 26px; border-radius: 13px; background: Theme.side;
+                                Text { text: round(Appearance.text-scale * 100) + "%"; font-size: 13px; font-weight: 600; color: Theme.muted; }
+                            }
+                        }
+                        HorizontalLayout { spacing: 12px;
+                            Text { text: "A"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                            Slider { horizontal-stretch: 1; minimum: 0.8; maximum: 1.4; step: 0.05; value: Appearance.text-scale; enabled: root.text-scale-custom && !root.busy; released(value) => { root.tool-action("appearance", "text-scale", value, "", ""); } }
+                            Text { text: "A"; font-size: 22px; color: Theme.muted; vertical-alignment: center; }
+                        }
+                    } }
+                }
             }
             if root.page == 9: ScrollView {
                 VerticalLayout { spacing: 18px;
@@ -1670,13 +1742,13 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; }
                 }
                 if root.app-override-page == "yaml": Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"; wrap: word-wrap; }
-                if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px; vertical-stretch: 1; }
+                if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
                 if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     Heading { text: "系统"; }
                     Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { padding: 18px; spacing: 10px;
                         HorizontalLayout { spacing: 12px; Text { text: "系统代理"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
                         Text { text: "排除域名"; color: Theme.text; }
-                        TextEdit { text <=> root.net-bypass; font-size: 13px; height: 140px; }
+                        TextEdit { text <=> root.net-bypass; font-size: 13px * Appearance.text-scale; height: 140px; }
                         HorizontalLayout { spacing: 8px;
                             Caption { text: "排除域名仅在系统代理启用时生效。每行一项。"; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
                             Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain-reset", "", "", ""); } }
@@ -1754,7 +1826,7 @@ export component AppWindow inherits Window {
                 for row in root.hotkey-rows: VerticalLayout {spacing:12px;
                     if row.section!="": Heading {text:row.section;}
                     Card {height:row.failure=="" ? 72px : 104px;HorizontalLayout {padding:16px;spacing:12px;
-                        VerticalLayout {spacing:5px;Text {text:row.label;color:Theme.text;font-size:15px;vertical-alignment:center;}if row.failure!="": Text {text:"未能注册，可能已被其他应用占用\n"+row.failure;color:#d94e5a;font-size:11px;wrap:word-wrap;}}
+                        VerticalLayout {spacing:5px;Text {text:row.label;color:Theme.text;font-size: 15px * Appearance.text-scale;vertical-alignment:center;}if row.failure!="": Text {text:"未能注册，可能已被其他应用占用\n"+row.failure;color:#d94e5a;font-size: 11px * Appearance.text-scale;wrap:word-wrap;}}
                         Action {label:row.combination;width:min(320px,(root.width - 320px)*0.45);horizontal-stretch:0;clicked=>{root.hotkey-edit(row.id);}}
                         if row.bound: IconAction {icon:@image-url("icons/close.svg");label:"移除快捷键";clicked=>{root.hotkey-remove(row.id);}}
                     }}
@@ -1765,10 +1837,10 @@ export component AppWindow inherits Window {
                     Heading { text: "MITM 解密"; }
                     Caption { text: "本程序自带本地 MITM 代理，转发仍走 mihomo。当前支持 HTTP/1.1，大正文继续转发，抓包仅保存最多 4 MiB 的前缀。" ; wrap: word-wrap; }
                     CheckBox { text: "启用 MITM 代理"; checked <=> root.mitm-enabled; }
-                    Text { text: root.mitm-status; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
-                    if root.mitm-address != "": Text { text: "监听 " + root.mitm-address; color: Theme.text; font-size: 12px; }
+                    Text { text: root.mitm-status; color: Theme.muted; font-size: 12px * Appearance.text-scale; wrap: word-wrap; }
+                    if root.mitm-address != "": Text { text: "监听 " + root.mitm-address; color: Theme.text; font-size: 12px * Appearance.text-scale; }
                     Caption { text: "需要解密的主机（每行一个；- 开头表示排除，* 为通配符；列表为空不解密）"; wrap: word-wrap; }
-                    TextEdit { text <=> root.mitm-hosts; height: 120px; font-family: "Consolas"; font-size: 13px; }
+                    TextEdit { text <=> root.mitm-hosts; height: 120px; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; }
                     CheckBox { text: "记录请求 / 响应 body"; checked <=> root.mitm-capture; }
                     HorizontalLayout { spacing: 8px;
                         Action { label: "保存 MITM 设置"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm", root.mitm-enabled ? "true" : "false", root.mitm-hosts, root.mitm-capture ? "true" : "false", ""); } }
@@ -1779,9 +1851,9 @@ export component AppWindow inherits Window {
                 Card { height: 300px; VerticalLayout { padding:22px; spacing:10px;
                     Heading { text: "本地 CA"; }
                     Caption { text: "首次启用会生成 CA；私钥用当前 Windows 用户 DPAPI 保护。安装到当前用户根证书库后浏览器才会接受解密后的证书。" ; wrap: word-wrap; }
-                    if root.mitm-fingerprint != "": Text { text: "SHA-256  " + root.mitm-fingerprint; color: Theme.text; font-size: 12px; wrap: word-wrap; }
-                    if root.mitm-ca-path != "": Text { text: "CA 文件  " + root.mitm-ca-path; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
-                    Text { text: root.mitm-fingerprint == "" ? "尚未生成 CA" : (root.mitm-trusted ? "已信任：当前用户根证书库" : "未信任：浏览器会拒绝解密后的证书"); color: root.mitm-trusted ? #09883c : (root.mitm-fingerprint == "" ? Theme.muted : #c85858); font-size: 12px; font-weight: 600; }
+                    if root.mitm-fingerprint != "": Text { text: "SHA-256  " + root.mitm-fingerprint; color: Theme.text; font-size: 12px * Appearance.text-scale; wrap: word-wrap; }
+                    if root.mitm-ca-path != "": Text { text: "CA 文件  " + root.mitm-ca-path; color: Theme.muted; font-size: 11px * Appearance.text-scale; wrap: word-wrap; }
+                    Text { text: root.mitm-fingerprint == "" ? "尚未生成 CA" : (root.mitm-trusted ? "已信任：当前用户根证书库" : "未信任：浏览器会拒绝解密后的证书"); color: root.mitm-trusted ? #09883c : (root.mitm-fingerprint == "" ? Theme.muted : #c85858); font-size: 12px * Appearance.text-scale; font-weight: 600; }
                     HorizontalLayout { spacing: 8px;
                         Action { label: "安装到当前用户"; primary: true; enabled: !root.busy && root.mitm-fingerprint != "" && !root.mitm-trusted; clicked => { root.tool-action("mitm-trust", "", "", "", ""); } }
                         Action { label: "移除信任"; destructive: true; enabled: !root.busy && root.mitm-trusted; clicked => { root.tool-action("mitm-untrust", "", "", "", ""); } }
@@ -1838,7 +1910,7 @@ export component AppWindow inherits Window {
                 if root.mitm-body-sequence=="": Caption {text:"正文已清理，请返回交换记录重新选择。";wrap:word-wrap;}
                 if root.mitm-body-mode==0: ListView {vertical-stretch:1;
                     for line in root.mitm-body-columns==16 ? root.mitm-body-rows16 : root.mitm-body-columns==12 ? root.mitm-body-rows12 : root.mitm-body-columns==8 ? root.mitm-body-rows8 : root.mitm-body-rows4: Text {
-                        text:line;font-family:"Consolas";font-size:12px;height:18px;color:Theme.text;wrap:no-wrap;
+                        text:line;font-family:"Consolas";font-size: 12px * Appearance.text-scale;height:18px;color:Theme.text;wrap:no-wrap;
                     }
                 }
                 if root.mitm-body-mode==1: BodyTextView {text:root.mitm-body-text;vertical-stretch:1;
@@ -1867,8 +1939,8 @@ export component AppWindow inherits Window {
             VerticalLayout {padding:24px;spacing:16px;
                 Heading {text:root.hotkey-title;}
                 Caption {text:"按下组合键，Esc 取消";}
-                Rectangle {height:96px;background:Theme.side;border-radius:12px;border-width:2px;border-color:Theme.accent;Text {text:root.hotkey-draft;color:Theme.text;font-size:24px;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;}}
-                Text {text:root.hotkey-note;color:root.hotkey-can-save ? Theme.muted : #d94e5a;font-size:12px;wrap:word-wrap;vertical-stretch:1;}
+                Rectangle {height:96px;background:Theme.side;border-radius:12px;border-width:2px;border-color:Theme.accent;Text {text:root.hotkey-draft;color:Theme.text;font-size: 24px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;}}
+                Text {text:root.hotkey-note;color:root.hotkey-can-save ? Theme.muted : #d94e5a;font-size: 12px * Appearance.text-scale;wrap:word-wrap;vertical-stretch:1;}
                 HorizontalLayout {spacing:10px;Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{root.hotkey-finish("cancel");}}if root.hotkey-has-binding: Action {label:"移除";destructive:true;clicked=>{root.hotkey-finish("remove");}}Action {label:"保存";primary:true;enabled:root.hotkey-can-save;clicked=>{root.hotkey-finish("save");}}}
             }
         }
@@ -1882,7 +1954,7 @@ export component AppWindow inherits Window {
                     FocusScope {init=>{self.focus();}}
                     VerticalLayout {padding:16px;spacing:12px;
                         HorizontalLayout {height:44px;spacing:8px;
-                            Text {text:"请求详情";font-size:20px;font-weight:600;color:Theme.text;vertical-alignment:center;horizontal-stretch:1;}
+                            Text {text:"请求详情";font-size: 20px * Appearance.text-scale;font-weight:600;color:Theme.text;vertical-alignment:center;horizontal-stretch:1;}
                             if root.mitm-detail-exists: IconAction {icon:@image-url("icons/ellipsis.svg");label:"复制 / 导出";enabled:!root.busy && root.mitm-sheet-id==root.mitm-detail-id;
                                 clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 60px,72px);}}
                             IconAction {icon:@image-url("icons/close.svg");label:"关闭请求详情";clicked=>{root.mitm-detail-close();}}
@@ -1897,7 +1969,7 @@ export component AppWindow inherits Window {
                             Action {label:"查看正文";enabled:!root.busy;clicked=>{root.mitm-body-open();}}
                         if root.mitm-sheet-id!=root.mitm-detail-id: Caption {text:"正在加载…";vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
                         if root.mitm-sheet-id==root.mitm-detail-id: TextEdit {text:!root.mitm-detail-exists || root.mitm-detail-tab==0 ? root.mitm-detail : root.mitm-detail-tab==1 ? root.mitm-detail-request : root.mitm-detail-response;
-                            read-only:true;min-width:0px;vertical-stretch:1;font-family:"Consolas";font-size:12px;}
+                            read-only:true;min-width:0px;vertical-stretch:1;font-family:"Consolas";font-size: 12px * Appearance.text-scale;}
                     }
                 }
             }
@@ -1953,7 +2025,7 @@ export component AppWindow inherits Window {
     profile-delete := PopupWindow {x:(root.width - 460px)/2;y:(root.height - 300px)/2;width:460px;height:300px;close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:24px;spacing:14px;
             Heading {text:"删除配置";}
-            Text {text:"确定删除配置“"+root.delete-profile-name+"”吗？";color:Theme.text;wrap:word-wrap;font-size:15px;}
+            Text {text:"确定删除配置“"+root.delete-profile-name+"”吗？";color:Theme.text;wrap:word-wrap;font-size: 15px * Appearance.text-scale;}
             if root.delete-profile-active: Caption {text:root.profiles.length>1 ? "删除后会选择第一份剩余配置。" : "这是最后一份配置，删除后会停止本程序启动的内核。";wrap:word-wrap;}
             if root.error-message!="": Caption {text:root.error-message;color:#ba1a1a;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
@@ -1996,7 +2068,7 @@ export component AppWindow inherits Window {
                 }
                 Caption {text:"编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。";wrap:word-wrap;}
                 Rectangle {vertical-stretch:1;border-width:1px;border-color:Theme.border;border-radius:8px;
-                    TextEdit {x:8px;y:8px;width:parent.width - 16px;height:parent.height - 16px;text<=>root.file-edit-text;read-only:root.busy;font-family:"Consolas";font-size:13px;}
+                    TextEdit {x:8px;y:8px;width:parent.width - 16px;height:parent.height - 16px;text<=>root.file-edit-text;read-only:root.busy;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
                 }
                 if root.error-message!="": Caption {text:root.error-message;color:#ba1a1a;wrap:word-wrap;}
                 if root.file-discard-confirm || root.file-replace-confirm: Caption {text:root.file-replace-confirm ? "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。" : "有未保存的修改。要放弃这些修改吗？";wrap:word-wrap;color:Theme.text;}
@@ -2014,7 +2086,7 @@ export component AppWindow inherits Window {
     profile-document-popup := PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(860px,root.width - 100px);height:root.height - 140px;close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
             Heading {text:root.profile-document-title+" · 运行配置";overflow:elide;}
-            TextEdit {text:root.profile-document;read-only:true;font-family:"Consolas";font-size:12px;vertical-stretch:1;}
+            TextEdit {text:root.profile-document;read-only:true;font-family:"Consolas";font-size: 12px * Appearance.text-scale;vertical-stretch:1;}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"关闭";clicked=>{profile-document-popup.close();}}}
         }}
     }
@@ -2051,7 +2123,7 @@ export component AppWindow inherits Window {
             Heading {text:"配置排序";}
             Caption {text:"拖动右侧手柄调整顺序，保存后生效";}
             ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;
-                Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size:15px;overflow:elide;vertical-alignment:center;}
+                Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size: 15px * Appearance.text-scale;overflow:elide;vertical-alignment:center;}
                 Rectangle {x:parent.width - 48px;width:48px;height:52px;
                     Image {x:14px;y:16px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Theme.muted;}
                     TouchArea {mouse-cursor:grab;property <length> press-y;

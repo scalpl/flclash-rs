@@ -1,3 +1,4 @@
+import { Appearance } from "appearance.slint";
 // Geometry/timing from prism_ui scroll.dart (desktop, no page overlay inset).
 export component LogScrollbar inherits Rectangle {
     in property <length> extent;
@@ -60,6 +61,6 @@ export component LogScrollbar inherits Rectangle {
         visible:root.hint-visible || self.opacity>0;
         drop-shadow-color:#0000001f;drop-shadow-blur:16px;drop-shadow-offset-y:4px;
         animate opacity {duration:150ms;}
-        label := Text {x:12px;width:parent.width - 24px;height:parent.height;text:root.hint;color:root.ink;font-size:12px;font-weight:600;vertical-alignment:center;overflow:elide;}
+        label := Text {x:12px;width:parent.width - 24px;height:parent.height;text:root.hint;color:root.ink;font-size: 12px * Appearance.text-scale;font-weight:600;vertical-alignment:center;overflow:elide;}
     }
 }

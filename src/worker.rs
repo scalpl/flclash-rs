@@ -529,6 +529,7 @@ pub fn run(
                             | "startup-preferences"
                             | "traffic-scope"
                             | "theme-mode"
+                            | "appearance"
                             | "mitm"
                             | "mitm-trust"
                             | "mitm-untrust"
@@ -2238,6 +2239,14 @@ impl Worker {
                 self.upload_bars.iter_mut().for_each(|v| *v = 0);
                 self.download_bars.iter_mut().for_each(|v| *v = 0);
                 self.last_poll = Instant::now() - Duration::from_secs(3);
+                return Ok(());
+            }
+            "appearance" => {
+                self.settings_revision += 1;
+                let mut next = self.settings.clone();
+                next.appearance = self.settings.appearance.edit(a, args.get(1).map(String::as_str).unwrap_or(""))?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
                 return Ok(());
             }
             "theme-mode" => {

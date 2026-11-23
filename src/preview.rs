@@ -1477,6 +1477,45 @@ ipv6: true
     }
     frame(app, surface, dir, "advanced-network-top")?;
     let _ = before;
+    // theme.dart: pure black, the font picker and the text scale.
+    let families = crate::platform::system_font_families();
+    assert!(families.len() > 10, "DirectWrite should list the installed fonts");
+    app.set_font_families(ModelRc::new(VecModel::from(families.iter().map(|f| slint::SharedString::from(f.as_str())).collect::<Vec<_>>())));
+    app.set_page(8);
+    frame(app, surface, dir, "theme-page")?;
+    app.set_dark(true);
+    app.global::<crate::Appearance>().set_pure_black(true);
+    frame(app, surface, dir, "theme-page-pure-black")?;
+    app.set_page(6);
+    frame(app, surface, dir, "tools-pure-black")?;
+    app.global::<crate::Appearance>().set_pure_black(false);
+    app.set_dark(false);
+    app.set_page(8);
+    click(680.0, 420.0);
+    frame(app, surface, dir, "theme-font-picker")?;
+    click(20.0, 790.0);
+    let face = families.iter().find(|f| f.as_str() == "SimSun" || f.as_str() == "Consolas").cloned().unwrap_or_else(|| families[0].clone());
+    app.set_font_family(face.as_str().into());
+    frame(app, surface, dir, "theme-font-applied")?;
+    app.set_font_family("".into());
+    app.set_text_scale_custom(true);
+    app.set_text_scale_value(1.4);
+    app.global::<crate::Appearance>().set_text_scale(1.4);
+    frame(app, surface, dir, "theme-scale-140")?;
+    for page in [0, 6, 9] {
+        app.set_page(page);
+        frame(app, surface, dir, &format!("scale-140-page-{page}"))?;
+    }
+    app.set_page(11);
+    app.set_app_override_page("dns".into());
+    app.set_app_override_code(app.invoke_app_override_form("open".into(), "dns".into(), overrides.into()));
+    frame(app, surface, dir, "scale-140-advanced-dns")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.set_page(8);
+    frame(app, surface, dir, "theme-scale-140-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.global::<crate::Appearance>().set_text_scale(1.0);
+    app.set_text_scale_custom(false);
     app.set_page(9);
     frame(app, surface, dir, "general-core-override-entry")?;
     for _ in 0..6 {

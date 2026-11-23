@@ -1,3 +1,4 @@
+import { Appearance } from "appearance.slint";
 // Upstream _MitmExchangeItem: two-line title/outcome and a separate trailing time.
 export component MitmExchangeItem inherits Rectangle {
     in property <string> title;
@@ -19,15 +20,15 @@ export component MitmExchangeItem inherits Rectangle {
     property <length> tail-width:max(64px,tail.preferred-width);
     title:=Text {x:12px;y:(parent.height - root.text-height)/2;width:max(0px,parent.width - 24px - root.tail-width - 16px);
         height:min(40px,self.preferred-height);text:root.title;color:root.foreground;
-        font-size:13px;wrap:word-wrap;max-lines:2;overflow:elide;
+        font-size: 13px * Appearance.text-scale;wrap:word-wrap;max-lines:2;overflow:elide;
     }
     subtitle:=Text {x:12px;y:title.y+title.height+3px;width:title.width;
         height:root.subtitle!="" ? min(36px,self.preferred-height) : 0px;
         visible:root.subtitle!="";text:root.subtitle;color:root.failed ? root.error : root.muted;
-        font-size:12px;wrap:word-wrap;max-lines:2;overflow:elide;
+        font-size: 12px * Appearance.text-scale;wrap:word-wrap;max-lines:2;overflow:elide;
     }
     tail:=Text {x:parent.width - 12px - root.tail-width;width:root.tail-width;height:parent.height;
-        text:root.elapsed;color:root.muted;font-size:12px;vertical-alignment:center;horizontal-alignment:right;
+        text:root.elapsed;color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;horizontal-alignment:right;
     }
     touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.opened();}
         pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.context(self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}}
