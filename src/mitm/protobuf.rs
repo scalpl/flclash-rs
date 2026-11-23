@@ -137,17 +137,24 @@ pub fn grpc(bytes: &[u8], truncated: bool) -> Option<String> {
             let trailers: String = frame.iter().map(|b| char::from(*b)).collect();
             writeln!(out, "{}", trailers.trim()).unwrap();
         } else if flag & 1 != 0 {
-            let message = gunzip(frame, GRPC_INFLATE_LIMIT - inflated);
-            if let Some(message) = message {
-                inflated += message.len();
-                writeln!(
-                    out,
-                    "{}",
-                    text(&message, false, false).unwrap_or_else(|| hex(&message))
-                )
-                .unwrap();
-            } else {
-                writeln!(out, "{}", hex(frame)).unwrap();
+            match gunzip(frame, GRPC_INFLATE_LIMIT - inflated) {
+                Ok(message) => {
+                    inflated += message.len();
+                    writeln!(
+                        out,
+                        "{}",
+                        text(&message, false, false).unwrap_or_else(|| hex(&message))
+                    )
+                    .unwrap();
+                }
+                Err(over_limit) => {
+                    // v0.9.4 96b405f mitmGrpcOverLimit: set apart from a frame
+                    // that is not gzip at all.
+                    if over_limit {
+                        writeln!(out, "解压后超过 {} MB，显示压缩数据", GRPC_INFLATE_LIMIT >> 20).unwrap();
+                    }
+                    writeln!(out, "{}", hex(frame)).unwrap();
+                }
             }
         } else {
             writeln!(
@@ -165,17 +172,19 @@ pub fn grpc(bytes: &[u8], truncated: bool) -> Option<String> {
         Some(out.trim_end().into())
     }
 }
-fn gunzip(frame: &[u8], limit: usize) -> Option<Vec<u8>> {
+/// The inflated frame, or whether it failed by inflating past `limit`
+/// rather than by not being gzip.
+fn gunzip(frame: &[u8], limit: usize) -> Result<Vec<u8>, bool> {
     use std::io::Read;
     let mut out = Vec::new();
     flate2::read::GzDecoder::new(frame)
         .take(limit as u64 + 1)
         .read_to_end(&mut out)
-        .ok()?;
+        .map_err(|_| false)?;
     if out.len() > limit {
-        None
+        Err(true)
     } else {
-        Some(out)
+        Ok(out)
     }
 }
 
@@ -248,7 +257,7 @@ mod tests {
         bytes.extend(frame(1, &gzip(&vec![0; GRPC_INFLATE_LIMIT + 1])));
         bytes.extend(frame(1, &gzip(&[8, 1])));
         let shown = grpc(&bytes, false).unwrap();
-        assert!(shown.starts_with("# 1\n1: 1\n# 2\n"));
+        assert!(shown.starts_with("# 1\n1: 1\n# 2\n解压后超过 8 MB，显示压缩数据\n"), "{}", &shown[..80]);
         assert!(shown.ends_with("# 3\n1: 1"));
         assert!(shown.len() < GRPC_INFLATE_LIMIT);
     }
