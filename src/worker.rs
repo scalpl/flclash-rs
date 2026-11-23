@@ -98,6 +98,10 @@ pub struct Snapshot {
     pub proxy_groups: Vec<crate::proxies::Group>,
     /// Moves when a group icon finished downloading.
     pub icon_revision: u64,
+    /// icon_sets.dart: the sets and recent icons, and the sets syncing.
+    pub icon_sets: std::sync::Arc<crate::icon_sets::IconSets>,
+    pub icon_sets_revision: u64,
+    pub icon_set_updating: Vec<String>,
     pub request_page: i32,
     pub proxy_picker: bool,
     pub request_records: Vec<crate::requests::Record>,
@@ -230,7 +234,11 @@ struct Worker {
     group_order: Vec<String>,
     delays: crate::delay::State,
     /// widgets/icon.dart: group icons downloaded in the background.
-    icons: crate::group_icons::Fetcher,
+    icons: std::sync::Arc<crate::group_icons::Fetcher>,
+    /// IconSetsAction / IconRecordsDao, kept in icon-sets.json.
+    icon_sets: std::sync::Arc<crate::icon_sets::IconSets>,
+    icon_sets_revision: u64,
+    icon_set_jobs: crate::icon_sets::Jobs,
     rates: crate::requests::Rates,
     locate_nonce: i32,
     native: Option<crate::event_core::Client>,
@@ -305,9 +313,13 @@ pub fn run(
     tx: SyncSender<Snapshot>,
     quit: Arc<AtomicBool>,
 ) {
-    let icons = crate::group_icons::Fetcher::new(store.dir.clone());
+    let icons = crate::group_icons::shared(&store.dir);
+    let icon_sets = std::sync::Arc::new(crate::icon_sets::IconSets::load(&store.dir));
     let mut worker = Worker {
         icons,
+        icon_sets,
+        icon_sets_revision: 0,
+        icon_set_jobs: Default::default(),
         mitm_modules: crate::mitm::manager::Manager::new(store.dir.clone()),
         module_rules_live: None,
         configuration_view: 0,
@@ -463,6 +475,7 @@ pub fn run(
         let mut emit = true;
         let wait = if worker.native.is_some()
             || worker.resource_downloads.active()
+            || worker.icon_set_jobs.active()
             || worker.rule_set_compiles.active()
             || worker.updates.active()
             || worker.delays.active()
@@ -640,6 +653,13 @@ pub fn run(
             }
         }
         match worker.tick_resource_downloads() {
+            Ok(changed) => emit |= changed,
+            Err(error) => {
+                worker.error_message = error.to_string();
+                emit = true;
+            }
+        }
+        match worker.tick_icon_sets() {
             Ok(changed) => emit |= changed,
             Err(error) => {
                 worker.error_message = error.to_string();
@@ -2488,6 +2508,8 @@ impl Worker {
                     let _ = std::fs::remove_file(temporary);
                 }
                 let count = result?;
+                self.icon_sets = std::sync::Arc::new(crate::icon_sets::IconSets::load(&self.store.dir));
+                self.icon_sets_revision = self.icon_sets_revision.wrapping_add(1);
                 self.mitm_modules.command("module-list", &[])?;
                 self.mitm_modules.request_scan();
                 self.apply_module_changes()?;
@@ -2544,6 +2566,16 @@ impl Worker {
             }
             "update-resource" => {
                 let (kind, name) = a.split_once(':').context("无效资源")?;
+                if kind == "icon-set" {
+                    let set = self.icon_sets.find(name)?.clone();
+                    self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));
+                    self.tool_info = format!("正在同步图标集：{}", set.name);
+                    if self.api().is_ok() {
+                        self.load_resources()?;
+                    }
+                    self.status = self.tool_info.clone();
+                    return Ok(());
+                }
                 if kind == "app-rules" {
                     let set = self
                         .settings
@@ -3144,6 +3176,12 @@ impl Worker {
         next_y["proxies"] = original_y["proxies"].clone();
         let next = serde_yaml::to_string(&next_y)?.into_bytes();
         if section == "proxy-groups" && action == "custom-save" {
+            let icon = serde_yaml::from_str::<serde_yaml::Value>(arg(1)).ok().and_then(|v| v["icon"].as_str().map(str::to_owned));
+            if let Some(icon) = icon.filter(|i| !i.trim().is_empty()) {
+                let mut sets = self.icon_sets.as_ref().clone();
+                sets.record(&icon, crate::subscriptions::unix_now());
+                self.put_icon_sets(sets)?;
+            }
             if let Some((old, new)) = arg(0).parse::<usize>().ok().and_then(|i| {
                 Some((original_y["proxy-groups"][i]["name"].as_str()?, next_y["proxy-groups"][i]["name"].as_str()?))
             }).filter(|(old, new)| old != new) {
@@ -3170,6 +3208,117 @@ impl Worker {
         self.configuration_saved = self.configuration_saved.wrapping_add(1);
         Ok(())
     }
+    /// IconSetsAction.importUrl / sync finishing in the background.
+    fn tick_icon_sets(&mut self) -> Result<bool> {
+        let before = self.icon_set_jobs.ids();
+        let Some((job, result)) = self.icon_set_jobs.tick(self.local_proxy()) else {
+            return Ok(before != self.icon_set_jobs.ids());
+        };
+        let text = result?;
+        let mut next = self.icon_sets.as_ref().clone();
+        let name = crate::icon_sets::apply(&mut next, job, &text, crate::subscriptions::unix_now())?;
+        self.put_icon_sets(next)?;
+        self.status = format!("图标集已更新：{name}");
+        Ok(true)
+    }
+    fn put_icon_sets(&mut self, next: crate::icon_sets::IconSets) -> Result<()> {
+        next.save(&self.store.dir)?;
+        self.icon_sets = std::sync::Arc::new(next);
+        self.icon_sets_revision = self.icon_sets_revision.wrapping_add(1);
+        Ok(())
+    }
+    /// icon_sets.dart IconSetsView and the picker's records:
+    /// icon-set-import-url [url, name], icon-set-import-file [path],
+    /// icon-set-options [id, name, url], icon-set-sync [id],
+    /// icon-set-delete [id], icon-set-move [from, to], icon-record-delete [url].
+    fn icon_set_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        use crate::icon_sets::Job;
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("").trim();
+        let mut next = self.icon_sets.as_ref().clone();
+        match action {
+            "icon-set-import-url" => {
+                if let Some(issue) = crate::rule_sets::url_issue(arg(0)) {
+                    bail!(issue);
+                }
+                if !arg(1).is_empty() {
+                    if let Some(issue) = crate::icon_sets::name_issue(arg(1)) {
+                        bail!(issue);
+                    }
+                }
+                self.icon_set_jobs.enqueue(Job::Import { url: arg(0).into(), name: arg(1).into() });
+                self.status = "正在导入图标集…".into();
+                return Ok(());
+            }
+            "icon-set-import-file" => {
+                let path = std::path::Path::new(arg(0));
+                let meta = std::fs::metadata(path).context("无法读取文件")?;
+                if meta.len() as usize > crate::icon_sets::MAX_DOCUMENT {
+                    bail!("图标集超过 8 MiB");
+                }
+                let bytes = std::fs::read(path).context("无法读取文件")?;
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = crate::icon_sets::import_content(&mut next, &name, &String::from_utf8_lossy(&bytes), crate::subscriptions::unix_now())?;
+                self.status = format!("已导入图标集：{name}");
+            }
+            // _handleEditOptions: a local set renames; a remote one with a
+            // new url syncs from it.
+            "icon-set-options" => {
+                let held = next.find(arg(0))?.clone();
+                let mut edited = held.clone();
+                if held.is_remote() {
+                    if let Some(issue) = crate::rule_sets::url_issue(arg(2)) {
+                        bail!(issue);
+                    }
+                    if !arg(1).is_empty() {
+                        if let Some(issue) = crate::icon_sets::name_issue(arg(1)) {
+                            bail!(issue);
+                        }
+                        edited.name = arg(1).into();
+                    }
+                    edited.url = arg(2).into();
+                    if edited.url != held.url {
+                        self.icon_set_jobs.enqueue(Job::Sync(edited));
+                        self.status = format!("正在同步图标集：{}", held.name);
+                        return Ok(());
+                    }
+                } else {
+                    if let Some(issue) = crate::icon_sets::name_issue(arg(1)) {
+                        bail!(issue);
+                    }
+                    edited.name = arg(1).into();
+                }
+                if edited == held {
+                    return Ok(());
+                }
+                next.put(edited);
+            }
+            "icon-set-sync" => {
+                let held = next.find(arg(0))?;
+                if held.is_remote() {
+                    self.icon_set_jobs.enqueue(Job::Sync(held.clone()));
+                }
+                return Ok(());
+            }
+            "icon-set-delete" => {
+                let name = next.find(arg(0))?.name.clone();
+                next.sets.retain(|s| s.id != arg(0));
+                self.status = format!("已删除图标集：{name}");
+            }
+            "icon-set-move" => {
+                let (from, to): (usize, usize) = (arg(0).parse()?, arg(1).parse()?);
+                if from >= next.sets.len() || to >= next.sets.len() || from == to {
+                    return Ok(());
+                }
+                let item = next.sets.remove(from);
+                next.sets.insert(to, item);
+            }
+            "icon-record-delete" => {
+                next.records.retain(|r| r.url != arg(0));
+            }
+            _ => bail!("未知图标集操作"),
+        }
+        self.put_icon_sets(next)
+    }
     fn tick_resource_downloads(&mut self) -> Result<bool> {
         let before = self.resource_downloads.ids();
         if self.last_resource_scan.elapsed() >= crate::subscriptions::CHECK_INTERVAL
@@ -3182,6 +3331,13 @@ impl Worker {
                 &config,
                 crate::subscriptions::unix_now(),
             )?;
+            if config["geo-auto-update"].as_bool() == Some(true) {
+                let interval = config["geo-update-interval"].as_u64().unwrap_or(24).saturating_mul(3600);
+                let now = crate::subscriptions::unix_now();
+                for set in self.icon_sets.sets.iter().filter(|s| s.is_remote() && s.last_update.saturating_add(interval) < now) {
+                    self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));
+                }
+            }
         }
         let proxy = if self.child.is_some() {
             self.settings
@@ -3455,6 +3611,14 @@ impl Worker {
         }
         if action.starts_with("filter-") {
             return self.filter_command(action, args);
+        }
+        if action.starts_with("icon-set-") || action == "icon-record-delete" {
+            self.icon_set_command(action, args)?;
+            // The 图标集 dialogs close; the editor stays open for a record.
+            if !matches!(action, "icon-set-move" | "icon-set-sync" | "icon-record-delete") {
+                self.configuration_saved = self.configuration_saved.wrapping_add(1);
+            }
+            return Ok(());
         }
         if action == "script-update" || action == "script-update-all" {
             for script in self.settings.config_resources.scripts.iter().filter(|s| {
@@ -4310,6 +4474,16 @@ impl Worker {
                 });
             }
         }
+        let syncing = self.icon_set_jobs.ids();
+        for set in self.icon_sets.sets.iter().filter(|s| s.is_remote()) {
+            let state = if syncing.contains(&set.id) { " · 正在更新" } else { "" };
+            rows.push(ItemRow {
+                id: format!("icon-set:{}", set.id).into(),
+                title: set.name.as_str().into(),
+                detail: format!("图标集 · {} 项 · {}{state}", set.icons.len(), crate::dashboard::date(set.last_update)).into(),
+                tail: if state.is_empty() { "update" } else { "updating" }.into(),
+            });
+        }
         rows.sort_by(|a, b| a.title.as_str().cmp(b.title.as_str()));
         self.resources = rows;
         Ok(())
@@ -4928,6 +5102,9 @@ impl Worker {
                 Vec::new()
             },
             icon_revision: self.icons.revision.load(std::sync::atomic::Ordering::Relaxed),
+            icon_sets: self.icon_sets.clone(),
+            icon_sets_revision: self.icon_sets_revision,
+            icon_set_updating: self.icon_set_jobs.ids(),
             proxy_groups: if self.page == 1 || self.proxy_picker {
                 self.groups()
                     .into_iter()

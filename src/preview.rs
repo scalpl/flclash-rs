@@ -833,7 +833,13 @@ fn configuration_examples(
     // The node form handler and its core validation requests (no core here).
     let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
     crate::configuration_ui::install_provider_form(app);
-    crate::configuration_ui::install_group_form(app);
+    // icon_sets.dart / icon.dart: sample sets drawn from a local icon cache.
+    let icon_set_dir = std::env::temp_dir().join(format!("flclash-rs-preview-icon-sets-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&icon_set_dir);
+    crate::group_icons::install(app, icon_set_dir.clone());
+    let picker = crate::icon_picker::install(app);
+    crate::icon_picker::accept(app, &picker, preview_icon_sets(&icon_set_dir)?, &["qure".to_string()]);
+    crate::configuration_ui::install_group_form(app, picker.clone());
     crate::configuration_ui::install_rule_form(app);
     crate::configuration_ui::install_override_form(app);
     let proxy_form = crate::configuration_ui::install_proxy_form(app, {
@@ -994,6 +1000,37 @@ fn configuration_examples(
     frame(app, surface, dir, "configuration-custom-groups")?;
     click(970.0, 197.0);
     frame(app, surface, dir, "configuration-custom-group-editor")?;
+    // icon.dart IconPickerView from the form's icon row: recommended first.
+    app.invoke_configuration_group_form("text".into(), "icon".into(), "https://icons.example.invalid/qure/Netflix.png".into());
+    frame(app, surface, dir, "icon-picker-row")?;
+    app.invoke_configuration_group_form("text".into(), "name".into(), "Netflix".into());
+    click(970.0, 253.0);
+    frame(app, surface, dir, "icon-picker-open")?;
+    app.global::<crate::IconPicker>().invoke_choose_source("qure".into());
+    frame(app, surface, dir, "icon-picker-set")?;
+    app.global::<crate::IconPicker>().invoke_search("o".into());
+    frame(app, surface, dir, "icon-picker-search")?;
+    // A popup nested in the editor closes when the window resizes, so the
+    // narrow window opens it again.
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "icon-picker-narrow-form")?;
+    click(517.0, 253.0);
+    frame(app, surface, dir, "icon-picker-narrow")?;
+    app.global::<crate::IconPicker>().invoke_choose_source("recommended".into());
+    frame(app, surface, dir, "icon-picker-narrow-recommended")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "icon-picker-narrow-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "icon-picker-restored")?;
+    click(970.0, 253.0);
+    app.global::<crate::IconPicker>().invoke_choose_source("qure".into());
+    frame(app, surface, dir, "icon-picker-reopened")?;
+    click(158.0, 510.0);
+    frame(app, surface, dir, "icon-picker-chosen")?;
+    let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_group_form("text".into(), "name".into(), "Main".into())).unwrap();
+    assert_eq!(code["icon"].as_str(), Some("https://icons.example.invalid/qure/GitHub.png"), "a tile sets the icon");
+    app.invoke_configuration_group_form("text".into(), "icon".into(), "".into());
     // groups.dart: options apply to the type; a load-balance group offers its strategy.
     let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_group_form("choice".into(), "type".into(), "load-balance".into())).unwrap();
     assert_eq!(code["type"], "load-balance");
@@ -1623,6 +1660,7 @@ ipv6: true
         (HotAction::Mode, None)
     );
     hotkeys.shutdown(app);
+    let _ = std::fs::remove_dir_all(&icon_set_dir);
     Ok(())
 }
 pub fn render_layout(dir: &Path, source: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -2285,6 +2323,47 @@ const AGE_CANCEL: (f32, f32) = (712.0, 496.0);
 /// providers.dart ClashProvidersView in the shared 规则与脚本 view: the
 /// list, the add menu, editor / preview, URL import (single and batch),
 /// options and the users prompt, at the normal and a narrow width.
+/// Sample icon sets for the previews: a remote set whose icons sit in the
+/// icon cache, a local one with inline icons, and two recent icons.
+fn preview_icon_sets(icon_dir: &Path) -> Result<std::sync::Arc<crate::icon_sets::IconSets>, Box<dyn std::error::Error>> {
+    use crate::icon_sets::{Icon, IconSet, IconSets};
+    let png = |r: u8, g: u8, b: u8, ring: bool| {
+        let img = image::RgbaImage::from_fn(96, 96, |x, y| {
+            let (dx, dy) = (x as i32 - 48, y as i32 - 48);
+            let d = dx * dx + dy * dy;
+            if d > 46 * 46 { image::Rgba([0, 0, 0, 0]) } else if ring && d < 22 * 22 { image::Rgba([255, 255, 255, 255]) } else { image::Rgba([r, g, b, 255]) }
+        });
+        let mut out = Vec::new();
+        image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        out
+    };
+    let names = ["Hong_Kong", "Japan", "Singapore", "United_States", "Taiwan", "Korea", "Netflix", "YouTube", "Telegram", "Google", "Apple", "Microsoft", "OpenAI", "Spotify", "Bilibili", "Steam", "Twitter", "Disney", "GitHub", "Final", "Proxy", "Auto", "Direct", "Reject"];
+    let mut icons = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        let url = format!("https://icons.example.invalid/qure/{name}.png");
+        let path = crate::group_icons::cache_path(icon_dir, &url);
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        let hue = (i * 37 % 255) as u8;
+        std::fs::write(path, png(hue, 255 - hue, (i * 90 % 255) as u8, i % 3 == 0))?;
+        icons.push(Icon { name: format!("{name}.png"), url });
+    }
+    let svg = |color: &str| {
+        let text = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="6" fill="{color}"/><path d="M7 12h10M12 7v10" stroke="white" stroke-width="2.4"/></svg>"#);
+        format!("data:image/svg+xml;base64,{}", crate::group_icons::base64_encode(text.as_bytes()))
+    };
+    let mut sets = IconSets::default();
+    sets.sets.push(IconSet { id: "qure".into(), name: "Qure".into(), url: "https://icons.example.invalid/qure.json".into(), icons: std::sync::Arc::new(icons), last_update: crate::subscriptions::unix_now() - 3600 });
+    sets.sets.push(IconSet {
+        id: "mini".into(),
+        name: "我的图标".into(),
+        url: String::new(),
+        icons: std::sync::Arc::new(["#e5484d", "#30a46c", "#0090ff"].iter().enumerate().map(|(i, c)| Icon { name: format!("Mini_{i}"), url: svg(c) }).collect()),
+        last_update: 0,
+    });
+    sets.record("https://icons.example.invalid/qure/Netflix.png", 2);
+    sets.record("https://icons.example.invalid/recent/Netflix_Red.png", 1);
+    Ok(std::sync::Arc::new(sets))
+}
 fn rule_set_examples(
     app: &AppWindow,
     surface: &MinimalSoftwareWindow,
@@ -2415,6 +2494,32 @@ fn rule_set_examples(
     click(300.0, 219.0);
     frame(app, surface, dir, "filters-narrow-edit")?;
     app.invoke_configuration_saved();
+    surface.set_size(PhysicalSize::new(1176, 816));
+    // icon_sets.dart IconSetsView: rows, the preview, the add menu, options.
+    frame(app, surface, dir, "icon-sets-probe")?;
+    click(452.0, 120.0);
+    frame(app, surface, dir, "icon-sets-list")?;
+    click(300.0, 219.0);
+    frame(app, surface, dir, "icon-sets-preview")?;
+    app.global::<crate::IconPicker>().invoke_search("kong".into());
+    frame(app, surface, dir, "icon-sets-preview-search")?;
+    app.invoke_configuration_saved();
+    click(1075.0, 120.0);
+    frame(app, surface, dir, "icon-sets-add-menu")?;
+    click(960.0, 143.0);
+    frame(app, surface, dir, "icon-sets-url")?;
+    app.invoke_configuration_saved();
+    click(965.0, 219.0);
+    frame(app, surface, dir, "icon-sets-options")?;
+    app.invoke_configuration_saved();
+    click(1009.0, 219.0);
+    frame(app, surface, dir, "icon-sets-delete")?;
+    app.invoke_configuration_saved();
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "icon-sets-narrow")?;
+    app.set_dark(true);
+    frame(app, surface, dir, "icon-sets-narrow-dark")?;
+    app.set_dark(false);
     surface.set_size(PhysicalSize::new(1176, 816));
     // providers.dart CustomProvidersView in a custom profile.
     let raw = "proxies: []\nproxy-groups: [{name: Main, type: select, use: [机场订阅, Gone]}]\nproxy-providers: {机场订阅: {health-check: {enable: true, url: 'https://cp.invalid/generate_204', interval: 300}, filter: '(?i)hk`hong kong', exclude-filter: 'x10'}}\nrules: ['RULE-SET,ads,REJECT', 'RULE-SET,lost,DIRECT', 'MATCH,Main']\n".as_bytes();

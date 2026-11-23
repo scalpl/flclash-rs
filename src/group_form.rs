@@ -351,7 +351,9 @@ impl GroupForm {
         let mut rows = vec![header("常规")];
         rows.push(Row { kind: "text".into(), key: "name".into(), title: "名称".into(), value: self.name.clone(), hint: "必填".into(), invalid: self.name.trim().is_empty(), ..Default::default() });
         rows.push(Row { kind: "choice".into(), key: "type".into(), title: "代理类型".into(), value: self.kind.clone(), choices: TYPES.iter().map(|s| s.to_string()).collect(), ..Default::default() });
-        rows.push(Row { kind: "text".into(), key: "icon".into(), title: "图标".into(), value: self.icon.clone(), hint: "图标 URL（可选）".into(), ..Default::default() });
+        // _buildIconItem: the picker opens from the row (icon.dart).
+        let hint = if self.icon.starts_with("data:") { "本地图片".to_string() } else { crate::icon_sets::url_file_name(&self.icon) };
+        rows.push(Row { kind: "icon".into(), key: "icon".into(), title: "图标".into(), value: self.icon.clone(), hint, ..Default::default() });
 
         rows.push(header("节点"));
         let preset_of = |part: &str| self.presets.iter().find(|f| f.regex == part).map(|f| f.label.clone());

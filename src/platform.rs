@@ -50,6 +50,21 @@ pub fn choose_custom_import() -> Result<Option<String>> {
 pub fn choose_custom_import() -> Result<Option<String>> {
     bail!("此平台尚未接入文件选择器")
 }
+/// icon_sets.dart _handleImportFromFile: an icon set document (JSON).
+#[cfg(windows)]
+pub fn choose_icon_set_import() -> Result<Option<String>> {
+    choose_file(
+        false,
+        "图标集 (*.json)\0*.json\0所有文件 (*.*)\0*.*\0\0",
+        "",
+        "通过文件导入",
+        "",
+    )
+}
+#[cfg(not(windows))]
+pub fn choose_icon_set_import() -> Result<Option<String>> {
+    bail!("此平台尚未接入文件选择器")
+}
 /// providers.dart _handleImportFromFile: any rule-set file (YAML, text or mrs).
 #[cfg(windows)]
 pub fn choose_rule_set_import() -> Result<Option<String>> {

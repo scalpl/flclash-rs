@@ -60,7 +60,7 @@
 
 按 `views/profiles/custom/groups.dart` EditProxyGroupView 与 `members.dart`：常规（名称、代理类型 select / url-test / fallback / load-balance / relay、图标）；节点成员按 `_MemberPicker` 分类添加（基础策略、自动包含全部被引用的代理 / 代理集、本地代理、策略组、代理集、筛选 / 排除筛选预设），成员行显示类别标签，代理与代理集可上下移动并按 `use-position` 保存位置（排在全部代理之后的不写位置，同 `effectiveUsePosition`）；选项按 `_GroupOption` 随类型 / 策略出现（空组兜底、测速链接、测试间隔、超时、最大失败次数、使用时测试、预期状态、容差、默认选中、策略、按入站用户哈希、从列表中隐藏、禁用UDP），新增从原版默认值开始；问题按 `proxyGroupIssues`（名称为空 / 内置名 / 重名、无代理来源、不存在的代理或代理集、循环引用、空组兜底不是代理），新建表单在首次保存前不显示“未填写”类问题，有问题时不能保存。保存写回策略组代码，经原有事务（重命名引用、真实内核校验）。
 
-适配差异：成员移动用上下按钮代替拖动；自动包含与筛选不提供只影响显示的 memberLayout 排序；图标为 URL 文本框（图标集未迁移）；拨号环路交给保存时的内核校验；表单不认识的键原样保留。原“名称 / 类型 / 每行一个成员 / use / 其它 YAML”简化表单已移除。
+适配差异：成员移动用上下按钮代替拖动；自动包含与筛选不提供只影响显示的 memberLayout 排序；图标行打开图标选择器（icon.dart：推荐 / 图标集 / 链接 / 移除），保存时记录最近图标；拨号环路交给保存时的内核校验；表单不认识的键原样保留。原“名称 / 类型 / 每行一个成员 / use / 其它 YAML”简化表单已移除。
 
 ## 规则表单
 
@@ -97,7 +97,7 @@
 - 代理集合选项表单已按原版迁移（见“外部资源与筛选”）；批量操作仍未迁移；节点 / 策略组 / 本地 provider 定义的逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。当前 YAML 编辑保留字段，但不等于原表单完整移植。
 - 已补直接与嵌套 RULE-SET、DNS / sniffer 的规则集合改名引用（详见 docs/CONFIGURATION_REFERENCES.md）；共享 provider 数据库跨配置传播仍未完成；节点 DNS / NTP / 默认选项及选择状态已有引用适配，见 docs/PROXY_REFERENCE_RENAMES.md。
 - 完整代码编辑器的语法高亮、行号、查找替换和原版“编辑页统一暂存再提交”生命周期。
-- 图标集资源、原版 SQLite 全量备份、语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
+- 原版 SQLite 全量备份、语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
 - MITM 已按用户后续授权恢复开发，当前范围与缺口见 FUNCTIONAL_PARITY.md 和 docs/MITM_PLAN.md；本文件 0.30.0 的历史范围不代表其最新状态。
 
 跟进上游时先比较表中原始路径和 `config_script/UPSTREAM.md`。引擎文件与桥接适配分开，规则 / 节点业务与 Slint 模型分开，三个代理布局共用同一行为。不要为降低内存另写 JS 子集解释器，或以轮询连接代替原事件历史。

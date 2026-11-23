@@ -472,3 +472,53 @@ fn appearance_items_save_and_bad_values_change_nothing() {
     let s = h.wait(|s| s.error_message.is_empty());
     assert_eq!(s.settings.appearance.text_scale, 1.25);
 }
+
+#[test]
+#[ignore = "owned event core; icon_sets.dart import, options, order, delete and a loopback url"]
+fn icon_set_page_imports_renames_orders_and_deletes() {
+    use std::io::{Read, Write};
+    let h = Harness::new();
+    h.open("");
+    let home = h.fixture.0.dir.clone();
+    let file = home.join("Qure Icons.json");
+    std::fs::write(&file, r#"{"icons":[{"name":"Hong_Kong.png","url":"https://e.test/HK.png"},{"url":"https://e.test/JP.png"}]}"#).unwrap();
+    let s = h.config("icon-set-import-file", &[file.to_str().unwrap()]);
+    assert_eq!(s.icon_sets.sets.len(), 1);
+    assert_eq!(s.icon_sets.sets[0].name, "Qure Icons");
+    assert_eq!(s.icon_sets.sets[0].icons.len(), 2);
+    let local = s.icon_sets.sets[0].id.clone();
+    // Not an icon set, and a local set without a name, change nothing.
+    std::fs::write(&file, "{}").unwrap();
+    h.fail("icon-set-import-file", &[file.to_str().unwrap()]);
+    h.fail("icon-set-options", &[&local, " ", ""]);
+    let s = h.config("icon-set-options", &[&local, "我的图标", ""]);
+    assert_eq!(s.icon_sets.sets[0].name, "我的图标");
+    // importUrl through a loopback server (no outside address).
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+        for stream in listener.incoming().take(1) {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 2048];
+            let _ = stream.read(&mut buf);
+            let body = r#"{"name":"Remote","icons":[{"url":"https://e.test/A.png"}]}"#;
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+        }
+    });
+    h.fail("icon-set-import-url", &["ftp://example.invalid/set.json", ""]);
+    h.config("icon-set-import-url", &[&format!("http://127.0.0.1:{port}/set.json"), ""]);
+    let s = h.wait(|s| s.icon_sets.sets.len() == 2 || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    server.join().unwrap();
+    assert_eq!(s.icon_sets.sets[1].name, "Remote");
+    assert!(s.icon_sets.sets[1].is_remote());
+    let saved = crate::icon_sets::IconSets::load(&home);
+    assert_eq!(saved.sets.len(), 2);
+    // IconSets.order, then the delete.
+    h.command("icon-set-move", &["1", "0"]);
+    let s = h.wait(|s| s.icon_sets.sets.first().is_some_and(|set| set.name == "Remote"));
+    assert_eq!(s.icon_sets.sets[1].id, local);
+    let s = h.config("icon-set-delete", &[&local]);
+    assert_eq!(s.icon_sets.sets.len(), 1);
+    assert_eq!(crate::icon_sets::IconSets::load(&home).sets.len(), 1);
+}

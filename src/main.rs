@@ -29,6 +29,8 @@ mod mitm_ui;
 mod network;
 mod appearance;
 mod group_icons;
+mod icon_picker;
+mod icon_sets;
 mod mitm_find_ui;
 mod platform;
 mod preview;
@@ -309,6 +311,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
     group_icons::install(&window, store.dir.clone());
+    group_icons::arm_window(group_icons::shared(&store.dir));
+    let icon_picker = icon_picker::install(&window);
+    let mut icon_sets_seen: Option<(u64, Vec<String>)> = None;
     if !settings.active_profile.is_empty() {
         window.set_busy(true);
         window.set_status("正在连接内核…".into());
@@ -637,9 +642,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let weak = window.as_weak();
         move |action, a, b, c, d| {
             // The native picker runs here; the worker only reads the chosen path.
-            let a = if action == "custom-import-file" || action == "rule-set-import-file" {
+            let a = if action == "custom-import-file" || action == "rule-set-import-file" || action == "icon-set-import-file" {
                 let chosen = if action == "custom-import-file" {
                     platform::choose_custom_import()
+                } else if action == "icon-set-import-file" {
+                    platform::choose_icon_set_import()
                 } else {
                     platform::choose_rule_set_import()
                 };
@@ -678,7 +685,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     configuration_ui::install_provider_form(&window);
-    configuration_ui::install_group_form(&window);
+    configuration_ui::install_group_form(&window, icon_picker.clone());
     configuration_ui::install_rule_form(&window);
     configuration_ui::install_override_form(&window);
     let proxy_form = configuration_ui::install_proxy_form(&window, {
@@ -1165,6 +1172,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_mode(s.mode.into());
             window.set_tun(s.tun);
             window.global::<GroupIcons>().set_revision(s.icon_revision as i32);
+            if icon_sets_seen.as_ref() != Some(&(s.icon_sets_revision, s.icon_set_updating.clone())) {
+                icon_sets_seen = Some((s.icon_sets_revision, s.icon_set_updating.clone()));
+                icon_picker::accept(&window, &icon_picker, s.icon_sets.clone(), &s.icon_set_updating);
+            }
             window.set_system_proxy(s.system_proxy);
             window.set_download(s.download.into());
             window.set_upload(s.upload.into());

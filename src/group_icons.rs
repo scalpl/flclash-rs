@@ -30,6 +30,20 @@ pub fn is_svg(src: &str) -> bool {
     url::Url::parse(src).map(|u| u.path().to_string()).unwrap_or_else(|_| src.to_string()).to_lowercase().ends_with(".svg")
 }
 
+/// Inline data for tests and previews.
+
+pub fn base64_encode(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            out.push(if i <= chunk.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}
+
 /// _decodeIcon: the bytes after `base64,`.
 pub fn inline(src: &str) -> Option<Vec<u8>> {
     use base64_lite::decode;
@@ -137,10 +151,22 @@ pub struct Fetcher {
     tx: mpsc::SyncSender<(String, Option<String>)>,
     asked: Mutex<HashSet<String>>,
     pub revision: Arc<AtomicU64>,
+    /// The proxy the worker last gave; None until the worker runs, so a
+    /// window without one (the offscreen previews) never downloads.
+    proxy: Mutex<Option<Option<String>>>,
+    dir: PathBuf,
+}
+
+/// The one fetcher of the process, shared by the worker (group icons) and
+/// the window (the icon picker's tiles as they are drawn).
+pub fn shared(dir: &Path) -> Arc<Fetcher> {
+    static SHARED: std::sync::OnceLock<Arc<Fetcher>> = std::sync::OnceLock::new();
+    SHARED.get_or_init(|| Arc::new(Fetcher::new(dir.to_path_buf()))).clone()
 }
 
 impl Fetcher {
     pub fn new(dir: PathBuf) -> Self {
+        let self_dir = dir.clone();
         let (tx, rx) = mpsc::sync_channel::<(String, Option<String>)>(MAX_QUEUED);
         let revision = Arc::new(AtomicU64::new(0));
         let done = revision.clone();
@@ -170,11 +196,18 @@ impl Fetcher {
                 }
             })
             .expect("icon thread");
-        Self { tx, asked: Mutex::new(HashSet::new()), revision }
+        Self { tx, asked: Mutex::new(HashSet::new()), revision, proxy: Mutex::new(None), dir: self_dir }
+    }
+
+    /// A tile drawn from the window: fetched through the worker's proxy.
+    pub fn want_drawn(&self, src: &str) {
+        let Some(proxy) = self.proxy.lock().unwrap().clone() else { return };
+        self.want(&self.dir.clone(), [src], proxy);
     }
 
     /// Queues the remote sources not cached or asked for yet.
     pub fn want<'a>(&self, dir: &Path, sources: impl IntoIterator<Item = &'a str>, proxy: Option<String>) {
+        *self.proxy.lock().unwrap() = Some(proxy.clone());
         let mut asked = self.asked.lock().unwrap();
         for src in sources {
             if !remote(src) || asked.contains(src) {
@@ -194,6 +227,13 @@ impl Fetcher {
 /// The window side: GroupIcons.present / resolve take the source and the
 /// download revision, so a binding redraws when an icon lands. Decoded
 /// images stay cached; a miss is retried on the next revision.
+static SHARED_FOR_WINDOW: std::sync::OnceLock<Arc<Fetcher>> = std::sync::OnceLock::new();
+
+/// Lets the window's misses download (the app, not the previews).
+pub fn arm_window(fetcher: Arc<Fetcher>) {
+    let _ = SHARED_FOR_WINDOW.set(fetcher);
+}
+
 pub fn install(window: &crate::AppWindow, dir: PathBuf) {
     use slint::ComponentHandle;
     use std::cell::RefCell;
@@ -216,7 +256,12 @@ pub fn install(window: &crate::AppWindow, dir: PathBuf) {
                 slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&pixels, width, height),
             )),
         });
-        if cache.1.len() > 512 {
+        if image.is_none() && remote(src) {
+            if let Some(fetcher) = SHARED_FOR_WINDOW.get() {
+                fetcher.want_drawn(src);
+            }
+        }
+        if cache.1.len() > 256 {
             cache.1.clear();
         }
         cache.1.insert(src.to_string(), image.clone());

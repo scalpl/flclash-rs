@@ -54,6 +54,9 @@ struct Backup {
     appearance: Option<crate::appearance::Appearance>,
     #[serde(default)]
     hotkeys: Option<Vec<crate::hotkeys::Binding>>,
+    /// icon_sets.dart: the sets and recent icons (icon-sets.json).
+    #[serde(default)]
+    icon_sets: Option<crate::icon_sets::IconSets>,
     overrides: String,
     profiles: Vec<SavedProfile>,
 }
@@ -174,6 +177,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         network: Some(settings.network.clone()),
         appearance: Some(settings.appearance.clone()),
         hotkeys: Some(settings.hotkeys.clone()),
+        icon_sets: Some(crate::icon_sets::IconSets::load(&store.dir)),
         overrides: overrides(store)?,
         profiles,
     };
@@ -454,13 +458,27 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         .as_ref()
         .map(|modules| modules.install(&store.dir))
         .transpose()?;
+    let old_icon_sets = fs::read(store.dir.join(crate::icon_sets::FILE)).ok();
     let result = (|| -> Result<()> {
         save_overrides(store, &backup.overrides)?;
         store.write("profiles.json", &serde_json::to_vec_pretty(&list)?)?;
+        if let Some(restored) = backup.icon_sets {
+            let mut sets = crate::icon_sets::IconSets::load(&store.dir);
+            sets.merge(restored);
+            sets.save(&store.dir)?;
+        }
         store.save_settings(&restored_settings)
     })();
     if let Err(error) = result {
         *settings = old_settings;
+        match &old_icon_sets {
+            Some(bytes) => {
+                let _ = store.write(crate::icon_sets::FILE, bytes);
+            }
+            None => {
+                let _ = fs::remove_file(store.dir.join(crate::icon_sets::FILE));
+            }
+        }
         let _ = save_overrides(store, &old_overrides);
         let _ = store.write("profiles.json", old_list.as_deref().unwrap_or(b"[]"));
         let _ = store.save_settings(settings);
@@ -574,6 +592,7 @@ mod tests {
             network: None,
             appearance: None,
             hotkeys: None,
+            icon_sets: None,
             config_resources: None,
             overrides: "{}".into(),
             profiles: vec![],
@@ -647,6 +666,10 @@ mod tests {
             ..Default::default()
         };
         save_overrides(&source, "dns:\n  enable: true\n").unwrap();
+        let mut icon_sets = crate::icon_sets::IconSets::default();
+        crate::icon_sets::import_content(&mut icon_sets, "mine.json", r#"{"icons":[{"url":"https://e.test/A.png"}]}"#, 1).unwrap();
+        icon_sets.record("https://e.test/A.png", 1);
+        icon_sets.save(&source.dir).unwrap();
         let archive = source.dir.join("backup.zip");
         create_backup(&source, &settings, &archive).unwrap();
         let mut zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
@@ -681,6 +704,10 @@ mod tests {
         assert_eq!(local.appearance, settings.appearance);
         assert_eq!(local.request_view, settings.request_view);
         assert_eq!(local.dashboard_view, settings.dashboard_view);
+        let restored_sets = crate::icon_sets::IconSets::load(&target.dir);
+        assert_eq!(restored_sets.sets.len(), 1);
+        assert_eq!(restored_sets.sets[0].name, "mine");
+        assert_eq!(restored_sets.records.len(), 1);
         assert_eq!(target.profiles().unwrap().len(), 1);
         let restored = target.profiles().unwrap().remove(0);
         assert_eq!(restored.current_group_name, "media");
@@ -727,6 +754,7 @@ mod tests {
             network: None,
             appearance: None,
             hotkeys: None,
+            icon_sets: None,
             overrides: "ipv6: true".into(),
             profiles: vec![SavedProfile {
                 profile: Profile {

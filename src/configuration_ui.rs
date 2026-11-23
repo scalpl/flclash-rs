@@ -203,7 +203,7 @@ pub fn install_provider_form(window: &AppWindow) {
 /// groups.dart EditProxyGroupView on the UI thread. "open" takes the
 /// group's saved name and code (the context is the worker's latest), and
 /// "submit" shows the issues a new form held back.
-pub fn install_group_form(window: &AppWindow) {
+pub fn install_group_form(window: &AppWindow, picker: crate::icon_picker::Shared) {
     use crate::{group_form, model, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
@@ -240,6 +240,14 @@ pub fn install_group_form(window: &AppWindow) {
                 };
                 *submitted = true;
                 false
+            }
+            // _showIconPicker: the picker opens on the form's name and icon.
+            "icon-pick" => {
+                let Some((current, _)) = state.as_ref() else {
+                    return SharedString::new();
+                };
+                crate::icon_picker::open(&window, &picker, &current.name, &current.icon);
+                return current.code().into();
             }
             _ => {
                 let Some((current, _)) = state.as_mut() else {

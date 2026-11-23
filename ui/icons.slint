@@ -1,0 +1,35 @@
+// widgets/icon.dart CommonTargetIcon: a group icon's image, drawn once
+// the window can decode it (inline data or a finished download).
+export global GroupIcons {
+    in-out property <int> revision;
+    pure callback present(string, int) -> bool;
+    pure callback resolve(string, int) -> image;
+}
+
+// views/profiles/custom/icon.dart and views/config/icon_sets.dart.
+export struct IconTile { url: string, label: string, selected: bool, recent: bool }
+// A grid row: a section header (search results), or up to `columns` tiles.
+export struct IconGridRow { header: string, tiles: [IconTile] }
+export struct IconSource { key: string, label: string }
+export struct IconSetRow { id: string, name: string, cover: string, count: string, remote: bool, updating: bool, url: string }
+
+export global IconPicker {
+    // IconSetsView's rows.
+    in-out property <[IconSetRow]> sets;
+    // The picker (a group's icon) or a set's preview.
+    in-out property <bool> preview;
+    in-out property <string> title;
+    in-out property <string> value;
+    in-out property <string> current-title;
+    in-out property <string> current-subtitle;
+    in-out property <[IconSource]> sources;
+    in-out property <string> source;
+    in-out property <string> query;
+    in-out property <[IconGridRow]> rows;
+    in-out property <string> empty;
+    callback open-preview(string);
+    callback choose-source(string);
+    callback search(string);
+    callback layout(int);
+    pure callback url-issue(string) -> string;
+}

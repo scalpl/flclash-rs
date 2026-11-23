@@ -1,4 +1,5 @@
 import { Appearance } from "appearance.slint";
+import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
@@ -86,11 +87,6 @@ export struct GroupRow { name: string, kind: string, now: string, initial: strin
 export struct SummaryGroup {name:string,now:string,initial:string,icon:string,timed-out:bool}
 // widgets/icon.dart CommonTargetIcon: a group's icon once it loads, with the
 // download revision as an argument so a binding redraws when one lands.
-export global GroupIcons {
-    in-out property <int> revision;
-    pure callback present(string, int) -> bool;
-    pure callback resolve(string, int) -> image;
-}
 
 component Action inherits Rectangle {
     in property <bool> destructive:false;
@@ -626,7 +622,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { Appearance }
+export { Appearance, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     // theme.dart _FontFamilyItem: "" is the default font.
@@ -1805,7 +1801,7 @@ export component AppWindow inherits Window {
                     Action { label: "更新地理数据库"; enabled: !root.busy && root.connected; clicked => { root.tool-action("update-geo", "", "", "", ""); } }
                     Rectangle { horizontal-stretch: 1; }
                 }
-                Caption { text: "显示当前内核的代理集合、规则集合，以及本机地理数据库。共享规则、脚本与规则集合在“规则与脚本”中管理，图标资源仍待移植。"; wrap: word-wrap; }
+                Caption { text: "显示当前内核的代理集合、规则集合、本机地理数据库与远程图标集。共享规则、脚本、规则集合与图标集在“规则与脚本”中管理。"; wrap: word-wrap; }
                 if root.resource-rows.length == 0: Caption { text: root.connected ? "当前没有资源，请刷新" : "连接内核后加载资源"; }
                 ListView { vertical-stretch: 1;
                     for row in root.resource-rows: Card { height: 80px;
@@ -1821,7 +1817,7 @@ export component AppWindow inherits Window {
                     Heading { text: "FlClash RS  ·  " + root.app-version; }
                     Caption { text: "Rust + Slint 原生桌面客户端，使用软件渲染与独立 mihomo 内核。"; wrap: word-wrap; }
                     Caption { text: "依据 chen08209/FlClash 开源实现迁移功能，GPL-3.0-or-later。"; wrap: word-wrap; }
-                    Caption { text: "本版本尚未达到原版功能完整度。语言、图标集、完整主题和原版数据库备份兼容性仍待迁移。"; wrap: word-wrap; }
+                    Caption { text: "本版本尚未达到原版功能完整度。语言、完整主题和原版数据库备份兼容性仍待迁移。"; wrap: word-wrap; }
                 } }
                 Rectangle { vertical-stretch: 1; }
             }
