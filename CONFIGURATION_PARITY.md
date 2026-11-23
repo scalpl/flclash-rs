@@ -74,7 +74,13 @@
 
 按 `views/config/override.dart` 的 OverrideView 通用框架移植为 `src/override_form.rs`（开关 / 数字范围 / 文本与主机校验 / 选项 / 列表字段，新增项从原版默认值开始、整项移除、页面只写列出的键），首批两页按 `ntp.dart`（状态、服务器、端口、同步间隔、拨号代理、写入系统）与 `sniffer.dart`（状态、覆盖目标地址、强制 DNS 映射、解析纯 IP、强制嗅探 / 跳过域名、跳过来源 / 目标地址，以及 HTTP / TLS / QUIC 协议的端口与覆盖目标地址“默认 / 开启 / 关闭”）。随后按 `dns.dart`（选项、Fake-IP、Nameserver 与两类 Policy、Fallback 过滤共 31 项，默认值同 `Dns()`，监听地址与网段校验）与 `tun.dart`（Windows 上 sing-tun 读取的 MTU、TCP 拥塞控制、严格路由、路由 / 排除路由地址、DNS 劫持、UDP 超时、禁用 ICMP 转发，Linux 专有项不列出）补齐 DNS 与虚拟网卡页。自定义配置分类新增“DNS”“NTP”“域名嗅探”“虚拟网卡”，各为一行摘要（默认 / 已开启 · N 项设置），表单可切换代码，空页面移除该段，保存经真实内核校验。
 
-适配差异：配置文件的段即模型（原版另存类型化模型与已列键集合）；原版放在自定义配置的“更多”页，这里作为分类；列表字段为每行一项，暂不逐项校验域名 / 地址格式；字段说明文字未显示。应用级（所有订阅 / 文件配置）的 DNS / TUN / 常规覆写尚未迁移，仍由“进阶配置”的 YAML 覆写编辑器承担。
+适配差异：配置文件的段即模型（原版另存类型化模型与已列键集合）；原版放在自定义配置的“更多”页，这里作为分类；列表字段为每行一项，暂不逐项校验域名 / 地址格式；字段说明文字未显示。
+
+## 应用级覆写（DNS、虚拟网卡、内核）
+
+按 `override.dart:PatchOverrideTarget` 移植：`dns.dart` DnsView()（只提供 `DnsOverrideKey.normalProfileKeys` 的 11 项）、`network.dart` TunSection / `tun.dart:appTunOverrideSpec`（Windows 的 8 项）、`general/overrides.dart`（测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式，默认值同 `defaultClashConfig`）。页面称“覆写项”，说明文字取原版 dnsOverrideDesc / tunOverrideDesc / generalOverrideDesc。运行配置按 `profile.dart:setupState`：订阅 / 文件配置应用全部覆写；自定义配置不应用应用级 DNS，且自身已设的 TUN 键优先（`ProfileOverrides.overAppTun`），NTP / 嗅探同样以配置自身为准。保存经真实内核校验，失败恢复旧覆写。
+
+适配差异：三页放在“进阶配置”的标签中（原版 DNS 在进阶配置，TUN 在网络页，内核在常规页；常规页保留“内核 · 覆写项”入口）；存储仍为 `overrides.yaml`（原版另存键集合），YAML 标签可直接编辑全部覆写，页面不认识的键保留不动；常规页原有的 IPv6 / TCP 并发强制写入改为内核页的可选覆写项，与原版一致。
 
 ## 子规则：与原版一致
 

@@ -366,3 +366,45 @@ fn dns_and_tun_pages_reach_the_runtime_and_bad_values_are_refused() {
     let y: Value = serde_yaml::from_slice(&std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap()).unwrap();
     assert_eq!(y["tun"]["mtu"], 1500);
 }
+
+#[test]
+#[ignore = "owned event core; app-wide DNS / TUN / core override pages"]
+fn app_override_pages_reach_the_runtime_and_skip_custom_dns() {
+    let h = Harness::new();
+    let save = |page: &str, code: &str| {
+        h.tool("save-app-override", &[page, code]);
+        let s = h.wait(|s| s.tool_info.contains("覆写已验证") || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{page}: {}", s.error_message);
+    };
+    save("dns", "enable: true
+enhanced-mode: fake-ip
+nameserver: ['223.5.5.5']
+");
+    save("tun", "mtu: 1500
+");
+    save("general", "tcp-concurrent: false
+geodata-loader: standard
+mode: global
+");
+    let runtime = h.runtime();
+    assert_eq!(runtime["dns"]["enhanced-mode"], "fake-ip");
+    assert_eq!(runtime["tun"]["mtu"], 1500);
+    assert_eq!(runtime["tcp-concurrent"], false);
+    assert_eq!(runtime["geodata-loader"], "standard");
+    assert_eq!(runtime["mode"], "rule", "the general page writes only its keys");
+    let overrides = std::fs::read(h.fixture.0.dir.join("overrides.yaml")).unwrap();
+    // The core refuses what it cannot load and the old overrides stay.
+    h.tool("save-app-override", &["dns", "enhanced-mode: bogus
+"]);
+    h.wait(|s| !s.error_message.is_empty());
+    h.tx.send(Command::ClearError).unwrap();
+    h.wait(|s| s.error_message.is_empty());
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("overrides.yaml")).unwrap(), overrides);
+    // A custom profile sets its DNS in its own content.
+    h.tx.send(Command::Profile("2".into(), "apply".into())).unwrap();
+    let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    let runtime = h.runtime();
+    assert_ne!(runtime["dns"]["enhanced-mode"], "fake-ip");
+    assert_eq!(runtime["tun"]["mtu"], 1500);
+}

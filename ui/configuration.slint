@@ -7,7 +7,7 @@ export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:s
 // filters.dart FiltersView row.
 export struct ConfigurationFilterRow {label:string,regex:string}
 export struct ConfigurationRuleSetRow {id:string,label:string,behavior:string,url:string,remote:bool,editable:bool,text:bool,updated:string,token:string,updating:bool}
-global Colors {in-out property <bool> dark;out property <color> card:dark ? #29292f : #fffbff;out property <color> side:dark ? #25252a : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? #9bc5ff : #007aff;out property <color> selected:dark ? #293f60 : #e3ecff;}
+export global Colors {in-out property <bool> dark;out property <color> card:dark ? #29292f : #fffbff;out property <color> side:dark ? #25252a : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? #9bc5ff : #007aff;out property <color> selected:dark ? #293f60 : #e3ecff;}
 component Button inherits Rectangle {
     in property <string> label;in property <bool> primary;in property <bool> enabled:true;callback clicked;
     min-width:72px;min-height:36px;max-height:36px;border-radius:18px;background:primary ? Colors.accent : Colors.side;opacity:enabled ? 1 : 0.4;
@@ -23,7 +23,7 @@ component IconButton inherits Rectangle {
 }
 component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size:15px;overflow:elide;min-width:0px;}
 /// custom_proxies.dart _EditCustomProxyView rows; edits go back to Rust.
-component ProxyFormRowView inherits Rectangle {
+export component ProxyFormRowView inherits Rectangle {
     in property <ProxyFormRow> entry;in property <bool> busy;callback edit(string,string,string);
     property <string> pending-add;
     Timer {interval:1ms;running:root.pending-add!="";triggered=>{let key=root.pending-add;root.pending-add="";root.edit("add","",key);}}

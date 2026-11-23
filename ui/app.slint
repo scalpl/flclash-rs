@@ -2,7 +2,7 @@ import { LogScrollbar } from "log-scrollbar.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine } from "mitm-modules.slint";
-import { ConfigurationView, ConfigurationRuleRow, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow } from "configuration.slint";
+import { ConfigurationView, ConfigurationRuleRow, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette } from "std-widgets.slint";
 
 global Theme {
@@ -646,7 +646,8 @@ export component AppWindow inherits Window {
     }
     in-out property <bool> proxy-search-open: false;
     in-out property <bool> dark <=> Theme.dark;
-    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    // The form rows on 进阶配置 use the configuration view's colours.
+    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; FormColors.dark = root.dark; }
     init => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
     in property <bool> connected: false;
     in property <bool> busy: false;
@@ -1087,8 +1088,14 @@ export component AppWindow inherits Window {
     in-out property <string> dav-password;
     in-out property <string> override-text;
     in-out property <bool> allow-lan;
-    in-out property <bool> ipv6;
-    in-out property <bool> tcp-concurrent;
+    // general/overrides.dart, dns.dart DnsView(), network.dart TunSection:
+    // the app-wide override pages.
+    in-out property <[ProxyFormRow]> app-override-rows;
+    in-out property <string> app-override-issues;
+    in-out property <string> app-override-page: "dns";
+    in-out property <string> app-override-code;
+    in-out property <bool> app-override-blocked;
+    callback app-override-form(string,string,string)->string;
     in-out property <string> log-level: "info";
     in-out property <string> find-process-mode: "strict";
     in-out property <string> selected-group;
@@ -1101,7 +1108,7 @@ export component AppWindow inherits Window {
 
     callback navigate(int);
     callback tool-action(string, string, string, string, string);
-    callback save-general(bool, bool, string, string, bool);
+    callback save-general(bool, string, string);
     callback connect-core(string, string, string, bool);
     callback action(string);
     callback set-mode(string);
@@ -1524,7 +1531,7 @@ export component AppWindow inherits Window {
                             MenuRow { label: "主题"; detail: root.dark ? "深色" : "浅色"; clicked => { root.page=8; root.navigate(8); } }
                             MenuRow { label: "快捷键管理"; clicked => { root.page=17; root.navigate(17); } }
                             MenuRow { label: "备份与恢复"; detail: "本地 / WebDAV"; clicked => { root.page=10; root.navigate(10); } }
-                            MenuRow { label: "进阶配置"; detail: "YAML 覆写"; clicked => { root.page=11; root.navigate(11); } }
+                            MenuRow { label: "进阶配置"; detail: "DNS、虚拟网卡、内核与 YAML 覆写"; clicked => { root.app-override-code=root.app-override-page=="yaml" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
                             MenuRow { label: "MITM"; detail: root.mitm-enabled ? "已启用" : "未启用"; clicked => { root.page=18; root.navigate(18); } }
                             MenuRow { label: "常规"; clicked => { root.page=9; root.navigate(9); } }
                             MenuRow { label: "内核连接"; clicked => { root.page=7; root.navigate(7); } }
@@ -1582,13 +1589,11 @@ export component AppWindow inherits Window {
                         }
                         CheckBox { text: "自动关闭连接"; checked <=> root.auto-close-connections; toggled => { root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
                     } }
-                    Card { height: 330px; VerticalLayout { padding: 22px; spacing: 14px;
+                    Card { height: 236px; VerticalLayout { padding: 22px; spacing: 14px;
                         CheckBox { text: "允许局域网连接"; checked <=> root.allow-lan; }
-                        CheckBox { text: "IPv6"; checked <=> root.ipv6; }
-                        CheckBox { text: "TCP 并发"; checked <=> root.tcp-concurrent; }
                         HorizontalLayout { spacing: 18px; Caption { text: "进程识别"; vertical-alignment: center; } ComboBox { model: ["strict", "always", "off"]; current-value <=> root.find-process-mode; } }
                         HorizontalLayout { spacing: 18px; Caption { text: "日志级别"; vertical-alignment: center; } ComboBox { model: ["info", "warning", "error", "debug", "silent"]; current-value <=> root.log-level; } }
-                        Action { label: "验证并保存"; primary: true; enabled: !root.busy; clicked => { root.save-general(root.allow-lan, root.ipv6, root.log-level, root.find-process-mode, root.tcp-concurrent); } }
+                        Action { label: "验证并保存"; primary: true; enabled: !root.busy; clicked => { root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
                     } }
                     Card { height: 110px; VerticalLayout { padding: 22px; spacing: 12px;
                         CheckBox { text: "仅统计代理流量"; checked <=> root.only-statistics-proxy; toggled => { root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
@@ -1599,6 +1604,10 @@ export component AppWindow inherits Window {
                         CheckBox {text:"静默启动";checked <=> root.silent-launch;toggled=>{root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","","");}}
                         CheckBox {text:"自动运行";checked <=> root.auto-run;toggled=>{root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","","");}}
                         Caption {text:"下次启动生效：静默启动保留在托盘；自动运行控制是否启动内核。";wrap:word-wrap;}
+                    } }
+                    Heading { text: "内核"; }
+                    Card { height: 56px; VerticalLayout { spacing: 0px;
+                        MenuRow { label: "覆写项"; detail: "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"; clicked => { root.app-override-page="general"; root.app-override-code=root.app-override-form("open","general",root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
                     } }
                     Heading { text: "日志与诊断"; }
                     Card { height: 114px; VerticalLayout { padding: 22px; spacing: 12px;
@@ -1644,11 +1653,22 @@ export component AppWindow inherits Window {
                     } }
                 }
             }
-            if root.page == 11: VerticalLayout {
-                Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。"; wrap: word-wrap; }
-                Caption { text: "独立代理端口和控制器由本程序管理。扩展规则与脚本通过各配置的“扩展”入口管理；MITM 请在工具页管理。"; wrap: word-wrap; }
-                TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px; vertical-stretch: 1; }
-                HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => { root.tool-action("save-overrides", root.override-text, "", "", ""); } } }
+            if root.page == 11: VerticalLayout { spacing: 12px;
+                HorizontalLayout { spacing: 8px;
+                    for tab in [{id:"dns",name:"DNS"},{id:"tun",name:"虚拟网卡"},{id:"general",name:"内核"},{id:"yaml",name:"YAML"}]: Action { label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id != "yaml" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if root.app-override-page == "yaml": Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"; wrap: word-wrap; }
+                if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px; vertical-stretch: 1; }
+                if root.app-override-page != "yaml": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。" : root.app-override-page == "tun" ? "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。" : "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"; }
+                if root.app-override-page != "yaml" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? "无法保存：" : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
+                if root.app-override-page != "yaml": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
+                    for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
+                } }
+                HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => {
+                    if root.app-override-page == "yaml" { root.tool-action("save-overrides", root.override-text, "", "", ""); }
+                    else { root.app-override-code = root.app-override-form("code","",""); if root.app-override-issues != "" { root.app-override-blocked = true; } else { root.tool-action("save-app-override", root.app-override-page, root.app-override-code, "", ""); } }
+                } } }
             }
             if root.page == 12: VerticalLayout {
                 HorizontalLayout { spacing: 10px;

@@ -3,7 +3,8 @@ use crate::{
     store::Profile,
     ui_models, AppWindow, ConfigurationFilterRow, ConfigurationRuleRow, ConfigurationScriptRow,
 };
-use slint::{ModelRc, VecModel};
+use slint::{ModelRc, SharedString, VecModel};
+use std::rc::Rc;
 pub fn accept(
     w: &AppWindow,
     profile: Option<&Profile>,
@@ -364,23 +365,49 @@ pub fn install_rule_form(window: &AppWindow) {
 /// override.dart OverrideView on the UI thread: "open" takes the section
 /// id and its YAML.
 pub fn install_override_form(window: &AppWindow) {
-    use crate::{model, override_form, ProxyFormRow};
-    use slint::{ComponentHandle, Model, SharedString};
-    use std::rc::Rc;
-    let form: Rc<std::cell::RefCell<Option<override_form::OverrideForm>>> = Default::default();
-    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
+    let rows = Rc::new(VecModel::<crate::ProxyFormRow>::default());
     window.set_configuration_override_rows(ModelRc::from(rows.clone()));
+    window.on_configuration_override_form(override_handler(window, rows, false));
+    let rows = Rc::new(VecModel::<crate::ProxyFormRow>::default());
+    window.set_app_override_rows(ModelRc::from(rows.clone()));
+    window.on_app_override_form(override_handler(window, rows, true));
+}
+/// The app-wide pages (PatchOverrideTarget) open from the whole override
+/// YAML and keep their own form; a custom profile's pages open from their
+/// section.
+fn override_handler(
+    window: &AppWindow,
+    rows: Rc<VecModel<crate::ProxyFormRow>>,
+    app: bool,
+) -> impl FnMut(SharedString, SharedString, SharedString) -> SharedString + 'static {
+    use crate::{model, override_form, ProxyFormRow};
+    use slint::{ComponentHandle, Model};
+    let form: Rc<std::cell::RefCell<Option<override_form::OverrideForm>>> = Default::default();
     let weak = window.as_weak();
-    window.on_configuration_override_form(move |action, key, value| {
+    move |action, key, value| {
         let Some(window) = weak.upgrade() else {
             return SharedString::new();
         };
+        let set_issues = |text: SharedString| {
+            if app {
+                window.set_app_override_issues(text)
+            } else {
+                window.set_configuration_override_issues(text)
+            }
+        };
         let mut state = form.borrow_mut();
         let rebuild = if action == "open" {
-            let Some(spec) = override_form::spec(&key) else {
+            let spec = if app { override_form::app_spec(&key) } else { override_form::spec(&key) };
+            let Some(spec) = spec else {
                 return SharedString::new();
             };
-            match override_form::OverrideForm::open(spec, &value) {
+            let opened = if app {
+                crate::tools::parse_overrides(&value)
+                    .and_then(|all| override_form::OverrideForm::open(spec, &override_form::app_section(spec, &all)))
+            } else {
+                override_form::OverrideForm::open(spec, &value)
+            };
+            match opened {
                 Ok(next) => *state = Some(next),
                 Err(error) => {
                     window.set_error_message(error.to_string().into());
@@ -431,12 +458,12 @@ pub fn install_override_form(window: &AppWindow) {
                 }
             }
         }
-        window.set_configuration_override_issues(current.issues().join("；").into());
+        set_issues(current.issues().join("；").into());
         // An empty page is "{}" (saved as no section), never "", which the
         // editor reads as a form that did not open.
         let code = current.code();
         if code.is_empty() { "{}\n".into() } else { code.into() }
-    });
+    }
 }
 pub fn install_proxy_form(
     window: &AppWindow,

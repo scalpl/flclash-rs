@@ -656,7 +656,35 @@ impl Store {
         }
         // Isolate inherited subscription listeners first. Explicit user settings may then
         // enable LAN/TUN/DNS; the managed proxy port and controller stay authoritative.
-        crate::tools::merge(&mut yaml, overrides.clone());
+        if profile.custom {
+            // profile.dart setupState: the app DNS covers subscription and
+            // file profiles only, and a custom profile's own TUN keys win
+            // over the app's (ProfileOverrides.overAppTun); NTP and the
+            // sniffer have no app-wide page.
+            let own: Vec<(&str, serde_yaml::Value)> = ["tun", "ntp", "sniffer"]
+                .into_iter()
+                .filter_map(|k| yaml.get(k).filter(|v| v.is_mapping()).map(|v| (k, v.clone())))
+                .collect();
+            let mut app = overrides.clone();
+            if let Some(map) = app.as_mapping_mut() {
+                map.shift_remove("dns");
+            }
+            crate::tools::merge(&mut yaml, app);
+            for (key, mut value) in own {
+                if key == "tun" {
+                    // The TUN switch stays with the app (isolate_network /
+                    // the dashboard toggle).
+                    if let Some(m) = value.as_mapping_mut() {
+                        m.shift_remove("enable");
+                    }
+                }
+                let mut patch = serde_yaml::Mapping::new();
+                patch.insert(key.into(), value);
+                crate::tools::merge(&mut yaml, patch.into());
+            }
+        } else {
+            crate::tools::merge(&mut yaml, overrides.clone());
+        }
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources)?;
         }
@@ -905,5 +933,53 @@ mod tests {
         settings.endpoint = "http://192.0.2.1:9090".into();
         assert!(store.runtime(&settings).is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn app_overrides_follow_setup_state_for_custom_profiles() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("flclash-rs-test-app-{unique}"));
+        fs::create_dir_all(dir.join("profiles")).unwrap();
+        let store = Store { dir: dir.clone() };
+        crate::tools::save_overrides(
+            &store,
+            "ipv6: true
+dns:
+  enable: true
+  nameserver: [223.5.5.5]
+tun:
+  mtu: 1500
+  strict-route: true
+",
+        )
+        .unwrap();
+        let settings = Settings { secret: "s".into(), ..Default::default() };
+        let raw = b"proxies: []
+dns:
+  enable: false
+tun:
+  mtu: 9000
+  enable: true
+";
+        let read = |custom: bool| -> serde_yaml::Value {
+            let profile = Profile { id: "1".into(), custom, ..Default::default() };
+            serde_yaml::from_slice(&store.runtime_with_profiles(&settings, raw, &profile, &[]).unwrap()).unwrap()
+        };
+        // A subscription or file profile takes every app override.
+        let normal = read(false);
+        assert_eq!(normal["dns"]["enable"].as_bool(), Some(true));
+        assert_eq!(normal["tun"]["mtu"].as_u64(), Some(1500));
+        assert_eq!(normal["ipv6"].as_bool(), Some(true));
+        // A custom profile keeps its own DNS and its own TUN keys; the app's
+        // other TUN keys and general keys still apply.
+        let custom = read(true);
+        assert_eq!(custom["dns"]["enable"].as_bool(), Some(false));
+        assert!(custom["dns"].get("nameserver").is_none());
+        assert_eq!(custom["tun"]["mtu"].as_u64(), Some(9000));
+        assert_eq!(custom["tun"]["strict-route"].as_bool(), Some(true));
+        assert_eq!(custom["ipv6"].as_bool(), Some(true));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

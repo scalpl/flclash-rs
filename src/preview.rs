@@ -1407,6 +1407,55 @@ password: p
     frame(app, surface, dir, "configuration-before-close")?;
     click(1074.0, 70.0);
     frame(app, surface, dir, "configuration-closed")?;
+    // The app-wide DNS / 虚拟网卡 / 内核 override pages on 进阶配置.
+    let tools = Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    app.on_tool_action({
+        let tools = tools.clone();
+        move |a, b, c, d, e| tools.borrow_mut().push([a, b, c, d, e].iter().map(|s| s.to_string()).collect())
+    });
+    let overrides = "mode: rule
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver: ['223.5.5.5', 'tls://1.1.1.1']
+tun:
+  mtu: 1500
+  strict-route: true
+ipv6: true
+";
+    app.set_override_text(overrides.into());
+    app.set_page(11);
+    for page in ["dns", "tun", "general"] {
+        app.set_app_override_page(page.into());
+        app.set_app_override_code(app.invoke_app_override_form("open".into(), page.into(), overrides.into()));
+        frame(app, surface, dir, &format!("advanced-override-{page}"))?;
+    }
+    app.set_app_override_page("dns".into());
+    app.set_app_override_code(app.invoke_app_override_form("open".into(), "dns".into(), overrides.into()));
+    app.invoke_app_override_form("add".into(), "".into(), "listen".into());
+    app.invoke_app_override_form("text".into(), "listen".into(), "bad".into());
+    frame(app, surface, dir, "advanced-override-dns-issue")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "advanced-override-dns-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.invoke_app_override_form("text".into(), "listen".into(), "0.0.0.0:1053".into());
+    frame(app, surface, dir, "advanced-override-dns-fixed")?;
+    click(680.0, 454.0);
+    frame(app, surface, dir, "advanced-override-dns-add-open")?;
+    click(680.0, 760.0);
+    frame(app, surface, dir, "advanced-override-dns-add-closed")?;
+    app.set_dark(true);
+    app.set_app_override_page("tun".into());
+    app.set_app_override_code(app.invoke_app_override_form("open".into(), "tun".into(), overrides.into()));
+    frame(app, surface, dir, "advanced-override-tun-dark")?;
+    app.set_dark(false);
+    app.set_page(9);
+    frame(app, surface, dir, "general-core-override-entry")?;
+    for _ in 0..6 {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: -120.0 });
+    }
+    frame(app, surface, dir, "general-core-override-entry-scrolled")?;
+    app.set_page(11);
     // Record physical keys without registering any desktop shortcuts.
     use crate::hotkeys::{Action as HotAction, Binding, Modifier};
     use slint::winit_030::winit::keyboard::KeyCode;

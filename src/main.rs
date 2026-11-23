@@ -780,9 +780,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.on_submit_age_key(move |id, key| send(&tx, Command::AgeKey(id.into(), key.into()), &weak));
     let tx = command_tx.clone();
     let weak = window.as_weak();
-    window.on_save_general(move |allow_lan, ipv6, log, process, concurrent| {
-        let json = serde_json::json!({"allow-lan": allow_lan, "ipv6": ipv6,
-            "log-level": log.as_str(), "find-process-mode": process.as_str(), "tcp-concurrent": concurrent});
+    window.on_save_general(move |allow_lan, log, process| {
+        let json = serde_json::json!({"allow-lan": allow_lan,
+            "log-level": log.as_str(), "find-process-mode": process.as_str()});
         send(&tx, Command::Tool("save-general".into(), vec![json.to_string()]), &weak);
     });
 
@@ -951,8 +951,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_hide_timeouts(s.settings.hide_timeouts);
                 window.set_override_text(s.override_text.into());
                 window.set_allow_lan(s.general["allow-lan"].as_bool().unwrap_or(false));
-                window.set_ipv6(s.general["ipv6"].as_bool().unwrap_or(false));
-                window.set_tcp_concurrent(s.general["tcp-concurrent"].as_bool().unwrap_or(false));
                 window.set_log_level(s.general["log-level"].as_str().unwrap_or("info").into());
                 window.set_find_process_mode(
                     s.general["find-process-mode"]

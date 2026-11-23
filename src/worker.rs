@@ -1136,6 +1136,7 @@ impl Worker {
             Command::Tool(action, _) => matches!(
                 action.as_str(),
                 "save-overrides"
+                    | "save-app-override"
                     | "save-general"
                     | "backup"
                     | "restore"
@@ -2472,6 +2473,19 @@ impl Worker {
                 self.tool_info =
                     format!("已恢复 {count} 个配置及备份中的 MITM 模块，现有内容保留；远程模块启用 MITM 后重新下载");
             }
+            "save-app-override" => {
+                // A DNS / 虚拟网卡 / 内核 page (PatchOverrideTarget) written
+                // into the app overrides.
+                let spec = crate::override_form::app_spec(a).context("未知覆写页")?;
+                let mut yaml = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
+                crate::override_form::put_app_section(spec, &mut yaml, args.get(1).map(String::as_str).unwrap_or(""))?;
+                self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
+                self.tool_info = if self.api.is_some() {
+                    format!("{}覆写已验证、保存并重新加载", spec.title)
+                } else {
+                    format!("{}覆写已验证并保存，下次启动内核时生效", spec.title)
+                };
+            }
             "save-overrides" => {
                 self.save_overrides(a)?;
                 self.tool_info = if self.api.is_some() {
@@ -2493,13 +2507,7 @@ impl Worker {
                 let mut yaml =
                     crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
                 let mut patch = serde_yaml::Mapping::new();
-                for key in [
-                    "allow-lan",
-                    "ipv6",
-                    "log-level",
-                    "find-process-mode",
-                    "tcp-concurrent",
-                ] {
+                for key in ["allow-lan", "log-level", "find-process-mode"] {
                     if let Some(value) = value.get(key) {
                         patch.insert(key.into(), serde_yaml::to_value(value)?);
                     }

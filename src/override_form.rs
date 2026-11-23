@@ -28,6 +28,9 @@ pub enum Field {
     /// sniffer.dart _SniffField: `sniff.<PROTOCOL>` ports and its own
     /// override-destination (default / on / off).
     Sniff,
+    /// A toggle written as one of two strings (general/overrides.dart
+    /// geodataLoader: memconservative / standard).
+    Flag { default: bool, on: &'static str, off: &'static str },
 }
 
 /// The validators upstream's text fields use.
@@ -40,6 +43,8 @@ pub enum Check {
     Listen,
     /// validateCidr.
     Cidr,
+    /// isUrl, not empty (general/overrides.dart _validateTestUrl).
+    Url,
 }
 
 const UNBOUNDED: (i64, i64) = (i64::MIN, i64::MAX);
@@ -56,6 +61,24 @@ pub struct Spec {
     pub id: &'static str,
     pub title: &'static str,
     pub keys: &'static [Key],
+    /// The keys this page offers, empty for all (DnsView's
+    /// `normalProfileKeys`).
+    pub only: &'static [&'static str],
+    /// PatchOverrideTarget (app-wide): "覆写项"; a profile's page:
+    /// "设置项".
+    pub entry: &'static str,
+}
+
+impl Spec {
+    /// A page of plain entries is headed the way its target names them
+    /// (`entries`: 设置项 / 覆写项).
+    pub fn heading<'a>(&self, section: &'a str) -> &'a str {
+        if section == "设置项" { self.entry } else { section }
+    }
+    pub fn listed(&self) -> impl Iterator<Item = &'static Key> + '_ {
+        let keys: &'static [Key] = self.keys;
+        keys.iter().filter(move |k| self.only.is_empty() || self.only.contains(&k.path))
+    }
 }
 
 const fn key(path: &'static str, label: &'static str, section: &'static str, field: Field, description: &'static str) -> Key {
@@ -74,6 +97,8 @@ pub const NTP: Spec = Spec {
         key("dialer-proxy", "拨号代理", "设置项", Field::Text { default: "", check: Check::None }, ""),
         key("write-to-system", "写入系统", "设置项", Field::Toggle(false), "写入系统会同时设置系统时钟，Android 上不生效。"),
     ],
+    only: &[],
+    entry: "设置项",
 };
 
 /// sniffer.dart, defaults from `Sniffer()`.
@@ -93,6 +118,8 @@ pub const SNIFFER: Spec = Spec {
         key("sniff.TLS", "TLS", "协议", Field::Sniff, ""),
         key("sniff.QUIC", "QUIC", "协议", Field::Sniff, ""),
     ],
+    only: &[],
+    entry: "设置项",
 };
 
 const fn number(default: i64) -> Field {
@@ -138,6 +165,8 @@ pub const DNS: Spec = Spec {
         key("fallback-filter.ipcidr", "IP-CIDR", "Fallback过滤", Field::List(&[]), "Nameserver 返回这些网段内的 IP 时，改用 Fallback 的结果。"),
         key("fallback-filter.domain", "域名", "Fallback过滤", Field::List(&[]), "这些域名直接使用 Fallback 解析。"),
     ],
+    only: &[],
+    entry: "设置项",
 };
 
 /// tun.dart, defaults from `ProfileTun()`; on Windows sing-tun reads these.
@@ -154,10 +183,108 @@ pub const TUN: Spec = Spec {
         key("udp-timeout", "UDP 超时", "设置项", Field::Number { default: 300, min: 1, max: UNBOUNDED.1 }, "UDP 超时以秒为单位，仅在 gvisor、system 和 mixed 栈生效。"),
         key("disable-icmp-forwarding", "禁用ICMP转发", "设置项", Field::Toggle(false), "禁用 ICMP 转发后由虚拟网卡直接应答 ping，ping 将不再显示真实延迟。"),
     ],
+    only: &[],
+    entry: "设置项",
 };
 
 pub fn spec(id: &str) -> Option<&'static Spec> {
     [&NTP, &SNIFFER, &DNS, &TUN].into_iter().find(|s| s.id == id)
+}
+
+/// dns.dart DnsView(): written over the DNS of every subscription and file
+/// profile, only the keys that name no groups or rule sets
+/// (DnsOverrideKey.normalProfileKeys).
+pub const APP_DNS: Spec = Spec {
+    id: "dns",
+    title: "DNS",
+    keys: DNS.keys,
+    only: &[
+        "listen",
+        "ipv6",
+        "prefer-h3",
+        "enhanced-mode",
+        "fake-ip-filter",
+        "fake-ip-filter-mode",
+        "default-nameserver",
+        "nameserver",
+        "fallback",
+        "proxy-server-nameserver",
+        "direct-nameserver",
+    ],
+    entry: "覆写项",
+};
+
+/// network.dart TunSection / tun.dart appTunOverrideSpec on Windows.
+pub const APP_TUN: Spec = Spec { id: "tun", title: "虚拟网卡", keys: TUN.keys, only: &[], entry: "覆写项" };
+
+/// general/overrides.dart _GeneralOverrideSpec, defaults from
+/// `defaultClashConfig`; top-level keys.
+pub const GENERAL: Spec = Spec {
+    id: "general",
+    title: "内核",
+    keys: &[
+        key("test-url", "测速链接", "覆写项", Field::Text { default: crate::provider_form::DEFAULT_TEST_URL, check: Check::Url }, ""),
+        key("unified-delay", "统一延迟", "覆写项", Field::Toggle(true), ""),
+        key("tcp-concurrent", "TCP并发", "覆写项", Field::Toggle(true), ""),
+        key("ipv6", "IPv6", "覆写项", Field::Toggle(false), "开启 IPv6 后才会接收 IPv6 流量。"),
+        key("geodata-loader", "Geo低内存模式", "覆写项", Field::Flag { default: true, on: "memconservative", off: "standard" }, ""),
+    ],
+    only: &[],
+    entry: "覆写项",
+};
+
+/// The app-wide override pages, by id.
+pub fn app_spec(id: &str) -> Option<&'static Spec> {
+    [&APP_DNS, &APP_TUN, &GENERAL].into_iter().find(|s| s.id == id)
+}
+
+/// The part of the app overrides a page edits: the `dns` / `tun` section,
+/// or the general page's top-level keys.
+pub fn app_section(spec: &Spec, overrides: &Value) -> String {
+    let section = if spec.id == "general" {
+        let mut m = Mapping::new();
+        for key in spec.keys {
+            if let Some(v) = overrides.get(key.path) {
+                m.insert(key.path.into(), v.clone());
+            }
+        }
+        m
+    } else {
+        overrides.get(spec.id).and_then(Value::as_mapping).cloned().unwrap_or_default()
+    };
+    if section.is_empty() {
+        String::new()
+    } else {
+        serde_yaml::to_string(&Value::Mapping(section)).unwrap_or_default()
+    }
+}
+
+/// Writes a page back into the app overrides; an emptied section is removed.
+pub fn put_app_section(spec: &Spec, overrides: &mut Value, code: &str) -> Result<()> {
+    let section = match serde_yaml::from_str::<Value>(code)? {
+        Value::Mapping(m) => m,
+        Value::Null => Mapping::new(),
+        _ => bail!("{}覆写需要 YAML 对象", spec.title),
+    };
+    if !overrides.is_mapping() {
+        *overrides = Mapping::new().into();
+    }
+    let map = overrides.as_mapping_mut().unwrap();
+    if spec.id == "general" {
+        for key in spec.keys {
+            map.shift_remove(key.path);
+        }
+        for (k, v) in section {
+            if spec.keys.iter().any(|key| k.as_str() == Some(key.path)) {
+                map.insert(k, v);
+            }
+        }
+    } else if section.is_empty() {
+        map.shift_remove(spec.id);
+    } else {
+        map.insert(spec.id.into(), section.into());
+    }
+    Ok(())
 }
 
 /// validateCidr: an address and a prefix length that fits it.
@@ -264,8 +391,8 @@ impl OverrideForm {
     /// A summary for the section's row: how many keys it sets.
     pub fn summary(spec: &Spec, yaml: &str) -> String {
         let Ok(Value::Mapping(section)) = serde_yaml::from_str::<Value>(yaml) else { return "默认".into() };
-        let count = spec.keys.iter().filter(|k| get(&section, k.path).is_some()).count();
-        let enabled = spec.keys.iter().any(|k| k.path == "enable") && section.get("enable").and_then(Value::as_bool) == Some(true);
+        let count = spec.listed().filter(|k| get(&section, k.path).is_some()).count();
+        let enabled = spec.listed().any(|k| k.path == "enable") && section.get("enable").and_then(Value::as_bool) == Some(true);
         match (count, enabled) {
             (0, _) => "默认".into(),
             (_, true) => format!("已开启 · {count} 项设置"),
@@ -276,7 +403,7 @@ impl OverrideForm {
     /// The field checks of NumberOverrideField / TextOverrideField.
     pub fn issues(&self) -> Vec<String> {
         let mut issues = Vec::new();
-        for key in self.spec.keys.iter().filter(|k| self.shown(k)) {
+        for key in self.spec.listed().filter(|k| self.shown(k)) {
             let value = get(&self.section, key.path).unwrap();
             match key.field {
                 Field::Number { min, max, .. } => match value.as_i64() {
@@ -292,6 +419,12 @@ impl OverrideForm {
                     let v = text(value);
                     if v.trim().is_empty() || v.contains(char::is_whitespace) || v.contains('/') {
                         issues.push("请输入域名或 IP 地址".into());
+                    }
+                }
+                Field::Text { check: Check::Url, .. } => {
+                    let v = text(value);
+                    if url::Url::parse(v.trim()).map_or(true, |u| !matches!(u.scheme(), "http" | "https") || u.host_str().is_none()) {
+                        issues.push(format!("{}不是有效的链接", key.label));
                     }
                 }
                 // An empty text option stays out of the config, as unset.
@@ -315,10 +448,10 @@ impl OverrideForm {
     pub fn rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
         let mut section = "";
-        for key in self.spec.keys.iter().filter(|k| self.shown(k)) {
+        for key in self.spec.listed().filter(|k| self.shown(k)) {
             if key.section != section {
                 section = key.section;
-                rows.push(Row { kind: "header".into(), title: section.into(), ..Default::default() });
+                rows.push(Row { kind: "header".into(), title: self.spec.heading(section).into(), ..Default::default() });
             }
             let value = get(&self.section, key.path);
             let row = |kind: &str, value: String| Row {
@@ -332,6 +465,15 @@ impl OverrideForm {
             };
             match key.field {
                 Field::Toggle(default) => rows.push(row("toggle", value.and_then(Value::as_bool).unwrap_or(default).to_string())),
+                Field::Flag { default, on, off } => rows.push(row(
+                    "toggle",
+                    match value.and_then(Value::as_str) {
+                        Some(v) if v == on => true,
+                        Some(v) if v == off => false,
+                        _ => default,
+                    }
+                    .to_string(),
+                )),
                 Field::Number { .. } => rows.push(row("number", value.map(text).unwrap_or_default())),
                 Field::Text { .. } => rows.push(Row { hint: "可选".into(), ..row("text", value.map(text).unwrap_or_default()) }),
                 Field::Options { default, choices } => rows.push(Row {
@@ -360,13 +502,14 @@ impl OverrideForm {
                 }
             }
         }
-        let remaining: Vec<&Key> = self.spec.keys.iter().filter(|k| !self.shown(k)).collect();
+        let remaining: Vec<&Key> = self.spec.listed().filter(|k| !self.shown(k)).collect();
         if !remaining.is_empty() {
-            let mut choices = vec!["添加设置项".to_string()];
-            choices.extend(remaining.iter().map(|k| format!("{} · {}", k.section, k.label)));
+            let add = format!("添加{}", self.spec.entry);
+            let mut choices = vec![add.clone()];
+            choices.extend(remaining.iter().map(|k| format!("{} · {}", self.spec.heading(k.section), k.label)));
             rows.push(Row {
                 kind: "add".into(),
-                title: "添加设置项".into(),
+                title: add,
                 choices,
                 keys: remaining.iter().map(|k| k.path.to_string()).collect(),
                 ..Default::default()
@@ -376,7 +519,7 @@ impl OverrideForm {
     }
 
     fn key(&self, path: &str) -> Result<&'static Key> {
-        match self.spec.keys.iter().find(|k| k.path == path) {
+        match self.spec.listed().find(|k| k.path == path) {
             Some(k) => Ok(k),
             None => bail!("未知设置项"),
         }
@@ -390,6 +533,7 @@ impl OverrideForm {
                 // OverrideField.reset: the key starts from the default.
                 let default: Value = match k.field {
                     Field::Toggle(d) => d.into(),
+                    Field::Flag { default, on, off } => (if default { on } else { off }).into(),
                     Field::Number { default, .. } => default.into(),
                     Field::Text { default, .. } => default.into(),
                     Field::Options { default, .. } => default.into(),
@@ -411,7 +555,11 @@ impl OverrideForm {
             }
             "toggle" => {
                 let k = self.key(key)?;
-                set(&mut self.section, k.path, (value == "true").into());
+                let v: Value = match k.field {
+                    Field::Flag { on, off, .. } => (if value == "true" { on } else { off }).into(),
+                    _ => (value == "true").into(),
+                };
+                set(&mut self.section, k.path, v);
                 Ok(false)
             }
             "text" => {
@@ -568,5 +716,67 @@ mod tests {
         form.edit("remove", "sniff.TLS", "").unwrap();
         let y: Value = serde_yaml::from_str(&form.code()).unwrap();
         assert!(y.get("sniff").is_none(), "an emptied parent goes too");
+    }
+
+    #[test]
+    fn app_pages_follow_patch_override_target() {
+        // DnsView(): normalProfileKeys only, as override entries.
+        let tun = OverrideForm::open(&APP_TUN, "mtu: 1500
+").unwrap();
+        assert_eq!(tun.rows()[0].title, "覆写项");
+        let form = OverrideForm::open(&APP_DNS, "").unwrap();
+        let add = form.rows().pop().unwrap();
+        assert_eq!(add.title, "添加覆写项");
+        assert_eq!(add.keys.len(), 11);
+        assert!(!add.keys.contains(&"nameserver-policy".to_string()));
+        let mut form = OverrideForm::open(&APP_DNS, "respect-rules: true
+").unwrap();
+        assert!(form.edit("add", "", "respect-rules").is_err(), "not offered app-wide");
+        form.edit("add", "", "enhanced-mode").unwrap();
+        assert_eq!(form.code(), "respect-rules: true
+enhanced-mode: redir-host
+", "unknown keys stay");
+
+        // The general page: geodata-loader is a toggle of two strings.
+        let mut form = OverrideForm::open(&GENERAL, "").unwrap();
+        form.edit("add", "", "geodata-loader").unwrap();
+        assert_eq!(form.code(), "geodata-loader: memconservative
+");
+        form.edit("toggle", "geodata-loader", "false").unwrap();
+        assert_eq!(form.code(), "geodata-loader: standard
+");
+        assert_eq!(form.rows()[1].value, "false");
+        form.edit("add", "", "test-url").unwrap();
+        assert!(form.issues().is_empty());
+        form.edit("text", "test-url", "not a url").unwrap();
+        assert_eq!(form.issues(), vec!["测速链接不是有效的链接".to_string()]);
+
+        // Reading and writing the app overrides.
+        let mut all: Value = serde_yaml::from_str("ipv6: true
+mode: rule
+dns:
+  enable: true
+").unwrap();
+        assert_eq!(app_section(&GENERAL, &all), "ipv6: true
+");
+        assert_eq!(app_section(&APP_DNS, &all), "enable: true
+");
+        put_app_section(&GENERAL, &mut all, "tcp-concurrent: false
+mode: global
+").unwrap();
+        assert_eq!(serde_yaml::to_string(&all).unwrap(), "mode: rule
+dns:
+  enable: true
+tcp-concurrent: false
+");
+        put_app_section(&APP_DNS, &mut all, "{}
+").unwrap();
+        put_app_section(&APP_TUN, &mut all, "mtu: 1500
+").unwrap();
+        assert_eq!(serde_yaml::to_string(&all).unwrap(), "mode: rule
+tcp-concurrent: false
+tun:
+  mtu: 1500
+");
     }
 }
