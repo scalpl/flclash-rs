@@ -272,6 +272,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let store = store::Store::new()?;
     let mut settings = store.settings()?;
     bootstrap::repair_reserved_ports(&store, &mut settings)?;
+    if let Err(error) = platform::restore_legacy_proxy(&store.dir) {
+        eprintln!("恢复旧版系统代理记录失败：{error:#}");
+    }
     // One-time move of in-profile rule-providers to the shared sets.
     rule_sets::migrate(&store, &mut settings)?;
     // v0.9.4 schema 24: each profile runs its script and added rules together.

@@ -382,55 +382,9 @@ mod windows {
             );
         }
     }
-    /// network.dart SystemProxySection: the server and its bypass list
-    /// (wininet.rs bypass_list), or in PAC mode the script's URL with the
-    /// manual proxy off (windows.rs PROXY_TYPE_AUTO_PROXY_URL).
-    pub fn enable(dir: &Path, target: &crate::system_proxy::Target) -> Result<()> {
-        use crate::system_proxy::Target;
-        let backup_file = dir.join("proxy-backup.json");
-        if backup_file.exists() {
-            bail!("存在待恢复的系统代理记录，请先点击恢复原设置");
-        }
-        let key =
-            RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(KEY, KEY_READ | KEY_WRITE)?;
-        let (installed, pac) = match target {
-            Target::Manual { server, .. } => (server.clone(), false),
-            Target::Pac { url } => (url.clone(), true),
-        };
-        let backup = Backup {
-            enabled: key.get_value("ProxyEnable").ok(),
-            server: key.get_value("ProxyServer").ok(),
-            installed,
-            bypass: key.get_value("ProxyOverride").ok(),
-            auto_config: key.get_value("AutoConfigURL").ok(),
-            pac,
-        };
-        std::fs::write(&backup_file, serde_json::to_vec(&backup)?)?;
-        let result = (|| -> Result<()> {
-            match target {
-                Target::Manual { server, bypass } => {
-                    key.set_value("ProxyServer", server)?;
-                    key.set_value("ProxyOverride", bypass)?;
-                    let _ = key.delete_value("AutoConfigURL");
-                    key.set_value("ProxyEnable", &1u32)?;
-                }
-                Target::Pac { url } => {
-                    key.set_value("AutoConfigURL", url)?;
-                    key.set_value("ProxyEnable", &0u32)?;
-                }
-            }
-            Ok(())
-        })();
-        if let Err(error) = result {
-            // Even a partial registry write is rolled back before reporting failure.
-            put_back(&key, &backup)?;
-            notify();
-            let _ = std::fs::remove_file(backup_file);
-            return Err(error);
-        }
-        notify();
-        Ok(())
-    }
+    /// Builds before v0.9.4's system proxy kept the settings they replaced
+    /// in proxy-backup.json; one left by a crash is put back once, while
+    /// it is still the setting that build installed.
     pub fn restore(dir: &Path) -> Result<()> {
         let backup_file = dir.join("proxy-backup.json");
         if !backup_file.exists() {
@@ -475,13 +429,9 @@ mod windows {
     }
 }
 #[cfg(windows)]
-pub use windows::{enable as enable_proxy, memory, restore as restore_proxy};
+pub use windows::{memory, restore as restore_legacy_proxy};
 #[cfg(not(windows))]
-pub fn enable_proxy(_: &Path, _: &crate::system_proxy::Target) -> Result<()> {
-    bail!("当前版本的系统代理仅支持 Windows")
-}
-#[cfg(not(windows))]
-pub fn restore_proxy(_: &Path) -> Result<()> {
+pub fn restore_legacy_proxy(_: &Path) -> Result<()> {
     Ok(())
 }
 #[cfg(not(windows))]

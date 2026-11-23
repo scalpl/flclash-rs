@@ -500,8 +500,8 @@ pub fn run(
         match rx.recv_timeout(wait) {
             Ok(Command::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                 worker.stop_mitm();
-                if worker.proxy_enabled {
-                    let _ = platform::restore_proxy(&worker.store.dir);
+                if worker.proxy_enabled && crate::system_proxy::stop() {
+                    worker.proxy_enabled = false;
                 }
                 break;
             }
@@ -637,12 +637,10 @@ pub fn run(
                 worker.event_rx = None;
                 emit = true;
                 if worker.proxy_enabled {
-                    match platform::restore_proxy(&worker.store.dir) {
-                        Ok(()) => worker.proxy_enabled = false,
-                        Err(error) => {
-                            worker.error_message =
-                                format!("{}；恢复系统代理失败：{error}", worker.error_message)
-                        }
+                    if crate::system_proxy::stop() {
+                        worker.proxy_enabled = false;
+                    } else {
+                        worker.error_message = format!("{}；关闭系统代理失败", worker.error_message);
                     }
                 }
             }
@@ -695,8 +693,9 @@ pub fn run(
         let _ = child.kill();
         let _ = child.wait();
     }
-    if let Err(error) = platform::restore_proxy(&worker.store.dir) {
-        eprintln!("系统代理恢复失败：{error:#}；记录保留在 proxy-backup.json");
+    // SystemProxyQueue.close: only a start of this run is undone.
+    if worker.proxy_enabled && !crate::system_proxy::stop() {
+        eprintln!("关闭系统代理失败");
     }
     // Only a core started by this process is stopped; externally connected cores are untouched.
 }
@@ -1623,10 +1622,7 @@ impl Worker {
                 self.delays.cancel();
                 self.stop_logs();
                 self.stop_mitm();
-                if self.proxy_enabled {
-                    platform::restore_proxy(&self.store.dir)?;
-                    self.proxy_enabled = false;
-                }
+                self.stop_system_proxy()?;
                 self.api = None;
                 self.connected = false;
                 self.previous = None;
@@ -1735,10 +1731,7 @@ impl Worker {
                 child.wait()?;
                 self.child = None;
                 self.stop_mitm();
-                if self.proxy_enabled {
-                    platform::restore_proxy(&self.store.dir)?;
-                    self.proxy_enabled = false;
-                }
+                self.stop_system_proxy()?;
                 self.action("disconnect")?;
                 self.native = None;
                 self.event_rx = None;
@@ -1752,9 +1745,8 @@ impl Worker {
             }
             "system-proxy" => {
                 if self.proxy_enabled {
-                    platform::restore_proxy(&self.store.dir)?;
-                    self.proxy_enabled = false;
-                    self.status = "已恢复原系统代理设置".into();
+                    self.stop_system_proxy()?;
+                    self.status = "系统代理已关闭".into();
                 } else {
                     if !self.connected {
                         bail!("请先连接正在运行的内核");
@@ -1766,9 +1758,8 @@ impl Worker {
                     let port = self
                         .proxy_port()
                         .context("内核没有启用 HTTP 或 mixed 代理端口")?;
-                    platform::enable_proxy(&self.store.dir, &crate::system_proxy::target(&self.settings.network, port)?)?;
-                    self.proxy_enabled = true;
-                    self.status = "系统代理已开启，正常退出时恢复".into();
+                    self.start_system_proxy(port)?;
+                    self.status = "系统代理已开启，退出时关闭".into();
                 }
             }
             "close-all" => {
@@ -1856,15 +1847,30 @@ impl Worker {
             return Ok(());
         }
         let Some(port) = self.proxy_port() else {
-            platform::restore_proxy(&self.store.dir)?;
-            self.proxy_enabled = false;
-            return Ok(());
+            return self.stop_system_proxy();
         };
-        // The record of the previous start is put back first.
-        platform::restore_proxy(&self.store.dir)?;
-        self.proxy_enabled = false;
-        platform::enable_proxy(&self.store.dir, &crate::system_proxy::target(&self.settings.network, port)?)?;
+        self.start_system_proxy(port)
+    }
+
+    /// SystemProxyQueue: a start that reports failure may still have
+    /// written the setting, so it is turned off again.
+    fn start_system_proxy(&mut self, port: u16) -> Result<()> {
         self.proxy_enabled = true;
+        if !crate::system_proxy::start_for(&self.settings.network, port) {
+            let _ = self.stop_system_proxy();
+            bail!("设置系统代理失败");
+        }
+        Ok(())
+    }
+
+    fn stop_system_proxy(&mut self) -> Result<()> {
+        if !self.proxy_enabled {
+            return Ok(());
+        }
+        if !crate::system_proxy::stop() {
+            bail!("关闭系统代理失败");
+        }
+        self.proxy_enabled = false;
         Ok(())
     }
 
@@ -4378,10 +4384,7 @@ impl Worker {
         let (a, b) = (&old.network, &self.settings.network);
         if self.proxy_enabled && (a.bypass_domain != b.bypass_domain || a.pac_mode != b.pac_mode || (b.pac_mode && a.pac_script != b.pac_script)) {
             let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
-            platform::restore_proxy(&self.store.dir)?;
-            self.proxy_enabled = false;
-            platform::enable_proxy(&self.store.dir, &crate::system_proxy::target(&self.settings.network, port)?)?;
-            self.proxy_enabled = true;
+            self.start_system_proxy(port)?;
         }
         if reaches_runtime && self.api.is_some() {
             self.poll()?;

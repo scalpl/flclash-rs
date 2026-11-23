@@ -205,23 +205,6 @@ impl Network {
             tun["route-exclude-address"] = Value::Sequence(routes);
         }
     }
-
-    /// plugins/proxy windowsBypassList joined for ProxyOverride: trailing
-    /// slashes dropped, bare IPv6 bracketed, `<local>` last, no repeats.
-    pub fn windows_bypass(&self) -> String {
-        let mut entries: Vec<String> = Vec::new();
-        for domain in &self.bypass_domain {
-            let entry = domain.trim().trim_end_matches('/');
-            if entry.is_empty() {
-                continue;
-            }
-            let entry = if entry.parse::<std::net::Ipv6Addr>().is_ok() { format!("[{entry}]") } else { entry.to_string() };
-            if !entries.contains(&entry) {
-                entries.push(entry);
-            }
-        }
-        entries.join(";")
-    }
 }
 
 #[cfg(test)]
@@ -234,10 +217,8 @@ mod tests {
         assert_eq!(n.stack, "mips");
         assert_eq!(n.bypass_domain.len(), if cfg!(windows) { 18 } else { 17 });
         assert_eq!(n.bypass_domain.last().map(String::as_str) == Some("<local>"), cfg!(windows));
-        // Written as given: <local> only when listed.
-        let n = n.edit("bypass-domain", "a.example\n\n fe80::1 \nhttp://x/\na.example\n").unwrap();
-        assert_eq!(n.windows_bypass(), "a.example;[fe80::1];http://x");
-        assert_eq!(n.edit("bypass-domain", "<local>\nb.example").unwrap().windows_bypass(), "<local>;b.example");
+        let n = n.edit("bypass-domain", "a.example\n\n fe80::1 \n").unwrap();
+        assert_eq!(n.bypass_domain, ["a.example", "fe80::1"]);
         assert!(!n.pac_mode);
         let pac = n.edit("pac-mode", "true").unwrap().edit("pac-script", "function FindProxyForURL(){return 'DIRECT'}").unwrap();
         assert!(pac.pac_mode);

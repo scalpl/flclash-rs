@@ -238,7 +238,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | c8b34f2 | 附加规则可指向命名的自定义出口 | 已跟进：`Rule.custom_exit`、`Extension.exit_targets`、`configuration::resolve_exit` / `ExitContext`；规则表单分流策略 + 出口名称字段；扩展页出口列表与选择弹窗（脚本失败时显示原因，名称取配置文件）；v25 迁移在启动与备份恢复时执行。未迁移：MITM 模块声明的出口（本项目 MITM 模块无出口声明） |
 | e409406 / ab9c4c8 / ee2a4c1 / e6fc915 / a2e77cc / ae6eece / 053ab26 | 扩展页行、入口与标题调整 | 部分：附加规则说明“在脚本之后插入，排在配置规则前面”已加入；其余行 / 入口调整待核对（本项目扩展页仍为标签式） |
 | 51d5c72 | 按配置设置 / 清除单个组的选择 | 待核对 |
-| 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 部分：PAC 模式已跟进（`src/system_proxy.rs` 移植 proxy/pac.rs 的回环服务与 `%mixed-port%` 替换、`Network.pac_mode / pac_script`、网络页开关与脚本编辑；`platform.rs` 在 PAC 模式写 AutoConfigURL 并关闭手动代理，手动模式暂时移除原 AutoConfigURL，退出时一并恢复）。未复用：rust_api 的 WinINet 按连接写入（含拨号 / VPN 连接）、WM_ENDSESSION 清理与 --clear-stale-proxy；本项目仍写注册表并以备份记录恢复，仅 Windows |
+| 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 已跟进：`src/system_proxy/` 直接复用上游 proxy 模块源码（mod / pac / windows / wininet，改动见其 UPSTREAM.md），开关、退出、断开、内核停止均走上游 start / stop；关闭时按原版设为直连。旧版 proxy-backup.json 只在启动时恢复一次。未带入：Linux / macOS 写入、`--clear-stale-proxy` 命令行入口（本项目无安装器）。以下为此前的部分实现记录，已被取代：PAC 模式已跟进（`src/system_proxy.rs` 移植 proxy/pac.rs 的回环服务与 `%mixed-port%` 替换、`Network.pac_mode / pac_script`、网络页开关与脚本编辑；`platform.rs` 在 PAC 模式写 AutoConfigURL 并关闭手动代理，手动模式暂时移除原 AutoConfigURL，退出时一并恢复）。未复用：rust_api 的 WinINet 按连接写入（含拨号 / VPN 连接）、WM_ENDSESSION 清理与 --clear-stale-proxy；本项目仍写注册表并以备份记录恢复，仅 Windows |
 | 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 待核对：对 Go 内核无可见差异 |
 | 95842ba / c620dc9 / 7dcc471 / c593a29 / 45df624 | 桌面生命周期与窗口、托盘、自启动、字体改由 rust_api | 待评估复用 |
 | a89b339 / c6d1b4d / 83747cc / aacc062 / 408aaa9 | 仪表盘实时状态卡片 | 待迁移 |
