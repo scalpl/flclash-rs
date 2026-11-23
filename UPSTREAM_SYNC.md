@@ -241,7 +241,9 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 已跟进：`src/system_proxy/` 直接复用上游 proxy 模块源码（mod / pac / windows / wininet，改动见其 UPSTREAM.md），开关、退出、断开、内核停止均走上游 start / stop；关闭时按原版设为直连。旧版 proxy-backup.json 只在启动时恢复一次。未带入：Linux / macOS 写入、`--clear-stale-proxy` 命令行入口（本项目无安装器）。以下为此前的部分实现记录，已被取代：PAC 模式已跟进（`src/system_proxy.rs` 移植 proxy/pac.rs 的回环服务与 `%mixed-port%` 替换、`Network.pac_mode / pac_script`、网络页开关与脚本编辑；`platform.rs` 在 PAC 模式写 AutoConfigURL 并关闭手动代理，手动模式暂时移除原 AutoConfigURL，退出时一并恢复）。未复用：rust_api 的 WinINet 按连接写入（含拨号 / VPN 连接）、WM_ENDSESSION 清理与 --clear-stale-proxy；本项目仍写注册表并以备份记录恢复，仅 Windows |
 | 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 待核对：对 Go 内核无可见差异 |
 | 95842ba / c620dc9 / 7dcc471 / c593a29 / 45df624 | 桌面生命周期与窗口、托盘、自启动、字体改由 rust_api | 待评估复用 |
-| a89b339 / c6d1b4d / 83747cc / aacc062 / 408aaa9 | 仪表盘实时状态卡片 | 待迁移 |
+| a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
+| aacc062 | 服务状态 / 策略组卡片标题图标 | 不适用：本项目仪表盘卡片标题无图标 |
+| 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 待迁移：涉及事件内核协议与探测缓存 |
 | 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 待核对 |
 | 49becb3 | 请求页分组默认打开最新组 | 待核对 |
 | 5766b05 / 7140e37 / 7801976 / a0eda19 / f29013b / 2d31f10 / 0a55a31 / 036f462 / 57b9b6c / 96b405f / 3d05b37 | MITM 模块同意、证书信任与显示修复（上游 MITM 仍关闭） | 待核对 |

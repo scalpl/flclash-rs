@@ -19,6 +19,20 @@ global Theme {
     out property <color> border: dark ? (Appearance.pure-black ? #2a2a2f : #37373e) : #e9e5ed;
 }
 
+// live_status.dart / live_status_deck.dart container colors.
+global LiveColors {
+    out property <color> error: Theme.dark ? #ffb4ab : #ba1a1a;
+    out property <color> on-error: Theme.dark ? #690005 : #ffffff;
+    out property <color> error-container: Theme.dark ? #93000a : #ffdad6;
+    out property <color> on-error-container: Theme.dark ? #ffdad6 : #410002;
+    out property <color> success: Theme.dark ? #7edc8f : #2e7d43;
+    out property <color> on-success: Theme.dark ? #00391a : #ffffff;
+    out property <color> success-container: Theme.dark ? #1f5130 : #9afa91;
+    out property <color> on-success-container: Theme.dark ? #a6f3b0 : #175b29;
+    out property <color> primary-container: Theme.dark ? #234a78 : #d6e3ff;
+    out property <color> on-primary-container: Theme.dark ? #d6e3ff : #001b3e;
+}
+
 export global ProxyCommands {callback import-node(string);}
 
 export global FlagIcons {
@@ -675,6 +689,15 @@ export component AppWindow inherits Window {
     in property <bool> connected: false;
     in property <bool> busy: false;
     in property <bool> owned-core: false;
+    // live_status.dart: the core's phase, starting held at least 600 ms.
+    in property <bool> core-starting: false;
+    property <bool> core-hold;
+    changed core-starting => { if root.core-starting { root.core-hold = true; } }
+    core-hold-timer := Timer { interval: 600ms; running: root.core-hold; triggered => { root.core-hold = false; } }
+    property <string> core-phase: root.core-starting || root.core-hold ? "starting" : root.connected ? "running" : "stopped";
+    property <angle> core-turn;
+    Timer { interval: 80ms; running: root.core-phase == "starting"; triggered => { root.core-turn += 30deg; } }
+    property <bool> live-asking;
     in property <string> status: "尚未连接内核，请在设置中填写控制器地址";
     in property <string> version: "未连接";
     in property <string> mode: "rule";
@@ -1284,7 +1307,14 @@ export component AppWindow inherits Window {
                 if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add.svg");label:"添加配置";clicked=>{profile-add.show();}}
 
                 if root.busy && root.page != 1 && root.page!=3 && root.page!=15: Caption { text: "处理中…"; vertical-alignment: center; }
-                if root.page == 0: Rectangle { width:44px; height:44px; border-radius:22px; background:root.connected ? #9afa91 : Theme.side; accessible-role:button; accessible-label:"刷新"; Image { source:@image-url("icons/check.svg"); colorize:root.connected ? #175b29 : Theme.muted; width:24px; height:24px; x:10px; y:10px; } TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.action("refresh"); } } }
+                // LiveStatusButton: the core's phase; a running core alone
+                // leaves a check. It opens the status card.
+                if root.page == 0: Rectangle { width:44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:"实时状态";
+                    background: root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? Theme.accent : LiveColors.success-container;
+                    if root.core-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:white; width:20px; height:20px; x:12px; y:12px; transform-rotation:root.core-turn; }
+                    if root.core-phase != "starting": Image { source:root.core-phase == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.core-phase == "stopped" ? LiveColors.on-error-container : LiveColors.on-success-container; width:24px; height:24px; x:10px; y:10px; }
+                    TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; live-status.show(); } }
+                }
             }
             if root.error-message != "" && root.page != 20: Card {
                 height:130px; border-color:#d98b86;
@@ -2136,6 +2166,51 @@ export component AppWindow inherits Window {
             Caption {text:root.profile-qr-error!="" ? root.profile-qr-error : "在另一台设备上用 FlClash 扫码即可导入此配置。";wrap:word-wrap;horizontal-alignment:center;vertical-stretch:1;}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"关闭";clicked=>{profile-qr-popup.close();}}}
         }}
+    }
+    // LiveStatusRoute: an alert's scrim with the card under the bar at
+    // the window's right edge; one card, the core's (no update or module
+    // statuses here).
+    live-status := PopupWindow { x:0; y:0; width:root.width; height:root.height; close-policy:no-auto-close;
+        Rectangle { background:#00000052; TouchArea { clicked => { live-status.close(); } } }
+        Rectangle { x:root.width - 16px - self.width; y:78px; width:min(320px, root.width - 32px); height:300px; border-radius:28px; background:Theme.card; drop-shadow-blur:24px; drop-shadow-color:#00000040;
+            TouchArea {}
+            VerticalLayout { padding:8px; spacing:0px;
+                // _CoreHero: the app and the core, joined by what lies between them.
+                Rectangle { height:156px; border-radius:20px;
+                    background: root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? LiveColors.primary-container : Theme.side;
+                    HorizontalLayout { alignment:center; padding-top:40px; padding-bottom:30px;
+                        VerticalLayout { width:64px; spacing:6px; alignment:start;
+                            Rectangle { x:10px; width:44px; height:44px; border-radius:22px; background:Theme.card; Image { source:@image-url("icons/devices.svg"); colorize:Theme.muted; width:22px; height:22px; x:11px; y:11px; } }
+                            Text { text:"应用"; horizontal-alignment:center; font-size:12px * Appearance.text-scale; color: root.core-phase == "stopped" ? LiveColors.on-error-container : root.core-phase == "starting" ? LiveColors.on-primary-container : Theme.muted; }
+                        }
+                        Rectangle { width:32px; height:44px;
+                            if root.core-phase == "running": Rectangle { y:21px; height:2px; background:LiveColors.success; }
+                            if root.core-phase == "stopped": HorizontalLayout { y:21px; height:2px; spacing:4px; for i in [0,1,2,3]: Rectangle { width:4px; border-radius:1px; background:LiveColors.error; } }
+                            if root.core-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:Theme.accent; width:16px; height:16px; x:8px; y:14px; transform-rotation:root.core-turn; }
+                        }
+                        VerticalLayout { width:64px; spacing:6px; alignment:start;
+                            Rectangle { x:10px; width:44px; height:44px; border-radius:22px; background: root.core-phase == "stopped" ? LiveColors.error : root.core-phase == "starting" ? Theme.card : LiveColors.success; Image { source:@image-url("icons/cpu.svg"); colorize: root.core-phase == "stopped" ? LiveColors.on-error : root.core-phase == "starting" ? Theme.accent : LiveColors.on-success; width:22px; height:22px; x:11px; y:11px; } }
+                            Text { text:"核心"; horizontal-alignment:center; font-size:12px * Appearance.text-scale; font-weight: root.core-phase == "starting" ? 400 : 600; color: root.core-phase == "stopped" ? LiveColors.error : root.core-phase == "starting" ? LiveColors.on-primary-container : LiveColors.success; }
+                        }
+                    }
+                }
+                VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
+                    Text { text: root.live-asking ? "强制重启核心？" : root.core-phase == "stopped" ? "核心已停止" : root.core-phase == "starting" ? "正在启动核心" : "核心运行中"; color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
+                    Text { text: root.live-asking ? "进行中的连接会断开" : root.core-phase == "stopped" ? "应用与核心的连接已断开" : root.core-phase == "starting" ? "正在连接核心" : root.owned-core ? "应用已连接到核心" : "应用已连接到核心（外部内核，由其自身管理）"; color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    // The card's action; a forced restart asks on the card itself.
+                    if !root.live-asking && root.core-phase == "stopped": Rectangle { height:44px; border-radius:22px; background:LiveColors.error;
+                        Text { text:"重启核心"; color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.action("restart-core"); } } }
+                    if !root.live-asking && root.core-phase == "running" && root.owned-core: Rectangle { height:44px; border-radius:22px; background:Theme.side;
+                        Text { text:"强制重启"; color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
+                    if root.live-asking: HorizontalLayout { height:44px; spacing:8px;
+                        Rectangle { border-radius:22px; background:Theme.side; Text { text:"取消"; color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
+                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:"重启"; color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = false; root.action("restart-core"); } } }
+                    }
+                }
+            }
+        }
     }
     profile-add := PopupWindow {x:(root.width - 560px)/2;y:(root.height - 330px)/2;width:560px;height:330px;close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;

@@ -1897,6 +1897,35 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             });
         }
     };
+    // live_status.dart: the bar button and the core's card, each phase.
+    let page = app.get_page();
+    let dark = app.get_dark();
+    app.set_dark(false);
+    app.set_page(0);
+    for (name, connected, owned, starting) in [("stopped", false, false, false), ("running", true, true, false), ("starting", false, false, true)] {
+        app.set_connected(connected);
+        app.set_owned_core(owned);
+        app.set_core_starting(starting);
+        frame(&app, &surface, dir, &format!("live-status-button-{name}"))?;
+        click(1120.0, 48.0);
+        frame(&app, &surface, dir, &format!("live-status-{name}"))?;
+        if name == "running" {
+            click(1000.0, 352.0);
+            frame(&app, &surface, dir, "live-status-asking")?;
+            surface.set_size(PhysicalSize::new(620, 740));
+            frame(&app, &surface, dir, "live-status-asking-narrow")?;
+            surface.set_size(PhysicalSize::new(1176, 816));
+            app.set_dark(true);
+            frame(&app, &surface, dir, "live-status-asking-dark")?;
+            app.set_dark(false);
+        }
+        click(200.0, 700.0);
+    }
+    app.set_core_starting(false);
+    app.set_owned_core(false);
+    app.set_connected(true);
+    app.set_dark(dark);
+    app.set_page(page);
     click(267.0, 388.0);
     assert!(
         behavior_calls

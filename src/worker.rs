@@ -142,6 +142,7 @@ pub struct Snapshot {
     pub connected: bool,
     pub busy: bool,
     pub owned_core: bool,
+    pub core_starting: bool,
     pub status: String,
     pub version: String,
     pub mode: String,
@@ -291,6 +292,8 @@ struct Worker {
     native_log_running: bool,
     connected: bool,
     proxy_enabled: bool,
+    /// live_status.dart CoreStatus.connecting: a start or restart in hand.
+    core_starting: bool,
     mitm: Option<crate::mitm::proxy::Proxy>,
     mitm_status: String,
     mitm_trusted: bool,
@@ -385,7 +388,9 @@ pub fn run(
         error_message: String::new(),
         settings_revision: 1,
         visible: true,
-        proxy_enabled: store.dir.join("proxy-backup.json").exists(),
+        // SystemProxyQueue: only a start of this run is ever undone.
+        proxy_enabled: false,
+        core_starting: false,
         store,
         settings,
         api: None,
@@ -572,6 +577,8 @@ pub fn run(
                     ),
                     _ => false,
                 };
+                worker.core_starting = matches!(&command, Command::Connect(_))
+                    || matches!(&command, Command::Action(a) if a == "start" || a == "restart-core");
                 if !local {
                     worker.emit(&tx, true);
                 }
@@ -580,6 +587,7 @@ pub fn run(
                     worker.error_message = error.to_string();
                     worker.push_log(format!("[客户端] {error:#}"));
                 }
+                worker.core_starting = false;
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 emit = false;
@@ -1724,6 +1732,23 @@ impl Worker {
                     &self.store.dir, self.settings.mitm.enable,
                 )?);
                 self.refresh_mitm();
+            }
+            // live_status_deck.dart restartCore: a stopped card restarts the
+            // core, a running one forces a restart of the core this client
+            // started. An external core that answers is connected instead.
+            "restart-core" => {
+                if self.child.is_some() {
+                    self.action("stop")?;
+                } else if self.connected {
+                    bail!("只能重启本客户端启动的内核");
+                }
+                let answers = Api::new(&self.settings.endpoint, &self.settings.secret)
+                    .is_ok_and(|api| api.get(&["version"]).is_ok());
+                if answers {
+                    let settings = self.settings.clone();
+                    return self.command(Command::Connect(settings));
+                }
+                self.action("start")?;
             }
             "stop" => {
                 let child = self.child.as_mut().context("只能停止本客户端启动的内核")?;
@@ -5260,6 +5285,7 @@ impl Worker {
             connected,
             busy,
             owned_core: self.child.is_some(),
+            core_starting: self.core_starting,
             status: self.status.clone(),
             version: self.version.clone(),
             mode: self.configs["mode"].as_str().unwrap_or("rule").into(),
@@ -5800,6 +5826,19 @@ mod tests {
             }
         };
         assert!(wait(&|s| s.connected).owned_core);
+        // live_status_deck.dart: a forced restart of this client's core shows
+        // it starting, then running again.
+        session.commands.send(Command::Action("restart-core".into())).unwrap();
+        let started = Instant::now();
+        loop {
+            let s = snapshots.recv_timeout(Duration::from_secs(20)).unwrap();
+            if s.busy && s.core_starting {
+                break;
+            }
+            assert!(started.elapsed() < Duration::from_secs(25), "restart must report starting");
+        }
+        let restarted = wait(&|s| s.connected && !s.core_starting);
+        assert!(restarted.owned_core && restarted.error_message.is_empty(), "{}", restarted.error_message);
         session
             .commands
             .send(Command::Profile("1".into(), "edit-file".into()))
