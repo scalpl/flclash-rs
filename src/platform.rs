@@ -334,6 +334,33 @@ mod windows {
         /// The ProxyOverride found before, restored with the server.
         #[serde(default)]
         bypass: Option<String>,
+        /// The AutoConfigURL found before; `installed` is the PAC URL when
+        /// `pac` is set.
+        #[serde(default)]
+        auto_config: Option<String>,
+        #[serde(default)]
+        pac: bool,
+    }
+    fn put(key: &RegKey, name: &str, value: &Option<String>) -> std::io::Result<()> {
+        match value {
+            Some(value) => key.set_value(name, value),
+            None => {
+                let _ = key.delete_value(name);
+                Ok(())
+            }
+        }
+    }
+    fn put_back(key: &RegKey, backup: &Backup) -> std::io::Result<()> {
+        put(key, "ProxyServer", &backup.server)?;
+        put(key, "ProxyOverride", &backup.bypass)?;
+        put(key, "AutoConfigURL", &backup.auto_config)?;
+        match backup.enabled {
+            Some(value) => key.set_value("ProxyEnable", &value)?,
+            None => {
+                let _ = key.delete_value("ProxyEnable");
+            }
+        }
+        Ok(())
     }
 
     fn notify() {
@@ -355,49 +382,48 @@ mod windows {
             );
         }
     }
-    /// network.dart SystemProxyItem with BypassDomainItem: the server and
-    /// its bypass list (proxy_plugin.cpp INTERNET_PER_CONN_PROXY_BYPASS).
-    pub fn enable(dir: &Path, host: &str, port: u16, bypass: &str) -> Result<()> {
+    /// network.dart SystemProxySection: the server and its bypass list
+    /// (wininet.rs bypass_list), or in PAC mode the script's URL with the
+    /// manual proxy off (windows.rs PROXY_TYPE_AUTO_PROXY_URL).
+    pub fn enable(dir: &Path, target: &crate::system_proxy::Target) -> Result<()> {
+        use crate::system_proxy::Target;
         let backup_file = dir.join("proxy-backup.json");
         if backup_file.exists() {
             bail!("存在待恢复的系统代理记录，请先点击恢复原设置");
         }
         let key =
             RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(KEY, KEY_READ | KEY_WRITE)?;
-        let server = format!("{host}:{port}");
+        let (installed, pac) = match target {
+            Target::Manual { server, .. } => (server.clone(), false),
+            Target::Pac { url } => (url.clone(), true),
+        };
         let backup = Backup {
             enabled: key.get_value("ProxyEnable").ok(),
             server: key.get_value("ProxyServer").ok(),
-            installed: server.clone(),
+            installed,
             bypass: key.get_value("ProxyOverride").ok(),
+            auto_config: key.get_value("AutoConfigURL").ok(),
+            pac,
         };
         std::fs::write(&backup_file, serde_json::to_vec(&backup)?)?;
         let result = (|| -> Result<()> {
-            key.set_value("ProxyServer", &server)?;
-            key.set_value("ProxyOverride", &bypass)?;
-            key.set_value("ProxyEnable", &1u32)?;
+            match target {
+                Target::Manual { server, bypass } => {
+                    key.set_value("ProxyServer", server)?;
+                    key.set_value("ProxyOverride", bypass)?;
+                    let _ = key.delete_value("AutoConfigURL");
+                    key.set_value("ProxyEnable", &1u32)?;
+                }
+                Target::Pac { url } => {
+                    key.set_value("AutoConfigURL", url)?;
+                    key.set_value("ProxyEnable", &0u32)?;
+                }
+            }
             Ok(())
         })();
         if let Err(error) = result {
             // Even a partial registry write is rolled back before reporting failure.
-            match &backup.server {
-                Some(value) => key.set_value("ProxyServer", value)?,
-                None => {
-                    let _ = key.delete_value("ProxyServer");
-                }
-            }
-            match &backup.bypass {
-                Some(value) => key.set_value("ProxyOverride", value)?,
-                None => {
-                    let _ = key.delete_value("ProxyOverride");
-                }
-            }
-            match backup.enabled {
-                Some(value) => key.set_value("ProxyEnable", &value)?,
-                None => {
-                    let _ = key.delete_value("ProxyEnable");
-                }
-            }
+            put_back(&key, &backup)?;
             notify();
             let _ = std::fs::remove_file(backup_file);
             return Err(error);
@@ -415,26 +441,15 @@ mod windows {
             RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(KEY, KEY_READ | KEY_WRITE)?;
         let current: String = key.get_value("ProxyServer").unwrap_or_default();
         let current_enabled: u32 = key.get_value("ProxyEnable").unwrap_or(0);
+        let current_pac: String = key.get_value("AutoConfigURL").unwrap_or_default();
         // A later change made by another app or the user takes precedence.
-        if current == backup.installed && current_enabled == 1 {
-            match backup.server {
-                Some(value) => key.set_value("ProxyServer", &value)?,
-                None => {
-                    let _ = key.delete_value("ProxyServer");
-                }
-            }
-            match backup.bypass {
-                Some(value) => key.set_value("ProxyOverride", &value)?,
-                None => {
-                    let _ = key.delete_value("ProxyOverride");
-                }
-            }
-            match backup.enabled {
-                Some(value) => key.set_value("ProxyEnable", &value)?,
-                None => {
-                    let _ = key.delete_value("ProxyEnable");
-                }
-            }
+        let ours = if backup.pac {
+            current_pac == backup.installed
+        } else {
+            current == backup.installed && current_enabled == 1
+        };
+        if ours {
+            put_back(&key, &backup)?;
             notify();
         }
         std::fs::remove_file(backup_file)?;
@@ -462,7 +477,7 @@ mod windows {
 #[cfg(windows)]
 pub use windows::{enable as enable_proxy, memory, restore as restore_proxy};
 #[cfg(not(windows))]
-pub fn enable_proxy(_: &Path, _: &str, _: u16, _: &str) -> Result<()> {
+pub fn enable_proxy(_: &Path, _: &crate::system_proxy::Target) -> Result<()> {
     bail!("当前版本的系统代理仅支持 Windows")
 }
 #[cfg(not(windows))]

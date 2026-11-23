@@ -1545,7 +1545,7 @@ ipv6: true
     app.set_net_bypass(crate::network::DEFAULT_BYPASS_DOMAIN.join("
 ").into());
     frame(app, surface, dir, "advanced-network")?;
-    click(1037.0, 580.0);
+    click(1037.0, 647.0);
     frame(app, surface, dir, "advanced-network-stack-open")?;
     click(600.0, 760.0);
     frame(app, surface, dir, "advanced-network-stack-closed")?;
@@ -1568,6 +1568,17 @@ ipv6: true
     }
     frame(app, surface, dir, "advanced-network-top")?;
     let _ = before;
+    // v0.9.4 PacModeItem / PacScriptItem.
+    app.set_net_pac_script(crate::system_proxy::DEFAULT_PAC_SCRIPT.into());
+    app.set_net_pac_mode(true);
+    frame(app, surface, dir, "advanced-network-pac")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "advanced-network-pac-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(true);
+    frame(app, surface, dir, "advanced-network-pac-dark")?;
+    app.set_dark(false);
+    app.set_net_pac_mode(false);
     // theme.dart: pure black, the font picker and the text scale.
     let families = crate::platform::system_font_families();
     assert!(families.len() > 10, "DirectWrite should list the installed fonts");

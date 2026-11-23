@@ -73,6 +73,9 @@ const DEVICE: &str = "FlClash";
 #[serde(default)]
 pub struct Network {
     pub bypass_domain: Vec<String>,
+    /// NetworkProps.pacMode / pacScript (v0.9.4 7633c3c).
+    pub pac_mode: bool,
+    pub pac_script: String,
     pub bypass_private_route: bool,
     pub stack: String,
     pub interface_name_mode: String,
@@ -87,6 +90,8 @@ impl Default for Network {
     fn default() -> Self {
         Self {
             bypass_domain: default_bypass_domain(),
+            pac_mode: false,
+            pac_script: crate::system_proxy::DEFAULT_PAC_SCRIPT.into(),
             bypass_private_route: true,
             stack: "mips".into(),
             interface_name_mode: "clear".into(),
@@ -117,6 +122,9 @@ impl Network {
         if self.bypass_domain.len() > 1000 || self.bypass_domain.iter().any(|d| d.len() > 253) {
             bail!("绕过域名过多或过长");
         }
+        if self.pac_script.len() > 1024 * 1024 {
+            bail!("PAC 脚本过长");
+        }
         Ok(())
     }
 
@@ -135,6 +143,12 @@ impl Network {
                 next.bypass_domain = value.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect();
             }
             "bypass-domain-reset" => next.bypass_domain = Self::default().bypass_domain,
+            "pac-mode" => next.pac_mode = value == "true",
+            // PacScriptItem: an empty script saves as the default one.
+            "pac-script" => {
+                next.pac_script = if value.trim().is_empty() { crate::system_proxy::DEFAULT_PAC_SCRIPT.into() } else { value.into() };
+            }
+            "pac-script-reset" => next.pac_script = crate::system_proxy::DEFAULT_PAC_SCRIPT.into(),
             "bypass-private-route" => next.bypass_private_route = value == "true",
             "stack" => next.stack = value.into(),
             "interface-name-mode" => {
@@ -224,6 +238,11 @@ mod tests {
         let n = n.edit("bypass-domain", "a.example\n\n fe80::1 \nhttp://x/\na.example\n").unwrap();
         assert_eq!(n.windows_bypass(), "a.example;[fe80::1];http://x");
         assert_eq!(n.edit("bypass-domain", "<local>\nb.example").unwrap().windows_bypass(), "<local>;b.example");
+        assert!(!n.pac_mode);
+        let pac = n.edit("pac-mode", "true").unwrap().edit("pac-script", "function FindProxyForURL(){return 'DIRECT'}").unwrap();
+        assert!(pac.pac_mode);
+        assert_eq!(pac.edit("pac-script", "  \n").unwrap().pac_script, crate::system_proxy::DEFAULT_PAC_SCRIPT);
+        assert_eq!(pac.edit("pac-script-reset", "").unwrap().pac_script, crate::system_proxy::DEFAULT_PAC_SCRIPT);
         assert_eq!(n.edit("bypass-domain-reset", "").unwrap().bypass_domain, Network::default().bypass_domain);
         assert_eq!(n.edit("interface-name-mode", "自定义").unwrap().interface_name_mode, "custom");
         assert!(n.edit("keep-alive-idle", "-1").is_err());

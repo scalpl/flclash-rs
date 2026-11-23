@@ -1139,6 +1139,8 @@ export component AppWindow inherits Window {
     in-out property <string> app-override-page: "network";
     // network.dart NetworkListView (desktop rows).
     in-out property <string> net-bypass;
+    in-out property <bool> net-pac-mode;
+    in-out property <string> net-pac-script;
     in-out property <bool> net-bypass-private: true;
     in-out property <string> net-stack: "mips";
     in-out property <string> net-interface-mode: "清空";
@@ -1763,12 +1765,24 @@ export component AppWindow inherits Window {
                     Heading { text: "系统"; }
                     Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { padding: 18px; spacing: 10px;
                         HorizontalLayout { spacing: 12px; Text { text: "系统代理"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
-                        Text { text: "排除域名"; color: Theme.text; }
-                        TextEdit { text <=> root.net-bypass; font-size: 13px * Appearance.text-scale; height: 140px; }
-                        HorizontalLayout { spacing: 8px;
-                            Caption { text: "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                        // v0.9.4 SystemProxySection: PAC mode swaps the bypass
+                        // domains for the PAC script.
+                        HorizontalLayout { spacing: 12px; Text { text: "PAC 模式"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.net-pac-mode; enabled: !root.busy; clicked => { root.tool-action("network", "pac-mode", root.net-pac-mode ? "false" : "true", "", ""); } } }
+                        if !root.net-pac-mode: Text { text: "排除域名"; color: Theme.text; }
+                        if !root.net-pac-mode: TextEdit { text <=> root.net-bypass; font-size: 13px * Appearance.text-scale; height: 140px; }
+                        if !root.net-pac-mode: Caption { text: "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"; wrap: word-wrap; }
+                        if !root.net-pac-mode: HorizontalLayout { spacing: 8px;
+                            Rectangle { horizontal-stretch: 1; }
                             Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain-reset", "", "", ""); } }
                             Action { label: "保存"; primary: true; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain", root.net-bypass, "", ""); } }
+                        }
+                        if root.net-pac-mode: Text { text: "PAC 脚本"; color: Theme.text; }
+                        if root.net-pac-mode: TextEdit { text <=> root.net-pac-script; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; height: 180px; }
+                        if root.net-pac-mode: Caption { text: "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"; wrap: word-wrap; }
+                        if root.net-pac-mode: HorizontalLayout { spacing: 8px;
+                            Rectangle { horizontal-stretch: 1; }
+                            Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("network", "pac-script-reset", "", "", ""); } }
+                            Action { label: "保存"; primary: true; enabled: !root.busy; clicked => { root.tool-action("network", "pac-script", root.net-pac-script, "", ""); } }
                         }
                     } }
                     Heading { text: "选项"; }

@@ -1766,7 +1766,7 @@ impl Worker {
                     let port = self
                         .proxy_port()
                         .context("内核没有启用 HTTP 或 mixed 代理端口")?;
-                    platform::enable_proxy(&self.store.dir, "127.0.0.1", port, &self.settings.network.windows_bypass())?;
+                    platform::enable_proxy(&self.store.dir, &crate::system_proxy::target(&self.settings.network, port)?)?;
                     self.proxy_enabled = true;
                     self.status = "系统代理已开启，正常退出时恢复".into();
                 }
@@ -1860,7 +1860,12 @@ impl Worker {
             self.proxy_enabled = false;
             return Ok(());
         };
-        platform::enable_proxy(&self.store.dir, "127.0.0.1", port, &self.settings.network.windows_bypass())
+        // The record of the previous start is put back first.
+        platform::restore_proxy(&self.store.dir)?;
+        self.proxy_enabled = false;
+        platform::enable_proxy(&self.store.dir, &crate::system_proxy::target(&self.settings.network, port)?)?;
+        self.proxy_enabled = true;
+        Ok(())
     }
 
     fn mitm_pem(&self) -> Option<String> {
@@ -4328,6 +4333,8 @@ impl Worker {
         let reaches_runtime = {
             let mut same = old.network.clone();
             same.bypass_domain = next.bypass_domain.clone();
+            same.pac_mode = next.pac_mode;
+            same.pac_script = next.pac_script.clone();
             same != next
         };
         let local = url::Url::parse(&self.settings.endpoint)
@@ -4368,11 +4375,12 @@ impl Worker {
             }
             return Err(error);
         }
-        if self.proxy_enabled && old.network.bypass_domain != self.settings.network.bypass_domain {
+        let (a, b) = (&old.network, &self.settings.network);
+        if self.proxy_enabled && (a.bypass_domain != b.bypass_domain || a.pac_mode != b.pac_mode || (b.pac_mode && a.pac_script != b.pac_script)) {
             let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
             platform::restore_proxy(&self.store.dir)?;
             self.proxy_enabled = false;
-            platform::enable_proxy(&self.store.dir, "127.0.0.1", port, &self.settings.network.windows_bypass())?;
+            platform::enable_proxy(&self.store.dir, &crate::system_proxy::target(&self.settings.network, port)?)?;
             self.proxy_enabled = true;
         }
         if reaches_runtime && self.api.is_some() {

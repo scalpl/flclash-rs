@@ -43,6 +43,7 @@ mod rule_form;
 mod override_form;
 mod proxy_link;
 mod proxy_schema;
+mod system_proxy;
 mod request_ui;
 mod request_view;
 mod requests;
@@ -980,6 +981,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 apply_appearance(&window, &s.settings.appearance);
                 let net = &s.settings.network;
                 window.set_net_bypass(net.bypass_domain.join("\n").into());
+                window.set_net_pac_mode(net.pac_mode);
+                window.set_net_pac_script(net.pac_script.as_str().into());
                 window.set_net_bypass_private(net.bypass_private_route);
                 window.set_net_stack(net.stack.clone().into());
                 window.set_net_interface_mode(
