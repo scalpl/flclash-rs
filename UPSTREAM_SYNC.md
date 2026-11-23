@@ -244,7 +244,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
 | aacc062 | 服务状态 / 策略组卡片标题图标 | 不适用：本项目仪表盘卡片标题无图标 |
 | 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧不适用（本项目服务状态 / 出口 IP 只在手动点击时检测，不自动重试，也没有因路由切换保留的失败状态） |
-| 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 已跟进：分享链接由事件内核 `shareLink.encode` 生成，`core/FlClashCore.exe` 已换为 v0.9.4 安装版的内核（mihomo v1.19.34，见 core/EVENT-CORE-NOTICE.md）；event_core 测试断言 type=httpupgrade 往返 |
+| 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 已跟进：分享链接由事件内核 `shareLink.encode` 生成，`core/FlClashCore.exe` 现由 `scripts/build-core.ps1` 从 v0.9.4 源码（含 Clash.Meta 5b453f8，mihomo v1.19.34）构建，见 core/EVENT-CORE-NOTICE.md；event_core 测试断言 type=httpupgrade 往返 |
 | 49becb3 | 请求页分组默认打开最新组 | 已一致：最近请求倒序后按首次出现分组，列表从顶部（最新组）打开 |
 | 5766b05 / 7140e37 / 7801976 / a0eda19 / f29013b / 2d31f10 / 0a55a31 / 036f462 / 57b9b6c / 96b405f / 3d05b37 | MITM 模块同意、证书信任与显示修复（上游 MITM 仍关闭） | 待核对 |
 | 396f2b5 / 8298573 / 65de33a / 26747be | 内核断开 / 停止原因显示、无配置时开启混合端口 | 8298573 已跟进：worker `core_stop_reason`（连接丢失、自有内核退出、启动 / 重启 / 连接失败时记录，手动断开清除），已停止卡片显示“应用与核心的连接已断开：原因”。396f2b5 / 65de33a 已一致：断开结束本次运行并以错误横幅说明原因。26747be 不适用：桌面端无配置时启动会先初始化配置 |

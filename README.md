@@ -140,7 +140,7 @@ Rust + Slint Windows 原生桌面客户端，参考原版源码迁移功能与�
 - 最近请求：通过原版 FlClashCore 的逐连接事件记录短连接，保留连接结束后的记录；支持搜索、组合筛选、自动跟随与详情。
 - DNS 查询历史：记录域名、类型、发起者、上游、缓存、答案、错误与耗时，支持类型筛选和搜索。
 - 两类历史各保留最近 1,000 条，仅限当前会话；IPC 队列和字段均有上限，本地丢弃事件计数在页面显示。上游内核事件队列也可能在高负载下丢弃，不能保证任意负载下无损。
-- 默认独立内核模式使用本机原版 FlClashCore 副本；只连接通用 HTTP 控制器时无法取得原版事件历史。内核连接页可在停止并断开后切换为通用 mihomo 模式。
+- 默认独立内核模式使用从上游源码构建的 FlClashCore（`scripts/build-core.ps1`，见 core/EVENT-CORE-NOTICE.md）；只连接通用 HTTP 控制器时无法取得原版事件历史。内核连接页可在停止并断开后切换为通用 mihomo 模式。
 - 最近请求入口位于「请求 → 标题下拉 → 最近请求」与仪表盘；DNS 位于「工具 → DNS 查询」与仪表盘。
 
 开源事件内核本机副本来源、哈希及发布边界见 [core/EVENT-CORE-NOTICE.md](core/EVENT-CORE-NOTICE.md)。尚未迁移全局快捷键、开机启动或语言，这轮按用户追问优先完成最近请求。
@@ -179,6 +179,12 @@ GUI 内存显示为本进程 WorkingSetSize；内核堆内存来自 `/memory`，
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 . .\scripts\env.ps1
 cargo test --offline --locked -- --include-ignored
+```
+
+事件内核按需从上游源码重新构建（首次会下载 Go 1.27.4 到 `.dev\go`，并拉取 chen08209/Clash.Meta 的固定提交）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-core.ps1
 ```
 
 真实内核集成测试需要 `core/mihomo.exe`。本项目已附带从官方发布下载并校验的 mihomo v1.19.33 Windows amd64 compatible，来源与 SHA-256 见 `core/NOTICE.md`。

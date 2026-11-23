@@ -1,14 +1,18 @@
-# FlClash 原版事件内核（本机副本）
+# FlClash 原版事件内核（源码构建）
 
-`FlClashCore.exe` 来自本机已经安装的 `C:\Program Files\FlClash\FlClashCore.exe`（FlClash 0.9.4+2026111907，2026-11-23 起；此前为更早安装版本的副本，SHA-256 `d5097d4e…`，mihomo v1.19.33），仅复制到此项目独立运行，没有改动或附加到正在运行的原版进程。
+`FlClashCore.exe` 由 `scripts/build-core.ps1` 从上游源码构建（2026-11-23 起），不再从本机安装的 FlClash 复制：
 
-SHA-256：`866ee89af2ea5c47f228dc3f2f5b876439270d2997928b9b5cfcb560d109b36f`。
+- FlClash `core`（Go 外壳）：chen08209/FlClash v0.9.4 `89791d7c11978bf9b580ba71bffcb00506a17659`；
+- 定制 mihomo：https://github.com/chen08209/Clash.Meta （FlClash 分支），即该提交固定的子模块 `5b453f80dbcee6b3ecfb0415bcace24a48c88707`；
+- 构建方式同上游 `plugins/setup/setup_hooks/lib/src/go_builder.dart` 与 `build_config.yaml`：`CGO_ENABLED=0 go build -trimpath -ldflags="-w -s -X github.com/metacubex/mihomo/constant.Version=v1.19.34" -tags=with_gvisor ./cmd/core`，Go 1.27.4（windows/amd64），源码按提交原样导出（不做 CRLF 转换）。
 
-内含 mihomo 版本：`v1.19.34`（与上游 e57e5ac 一致）。已验证其 `core.init`、`config.setup`、`config.update`、`listener.start` 与 `request` / `requestTraffic` / `dns` 事件协议。
+当前二进制 SHA-256：`bf188f96d387c8be96baea8a8ba2ca0ee2c02e3648cd1ecc30fd372ce27d8a6a`。同一环境重复构建得到相同哈希；与官方安装包的二进制不逐字节相同。
 
-上游开源项目：https://github.com/chen08209/FlClash ，内核包装代码在 `core`，定制 mihomo 子模块为 https://github.com/chen08209/Clash.Meta （FlClash 分支）。协议实现参考 FlClash v0.9.4 `89791d7c11978bf9b580ba71bffcb00506a17659`（此前 `be84736`）；该安装版本与 v0.9.4 发布同日构建，但不声称此提交是本机二进制的确切构建提交。
+此前使用过的副本（只读取，未改动原版安装）：本机安装的 FlClash 0.9.4+2026111907 内核（`866ee89a…`，mihomo v1.19.34），以及更早安装版本的内核（`d5097d4e…`，mihomo v1.19.33）；备份在 `.dev/core-backup/`。
 
-这是本机开发和验证使用的副本。若要对外发布，应从明确固定的上游提交重新构建并提供对应源码与构建信息，依 GPL 许可处理；当前项目没有执行对外发布。
+已验证 `core.init`、`config.setup`、`config.update`、`listener.start`、`shareLink.*`、`proxy.validate` 与 `request` / `requestTraffic` / `dns` 事件协议（完整回归含真实内核测试）。
+
+上游与 Clash.Meta 均为 GPL-3.0；若对外发布，应同时提供上述提交的对应源码与本构建脚本。当前项目没有执行对外发布。
 
 本地事件客户端通过随机命名的、拒绝远程连接且限制为当前所有者 / SYSTEM 的管道启动自己的内核进程。配置、缓存和控制器使用本项目数据目录；退出时仅停止自己的子进程。
 
