@@ -273,6 +273,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     bootstrap::repair_reserved_ports(&store, &mut settings)?;
     // One-time move of in-profile rule-providers to the shared sets.
     rule_sets::migrate(&store, &mut settings)?;
+    // v0.9.4 schema 24: each profile runs its script and added rules together.
+    configuration::migrate_extend_modes(&store, &settings.config_resources)?;
     if args.get(1).is_some_and(|arg| arg == "--initialize") {
         println!(
             "{}",

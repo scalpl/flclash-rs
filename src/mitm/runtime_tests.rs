@@ -107,19 +107,17 @@ fn module_rules_follow_script_transformation_and_precede_extension_rules() {
         ..Default::default()
     });
     let mut p = Profile::default();
-    p.extension.mode = "script".into();
     p.extension.script_id = "script".into();
     let y = build(&f, &s, &p);
     assert_eq!(y["rules"][0], "DOMAIN,module.example,REJECT");
     assert_eq!(y["rules"][1], "DOMAIN,script.example,DIRECT");
-    p.extension.mode = "standard".into();
+    // The added rules follow the module rules, ahead of the script's.
     p.extension
         .rules
         .push(Rule::parse("DOMAIN,extension.example,DIRECT").unwrap());
-    assert_eq!(
-        build(&f, &s, &p)["rules"][1],
-        "DOMAIN,extension.example,DIRECT"
-    );
+    let y = build(&f, &s, &p);
+    assert_eq!(y["rules"][1], "DOMAIN,extension.example,DIRECT");
+    assert_eq!(y["rules"][2], "DOMAIN,script.example,DIRECT");
 }
 
 #[test]

@@ -15,11 +15,20 @@ pub fn accept(
     w.set_configuration_custom(profile.is_some_and(|p| p.custom));
     w.set_configuration_profile_id(profile.map(|p| p.id.as_str()).unwrap_or("").into());
     w.set_configuration_profile_name(profile.map(|p| p.name.as_str()).unwrap_or("").into());
-    w.set_configuration_mode(
-        profile
-            .map(|p| p.extension.mode.as_str())
-            .unwrap_or("standard")
-            .into(),
+    // extend/script.dart: none, then the scripts.
+    let script_id = profile.map(|p| p.extension.script_id.as_str()).unwrap_or("");
+    let names: Vec<SharedString> = std::iter::once(SharedString::from("无"))
+        .chain(resources.scripts.iter().map(|s| s.name.as_str().into()))
+        .collect();
+    if slint::Model::iter(&w.get_configuration_script_names()).ne(names.iter().cloned()) {
+        w.set_configuration_script_names(ModelRc::new(VecModel::from(names)));
+    }
+    w.set_configuration_script_index(
+        resources
+            .scripts
+            .iter()
+            .position(|s| !script_id.is_empty() && s.id == script_id)
+            .map_or(0, |i| i as i32 + 1),
     );
     w.set_configuration_script_id(
         profile

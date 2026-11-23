@@ -952,6 +952,22 @@ fn configuration_examples(
         &[],
     );
     app.invoke_show_configuration();
+    // v0.9.4: the script row sits above the added rules.
+    frame(app, surface, dir, "configuration-extend")?;
+    click(620.0, 118.0);
+    frame(app, surface, dir, "configuration-extend-script-menu")?;
+    click(165.0, 158.0);
+    assert!(
+        calls.borrow().iter().any(|v| v[0] == "script-select" && v[1].is_empty()),
+        "picking none must clear the profile's script"
+    );
+    frame(app, surface, dir, "configuration-extend-picked")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-extend-probe")?;
+    frame(app, surface, dir, "configuration-extend-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-extend-probe")?;
+    click(298.0, 166.0);
     frame(app, surface, dir, "configuration-scripts")?;
     click(970.0, 270.0);
     frame(app, surface, dir, "configuration-script-editor")?;

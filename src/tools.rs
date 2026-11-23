@@ -254,6 +254,12 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     let mut local_names = std::collections::HashMap::new();
     let mut set_labels = std::collections::HashMap::new();
     let mut set_writes: Vec<(std::path::PathBuf, Vec<u8>)> = Vec::new();
+    // The backup's global rules, for profiles an older build saved.
+    let backup_rule_ids: Vec<String> = backup
+        .config_resources
+        .as_ref()
+        .map(|r| r.rules.iter().map(|rule| rule.id.clone()).collect())
+        .unwrap_or_default();
     if let Some(mut resources) = backup.config_resources {
         resources.validate()?;
         let mut group_names = std::collections::HashSet::new();
@@ -419,11 +425,15 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
                 })
                 .collect();
         }
+        item.profile
+            .extension
+            .merge_modes(backup_rule_ids.iter().map(String::as_str));
         if let Some(id) = resource_ids.get(&item.profile.extension.script_id) {
             item.profile.extension.script_id = id.clone();
         } else {
             item.profile.extension.script_id.clear();
         }
+        item.profile.extension.sync_mode();
         item.profile.extension.disabled_global = item
             .profile
             .extension

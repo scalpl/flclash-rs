@@ -200,7 +200,7 @@ export component ConfigurationView inherits Rectangle {
     changed open-nonce=>{root.opened();}
     changed save-nonce=>{root.saved();}
     in property <bool> dark;in property <bool> busy;in property <string> error;
-    in property <string> profile-id;in property <string> profile-name;in property <string> mode;in property <string> script-id;in property <string> match-target;
+    in property <string> profile-id;in property <string> profile-name;in property <[string]> script-names;in property <int> script-index;in property <string> script-id;in property <string> match-target;
     in property <[ConfigurationRuleRow]> rules;in property <[ConfigurationRuleRow]> global-rules;in property <[ConfigurationScriptRow]> scripts;
     in property <[string]> targets;in property <[string]> actions;
     in-out property <string> tab:"rules";
@@ -225,7 +225,7 @@ export component ConfigurationView inherits Rectangle {
     property <string> is-mode;property <string> is-id;property <string> is-name;property <string> is-url;property <bool> is-remote;property <bool> is-visible;
     callback filter-open(string,string);filter-open(label,regex)=>{root.filter-except=label;root.filter-label=label;root.filter-regex=regex;root.filter-visible=true;filter-editor.show();}
     callback rs-close;rs-close=>{root.presets-visible=false;presets-popup.close();root.quick-visible=false;quick-popup.close();root.filter-visible=false;filter-editor.close();root.is-visible=false;is-dialog.close();is-add-menu.close();icon-preview.close();root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();rs-url-popup.close();rs-options.close();rs-add-menu.close();}
-    callback opened;opened=>{root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : root.mode=="script" ? "scripts" : "rules";}
+    callback opened;opened=>{root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     callback saved;saved=>{root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <bool> draft-no-resolve;property <bool> draft-src;
@@ -259,10 +259,16 @@ export component ConfigurationView inherits Rectangle {
         HorizontalLayout {Label {text:root.profile-id=="" ? "规则与脚本" : root.profile-name+(root.custom ? " · 编辑" : " · 扩展");font-size: 22px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
             IconButton {icon:@image-url("icons/close.svg");label:"关闭";enabled:!root.busy;clicked=>{root.delete-visible=false;delete-popup.close();root.delete-pending=false;root.closed();}}
         }
+        // extend/script.dart (v0.9.4): one row picks the script or none; the
+        // added rules run after it.
         if root.profile-id!="" && !root.custom: HorizontalLayout {spacing:10px;
-            Button {label:"标准";primary:root.mode=="standard";enabled:!root.busy;clicked=>{root.request("mode","standard","","","");root.tab="rules";}}
-            Button {label:"脚本";primary:root.mode=="script";enabled:!root.busy;clicked=>{root.request("mode","script","","","");root.tab="scripts";}}
-            Rectangle {horizontal-stretch:1;}
+            Label {text:"扩展脚本";vertical-alignment:center;}
+            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;horizontal-stretch:1;model:root.script-names;current-index:root.script-index;
+                // A pick breaks the binding; follow later changes from Rust.
+                property <int> wanted:root.script-index;
+                changed wanted=>{self.current-index=self.wanted;}
+                // Shows the saved pick until the worker confirms the new one.
+                changed current-index=>{if self.current-index!=root.script-index {root.request("script-select",self.current-index<=0 ? "" : root.scripts[self.current-index - 1].id,"","","");self.current-index=root.script-index;}}}
         }
         if !root.custom: HorizontalLayout {spacing:8px;
             if root.profile-id!="": Button {label:"附加规则";primary:root.tab=="rules";clicked=>{root.tab="rules";}}
@@ -285,7 +291,7 @@ export component ConfigurationView inherits Rectangle {
             Label {text:"匹配目标";}
             ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;horizontal-stretch:1;model:root.targets;current-value:root.match-target=="" ? "MATCH" : root.match-target;selected(value)=>{root.request("match-target",value=="MATCH" ? "" : value,"","","");}}
         }
-        if root.tab=="rules": Label {text:"本配置规则优先于全局规则；目标 MATCH 跟随匹配目标或原配置最后一条 MATCH。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="rules": Label {text:"在脚本之后插入，排在配置规则前面。本配置规则优先于全局规则；目标 MATCH 跟随匹配目标，否则取脚本处理后配置的最后一条 MATCH。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="global": Label {text:root.profile-id=="" ? "全局附加规则。每份配置可分别禁用这些规则。" : "勾选本配置使用的全局规则。规则内容在各配置间共享。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="rule-sets": Label {text:"共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="rule-sets" && root.rule-sets.length==0: Label {text:"暂无规则集";color:Colors.muted;horizontal-alignment:center;}
@@ -363,10 +369,10 @@ export component ConfigurationView inherits Rectangle {
                 Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move",root.tab=="global" ? "global" : "profile",i,max(0,min((root.tab=="global" ? root.global-rules.length : root.rules.length)-1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
             }
         }}
-        if root.tab=="scripts": Label {text:root.profile-id=="" ? "共享脚本资源。可新建、编辑、同步、排序和删除。" : "选择脚本，再次点击取消选择。只有脚本模式会执行所选脚本。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="scripts": Label {text:root.profile-id=="" ? "共享脚本资源。可新建、编辑、同步、排序和删除。" : "共享脚本资源。本配置运行的脚本在上方“扩展脚本”中选择。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="scripts": ListView {vertical-stretch:1;for script[i] in root.scripts: Rectangle {height:86px;border-radius:18px;background:root.script-id==script.id ? Colors.selected : Colors.side;
             HorizontalLayout {padding:10px;spacing:8px;
-                Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:script.detail;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}TouchArea {enabled:root.profile-id!="" && !root.busy;mouse-cursor:pointer;clicked=>{root.request("script-select",script.id,"","","");}}}
+                Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:script.detail;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}}
                 if script.url!="": IconButton {icon:@image-url("icons/refresh.svg");label:"同步脚本";enabled:!root.busy && !script.updating;clicked=>{root.request("script-update",script.id,"","","");}}
                 IconButton {icon:@image-url("icons/edit.svg");label:"编辑脚本";enabled:!root.busy;clicked=>{root.draft-script-token=script.token;root.draft-script-id=script.id;root.draft-name=script.name;root.draft-url=script.url;root.draft-code=script.content;root.original-name=script.name;root.original-url=script.url;root.original-code=script.content;root.discard-code=false;script-editor.show();}}
                 IconButton {icon:@image-url("icons/delete.svg");label:"删除脚本";enabled:!root.busy;clicked=>{root.delete-action="script-delete";root.delete-a=script.id;root.delete-b="";root.delete-name=script.name;delete-popup.show();}}

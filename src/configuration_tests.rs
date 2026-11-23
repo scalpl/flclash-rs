@@ -181,15 +181,16 @@ fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
     let code="async function main(config) { config.mode='global'; config.dns={enable:false}; return config; }";
     let s = h.config("script-save", &["", "transform", "", code]);
     let id = s.settings.config_resources.scripts[0].id.clone();
-    h.config("script-select", &[&id]);
     assert_eq!(
         std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
         old_runtime,
-        "unused script must not reload the core"
+        "an unselected script must not reload the core"
     );
-    h.config("mode", &["script"]);
+    // v0.9.4: the selected script runs and the added rules stay ahead of it.
+    h.config("script-select", &[&id]);
     assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "global");
-    assert_eq!(h.runtime()["rules"][0], "MATCH,DIRECT");
+    assert_eq!(h.runtime()["rules"][0], "DOMAIN,own.invalid,REJECT");
+    assert_eq!(h.runtime()["rules"].as_sequence().unwrap().len(), 2);
     h.fail(
         "script-save",
         &[
@@ -823,4 +824,41 @@ fn mitm_module_rules_do_not_modify_an_attached_external_core() {
     assert!(!client.fixture.0.dir.join("runtime.yaml").exists());
     drop(client);
     assert!(external.api.get(&["version"]).is_ok());
+}
+
+#[test]
+fn stored_profiles_merge_extend_modes_once_on_startup() {
+    use crate::configuration::{migrate_extend_modes, Resources, Rule, Script};
+    let f = Fixture::new();
+    let resources = Resources {
+        scripts: vec![Script { id: "s".into(), name: "s".into(), ..Default::default() }],
+        rules: vec![Rule::parse("DOMAIN,global.invalid,REJECT").unwrap()],
+        ..Default::default()
+    };
+    // Written by an older build: no `merged` key.
+    let old: Vec<serde_json::Value> = [("1", "script", "s"), ("2", "standard", "s"), ("3", "script", "deleted")]
+        .into_iter()
+        .map(|(id, mode, script)| {
+            let mut p = Profile { id: id.into(), name: id.into(), ..Default::default() };
+            p.extension.mode = mode.into();
+            p.extension.script_id = script.into();
+            let mut v = serde_json::to_value(&p).unwrap();
+            v["extension"].as_object_mut().unwrap().remove("merged");
+            v
+        })
+        .collect();
+    f.0.write("profiles.json", &serde_json::to_vec(&old).unwrap()).unwrap();
+    assert_eq!(migrate_extend_modes(&f.0, &resources).unwrap(), 3);
+    let p = f.0.profiles().unwrap();
+    let global = &resources.rules[0].id;
+    assert_eq!((p[0].extension.mode.as_str(), p[0].extension.script_id.as_str()), ("script", "s"));
+    assert!(p[0].extension.disabled_global.contains(global));
+    assert_eq!((p[1].extension.mode.as_str(), p[1].extension.script_id.as_str()), ("standard", ""));
+    assert!(p[1].extension.disabled_global.is_empty());
+    assert_eq!((p[2].extension.mode.as_str(), p[2].extension.script_id.as_str()), ("standard", ""));
+    assert!(p.iter().all(|p| p.extension.merged));
+    // A rule enabled again later stays enabled on the next start.
+    f.0.update_proxy_state("1", |p| { p.extension.disabled_global.clear(); }).unwrap();
+    assert_eq!(migrate_extend_modes(&f.0, &resources).unwrap(), 0);
+    assert!(f.0.profiles().unwrap()[0].extension.disabled_global.is_empty());
 }

@@ -214,11 +214,18 @@ pub fn script_token(script: &Script) -> String {
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(default)]
 pub struct Extension {
+    /// profiles.dart extend_type: v0.9.4 runs the script and the added rules
+    /// together and writes this only from whether a script is set, so an
+    /// older build still reads the profile after a downgrade.
     pub mode: String,
     pub script_id: String,
     pub match_target: String,
     pub rules: Vec<Rule>,
     pub disabled_global: HashSet<String>,
+    /// Set once the schema 24 merge of the two extend modes ran for this
+    /// profile; profiles saved by older builds lack it.
+    #[serde(default)]
+    pub merged: bool,
 }
 impl Default for Extension {
     fn default() -> Self {
@@ -228,6 +235,7 @@ impl Default for Extension {
             match_target: String::new(),
             rules: Vec::new(),
             disabled_global: HashSet::new(),
+            merged: true,
         }
     }
 }
@@ -339,10 +347,12 @@ pub fn mutate(
                 }
             }
             "script-delete" => {
+                // scripts.dart deleteScript: off every profile running it.
                 resources.scripts.retain(|s| s.id != id);
                 for p in profiles.iter_mut() {
                     if p.extension.script_id == id {
                         p.extension.script_id.clear();
+                        p.extension.sync_mode();
                     }
                 }
             }
@@ -355,23 +365,20 @@ pub fn mutate(
                     .find(|p| p.id == selected)
                     .context("配置不存在")?
                     .extension;
-                e.script_id = if e.script_id == id {
-                    String::new()
-                } else {
-                    id.into()
-                };
+                // extend/script.dart: the options row picks a script or none.
+                e.script_id = id.into();
+                e.sync_mode();
             }
             "script-move" => move_item(&mut resources.scripts, arg(0), arg(1))?,
             _ => bail!("未知脚本操作"),
         }
-    } else if action == "mode" || action == "match-target" || action == "rule-enabled" {
+    } else if action == "match-target" || action == "rule-enabled" {
         let e = &mut profiles
             .iter_mut()
             .find(|p| p.id == selected)
             .context("配置不存在")?
             .extension;
         match action {
-            "mode" => e.mode = arg(0).into(),
             "match-target" => e.match_target = arg(0).into(),
             _ => {
                 if arg(1) == "true" {
@@ -463,29 +470,43 @@ pub fn affects_runtime(
     }
     let a = &old.extension;
     let b = &new.extension;
-    if a.mode != b.mode {
-        return true;
-    }
-    if b.mode == "standard" {
-        a.rules != b.rules
-            || a.match_target != b.match_target
-            || a.disabled_global != b.disabled_global
-            || before.rules != after.rules
-    } else {
-        a.script_id != b.script_id
-            || before
+    a.rules != b.rules
+        || a.match_target != b.match_target
+        || a.disabled_global != b.disabled_global
+        || before.rules != after.rules
+        || a.script_id != b.script_id
+        || before
+            .scripts
+            .iter()
+            .find(|s| s.id == a.script_id)
+            .map(|s| &s.content)
+            != after
                 .scripts
                 .iter()
-                .find(|s| s.id == a.script_id)
+                .find(|s| s.id == b.script_id)
                 .map(|s| &s.content)
-                != after
-                    .scripts
-                    .iter()
-                    .find(|s| s.id == b.script_id)
-                    .map(|s| &s.content)
-    }
 }
 impl Extension {
+    pub fn sync_mode(&mut self) {
+        self.mode = if self.script_id.is_empty() { "standard" } else { "script" }.into();
+    }
+    /// database.dart _mergeExtendModes (schema 24) and the legacy backup
+    /// mapping: a profile keeps the rules it applied. One in script mode
+    /// disables every global rule it used to skip; one in standard mode
+    /// drops the script it no longer ran. Runs once per profile.
+    pub fn merge_modes<'a>(&mut self, global_rules: impl IntoIterator<Item = &'a str>) -> bool {
+        if self.merged {
+            return false;
+        }
+        if self.mode == "script" {
+            self.disabled_global.extend(global_rules.into_iter().map(String::from));
+        } else {
+            self.script_id.clear();
+        }
+        self.merged = true;
+        self.sync_mode();
+        true
+    }
     pub fn validate(&self) -> Result<()> {
         if !matches!(self.mode.as_str(), "standard" | "script") {
             bail!("未知扩展模式");
@@ -499,10 +520,11 @@ impl Extension {
         Ok(())
     }
 }
-/// Script runs before common overrides; standard rules are prepended afterwards.
+/// Runs the profile's script before common overrides; the added rules are
+/// prepended afterwards (setup.dart getProfile, v0.9.4 79a6f91).
 pub fn script(base: &mut Value, extension: &Extension, resources: &Resources) -> Result<()> {
     extension.validate()?;
-    if extension.mode != "script" || extension.script_id.is_empty() {
+    if extension.script_id.is_empty() {
         return Ok(());
     }
     let Some(script) = resources
@@ -528,10 +550,9 @@ pub fn script(base: &mut Value, extension: &Extension, resources: &Resources) ->
     *base = serde_yaml::to_value(value)?;
     Ok(())
 }
+/// Added rules go ahead of the rules the script returned; a MATCH
+/// placeholder takes the match target, else the last MATCH target left.
 pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> Result<()> {
-    if extension.mode != "standard" {
-        return Ok(());
-    }
     extension.validate()?;
     let old = match base.get("rules") {
         None | Some(Value::Null) => Vec::new(),
@@ -566,6 +587,28 @@ pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> 
     all.extend(old);
     base["rules"] = Value::Sequence(all);
     Ok(())
+}
+
+/// Schema 24 (v0.9.4 79a6f91) for profiles.json: merges every profile
+/// saved by an older build and clears scripts that no longer exist.
+/// Returns how many profiles changed.
+pub fn migrate_extend_modes(store: &crate::store::Store, resources: &Resources) -> Result<usize> {
+    let mut profiles = store.profiles()?;
+    let mut changed = 0;
+    for profile in &mut profiles {
+        let e = &mut profile.extension;
+        let mut touched = e.merge_modes(resources.rules.iter().map(|r| r.id.as_str()));
+        if !e.script_id.is_empty() && !resources.scripts.iter().any(|s| s.id == e.script_id) {
+            e.script_id.clear();
+            e.sync_mode();
+            touched = true;
+        }
+        changed += touched as usize;
+    }
+    if changed > 0 {
+        store.write("profiles.json", &serde_json::to_vec_pretty(&profiles)?)?;
+    }
+    Ok(changed)
 }
 
 #[cfg(test)]
@@ -625,6 +668,47 @@ mod tests {
         assert_eq!(base["rules"][0], "DOMAIN,own.invalid,last");
         assert_eq!(base["rules"][1], "DOMAIN,global.invalid,REJECT");
         assert_eq!(base["rules"].as_sequence().unwrap().len(), 4);
+    }
+    #[test]
+    fn script_and_added_rules_run_together_and_old_modes_merge_once() {
+        let resources = Resources {
+            scripts: vec![Script {
+                id: "s".into(),
+                content: std::sync::Arc::new(
+                    "function main(c){c.rules=['DOMAIN,script.invalid,DIRECT','MATCH,from-script'];return c}".into(),
+                ),
+                ..Default::default()
+            }],
+            rules: vec![Rule::parse("DOMAIN,global.invalid,REJECT").unwrap()],
+            ..Default::default()
+        };
+        let mut e = Extension {
+            script_id: "s".into(),
+            rules: vec![Rule::parse("DOMAIN,own.invalid,MATCH").unwrap()],
+            ..Default::default()
+        };
+        let mut base: Value = serde_yaml::from_str("rules: ['MATCH,DIRECT']").unwrap();
+        script(&mut base, &e, &resources).unwrap();
+        rules(&mut base, &e, &resources).unwrap();
+        let got: Vec<&str> = base["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(got, ["DOMAIN,own.invalid,from-script", "DOMAIN,global.invalid,REJECT", "DOMAIN,script.invalid,DIRECT", "MATCH,from-script"]);
+        assert!(!e.merge_modes(["x"]), "a new profile is already merged");
+
+        // An old script-mode profile skips the global rules it used to skip.
+        let old: Extension = serde_json::from_str(r#"{"mode":"script","script_id":"s"}"#).unwrap();
+        assert!(!old.merged);
+        e = old.clone();
+        assert!(e.merge_modes(resources.rules.iter().map(|r| r.id.as_str())));
+        assert_eq!((e.mode.as_str(), e.script_id.as_str()), ("script", "s"));
+        assert!(e.disabled_global.contains(&resources.rules[0].id));
+        e.disabled_global.clear();
+        assert!(!e.merge_modes(resources.rules.iter().map(|r| r.id.as_str())), "only once");
+        assert!(e.disabled_global.is_empty());
+        // An old standard-mode profile drops the script it never ran.
+        let mut e: Extension = serde_json::from_str(r#"{"mode":"standard","script_id":"s"}"#).unwrap();
+        assert!(e.merge_modes(["g"]));
+        assert_eq!((e.mode.as_str(), e.script_id.as_str()), ("standard", ""));
+        assert!(e.disabled_global.is_empty());
     }
     #[test]
     fn nested_and_regex_rules_preserve_commas_and_parameters() {
