@@ -49,6 +49,7 @@ pub fn group_summary(
                 .unwrap_or("—")
                 .into(),
             initial: monogram(&name).into(),
+            icon: all[&name]["icon"].as_str().unwrap_or("").into(),
             timed_out: delays
                 .delay(all, &name, &name, false)
                 .0

@@ -28,6 +28,7 @@ mod mitm;
 mod mitm_ui;
 mod network;
 mod appearance;
+mod group_icons;
 mod mitm_find_ui;
 mod platform;
 mod preview;
@@ -142,6 +143,7 @@ fn apply_proxy_groups(window: &AppWindow, groups: Vec<proxies::Group>) {
                 kind: g.kind.into(),
                 now: g.now.into(),
                 initial: g.initial.into(),
+                icon: g.icon.into(),
                 count: g.count,
                 expanded: g.expanded,
                 selectable: g.selectable,
@@ -306,6 +308,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
+    group_icons::install(&window, store.dir.clone());
     if !settings.active_profile.is_empty() {
         window.set_busy(true);
         window.set_status("正在连接内核…".into());
@@ -1161,6 +1164,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_version(s.version.into());
             window.set_mode(s.mode.into());
             window.set_tun(s.tun);
+            window.global::<GroupIcons>().set_revision(s.icon_revision as i32);
             window.set_system_proxy(s.system_proxy);
             window.set_download(s.download.into());
             window.set_upload(s.upload.into());

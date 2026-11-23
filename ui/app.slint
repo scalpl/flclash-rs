@@ -82,8 +82,15 @@ export struct MitmRow { id: string, title: string, subtitle: string, tail: strin
 export struct HotKeyRow {id:int,section:string,label:string,combination:string,bound:bool,failure:string}
 
 export struct RequestRow { id: string, process: string, target: string, outbound: string, network: string, rule: string, up-speed: string, down-speed: string, total: string, upload: string, download: string }
-export struct GroupRow { name: string, kind: string, now: string, initial: string, count: int, expanded: bool, selectable: bool, nodes: [NodeRow], column: int, top: float, height: float, columns: int }
-export struct SummaryGroup {name:string,now:string,initial:string,timed-out:bool}
+export struct GroupRow { name: string, kind: string, now: string, initial: string, icon: string, count: int, expanded: bool, selectable: bool, nodes: [NodeRow], column: int, top: float, height: float, columns: int }
+export struct SummaryGroup {name:string,now:string,initial:string,icon:string,timed-out:bool}
+// widgets/icon.dart CommonTargetIcon: a group's icon once it loads, with the
+// download revision as an argument so a binding redraws when one lands.
+export global GroupIcons {
+    in-out property <int> revision;
+    pure callback present(string, int) -> bool;
+    pure callback resolve(string, int) -> image;
+}
 
 component Action inherits Rectangle {
     in property <bool> destructive:false;
@@ -317,8 +324,11 @@ component ProxyGroupCard inherits Rectangle {
     Rectangle { x: 0px; y: 0px; height: 64px; width: parent.width;
         TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
         HorizontalLayout { padding: 10px; spacing: 12px;
-            if root.icon-style != "隐藏": Rectangle { width: 40px; height: 40px; border-radius: 13px; background: root.icon-style == "色块" ? Theme.side : transparent;
-                Text { text: root.entry.initial; color: Theme.muted; font-size: 20px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            if root.icon-style != "隐藏": Rectangle { width: 40px; height: 40px; border-radius: 13px; background: root.icon-style == "色块" ? Theme.side : transparent; clip: true;
+                property <bool> has-icon: GroupIcons.present(root.entry.icon, GroupIcons.revision);
+                // list.dart _GroupIcon: a 6 px inset in a filled tile, the whole box plain.
+                if self.has-icon: Image { x: root.icon-style == "色块" ? 6px : 0px; y: self.x; width: parent.width - 2 * self.x; height: self.width; source: GroupIcons.resolve(root.entry.icon, GroupIcons.revision); image-fit: contain; }
+                if !self.has-icon: Text { text: root.entry.initial; color: Theme.muted; font-size: 20px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
             }
             VerticalLayout { alignment: center; spacing: 3px;
                 NameLabel { text: root.entry.name; font-size: 16px * Appearance.text-scale; weight: 600; }
@@ -382,8 +392,10 @@ component DashboardGroups inherits Rectangle {
                 x:col*(self.width+root.gap);y:0px;width:(parent.width - (root.column-count - 1)*root.gap)/root.column-count;height:root.tile-height;
                 border-radius:16px;background:touch.has-hover ? Theme.selected : Theme.dark ? #35353c : #efedf1;
                     Rectangle {x:10px;y:10px;width:root.tile-height - 20px;height:root.tile-height - 20px;border-radius:10px;background:Theme.side;
-                        if FlagIcons.present(tile.group.initial): Image {x:(parent.width - 20px)/2;y:(parent.height - 20px)/2;width:20px;height:20px;source:FlagIcons.resolve(tile.group.initial);image-fit:contain;}
-                        if !FlagIcons.present(tile.group.initial): Text {text:tile.group.initial;color:Theme.muted;font-size:(root.tile-height - 20px)*0.434;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}
+                        property <bool> has-icon:GroupIcons.present(tile.group.icon,GroupIcons.revision);
+                        if self.has-icon: Image {x:4px;y:4px;width:parent.width - 8px;height:parent.height - 8px;source:GroupIcons.resolve(tile.group.icon,GroupIcons.revision);image-fit:contain;}
+                        if !self.has-icon && FlagIcons.present(tile.group.initial): Image {x:(parent.width - 20px)/2;y:(parent.height - 20px)/2;width:20px;height:20px;source:FlagIcons.resolve(tile.group.initial);image-fit:contain;}
+                        if !self.has-icon && !FlagIcons.present(tile.group.initial): Text {text:tile.group.initial;color:Theme.muted;font-size:(root.tile-height - 20px)*0.434;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}
                     }
                     VerticalLayout {x:root.tile-height+2px;y:0px;width:max(0px,parent.width - self.x - 14px);height:parent.height;alignment:center;spacing:3px;
                         NameLabel {text:tile.group.name;font-size: 14px * Appearance.text-scale;weight:600;}

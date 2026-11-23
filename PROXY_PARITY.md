@@ -19,6 +19,8 @@
 
 MITM 的界面与协议在原仓库中存在，但该开源提交的 `core/method.go` 未注册 `mitm.*`，`core/common_test.go:mitmAbsent` 明确记录此核心未实现 MITM；`FEATURE_MITM` 默认关闭。用户已确认暂缓 MITM，不能把界面声明当作可复用的内核实现。
 
+策略组图标：按 `widgets/icon.dart` CommonTargetIcon 与 `views/proxies/list.dart` _GroupIcon，列表模式组标题在“色块”（6px 内边距）与“纯图标”样式下显示组的 `icon`，加载前或失败时显示首字符；远程图标由后台线程经本程序代理下载，按 192px 解码，磁盘缓存上限 64 MiB、单个 4 MiB，同一会话每个地址只请求一次；不支持 ICO。图标集与图标选择器尚未迁移。
+
 验证入口：`--render-proxy-regression OUTDIR` 使用 1103 个合成节点，三种布局分别滚动并实际点击最后节点，同时渲染排队 / 运行图标；`worker::proxy_regressions` 使用隔离控制器，验证慢内存流不阻塞连接及缓存切页、慢测速不阻塞切组、不同 URL 的结果隔离。全部为离屏 / 测试配置，不操作用户桌面或生产节点。
 
 ## 0.10.0 按配置恢复策略组状态

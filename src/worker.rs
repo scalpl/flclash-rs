@@ -96,6 +96,8 @@ pub struct Snapshot {
     pub clipboard_revision: u64,
     pub clipboard_text: String,
     pub proxy_groups: Vec<crate::proxies::Group>,
+    /// Moves when a group icon finished downloading.
+    pub icon_revision: u64,
     pub request_page: i32,
     pub proxy_picker: bool,
     pub request_records: Vec<crate::requests::Record>,
@@ -227,6 +229,8 @@ struct Worker {
     unfolded: std::collections::HashSet<String>,
     group_order: Vec<String>,
     delays: crate::delay::State,
+    /// widgets/icon.dart: group icons downloaded in the background.
+    icons: crate::group_icons::Fetcher,
     rates: crate::requests::Rates,
     locate_nonce: i32,
     native: Option<crate::event_core::Client>,
@@ -301,7 +305,9 @@ pub fn run(
     tx: SyncSender<Snapshot>,
     quit: Arc<AtomicBool>,
 ) {
+    let icons = crate::group_icons::Fetcher::new(store.dir.clone());
     let mut worker = Worker {
+        icons,
         mitm_modules: crate::mitm::manager::Manager::new(store.dir.clone()),
         module_rules_live: None,
         configuration_view: 0,
@@ -4595,7 +4601,13 @@ impl Worker {
             .iter()
             .any(|p| p.id == self.settings.active_profile && p.custom);
         let all = &self.proxies["proxies"];
-        let group_summary = crate::dashboard::group_summary(self.groups(), all, &self.delays);
+        let group_names = self.groups();
+        self.icons.want(
+            &self.store.dir,
+            group_names.iter().filter_map(|name| all[name]["icon"].as_str()),
+            self.local_proxy(),
+        );
+        let group_summary = crate::dashboard::group_summary(group_names, all, &self.delays);
         let group_timeouts = group_summary.iter().filter(|group| group.timed_out).count();
         let nodes = if self.page == 1 || self.proxy_picker {
             crate::proxies::nodes_with_context(
@@ -4915,6 +4927,7 @@ impl Worker {
             } else {
                 Vec::new()
             },
+            icon_revision: self.icons.revision.load(std::sync::atomic::Ordering::Relaxed),
             proxy_groups: if self.page == 1 || self.proxy_picker {
                 self.groups()
                     .into_iter()
@@ -4922,6 +4935,7 @@ impl Worker {
                         let kind = all[&name]["type"].as_str().unwrap_or("").to_owned();
                         let expanded = self.unfolded.contains(&name);
                         crate::proxies::Group {
+                            icon: all[&name]["icon"].as_str().unwrap_or("").to_owned(),
                             initial: name
                                 .chars()
                                 .find(|c| c.is_alphanumeric())

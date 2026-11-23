@@ -51,6 +51,8 @@ pub struct Group {
     pub expanded: bool,
     pub selectable: bool,
     pub initial: String,
+    /// The group's `icon`: an http(s) URL or inline base64.
+    pub icon: String,
     pub nodes: Vec<NodeRow>,
 }
 pub fn groups(all: &Value, mode: &str, order: &[String]) -> Vec<String> {

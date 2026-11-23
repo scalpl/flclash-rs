@@ -1516,6 +1516,67 @@ ipv6: true
     surface.set_size(PhysicalSize::new(1176, 816));
     app.global::<crate::Appearance>().set_text_scale(1.0);
     app.set_text_scale_custom(false);
+    // list.dart _GroupIcon and dashboard proxy_groups.dart: inline SVG,
+    // inline PNG, a downloaded icon and the monogram fallback.
+    let icon_dir = std::env::temp_dir().join(format!("flclash-rs-preview-icons-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&icon_dir);
+    crate::group_icons::install(app, icon_dir.clone());
+    let encode = |bytes: &[u8]| -> String {
+        const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+            for i in 0..4 {
+                out.push(if i <= chunk.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+            }
+        }
+        out
+    };
+    let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e5484d"/><path d="M7 12h10M12 7v10" stroke="white" stroke-width="2.4"/></svg>"##;
+    let png = {
+        let img = image::RgbaImage::from_fn(96, 96, |x, y| image::Rgba([(x * 2) as u8, 120, (y * 2) as u8, 255]));
+        let mut out = Vec::new();
+        image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        out
+    };
+    let remote = "https://icons.example.invalid/streaming.png";
+    std::fs::create_dir_all(crate::group_icons::cache_path(&icon_dir, remote).parent().unwrap())?;
+    std::fs::write(crate::group_icons::cache_path(&icon_dir, remote), &png)?;
+    let svg_src = format!("data:image/svg+xml;base64,{}", encode(svg));
+    let png_src = format!("data:image/png;base64,{}", encode(&png));
+    let icon_groups = [("节点选择", svg_src.as_str()), ("流媒体", remote), ("自动选择", png_src.as_str()), ("漏网之鱼", ""), ("未下载", "https://icons.example.invalid/missing.png")];
+    app.set_proxy_layout("列表".into());
+    app.set_page(1);
+    for style in ["色块", "纯图标"] {
+        app.set_proxy_icon(style.into());
+        crate::apply_proxy_groups(
+            app,
+            icon_groups
+                .iter()
+                .map(|(name, icon)| crate::proxies::Group {
+                    name: name.to_string(),
+                    kind: "Selector".into(),
+                    now: "DIRECT".into(),
+                    count: 2,
+                    expanded: false,
+                    selectable: true,
+                    initial: crate::dashboard::monogram(name),
+                    icon: icon.to_string(),
+                    nodes: Vec::new(),
+                })
+                .collect(),
+        );
+        frame(app, surface, dir, if style == "色块" { "group-icons-filled" } else { "group-icons-plain" })?;
+    }
+    app.set_group_summary(ModelRc::new(VecModel::from(
+        icon_groups
+            .iter()
+            .map(|(name, icon)| crate::SummaryGroup { name: (*name).into(), now: "DIRECT".into(), initial: crate::dashboard::monogram(name).into(), icon: (*icon).into(), timed_out: false })
+            .collect::<Vec<_>>(),
+    )));
+    app.set_page(0);
+    frame(app, surface, dir, "group-icons-dashboard")?;
+    let _ = std::fs::remove_dir_all(&icon_dir);
     app.set_page(9);
     frame(app, surface, dir, "general-core-override-entry")?;
     for _ in 0..6 {
@@ -2469,6 +2530,7 @@ pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Err
         crate::apply_proxy_groups(
             &app,
             vec![crate::proxies::Group {
+                icon: String::new(),
                 name: "Large".into(),
                 kind: "Selector".into(),
                 now: "Node 1102".into(),
@@ -2789,6 +2851,7 @@ fn layout_examples(
             .map(|(index, name)| {
                 let kind = all[name]["type"].as_str().unwrap_or("");
                 crate::GroupRow {
+                    icon: "".into(),
                     name: name.clone().into(),
                     kind: kind.into(),
                     now: all[name]["now"].as_str().unwrap_or("").into(),
@@ -2826,6 +2889,7 @@ fn layout_examples(
         make_groups(true)
             .into_iter()
             .map(|g| crate::proxies::Group {
+                icon: g.icon.to_string(),
                 name: g.name.into(),
                 kind: g.kind.into(),
                 now: g.now.into(),
@@ -3741,6 +3805,7 @@ fn layout_examples(
     app.set_group_summary(ModelRc::new(VecModel::from(
         (0..14)
             .map(|i| crate::SummaryGroup {
+                icon: "".into(),
                 name: match i {
                     0 => "🙂 TAGSS".into(),
                     1 => "🌎 国外媒体".into(),
