@@ -237,14 +237,14 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | 79a6f91 | 配置的脚本与附加规则同时生效（脚本先运行，附加规则排在前面；schema 24 迁移） | 已跟进：扩展页以“扩展脚本”下拉（无 / 各脚本）取代标准 / 脚本模式；`configuration::script` / `rules` 不再按模式跳过；`Extension::merge_modes` + `migrate_extend_modes` 在启动时对旧配置做一次 schema 24 迁移（`merged` 标记），备份恢复按备份自身的全局规则映射；`mode` 仍按是否选了脚本写入，便于降级；删除脚本时从所有配置移除 |
 | c8b34f2 | 附加规则可指向命名的自定义出口 | 已跟进：`Rule.custom_exit`、`Extension.exit_targets`、`configuration::resolve_exit` / `ExitContext`；规则表单分流策略 + 出口名称字段；扩展页出口列表与选择弹窗（脚本失败时显示原因，名称取配置文件）；v25 迁移在启动与备份恢复时执行。未迁移：MITM 模块声明的出口（本项目 MITM 模块无出口声明） |
 | e409406 / ab9c4c8 / ee2a4c1 / e6fc915 / a2e77cc / ae6eece / 053ab26 | 扩展页行、入口与标题调整 | 部分：附加规则说明“在脚本之后插入，排在配置规则前面”已加入；其余行 / 入口调整待核对（本项目扩展页仍为标签式） |
-| 51d5c72 | 按配置设置 / 清除单个组的选择 | 待核对 |
+| 51d5c72 | 按配置设置 / 清除单个组的选择 | 不适用：v0.9.4 中 `ProfilesAction.setSelection` 无调用方，无可见行为 |
 | 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 已跟进：`src/system_proxy/` 直接复用上游 proxy 模块源码（mod / pac / windows / wininet，改动见其 UPSTREAM.md），开关、退出、断开、内核停止均走上游 start / stop；关闭时按原版设为直连。旧版 proxy-backup.json 只在启动时恢复一次。未带入：Linux / macOS 写入、`--clear-stale-proxy` 命令行入口（本项目无安装器）。以下为此前的部分实现记录，已被取代：PAC 模式已跟进（`src/system_proxy.rs` 移植 proxy/pac.rs 的回环服务与 `%mixed-port%` 替换、`Network.pac_mode / pac_script`、网络页开关与脚本编辑；`platform.rs` 在 PAC 模式写 AutoConfigURL 并关闭手动代理，手动模式暂时移除原 AutoConfigURL，退出时一并恢复）。未复用：rust_api 的 WinINet 按连接写入（含拨号 / VPN 连接）、WM_ENDSESSION 清理与 --clear-stale-proxy；本项目仍写注册表并以备份记录恢复，仅 Windows |
 | 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 待核对：对 Go 内核无可见差异 |
 | 95842ba / c620dc9 / 7dcc471 / c593a29 / 45df624 | 桌面生命周期与窗口、托盘、自启动、字体改由 rust_api | 待评估复用 |
 | a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
 | aacc062 | 服务状态 / 策略组卡片标题图标 | 不适用：本项目仪表盘卡片标题无图标 |
-| 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 待迁移：涉及事件内核协议与探测缓存 |
-| 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 待核对 |
-| 49becb3 | 请求页分组默认打开最新组 | 待核对 |
+| 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧不适用（本项目服务状态 / 出口 IP 只在手动点击时检测，不自动重试，也没有因路由切换保留的失败状态） |
+| 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 已跟进：分享链接由事件内核 `shareLink.encode` 生成，`core/FlClashCore.exe` 已换为 v0.9.4 安装版的内核（mihomo v1.19.34，见 core/EVENT-CORE-NOTICE.md）；event_core 测试断言 type=httpupgrade 往返 |
+| 49becb3 | 请求页分组默认打开最新组 | 已一致：最近请求倒序后按首次出现分组，列表从顶部（最新组）打开 |
 | 5766b05 / 7140e37 / 7801976 / a0eda19 / f29013b / 2d31f10 / 0a55a31 / 036f462 / 57b9b6c / 96b405f / 3d05b37 | MITM 模块同意、证书信任与显示修复（上游 MITM 仍关闭） | 待核对 |
-| 396f2b5 / 8298573 / 65de33a / 26747be | 内核断开 / 停止原因显示、无配置时开启混合端口 | 待核对 |
+| 396f2b5 / 8298573 / 65de33a / 26747be | 内核断开 / 停止原因显示、无配置时开启混合端口 | 8298573 已跟进：worker `core_stop_reason`（连接丢失、自有内核退出、启动 / 重启 / 连接失败时记录，手动断开清除），已停止卡片显示“应用与核心的连接已断开：原因”。396f2b5 / 65de33a 已一致：断开结束本次运行并以错误横幅说明原因。26747be 不适用：桌面端无配置时启动会先初始化配置 |

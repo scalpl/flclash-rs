@@ -748,6 +748,17 @@ mod tests {
         assert_eq!(decoded[0][0]["name"], "Node A", "{decoded}");
         assert_eq!(decoded[0][0]["server"], "example.invalid");
         assert!(decoded[1].as_array().is_none_or(|v| v.is_empty()), "{decoded}");
+        // v0.9.4 47824d4: HTTPUpgrade shares as type=httpupgrade and reads back.
+        let links = helper
+            .call("shareLink.encode", json!({"proxies": [
+                {"name": "Up", "type": "vless", "server": "example.invalid", "port": 443, "uuid": "00000000-0000-0000-0000-000000000000", "tls": true, "network": "ws",
+                 "ws-opts": {"path": "/up", "v2ray-http-upgrade": true}}
+            ]}))
+            .unwrap();
+        let link = links[0].as_str().unwrap().to_string();
+        assert!(link.contains("type=httpupgrade"), "{link}");
+        let decoded = helper.call("shareLink.decode", json!({"lines": [link]})).unwrap();
+        assert_eq!(decoded[0][0]["ws-opts"]["v2ray-http-upgrade"], true, "{decoded}");
         drop(helper);
         let _ = fs::remove_dir_all(&home);
     }

@@ -691,6 +691,7 @@ export component AppWindow inherits Window {
     in property <bool> owned-core: false;
     // live_status.dart: the core's phase, starting held at least 600 ms.
     in property <bool> core-starting: false;
+    in property <string> core-stop-reason;
     property <bool> core-hold;
     changed core-starting => { if root.core-starting { root.core-hold = true; } }
     core-hold-timer := Timer { interval: 600ms; running: root.core-hold; triggered => { root.core-hold = false; } }
@@ -2196,7 +2197,7 @@ export component AppWindow inherits Window {
                 }
                 VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
                     Text { text: root.live-asking ? "强制重启核心？" : root.core-phase == "stopped" ? "核心已停止" : root.core-phase == "starting" ? "正在启动核心" : "核心运行中"; color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
-                    Text { text: root.live-asking ? "进行中的连接会断开" : root.core-phase == "stopped" ? "应用与核心的连接已断开" : root.core-phase == "starting" ? "正在连接核心" : root.owned-core ? "应用已连接到核心" : "应用已连接到核心（外部内核，由其自身管理）"; color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    Text { text: root.live-asking ? "进行中的连接会断开" : root.core-phase == "stopped" ? (root.core-stop-reason == "" ? "应用与核心的连接已断开" : "应用与核心的连接已断开：" + root.core-stop-reason) : root.core-phase == "starting" ? "正在连接核心" : root.owned-core ? "应用已连接到核心" : "应用已连接到核心（外部内核，由其自身管理）"; color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     // The card's action; a forced restart asks on the card itself.
                     if !root.live-asking && root.core-phase == "stopped": Rectangle { height:44px; border-radius:22px; background:LiveColors.error;
                         Text { text:"重启核心"; color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }

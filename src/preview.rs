@@ -1906,6 +1906,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         app.set_connected(connected);
         app.set_owned_core(owned);
         app.set_core_starting(starting);
+        // 8298573: the stopped card says why.
+        app.set_core_stop_reason(if name == "stopped" { "内核已退出 (exit code: 1)".into() } else { "".into() });
         frame(&app, &surface, dir, &format!("live-status-button-{name}"))?;
         click(1120.0, 48.0);
         frame(&app, &surface, dir, &format!("live-status-{name}"))?;

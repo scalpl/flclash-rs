@@ -1156,6 +1156,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_busy(s.busy);
             window.set_owned_core(s.owned_core);
             window.set_core_starting(s.core_starting);
+            window.set_core_stop_reason(s.core_stop_reason.as_str().into());
             window.set_status(s.status.into());
             let dns = if window.get_page() != 16 || !window.get_history_paused() {
                 Some(s.dashboard_dns)

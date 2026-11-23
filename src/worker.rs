@@ -143,6 +143,7 @@ pub struct Snapshot {
     pub busy: bool,
     pub owned_core: bool,
     pub core_starting: bool,
+    pub core_stop_reason: String,
     pub status: String,
     pub version: String,
     pub mode: String,
@@ -294,6 +295,9 @@ struct Worker {
     proxy_enabled: bool,
     /// live_status.dart CoreStatus.connecting: a start or restart in hand.
     core_starting: bool,
+    /// v0.9.4 8298573 coreStopReason: why the core stopped, kept until it
+    /// runs again or the user disconnects.
+    core_stop_reason: String,
     mitm: Option<crate::mitm::proxy::Proxy>,
     mitm_status: String,
     mitm_trusted: bool,
@@ -391,6 +395,7 @@ pub fn run(
         // SystemProxyQueue: only a start of this run is ever undone.
         proxy_enabled: false,
         core_starting: false,
+        core_stop_reason: String::new(),
         store,
         settings,
         api: None,
@@ -583,6 +588,9 @@ pub fn run(
                     worker.emit(&tx, true);
                 }
                 if let Err(error) = worker.command(command) {
+                    if worker.core_starting && !worker.connected {
+                        worker.core_stop_reason = error.to_string();
+                    }
                     worker.status = error.to_string();
                     worker.error_message = error.to_string();
                     worker.push_log(format!("[客户端] {error:#}"));
@@ -610,6 +618,7 @@ pub fn run(
                         worker.delays.cancel();
                         worker.selections.clear();
                         worker.connected = false;
+                        worker.core_stop_reason = error.to_string();
                         worker.status = error.to_string();
                         worker.error_message = error.to_string();
                         worker.down = "—".into();
@@ -634,6 +643,7 @@ pub fn run(
             if let Ok(Some(code)) = child.try_wait() {
                 worker.status = format!("本客户端启动的内核已退出 ({code})，请检查 data/core.log");
                 worker.error_message = worker.status.clone();
+                worker.core_stop_reason = format!("内核已退出 ({code})");
                 worker.connected = false;
                 worker.memory_epoch = worker.memory_epoch.wrapping_add(1);
                 worker.delays.cancel();
@@ -1633,6 +1643,7 @@ impl Worker {
                 self.stop_system_proxy()?;
                 self.api = None;
                 self.connected = false;
+                self.core_stop_reason.clear();
                 self.previous = None;
                 self.connected_since = None;
                 self.proxies = Value::Null;
@@ -5286,6 +5297,7 @@ impl Worker {
             busy,
             owned_core: self.child.is_some(),
             core_starting: self.core_starting,
+            core_stop_reason: if self.connected { String::new() } else { self.core_stop_reason.clone() },
             status: self.status.clone(),
             version: self.version.clone(),
             mode: self.configs["mode"].as_str().unwrap_or("rule").into(),
