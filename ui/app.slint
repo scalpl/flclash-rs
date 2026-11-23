@@ -1147,6 +1147,9 @@ export component AppWindow inherits Window {
     callback app-override-form(string,string,string)->string;
     in-out property <string> log-level: "info";
     in-out property <string> find-process-mode: "strict";
+    // resources.dart: geo auto update (on by default in v0.9.4) and its interval in hours.
+    in-out property <bool> geo-auto-update: true;
+    in-out property <string> geo-update-interval: "24";
     in-out property <string> selected-group;
     in-out property <string> search;
     in-out property <string> endpoint: "http://127.0.0.1:9090";
@@ -1682,7 +1685,8 @@ export component AppWindow inherits Window {
                     } }
                     Card { height: 236px; VerticalLayout { padding: 22px; spacing: 14px;
                         CheckBox { text: "允许局域网连接"; checked <=> root.allow-lan; }
-                        HorizontalLayout { spacing: 18px; Caption { text: "进程识别"; vertical-alignment: center; } ComboBox { model: ["strict", "always", "off"]; current-value <=> root.find-process-mode; } }
+                        // general.dart (v0.9.4 044f5b5): always, else strict (a process is looked up when a rule needs one).
+                        CheckBox { text: "始终查找进程"; checked: root.find-process-mode == "always"; toggled => { root.find-process-mode = self.checked ? "always" : "strict"; } }
                         HorizontalLayout { spacing: 18px; Caption { text: "日志级别"; vertical-alignment: center; } ComboBox { model: ["info", "warning", "error", "debug", "silent"]; current-value <=> root.log-level; } }
                         Action { label: "验证并保存"; primary: true; enabled: !root.busy; clicked => { root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
                     } }
@@ -1758,7 +1762,7 @@ export component AppWindow inherits Window {
                         Text { text: "排除域名"; color: Theme.text; }
                         TextEdit { text <=> root.net-bypass; font-size: 13px * Appearance.text-scale; height: 140px; }
                         HorizontalLayout { spacing: 8px;
-                            Caption { text: "排除域名仅在系统代理启用时生效。每行一项。"; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                            Caption { text: "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
                             Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain-reset", "", "", ""); } }
                             Action { label: "保存"; primary: true; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain", root.net-bypass, "", ""); } }
                         }
@@ -1802,6 +1806,15 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; }
                 }
                 Caption { text: "显示当前内核的代理集合、规则集合、本机地理数据库与远程图标集。共享规则、脚本、规则集合与图标集在“规则与脚本”中管理。"; wrap: word-wrap; }
+                Card { height: geo-card.preferred-height; geo-card := VerticalLayout { padding: 14px; padding-left: 18px; spacing: 8px;
+                    CheckBox { text: "自动更新"; checked: root.geo-auto-update; enabled: !root.busy; toggled => { root.tool-action("geo-update", self.checked ? "true" : "false", root.geo-update-interval, "", ""); } }
+                    HorizontalLayout { spacing: 10px; alignment: start;
+                        Caption { text: "自动更新间隔"; vertical-alignment: center; }
+                        LineEdit { width: 90px; min-height: 36px; max-height: 36px; text <=> root.geo-update-interval; input-type: InputType.number; enabled: !root.busy; }
+                        Caption { text: "小时"; vertical-alignment: center; }
+                        Action { label: "保存"; enabled: !root.busy; clicked => { root.tool-action("geo-update", root.geo-auto-update ? "true" : "false", root.geo-update-interval, "", ""); } }
+                    }
+                } }
                 if root.resource-rows.length == 0: Caption { text: root.connected ? "当前没有资源，请刷新" : "连接内核后加载资源"; }
                 ListView { vertical-stretch: 1;
                     for row in root.resource-rows: Card { height: 80px;

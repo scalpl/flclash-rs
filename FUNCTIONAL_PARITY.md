@@ -4,7 +4,7 @@
 
 参考源码位于 `.dev/flclash-reference`，上游为 https://github.com/chen08209/FlClash 。
 
-本轮参考提交：`be84736605527034689c95bf27828ff27d912c5e`。
+参考提交：v0.9.4 `89791d7c11978bf9b580ba71bffcb00506a17659`（此前为 `be84736`；v0.9.4 差异的跟进状态见 UPSTREAM_SYNC.md“v0.9.4 跟进”）。
 
 | 原版入口 | 原版实现 | 本版本状态 |
 | --- | --- | --- |

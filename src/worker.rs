@@ -2560,6 +2560,21 @@ impl Worker {
                 self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
                 self.tool_info = "常规设置已验证并保存".into();
             }
+            // resources.dart _updateAutoUpdate / _updateInterval: [enabled, hours].
+            "geo-update" => {
+                let hours: u64 = args.get(1).map(|h| h.trim()).unwrap_or("").parse().map_err(|_| anyhow::anyhow!("自动更新间隔必须是数字"))?;
+                if hours == 0 || hours > 999_999 {
+                    bail!("自动更新间隔必须大于0");
+                }
+                let mut yaml = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
+                let mut patch = serde_yaml::Mapping::new();
+                patch.insert("geo-auto-update".into(), (a == "true").into());
+                patch.insert("geo-update-interval".into(), hours.into());
+                crate::tools::merge(&mut yaml, serde_yaml::Value::Mapping(patch));
+                self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
+                self.last_resource_scan = Instant::now() - crate::subscriptions::CHECK_INTERVAL;
+                self.tool_info = "自动更新设置已保存".into();
+            }
             "resources" => {
                 self.load_resources()?;
                 self.tool_info = "资源列表已刷新".into();
@@ -3331,8 +3346,8 @@ impl Worker {
                 &config,
                 crate::subscriptions::unix_now(),
             )?;
-            if config["geo-auto-update"].as_bool() == Some(true) {
-                let interval = config["geo-update-interval"].as_u64().unwrap_or(24).saturating_mul(3600);
+            if let (true, hours) = crate::tools::geo_update(&config) {
+                let interval = hours.saturating_mul(3600);
                 let now = crate::subscriptions::unix_now();
                 for set in self.icon_sets.sets.iter().filter(|s| s.is_remote() && s.last_update.saturating_add(interval) < now) {
                     self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));

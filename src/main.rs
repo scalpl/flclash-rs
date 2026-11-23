@@ -989,12 +989,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_net_keep_alive_interval(net.keep_alive_interval.to_string().into());
                 window.set_allow_lan(s.general["allow-lan"].as_bool().unwrap_or(false));
                 window.set_log_level(s.general["log-level"].as_str().unwrap_or("info").into());
-                window.set_find_process_mode(
-                    s.general["find-process-mode"]
-                        .as_str()
-                        .unwrap_or("strict")
-                        .into(),
-                );
+                let general: serde_yaml::Value = serde_yaml::to_value(&s.general).unwrap_or_default();
+                window.set_find_process_mode(crate::tools::find_process_mode(&general).into());
+                let (geo, hours) = crate::tools::geo_update(&general);
+                window.set_geo_auto_update(geo);
+                window.set_geo_update_interval(hours.to_string().into());
             }
             if mitm_revision != s.mitm_revision {
                 mitm_revision = s.mitm_revision;

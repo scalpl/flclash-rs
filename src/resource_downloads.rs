@@ -19,13 +19,11 @@ impl Downloads {
         config: &serde_yaml::Value,
         now: u64,
     ) -> Result<()> {
-        if config["geo-auto-update"].as_bool() != Some(true) {
+        let (enabled, hours) = crate::tools::geo_update(config);
+        if !enabled {
             return Ok(());
         }
-        let interval = config["geo-update-interval"]
-            .as_u64()
-            .unwrap_or(24)
-            .saturating_mul(3600);
+        let interval = hours.saturating_mul(3600);
         for script in scripts.iter().filter(|s| {
             !s.url.is_empty()
                 && (s.last_update == 0 || s.last_update.saturating_add(interval) < now)

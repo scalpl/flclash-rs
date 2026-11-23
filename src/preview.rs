@@ -1620,6 +1620,12 @@ ipv6: true
         app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: -120.0 });
     }
     frame(app, surface, dir, "general-core-override-entry-scrolled")?;
+    // resources.dart (v0.9.4): the geo auto update switch and interval.
+    app.set_page(12);
+    frame(app, surface, dir, "resources-auto-update")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "resources-auto-update-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     app.set_page(11);
     // Record physical keys without registering any desktop shortcuts.
     use crate::hotkeys::{Action as HotAction, Binding, Modifier};

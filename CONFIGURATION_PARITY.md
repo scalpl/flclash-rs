@@ -78,7 +78,7 @@
 
 ## 应用级覆写（DNS、虚拟网卡、内核）
 
-按 `override.dart:PatchOverrideTarget` 移植：`dns.dart` DnsView()（只提供 `DnsOverrideKey.normalProfileKeys` 的 11 项）、`network.dart` TunSection / `tun.dart:appTunOverrideSpec`（Windows 的 8 项）、`general/overrides.dart`（测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式，默认值同 `defaultClashConfig`）。页面称“覆写项”，说明文字取原版 dnsOverrideDesc / tunOverrideDesc / generalOverrideDesc。运行配置按 `profile.dart:setupState`：订阅 / 文件配置应用全部覆写；自定义配置不应用应用级 DNS，且自身已设的 TUN 键优先（`ProfileOverrides.overAppTun`），NTP / 嗅探同样以配置自身为准。保存经真实内核校验，失败恢复旧覆写。
+按 `override.dart:PatchOverrideTarget` 移植：`dns.dart` DnsView()（只提供 `DnsOverrideKey.normalProfileKeys` 的 15 项，含 v0.9.4 新增的使用 Hosts / 使用系统 Hosts / 遵守规则 / 缓存算法）、`network.dart` TunSection / `tun.dart:appTunOverrideSpec`（Windows 的 8 项）、`general/overrides.dart`（测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式，默认值同 `defaultClashConfig`）。页面称“覆写项”，说明文字取原版 dnsOverrideDesc / tunOverrideDesc / generalOverrideDesc。运行配置按 `profile.dart:setupState`：订阅 / 文件配置应用全部覆写；自定义配置不应用应用级 DNS，且自身已设的 TUN 键优先（`ProfileOverrides.overAppTun`），NTP / 嗅探同样以配置自身为准。保存经真实内核校验，失败恢复旧覆写。
 
 适配差异：三页放在“进阶配置”的标签中（原版 DNS 在进阶配置，TUN 在网络页，内核在常规页；常规页保留“内核 · 覆写项”入口）；存储仍为 `overrides.yaml`（原版另存键集合），YAML 标签可直接编辑全部覆写，页面不认识的键保留不动；常规页原有的 IPv6 / TCP 并发强制写入改为内核页的可选覆写项，与原版一致。
 

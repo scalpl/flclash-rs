@@ -32,6 +32,20 @@ pub const DEFAULT_BYPASS_DOMAIN: &[&str] = &[
     "192.168.*",
 ];
 
+/// constant.dart windowsLocalBypass: WinINet's entry for every host
+/// without a dot.
+pub const WINDOWS_LOCAL_BYPASS: &str = "<local>";
+
+/// platformDefaultBypassDomain (v0.9.4 ea458b5): Windows lists <local>
+/// among the defaults as an entry the user may remove.
+pub fn default_bypass_domain() -> Vec<String> {
+    let mut list: Vec<String> = DEFAULT_BYPASS_DOMAIN.iter().map(|s| s.to_string()).collect();
+    if cfg!(windows) {
+        list.push(WINDOWS_LOCAL_BYPASS.into());
+    }
+    list
+}
+
 /// models/clash_config.dart privateRouteAddress.
 pub const PRIVATE_ROUTE_ADDRESS: &[&str] = &[
     "0.0.0.0/8",
@@ -72,7 +86,7 @@ impl Default for Network {
     /// NetworkProps(), defaultClashConfig and defaultTun.
     fn default() -> Self {
         Self {
-            bypass_domain: DEFAULT_BYPASS_DOMAIN.iter().map(|s| s.to_string()).collect(),
+            bypass_domain: default_bypass_domain(),
             bypass_private_route: true,
             stack: "mips".into(),
             interface_name_mode: "clear".into(),
@@ -192,9 +206,6 @@ impl Network {
                 entries.push(entry);
             }
         }
-        if !entries.iter().any(|e| e == "<local>") {
-            entries.push("<local>".into());
-        }
         entries.join(";")
     }
 }
@@ -207,9 +218,12 @@ mod tests {
     fn defaults_edits_and_the_bypass_list_follow_upstream() {
         let n = Network::default();
         assert_eq!(n.stack, "mips");
-        assert_eq!(n.bypass_domain.len(), 17);
+        assert_eq!(n.bypass_domain.len(), if cfg!(windows) { 18 } else { 17 });
+        assert_eq!(n.bypass_domain.last().map(String::as_str) == Some("<local>"), cfg!(windows));
+        // Written as given: <local> only when listed.
         let n = n.edit("bypass-domain", "a.example\n\n fe80::1 \nhttp://x/\na.example\n").unwrap();
-        assert_eq!(n.windows_bypass(), "a.example;[fe80::1];http://x;<local>");
+        assert_eq!(n.windows_bypass(), "a.example;[fe80::1];http://x");
+        assert_eq!(n.edit("bypass-domain", "<local>\nb.example").unwrap().windows_bypass(), "<local>;b.example");
         assert_eq!(n.edit("bypass-domain-reset", "").unwrap().bypass_domain, Network::default().bypass_domain);
         assert_eq!(n.edit("interface-name-mode", "自定义").unwrap().interface_name_mode, "custom");
         assert!(n.edit("keep-alive-idle", "-1").is_err());

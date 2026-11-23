@@ -4,7 +4,7 @@
 
 参考仓库：https://github.com/chen08209/FlClash
 
-当前源码基线：`be84736605527034689c95bf27828ff27d912c5e`，本地只读参考目录 `.dev/flclash-reference`。界面框架不同，不能直接合并 Flutter 页面；协议与业务规则需要逐项对照迁移。
+当前源码基线：v0.9.4 `89791d7c11978bf9b580ba71bffcb00506a17659`（2026-11-23 起，此前为 `be84736605527034689c95bf27828ff27d912c5e`），本地只读参考目录 `.dev/flclash-reference`。下文早期条目写的 be84736 指当时的基线；v0.9.4 带来的差异逐项列在“v0.9.4 跟进”一节。界面框架不同，不能直接合并 Flutter 页面；协议与业务规则需要逐项对照迁移。
 
 | 功能 | 上游源码入口 | Rust 适配入口 |
 | --- | --- | --- |
@@ -221,3 +221,28 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 - 主题：`lib/views/theme.dart`（_PureBlackItem、_FontFamilyItem、_TextScaleFactorItem）、`lib/views/font_family.dart`、`lib/common/system_fonts.dart`（_directWriteFamilies、sortFontFamilies）、`models/config.dart:ThemeProps / TextScale`、`common/constant.dart:minTextScale / maxTextScale` → `src/appearance.rs`、`platform.rs:system_font_families / system_text_scale`、`ui/appearance.slint`（全部固定字号乘以文本缩放）、`ui/app.slint` 主题页与字体选择器。
 - 图标集与图标选择器：`lib/models/common.dart:IconSet / IconSetIcon / parseIconSet / matchIconNames / rankIconMatches`、`lib/providers/actions/icon_sets.dart`、`lib/database/icons.dart`（IconRecordsDao、IconSetsDao）、`lib/views/config/icon_sets.dart`、`lib/views/profiles/custom/icon.dart`、`lib/providers/actions/resources.dart:autoUpdate / updateIconSet`、`views/profiles/custom/groups.dart:_showIconPicker` → `src/icon_sets.rs`（解析、匹配、存储、下载任务、合并）、`src/icon_picker.rs`（选择器 / 预览布局）、`ui/icons.slint`（`IconPicker` 全局）、`ui/configuration.slint`（IconPickerPanel、图标集标签）、worker `icon-set-*` / `icon-record-delete`、`group_form` 图标行。
 - 策略组图标：`lib/widgets/icon.dart`（CommonTargetIcon、_decodeIcon、_iconDecodeExtent、ImageCacheWidget）、`lib/common/string.dart:isSvg / getBase64`、`views/proxies/list.dart:_GroupIcon`、`views/dashboard/widgets/proxy_groups.dart` → `src/group_icons.rs`（Fetcher、decode、install）、`GroupIcons` 全局、`proxies::Group.icon`、`SummaryGroup.icon`。
+
+## v0.9.4 跟进（be84736 → 89791d7，125 个提交）
+
+只列与桌面端已迁移功能相关的提交；纯移动端、CI、文档、打包提交不列。
+
+| 提交 | 内容 | 状态 |
+| --- | --- | --- |
+| 044f5b5 | 查找进程默认 strict，开关改为“始终查找进程”，已保存的 off 读作 strict | 已跟进：常规页改为开关；运行配置总写入 `find-process-mode`（`tools::apply_app_settings`） |
+| 1b2ea11 | 地理数据自动更新默认开启 | 已跟进：未设置时视为开启、间隔 24 小时，写入运行配置；资源页加入“自动更新 / 自动更新间隔（小时）”；脚本与图标集的定时更新沿用同一设置 |
+| ea458b5 | Windows 新配置把 `<local>` 列为普通默认排除项，列表按原样写入 | 已跟进：`network::default_bypass_domain`，`windows_bypass` 不再自动追加 `<local>` |
+| 609dfc3 | 不保留 0 混合端口 | 已跟进：读取设置时 0 端口视为未设置，启动时重新选空闲端口并保存 |
+| e1669a6 | 选中的覆写键按原样写入（含空值） | 已一致：覆写表单本来就按原样写入，无需改动 |
+| ca2693a | DNS 覆写增加 respect-rules、use-hosts、use-system-hosts、cache-algorithm | 已跟进：APP_DNS 增至 15 项 |
+| 79a6f91 | 配置的脚本与附加规则同时生效（脚本先运行，附加规则排在前面；schema 24 迁移） | 待迁移 |
+| c8b34f2 | 附加规则可指向命名的自定义出口 | 待迁移 |
+| e409406 / ab9c4c8 / ee2a4c1 / e6fc915 / a2e77cc / ae6eece / 053ab26 | 扩展页行、入口与标题调整 | 待迁移（随 79a6f91） |
+| 51d5c72 | 按配置设置 / 清除单个组的选择 | 待核对 |
+| 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 待评估：PAC 模式待迁移；rust_api 复用待评估 |
+| 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 待核对：对 Go 内核无可见差异 |
+| 95842ba / c620dc9 / 7dcc471 / c593a29 / 45df624 | 桌面生命周期与窗口、托盘、自启动、字体改由 rust_api | 待评估复用 |
+| a89b339 / c6d1b4d / 83747cc / aacc062 / 408aaa9 | 仪表盘实时状态卡片 | 待迁移 |
+| 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 待核对 |
+| 49becb3 | 请求页分组默认打开最新组 | 待核对 |
+| 5766b05 / 7140e37 / 7801976 / a0eda19 / f29013b / 2d31f10 / 0a55a31 / 036f462 / 57b9b6c / 96b405f / 3d05b37 | MITM 模块同意、证书信任与显示修复（上游 MITM 仍关闭） | 待核对 |
+| 396f2b5 / 8298573 / 65de33a / 26747be | 内核断开 / 停止原因显示、无配置时开启混合端口 | 待核对 |

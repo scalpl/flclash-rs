@@ -198,10 +198,16 @@ pub const APP_DNS: Spec = Spec {
     id: "dns",
     title: "DNS",
     keys: DNS.keys,
+    // v0.9.4 ca2693a adds use-hosts, use-system-hosts, respect-rules and
+    // cache-algorithm to normalProfileKeys.
     only: &[
         "listen",
+        "use-hosts",
+        "use-system-hosts",
         "ipv6",
+        "respect-rules",
         "prefer-h3",
+        "cache-algorithm",
         "enhanced-mode",
         "fake-ip-filter",
         "fake-ip-filter-mode",
@@ -727,13 +733,14 @@ mod tests {
         let form = OverrideForm::open(&APP_DNS, "").unwrap();
         let add = form.rows().pop().unwrap();
         assert_eq!(add.title, "添加覆写项");
-        assert_eq!(add.keys.len(), 11);
+        assert_eq!(add.keys.len(), 15);
         assert!(!add.keys.contains(&"nameserver-policy".to_string()));
-        let mut form = OverrideForm::open(&APP_DNS, "respect-rules: true
+        assert!(add.keys.contains(&"respect-rules".to_string()) && add.keys.contains(&"cache-algorithm".to_string()));
+        let mut form = OverrideForm::open(&APP_DNS, "hosts-file: x
 ").unwrap();
-        assert!(form.edit("add", "", "respect-rules").is_err(), "not offered app-wide");
+        assert!(form.edit("add", "", "nameserver-policy").is_err(), "not offered app-wide");
         form.edit("add", "", "enhanced-mode").unwrap();
-        assert_eq!(form.code(), "respect-rules: true
+        assert_eq!(form.code(), "hosts-file: x
 enhanced-mode: redir-host
 ", "unknown keys stay");
 

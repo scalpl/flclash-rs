@@ -845,3 +845,46 @@ mod tests {
         server.join().unwrap();
     }
 }
+
+/// FlClash v0.9.4 common/task.dart writes these app settings into every
+/// runtime config: find-process-mode is always or strict (044f5b5: strict
+/// by default, a saved off reads as strict) and geo auto update is on by
+/// default every 24 hours (1b2ea11).
+pub fn apply_app_settings(yaml: &mut serde_yaml::Value, overrides: &serde_yaml::Value) {
+    yaml["find-process-mode"] = find_process_mode(overrides).into();
+    let (enabled, hours) = geo_update(overrides);
+    yaml["geo-auto-update"] = enabled.into();
+    yaml["geo-update-interval"] = hours.into();
+}
+
+pub fn find_process_mode(overrides: &serde_yaml::Value) -> &'static str {
+    if overrides["find-process-mode"].as_str() == Some("always") { "always" } else { "strict" }
+}
+
+/// PatchClashConfig.geoAutoUpdate / geoUpdateInterval: (enabled, hours).
+pub fn geo_update(overrides: &serde_yaml::Value) -> (bool, u64) {
+    let enabled = overrides["geo-auto-update"].as_bool().unwrap_or(true);
+    let hours = overrides["geo-update-interval"].as_u64().filter(|h| *h > 0).unwrap_or(24);
+    (enabled, hours)
+}
+
+#[cfg(test)]
+mod app_setting_tests {
+    #[test]
+    fn app_settings_follow_v094_defaults() {
+        let mut yaml = serde_yaml::Value::Mapping(Default::default());
+        yaml["find-process-mode"] = "off".into();
+        super::apply_app_settings(&mut yaml, &serde_yaml::from_str("{}").unwrap());
+        assert_eq!(yaml["find-process-mode"], "strict");
+        assert_eq!(yaml["geo-auto-update"], true);
+        assert_eq!(yaml["geo-update-interval"], 24);
+        let overrides = serde_yaml::from_str("find-process-mode: always\ngeo-auto-update: false\ngeo-update-interval: 6").unwrap();
+        super::apply_app_settings(&mut yaml, &overrides);
+        assert_eq!(yaml["find-process-mode"], "always");
+        assert_eq!(yaml["geo-auto-update"], false);
+        assert_eq!(yaml["geo-update-interval"], 6);
+        let off = serde_yaml::from_str("find-process-mode: off\ngeo-update-interval: 0").unwrap();
+        assert_eq!(super::find_process_mode(&off), "strict");
+        assert_eq!(super::geo_update(&off), (true, 24));
+    }
+}

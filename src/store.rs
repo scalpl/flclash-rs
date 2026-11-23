@@ -219,6 +219,10 @@ impl Store {
         }
         let mut settings: Settings = serde_json::from_slice(&fs::read(file)?)
             .context("设置文件损坏，请检查 settings.json")?;
+        // v0.9.4 609dfc3: a mixed port of 0 is never kept.
+        if settings.managed_port == Some(0) {
+            settings.managed_port = None;
+        }
         settings.secret = match std::env::var("MIHOMO_SECRET") {
             Ok(secret) => secret,
             Err(_) if self.dir.join("secret.dpapi").is_file() => {
@@ -694,6 +698,7 @@ impl Store {
             crate::tools::merge(&mut yaml, overrides.clone());
         }
         settings.network.after_overrides(&mut yaml);
+        crate::tools::apply_app_settings(&mut yaml, &overrides);
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources)?;
         }
