@@ -1136,6 +1136,7 @@ impl Worker {
             Command::Tool(action, _) => matches!(
                 action.as_str(),
                 "save-overrides"
+                    | "network"
                     | "save-app-override"
                     | "save-general"
                     | "backup"
@@ -1735,7 +1736,7 @@ impl Worker {
                     let port = self
                         .proxy_port()
                         .context("内核没有启用 HTTP 或 mixed 代理端口")?;
-                    platform::enable_proxy(&self.store.dir, "127.0.0.1", port)?;
+                    platform::enable_proxy(&self.store.dir, "127.0.0.1", port, &self.settings.network.windows_bypass())?;
                     self.proxy_enabled = true;
                     self.status = "系统代理已开启，正常退出时恢复".into();
                 }
@@ -1829,7 +1830,7 @@ impl Worker {
             self.proxy_enabled = false;
             return Ok(());
         };
-        platform::enable_proxy(&self.store.dir, "127.0.0.1", port)
+        platform::enable_proxy(&self.store.dir, "127.0.0.1", port, &self.settings.network.windows_bypass())
     }
 
     fn mitm_pem(&self) -> Option<String> {
@@ -2269,6 +2270,12 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
                 self.sync_logs();
+                return Ok(());
+            }
+            "network" => {
+                let next = self.settings.network.edit(a, args.get(1).map(String::as_str).unwrap_or(""))?;
+                self.settings_revision = self.settings_revision.wrapping_add(1);
+                self.save_network(next)?;
                 return Ok(());
             }
             "proxy-behavior" => {
@@ -4094,6 +4101,75 @@ impl Worker {
                 self.error_message = error.to_string();
             }
         }
+        Ok(())
+    }
+    /// network.dart's rows: saved with the settings; a change that reaches
+    /// the runtime is checked by the core and reloaded like the overrides,
+    /// and the system proxy takes a new bypass list at once.
+    fn save_network(&mut self, next: crate::network::Network) -> Result<()> {
+        if next == self.settings.network {
+            return Ok(());
+        }
+        self.delays.cancel();
+        let old = self.settings.clone();
+        let reaches_runtime = {
+            let mut same = old.network.clone();
+            same.bypass_domain = next.bypass_domain.clone();
+            same != next
+        };
+        let local = url::Url::parse(&self.settings.endpoint)
+            .is_ok_and(|u| matches!(u.host_str(), Some("127.0.0.1" | "localhost")));
+        if reaches_runtime && local {
+            if let Some(api) = &self.api {
+                api.get(&["version"])?;
+            }
+        }
+        let mut settings = self.settings.clone();
+        settings.network = next;
+        self.store.save_settings(&settings)?;
+        self.settings = settings;
+        let old_runtime = std::fs::read(self.store.dir.join("runtime.yaml")).ok();
+        let mut attempted_reload = false;
+        let result = (|| -> Result<()> {
+            if !reaches_runtime || self.settings.active_profile.is_empty() {
+                return Ok(());
+            }
+            let runtime = self.store.runtime(&self.settings)?;
+            crate::bootstrap::validate(std::path::Path::new(&self.settings.core_path), &self.store.dir, &runtime)?;
+            if self.api.is_some() && local {
+                let payload = std::fs::read_to_string(runtime)?;
+                attempted_reload = true;
+                self.reload_profile(&payload, &self.settings.active_profile)?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = result {
+            self.store.save_settings(&old)?;
+            self.settings = old;
+            let _ = self.store.runtime(&self.settings);
+            if attempted_reload {
+                if let Some(old_runtime) = old_runtime {
+                    self.reload_profile(&String::from_utf8_lossy(&old_runtime), &self.settings.active_profile)
+                        .context("保存网络设置失败，恢复旧内核也失败")?;
+                }
+            }
+            return Err(error);
+        }
+        if self.proxy_enabled && old.network.bypass_domain != self.settings.network.bypass_domain {
+            let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
+            platform::restore_proxy(&self.store.dir)?;
+            self.proxy_enabled = false;
+            platform::enable_proxy(&self.store.dir, "127.0.0.1", port, &self.settings.network.windows_bypass())?;
+            self.proxy_enabled = true;
+        }
+        if reaches_runtime && self.api.is_some() {
+            self.poll()?;
+        }
+        self.status = if reaches_runtime && self.api.is_some() && local {
+            "网络设置已验证、保存并重新加载".into()
+        } else {
+            "网络设置已保存".into()
+        };
         Ok(())
     }
     fn save_overrides(&mut self, text: &str) -> Result<()> {

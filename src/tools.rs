@@ -49,6 +49,8 @@ struct Backup {
     #[serde(default)]
     proxy_behavior: Option<crate::selection::Preferences>,
     #[serde(default)]
+    network: Option<crate::network::Network>,
+    #[serde(default)]
     hotkeys: Option<Vec<crate::hotkeys::Binding>>,
     overrides: String,
     profiles: Vec<SavedProfile>,
@@ -167,6 +169,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         request_view: Some(settings.request_view.clone()),
         dashboard_view: Some(settings.dashboard_view.clone()),
         proxy_behavior: Some(settings.proxy_behavior.clone()),
+        network: Some(settings.network.clone()),
         hotkeys: Some(settings.hotkeys.clone()),
         overrides: overrides(store)?,
         profiles,
@@ -348,6 +351,10 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     if let Some(behavior) = backup.proxy_behavior {
         behavior.validate()?;
         restored_settings.proxy_behavior = behavior;
+    }
+    if let Some(network) = backup.network {
+        network.validate()?;
+        restored_settings.network = network;
     }
     if let Some(bindings) = backup.hotkeys {
         crate::hotkeys::validate(&bindings)?;
@@ -557,6 +564,7 @@ mod tests {
             request_view: None,
             dashboard_view: None,
             proxy_behavior: None,
+            network: None,
             hotkeys: None,
             config_resources: None,
             overrides: "{}".into(),
@@ -625,6 +633,7 @@ mod tests {
                     std::collections::BTreeMap::from([("source".into(), 196.0)]),
                 )]),
             },
+            network: crate::network::Network { stack: "gvisor".into(), keep_alive_idle: 60, ..Default::default() },
             secret: "never-export".into(),
             ..Default::default()
         };
@@ -659,6 +668,7 @@ mod tests {
         assert_eq!(local.proxy_sort, "延迟");
         assert!(local.hide_timeouts);
         assert_eq!(local.proxy_behavior, settings.proxy_behavior);
+        assert_eq!(local.network, settings.network);
         assert_eq!(local.request_view, settings.request_view);
         assert_eq!(local.dashboard_view, settings.dashboard_view);
         assert_eq!(target.profiles().unwrap().len(), 1);
@@ -704,6 +714,7 @@ mod tests {
             request_view: None,
             dashboard_view: None,
             proxy_behavior: None,
+            network: None,
             hotkeys: None,
             overrides: "ipv6: true".into(),
             profiles: vec![SavedProfile {

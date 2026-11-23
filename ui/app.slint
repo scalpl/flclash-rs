@@ -94,13 +94,15 @@ component Action inherits Rectangle {
     accessible-label: root.label;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
-    min-width: 86px;
+    // A narrower minimum for a row of tabs that must fit a narrow window.
+    in property <length> least: 86px;
+    min-width: root.least;
     height: 36px;
     border-radius: 18px;
     background: !enabled ? Theme.border : touch.has-hover ? Theme.selected : primary ? (root.destructive ? #ba1a1a : Theme.accent) : Theme.side;
     opacity: enabled ? 1 : 0.5;
     HorizontalLayout {
-        padding-left: 16px; padding-right: 16px;
+        padding-left: root.least < 86px ? 6px : 16px; padding-right: root.least < 86px ? 6px : 16px;
         Text { text: label; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.dark ? #241537 : white) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px; }
     }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -1092,7 +1094,16 @@ export component AppWindow inherits Window {
     // the app-wide override pages.
     in-out property <[ProxyFormRow]> app-override-rows;
     in-out property <string> app-override-issues;
-    in-out property <string> app-override-page: "dns";
+    in-out property <string> app-override-page: "network";
+    // network.dart NetworkListView (desktop rows).
+    in-out property <string> net-bypass;
+    in-out property <bool> net-bypass-private: true;
+    in-out property <string> net-stack: "mips";
+    in-out property <string> net-interface-mode: "清空";
+    in-out property <string> net-interface-name;
+    in-out property <bool> net-disable-keep-alive;
+    in-out property <string> net-keep-alive-idle: "15";
+    in-out property <string> net-keep-alive-interval: "30";
     in-out property <string> app-override-code;
     in-out property <bool> app-override-blocked;
     callback app-override-form(string,string,string)->string;
@@ -1531,7 +1542,7 @@ export component AppWindow inherits Window {
                             MenuRow { label: "主题"; detail: root.dark ? "深色" : "浅色"; clicked => { root.page=8; root.navigate(8); } }
                             MenuRow { label: "快捷键管理"; clicked => { root.page=17; root.navigate(17); } }
                             MenuRow { label: "备份与恢复"; detail: "本地 / WebDAV"; clicked => { root.page=10; root.navigate(10); } }
-                            MenuRow { label: "进阶配置"; detail: "DNS、虚拟网卡、内核与 YAML 覆写"; clicked => { root.app-override-code=root.app-override-page=="yaml" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
+                            MenuRow { label: "进阶配置"; detail: "网络、DNS、虚拟网卡、内核与 YAML 覆写"; clicked => { root.app-override-code=root.app-override-page=="yaml" || root.app-override-page=="network" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
                             MenuRow { label: "MITM"; detail: root.mitm-enabled ? "已启用" : "未启用"; clicked => { root.page=18; root.navigate(18); } }
                             MenuRow { label: "常规"; clicked => { root.page=9; root.navigate(9); } }
                             MenuRow { label: "内核连接"; clicked => { root.page=7; root.navigate(7); } }
@@ -1655,17 +1666,50 @@ export component AppWindow inherits Window {
             }
             if root.page == 11: VerticalLayout { spacing: 12px;
                 HorizontalLayout { spacing: 8px;
-                    for tab in [{id:"dns",name:"DNS"},{id:"tun",name:"虚拟网卡"},{id:"general",name:"内核"},{id:"yaml",name:"YAML"}]: Action { label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id != "yaml" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
+                    for tab in [{id:"network",name:"网络"},{id:"dns",name:"DNS"},{id:"tun",name:"虚拟网卡"},{id:"general",name:"内核"},{id:"yaml",name:"YAML"}]: Action { least: 64px; horizontal-stretch: 0; label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id != "yaml" && tab.id != "network" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 if root.app-override-page == "yaml": Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"; wrap: word-wrap; }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px; vertical-stretch: 1; }
-                if root.app-override-page != "yaml": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。" : root.app-override-page == "tun" ? "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。" : "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"; }
-                if root.app-override-page != "yaml" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? "无法保存：" : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
-                if root.app-override-page != "yaml": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
+                if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
+                    Heading { text: "系统"; }
+                    Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { padding: 18px; spacing: 10px;
+                        HorizontalLayout { spacing: 12px; Text { text: "系统代理"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
+                        Text { text: "排除域名"; color: Theme.text; }
+                        TextEdit { text <=> root.net-bypass; font-size: 13px; height: 140px; }
+                        HorizontalLayout { spacing: 8px;
+                            Caption { text: "排除域名仅在系统代理启用时生效。每行一项。"; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                            Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain-reset", "", "", ""); } }
+                            Action { label: "保存"; primary: true; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-domain", root.net-bypass, "", ""); } }
+                        }
+                    } }
+                    Heading { text: "选项"; }
+                    Card { height: net-card-2.preferred-height; net-card-2 := VerticalLayout { padding: 18px; spacing: 10px;
+                        HorizontalLayout { spacing: 12px; Text { text: "虚拟网卡"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: "栈模式"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } ComboBox { width: 160px; model: ["gvisor", "system", "mixed", "mips"]; current-value <=> root.net-stack; enabled: !root.busy; selected(value) => { root.tool-action("network", "stack", value, "", ""); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: "出站网卡"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } ComboBox { width: 160px; model: ["清空", "跟随配置", "自定义"]; current-value <=> root.net-interface-mode; enabled: !root.busy; selected(value) => { root.tool-action("network", "interface-name-mode", value, "", ""); } } }
+                        if root.net-interface-mode == "自定义": HorizontalLayout { spacing: 12px; Text { text: "网卡名称"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } LineEdit { width: 160px; height: 34px; text <=> root.net-interface-name; enabled: !root.busy; accepted => { root.tool-action("network", "interface-name", root.net-interface-name, "", ""); } } }
+                        Caption { text: "虚拟网卡仅在管理员模式生效。"; wrap: word-wrap; }
+                    } }
+                    Heading { text: "虚拟网卡"; }
+                    Card { height: net-card-3.preferred-height; net-card-3 := VerticalLayout { spacing: 0px;
+                        HorizontalLayout { padding: 18px; spacing: 12px; Text { text: "绕过私有路由地址"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.net-bypass-private; enabled: !root.busy; clicked => { root.tool-action("network", "bypass-private-route", root.net-bypass-private ? "false" : "true", "", ""); } } }
+                        MenuRow { label: "覆写项"; detail: "MTU、严格路由、路由地址等"; clicked => { root.app-override-page = "tun"; root.app-override-blocked = false; root.app-override-code = root.app-override-form("open", "tun", root.override-text); } }
+                    } }
+                    Heading { text: "出站"; }
+                    Card { height: net-card-4.preferred-height; net-card-4 := VerticalLayout { padding: 18px; spacing: 10px;
+                        HorizontalLayout { spacing: 12px; Text { text: "禁用 TCP 保持活动"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.net-disable-keep-alive; enabled: !root.busy; clicked => { root.tool-action("network", "disable-keep-alive", root.net-disable-keep-alive ? "false" : "true", "", ""); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: "TCP 保持活动空闲时间（秒）"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } LineEdit { width: 160px; height: 34px; text <=> root.net-keep-alive-idle; enabled: !root.busy; input-type: number; accepted => { root.tool-action("network", "keep-alive-idle", root.net-keep-alive-idle, "", ""); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: "TCP保持活动间隔（秒）"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } LineEdit { width: 160px; height: 34px; text <=> root.net-keep-alive-interval; enabled: !root.busy; input-type: number; accepted => { root.tool-action("network", "keep-alive-interval", root.net-keep-alive-interval, "", ""); } } }
+                    } }
+                    Caption { text: "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"; wrap: word-wrap; }
+                } }
+                if root.app-override-page != "yaml" && root.app-override-page != "network": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。" : root.app-override-page == "tun" ? "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。" : "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"; }
+                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? "无法保存：" : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
+                if root.app-override-page != "yaml" && root.app-override-page != "network": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
                     for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
                 } }
-                HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => {
+                if root.app-override-page != "network": HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => {
                     if root.app-override-page == "yaml" { root.tool-action("save-overrides", root.override-text, "", "", ""); }
                     else { root.app-override-code = root.app-override-form("code","",""); if root.app-override-issues != "" { root.app-override-blocked = true; } else { root.tool-action("save-app-override", root.app-override-page, root.app-override-code, "", ""); } }
                 } } }

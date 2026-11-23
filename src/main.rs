@@ -26,6 +26,7 @@ mod log_ui;
 mod logs;
 mod mitm;
 mod mitm_ui;
+mod network;
 mod mitm_find_ui;
 mod platform;
 mod preview;
@@ -950,6 +951,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_proxy_icon(s.settings.proxy_icon.into());
                 window.set_hide_timeouts(s.settings.hide_timeouts);
                 window.set_override_text(s.override_text.into());
+                let net = &s.settings.network;
+                window.set_net_bypass(net.bypass_domain.join("\n").into());
+                window.set_net_bypass_private(net.bypass_private_route);
+                window.set_net_stack(net.stack.clone().into());
+                window.set_net_interface_mode(
+                    crate::network::INTERFACE_NAME_MODES
+                        .iter()
+                        .find(|(m, _)| *m == net.interface_name_mode)
+                        .map_or("清空", |(_, l)| l)
+                        .into(),
+                );
+                window.set_net_interface_name(net.interface_name.clone().into());
+                window.set_net_disable_keep_alive(net.disable_keep_alive);
+                window.set_net_keep_alive_idle(net.keep_alive_idle.to_string().into());
+                window.set_net_keep_alive_interval(net.keep_alive_interval.to_string().into());
                 window.set_allow_lan(s.general["allow-lan"].as_bool().unwrap_or(false));
                 window.set_log_level(s.general["log-level"].as_str().unwrap_or("info").into());
                 window.set_find_process_mode(

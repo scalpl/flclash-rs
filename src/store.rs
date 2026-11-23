@@ -36,6 +36,8 @@ pub struct Settings {
     pub hotkeys: Vec<crate::hotkeys::Binding>,
     /// The app's own `mitm` section; the fixed upstream core has no handler yet.
     pub mitm: crate::mitm::Mitm,
+    /// network.dart's desktop rows.
+    pub network: crate::network::Network,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -70,6 +72,7 @@ impl Default for Settings {
             proxy_behavior: Default::default(),
             hotkeys: Vec::new(),
             mitm: Default::default(),
+            network: Default::default(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -665,6 +668,7 @@ impl Store {
                 .into_iter()
                 .filter_map(|k| yaml.get(k).filter(|v| v.is_mapping()).map(|v| (k, v.clone())))
                 .collect();
+            crate::network::Network::before_overrides(&mut yaml);
             let mut app = overrides.clone();
             if let Some(map) = app.as_mapping_mut() {
                 map.shift_remove("dns");
@@ -683,8 +687,10 @@ impl Store {
                 crate::tools::merge(&mut yaml, patch.into());
             }
         } else {
+            crate::network::Network::before_overrides(&mut yaml);
             crate::tools::merge(&mut yaml, overrides.clone());
         }
+        settings.network.after_overrides(&mut yaml);
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources)?;
         }

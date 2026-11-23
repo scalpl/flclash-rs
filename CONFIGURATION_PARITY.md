@@ -82,6 +82,12 @@
 
 适配差异：三页放在“进阶配置”的标签中（原版 DNS 在进阶配置，TUN 在网络页，内核在常规页；常规页保留“内核 · 覆写项”入口）；存储仍为 `overrides.yaml`（原版另存键集合），YAML 标签可直接编辑全部覆写，页面不认识的键保留不动；常规页原有的 IPv6 / TCP 并发强制写入改为内核页的可选覆写项，与原版一致。
 
+## 网络页
+
+按 `views/config/network.dart` 的 NetworkListView（Windows 桌面行）移植为 `src/network.rs` 与“进阶配置 → 网络”标签：系统（系统代理、排除域名，默认值同 defaultBypassDomain，按 `plugins/proxy windowsBypassList` 写入 ProxyOverride：去尾部斜杠、裸 IPv6 加方括号、去重并追加 `<local>`，关闭系统代理时恢复原值）；选项（虚拟网卡、栈模式 gvisor / system / mixed / mips，默认 mips；出站网卡 清空 / 跟随配置 / 自定义与网卡名称）；虚拟网卡（绕过私有路由地址，默认开启，以及进入覆写项）；出站（禁用 TCP 保持活动、空闲时间 15 秒、间隔 30 秒，范围 0–4294967295）。运行配置按 `common/task.dart`：覆写前把 TUN 的 dns-hijack 设为 any:53，覆写后写入 interface-name、keep-alive 三项，以及 TUN 的 device（FlClash）、stack、auto-route、auto-detect-interface，开启绕过时追加 privateRouteAddress 到 route-exclude-address。改动经真实内核校验并重新加载，失败恢复旧设置；排除域名只影响系统代理，启用时即时重新应用。网络设置随 ZIP 备份恢复。
+
+适配差异：系统代理和虚拟网卡开关沿用本程序的即时开关（原版持久保存并在启动时应用）；原版 Windows 的“UWP 回环解锁”依赖随包的 EnableLoopback.exe，这里未提供；Linux 的路由标记与 macOS 的自动设置系统 DNS 不适用。
+
 ## 子规则：与原版一致
 
 原版 be847366 自定义配置没有 sub-rules。本项目早期版本曾提供“子规则”分类，2026-11-19 用户先授权保留、随后要求整体对齐上游，现已移除该分类、编辑入口及配套引用代码（`custom_sub_rules.rs`）。已有配置文件里的 sub-rules 段不做改写，只是不再提供编辑入口；整份导入按原版丢弃 SUB-RULE 并计数。

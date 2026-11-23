@@ -316,6 +316,9 @@ mod windows {
         enabled: Option<u32>,
         server: Option<String>,
         installed: String,
+        /// The ProxyOverride found before, restored with the server.
+        #[serde(default)]
+        bypass: Option<String>,
     }
 
     fn notify() {
@@ -337,7 +340,9 @@ mod windows {
             );
         }
     }
-    pub fn enable(dir: &Path, host: &str, port: u16) -> Result<()> {
+    /// network.dart SystemProxyItem with BypassDomainItem: the server and
+    /// its bypass list (proxy_plugin.cpp INTERNET_PER_CONN_PROXY_BYPASS).
+    pub fn enable(dir: &Path, host: &str, port: u16, bypass: &str) -> Result<()> {
         let backup_file = dir.join("proxy-backup.json");
         if backup_file.exists() {
             bail!("存在待恢复的系统代理记录，请先点击恢复原设置");
@@ -349,10 +354,12 @@ mod windows {
             enabled: key.get_value("ProxyEnable").ok(),
             server: key.get_value("ProxyServer").ok(),
             installed: server.clone(),
+            bypass: key.get_value("ProxyOverride").ok(),
         };
         std::fs::write(&backup_file, serde_json::to_vec(&backup)?)?;
         let result = (|| -> Result<()> {
             key.set_value("ProxyServer", &server)?;
+            key.set_value("ProxyOverride", &bypass)?;
             key.set_value("ProxyEnable", &1u32)?;
             Ok(())
         })();
@@ -362,6 +369,12 @@ mod windows {
                 Some(value) => key.set_value("ProxyServer", value)?,
                 None => {
                     let _ = key.delete_value("ProxyServer");
+                }
+            }
+            match &backup.bypass {
+                Some(value) => key.set_value("ProxyOverride", value)?,
+                None => {
+                    let _ = key.delete_value("ProxyOverride");
                 }
             }
             match backup.enabled {
@@ -393,6 +406,12 @@ mod windows {
                 Some(value) => key.set_value("ProxyServer", &value)?,
                 None => {
                     let _ = key.delete_value("ProxyServer");
+                }
+            }
+            match backup.bypass {
+                Some(value) => key.set_value("ProxyOverride", &value)?,
+                None => {
+                    let _ = key.delete_value("ProxyOverride");
                 }
             }
             match backup.enabled {
@@ -428,7 +447,7 @@ mod windows {
 #[cfg(windows)]
 pub use windows::{enable as enable_proxy, memory, restore as restore_proxy};
 #[cfg(not(windows))]
-pub fn enable_proxy(_: &Path, _: &str, _: u16) -> Result<()> {
+pub fn enable_proxy(_: &Path, _: &str, _: u16, _: &str) -> Result<()> {
     bail!("当前版本的系统代理仅支持 Windows")
 }
 #[cfg(not(windows))]

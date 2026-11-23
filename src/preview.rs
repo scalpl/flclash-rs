@@ -1449,6 +1449,34 @@ ipv6: true
     app.set_app_override_code(app.invoke_app_override_form("open".into(), "tun".into(), overrides.into()));
     frame(app, surface, dir, "advanced-override-tun-dark")?;
     app.set_dark(false);
+    // network.dart's desktop rows on the 网络 tab.
+    app.set_app_override_page("network".into());
+    app.set_net_bypass(crate::network::DEFAULT_BYPASS_DOMAIN.join("
+").into());
+    frame(app, surface, dir, "advanced-network")?;
+    click(1037.0, 580.0);
+    frame(app, surface, dir, "advanced-network-stack-open")?;
+    click(600.0, 760.0);
+    frame(app, surface, dir, "advanced-network-stack-closed")?;
+    app.set_net_interface_mode("自定义".into());
+    app.set_net_interface_name("以太网".into());
+    frame(app, surface, dir, "advanced-network-custom-interface")?;
+    for _ in 0..8 {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: -120.0 });
+    }
+    frame(app, surface, dir, "advanced-network-scrolled")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "advanced-network-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(true);
+    frame(app, surface, dir, "advanced-network-dark")?;
+    app.set_dark(false);
+    let before = tools.borrow().len();
+    for _ in 0..8 {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: 120.0 });
+    }
+    frame(app, surface, dir, "advanced-network-top")?;
+    let _ = before;
     app.set_page(9);
     frame(app, surface, dir, "general-core-override-entry")?;
     for _ in 0..6 {

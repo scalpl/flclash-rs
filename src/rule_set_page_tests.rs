@@ -408,3 +408,47 @@ mode: global
     assert_ne!(runtime["dns"]["enhanced-mode"], "fake-ip");
     assert_eq!(runtime["tun"]["mtu"], 1500);
 }
+
+#[test]
+#[ignore = "owned event core; network.dart desktop rows"]
+fn network_rows_reach_the_runtime_and_bad_values_change_nothing() {
+    let h = Harness::new();
+    let set = |key: &str, value: &str| {
+        h.tool("network", &[key, value]);
+        let s = h.wait(|s| s.status.starts_with("网络设置") || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{key}: {}", s.error_message);
+        s
+    };
+    // The defaults already reach the runtime (task.dart).
+    set("keep-alive-idle", "60");
+    let runtime = h.runtime();
+    assert_eq!(runtime["keep-alive-idle"], 60);
+    assert_eq!(runtime["keep-alive-interval"], 30);
+    assert_eq!(runtime["interface-name"], "");
+    assert_eq!(runtime["tun"]["stack"], "mips");
+    assert_eq!(runtime["tun"]["dns-hijack"][0], "any:53");
+    assert!(runtime["tun"]["route-exclude-address"].as_sequence().unwrap().iter().any(|r| r == "192.168.0.0/16"));
+    set("stack", "gvisor");
+    set("bypass-private-route", "false");
+    set("interface-name-mode", "跟随配置");
+    let s = set("disable-keep-alive", "true");
+    assert_eq!(s.settings.network.stack, "gvisor");
+    let runtime = h.runtime();
+    assert_eq!(runtime["tun"]["stack"], "gvisor");
+    assert!(runtime["tun"].get("route-exclude-address").is_none());
+    assert!(runtime.get("interface-name").is_none());
+    assert_eq!(runtime["disable-keep-alive"], true);
+    // The bypass list stays out of the runtime and persists.
+    let s = set("bypass-domain", "a.example
+b.example
+");
+    assert_eq!(s.settings.network.bypass_domain, ["a.example", "b.example"]);
+    let saved: crate::store::Settings = serde_json::from_slice(&std::fs::read(h.fixture.0.dir.join("settings.json")).unwrap()).unwrap();
+    assert_eq!(saved.network.bypass_domain, ["a.example", "b.example"]);
+    // A bad number is refused before anything is written.
+    h.tool("network", &["keep-alive-idle", "soon"]);
+    h.wait(|s| !s.error_message.is_empty());
+    h.tx.send(Command::ClearError).unwrap();
+    let s = h.wait(|s| s.error_message.is_empty());
+    assert_eq!(s.settings.network.keep_alive_idle, 60);
+}
