@@ -1936,6 +1936,28 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         }
         click(200.0, 700.0);
     }
+    // MitmConsentStatus: modules an update turned off lead a running core.
+    let awaiting = |names: &[&str]| ModelRc::new(VecModel::from(names.iter().map(|n| slint::SharedString::from(*n)).collect::<Vec<_>>()));
+    app.set_core_starting(false);
+    app.set_core_stop_reason("".into());
+    app.set_connected(true);
+    app.set_owned_core(true);
+    app.set_mitm_awaiting(awaiting(&["广告过滤", "网络优化", "脚本合集"]));
+    frame(&app, &surface, dir, "live-status-button-consent")?;
+    click(1120.0, 48.0);
+    frame(&app, &surface, dir, "live-status-consent")?;
+    click(1000.0, 70.0);
+    frame(&app, &surface, dir, "live-status-consent-behind")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    click(450.0, 70.0);
+    frame(&app, &surface, dir, "live-status-consent-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    click(200.0, 700.0);
+    app.set_connected(false);
+    app.set_owned_core(false);
+    app.set_mitm_awaiting(awaiting(&["广告过滤"]));
+    frame(&app, &surface, dir, "live-status-button-stopped-consent")?;
+    app.set_mitm_awaiting(awaiting(&[]));
     app.set_core_starting(false);
     app.set_owned_core(false);
     app.set_connected(true);

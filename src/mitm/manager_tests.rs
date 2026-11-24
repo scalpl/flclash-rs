@@ -551,3 +551,24 @@ fn file_import_arguments_attachments_sorting_and_removal_are_real_repository_act
     assert_eq!(m.view().modules.len(), 1);
     assert!(m.view().modules[0].id.to_string() == id);
 }
+#[test]
+fn review_asks_about_the_next_module_awaiting_an_answer() {
+    let f = Fixture::new();
+    let mut m = f.manager();
+    command(&mut m, "module-new", &[]);
+    command(&mut m, "module-save", &["", "[Rule]\nDOMAIN,a.example,REJECT"]);
+    wait(&mut m).unwrap();
+    assert!(m.view().modules[0].enabled && m.view().consent.is_none());
+    // A background update brings network changes to a module never agreed to.
+    let row = m.view().modules[0].clone();
+    Repository::new(&f.0).unwrap().update(&row, "[Rule]\nDOMAIN,a.example,REJECT\n[Host]\na.example = 0.0.0.0", Default::default(), false).unwrap();
+    command(&mut m, "module-review", &[]);
+    let consent = m.view().consent.clone().expect("the card's 查看 asks");
+    assert_eq!(consent.title, "启用此模块？");
+    assert!(consent.message.contains("Hosts: a.example → 0.0.0.0"), "{}", consent.message);
+    let id = row.id.to_string();
+    command(&mut m, "module-consent-accept", &[&id, &consent.sequence.to_string()]);
+    assert!(m.view().modules[0].enabled);
+    assert_eq!(m.view().modules[0].accepted, Some(true));
+    assert!(m.awaiting().is_empty());
+}

@@ -533,6 +533,10 @@ impl Manager {
                     self.state().consent = Some(consent);
                 }
             }
+            // The dashboard card's 查看: the next module awaiting an answer.
+            "module-review" => {
+                self.review_next()?;
+            }
             // Only an explicit cancel records a decline.
             "module-consent-cancel" => {
                 if let Some(consent) = self.view.consent.clone() {

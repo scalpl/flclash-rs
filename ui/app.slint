@@ -31,6 +31,10 @@ global LiveColors {
     out property <color> on-success-container: Theme.dark ? #a6f3b0 : #175b29;
     out property <color> primary-container: Theme.dark ? #234a78 : #d6e3ff;
     out property <color> on-primary-container: Theme.dark ? #d6e3ff : #001b3e;
+    out property <color> warning: Theme.dark ? #ffb870 : #a15c00;
+    out property <color> on-warning: Theme.dark ? #4a2800 : #ffffff;
+    out property <color> warning-container: Theme.dark ? #6a3c00 : #ffdcbe;
+    out property <color> on-warning-container: Theme.dark ? #ffdcbe : #351000;
 }
 
 export global ProxyCommands {callback import-node(string);}
@@ -699,6 +703,15 @@ export component AppWindow inherits Window {
     property <angle> core-turn;
     Timer { interval: 80ms; running: root.core-phase == "starting"; triggered => { root.core-turn += 30deg; } }
     property <bool> live-asking;
+    // live_status.dart watchLiveStatuses: a stopped or starting core, then
+    // the modules awaiting consent, then a running core.
+    in property <[string]> mitm-awaiting;
+    property <bool> live-has-consent: root.mitm-awaiting.length > 0;
+    property <int> live-count: root.live-has-consent ? 2 : 1;
+    property <int> live-front;
+    property <bool> live-consent: root.live-has-consent && (root.core-phase == "running" ? Math.mod(root.live-front, 2) == 0 : Math.mod(root.live-front, 2) == 1);
+    property <bool> live-top-consent: root.live-has-consent && root.core-phase == "running";
+    property <int> live-pill-count: (root.core-phase != "running" ? 1 : 0) + (root.live-has-consent ? 1 : 0);
     in property <string> status: "尚未连接内核，请在设置中填写控制器地址";
     in property <string> version: "未连接";
     in property <string> mode: "rule";
@@ -1314,11 +1327,14 @@ export component AppWindow inherits Window {
                 if root.busy && root.page != 1 && root.page!=3 && root.page!=15: Caption { text: "处理中…"; vertical-alignment: center; }
                 // LiveStatusButton: the core's phase; a running core alone
                 // leaves a check. It opens the status card.
-                if root.page == 0: Rectangle { width:44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:"实时状态";
-                    background: root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? Theme.accent : LiveColors.success-container;
-                    if root.core-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:white; width:20px; height:20px; x:12px; y:12px; transform-rotation:root.core-turn; }
-                    if root.core-phase != "starting": Image { source:root.core-phase == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.core-phase == "stopped" ? LiveColors.on-error-container : LiveColors.on-success-container; width:24px; height:24px; x:10px; y:10px; }
-                    TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; live-status.show(); } }
+                if root.page == 0: Rectangle { width:root.live-pill-count > 1 ? 68px : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:"实时状态";
+                    background: root.live-top-consent ? LiveColors.warning-container : root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? Theme.accent : LiveColors.success-container;
+                    if root.live-top-consent: Image { source:@image-url("icons/puzzle.svg"); colorize:LiveColors.on-warning-container; width:22px; height:22px; x:11px; y:11px; }
+                    if !root.live-top-consent && root.core-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:white; width:20px; height:20px; x:12px; y:12px; transform-rotation:root.core-turn; }
+                    if !root.live-top-consent && root.core-phase != "starting": Image { source:root.core-phase == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.core-phase == "stopped" ? LiveColors.on-error-container : LiveColors.on-success-container; width:24px; height:24px; x:10px; y:10px; }
+                    // _LiveStatusPill: how many statuses there are beside others.
+                    if root.live-pill-count > 1: Text { x:38px; height:parent.height; text:root.live-pill-count; vertical-alignment:center; font-weight:600; color:root.core-phase == "stopped" ? LiveColors.on-error-container : white; }
+                    TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; live-status.show(); } }
                 }
             }
             if root.error-message != "" && root.page != 20: Card {
@@ -2177,9 +2193,35 @@ export component AppWindow inherits Window {
     // statuses here).
     live-status := PopupWindow { x:0; y:0; width:root.width; height:root.height; close-policy:no-auto-close;
         Rectangle { background:#00000052; TouchArea { clicked => { live-status.close(); } } }
+        // LiveStatusDeck: the card behind peeks above the front one and
+        // comes forward on a click or the wheel.
+        if root.live-count > 1: Rectangle { x:root.width - 16px - min(320px, root.width - 32px) + 14px; y:62px; width:min(320px, root.width - 32px) - 28px; height:300px; border-radius:28px; background:Theme.side; drop-shadow-blur:12px; drop-shadow-color:#00000030;
+            TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front += 1; } }
+        }
         Rectangle { x:root.width - 16px - self.width; y:78px; width:min(320px, root.width - 32px); height:300px; border-radius:28px; background:Theme.card; drop-shadow-blur:24px; drop-shadow-color:#00000040;
-            TouchArea {}
-            VerticalLayout { padding:8px; spacing:0px;
+            TouchArea { scroll-event(e) => { if root.live-count > 1 && e.delta-y != 0 { root.live-asking = false; root.live-front += 1; return accept; } return reject; } }
+            // _ConsentHero with the module card's text and 查看.
+            if root.live-consent: VerticalLayout { padding:8px; spacing:0px;
+                Rectangle { height:156px; border-radius:20px; background:LiveColors.warning-container;
+                    VerticalLayout { alignment:center; spacing:14px; padding-left:16px; padding-right:16px;
+                        HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.warning; Image { source:@image-url("icons/puzzle.svg"); colorize:LiveColors.on-warning; width:28px; height:28px; x:16px; y:16px; } } }
+                        HorizontalLayout { alignment:center; spacing:8px;
+                            for name[i] in root.mitm-awaiting: Rectangle { visible:i < 2; width:i < 2 ? chip-text.preferred-width + 20px : 0px; height:26px; border-radius:13px; background:Theme.card;
+                                chip-text := Text { x:10px; height:parent.height; text:name; font-size:12px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; overflow:elide; } }
+                            if root.mitm-awaiting.length > 2: Rectangle { width:extra.preferred-width + 20px; height:26px; border-radius:13px; background:Theme.card;
+                                extra := Text { x:10px; height:parent.height; text:"+" + (root.mitm-awaiting.length - 2); font-size:12px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; } }
+                        }
+                    }
+                }
+                VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
+                    Text { text:"模块已关闭"; color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
+                    Text { text:root.mitm-awaiting.length == 1 ? root.mitm-awaiting[0] + " 的更新带来了你未同意过的脚本或网络改动" : root.mitm-awaiting.length + " 个模块的更新带来了你未同意过的脚本或网络改动"; color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    Rectangle { height:44px; border-radius:22px; background:LiveColors.warning;
+                        Text { text:"查看"; color:LiveColors.on-warning; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { live-status.close(); root.page = 20; root.navigate(20); root.tool-action("module-review", "", "", "", ""); } } }
+                }
+            }
+            if !root.live-consent: VerticalLayout { padding:8px; spacing:0px;
                 // _CoreHero: the app and the core, joined by what lies between them.
                 Rectangle { height:156px; border-radius:20px;
                     background: root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? LiveColors.primary-container : Theme.side;
