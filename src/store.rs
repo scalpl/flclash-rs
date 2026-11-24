@@ -738,9 +738,10 @@ impl Store {
             crate::custom_profiles::inject_profiles(&mut yaml, profiles, &self.dir)?;
             crate::rule_sets::inject(&mut yaml, &settings.config_resources.rule_providers, &self.dir);
         }
-        crate::mitm::runtime::prepend(
+        crate::mitm::runtime::apply(
             &mut yaml,
-            &crate::mitm::runtime::rules(&self.dir, settings.mitm.enable)?,
+            &crate::mitm::runtime::routing(&self.dir, settings.mitm.enable)?,
+            &profile.extension.exit_targets,
         )?;
         Ok(serde_yaml::to_string(&yaml)?.into_bytes())
     }

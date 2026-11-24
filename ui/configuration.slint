@@ -417,8 +417,8 @@ export component ConfigurationView inherits Rectangle {
             }
             // ExitsSection: each custom exit and where it goes.
             if root.exits.length>0: Label {text:"出口";font-weight:700;}
-            for exit in root.exits: Rectangle {height:52px;border-radius:14px;background:exit-touch.has-hover ? Colors.selected : Colors.side;
-                HorizontalLayout {padding-left:16px;padding-right:16px;spacing:10px;
+            for exit in root.exits: Rectangle {height:max(52px, exit-row.preferred-height);border-radius:14px;background:exit-touch.has-hover ? Colors.selected : Colors.side;
+                exit-row := HorizontalLayout {padding-left:16px;padding-right:16px;padding-top:8px;padding-bottom:8px;spacing:10px;
                     VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
                         Label {text:exit.name;font-weight:600;}
                         if exit.actual!="": Label {text:exit.actual;font-size: 12px * Appearance.text-scale;color:Colors.muted;}

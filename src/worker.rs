@@ -3762,6 +3762,9 @@ impl Worker {
             ),
             None => Default::default(),
         };
+        if self.store.profiles()?.iter().any(|p| p.id == self.configuration_profile_id && !p.custom) {
+            self.configuration_exits.module_exits = crate::mitm::runtime::routing(&self.store.dir, self.settings.mitm.enable)?.exits;
+        }
         Ok(())
     }
     /// ClashProvidersView rows: label with the behavior chip, remote / local,

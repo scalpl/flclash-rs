@@ -918,6 +918,7 @@ fn configuration_examples(
         proxies: vec![("香港 01".into(), "ss".into())],
         fallback: Some("Proxy".into()),
         error: String::new(),
+        module_exits: vec![("AI".into(), vec!["AI 分流".into()])],
     };
     crate::configuration_ui::accept(
         app,

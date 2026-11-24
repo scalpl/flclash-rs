@@ -11,6 +11,13 @@ use std::{
 };
 
 pub const MAX_RESOURCE_SIZE: usize = 16 << 20;
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Routing {
+    pub rules: Vec<String>,
+    /// Each exit with the modules whose rules go to it.
+    pub exits: Vec<(String, Vec<String>)>,
+    pub providers: Vec<(String, serde_yaml::Value)>,
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Module {
@@ -460,14 +467,37 @@ impl Repository {
     pub fn compiled(&self, hostname: &[String]) -> Result<(super::MitmRules, Vec<String>)> {
         Ok(module::merge(hostname, &self.enabled_contents()?))
     }
+    /// task.dart: the enabled modules' rules, the rule sets they name and
+    /// the exits each module's rules go to (mitmModuleExits).
+    pub fn routing(&self) -> Result<Routing> {
+        let mut routing = Routing::default();
+        for (row, content) in self.enabled_rows()? {
+            routing.rules.extend(content.rules.iter().cloned());
+            for (name, def) in content.rule_providers {
+                if !routing.providers.iter().any(|(n, _)| *n == name) {
+                    routing.providers.push((name, def));
+                }
+            }
+            for exit in content.exits {
+                match routing.exits.iter_mut().find(|(e, _)| *e == exit) {
+                    Some((_, modules)) => modules.push(row.name.clone()),
+                    None => routing.exits.push((exit, vec![row.name.clone()])),
+                }
+            }
+        }
+        Ok(routing)
+    }
     fn enabled_contents(&self) -> Result<Vec<module::Content>> {
+        Ok(self.enabled_rows()?.into_iter().map(|(_, c)| c).collect())
+    }
+    fn enabled_rows(&self) -> Result<Vec<(Module, module::Content)>> {
         let mut contents = Vec::new();
         for row in self.list()?.iter().filter(|m| m.enabled) {
             match self.read(row.id) {
                 Ok(text)=>{
                     let content = module::parse(&text,&row.arguments,&row.resources);
                     if row.consent_settled || !content.asks_consent() {
-                        contents.push(content);
+                        contents.push((row.clone(), content));
                     }
                 }
                 Err(error) if error.downcast_ref::<std::io::Error>().is_some_and(|e|e.kind()==std::io::ErrorKind::NotFound)=>{},

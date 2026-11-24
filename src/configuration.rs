@@ -708,6 +708,8 @@ pub struct ExitContext {
     pub fallback: Option<String>,
     /// The script failed; the names are the profile file's.
     pub error: String,
+    /// mitmModuleExits: exits the enabled MITM modules' rules go to.
+    pub module_exits: Vec<(String, Vec<String>)>,
 }
 impl ExitContext {
     pub fn read(raw: &[u8], extension: &Extension, resources: &Resources) -> Self {
@@ -728,7 +730,7 @@ impl ExitContext {
                 .filter_map(|i| Some((i["name"].as_str()?.to_string(), i["type"].as_str().unwrap_or("").to_string())))
                 .collect()
         };
-        Self { groups: items("proxy-groups"), proxies: items("proxies"), fallback: last_match_target(&config["rules"]), error }
+        Self { groups: items("proxy-groups"), proxies: items("proxies"), fallback: last_match_target(&config["rules"]), error, module_exits: Vec::new() }
     }
     pub fn names(&self) -> HashSet<String> {
         self.groups.iter().chain(&self.proxies).map(|(n, _)| n.clone()).collect()

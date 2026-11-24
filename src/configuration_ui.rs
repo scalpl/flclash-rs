@@ -122,17 +122,29 @@ pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resour
     let usable = |t: &str| RULE_TARGETS.contains(&t) || names.contains(t);
     let fallback = context.fallback.as_deref().filter(|f| usable(f));
     let rows = match profile.filter(|p| !p.custom) {
-        Some(p) => custom_exits(own.iter().chain(enabled))
+        Some(p) => {
+            let mut exits = custom_exits(own.iter().chain(enabled));
+            for (exit, _) in &context.module_exits {
+                if !exits.contains(exit) {
+                    exits.push(exit.clone());
+                }
+            }
+            exits
+        }
             .into_iter()
             .map(|exit| {
                 let target = p.extension.exit_targets.get(&exit).cloned().unwrap_or_default();
                 let invalid = !target.is_empty() && !usable(&target);
                 let named = names.contains(&exit).then(|| exit.clone());
                 let actual = if !target.is_empty() && !invalid { None } else { named.clone().or(fallback.map(String::from)) };
+                // ExitsSection._buildExit: the default's target, then the
+                // modules whose rules use it.
+                let modules = context.module_exits.iter().find(|(e, _)| *e == exit).map(|(_, m)| format!("来自模块：{}", m.join(", ")));
+                let lines: Vec<String> = actual.into_iter().chain(modules).collect();
                 ConfigurationExitRow {
                     name: exit.as_str().into(),
                     target: target.into(),
-                    actual: actual.unwrap_or_default().into(),
+                    actual: lines.join("\n").into(),
                     default_target: named.or(context.fallback.clone()).unwrap_or_default().into(),
                     invalid,
                 }

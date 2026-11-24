@@ -369,6 +369,8 @@ fn skip_text(reason: &SkipReason, section: &str) -> String {
     match reason {
         SkipReason::Section => format!("未使用的节：{section}"),
         SkipReason::SkipVerifyAll => "不会对全部主机关闭证书校验".into(),
+        SkipReason::FinalRule => "模块的规则排在最前面，兜底规则会盖住后面的所有规则".into(),
+        SkipReason::DeviceRule => "这类规则依赖 FlClash 读不到的设备或网络信息".into(),
         SkipReason::Setting => "未使用的设置".into(),
         SkipReason::ScriptType => "不支持此脚本类型".into(),
         SkipReason::Event => "不支持此事件".into(),

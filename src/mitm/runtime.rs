@@ -6,10 +6,47 @@ use serde_yaml::Value;
 use std::path::Path;
 
 pub fn rules(data: &Path, enabled: bool) -> Result<Vec<String>> {
+    Ok(routing(data, enabled)?.rules)
+}
+
+pub fn routing(data: &Path, enabled: bool) -> Result<super::modules::Routing> {
     if !enabled || !data.join("mitm/modules.json").is_file() {
-        return Ok(Vec::new());
+        return Ok(Default::default());
     }
-    Ok(Repository::new(data)?.compiled(&[])?.1)
+    Repository::new(data)?.routing()
+}
+
+/// task.dart (5766b05): the modules' rule sets join the config's rule
+/// providers, and a rule going to a module exit takes the exit's target
+/// (mitmRulesWithExits with exitTargetResolver), ahead of every rule.
+pub fn apply(config: &mut Value, routing: &super::modules::Routing, exit_targets: &std::collections::BTreeMap<String, String>) -> Result<()> {
+    if !routing.providers.is_empty() {
+        if !config["rule-providers"].is_mapping() {
+            config["rule-providers"] = serde_yaml::Mapping::new().into();
+        }
+        for (name, def) in &routing.providers {
+            config["rule-providers"][name.as_str()] = def.clone();
+        }
+    }
+    let rules = if routing.exits.is_empty() {
+        routing.rules.clone()
+    } else {
+        let outbounds = crate::configuration::outbound_names(config);
+        let fallback = crate::configuration::last_match_target(&config["rules"]);
+        routing
+            .rules
+            .iter()
+            .map(|rule| {
+                let mut parts: Vec<String> = rule.split(',').map(String::from).collect();
+                let index = if parts.last().is_some_and(|p| p == "no-resolve") { parts.len() - 2 } else { parts.len() - 1 };
+                if routing.exits.iter().any(|(e, _)| *e == parts[index]) {
+                    parts[index] = crate::configuration::resolve_exit(&parts[index], exit_targets, &outbounds, fallback.as_deref());
+                }
+                parts.join(",")
+            })
+            .collect()
+    };
+    prepend(config, &rules)
 }
 
 /// The enabled modules' DNS, hosts, TUN and bypass edits, and what the MITM
@@ -24,7 +61,9 @@ pub fn network(data: &Path, enabled: bool) -> Result<(super::network::Network, s
 /// What decides whether the core needs the runtime again: the module rules
 /// and the module network edits.
 pub fn live_key(data: &Path, enabled: bool) -> Result<Vec<String>> {
-    let mut key = rules(data, enabled)?;
+    let routing = routing(data, enabled)?;
+    let mut key = routing.rules;
+    key.push(format!("providers:{:?}", routing.providers));
     key.push(format!("network:{:?}", network(data, enabled)?.0));
     Ok(key)
 }

@@ -157,3 +157,22 @@ fn module_hosts_and_dns_go_over_the_profile_and_the_overrides() {
     off.mitm.enable = false;
     assert_eq!(build(&f, &off, &Profile::default())["hosts"]["ads.example"], "127.0.0.1");
 }
+
+#[test]
+fn module_exits_follow_the_profile_and_rule_sets_join_the_providers() {
+    let f = Fixture::new();
+    let mut repo = Repository::new(&f.0.dir).unwrap();
+    module(&mut repo, 1, "#!name=Streams\n[Rule]\nDOMAIN,video.example,Streaming\nRULE-SET,LAN,DIRECT\nIP-CIDR,10.1.0.0/16,AI,no-resolve");
+    let mut profile = Profile::default();
+    profile.extension.exit_targets.insert("AI".into(), "DIRECT".into());
+    let y = build(&f, &settings(), &profile);
+    let rules: Vec<&str> = y["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
+    // No group named Streaming: the profile's last MATCH target.
+    assert_eq!(rules[0], "DOMAIN,video.example,DIRECT");
+    assert!(rules[1].starts_with("RULE-SET,mitm-") && rules[1].ends_with(",DIRECT"));
+    assert_eq!(rules[2], "IP-CIDR,10.1.0.0/16,DIRECT,no-resolve");
+    let name = rules[1].split(',').nth(1).unwrap();
+    assert_eq!(y["rule-providers"][name]["type"], "inline");
+    let routing = routing(&f.0.dir, true).unwrap();
+    assert_eq!(routing.exits, [("Streaming".to_string(), vec!["Streams".to_string()]), ("AI".to_string(), vec!["Streams".to_string()])]);
+}

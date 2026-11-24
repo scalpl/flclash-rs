@@ -52,6 +52,10 @@ pub enum SkipReason {
     /// mitm_module.dart skipVerifyAll: a module never turns verifying off
     /// for every server.
     SkipVerifyAll,
+    /// finalRule: a module's rules lead, so a catch-all would cover the rest.
+    FinalRule,
+    /// deviceRule: what only an Apple device knows of its network or itself.
+    DeviceRule,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skip {
@@ -78,6 +82,11 @@ pub struct Content {
     pub skip_verify_hostname: Vec<String>,
     /// The client addresses it decrypts for; empty for every client.
     pub client_source_address: Vec<String>,
+    /// 5766b05: the policies its rules name that are not built in, which the
+    /// profile maps like its own custom exits.
+    pub exits: Vec<String>,
+    /// The rule sets its rules name, under names no profile uses.
+    pub rule_providers: Vec<(String, serde_yaml::Value)>,
 }
 impl Content {
     /// MitmModuleContent.asksConsent: turning it on changes what the user
@@ -280,9 +289,13 @@ pub fn parse(
     let mut meta = BTreeMap::new();
     let mut loon = Vec::new();
     let mut active = "";
+    let mut ruleset_names: Vec<String> = Vec::new();
     for line in &lines {
         if let Some(s) = section(line) {
             active = s;
+            if s.len() > 8 && s[..8].eq_ignore_ascii_case("ruleset ") {
+                ruleset_names.push(s[8..].trim().to_string());
+            }
             continue;
         }
         if let Some(entry) = line.strip_prefix("#!") {
@@ -354,6 +367,8 @@ pub fn parse(
     }
     active = "";
     let mut sections: Vec<String> = Vec::new();
+    let mut rulesets: Vec<(String, Vec<String>)> = Vec::new();
+    let context = RuleContext { rulesets: &ruleset_names, resources };
     let mut network = super::network::Builder::default();
     let mut skip_verify: Option<(String, String)> = None;
     for raw in lines {
@@ -453,7 +468,20 @@ pub fn parse(
                 }
             }
             "map local" => map_local(&mut out, active, line, resources),
-            "rule" => read_rule(&mut out, active, line),
+            "rule" => read_rule(&mut out, active, line, &context),
+            "remote rule" => read_remote_rule(&mut out, active, line, &context),
+            name if name.starts_with("ruleset ") => {
+                let upper = line.trim_start().to_ascii_uppercase();
+                if upper.starts_with("RULE-SET") || upper.starts_with("DOMAIN-SET") {
+                    out.skip(active, line, SkipReason::Rule);
+                } else {
+                    let set = active[8..].trim().to_string();
+                    match rulesets.iter_mut().find(|(k, _)| *k == set) {
+                        Some((_, lines)) => lines.push(line.to_string()),
+                        None => rulesets.push((set, vec![line.to_string()])),
+                    }
+                }
+            }
             "rewrite" => loon_rewrite(&mut out, active, line, resources),
             "script" => read_script(&mut out, active, line, raw, &loon, values, resources),
             "rewrite_local" | "filter_local" | "task_local" => {
@@ -470,6 +498,13 @@ pub fn parse(
     out.arguments = surge;
     out.arguments.extend(loon);
     out.network = network.finish(&sections);
+    for (name, payload) in rulesets {
+        let mut def = serde_yaml::Mapping::new();
+        def.insert("type".into(), "inline".into());
+        def.insert("behavior".into(), "classical".into());
+        def.insert("payload".into(), serde_yaml::Value::Sequence(payload.into_iter().map(Into::into).collect()));
+        out.rule_providers.push((rule_set_name(&format!("ruleset:{name}")), def.into()));
+    }
     if let Some((section, line)) = skip_verify {
         skip_verify_hostname(&mut out, &section, &line);
     }
@@ -685,41 +720,172 @@ fn valid_ports(value: &str) -> bool {
             parsed.is_some()
         })
 }
-fn read_rule(out: &mut Content, section: &str, line: &str) {
+/// What a rule may refer to beside a URL: the module's `[Ruleset ...]`
+/// sections and its attachments.
+pub(super) struct RuleContext<'a> {
+    pub rulesets: &'a [String],
+    pub resources: &'a BTreeMap<String, String>,
+}
+/// mitm_module.dart _ruleSetName: names no profile uses.
+fn rule_set_name(key: &str) -> String {
+    let digest = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, key.as_bytes());
+    let hex: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    format!("mitm-{}", &hex[..12])
+}
+const RULE_OPTIONS: [&str; 3] = ["no-resolve", "extended-matching", "pre-matching"];
+const DEVICE_RULES: [&str; 6] = ["CELLULAR-RADIO", "CELLULAR-CARRIER", "SUBNET", "DEVICE-NAME", "MAC-ADDRESS", "HOSTNAME-TYPE"];
+/// Surge's internal rule sets as `rules/ruleset.md` lists them.
+fn built_in_rule_set(name: &str) -> Option<&'static [&'static str]> {
+    match name.to_ascii_uppercase().as_str() {
+        "LAN" => Some(&[
+            "DOMAIN-SUFFIX,local", "IP-CIDR,0.0.0.0/8", "IP-CIDR,10.0.0.0/8", "IP-CIDR,100.64.0.0/10",
+            "IP-CIDR,127.0.0.0/8", "IP-CIDR,169.254.0.0/16", "IP-CIDR,172.16.0.0/12", "IP-CIDR,192.0.0.0/24",
+            "IP-CIDR,192.0.2.0/24", "IP-CIDR,192.168.0.0/16", "IP-CIDR,224.0.0.0/4", "IP-CIDR6,::1/128",
+            "IP-CIDR6,fc00::/7", "IP-CIDR6,fe80::/10",
+        ]),
+        "SYSTEM" => Some(&[
+            "DOMAIN,api.smoot.apple.com", "DOMAIN,captive.apple.com", "DOMAIN,xp.apple.com",
+            "DOMAIN,configuration.apple.com", "DOMAIN,guzzoni.apple.com", "DOMAIN,smp-device-content.apple.com",
+            "DOMAIN,aod.itunes.apple.com", "DOMAIN,mesu.apple.com", "DOMAIN,api.smoot.apple.cn",
+            "DOMAIN,gs-loc.apple.com", "DOMAIN,mvod.itunes.apple.com", "DOMAIN,streamingaudio.itunes.apple.com",
+            "DOMAIN-SUFFIX,ess.apple.com", "DOMAIN-SUFFIX,push-apple.com.akadns.net", "DOMAIN-SUFFIX,push.apple.com",
+            "DOMAIN-SUFFIX,lcdn-locator.apple.com", "DOMAIN-SUFFIX,lcdn-registration.apple.com",
+            "DOMAIN-SUFFIX,ls.apple.com", "PROCESS-NAME,trustd", "PROCESS-NAME,netbiosd",
+        ]),
+        _ => None,
+    }
+}
+/// _target: a built-in policy, or an exit of the policy's name; Quantumult
+/// X writes Loon's `PROXY` as `proxy`. An unexpanded argument names nothing.
+fn target(out: &mut Content, policy: &str) -> Option<String> {
+    match policy.to_ascii_uppercase().as_str() {
+        "DIRECT" => return Some("DIRECT".into()),
+        "REJECT-DROP" => return Some("REJECT-DROP".into()),
+        p if reject(p).is_some() => return Some("REJECT".into()),
+        _ => {}
+    }
+    if policy.contains("${") || policy.trim().is_empty() {
+        return None;
+    }
+    let exit = if policy == "proxy" { "PROXY".to_string() } else { policy.to_string() };
+    if !out.exits.contains(&exit) {
+        out.exits.push(exit.clone());
+    }
+    Some(exit)
+}
+/// mitm_module.dart _readRule.
+fn read_rule(out: &mut Content, section: &str, line: &str, context: &RuleContext) {
     let p = parts(line);
-    let policy = p.get(2).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
-    if p[0].eq_ignore_ascii_case("URL-REGEX") {
+    let kind = p[0].trim().to_ascii_uppercase();
+    if kind == "FINAL" || kind == "MATCH" {
+        out.skip(section, line, SkipReason::FinalRule);
+        return;
+    }
+    if DEVICE_RULES.contains(&kind.as_str()) {
+        out.skip(section, line, SkipReason::DeviceRule);
+        return;
+    }
+    let named = p.len() > 2 && !p[2].trim().is_empty() && !RULE_OPTIONS.contains(&p[2].trim().to_ascii_lowercase().as_str());
+    let policy = if named { unquote(p[2].trim()).to_string() } else { "DIRECT".to_string() };
+    let options: Vec<&str> = p.iter().skip(if named { 3 } else { 2 }).copied().collect();
+    if resource_url(p[0].trim()) {
+        let policy = p.get(1).map(|s| unquote(s.trim()).to_string()).unwrap_or_else(|| "DIRECT".into());
+        let options: Vec<&str> = p.iter().skip(2).copied().collect();
+        read_rule_set(out, section, line, p[0].trim(), &policy, &options, false, context);
+        return;
+    }
+    if (kind == "RULE-SET" || kind == "DOMAIN-SET") && p.len() > 1 {
+        read_rule_set(out, section, line, unquote(p[1].trim()), &policy, &options, kind == "DOMAIN-SET", context);
+        return;
+    }
+    if kind == "URL-REGEX" {
         if let Some(action) = reject(&policy) {
-            out.mitm.url_rewrite.push(format!(
-                "{} {action}",
-                field(unquote(p.get(1).copied().unwrap_or("")))
-            ));
+            out.mitm.url_rewrite.push(format!("{} {action}", field(unquote(p.get(1).copied().unwrap_or("")))));
         } else {
             out.skip(section, line, SkipReason::Policy);
         }
         return;
     }
-    let target = match policy.as_str() {
-        "DIRECT" => "DIRECT",
-        "REJECT-DROP" => "REJECT-DROP",
-        p if reject(p).is_some() => "REJECT",
-        _ => {
-            out.skip(section, line, SkipReason::Policy);
-            return;
-        }
+    let translated = translate(p[0], p.get(1).copied().unwrap_or(""), &options, false);
+    let Some((body, no_resolve)) = translated else {
+        out.skip(section, line, SkipReason::Rule);
+        return;
     };
-    match translate(
-        p[0],
-        p.get(1).copied().unwrap_or(""),
-        p.get(3..).unwrap_or(&[]),
-        false,
-    ) {
-        Some((body, no_resolve)) => out.rules.push(format!(
-            "{body},{target}{}",
-            if no_resolve { ",no-resolve" } else { "" }
-        )),
-        None => out.skip(section, line, SkipReason::Rule),
+    let Some(target) = target(out, &policy) else {
+        out.skip(section, line, SkipReason::Rule);
+        return;
+    };
+    out.rules.push(format!("{body},{target}{}", if no_resolve { ",no-resolve" } else { "" }));
+}
+/// _readRuleSet: a URL, one of Surge's internal sets, a `[Ruleset]`
+/// section of the module, or an attachment.
+#[allow(clippy::too_many_arguments)]
+fn read_rule_set(out: &mut Content, section: &str, line: &str, value: &str, policy: &str, options: &[&str], domain_set: bool, context: &RuleContext) {
+    let Some(target) = target(out, policy) else {
+        out.skip(section, line, SkipReason::Rule);
+        return;
+    };
+    let mut def = serde_yaml::Mapping::new();
+    let name = if resource_url(value) {
+        let interval = options
+            .iter()
+            .filter_map(|o| o.trim().strip_prefix("update-interval").map(|r| r.trim_start()))
+            .filter_map(|r| r.strip_prefix('=').map(|n| n.trim().parse::<i64>().ok()))
+            .flatten()
+            .next()
+            .unwrap_or(86400)
+            .max(0);
+        def.insert("type".into(), "http".into());
+        def.insert("behavior".into(), if domain_set { "domain" } else { "classical" }.into());
+        def.insert("format".into(), if domain_set { "domain-set" } else { "text" }.into());
+        def.insert("url".into(), value.into());
+        def.insert("interval".into(), interval.into());
+        rule_set_name(&if domain_set { format!("domain-set:{value}") } else { value.to_string() })
+    } else if let Some(payload) = built_in_rule_set(value) {
+        def.insert("type".into(), "inline".into());
+        def.insert("behavior".into(), "classical".into());
+        def.insert("payload".into(), serde_yaml::Value::Sequence(payload.iter().map(|s| (*s).into()).collect()));
+        rule_set_name(&format!("surge:{}", value.to_ascii_uppercase()))
+    } else if context.rulesets.iter().any(|s| s == value) {
+        rule_set_name(&format!("ruleset:{value}"))
+    } else if section == "rules" {
+        out.skip(section, line, SkipReason::Rule);
+        return;
+    } else if let Some(file) = context.resources.get(value) {
+        def.insert("type".into(), "file".into());
+        def.insert("behavior".into(), if domain_set { "domain" } else { "classical" }.into());
+        def.insert("format".into(), if domain_set { "domain-set" } else { "text" }.into());
+        def.insert("path".into(), format!("mitm/resources/{file}").into());
+        rule_set_name(&format!("file:{}{file}", if domain_set { "domain-set:" } else { "" }))
+    } else {
+        out.skip(section, line, SkipReason::RelativeData);
+        return;
+    };
+    if !def.is_empty() && !out.rule_providers.iter().any(|(n, _)| *n == name) {
+        out.rule_providers.push((name.clone(), def.into()));
     }
+    let no_resolve = options.iter().any(|o| o.trim().eq_ignore_ascii_case("no-resolve"));
+    out.rules.push(format!("RULE-SET,{name},{target}{}", if no_resolve { ",no-resolve" } else { "" }));
+}
+/// _readLoonRemoteRule: `url, policy=..., tag=..., enabled=...`.
+fn read_remote_rule(out: &mut Content, section: &str, line: &str, context: &RuleContext) {
+    let p = comma_parts(line, false);
+    let params: BTreeMap<String, String> = p
+        .iter()
+        .skip(1)
+        .filter_map(|part| part.split_once('=').filter(|(k, _)| !k.trim().is_empty()))
+        .map(|(k, v)| (k.trim().to_ascii_lowercase(), unquote(v.trim()).to_string()))
+        .collect();
+    if params.get("enabled").is_some_and(|v| v.eq_ignore_ascii_case("false")) {
+        out.skip(section, line, SkipReason::Disabled);
+        return;
+    }
+    let Some(url) = p.first().map(|s| s.trim()).filter(|s| resource_url(s)) else {
+        out.skip(section, line, SkipReason::Unreadable);
+        return;
+    };
+    let policy = params.get("policy").cloned().unwrap_or_else(|| "DIRECT".into());
+    read_rule_set(out, section, line, url, &policy, &[], false, context);
 }
 fn loon_rewrite(
     out: &mut Content,
@@ -1292,7 +1458,7 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
         }
         let translated = format!("{target},{}", rule[1..].join(","));
         let before = out.skipped.len();
-        read_rule(out, "filter_local", &translated);
+        read_rule(out, "filter_local", &translated, &RuleContext { rulesets: &[], resources: &BTreeMap::new() });
         for skip in &mut out.skipped[before..] {
             skip.line = line.into();
         }
@@ -1548,17 +1714,41 @@ RULE-SET,https://example.com/list,REJECT
                 "DOMAIN-SUFFIX,ads.example.com,REJECT",
                 "DOMAIN,track.example.com,REJECT",
                 "IP-CIDR,10.0.0.1/32,REJECT-DROP,no-resolve",
-                "AND,((DOMAIN-SUFFIX,googlevideo.com),(NETWORK,UDP)),REJECT"
+                "AND,((DOMAIN-SUFFIX,googlevideo.com),(NETWORK,UDP)),REJECT",
+                // 5766b05: a policy that is not built in is an exit, and a
+                // rule set by URL a provider of its own.
+                "DOMAIN,proxied.example.com,PROXY",
+                "RULE-SET,mitm-622695b44622,REJECT"
             ]
         );
+        assert_eq!(c.exits, ["PROXY"]);
+        assert_eq!(c.rule_providers[0].1["url"], "https://example.com/list");
+        assert_eq!(c.rule_providers[0].1["interval"], 86400);
         assert_eq!(
             c.mitm.url_rewrite,
             [r"^https?://example\.com/ad,1 reject-dict"]
         );
         assert_eq!(
             c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
-            [&SkipReason::Rule, &SkipReason::Policy, &SkipReason::Rule]
+            [&SkipReason::Rule]
         );
+    }
+    #[test]
+    fn rule_sets_exits_and_skipped_rules_read_like_upstream() {
+        let c = parse(
+            "[Rule]\nRULE-SET,LAN,DIRECT\nDOMAIN-SET,https://e.test/set.txt,Streaming,update-interval=600\nRULE-SET,Mine,REJECT\nRULE-SET,local.list,proxy\nFINAL,DIRECT\nSUBNET,SSID:Home,DIRECT\nDOMAIN,x.example,${policy}\n[Ruleset Mine]\nDOMAIN,a.example\n[Remote Rule]\nhttps://e.test/loon.list, policy=AI, enabled=true\nhttps://e.test/off.list, policy=AI, enabled=false\n",
+            &BTreeMap::new(),
+            &BTreeMap::from([("local.list".to_string(), "abc.list".to_string())]),
+        );
+        let kinds: Vec<(&str, &str)> = c.rule_providers.iter().map(|(_, d)| (d["type"].as_str().unwrap(), d["behavior"].as_str().unwrap())).collect();
+        assert_eq!(kinds, [("inline", "classical"), ("http", "domain"), ("file", "classical"), ("http", "classical"), ("inline", "classical")]);
+        assert_eq!(c.rule_providers[1].1["interval"], 600);
+        assert_eq!(c.rule_providers[2].1["path"], "mitm/resources/abc.list");
+        assert_eq!(c.rule_providers[4].1["payload"][0], "DOMAIN,a.example");
+        assert_eq!(c.exits, ["Streaming", "PROXY", "AI"]);
+        assert!(c.rules.iter().all(|r| r.starts_with("RULE-SET,mitm-")));
+        let reasons: Vec<_> = c.skipped.iter().map(|s| &s.reason).collect();
+        assert_eq!(reasons, [&SkipReason::FinalRule, &SkipReason::DeviceRule, &SkipReason::Rule, &SkipReason::Disabled]);
     }
     #[test]
     fn loon_arguments_and_rewrites_preserve_regex_and_unicode() {

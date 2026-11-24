@@ -241,7 +241,7 @@ pub(super) fn parse(
         } else if key == "rules" && value.is_sequence() {
             for item in value.as_sequence().unwrap() {
                 let before = out.skipped.len();
-                read_rule(&mut out, "rules", &text(Some(item), &args, values));
+                read_rule(&mut out, "rules", &text(Some(item), &args, values), &super::RuleContext { rulesets: &[], resources });
                 for skip in &mut out.skipped[before..] {
                     skip.line = shown(item);
                 }
@@ -494,7 +494,8 @@ mod tests {
                 ("script", &SkipReason::ScriptType),
                 ("tiles", &SkipReason::Section),
                 ("rules", &SkipReason::Rule),
-                ("rules", &SkipReason::Policy)
+                // An argument left unexpanded names no exit.
+                ("rules", &SkipReason::Rule)
             ]
         );
         // 5766b05 _readStashDns: a list goes ahead of the profile's.
