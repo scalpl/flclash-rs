@@ -27,17 +27,71 @@ pub struct Consent {
     pub id: i64,
     pub name: String,
     pub scripts: usize,
-    scope: BTreeSet<String>,
+    /// module_editor.dart answerMitmModule: the title, the emphasised
+    /// skipped-verification line and the rest of the message.
+    pub title: String,
+    pub emphasis: String,
+    pub message: String,
+    /// What was shown; agreeing to a module that changed since asks again.
+    shown: String,
 }
 impl Consent {
+    /// For the offscreen previews: a module with a script, network changes,
+    /// skipped verification and limited clients.
     pub fn preview(id: i64, name: &str, scripts: usize) -> Self {
-        Self {
-            sequence: 1,
-            id,
-            name: name.into(),
-            scripts,
-            scope: BTreeSet::new(),
+        let content = module::parse(
+            "[General]\ndns-server = %INSERT% 223.5.5.5\nskip-proxy = %APPEND% *.corp\n[Host]\nads.example = 0.0.0.0\n[MITM]\nhostname = api.example\nskip-server-cert-verify = true\nclient-source-address = 192.168.1.0/24",
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        let mut consent = consent_text(id, name, scripts, Some(&content));
+        consent.sequence = 1;
+        consent
+    }
+}
+
+/// answerMitmModule's prompt for the module's file as it reads now (None
+/// when it cannot be read).
+fn consent_text(id: i64, name: &str, scripts: usize, content: Option<&Content>) -> Consent {
+    let asks = content.is_none_or(Content::asks_consent);
+    let mut lines = Vec::new();
+    if content.is_none() {
+        lines.push("无法读取模块文件，不清楚它会改动什么。只在信任其来源时开启。".to_string());
+    }
+    if scripts > 0 {
+        lines.push("它的脚本能读取并修改所匹配主机的流量，包括 Cookie 和令牌，还能自行发送请求。只在信任其来源时开启。开启后，它之后的更新会直接生效。".into());
+    }
+    if let Some(content) = content {
+        if !content.client_source_address.is_empty() {
+            lines.push(format!(
+                "它只为这些客户端解密：{}。开启 TUN 时，本机应用经 TUN 地址连入 FlClash，可能因此不再解密。",
+                content.client_source_address.join(", ")
+            ));
         }
+        let changes = content.network.changes();
+        if !changes.is_empty() {
+            let mut block = vec!["生成配置时，它会修改下列网络设置，并优先于你在 FlClash 中对同一项的设置。关闭或删除模块后即恢复。".to_string()];
+            for change in changes {
+                block.push(format!("• {}: {}", change.key.title(), change.value_text()));
+            }
+            lines.push(block.join("\n"));
+        }
+    }
+    let emphasis = content
+        .filter(|c| !c.skip_verify_hostname.is_empty())
+        .map(|c| format!("开启后，将不再校验下列主机的服务器证书，冒充这些服务器的连接不会被发现：{}", c.skip_verify_hostname.join(", ")))
+        .unwrap_or_default();
+    let message = lines.join("\n\n");
+    Consent {
+        sequence: 0,
+        id,
+        name: name.into(),
+        scripts,
+        title: if asks { "启用此模块？" } else { "运行此模块的脚本？" }.into(),
+        // Kept from before: scripts resolving differently also ask again.
+        shown: format!("{emphasis}\n{message}\n{:?}", content.map(module::script_scope)),
+        emphasis,
+        message,
     }
 }
 #[derive(Clone, Default)]
@@ -66,6 +120,9 @@ struct Job {
     added: bool,
     edited: bool,
     resources_only: bool,
+    /// An update from the schedule: a module it turns off awaits an answer
+    /// on the dashboard instead of asking at once.
+    background: bool,
     editor_sequence: Option<u64>,
     expected: Option<String>,
     attachments: BTreeMap<String, Arc<Vec<u8>>>,
@@ -184,7 +241,8 @@ impl Manager {
             .context("MITM 模块不存在")
     }
     fn refresh(&mut self) -> Result<()> {
-        let repo = self.repo()?;
+        let mut repo = self.repo()?;
+        repo.migrate_consent()?;
         let rows = repo.list()?;
         let selected = self
             .view
@@ -233,22 +291,42 @@ impl Manager {
         v.revision = v.revision.wrapping_add(1);
         Ok(())
     }
+    /// The consent prompt for a module, or turning it on at once when it
+    /// asks about nothing (answerMitmModule / offerMitmModule).
     fn offer(&mut self, module: &Module) -> Result<()> {
-        if module.enabled || module.scripts == 0 {
+        if module.enabled {
             return Ok(());
         }
-        let text = self.repo()?.read(module.id)?;
-        let scope =
-            module::script_scope(&module::parse(&text, &module.arguments, &module.resources));
-        let consent = Consent {
-            sequence: self.next(),
-            id: module.id,
-            name: module.name.clone(),
-            scripts: module.scripts,
-            scope,
-        };
+        let consent = self.consent_for(module);
+        if consent.title == "运行此模块的脚本？" && module.scripts == 0 {
+            self.repo()?.set_enabled(module.id, true, false)?;
+            return Ok(());
+        }
+        let mut consent = consent;
+        consent.sequence = self.next();
         self.state().consent = Some(consent);
         Ok(())
+    }
+    fn consent_for(&self, module: &Module) -> Consent {
+        let content = self
+            .repo()
+            .and_then(|repo| repo.read(module.id))
+            .ok()
+            .map(|text| module::parse(&text, &module.arguments, &module.resources));
+        consent_text(module.id, &module.name, content.as_ref().map_or(module.scripts, |c| c.declared_script_lines.len()), content.as_ref())
+    }
+    /// The modules awaiting an answer, for the dashboard card.
+    pub fn awaiting(&self) -> Vec<Module> {
+        self.repo().and_then(|repo| repo.awaiting()).unwrap_or_default()
+    }
+    /// The dashboard card's 查看: ask about the next module awaiting one.
+    pub fn review_next(&mut self) -> Result<bool> {
+        let Some(module) = self.awaiting().into_iter().next() else {
+            return Ok(false);
+        };
+        self.offer(&module)?;
+        self.refresh()?;
+        Ok(true)
     }
     fn enqueue(&mut self, job: Job) {
         if !self
@@ -349,6 +427,7 @@ impl Manager {
                     added,
                     edited: true,
                     resources_only: false,
+                    background: false,
                     editor_sequence: Some(editor.sequence),
                     expected: self.editor_base.clone(),
                     attachments: self.editor_attachments.clone(),
@@ -388,6 +467,7 @@ impl Manager {
                         added: true,
                         edited: false,
                         resources_only: false,
+                        background: false,
                         editor_sequence: None,
                         expected: None,
                         attachments: BTreeMap::new(),
@@ -411,6 +491,7 @@ impl Manager {
                     added: true,
                     edited: false,
                     resources_only: false,
+                    background: false,
                     editor_sequence: None,
                     expected: None,
                     attachments: BTreeMap::new(),
@@ -446,10 +527,17 @@ impl Manager {
                     _ => bail!("无效的模块开关"),
                 };
                 if self.repo()?.set_enabled(id()?, enabled, false)? != EnableResult::Saved {
-                    self.offer(&self.row(id()?)?)?;
+                    let row = self.row(id()?)?;
+                    let mut consent = self.consent_for(&row);
+                    consent.sequence = self.next();
+                    self.state().consent = Some(consent);
                 }
             }
+            // Only an explicit cancel records a decline.
             "module-consent-cancel" => {
+                if let Some(consent) = self.view.consent.clone() {
+                    let _ = self.repo()?.decline(consent.id);
+                }
                 self.state().consent = None;
             }
             "module-consent-accept" => {
@@ -463,17 +551,13 @@ impl Manager {
                     bail!("脚本确认上下文已变化");
                 }
                 let row = self.row(consent.id)?;
-                let mut repo = self.repo()?;
-                let scope = module::script_scope(&module::parse(
-                    &repo.read(row.id)?,
-                    &row.arguments,
-                    &row.resources,
-                ));
-                if scope != consent.scope {
-                    self.offer(&row)?;
-                    bail!("模块脚本已变化，请重新确认");
+                if self.consent_for(&row).shown != consent.shown {
+                    let mut again = self.consent_for(&row);
+                    again.sequence = self.next();
+                    self.state().consent = Some(again);
+                    bail!("模块内容已变化，请重新确认");
                 }
-                repo.set_enabled(row.id, true, true)?;
+                self.repo()?.set_enabled(row.id, true, true)?;
                 self.state().consent = None;
             }
             "module-argument" => {
@@ -516,6 +600,9 @@ impl Manager {
         self.refresh()
     }
     fn queue_update(&mut self, row: Module, resources_only: bool) -> Result<()> {
+        self.queue_job(row, resources_only, false)
+    }
+    fn queue_job(&mut self, row: Module, resources_only: bool, background: bool) -> Result<()> {
         let source = if !resources_only {
             match &row.url {
                 Some(url) => Source::Url(url.clone()),
@@ -531,6 +618,7 @@ impl Manager {
             added: false,
             edited: false,
             resources_only,
+            background,
             editor_sequence: None,
             expected,
             attachments: BTreeMap::new(),
@@ -574,7 +662,7 @@ impl Manager {
                         && row.url.is_some()
                         && last.saturating_add(interval) < now;
                     if missing || due {
-                        self.queue_update(row, false)?;
+                        self.queue_job(row, false, true)?;
                         changed = true;
                     }
                 }
@@ -661,7 +749,7 @@ impl Manager {
             self.editor_base = None;
             self.editor_attachments.clear();
         }
-        if done.job.added || (done.job.module.enabled && !saved.enabled) {
+        if done.job.added || (done.job.module.enabled && !saved.enabled && !done.job.background) {
             self.offer(&saved)?;
         }
         self.state().note = if done.failed == 0 {

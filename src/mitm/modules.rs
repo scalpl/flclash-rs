@@ -25,6 +25,13 @@ pub struct Module {
     pub system: Option<String>,
     pub scripts: usize,
     pub last_update_time: String,
+    /// v0.9.4 2d31f10: whether the content asks about network changes,
+    /// skipped verification or limited clients.
+    pub asks_consent: bool,
+    /// Null until asked, false once declined or turned off, true once agreed.
+    pub accepted: Option<bool>,
+    /// Rows from before the consent record are settled once from their files.
+    pub consent_settled: bool,
 }
 impl Default for Module {
     fn default() -> Self {
@@ -40,10 +47,31 @@ impl Default for Module {
             system: None,
             scripts: 0,
             last_update_time: String::new(),
+            asks_consent: false,
+            accepted: None,
+            consent_settled: true,
         }
     }
 }
 impl Module {
+    /// asksBeforeTurningOn.
+    pub fn asks_before_turning_on(&self) -> bool {
+        self.scripts > 0 || self.asks_consent
+    }
+    /// awaitsConsent: off, never answered, and asks about something.
+    pub fn awaits_consent(&self) -> bool {
+        !self.enabled && self.accepted.is_none() && self.asks_before_turning_on()
+    }
+    /// _withContent: an update that brings what turning it on asks about
+    /// turns off a module never agreed to; one agreed to keeps its updates.
+    fn take_content(&mut self, content: &Content) {
+        self.scripts = content.declared_script_lines.len();
+        self.asks_consent = content.asks_consent();
+        if self.enabled && self.accepted != Some(true) && self.asks_before_turning_on() {
+            self.enabled = false;
+            self.accepted = None;
+        }
+    }
     pub fn filename(&self) -> String {
         format!("{}.txt", self.id)
     }
@@ -62,7 +90,9 @@ impl Module {
 #[derive(Debug, PartialEq, Eq)]
 pub enum EnableResult {
     Saved,
-    RequiresScriptConsent(usize),
+    /// Turning it on asks first (scripts, network changes, skipped
+    /// verification, limited clients or an unreadable file).
+    RequiresConsent,
 }
 pub struct Repository {
     directory: PathBuf,
@@ -156,7 +186,10 @@ impl Repository {
             bail!("无效的 MITM 模块");
         }
         apply_metadata(&mut module, &content);
-        module.enabled = content.declared_script_lines.is_empty();
+        module.asks_consent = content.asks_consent();
+        module.accepted = None;
+        module.consent_settled = true;
+        module.enabled = !module.asks_before_turning_on();
         module.resources = resources;
         if first {
             module.order = Some(
@@ -196,20 +229,9 @@ impl Repository {
         if !edited && empty(&content) {
             bail!("无效的 MITM 模块");
         }
-        let changed = if !edited {
-            old_text.as_ref().is_some_and(|old| {
-                let before =
-                    module::script_scope(&module::parse(old, &row.arguments, &row.resources));
-                module::script_scope(&content)
-                    .difference(&before)
-                    .next()
-                    .is_some()
-            })
-        } else {
-            false
-        };
-        row.enabled = row.enabled && !changed && content.declared_script_lines.len() <= row.scripts;
+        let _ = old_text;
         apply_metadata(row, &content);
+        row.take_content(&content);
         row.resources = resources;
         let saved = row.clone();
         self.save(&rows, &saved, text)?;
@@ -219,22 +241,82 @@ impl Repository {
         &mut self,
         id: i64,
         enabled: bool,
-        scripts_accepted: bool,
+        consented: bool,
     ) -> Result<EnableResult> {
+        // answerMitmModule asks by the module's file as it reads now; one
+        // that cannot be read asks too.
+        let asks = self.read(id).ok().map(|text| {
+            let row = self.list().ok().and_then(|rows| rows.into_iter().find(|m| m.id == id));
+            let (arguments, resources) = row.map(|m| (m.arguments, m.resources)).unwrap_or_default();
+            module::parse(&text, &arguments, &resources).asks_consent()
+        });
         let mut rows = self.list()?;
         let row = rows
             .iter_mut()
             .find(|m| m.id == id)
             .context("MITM 模块不存在")?;
-        if enabled && row.scripts > 0 && !scripts_accepted {
-            return Ok(EnableResult::RequiresScriptConsent(row.scripts));
+        if enabled {
+            row.asks_consent = asks.unwrap_or(true);
+            if (row.asks_before_turning_on() || asks.is_none()) && !consented {
+                return Ok(EnableResult::RequiresConsent);
+            }
+            if consented {
+                row.accepted = Some(true);
+            }
+        } else {
+            // turnOff counts as declining it until it is turned on.
+            row.accepted = row.accepted.or(Some(false));
         }
         row.enabled = enabled;
         self.index(&rows)?;
         Ok(EnableResult::Saved)
     }
-    /// Like the upstream argument action: an increased declared script count
-    /// turns the module off. Missing resources are returned for the caller to fetch.
+    /// recordConsent with agreed false: an explicit cancel.
+    pub fn decline(&mut self, id: i64) -> Result<()> {
+        let mut rows = self.list()?;
+        let row = rows.iter_mut().find(|m| m.id == id).context("MITM 模块不存在")?;
+        row.enabled = false;
+        row.accepted = Some(false);
+        self.index(&rows)
+    }
+    /// The modules an update turned off that await an answer.
+    pub fn awaiting(&self) -> Result<Vec<Module>> {
+        Ok(self.list()?.into_iter().filter(Module::awaits_consent).collect())
+    }
+    /// v26-style settling of rows saved before the consent record, judged
+    /// from their files. Adaptation: an enabled module whose network,
+    /// skip-verify or client lines were ignored until now is turned off to
+    /// await an answer, since nobody was asked about them; one with scripts
+    /// only was agreed to when its scripts were confirmed.
+    pub fn migrate_consent(&mut self) -> Result<usize> {
+        let mut rows = self.list()?;
+        let mut settled = 0;
+        for row in rows.iter_mut().filter(|m| !m.consent_settled) {
+            let asks = self
+                .read(row.id)
+                .ok()
+                .map(|text| module::parse(&text, &row.arguments, &row.resources).asks_consent());
+            row.asks_consent = asks.unwrap_or(true);
+            row.accepted = match (row.enabled, row.asks_consent) {
+                (false, _) => Some(false),
+                (true, true) => {
+                    row.enabled = false;
+                    None
+                }
+                (true, false) if row.scripts > 0 => Some(true),
+                (true, false) => None,
+            };
+            row.consent_settled = true;
+            settled += 1;
+        }
+        if settled > 0 {
+            self.index(&rows)?;
+        }
+        Ok(settled)
+    }
+    /// setArguments: a new value that brings what turning it on asks about
+    /// turns off a module never agreed to. Missing resources are returned
+    /// for the caller to fetch.
     pub fn set_arguments(
         &mut self,
         id: i64,
@@ -247,10 +329,7 @@ impl Repository {
             .context("MITM 模块不存在")?;
         let content = module::parse(&self.read(id)?, &arguments, &row.resources);
         row.arguments = arguments;
-        if row.enabled && content.declared_script_lines.len() > row.scripts {
-            row.enabled = false;
-            row.scripts = content.declared_script_lines.len();
-        }
+        row.take_content(&content);
         let missing = content
             .resource_urls
             .difference(&row.resources.keys().cloned().collect())
@@ -385,7 +464,12 @@ impl Repository {
         let mut contents = Vec::new();
         for row in self.list()?.iter().filter(|m| m.enabled) {
             match self.read(row.id) {
-                Ok(text)=>contents.push(module::parse(&text,&row.arguments,&row.resources)),
+                Ok(text)=>{
+                    let content = module::parse(&text,&row.arguments,&row.resources);
+                    if row.consent_settled || !content.asks_consent() {
+                        contents.push(content);
+                    }
+                }
                 Err(error) if error.downcast_ref::<std::io::Error>().is_some_and(|e|e.kind()==std::io::ErrorKind::NotFound)=>{},
                 Err(error)=>return Err(error)
             }
@@ -454,6 +538,7 @@ fn empty(c: &Content) -> bool {
         && c.rules.is_empty()
         && c.resource_urls.is_empty()
         && c.skipped.is_empty()
+        && !c.asks_consent()
 }
 fn apply_metadata(row: &mut Module, content: &Content) {
     if let Some(name) = &content.name {
@@ -622,7 +707,7 @@ mod tests {
     }
     const SCRIPT:&str="[Script]\nad = type=http-response,pattern=^https://example.com,script-path=https://cdn.example.com/a.js";
     #[test]
-    fn new_scripts_require_consent_and_updates_keep_user_edits_but_disable_changed_code() {
+    fn consent_follows_upstream_and_agreed_modules_keep_their_updates() {
         let f = Fixture::new();
         let mut repo = f.repo();
         let hash = repo.store_resource("a.js", b"v1").unwrap();
@@ -632,19 +717,17 @@ mod tests {
             .unwrap();
         assert!(!saved.enabled);
         assert_eq!(saved.scripts, 1);
-        assert_eq!(
-            repo.set_enabled(1, true, false).unwrap(),
-            EnableResult::RequiresScriptConsent(1)
-        );
+        assert!(saved.awaits_consent());
+        assert_eq!(repo.set_enabled(1, true, false).unwrap(), EnableResult::RequiresConsent);
         assert!(!repo.list().unwrap()[0].enabled);
         repo.set_enabled(1, true, true).unwrap();
-        let unchanged = repo.update(&saved, SCRIPT, resources, false).unwrap();
-        assert!(unchanged.enabled);
+        assert_eq!(repo.list().unwrap()[0].accepted, Some(true));
         repo.set_arguments(
             1,
             BTreeMap::from([("custom".into(), "edited while fetching".into())]),
         )
         .unwrap();
+        // An agreed module takes changed code without asking (a0eda19).
         let hash = repo.store_resource("a.js", b"v2").unwrap();
         let changed = repo
             .update(
@@ -654,12 +737,57 @@ mod tests {
                 false,
             )
             .unwrap();
-        assert!(!changed.enabled);
+        assert!(changed.enabled);
         assert_eq!(changed.arguments["custom"], "edited while fetching");
         assert_eq!(f.repo().list().unwrap()[0], changed);
+        // Turning it off counts as declining until it is turned on again.
+        repo.set_enabled(1, false, false).unwrap();
+        assert_eq!(repo.list().unwrap()[0].accepted, Some(true));
         repo.delete(1).unwrap();
         assert!(repo.update(&saved, SCRIPT, BTreeMap::new(), false).is_err());
         assert!(repo.list().unwrap().is_empty());
+
+        // A module with nothing to ask about turns on by itself; an update
+        // that brings network changes turns it off to await an answer.
+        let plain = repo.create(item(2), "[Rule]\nDOMAIN,a.example,REJECT", BTreeMap::new(), false, false).unwrap();
+        assert!(plain.enabled && plain.accepted.is_none());
+        let network = repo.update(&plain, "[Rule]\nDOMAIN,a.example,REJECT\n[Host]\na.example = 0.0.0.0", BTreeMap::new(), false).unwrap();
+        assert!(!network.enabled && network.asks_consent && network.awaits_consent());
+        assert_eq!(repo.awaiting().unwrap().len(), 1);
+        // An explicit cancel records a decline; it no longer awaits.
+        repo.decline(2).unwrap();
+        let declined = &repo.list().unwrap()[0];
+        assert_eq!(declined.accepted, Some(false));
+        assert!(!declined.awaits_consent());
+        // A declined module that is updated with more to ask stays off.
+        assert_eq!(repo.set_enabled(2, true, false).unwrap(), EnableResult::RequiresConsent);
+    }
+    #[test]
+    fn rows_from_before_the_consent_record_settle_once() {
+        let f = Fixture::new();
+        let mut repo = f.repo();
+        repo.create(item(1), SCRIPT, BTreeMap::new(), false, false).unwrap();
+        repo.create(item(2), "[General]\nskip-proxy = %APPEND% *.corp", BTreeMap::new(), false, false).unwrap();
+        repo.create(item(3), "[Rule]\nDOMAIN,a.example,REJECT", BTreeMap::new(), false, false).unwrap();
+        repo.create(item(4), "[Rule]\nDOMAIN,b.example,REJECT", BTreeMap::new(), false, false).unwrap();
+        // As an older build saved them: scripts confirmed, network lines
+        // never asked about, one plain module on and one off.
+        let mut rows = repo.list().unwrap();
+        for row in rows.iter_mut() {
+            row.consent_settled = false;
+            row.accepted = None;
+            row.asks_consent = false;
+            row.enabled = row.id != 4;
+        }
+        repo.index(&rows).unwrap();
+        assert_eq!(repo.migrate_consent().unwrap(), 4);
+        let rows = repo.list().unwrap();
+        let by = |id: i64| rows.iter().find(|m| m.id == id).unwrap();
+        assert!(by(1).enabled && by(1).accepted == Some(true));
+        assert!(!by(2).enabled && by(2).awaits_consent());
+        assert!(by(3).enabled && by(3).accepted.is_none());
+        assert!(!by(4).enabled && by(4).accepted == Some(false));
+        assert_eq!(repo.migrate_consent().unwrap(), 0);
     }
     #[test]
     fn resource_failure_retains_old_copy_and_cleanup_respects_references_and_holds() {

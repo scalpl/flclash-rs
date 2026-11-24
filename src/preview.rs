@@ -234,7 +234,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.consent = Some(Consent::preview(remote.id, &remote.name, remote.scripts));
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-script-consent")?;
-    click(778.0, 346.0);
+    click(788.0, 546.0);
     assert!(calls
         .borrow()
         .iter()
@@ -248,7 +248,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     surface.set_size(PhysicalSize::new(620, 740));
     app.set_dark(true);
     frame(&app, &surface, dir, "modules-script-consent-narrow-dark")?;
-    click(534.0, 346.0);
+    click(534.0, 546.0);
     assert!(calls
         .borrow()
         .iter()

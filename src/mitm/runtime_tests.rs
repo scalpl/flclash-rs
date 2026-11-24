@@ -139,6 +139,10 @@ fn module_hosts_and_dns_go_over_the_profile_and_the_overrides() {
     let f = Fixture::new();
     let mut repo = Repository::new(&f.0.dir).unwrap();
     module(&mut repo, 1, "[General]\ndns-server = %INSERT% 1.1.1.1\nskip-proxy = %APPEND% *.corp\n[Host]\nads.example = 0.0.0.0\n[MITM]\nhostname = api.example\nskip-server-cert-verify = true\nclient-source-address = 192.168.1.0/24");
+    // It asks first: nothing reaches the runtime until it is agreed to.
+    assert!(network(&f.0.dir, true).unwrap().0.is_empty());
+    assert_eq!(repo.set_enabled(1, true, false).unwrap(), crate::mitm::modules::EnableResult::RequiresConsent);
+    repo.set_enabled(1, true, true).unwrap();
     crate::tools::save_overrides(&f.0, "dns: {nameserver: [223.5.5.5]}\nhosts: {ads.example: 127.0.0.1}").unwrap();
     let y = build(&f, &settings(), &Profile::default());
     assert_eq!(y["hosts"]["ads.example"], "0.0.0.0");

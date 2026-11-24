@@ -346,11 +346,16 @@ pub fn accept(window: &AppWindow, view: &View) {
             .into(),
     );
     window.set_mitm_module_consent_name(
-        view.consent
-            .as_ref()
-            .map(|c| format!("{}（{} 个脚本声明）", c.name, c.scripts))
-            .unwrap_or_default()
-            .into(),
+        view.consent.as_ref().map(|c| c.name.clone()).unwrap_or_default().into(),
+    );
+    window.set_mitm_module_consent_title(
+        view.consent.as_ref().map(|c| c.title.clone()).unwrap_or_default().into(),
+    );
+    window.set_mitm_module_consent_emphasis(
+        view.consent.as_ref().map(|c| c.emphasis.clone()).unwrap_or_default().into(),
+    );
+    window.set_mitm_module_consent_message(
+        view.consent.as_ref().map(|c| c.message.clone()).unwrap_or_default().into(),
     );
     window.set_mitm_module_consent_sequence(
         view.consent

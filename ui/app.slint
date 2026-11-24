@@ -1071,6 +1071,9 @@ export component AppWindow inherits Window {
     in property <int> mitm-module-saved;
     in property <string> mitm-module-consent-id;
     in property <string> mitm-module-consent-name;
+    in property <string> mitm-module-consent-title;
+    in property <string> mitm-module-consent-emphasis;
+    in property <string> mitm-module-consent-message;
     in property <string> mitm-module-consent-sequence;
     in-out property <bool> mitm-export-accepted;
     property <string> mitm-export-format;
@@ -1941,7 +1944,7 @@ export component AppWindow inherits Window {
                 source:root.mitm-module-source;updated:root.mitm-module-updated;system-tip:root.mitm-module-system-tip;arguments-footer:root.mitm-module-arguments-footer;
                 arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;attachments:root.mitm-module-attachments;
                 editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;
-                consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-sequence:root.mitm-module-consent-sequence;
+                consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-title:root.mitm-module-consent-title;consent-emphasis:root.mitm-module-consent-emphasis;consent-message:root.mitm-module-consent-message;consent-sequence:root.mitm-module-consent-sequence;
                 request(a,b,c,d)=>{root.tool-action(a,b,c,d,"");}
             }
 
