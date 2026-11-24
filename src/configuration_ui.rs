@@ -53,6 +53,9 @@ pub fn accept(
             .map(|p| p.extension.rules.iter().map(row).collect())
             .unwrap_or_default(),
     ));
+    w.set_configuration_global_enabled(
+        resources.rules.iter().filter(|r| profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id))).count() as i32,
+    );
     w.set_configuration_global_rules(ui_models::sync(
         &w.get_configuration_global_rules(),
         resources.rules.iter().map(row).collect(),
@@ -96,6 +99,16 @@ pub fn accept(
             .map(|s| (*s).into())
             .collect::<Vec<_>>(),
     )));
+}
+
+/// SearchQuery for the global rules' switches: every whitespace-separated
+/// term, case-insensitively.
+pub fn install_rule_search(w: &AppWindow) {
+    use slint::ComponentHandle;
+    w.global::<crate::RuleSearch>().on_matches(|text, query| {
+        let text = text.to_lowercase();
+        query.to_lowercase().split_whitespace().all(|term| text.contains(term))
+    });
 }
 
 /// added_rules.dart ExitsSection and RuleForm: the exits the profile's

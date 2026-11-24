@@ -468,10 +468,28 @@ pub fn mutate(
                     rule.id = old.id.clone();
                     *old = rule;
                 } else if arg(1).is_empty() {
-                    list.push(rule);
+                    // RuleListMixin.put: a new rule goes ahead of the others.
+                    list.insert(0, rule);
                 } else {
                     bail!("规则已删除");
                 }
+            }
+            // RulePresetSheet onAdd (putAll): the chosen presets' rules, in
+            // preset order, ahead of the others. [scope, keys]
+            "rule-presets" => {
+                let keys: Vec<&str> = arg(1).split(',').map(str::trim).filter(|k| !k.is_empty()).collect();
+                let added = crate::rule_form::preset_rules(&keys)
+                    .iter()
+                    .map(|raw| {
+                        let mut rule = Rule::parse(raw)?;
+                        rule.custom_exit = rule.target.eq_ignore_ascii_case("MATCH");
+                        Ok(rule)
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                if added.is_empty() {
+                    bail!("请选择快捷操作");
+                }
+                list.splice(0..0, added);
             }
             "rule-delete" => list.retain(|r| r.id != arg(1)),
             "rule-move" => move_item(list, arg(1), arg(2))?,
@@ -870,6 +888,28 @@ mod tests {
         assert!(old.match_target.is_empty());
         assert!(!old.migrate_exits(), "only once");
         assert!(!serde_json::to_string(&old).unwrap().contains("match_target"));
+    }
+    #[test]
+    fn new_rules_and_quick_actions_go_ahead_of_the_others() {
+        let mut profiles = vec![crate::store::Profile { id: "1".into(), ..Default::default() }];
+        let mut resources = Resources::default();
+        let run = |action: &str, args: &[&str], profiles: &mut Vec<crate::store::Profile>, resources: &mut Resources| {
+            let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+            mutate(action, &args, "1", profiles, resources)
+        };
+        run("rule-save", &["profile", "", "DOMAIN,first.invalid,DIRECT", ""], &mut profiles, &mut resources).unwrap();
+        run("rule-save", &["profile", "", "DOMAIN,second.invalid,DIRECT", ""], &mut profiles, &mut resources).unwrap();
+        run("rule-presets", &["profile", "block-dot,block-quic"], &mut profiles, &mut resources).unwrap();
+        let raws: Vec<String> = profiles[0].extension.rules.iter().map(Rule::raw).collect();
+        assert_eq!(raws, [
+            "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP",
+            "DST-PORT,853,REJECT",
+            "DOMAIN,second.invalid,DIRECT",
+            "DOMAIN,first.invalid,DIRECT",
+        ]);
+        run("rule-presets", &["global", "lan-direct"], &mut profiles, &mut resources).unwrap();
+        assert_eq!(resources.rules.len(), 2);
+        assert!(run("rule-presets", &["profile", ""], &mut profiles, &mut resources).is_err());
     }
     #[test]
     fn nested_and_regex_rules_preserve_commas_and_parameters() {

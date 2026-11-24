@@ -829,6 +829,7 @@ fn configuration_examples(
     surface: &MinimalSoftwareWindow,
     dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    crate::configuration_ui::install_rule_search(app);
     use crate::configuration::{Extension, Resources, Rule, Script};
     // The node form handler and its core validation requests (no core here).
     let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
@@ -936,7 +937,7 @@ fn configuration_examples(
         calls.borrow().iter().any(|v| v[0] == "exit-target" && v[1] == "AI" && v[2] == "Streaming"),
         "picking a group must map the exit"
     );
-    click(970.0, 259.0);
+    click(957.0, 322.0);
     frame(app, surface, dir, "configuration-rule-editor")?;
     click(1040.0, 726.0);
     assert!(
@@ -949,7 +950,7 @@ fn configuration_examples(
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-rule-saved")?;
     // RuleForm: basic targets, the known exits, then 自定义出口.
-    click(1075.0, 166.0);
+    click(1051.0, 265.0);
     frame(app, surface, dir, "configuration-rule-new")?;
     click(580.0, 305.0);
     frame(app, surface, dir, "configuration-rule-target-menu")?;
@@ -992,9 +993,9 @@ fn configuration_examples(
     crate::configuration_ui::accept_exits(app, Some(&profile), &resources, &exits);
     // v0.9.4: the script row sits above the added rules, the exits below.
     frame(app, surface, dir, "configuration-extend")?;
-    click(620.0, 118.0);
+    click(936.0, 156.0);
     frame(app, surface, dir, "configuration-extend-script-menu")?;
-    click(165.0, 158.0);
+    click(836.0, 196.0);
     assert!(
         calls.borrow().iter().any(|v| v[0] == "script-select" && v[1].is_empty()),
         "picking none must clear the profile's script"
@@ -1005,9 +1006,9 @@ fn configuration_examples(
     frame(app, surface, dir, "configuration-extend-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-extend-probe")?;
-    click(298.0, 166.0);
+    click(500.0, 206.0);
     frame(app, surface, dir, "configuration-scripts")?;
-    click(970.0, 270.0);
+    click(969.0, 213.0);
     frame(app, surface, dir, "configuration-script-editor")?;
     click(1050.0, 740.0);
     assert!(
@@ -1019,6 +1020,18 @@ fn configuration_examples(
     );
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-script-saved")?;
+    // extend.dart: back to the page, then the global rules' switches and
+    // their editor, and the added rules' quick actions.
+    click(119.0, 120.0);
+    frame(app, surface, dir, "configuration-extend-back")?;
+    click(500.0, 585.0);
+    frame(app, surface, dir, "configuration-global-switches")?;
+    click(500.0, 226.0);
+    frame(app, surface, dir, "configuration-global-edit")?;
+    click(119.0, 120.0);
+    click(119.0, 120.0);
+    click(1007.0, 265.0);
+    frame(app, surface, dir, "configuration-extend-presets")?;
     rule_set_examples(app, surface, dir, &calls, &click)?;
     let raw=b"proxies: [{name: Local, type: ss, server: example.invalid, port: 443, cipher: aes-128-gcm, password: demo}]\nproxy-groups: [{name: Main, type: select, proxies: [Local, DIRECT]}, {name: Automatic, type: url-test, proxies: [Local]}]\nrules: ['MATCH,Main']\n";
     let custom = crate::store::Profile {

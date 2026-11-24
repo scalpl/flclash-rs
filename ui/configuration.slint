@@ -1,11 +1,12 @@
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
-import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox } from "std-widgets.slint";
+import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
 export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, exit:bool, enabled:bool}
 // added_rules.dart ExitsSection row: the picked target (empty is default),
 // what the default resolves to and the fallback shown under it.
 export struct ConfigurationExitRow {name:string, target:string, actual:string, default-target:string, invalid:bool}
 export struct ConfigurationExitOption {value:string, label:string, subtitle:string, header:string}
+export global RuleSearch {pure callback matches(string, string) -> bool;}
 export struct ConfigurationScriptRow {token:string, id:string, name:string, url:string, content:string, detail:string, updating:bool}
 export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],removable:bool,invalid:bool}
 export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string}
@@ -204,7 +205,7 @@ export component ConfigurationView inherits Rectangle {
     changed open-nonce=>{root.opened();}
     changed save-nonce=>{root.saved();}
     in property <bool> dark;in property <bool> busy;in property <string> error;
-    in property <string> profile-id;in property <string> profile-name;in property <[string]> script-names;in property <int> script-index;in property <string> script-id;in property <[ConfigurationExitRow]> exits;in property <[ConfigurationExitOption]> exit-options;in property <string> exit-error;in property <[string]> rule-target-choices;
+    in property <string> profile-id;in property <string> profile-name;in property <[string]> script-names;in property <int> script-index;in property <string> script-id;in property <[ConfigurationExitRow]> exits;in property <int> global-enabled;property <string> global-query;property <string> presets-scope:"custom";in property <[ConfigurationExitOption]> exit-options;in property <string> exit-error;in property <[string]> rule-target-choices;
     in property <[ConfigurationRuleRow]> rules;in property <[ConfigurationRuleRow]> global-rules;in property <[ConfigurationScriptRow]> scripts;
     in property <[string]> targets;in property <[string]> actions;
     in-out property <string> tab:"rules";
@@ -263,21 +264,19 @@ export component ConfigurationView inherits Rectangle {
         HorizontalLayout {Label {text:root.profile-id=="" ? "规则与脚本" : root.profile-name+(root.custom ? " · 编辑" : " · 扩展");font-size: 22px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
             IconButton {icon:@image-url("icons/close.svg");label:"关闭";enabled:!root.busy;clicked=>{root.delete-visible=false;delete-popup.close();root.delete-pending=false;root.closed();}}
         }
-        // extend/script.dart (v0.9.4): one row picks the script or none; the
-        // added rules run after it.
-        if root.profile-id!="" && !root.custom: HorizontalLayout {spacing:10px;
-            Label {text:"扩展脚本";vertical-alignment:center;}
-            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;horizontal-stretch:1;model:root.script-names;current-index:root.script-index;
-                // A pick breaks the binding; follow later changes from Rust.
-                property <int> wanted:root.script-index;
-                changed wanted=>{self.current-index=self.wanted;}
-                // Shows the saved pick until the worker confirms the new one.
-                changed current-index=>{if self.current-index!=root.script-index {root.request("script-select",self.current-index<=0 ? "" : root.scripts[self.current-index - 1].id,"","","");self.current-index=root.script-index;}}}
+        // extend.dart (v0.9.4): one scrolling page; the scripts and the
+        // global rules open as pages of their own with a way back.
+        if root.profile-id!="" && !root.custom && root.tab!="rules": HorizontalLayout {spacing:8px;
+            Button {label:"‹ 返回";enabled:!root.busy;clicked=>{root.tab=root.tab=="global-edit" ? "global" : "rules";root.global-query="";}}
+            Label {text:root.tab=="scripts" ? "脚本" : root.tab=="global" ? "编辑全局规则" : "附加规则";font-size: 18px * Appearance.text-scale;font-weight:700;vertical-alignment:center;}
+            Rectangle {horizontal-stretch:1;}
+            if root.tab=="scripts": IconButton {icon:@image-url("icons/refresh.svg");label:"同步全部远程脚本";enabled:!root.busy;clicked=>{root.request("script-update-all","","","","");}}
+            if root.tab=="scripts": IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{root.draft-script-token="";root.draft-script-id="";root.draft-name="新脚本";root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;script-editor.show();}}
+            if root.tab=="global-edit": IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}}
         }
-        if !root.custom: HorizontalLayout {spacing:8px;
-            if root.profile-id!="": Button {label:"附加规则";primary:root.tab=="rules";clicked=>{root.tab="rules";}}
+        if root.profile-id=="" && !root.custom: HorizontalLayout {spacing:8px;
             Button {label:"全局规则";primary:root.tab=="global";clicked=>{root.tab="global";}}
-            Button {label:root.profile-id=="" ? "脚本" : "扩展脚本";primary:root.tab=="scripts";clicked=>{root.tab="scripts";}}
+            Button {label:"脚本";primary:root.tab=="scripts";clicked=>{root.tab="scripts";}}
             if root.profile-id=="": Button {label:"规则集合";primary:root.tab=="rule-sets";clicked=>{root.tab="rule-sets";}}
             if root.profile-id=="": Button {label:"筛选";primary:root.tab=="filters";clicked=>{root.tab="filters";}}
             if root.profile-id=="": Button {label:"图标集";primary:root.tab=="icon-sets";clicked=>{root.tab="icon-sets";}}
@@ -291,8 +290,7 @@ export component ConfigurationView inherits Rectangle {
                 else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}
             }}
         }
-        if root.tab=="rules": Label {text:"在脚本之后插入，排在配置规则前面。本配置规则优先于全局规则；发往自定义出口的规则按下方“出口”的设置分流。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
-        if root.tab=="global": Label {text:root.profile-id=="" ? "全局附加规则。每份配置可分别禁用这些规则。" : "勾选本配置使用的全局规则。规则内容在各配置间共享。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="global" && root.profile-id=="": Label {text:"全局附加规则。每份配置可分别禁用这些规则。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="rule-sets": Label {text:"共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="rule-sets" && root.rule-sets.length==0: Label {text:"暂无规则集";color:Colors.muted;horizontal-alignment:center;}
         if root.tab=="rule-sets": ListView {vertical-stretch:1;for set[i] in root.rule-sets: Rectangle {height:78px;border-radius:18px;background:Colors.side;
@@ -360,32 +358,95 @@ export component ConfigurationView inherits Rectangle {
                 if IconPicker.sets.length>1: Rectangle {width:32px;Image {x:6px;y:12px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("icon-set-move",i,max(0,min(IconPicker.sets.length - 1,i+round((self.mouse-y - self.start)/66px))),"","");}}}}
             }
         }}
-        if root.tab!="scripts" && root.tab!="rule-sets" && root.tab!="filters" && root.tab!="icon-sets" && !root.custom: ListView {vertical-stretch:1;for rule[i] in (root.tab=="global" ? root.global-rules : root.rules): Rectangle {height:78px;border-radius:18px;background:Colors.side;
-            HorizontalLayout {padding:10px;spacing:8px;
-                if root.tab=="global" && root.profile-id!="": CheckBox {min-height:28px;max-height:28px;checked:rule.enabled;enabled:!root.busy;toggled=>{root.request("rule-enabled",rule.id,self.checked ? "true" : "false","","");}}
-                VerticalLayout {spacing:4px;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
-                IconButton {icon:@image-url("icons/edit.svg");label:"编辑规则";enabled:!root.busy;clicked=>{root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;rule-editor.show();}}
-                IconButton {icon:@image-url("icons/delete.svg");label:"删除规则";enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a=root.tab=="global" ? "global" : "profile";root.delete-b=rule.id;root.delete-name=rule.raw;delete-popup.show();}}
-                Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move",root.tab=="global" ? "global" : "profile",i,max(0,min((root.tab=="global" ? root.global-rules.length : root.rules.length)-1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
-            }
-        }}
-        // added_rules.dart ExitsSection: each custom exit and where it goes.
-        if root.tab=="rules" && root.profile-id!="" && root.exits.length>0: VerticalLayout {spacing:6px;vertical-stretch:0;
-            Label {text:"出口";font-weight:700;}
-            ListView {min-height:min(root.exits.length,3) * 56px + 8px;max-height:self.min-height;for exit in root.exits: Rectangle {height:56px;
-                Rectangle {y:2px;height:52px;border-radius:14px;background:exit-touch.has-hover ? Colors.selected : Colors.side;
-                    HorizontalLayout {padding-left:16px;padding-right:16px;spacing:10px;
-                        VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
-                            Label {text:exit.name;font-weight:600;}
-                            if exit.actual!="": Label {text:exit.actual;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
-                        }
-                        Text {text:exit.target=="" ? "默认" : exit.target;font-family:"Consolas";vertical-alignment:center;color:exit.invalid ? #c85858 : Colors.accent;}
-                    }
-                    exit-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;exit-picker.show();}}
+        // The global rules' editor: the resources page's tab, or the extend
+        // page's 前往配置附加规则 (views/config/rules.dart AddedRulesView).
+        if ((root.tab=="global" && root.profile-id=="") || root.tab=="global-edit") && !root.custom: ListView {vertical-stretch:1;for rule[i] in root.global-rules: Rectangle {height:78px;border-radius:18px;background:Colors.side;
+                HorizontalLayout {padding:10px;spacing:8px;
+                    VerticalLayout {spacing:4px;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
+                    IconButton {icon:@image-url("icons/edit.svg");label:"编辑规则";enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;rule-editor.show();}}
+                    IconButton {icon:@image-url("icons/delete.svg");label:"删除规则";enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="global";root.delete-b=rule.id;root.delete-name=rule.raw;delete-popup.show();}}
+                    Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move","global",i,max(0,min(root.global-rules.length - 1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
                 }
             }}
+        // extend.dart: the script, the added rules, the global rules row and
+        // the exits on one page.
+        if root.tab=="rules" && root.profile-id!="" && !root.custom: extend-scroll:=ScrollView {vertical-stretch:1;content-width:self.visible-width;horizontal-scrollbar-policy:always-off;VerticalLayout {width:extend-scroll.visible-width;spacing:10px;padding-right:12px;alignment:start;
+            Label {text:"脚本";font-weight:700;}
+            Rectangle {border-radius:18px;background:Colors.side;VerticalLayout {padding-left:16px;padding-right:12px;
+                // extend/script.dart: one row picks the script or none.
+                HorizontalLayout {spacing:10px;padding-top:8px;padding-bottom:8px;
+                    Label {text:"扩展脚本";vertical-alignment:center;horizontal-stretch:1;}
+                    ComboBox {min-height:32px;max-height:32px;width:240px;enabled:!root.busy;model:root.script-names;current-index:root.script-index;
+                        // A pick breaks the binding; follow later changes from Rust.
+                        property <int> wanted:root.script-index;
+                        changed wanted=>{self.current-index=self.wanted;}
+                        // Shows the saved pick until the worker confirms the new one.
+                        changed current-index=>{if self.current-index!=root.script-index {root.request("script-select",self.current-index<=0 ? "" : root.scripts[self.current-index - 1].id,"","","");self.current-index=root.script-index;}}}
+                }
+                Rectangle {height:1px;background:Colors.card;}
+                Rectangle {height:48px;
+                    HorizontalLayout {Label {text:"前往配置脚本";vertical-alignment:center;horizontal-stretch:1;}Label {text:"›";font-size: 20px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}}
+                    TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.tab="scripts";}}
+                }
+            }}
+            // added_rules.dart: the header with its caption and actions.
+            HorizontalLayout {spacing:8px;padding-top:8px;
+                VerticalLayout {horizontal-stretch:1;spacing:2px;alignment:center;
+                    Label {text:"附加规则";font-weight:700;}
+                    Label {text:"在脚本之后插入，排在配置规则前面";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+                }
+                IconButton {icon:@image-url("icons/bolt.svg");label:"快捷操作";enabled:!root.busy;clicked=>{root.presets-scope="profile";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
+                IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}}
+            }
+            for rule[i] in root.rules: Rectangle {height:78px;border-radius:18px;background:Colors.side;
+                HorizontalLayout {padding:10px;spacing:8px;
+                    VerticalLayout {spacing:4px;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
+                    IconButton {icon:@image-url("icons/edit.svg");label:"编辑规则";enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;rule-editor.show();}}
+                    IconButton {icon:@image-url("icons/delete.svg");label:"删除规则";enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="profile";root.delete-b=rule.id;root.delete-name=rule.raw;delete-popup.show();}}
+                    Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move","profile",i,max(0,min(root.rules.length - 1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
+                }
+            }
+            // _GlobalAddedRulesItem: how many global rules this profile uses.
+            Rectangle {height:52px;border-radius:18px;background:global-touch.has-hover ? Colors.selected : Colors.side;
+                HorizontalLayout {padding-left:16px;padding-right:12px;spacing:8px;
+                    Label {text:"控制全局附加规则";vertical-alignment:center;horizontal-stretch:1;}
+                    if root.global-rules.length>0: Label {text:root.global-enabled+"/"+root.global-rules.length;color:Colors.muted;vertical-alignment:center;}
+                    Label {text:"›";font-size: 20px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
+                }
+                global-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.global-query="";root.tab="global";}}
+            }
+            // ExitsSection: each custom exit and where it goes.
+            if root.exits.length>0: Label {text:"出口";font-weight:700;}
+            for exit in root.exits: Rectangle {height:52px;border-radius:14px;background:exit-touch.has-hover ? Colors.selected : Colors.side;
+                HorizontalLayout {padding-left:16px;padding-right:16px;spacing:10px;
+                    VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
+                        Label {text:exit.name;font-weight:600;}
+                        if exit.actual!="": Label {text:exit.actual;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+                    }
+                    Text {text:exit.target=="" ? "默认" : exit.target;font-family:"Consolas";vertical-alignment:center;color:exit.invalid ? #c85858 : Colors.accent;}
+                }
+                exit-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;exit-picker.show();}}
+            }
+        }}
+        // _EditGlobalAddedRules: search, the way to the global rules' editor
+        // and a switch per rule.
+        if root.tab=="global" && root.profile-id!="" && !root.custom: LineEdit {min-height:36px;max-height:36px;placeholder-text:"搜索";text<=>root.global-query;}
+        if root.tab=="global" && root.profile-id!="" && !root.custom && root.global-query=="": Rectangle {height:48px;border-radius:18px;background:to-edit.has-hover ? Colors.selected : Colors.side;
+            HorizontalLayout {padding-left:16px;padding-right:12px;Label {text:"前往配置附加规则";vertical-alignment:center;horizontal-stretch:1;}Label {text:"›";font-size: 20px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}}
+            to-edit:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.tab="global-edit";}}
         }
-        if root.tab=="scripts": Label {text:root.profile-id=="" ? "共享脚本资源。可新建、编辑、同步、排序和删除。" : "共享脚本资源。本配置运行的脚本在上方“扩展脚本”中选择。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        if root.tab=="global" && root.profile-id!="" && !root.custom && root.global-rules.length==0: Label {text:"暂无规则";color:Colors.muted;horizontal-alignment:center;}
+        if root.tab=="global" && root.profile-id!="" && !root.custom: ListView {vertical-stretch:1;for rule in root.global-rules: VerticalLayout {
+            if RuleSearch.matches(rule.raw, root.global-query): Rectangle {height:64px;
+                Rectangle {y:3px;height:58px;border-radius:16px;background:Colors.side;
+                    HorizontalLayout {padding-left:16px;padding-right:12px;spacing:8px;
+                        VerticalLayout {alignment:center;spacing:2px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;overflow:elide;}Label {text:"→ "+rule.target;font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
+                        Switch {checked:rule.enabled;enabled:!root.busy;toggled=>{root.request("rule-enabled",rule.id,self.checked ? "true" : "false","","");}}
+                    }
+                }
+            }
+        }}
+        if root.tab=="scripts": Label {text:root.profile-id=="" ? "共享脚本资源。可新建、编辑、同步、排序和删除。" : "共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="scripts": ListView {vertical-stretch:1;for script[i] in root.scripts: Rectangle {height:86px;border-radius:18px;background:root.script-id==script.id ? Colors.selected : Colors.side;
             HorizontalLayout {padding:10px;spacing:8px;
                 Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:script.detail;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}}
@@ -398,7 +459,7 @@ export component ConfigurationView inherits Rectangle {
         if root.custom: HorizontalLayout {spacing:10px;
             ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","外部资源","DNS","NTP","域名嗅探","虚拟网卡"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="dns" ? 4 : root.custom-section=="ntp" ? 5 : root.custom-section=="sniffer" ? 6 : root.custom-section=="tun" ? 7 : 3;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="DNS" ? "dns" : value=="NTP" ? "ntp" : value=="域名嗅探" ? "sniffer" : value=="虚拟网卡" ? "tun" : "providers","","","");}}
             Rectangle {horizontal-stretch:1;}
-            if root.custom-section=="rules": Button {label:"快捷操作";enabled:!root.busy;clicked=>{root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
+            if root.custom-section=="rules": Button {label:"快捷操作";enabled:!root.busy;clicked=>{root.presets-scope="custom";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
             if root.custom-section=="rules": Button {label:"快速编辑";enabled:!root.busy;clicked=>{root.quick-text=root.rules-text();root.quick-visible=true;quick-popup.show();}}
             import-button:=Button {label:root.importing ? "正在导入…" : "导入";enabled:!root.busy && !root.importing;clicked=>{import-menu.show();}}
             if root.custom-section!="providers" && !root.override-section: Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
@@ -655,7 +716,7 @@ export component ConfigurationView inherits Rectangle {
                 }
             }}
             if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{root.presets-visible=false;presets-popup.close();}}Button {label:"确定";primary:true;enabled:!root.busy && root.preset-any;clicked=>{root.request("custom-rule-presets",root.preset-chosen,root.custom-base-token,"","");}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{root.presets-visible=false;presets-popup.close();}}Button {label:"确定";primary:true;enabled:!root.busy && root.preset-any;clicked=>{if root.presets-scope=="profile" {root.request("rule-presets","profile",root.preset-chosen,"","");}else{root.request("custom-rule-presets",root.preset-chosen,root.custom-base-token,"","");}}}}
         }}
     }
     quick-popup:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;

@@ -432,6 +432,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let quit = Arc::new(AtomicBool::new(false));
     let worker_quit = quit.clone();
     let tray_dir = store.dir.clone();
+    configuration_ui::install_rule_search(&window);
     let join = std::thread::Builder::new()
         .name("mihomo-controller".into())
         .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
