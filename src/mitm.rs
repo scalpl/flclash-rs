@@ -155,10 +155,10 @@ impl MitmList {
 
     pub fn label(self) -> &'static str {
         match self {
-            MitmList::Hostname => "解密主机",
+            MitmList::Hostname => "主机名",
             MitmList::UrlRewrite => "URL 重写",
-            MitmList::HeaderRewrite => "请求头重写",
-            MitmList::BodyRewrite => "请求体重写",
+            MitmList::HeaderRewrite => "Header 重写",
+            MitmList::BodyRewrite => "Body 重写",
             MitmList::MapLocal => "本地映射",
             MitmList::RequestBodyMock => "请求体替换",
             MitmList::Script => "脚本",

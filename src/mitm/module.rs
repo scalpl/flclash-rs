@@ -108,6 +108,9 @@ pub struct Content {
     /// it (None when it cannot be read).
     pub requirement: Option<String>,
     pub requirement_met: Option<bool>,
+    /// 5766b05 requestRules: its URL-REGEX and USER-AGENT rules, which became
+    /// URL rewrites judged request by request.
+    pub request_rules: usize,
 }
 impl Content {
     /// MitmModuleContent.asksConsent: turning it on changes what the user
@@ -881,12 +884,18 @@ fn read_rule(out: &mut Content, section: &str, line: &str, context: &RuleContext
         read_rule_set(out, section, line, unquote(p[1].trim()), &policy, &options, kind == "DOMAIN-SET", context);
         return;
     }
-    if kind == "URL-REGEX" {
-        if let Some(action) = reject(&policy) {
-            out.mitm.url_rewrite.push(format!("{} {action}", field(unquote(p.get(1).copied().unwrap_or("")))));
-        } else {
+    if kind == "URL-REGEX" || kind == "USER-AGENT" {
+        let Some(action) = reject(&policy) else {
             out.skip(section, line, SkipReason::Policy);
-        }
+            return;
+        };
+        let value = unquote(p.get(1).map_or("", |s| s.trim()));
+        out.mitm.url_rewrite.push(if kind == "URL-REGEX" {
+            format!("{} {action}", field(value))
+        } else {
+            format!("^https?:// {} url-and-header {action}", field(&user_agent_head(value)))
+        });
+        out.request_rules += 1;
         return;
     }
     let translated = translate(p[0], p.get(1).copied().unwrap_or(""), &options, false);
@@ -899,6 +908,24 @@ fn read_rule(out: &mut Content, section: &str, line: &str, context: &RuleContext
         return;
     };
     out.rules.push(format!("{body},{target}{}", if no_resolve { ",no-resolve" } else { "" }));
+}
+/// _userAgentHead: Surge's USER-AGENT wildcard, `*` and `?` within the
+/// header's value, as a pattern over the request head the Core matches
+/// `url-and-header` against.
+fn user_agent_head(wildcard: &str) -> String {
+    let mut value = String::new();
+    for c in wildcard.chars() {
+        match c {
+            '*' => value.push_str(r"[^\r\n]*"),
+            '?' => value.push_str(r"[^\r\n]"),
+            '.' | '+' | '^' | '$' | '{' | '}' | '(' | ')' | '|' | '[' | ']' | '\\' => {
+                value.push('\\');
+                value.push(c);
+            }
+            _ => value.push(c),
+        }
+    }
+    format!(r"\r\nUser-Agent: {value}\r\n")
 }
 /// _readRuleSet: a URL, one of Surge's internal sets, a `[Ruleset]`
 /// section of the module, or an attachment.
@@ -1674,6 +1701,9 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
     ) && line.contains(',')
     {
         let target = match kind.as_str() {
+            "user-agent" => "USER-AGENT",
+            "geoip" => "GEOIP",
+            "ip-asn" => "IP-ASN",
             "host" => "DOMAIN",
             "host-suffix" => "DOMAIN-SUFFIX",
             "host-keyword" => "DOMAIN-KEYWORD",
@@ -1681,7 +1711,7 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
             "ip-cidr" => "IP-CIDR",
             "ip6-cidr" => "IP-CIDR6",
             _ => {
-                out.skip("filter_local", line, SkipReason::Rule);
+                out.skip("filter_local", line, SkipReason::FinalRule);
                 return true;
             }
         };
@@ -1958,11 +1988,41 @@ RULE-SET,https://example.com/list,REJECT
         assert_eq!(c.rule_providers[0].1["interval"], 86400);
         assert_eq!(
             c.mitm.url_rewrite,
-            [r"^https?://example\.com/ad,1 reject-dict"]
+            [
+                r"^https?://example\.com/ad,1 reject-dict",
+                r#"^https?:// "\r\nUser-Agent: Example[^\r\n]*\r\n" url-and-header reject"#
+            ]
+        );
+        assert_eq!(c.request_rules, 2);
+        assert!(c.skipped.is_empty());
+    }
+    #[test]
+    fn user_agent_rules_become_rewrites_judged_by_the_head() {
+        let c = parse(
+            r#"[Rule]
+USER-AGENT,"httpdns*",REJECT
+USER-AGENT,"Httpsdns*",REJECT
+USER-AGENT,Apple.News?(1)*,REJECT-DICT
+USER-AGENT,Instagram*,DIRECT
+URL-REGEX,^http://a\.com/ad,PROXY
+"#,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
         );
         assert_eq!(
-            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
-            [&SkipReason::Rule]
+            c.mitm.url_rewrite,
+            [
+                r#"^https?:// "\r\nUser-Agent: httpdns[^\r\n]*\r\n" url-and-header reject"#,
+                r#"^https?:// "\r\nUser-Agent: Httpsdns[^\r\n]*\r\n" url-and-header reject"#,
+                r#"^https?:// "\r\nUser-Agent: Apple\.News[^\r\n]\(1\)[^\r\n]*\r\n" url-and-header reject-dict"#,
+            ]
+        );
+        assert_eq!(c.request_rules, 3);
+        assert!(c.rules.is_empty());
+        assert_eq!(c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(), [&SkipReason::Policy, &SkipReason::Policy]);
+        assert_eq!(
+            parse("user-agent, ?abc*, reject", &BTreeMap::new(), &BTreeMap::new()).mitm.url_rewrite,
+            [r#"^https?:// "\r\nUser-Agent: [^\r\n]abc[^\r\n]*\r\n" url-and-header reject"#]
         );
     }
     #[test]

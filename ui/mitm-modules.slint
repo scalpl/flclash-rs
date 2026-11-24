@@ -34,7 +34,7 @@ export component MitmModulesView inherits Rectangle {
     in property<bool> dark;in property<bool> busy;in property<string> error;in property<string> note;
     in property<[ModuleRow]> rows;in property<string> selected-id;in property<string> selected-name;in property<string> description;
     in property<bool> selected-enabled;in property<bool> selected-remote;in property<bool> selected-updating;
-    in property<string> source;in property<string> updated;in property<string> system-tip;in property<string> arguments-footer;
+    in property<string> source;in property<string> updated;in property<string> system-tip;in property<string> arguments-footer;in property<string> rules-footer;
     in property<[ModuleArgumentRow]> arguments;in property<[ModuleGroup]> groups;in property<[ModuleNetworkRow]> network;in property<[string]> attachments;
     in property<int> editor-sequence;in property<string> editor-id;in property<string> editor-title;in property<string> editor-source;in property<int> saved-nonce;
     in property<bool> editor-modified;
@@ -102,8 +102,10 @@ export component MitmModulesView inherits Rectangle {
                 Text {text:change.title;color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;}
                 Label {text:change.value;}
             }}
-            Text {text:"解析内容";color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
+            if root.network.length>0: Label {text:"生成配置时，它会修改下列网络设置，并优先于你在 FlClash 中对同一项的设置。关闭或删除模块后即恢复。";}
+            if root.groups.length>0: Text {text:"规则";color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
             for group in root.groups: Rectangle {height:58px;border-radius:18px;background:Colors.card;HorizontalLayout {padding:16px;Text {text:group.label;color:Colors.text;font-size: 15px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;}Label {text:group.lines.length+" 项";vertical-alignment:center;}Image {source:@image-url("icons/chevron-down.svg");transform-rotation:-90deg;width:18px;height:18px;colorize:Colors.muted;}}TouchArea {mouse-cursor:pointer;clicked=>{root.lines-title=group.label;root.lines=group.lines;lines-popup.show();}}}
+            if root.rules-footer!="": Label {text:root.rules-footer;}
             Rectangle {height:10px;}
         }}
     }

@@ -284,42 +284,35 @@ pub fn accept(window: &AppWindow, view: &View) {
         if let Some(description) = &content.arguments_description {
             footer.insert(0, description.clone());
         }
+        // mitm_modules.dart: the lists in MitmList's order, only those with
+        // lines, then the routing rules and the ignored lines.
+        let plain = |lines: &[String]| {
+            model(lines.iter().map(|text| ModuleLine { text: text.as_str().into(), issue: "".into() }).collect())
+        };
         for list in MitmList::ALL {
+            if list == MitmList::Script {
+                for (label, lines) in [("客户端地址", &content.client_source_address), ("不校验证书的主机", &content.skip_verify_hostname)] {
+                    if !lines.is_empty() {
+                        groups.push(ModuleGroup { label: label.into(), lines: plain(lines) });
+                    }
+                }
+            }
             let mut lines = if list == MitmList::Hostname {
                 content.inserted_hostname.clone()
             } else {
                 Vec::new()
             };
             lines.extend(content.mitm.lines(list).iter().cloned());
-            groups.push(ModuleGroup {
-                label: list.label().into(),
-                lines: model(
-                    lines
-                        .into_iter()
-                        .map(|text| ModuleLine {
-                            text: text.into(),
-                            issue: "".into(),
-                        })
-                        .collect(),
-                ),
-            });
+            if !lines.is_empty() {
+                groups.push(ModuleGroup { label: list.label().into(), lines: plain(&lines) });
+            }
         }
-        groups.push(ModuleGroup {
-            label: "规则".into(),
-            lines: model(
-                content
-                    .rules
-                    .iter()
-                    .map(|text| ModuleLine {
-                        text: text.clone().into(),
-                        issue: "".into(),
-                    })
-                    .collect(),
-            ),
-        });
+        if !content.rules.is_empty() {
+            groups.push(ModuleGroup { label: "分流规则".into(), lines: plain(&content.rules) });
+        }
         if !content.skipped.is_empty() {
             groups.push(ModuleGroup {
-                label: "未使用的内容".into(),
+                label: "忽略的行".into(),
                 lines: model(
                     content
                         .skipped
@@ -342,6 +335,12 @@ pub fn accept(window: &AppWindow, view: &View) {
             .collect(),
     ));
     window.set_mitm_module_arguments_footer(footer.join("\n").into());
+    // mitmModuleRulesDesc, and mitmRequestRulesDesc for request rules.
+    let mut rules_footer = String::from("分流规则排在配置自身的规则之前。");
+    if view.content.as_ref().is_some_and(|c| c.request_rules > 0) {
+        rules_footer.push_str(" 模块里的 URL-REGEX 和 USER-AGENT 规则已改成 URL 重写，逐个请求判断：明文 HTTP 请求都会判断，HTTPS 只在 MITM 主机名里的连接上判断。");
+    }
+    window.set_mitm_module_rules_footer(if view.content.is_some() { rules_footer.into() } else { "".into() });
     window.set_mitm_module_saved(view.saved as i32);
     if let Some(editor) = &view.editor {
         window.set_mitm_module_editor_modified(editor.modified);
@@ -393,7 +392,7 @@ fn skip_text(reason: &SkipReason, section: &str) -> String {
         SkipReason::Event => "不支持此事件".into(),
         SkipReason::Disabled => "已被参数关闭".into(),
         SkipReason::Rule => "无法转换为内核规则".into(),
-        SkipReason::Policy => "仅接受 DIRECT 或拒绝策略".into(),
+        SkipReason::Policy => "URL-REGEX 和 USER-AGENT 规则只能用 REJECT 类策略".into(),
         SkipReason::Jq => "不支持 jq 重写".into(),
         SkipReason::RawHeader => "不支持原始头重写".into(),
         SkipReason::Conditional => "不支持条件重写".into(),
