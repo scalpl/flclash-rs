@@ -216,9 +216,22 @@ pub(super) fn parse(
                                 .mitm
                                 .body_rewrite
                                 .push(format!("http-{} {} {}", &m[2], field(&m[1]), &m[4])),
-                            Some(m) if &m[3] == "jq" => out.skip(&name, &line, SkipReason::Jq),
-                            Some(m) if m[3].starts_with("json-") => {
-                                out.skip(&name, &line, SkipReason::JsonBody)
+                            Some(m) if &m[3] == "jq" => out
+                                .mitm
+                                .body_rewrite
+                                .push(format!("http-{}-jq {} {}", &m[2], field(&m[1]), &m[4])),
+                            // _readStashBodyRewrite: JSON edits as jq that
+                            // leaves null and false be.
+                            Some(m) if matches!(&m[3], "json-add" | "json-replace" | "json-del") => {
+                                let jq = super::loon::json_edit_args(&m[4])
+                                    .and_then(|args| super::loon::json_edit_jq(&m[3][5..], &args, true));
+                                match jq {
+                                    Some(jq) => out
+                                        .mitm
+                                        .body_rewrite
+                                        .push(format!("http-{}-jq {} {jq}", &m[2], field(&m[1]))),
+                                    None => out.skip(&name, &line, SkipReason::Unreadable),
+                                }
                             }
                             _ => out.skip(&name, &line, SkipReason::Unreadable),
                         },
@@ -511,7 +524,11 @@ mod tests {
         );
         assert_eq!(
             c.mitm.body_rewrite,
-            [r#"http-response ^https?://a\.com/api "ad":true "ad":false"#]
+            [
+                r#"http-response ^https?://a\.com/api "ad":true "ad":false"#,
+                r"http-response-jq ^https?://a\.com/api del(.ads)",
+                r"http-response-jq ^https?://a\.com/api if (.ads | . != null and . != false) then del(.ads) else . end"
+            ]
         );
         assert_eq!(
             c.mitm.map_local,
@@ -544,8 +561,6 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 ("http", &SkipReason::Setting),
-                ("body-rewrite", &SkipReason::Jq),
-                ("body-rewrite", &SkipReason::JsonBody),
                 ("script", &SkipReason::RelativeData),
                 ("script", &SkipReason::ScriptType),
                 ("tiles", &SkipReason::Section),
@@ -556,7 +571,7 @@ mod tests {
         );
         // 5766b05 _readStashDns: a list goes ahead of the profile's.
         assert_eq!(c.network.nameserver.as_ref().map(|e| (e.replace, e.before.clone())), Some((false, vec!["1.1.1.1".to_string()])));
-        assert_eq!(c.skipped[7].line, r"DOMAIN,keep.a.com,$${args.policy}");
+        assert_eq!(c.skipped[5].line, r"DOMAIN,keep.a.com,$${args.policy}");
         let c = super::super::parse(
             SOURCE,
             &BTreeMap::from([("policy".into(), "DIRECT".into())]),

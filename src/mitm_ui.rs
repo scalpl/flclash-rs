@@ -395,7 +395,6 @@ fn skip_text(reason: &SkipReason, section: &str) -> String {
         SkipReason::Rule => "无法转换为内核规则".into(),
         SkipReason::Policy => "仅接受 DIRECT 或拒绝策略".into(),
         SkipReason::Jq => "不支持 jq 重写".into(),
-        SkipReason::JsonBody => "不支持此 JSON 正文操作".into(),
         SkipReason::RawHeader => "不支持原始头重写".into(),
         SkipReason::Conditional => "不支持条件重写".into(),
         SkipReason::RelativeData => "缺少本地附件".into(),

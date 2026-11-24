@@ -5,12 +5,28 @@
 use super::MitmRules;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
+mod loon;
+#[cfg(test)]
+mod loon_tests;
 mod stash;
 pub mod links;
 static SCRIPT_CALL: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"\bthen\s+script\s*\(").unwrap());
 static CONDITIONAL: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"^(request|response)\s+if\s").unwrap());
+/// Loon's `cron|network-changed|generic then script(path[, argument])
+/// [with options]`; a request or response one names a condition.
+static LOON_TRIGGERED: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(concat!(
+        r#"^(?:cron\s+("[^"]*"|.+?)|(network-changed|generic))\s+then\s+script\(\s*"#,
+        r#"("[^"]*"|[^,\s)]+)\s*(?:,\s*(\{.*\}|"(?:[^"\\]|\\.)*"|[^)]*?))?\s*\)"#,
+        r#"\s*(?:with\s+(.*))?$"#
+    ))
+    .unwrap()
+});
+/// Loon's default timeouts for a script a request runs and one none does.
+const LOON_HTTP_SCRIPT_TIMEOUT: &str = "20";
+const LOON_TRIGGERED_TIMEOUT: &str = "300";
 static QX_CONDITIONAL: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"\surl-and-header\s").unwrap());
 static QX_REWRITE: LazyLock<regex::Regex> =
@@ -43,7 +59,6 @@ pub enum SkipReason {
     Rule,
     Policy,
     Jq,
-    JsonBody,
     RawHeader,
     Conditional,
     RelativeData,
@@ -130,6 +145,8 @@ pub fn merge(hostname: &[String], modules: &[Content]) -> (MitmRules, Vec<String
         mitm.body_rewrite
             .extend(module.mitm.body_rewrite.iter().cloned());
         mitm.map_local.extend(module.mitm.map_local.iter().cloned());
+        mitm.request_body_mock
+            .extend(module.mitm.request_body_mock.iter().cloned());
         mitm.script.extend(module.mitm.script.iter().cloned());
         rules.extend(module.rules.iter().cloned());
     }
@@ -428,7 +445,7 @@ pub fn parse_in(
             continue;
         }
         if active.eq_ignore_ascii_case("script")
-            && (raw.contains('{') || script_line(raw).is_some_and(|s| runnable(&s.kind)))
+            && (raw.contains('{') || SCRIPT_CALL.is_match(raw) || script_line(raw).is_some_and(|s| runnable(&s.kind)))
         {
             out.declared_script_lines.push(raw.into());
         }
@@ -453,16 +470,8 @@ pub fn parse_in(
             "argument" => {}
             "url rewrite" => out.mitm.url_rewrite.push(line.into()),
             "header rewrite" => out.mitm.header_rewrite.push(line.into()),
-            "body rewrite" => {
-                if matches!(
-                    line.split_whitespace().next(),
-                    Some("http-request-jq" | "http-response-jq")
-                ) {
-                    out.skip(active, line, SkipReason::Jq);
-                } else {
-                    out.mitm.body_rewrite.push(line.into());
-                }
-            }
+            // v0.9.4: jq rewrites go to the Core as Surge writes them.
+            "body rewrite" => out.mitm.body_rewrite.push(line.into()),
             "general" => {
                 let mut hostnames = Vec::new();
                 match network.read_general(line, &mut hostnames) {
@@ -607,8 +616,23 @@ fn add_map_local(
     section: &str,
     line: &str,
     pattern: &str,
+    params: Vec<(String, String)>,
+    resources: &BTreeMap<String, String>,
+) {
+    add_local(out, section, line, pattern, params, resources, None, false);
+}
+/// _addMapLocal: a Map Local line, or with `request` a request body mock,
+/// which has no status; `head` is the request head it is conditioned on.
+#[allow(clippy::too_many_arguments)]
+fn add_local(
+    out: &mut Content,
+    section: &str,
+    line: &str,
+    pattern: &str,
     mut params: Vec<(String, String)>,
     resources: &BTreeMap<String, String>,
+    head: Option<&str>,
+    request: bool,
 ) {
     if params
         .iter()
@@ -645,10 +669,19 @@ fn add_map_local(
         }
     }
     let mut result = field(pattern);
-    for (key, value) in params {
-        result.push_str(&format!(" {key}={}", quoted(&value)));
+    if let Some(head) = head {
+        result.push_str(&format!(" request-head {}", field(head)));
     }
-    out.mitm.map_local.push(result);
+    for (key, value) in params {
+        if !request || key != "status-code" {
+            result.push_str(&format!(" {key}={}", quoted(&value)));
+        }
+    }
+    if request {
+        out.mitm.request_body_mock.push(result);
+    } else {
+        out.mitm.map_local.push(result);
+    }
 }
 fn reject(policy: &str) -> Option<&'static str> {
     match policy.to_ascii_uppercase().as_str() {
@@ -656,7 +689,7 @@ fn reject(policy: &str) -> Option<&'static str> {
         "REJECT-TINYGIF" | "REJECT-IMG" => Some("reject-img"),
         "REJECT-DICT" => Some("reject-dict"),
         "REJECT-ARRAY" => Some("reject-array"),
-        "REJECT-200" => Some("reject-200"),
+        "REJECT-200" | "REJECT-VIDEO" => Some("reject-200"),
         _ => None,
     }
 }
@@ -946,7 +979,7 @@ fn loon_rewrite(
     resources: &BTreeMap<String, String>,
 ) {
     if CONDITIONAL.is_match(line) {
-        out.skip(section, line, SkipReason::Conditional);
+        loon_conditional(out, section, line, resources);
         return;
     }
     let Some(t) = tokens(line).filter(|t| t.len() >= 2) else {
@@ -1007,6 +1040,23 @@ fn loon_rewrite(
         header,
         "header-add" | "header-del" | "header-replace" | "header-replace-regex"
     ) {
+        // Several `name value` pairs on one header-add line, one line each.
+        let pairs = tokens(rest);
+        if header == "header-add" && pairs.as_ref().is_some_and(|p| p.len() > 2) {
+            let pairs = pairs.unwrap();
+            if pairs.len() % 2 == 1 {
+                out.skip(section, line, SkipReason::Unreadable);
+                return;
+            }
+            for pair in pairs.chunks(2) {
+                out.mitm.header_rewrite.push(format!(
+                    "{phase} {pattern} header-add {} {}",
+                    field(&pair[0].text),
+                    field(&pair[1].text)
+                ));
+            }
+            return;
+        }
         out.mitm
             .header_rewrite
             .push(format!("{phase} {pattern} {header} {rest}").trim().into());
@@ -1021,7 +1071,15 @@ fn loon_rewrite(
             .mitm
             .body_rewrite
             .push(format!("http-response {pattern} {rest}")),
-        "mock-response-body" => {
+        "request-body-json-jq" => out
+            .mitm
+            .body_rewrite
+            .push(format!("http-request-jq {pattern} {rest}")),
+        "response-body-json-jq" => out
+            .mitm
+            .body_rewrite
+            .push(format!("http-response-jq {pattern} {rest}")),
+        "mock-response-body" | "mock-request-body" => {
             let mut params = BTreeMap::new();
             for token in t.iter().skip(2) {
                 if let Some((k, v)) = token.text.split_once('=').filter(|(k, _)| !k.is_empty()) {
@@ -1059,28 +1117,138 @@ fn loon_rewrite(
             if let Some(status) = params.get("status-code") {
                 mapped.push(("status-code".into(), status.clone()));
             }
-            let mime = match datatype.as_str() {
-                "text" => Some("text/plain; charset=utf-8"),
-                "json" => Some("application/json"),
-                "html" => Some("text/html; charset=utf-8"),
-                "javascript" => Some("application/javascript"),
-                "css" => Some("text/css"),
-                "xml" => Some("application/xml"),
-                "png" => Some("image/png"),
-                "jpg" => Some("image/jpeg"),
-                "gif" => Some("image/gif"),
-                _ => None,
-            };
-            if let Some(mime) = mime {
+            if let Some(mime) = loon::content_type(&datatype) {
                 mapped.push(("header".into(), format!("Content-Type:{mime}")));
             }
-            add_map_local(out, section, line, &t[0].text, mapped, resources);
+            let request = action == "mock-request-body";
+            add_local(out, section, line, &t[0].text, mapped, resources, None, request);
         }
-        a if a.starts_with("request-body-json-") || a.starts_with("response-body-json-") => {
-            out.skip(section, line, SkipReason::JsonBody)
+        a => {
+            static JSON: LazyLock<regex::Regex> =
+                LazyLock::new(|| regex::Regex::new(r"^(request|response)-body-json-(add|replace|del)$").unwrap());
+            let jq = JSON.captures(a).and_then(|m| {
+                let args = loon::json_edit_args(rest)?;
+                Some((m[1].to_string(), loon::json_edit_jq(&m[2], &args, false)?))
+            });
+            match jq {
+                Some((phase, jq)) => out.mitm.body_rewrite.push(format!("http-{phase}-jq {pattern} {jq}")),
+                None => out.skip(section, line, SkipReason::Unreadable),
+            }
         }
-        _ => out.skip(section, line, SkipReason::Unreadable),
     }
+}
+
+/// _readLoonConditional: Loon's `request|response if <condition> then
+/// <actions>`, whose actions all go over or the line is skipped.
+fn loon_conditional(out: &mut Content, section: &str, line: &str, resources: &BTreeMap<String, String>) {
+    let rewrite = match loon::translate(line) {
+        Ok(rewrite) => rewrite,
+        Err(loon::Failure::Unreadable) => return out.skip(section, line, SkipReason::Unreadable),
+        Err(loon::Failure::Unsupported) => return out.skip(section, line, SkipReason::Conditional),
+    };
+    out.mitm.url_rewrite.extend(rewrite.url_rewrite);
+    out.mitm.header_rewrite.extend(rewrite.header_rewrite);
+    out.mitm.body_rewrite.extend(rewrite.body_rewrite);
+    for local in rewrite.map_local {
+        add_local(out, section, line, &local.pattern, local.params, resources, local.head.as_deref(), false);
+    }
+    for local in rewrite.request_body_mock {
+        add_local(out, section, line, &local.pattern, local.params, resources, local.head.as_deref(), true);
+    }
+    for script in rewrite.scripts {
+        if script.get("enable").is_some_and(|v| v.eq_ignore_ascii_case("false")) {
+            out.skip(section, line, SkipReason::Disabled);
+            continue;
+        }
+        let mut fields: Vec<(&'static str, String)> = Vec::new();
+        for key in ["type", "pattern", "request-head", "response-head"] {
+            if let Some(value) = script.get(key) {
+                fields.push((key, value.into()));
+            }
+        }
+        let mut after: Vec<(&'static str, String)> = Vec::new();
+        for key in ["requires-body", "binary-body-mode"] {
+            if let Some(value) = script.get(key) {
+                after.push((key, value.into()));
+            }
+        }
+        after.push(("timeout", script.get("timeout").unwrap_or(LOON_HTTP_SCRIPT_TIMEOUT).into()));
+        if let Some(value) = script.get("argument") {
+            after.push(("argument", value.into()));
+        }
+        add_script(out, section, line, &script.tag, &script.path, fields, after, resources);
+    }
+}
+
+/// _splitArguments: the comma-separated parts outside quotes.
+fn split_arguments(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let (mut quoted, mut start) = (false, 0);
+    for (i, c) in text.char_indices() {
+        if c == '"' {
+            quoted = !quoted;
+        } else if c == ',' && !quoted {
+            parts.push(text[start..i].trim());
+            start = i + 1;
+        }
+    }
+    parts.push(text[start..].trim());
+    parts.retain(|p| !p.is_empty());
+    parts
+}
+
+/// _readLoonTriggeredScript: a script a schedule, the network or a tap runs.
+#[allow(clippy::too_many_arguments)]
+fn loon_triggered_script(
+    out: &mut Content,
+    section: &str,
+    line: &str,
+    m: &regex::Captures,
+    raw: &str,
+    arguments: &[Argument],
+    values: &BTreeMap<String, String>,
+    resources: &BTreeMap<String, String>,
+) {
+    let mut options: Vec<(String, String)> = Vec::new();
+    for option in split_arguments(m.get(5).map_or("", |g| g.as_str())) {
+        let Some((key, value)) = option.split_once('=').filter(|(k, _)| !k.is_empty()) else {
+            return out.skip(section, line, SkipReason::Unreadable);
+        };
+        let key = key.trim().to_string();
+        options.retain(|(k, _)| *k != key);
+        options.push((key, unquote(value.trim()).into()));
+    }
+    let option = |key: &str| options.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+    if option("enable").is_some_and(|v| v.eq_ignore_ascii_case("false")) {
+        return out.skip(section, line, SkipReason::Disabled);
+    }
+    let argument = m.get(4).map(|g| g.as_str().trim());
+    let names = LOON_TRIGGERED
+        .captures(raw)
+        .and_then(|r| r.get(4).map(|g| g.as_str().trim().to_string()))
+        .and_then(|a| a.strip_prefix('{').and_then(|a| a.strip_suffix('}')).map(str::to_string));
+    let object = names.and_then(|names| {
+        let list: Vec<String> = names.split(',').map(|n| n.trim().replace('$', "")).collect();
+        object_argument(Some(&format!("[{}]", list.join(","))), arguments, values)
+    });
+    let mut fields: Vec<(&'static str, String)> = Vec::new();
+    if let Some(cron) = m.get(1) {
+        fields.push(("type", "cron".into()));
+        fields.push(("cronexp", unquote(cron.as_str()).into()));
+    } else if m.get(2).is_some_and(|g| g.as_str() == "generic") {
+        fields.push(("type", "generic".into()));
+    } else {
+        fields.push(("type", "event".into()));
+        fields.push(("event-name", "network-changed".into()));
+    }
+    let mut after = vec![("timeout", option("timeout").unwrap_or(LOON_TRIGGERED_TIMEOUT.into()))];
+    if let Some(object) = object {
+        after.push(("argument-json", object));
+    } else if let Some(argument) = argument.filter(|a| !a.is_empty()) {
+        after.push(("argument", unquote(argument).into()));
+    }
+    let tag = option("tag").unwrap_or_default();
+    add_script(out, section, line, &tag, unquote(&m[3]), fields, after, resources);
 }
 
 /// Scope covers original declarations as well as resolved content-addressed
@@ -1270,7 +1438,8 @@ fn object_argument(
     values: &BTreeMap<String, String>,
 ) -> Option<String> {
     let text = raw?.trim().strip_prefix('[')?.strip_suffix(']')?;
-    let mut object = serde_json::Map::new();
+    // Keys stay in the order the line names them, as Dart's map keeps them.
+    let mut object: Vec<(String, serde_json::Value)> = Vec::new();
     for part in text.split(',') {
         let name = part.trim().strip_prefix('{')?.strip_suffix('}')?;
         if name.is_empty() || name.contains(['{', '}']) {
@@ -1289,13 +1458,19 @@ fn object_argument(
             (_, Some(v)) => v.clone().into(),
             _ => serde_json::Value::Null,
         };
-        object.insert(name.into(), typed);
+        match object.iter_mut().find(|(k, _)| k == name) {
+            Some(entry) => entry.1 = typed,
+            None => object.push((name.into(), typed)),
+        }
     }
     if object.is_empty() {
-        None
-    } else {
-        Some(serde_json::Value::Object(object).to_string())
+        return None;
     }
+    let fields: Vec<String> = object
+        .iter()
+        .map(|(k, v)| format!("{}:{v}", serde_json::Value::String(k.clone())))
+        .collect();
+    Some(format!("{{{}}}", fields.join(",")))
 }
 fn read_script(
     out: &mut Content,
@@ -1306,7 +1481,13 @@ fn read_script(
     values: &BTreeMap<String, String>,
     resources: &BTreeMap<String, String>,
 ) {
-    if CONDITIONAL.is_match(line) || SCRIPT_CALL.is_match(line) {
+    if let Some(m) = LOON_TRIGGERED.captures(line) {
+        return loon_triggered_script(out, section, line, &m, raw, arguments, values, resources);
+    }
+    if CONDITIONAL.is_match(line) {
+        return loon_conditional(out, section, line, resources);
+    }
+    if SCRIPT_CALL.is_match(line) {
         out.skip(section, line, SkipReason::Conditional);
         return;
     }
@@ -1674,10 +1855,9 @@ skip-server-cert-verify = true
         assert_eq!(c.inserted_hostname, ["-safe.example.com"]);
         assert_eq!(c.mitm.hostname, ["*.example.com", "api.example.com"]);
         assert!(c.mitm.body_rewrite[0].contains("\"ad\":false"));
-        assert_eq!(
-            c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
-            [&SkipReason::Jq]
-        );
+        // v0.9.4: jq rewrites pass on as Surge writes them.
+        assert_eq!(c.mitm.body_rewrite[1], r"http-response-jq ^https://example\.com/api 'del(.ad)'");
+        assert!(c.skipped.is_empty());
         // 5766b05: skip-server-cert-verify covers the module's own hosts.
         assert_eq!(c.skip_verify_hostname, ["*.example.com", "api.example.com"]);
         assert!(c.asks_consent());
@@ -1865,7 +2045,8 @@ response if ${url} ~= /x/ then response.header.del("X")
             c.mitm.body_rewrite,
             [r"http-response ^https://example\.com/g ad noad"]
         );
-        assert_eq!(c.skipped[0].reason, SkipReason::Conditional);
+        assert_eq!(c.mitm.header_rewrite[2], "http-response x header-del X");
+        assert!(c.skipped.is_empty());
     }
     #[test]
     fn merging_places_all_inserts_before_all_appends_and_user_exclusions_first() {

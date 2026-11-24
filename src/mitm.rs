@@ -122,16 +122,18 @@ pub enum MitmList {
     HeaderRewrite,
     BodyRewrite,
     MapLocal,
+    RequestBodyMock,
     Script,
 }
 
 impl MitmList {
-    pub const ALL: [MitmList; 6] = [
+    pub const ALL: [MitmList; 7] = [
         MitmList::Hostname,
         MitmList::UrlRewrite,
         MitmList::HeaderRewrite,
         MitmList::BodyRewrite,
         MitmList::MapLocal,
+        MitmList::RequestBodyMock,
         MitmList::Script,
     ];
 
@@ -142,6 +144,7 @@ impl MitmList {
             MitmList::HeaderRewrite => "header-rewrite",
             MitmList::BodyRewrite => "body-rewrite",
             MitmList::MapLocal => "map-local",
+            MitmList::RequestBodyMock => "request-body-mock",
             MitmList::Script => "script",
         }
     }
@@ -157,6 +160,7 @@ impl MitmList {
             MitmList::HeaderRewrite => "请求头重写",
             MitmList::BodyRewrite => "请求体重写",
             MitmList::MapLocal => "本地映射",
+            MitmList::RequestBodyMock => "请求体替换",
             MitmList::Script => "脚本",
         }
     }
@@ -285,6 +289,8 @@ pub struct MitmRules {
     pub header_rewrite: Vec<String>,
     pub body_rewrite: Vec<String>,
     pub map_local: Vec<String>,
+    /// v0.9.4: request bodies a module replaces, as Map Local lines.
+    pub request_body_mock: Vec<String>,
     pub script: Vec<String>,
 }
 
@@ -296,6 +302,7 @@ impl MitmRules {
             MitmList::HeaderRewrite => &self.header_rewrite,
             MitmList::BodyRewrite => &self.body_rewrite,
             MitmList::MapLocal => &self.map_local,
+            MitmList::RequestBodyMock => &self.request_body_mock,
             MitmList::Script => &self.script,
         }
     }
@@ -307,6 +314,7 @@ impl MitmRules {
             MitmList::HeaderRewrite => &mut self.header_rewrite,
             MitmList::BodyRewrite => &mut self.body_rewrite,
             MitmList::MapLocal => &mut self.map_local,
+            MitmList::RequestBodyMock => &mut self.request_body_mock,
             MitmList::Script => &mut self.script,
         }
     }
@@ -804,6 +812,7 @@ mod tests {
                 "header-rewrite": [],
                 "body-rewrite": [],
                 "map-local": [],
+                "request-body-mock": [],
                 "script": [],
             })
         );
