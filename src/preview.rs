@@ -1054,6 +1054,8 @@ fn configuration_examples(
         crate::configuration::targets(raw),
         &[],
     );
+    // custom.dart ExitsSection(modulesOnly: true): only the modules' exits.
+    crate::configuration_ui::accept_exits(app, Some(&custom), &resources, &exits);
     app.set_configuration_custom_section("proxy-groups".into());
     // The worker's group context: local nodes, the profile's groups, subscriptions.
     app.set_configuration_group_context(

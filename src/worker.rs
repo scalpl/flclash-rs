@@ -3753,7 +3753,7 @@ impl Worker {
     /// added_rules.dart ExitsSection: the profile's outbounds after its
     /// script and the last MATCH target.
     fn refresh_exits(&mut self) -> Result<()> {
-        let profile = self.store.profiles()?.into_iter().find(|p| p.id == self.configuration_profile_id && !p.custom);
+        let profile = self.store.profiles()?.into_iter().find(|p| p.id == self.configuration_profile_id);
         self.configuration_exits = match profile {
             Some(p) => crate::configuration::ExitContext::read(
                 &crate::profile_ops::raw(&self.store, &p.id)?,
@@ -3762,7 +3762,7 @@ impl Worker {
             ),
             None => Default::default(),
         };
-        if self.store.profiles()?.iter().any(|p| p.id == self.configuration_profile_id && !p.custom) {
+        if self.store.profiles()?.iter().any(|p| p.id == self.configuration_profile_id) {
             self.configuration_exits.module_exits = crate::mitm::runtime::routing(&self.store.dir, self.settings.mitm.enable)?.exits;
         }
         Ok(())

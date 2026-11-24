@@ -121,9 +121,11 @@ pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resour
     let names = context.names();
     let usable = |t: &str| RULE_TARGETS.contains(&t) || names.contains(t);
     let fallback = context.fallback.as_deref().filter(|f| usable(f));
-    let rows = match profile.filter(|p| !p.custom) {
+    let rows = match profile {
         Some(p) => {
-            let mut exits = custom_exits(own.iter().chain(enabled));
+            // custom.dart ExitsSection(modulesOnly: true): a custom profile
+            // has no added rules, only the MITM modules' exits.
+            let mut exits = if p.custom { Vec::new() } else { custom_exits(own.iter().chain(enabled)) };
             for (exit, _) in &context.module_exits {
                 if !exits.contains(exit) {
                     exits.push(exit.clone());

@@ -75,6 +75,20 @@ export component ProxyFormRowView inherits Rectangle {
 // dialog, recommended icons and the sets) and icon_sets.dart
 // _IconSetPreviewView (one set's icons) share this panel; IconPicker holds
 // what Rust laid out for it.
+/// added_rules.dart ExitsSection._buildExit: an exit, where its default
+/// goes and the modules using it, and the target picked for it.
+component ExitRowView inherits Rectangle {
+    in property <ConfigurationExitRow> exit;in property <bool> busy;callback pick;
+    height:max(52px, exit-row.preferred-height);border-radius:14px;background:exit-touch.has-hover ? Colors.selected : Colors.side;
+    exit-row := HorizontalLayout {padding-left:16px;padding-right:16px;padding-top:8px;padding-bottom:8px;spacing:10px;
+        VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
+            Label {text:root.exit.name;font-weight:600;}
+            if root.exit.actual!="": Label {text:root.exit.actual;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+        }
+        Text {text:root.exit.target=="" ? "默认" : root.exit.target;font-family:"Consolas";vertical-alignment:center;color:root.exit.invalid ? #c85858 : Colors.accent;}
+    }
+    exit-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.pick();}}
+}
 component IconPickerPanel inherits Rectangle {
     in property <bool> busy;
     callback chosen(string);
@@ -233,7 +247,9 @@ export component ConfigurationView inherits Rectangle {
     callback opened;opened=>{root.rs-close();root.exit-visible=false;exit-picker.close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     callback saved;saved=>{root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
-    property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;property <bool> draft-no-resolve;property <bool> draft-src;
+    property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;
+    callback pick-exit(ConfigurationExitRow);pick-exit(exit)=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;exit-picker.show();}
+    property <bool> draft-no-resolve;property <bool> draft-src;
     property <bool> rule-params:root.draft-action=="GEOIP" || root.draft-action=="IP-ASN" || root.draft-action=="IP-CIDR" || root.draft-action=="IP-CIDR6" || root.draft-action=="IP-SUFFIX" || root.draft-action=="RULE-SET";
     property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
     callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;root.editor-visible=true;custom-editor.show();}
@@ -417,16 +433,7 @@ export component ConfigurationView inherits Rectangle {
             }
             // ExitsSection: each custom exit and where it goes.
             if root.exits.length>0: Label {text:"出口";font-weight:700;}
-            for exit in root.exits: Rectangle {height:max(52px, exit-row.preferred-height);border-radius:14px;background:exit-touch.has-hover ? Colors.selected : Colors.side;
-                exit-row := HorizontalLayout {padding-left:16px;padding-right:16px;padding-top:8px;padding-bottom:8px;spacing:10px;
-                    VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
-                        Label {text:exit.name;font-weight:600;}
-                        if exit.actual!="": Label {text:exit.actual;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
-                    }
-                    Text {text:exit.target=="" ? "默认" : exit.target;font-family:"Consolas";vertical-alignment:center;color:exit.invalid ? #c85858 : Colors.accent;}
-                }
-                exit-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;exit-picker.show();}}
-            }
+            for exit in root.exits: ExitRowView {exit:exit;busy:root.busy;pick=>{root.pick-exit(exit);}}
         }}
         // _EditGlobalAddedRules: search, the way to the global rules' editor
         // and a switch per rule.
@@ -479,6 +486,9 @@ export component ConfigurationView inherits Rectangle {
                 }
             }
         }}
+        // custom.dart: ExitsSection(modulesOnly: true), the MITM modules' exits.
+        if root.custom && root.exits.length>0: Label {text:"出口";font-weight:700;}
+        for exit in root.custom ? root.exits : []: ExitRowView {exit:exit;busy:root.busy;pick=>{root.pick-exit(exit);}}
         if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
         if root.busy: Label {text:"正在验证并保存…";font-size: 12px * Appearance.text-scale;color:Colors.muted;}
     }
