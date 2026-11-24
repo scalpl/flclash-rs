@@ -133,3 +133,23 @@ fn off_does_not_load_a_broken_index_and_invalid_rule_container_is_not_replaced()
     assert_eq!(y, old);
     prepend(&mut y, &[]).unwrap();
 }
+
+#[test]
+fn module_hosts_and_dns_go_over_the_profile_and_the_overrides() {
+    let f = Fixture::new();
+    let mut repo = Repository::new(&f.0.dir).unwrap();
+    module(&mut repo, 1, "[General]\ndns-server = %INSERT% 1.1.1.1\nskip-proxy = %APPEND% *.corp\n[Host]\nads.example = 0.0.0.0\n[MITM]\nhostname = api.example\nskip-server-cert-verify = true\nclient-source-address = 192.168.1.0/24");
+    crate::tools::save_overrides(&f.0, "dns: {nameserver: [223.5.5.5]}\nhosts: {ads.example: 127.0.0.1}").unwrap();
+    let y = build(&f, &settings(), &Profile::default());
+    assert_eq!(y["hosts"]["ads.example"], "0.0.0.0");
+    let servers: Vec<&str> = y["dns"]["nameserver"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
+    assert_eq!(servers, ["1.1.1.1", "223.5.5.5"]);
+    let (network, settings_for_proxy) = network(&f.0.dir, true).unwrap();
+    assert_eq!(network.bypass_domain.unwrap().after, ["*.corp"]);
+    assert_eq!(settings_for_proxy.skip_verify, ["api.example"]);
+    assert_eq!(settings_for_proxy.client_source, ["192.168.1.0/24"]);
+    // MITM off: nothing from the modules.
+    let mut off = settings();
+    off.mitm.enable = false;
+    assert_eq!(build(&f, &off, &Profile::default())["hosts"]["ads.example"], "127.0.0.1");
+}

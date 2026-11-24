@@ -21,6 +21,7 @@ pub mod manager;
 mod manager_tests;
 pub mod module;
 pub mod modules;
+pub mod network;
 pub mod protobuf;
 pub mod proxy;
 pub mod runtime;

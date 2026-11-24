@@ -1750,7 +1750,7 @@ impl Worker {
                 }
                 self.poll()?;
                 self.status = "独立内核已连接，系统代理和虚拟网卡需手动开启".into();
-                self.module_rules_live = Some(crate::mitm::runtime::rules(
+                self.module_rules_live = Some(crate::mitm::runtime::live_key(
                     &self.store.dir, self.settings.mitm.enable,
                 )?);
                 self.refresh_mitm();
@@ -1903,7 +1903,8 @@ impl Worker {
     /// written the setting, so it is turned off again.
     fn start_system_proxy(&mut self, port: u16) -> Result<()> {
         self.proxy_enabled = true;
-        if !crate::system_proxy::start_for(&self.settings.network, port) {
+        let modules = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable).map(|n| n.0).unwrap_or_default();
+        if !crate::system_proxy::start_for(&self.settings.network, modules.bypass_domain.as_ref(), port) {
             let _ = self.stop_system_proxy();
             bail!("设置系统代理失败");
         }
@@ -2037,6 +2038,7 @@ impl Worker {
             extra_roots: Vec::new(),
         };
         let proxy = crate::mitm::proxy::Proxy::start(config)?;
+        proxy.set_module(crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable)?.1)?;
         self.mitm_status = format!("已启动 · 127.0.0.1:{}", proxy.address().port());
         self.mitm = Some(proxy);
         Ok(())
@@ -3453,8 +3455,17 @@ impl Worker {
     }
     fn apply_module_changes(&mut self) -> Result<()> {
         self.apply_module_rules()?;
+        let (_, settings) = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable)?;
         if let Some(proxy) = &self.mitm {
             proxy.set_decrypt(self.module_hosts()?)?;
+            proxy.set_module(settings)?;
+        }
+        // proxies.dart: the modules' skip-proxy edits the system proxy's
+        // bypass list.
+        if self.proxy_enabled {
+            if let Some(port) = self.proxy_port() {
+                self.start_system_proxy(port)?;
+            }
         }
         Ok(())
     }
@@ -3463,7 +3474,7 @@ impl Worker {
         if self.child.is_none() || self.api.is_none() || self.settings.active_profile.is_empty() {
             return Ok(());
         }
-        let rules = crate::mitm::runtime::rules(&self.store.dir, self.settings.mitm.enable)?;
+        let rules = crate::mitm::runtime::live_key(&self.store.dir, self.settings.mitm.enable)?;
         if self.module_rules_live.as_ref() == Some(&rules) {
             return Ok(());
         }

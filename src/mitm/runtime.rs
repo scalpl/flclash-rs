@@ -12,6 +12,23 @@ pub fn rules(data: &Path, enabled: bool) -> Result<Vec<String>> {
     Ok(Repository::new(data)?.compiled(&[])?.1)
 }
 
+/// The enabled modules' DNS, hosts, TUN and bypass edits, and what the MITM
+/// proxy takes from them.
+pub fn network(data: &Path, enabled: bool) -> Result<(super::network::Network, super::proxy::ModuleSettings)> {
+    if !enabled || !data.join("mitm/modules.json").is_file() {
+        return Ok(Default::default());
+    }
+    Repository::new(data)?.network()
+}
+
+/// What decides whether the core needs the runtime again: the module rules
+/// and the module network edits.
+pub fn live_key(data: &Path, enabled: bool) -> Result<Vec<String>> {
+    let mut key = rules(data, enabled)?;
+    key.push(format!("network:{:?}", network(data, enabled)?.0));
+    Ok(key)
+}
+
 pub fn prepend(config: &mut Value, rules: &[String]) -> Result<()> {
     if rules.is_empty() {
         return Ok(());

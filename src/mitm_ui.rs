@@ -363,6 +363,7 @@ pub fn accept(window: &AppWindow, view: &View) {
 fn skip_text(reason: &SkipReason, section: &str) -> String {
     match reason {
         SkipReason::Section => format!("未使用的节：{section}"),
+        SkipReason::SkipVerifyAll => "不会对全部主机关闭证书校验".into(),
         SkipReason::Setting => "未使用的设置".into(),
         SkipReason::ScriptType => "不支持此脚本类型".into(),
         SkipReason::Event => "不支持此事件".into(),

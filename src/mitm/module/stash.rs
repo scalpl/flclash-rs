@@ -246,6 +246,17 @@ pub(super) fn parse(
                     skip.line = shown(item);
                 }
             }
+        } else if key == "dns" && value.is_mapping() {
+            // _readStashDns.
+            let mut network = super::super::network::Builder::default();
+            for (line, why) in network.read_stash_dns(value.as_mapping().unwrap(), source) {
+                let reason = match why {
+                    super::super::network::Refused::Setting => SkipReason::Setting,
+                    super::super::network::Refused::Unreadable => SkipReason::Unreadable,
+                };
+                out.skip("dns", &line, reason);
+            }
+            out.network = network.finish(&[]);
         } else if !meta.contains(&key) {
             out.skip(key, key, SkipReason::Section);
         }
@@ -483,10 +494,11 @@ mod tests {
                 ("script", &SkipReason::ScriptType),
                 ("tiles", &SkipReason::Section),
                 ("rules", &SkipReason::Rule),
-                ("rules", &SkipReason::Policy),
-                ("dns", &SkipReason::Section)
+                ("rules", &SkipReason::Policy)
             ]
         );
+        // 5766b05 _readStashDns: a list goes ahead of the profile's.
+        assert_eq!(c.network.nameserver.as_ref().map(|e| (e.replace, e.before.clone())), Some((false, vec!["1.1.1.1".to_string()])));
         assert_eq!(c.skipped[7].line, r"DOMAIN,keep.a.com,$${args.policy}");
         let c = super::super::parse(
             SOURCE,

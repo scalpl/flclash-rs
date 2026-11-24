@@ -95,8 +95,10 @@ pub const DEFAULT_PAC_SCRIPT: &str = r#"function FindProxyForURL(url, host) {
 }
 "#;
 
-/// proxyState / SystemProxyQueue: the port with the bypass domains, or in
-/// PAC mode the script.
-pub fn start_for(network: &crate::network::Network, port: u16) -> bool {
-    start(u32::from(port), &network.bypass_domain, network.pac_mode.then_some(network.pac_script.as_str()))
+/// proxyState / SystemProxyQueue: the port with the bypass domains (the
+/// enabled MITM modules' skip-proxy edits applied, 5766b05), or in PAC
+/// mode the script.
+pub fn start_for(network: &crate::network::Network, modules: Option<&crate::mitm::network::ListEdit>, port: u16) -> bool {
+    let bypass = modules.map_or_else(|| network.bypass_domain.clone(), |edit| edit.apply_to(&network.bypass_domain));
+    start(u32::from(port), &bypass, network.pac_mode.then_some(network.pac_script.as_str()))
 }

@@ -379,6 +379,9 @@ impl Repository {
         Ok(())
     }
     pub fn compiled(&self, hostname: &[String]) -> Result<(super::MitmRules, Vec<String>)> {
+        Ok(module::merge(hostname, &self.enabled_contents()?))
+    }
+    fn enabled_contents(&self) -> Result<Vec<module::Content>> {
         let mut contents = Vec::new();
         for row in self.list()?.iter().filter(|m| m.enabled) {
             match self.read(row.id) {
@@ -387,7 +390,18 @@ impl Repository {
                 Err(error)=>return Err(error)
             }
         }
-        Ok(module::merge(hostname, &contents))
+        Ok(contents)
+    }
+    /// v0.9.4 5766b05 mitmModuleNetwork with the enabled modules'
+    /// skip-server-cert-verify hosts and client-source-address.
+    pub fn network(&self) -> Result<(super::network::Network, super::proxy::ModuleSettings)> {
+        let contents = self.enabled_contents()?;
+        let network = super::network::Network::merge(contents.iter().map(|c| &c.network));
+        let settings = super::proxy::ModuleSettings {
+            skip_verify: contents.iter().flat_map(|c| c.skip_verify_hostname.iter().cloned()).collect(),
+            client_source: contents.iter().flat_map(|c| c.client_source_address.iter().cloned()).collect(),
+        };
+        Ok((network, settings))
     }
     /// Call only at an idle worker boundary. Files prepared by an in-flight
     /// save/download are passed in `held`, matching the upstream held-file set.

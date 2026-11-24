@@ -49,6 +49,9 @@ pub enum SkipReason {
     RelativeData,
     NotDownloaded,
     Unreadable,
+    /// mitm_module.dart skipVerifyAll: a module never turns verifying off
+    /// for every server.
+    SkipVerifyAll,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skip {
@@ -69,8 +72,19 @@ pub struct Content {
     pub rules: Vec<String>,
     pub resource_urls: BTreeSet<String>,
     pub skipped: Vec<Skip>,
+    /// v0.9.4 5766b05: the DNS, TUN and system proxy settings it changes.
+    pub network: super::network::Network,
+    /// Its own hostnames whose server certificates it skips verifying.
+    pub skip_verify_hostname: Vec<String>,
+    /// The client addresses it decrypts for; empty for every client.
+    pub client_source_address: Vec<String>,
 }
 impl Content {
+    /// MitmModuleContent.asksConsent: turning it on changes what the user
+    /// set for traffic it does not itself rewrite.
+    pub fn asks_consent(&self) -> bool {
+        !self.network.is_empty() || !self.skip_verify_hostname.is_empty() || !self.client_source_address.is_empty()
+    }
     fn skip(&mut self, section: &str, line: &str, reason: SkipReason) {
         self.skipped.push(Skip {
             section: section.into(),
@@ -339,9 +353,13 @@ pub fn parse(
         }
     }
     active = "";
+    let mut sections: Vec<String> = Vec::new();
+    let mut network = super::network::Builder::default();
+    let mut skip_verify: Option<(String, String)> = None;
     for raw in lines {
         if let Some(s) = section(raw) {
             active = s;
+            sections.push(s.to_ascii_lowercase());
             continue;
         }
         if raw.is_empty() || comment(raw) {
@@ -381,6 +399,31 @@ pub fn parse(
                     out.skip(active, line, SkipReason::Jq);
                 } else {
                     out.mitm.body_rewrite.push(line.into());
+                }
+            }
+            "general" => {
+                let mut hostnames = Vec::new();
+                match network.read_general(line, &mut hostnames) {
+                    Ok(()) => out.mitm.hostname.extend(hostnames),
+                    Err(super::network::Refused::Setting) => out.skip(active, line, SkipReason::Setting),
+                    Err(super::network::Refused::Unreadable) => out.skip(active, line, SkipReason::Unreadable),
+                }
+            }
+            "host" => {
+                if network.read_host(line).is_err() {
+                    out.skip(active, line, SkipReason::Unreadable);
+                }
+            }
+            "mitm" if line.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("skip-server-cert-verify")) => {
+                if line.split_once('=').is_some_and(|(_, v)| v.trim().eq_ignore_ascii_case("true")) {
+                    skip_verify = Some((active.to_string(), line.to_string()));
+                }
+            }
+            "mitm" if line.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("client-source-address")) => {
+                let value = line.split_once('=').map(|(_, v)| v.trim()).unwrap_or("");
+                let value = value.strip_prefix("%APPEND%").or_else(|| value.strip_prefix("%INSERT%")).unwrap_or(value).trim();
+                if !value.is_empty() {
+                    out.client_source_address.push(value.to_string());
                 }
             }
             "mitm" => {
@@ -426,7 +469,32 @@ pub fn parse(
     }
     out.arguments = surge;
     out.arguments.extend(loon);
+    out.network = network.finish(&sections);
+    if let Some((section, line)) = skip_verify {
+        skip_verify_hostname(&mut out, &section, &line);
+    }
     out
+}
+/// _skipVerifyHostname: the module's own hostnames, never one covering
+/// every host.
+fn skip_verify_hostname(out: &mut Content, section: &str, line: &str) {
+    let mut covers_all = false;
+    let mut hosts = Vec::new();
+    for entry in out.inserted_hostname.iter().chain(&out.mitm.hostname) {
+        if entry.starts_with('-') {
+            continue;
+        }
+        let (name, port) = entry.split_once(':').unwrap_or((entry, ""));
+        if !name.is_empty() && name.bytes().all(|b| b == b'*') && port.bytes().all(|b| b.is_ascii_digit() || b == b'*') {
+            covers_all = true;
+        } else {
+            hosts.push(entry.clone());
+        }
+    }
+    if covers_all {
+        out.skip(section, line, SkipReason::SkipVerifyAll);
+    }
+    out.skip_verify_hostname = hosts;
 }
 fn map_local(out: &mut Content, section: &str, line: &str, resources: &BTreeMap<String, String>) {
     let Some(tokens) = tokens(line).filter(|t| !t.is_empty()) else {
@@ -1390,8 +1458,39 @@ skip-server-cert-verify = true
         assert!(c.mitm.body_rewrite[0].contains("\"ad\":false"));
         assert_eq!(
             c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
-            [&SkipReason::Jq, &SkipReason::Setting]
+            [&SkipReason::Jq]
         );
+        // 5766b05: skip-server-cert-verify covers the module's own hosts.
+        assert_eq!(c.skip_verify_hostname, ["*.example.com", "api.example.com"]);
+        assert!(c.asks_consent());
+    }
+    #[test]
+    fn general_host_and_mitm_settings_read_like_upstream() {
+        let text = "#!name=Net
+[General]
+dns-server = 223.5.5.5
+skip-proxy = %APPEND% *.corp
+loglevel = notify
+[Host]
+ads.example = 0.0.0.0
+[MITM]
+hostname = *
+skip-server-cert-verify = true
+client-source-address = %APPEND% 192.168.1.0/24
+";
+        let c = parse(text, &BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(c.network.nameserver.as_ref().unwrap().values(), ["223.5.5.5"]);
+        assert_eq!(c.network.bypass_domain.as_ref().unwrap().after, ["*.corp"]);
+        assert_eq!(c.network.hosts, [("ads.example".to_string(), vec!["0.0.0.0".to_string()])]);
+        assert_eq!(c.client_source_address, ["192.168.1.0/24"]);
+        // A hostname covering every host never turns verifying off.
+        assert!(c.skip_verify_hostname.is_empty());
+        let reasons: Vec<_> = c.skipped.iter().map(|s| (s.section.as_str(), &s.reason)).collect();
+        assert_eq!(reasons, [("General", &SkipReason::Setting), ("MITM", &SkipReason::SkipVerifyAll)]);
+        assert!(c.asks_consent());
+        assert!(!parse("[Rule]
+DOMAIN,a.example,REJECT
+", &BTreeMap::new(), &BTreeMap::new()).asks_consent());
     }
     #[test]
     fn native_map_local_quotes_regex_and_records_missing_resources() {

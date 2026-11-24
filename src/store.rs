@@ -699,6 +699,10 @@ impl Store {
         }
         settings.network.after_overrides(&mut yaml);
         crate::tools::apply_app_settings(&mut yaml, &overrides);
+        // task.dart (v0.9.4 5766b05): module hosts and DNS edits go over the
+        // profile and the app's overrides; their TUN routes feed only
+        // Android's VPN upstream.
+        crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources)?;
         }

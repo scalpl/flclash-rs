@@ -54,6 +54,7 @@ pub struct Proxy {
     capture: Arc<Capture>,
     capturing: Arc<AtomicBool>,
     decrypt: Arc<Mutex<Vec<String>>>,
+    module: Arc<Mutex<ModuleSettings>>,
     certificate: super::MitmCertificate,
 }
 
@@ -65,6 +66,7 @@ impl Proxy {
         let capture = Arc::new(Capture::new(config.capture_entries, config.capture_bytes));
         let capturing = Arc::new(AtomicBool::new(config.capture));
         let decrypt = Arc::new(Mutex::new(config.decrypt.clone()));
+        let module = Arc::new(Mutex::new(ModuleSettings::default()));
         let listener = TcpListener::bind(config.listen)
             .with_context(|| format!("无法监听 MITM 端口 {}", config.listen))?;
         listener.set_nonblocking(true)?;
@@ -78,6 +80,7 @@ impl Proxy {
             capture: capture.clone(),
             capturing: capturing.clone(),
             decrypt: decrypt.clone(),
+            module: module.clone(),
         });
         let thread_stop = stop.clone();
         let thread = thread::Builder::new()
@@ -121,6 +124,7 @@ impl Proxy {
             capture,
             capturing,
             decrypt,
+            module,
             certificate,
         })
     }
@@ -143,6 +147,91 @@ impl Proxy {
     pub fn set_decrypt(&self, hosts: Vec<String>) -> Result<()> {
         *self.decrypt.lock().map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))? = hosts;
         Ok(())
+    }
+    /// The enabled modules' skip-server-cert-verify hosts and
+    /// client-source-address (v0.9.4 5766b05).
+    pub fn set_module(&self, settings: ModuleSettings) -> Result<()> {
+        *self.module.lock().map_err(|_| anyhow::anyhow!("MITM 模块设置状态不可用"))? = settings;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModuleSettings {
+    /// Hosts whose server certificates are not verified.
+    pub skip_verify: Vec<String>,
+    /// The clients decrypted for; empty decrypts for every client.
+    pub client_source: Vec<String>,
+}
+
+/// client-source-address: an address or CIDR; a leading `-` excludes it.
+pub fn client_allowed(entries: &[String], ip: std::net::IpAddr) -> bool {
+    let matches = |entry: &str| {
+        let entry = entry.trim();
+        match entry.split_once('/') {
+            Some((net, bits)) => match (net.parse::<std::net::IpAddr>(), bits.parse::<u32>()) {
+                (Ok(std::net::IpAddr::V4(net)), Ok(bits)) if bits <= 32 => match ip {
+                    std::net::IpAddr::V4(ip) => bits == 0 || (u32::from(ip) ^ u32::from(net)) >> (32 - bits) == 0,
+                    _ => false,
+                },
+                (Ok(std::net::IpAddr::V6(net)), Ok(bits)) if bits <= 128 => match ip {
+                    std::net::IpAddr::V6(ip) => bits == 0 || (u128::from(ip) ^ u128::from(net)) >> (128 - bits) == 0,
+                    _ => false,
+                },
+                _ => false,
+            },
+            None => entry.parse::<std::net::IpAddr>().is_ok_and(|e| e == ip),
+        }
+    };
+    let mut includes = false;
+    let mut included = false;
+    for entry in entries.iter().flat_map(|e| e.split(',')).map(str::trim).filter(|e| !e.is_empty()) {
+        match entry.strip_prefix('-') {
+            Some(excluded) if matches(excluded) => return false,
+            Some(_) => {}
+            None => {
+                includes = true;
+                included |= matches(entry);
+            }
+        }
+    }
+    !includes || included
+}
+
+/// skip-server-cert-verify: the handshake's signatures are still checked,
+/// only the certificate chain and name are not.
+#[derive(Debug)]
+struct NoVerify(Arc<rustls::crypto::CryptoProvider>);
+
+impl rustls::client::danger::ServerCertVerifier for NoVerify {
+    fn verify_server_cert(
+        &self,
+        _: &CertificateDer<'_>,
+        _: &[CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: rustls::pki_types::UnixTime,
+    ) -> std::result::Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> std::result::Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.0.signature_verification_algorithms)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> std::result::Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.0.signature_verification_algorithms)
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
     }
 }
 
@@ -169,6 +258,7 @@ struct Shared {
     capture: Arc<Capture>,
     capturing: Arc<AtomicBool>,
     decrypt: Arc<Mutex<Vec<String>>>,
+    module: Arc<Mutex<ModuleSettings>>,
 }
 
 fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
@@ -204,7 +294,13 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
         .lock()
         .map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))?
         .clone();
-    if !decrypts(&decrypt, &host) {
+    let module = shared
+        .module
+        .lock()
+        .map_err(|_| anyhow::anyhow!("MITM 模块设置状态不可用"))?
+        .clone();
+    let client_ip = client.peer_addr().map(|a| a.ip()).ok();
+    if !decrypts(&decrypt, &host) || !client_ip.is_none_or(|ip| client_allowed(&module.client_source, ip)) {
         return tunnel(client, target, shared);
     }
     #[cfg(not(test))]
@@ -521,9 +617,17 @@ fn client_tls(
 ) -> Result<StreamOwned<ClientConnection, TcpStream>> {
     let stream = connect_target(shared.config.upstream, host, port)?;
     let _ = stream.set_nodelay(true);
-    let mut config = ClientConfig::builder()
-        .with_root_certificates(shared.roots.as_ref().clone())
-        .with_no_client_auth();
+    let skip_verify = shared.module.lock().is_ok_and(|m| decrypts(&m.skip_verify, host));
+    let mut config = if skip_verify {
+        ClientConfig::builder()
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(NoVerify(Arc::new(rustls::crypto::ring::default_provider()))))
+            .with_no_client_auth()
+    } else {
+        ClientConfig::builder()
+            .with_root_certificates(shared.roots.as_ref().clone())
+            .with_no_client_auth()
+    };
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
     let name = match IpAddr::from_str(host) {
         Ok(ip) => ServerName::IpAddress(ip.into()),
@@ -2579,5 +2683,92 @@ mod tests {
         drop(tls);
         drop(proxy);
         settle();
+    }
+    /// 5766b05 skip-server-cert-verify: an origin the roots do not trust is
+    /// reached only for a host a module lists.
+    #[test]
+    fn a_module_skip_verify_host_reaches_an_untrusted_origin() {
+        for skip in [false, true] {
+            let data = temporary();
+            let authority = Authority::load_or_create(&data).unwrap();
+            let issued = authority.issue("127.0.0.1").unwrap();
+            let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+            let origin_port = origin.local_addr().unwrap().port();
+            let origin_thread = thread::spawn(move || {
+                let Ok((stream, _)) = origin.accept() else { return };
+                let config = ServerConfig::builder()
+                    .with_no_client_auth()
+                    .with_single_cert(
+                        vec![CertificateDer::from(pem_der(&issued.cert_pem))],
+                        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(pem_der(&issued.key_pem))),
+                    )
+                    .unwrap();
+                let mut tls = StreamOwned::new(ServerConnection::new(Arc::new(config)).unwrap(), stream);
+                let mut reader = BufReader::new(&mut tls);
+                if read_head(&mut reader).ok().flatten().is_some() {
+                    let _ = reader.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello");
+                    let _ = reader.get_mut().flush();
+                    thread::sleep(Duration::from_millis(50));
+                }
+            });
+            let info = authority.info();
+            // No extra roots: the origin's certificate is not trusted.
+            let proxy = Proxy::start(Config {
+                data,
+                listen: "127.0.0.1:0".parse().unwrap(),
+                upstream: None,
+                decrypt: vec!["127.0.0.1".into()],
+                capture: false,
+                capture_entries: 10,
+                capture_bytes: 1 << 20,
+                max_body: 1 << 20,
+                extra_roots: Vec::new(),
+            })
+            .unwrap();
+            if skip {
+                proxy.set_module(ModuleSettings { skip_verify: vec!["127.0.0.1".into()], client_source: Vec::new() }).unwrap();
+            }
+            let mut client = TcpStream::connect(proxy.address()).unwrap();
+            client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            client
+                .write_all(format!("CONNECT 127.0.0.1:{origin_port} HTTP/1.1\r\nHost: 127.0.0.1:{origin_port}\r\n\r\n").as_bytes())
+                .unwrap();
+            let mut reader = BufReader::new(client.try_clone().unwrap());
+            assert!(read_head(&mut reader).unwrap().unwrap().line.contains("200"));
+            drop(reader);
+            let mut roots = RootCertStore::empty();
+            roots.add(CertificateDer::from(pem_der(&info.pem))).unwrap();
+            let config = ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+            let mut tls = StreamOwned::new(
+                ClientConnection::new(Arc::new(config), ServerName::IpAddress("127.0.0.1".parse::<IpAddr>().unwrap().into())).unwrap(),
+                client,
+            );
+            let _ = tls.write_all(format!("GET /hello HTTP/1.1\r\nHost: 127.0.0.1:{origin_port}\r\nConnection: close\r\n\r\n").as_bytes());
+            let _ = tls.flush();
+            let mut answer = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut tls, &mut answer);
+            let answer = String::from_utf8_lossy(&answer);
+            assert_eq!(answer.contains("200 OK") && answer.ends_with("hello"), skip, "{answer}");
+            drop(tls);
+            drop(proxy);
+            let _ = origin_thread.join();
+            settle();
+        }
+    }
+}
+
+#[cfg(test)]
+mod client_source_tests {
+    #[test]
+    fn client_source_includes_and_excludes_like_surge() {
+        let ip = |s: &str| s.parse::<std::net::IpAddr>().unwrap();
+        let list = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(super::client_allowed(&[], ip("127.0.0.1")));
+        assert!(super::client_allowed(&list(&["192.168.1.0/24"]), ip("192.168.1.9")));
+        assert!(!super::client_allowed(&list(&["192.168.1.0/24"]), ip("127.0.0.1")));
+        assert!(!super::client_allowed(&list(&["-127.0.0.1"]), ip("127.0.0.1")));
+        assert!(super::client_allowed(&list(&["-127.0.0.1"]), ip("10.0.0.1")));
+        assert!(super::client_allowed(&list(&["192.168.1.0/24, ::1"]), ip("::1")));
+        assert!(!super::client_allowed(&list(&["fd00::/8"]), ip("10.0.0.1")));
     }
 }
