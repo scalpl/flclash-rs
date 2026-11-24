@@ -469,14 +469,25 @@ pub fn run(
             }
         }
     }
-    if worker.settings.auto_launch {
-        let result = (|| -> Result<()> {
-            let command = platform::auto_launch_command(&std::env::current_exe()?)?;
-            platform::set_auto_launch_value(Some(&command))
-        })();
-        if let Err(error) = result {
-            worker.error_message = format!("更新开机启动路径失败：{error}");
+    // launch/windows.rs: the switch shows the registry, Task Manager's
+    // startup choice included. A path an older build wrote (quoted) or one
+    // the program has moved from is rewritten without touching that choice.
+    let result = (|| -> Result<()> {
+        let executable = std::env::current_exe()?.to_string_lossy().into_owned();
+        if platform::auto_launch_value()?.is_some_and(|value| value != executable) {
+            platform::set_auto_launch_value(Some(&executable))?;
         }
+        let enabled = crate::launch::autostart_enabled(crate::launch::ID, &executable);
+        if enabled != worker.settings.auto_launch {
+            let mut next = worker.settings.clone();
+            next.auto_launch = enabled;
+            worker.store.save_settings(&next)?;
+            worker.settings = next;
+        }
+        Ok(())
+    })();
+    if let Err(error) = result {
+        worker.error_message = format!("更新开机启动路径失败：{error}");
     }
     worker.tick_theme();
     worker.tick_memory();
@@ -2268,14 +2279,17 @@ impl Worker {
                     "false" => false,
                     _ => bail!("无效的开机启动选项"),
                 };
-                let previous = platform::auto_launch_value()?;
-                let command = platform::auto_launch_command(&std::env::current_exe()?)?;
-                platform::set_auto_launch_value(if enabled { Some(&command) } else { None })?;
+                let executable = std::env::current_exe()?.to_string_lossy().into_owned();
+                let set = |on| crate::launch::set_autostart(crate::launch::ID, crate::launch::DISPLAY_NAME, &executable, on);
+                if !set(enabled) {
+                    bail!("设置开机启动失败");
+                }
                 let mut next = self.settings.clone();
                 next.auto_launch = enabled;
                 if let Err(error) = self.store.save_settings(&next) {
-                    platform::set_auto_launch_value(previous.as_deref())
-                        .context("保存失败，恢复启动项也失败")?;
+                    if !set(!enabled) {
+                        bail!("保存失败，恢复启动项也失败：{error}");
+                    }
                     return Err(error);
                 }
                 self.settings = next;

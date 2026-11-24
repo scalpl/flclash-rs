@@ -76,19 +76,6 @@ impl Appearance {
     }
 }
 
-/// sortFontFamilies: trimmed, no hidden (`.`) or vertical (`@`) names,
-/// one per case-insensitive name, sorted case-insensitively.
-pub fn sort_font_families(families: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut seen = std::collections::HashSet::new();
-    let mut out: Vec<String> = families
-        .into_iter()
-        .map(|f| f.trim().to_string())
-        .filter(|f| !f.is_empty() && !f.starts_with('.') && !f.starts_with('@'))
-        .filter(|f| seen.insert(f.to_lowercase()))
-        .collect();
-    out.sort_by_key(|f| f.to_lowercase());
-    out
-}
 
 #[cfg(test)]
 mod tests {
@@ -107,11 +94,5 @@ mod tests {
         assert_eq!(a.edit("font-family", " Segoe UI ").unwrap().font_family.as_deref(), Some("Segoe UI"));
         assert_eq!(a.edit("font-family", "").unwrap().font_family, None);
         assert!(a.edit("pure-black", "true").unwrap().pure_black);
-    }
-
-    #[test]
-    fn font_families_sort_like_upstream() {
-        let list = sort_font_families(["b".into(), " A ".into(), "a".into(), ".Hidden".into(), "@Vert".into(), "".into()]);
-        assert_eq!(list, ["A", "b"]);
     }
 }

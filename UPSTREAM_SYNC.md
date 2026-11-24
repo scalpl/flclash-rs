@@ -242,7 +242,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 无可见差异：本项目只用 Go 事件内核，上游对其报告全部支持 |
 | e57e5ac | mihomo 升到 v1.19.34，编辑器补全 Snell v6 / mode、多用户 shadowsocks 监听、mieru tcp-idle-timeout | 内核已随源码构建升到 v1.19.34；补全部分不适用（只改上游 YAML 编辑器的补全表 clash_schema.dart，本项目未迁移该编辑器；上游节点表单未改） |
 | 7dcc471 | 托盘改由 rust_api 显示 | 已跟进：`src/tray/` 复用上游 tray/windows.rs（勾选标记、深色菜单、资源管理器重启与睡眠唤醒后重新添加、失败重试、`&` 原样显示、快捷键列），菜单 / 状态图标按 `lib/common/tray.dart` Windows 部分移植（`tray/menu.rs`），替换 Slint 自带托盘（其 Windows 实现不画勾选、用 message-only 窗口收不到 TaskbarCreated）。见 src/tray/UPSTREAM.md |
-| c593a29 / 45df624 | 自启动、字体列表改由 rust_api | 已评估：可直接复用（自启动多处理任务管理器的 StartupApproved 开关，启动项名称仍用 FlClashRS；字体列表与现有实现同为 DirectWrite），待迁移 |
+| c593a29 / 45df624 | 自启动、字体列表改由 rust_api | 已跟进：`src/launch/`（entries.rs、windows.rs 为上游源码，最后改动 7f50d30）与 `src/fonts/`（windows.rs 为上游源码，mod.rs 去掉其它平台）直接复用。自启动启动项名仍为 FlClashRS（不与原版 FlClash 冲突），按上游写入不带引号的路径并处理任务管理器的 StartupApproved；开关显示以注册表为准，旧版写入的带引号路径或程序移动后的路径在启动时改写且不改动任务管理器的选择。URL 协议与 HKLM 读取未使用 |
 | c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入未提供（会与已安装原版争用协议） |
 | 95842ba | 桌面内核生命周期重构 | 不适用：在 Dart 层，本项目由 worker 管理 |
 | a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |

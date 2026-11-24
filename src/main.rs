@@ -43,6 +43,8 @@ mod rule_form;
 mod override_form;
 mod proxy_link;
 mod proxy_schema;
+mod fonts;
+mod launch;
 mod system_proxy;
 mod tray;
 mod request_ui;

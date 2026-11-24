@@ -497,81 +497,10 @@ pub fn system_text_scale() -> f64 {
 /// system_fonts.dart _directWriteFamilies: the system font collection's
 /// family names, en-us where a family has one, else its first name.
 pub fn system_font_families() -> Vec<String> {
-    #[cfg(windows)]
-    {
-        return crate::appearance::sort_font_families(unsafe { direct_write_families() }.unwrap_or_default());
-    }
-    #[cfg(not(windows))]
-    {
-        Vec::new()
-    }
+    // v0.9.4 45df624: rust_api fonts (DirectWrite, en-us names, sorted).
+    crate::fonts::system_families().unwrap_or_default()
 }
 
-#[cfg(windows)]
-unsafe fn direct_write_families() -> Option<Vec<String>> {
-    use std::ffi::c_void;
-    use windows_sys::core::GUID;
-    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-    type Create = unsafe extern "system" fn(i32, *const GUID, *mut *mut c_void) -> i32;
-    // The COM slot `index` of an interface pointer.
-    unsafe fn slot(object: *mut c_void, index: usize) -> *const c_void {
-        let table = *(object as *const *const *const c_void);
-        *table.add(index)
-    }
-    unsafe fn release(object: *mut c_void) {
-        let f: unsafe extern "system" fn(*mut c_void) -> u32 = std::mem::transmute(slot(object, 2));
-        f(object);
-    }
-    let name: Vec<u16> = "dwrite.dll\0".encode_utf16().collect();
-    let module = LoadLibraryW(name.as_ptr());
-    if module.is_null() {
-        return None;
-    }
-    let create: Create = std::mem::transmute(GetProcAddress(module, b"DWriteCreateFactory\0".as_ptr())?);
-    // IID_IDWriteFactory b859ee5a-d838-4b5b-a2e8-1adc7d93db48.
-    let iid = GUID::from_u128(0xb859ee5a_d838_4b5b_a2e8_1adc7d93db48);
-    let mut factory = std::ptr::null_mut();
-    if create(0, &iid, &mut factory) < 0 || factory.is_null() {
-        return None;
-    }
-    let mut collection = std::ptr::null_mut();
-    let get_collection: unsafe extern "system" fn(*mut c_void, *mut *mut c_void, i32) -> i32 = std::mem::transmute(slot(factory, 3));
-    if get_collection(factory, &mut collection, 0) < 0 || collection.is_null() {
-        release(factory);
-        return None;
-    }
-    let count: unsafe extern "system" fn(*mut c_void) -> u32 = std::mem::transmute(slot(collection, 3));
-    let family_at: unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32 = std::mem::transmute(slot(collection, 4));
-    let locale: Vec<u16> = "en-us\0".encode_utf16().collect();
-    let mut out = Vec::new();
-    for i in 0..count(collection) {
-        let mut family = std::ptr::null_mut();
-        if family_at(collection, i, &mut family) < 0 || family.is_null() {
-            continue;
-        }
-        let mut names = std::ptr::null_mut();
-        let get_names: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 = std::mem::transmute(slot(family, 6));
-        if get_names(family, &mut names) >= 0 && !names.is_null() {
-            let find: unsafe extern "system" fn(*mut c_void, *const u16, *mut u32, *mut i32) -> i32 = std::mem::transmute(slot(names, 4));
-            let length: unsafe extern "system" fn(*mut c_void, u32, *mut u32) -> i32 = std::mem::transmute(slot(names, 7));
-            let string: unsafe extern "system" fn(*mut c_void, u32, *mut u16, u32) -> i32 = std::mem::transmute(slot(names, 8));
-            let (mut index, mut exists) = (0u32, 0i32);
-            let at = if find(names, locale.as_ptr(), &mut index, &mut exists) >= 0 && exists != 0 { index } else { 0 };
-            let mut len = 0u32;
-            if length(names, at, &mut len) >= 0 {
-                let mut buffer = vec![0u16; len as usize + 1];
-                if string(names, at, buffer.as_mut_ptr(), len + 1) >= 0 {
-                    out.push(String::from_utf16_lossy(&buffer[..len as usize]));
-                }
-            }
-            release(names);
-        }
-        release(family);
-    }
-    release(collection);
-    release(factory);
-    Some(out)
-}
 
 /// Read the Windows app theme, without changing system settings.
 pub fn system_dark() -> bool {
@@ -644,13 +573,6 @@ pub fn auto_launch_value() -> Result<Option<String>> {
 pub fn set_auto_launch_value(_: Option<&str>) -> Result<()> {
     bail!("当前平台未实现开机启动")
 }
-pub fn auto_launch_command(path: &Path) -> Result<String> {
-    let text = path.to_str().context("启动路径不是有效的 Unicode")?;
-    if !path.is_absolute() || text.contains('"') {
-        bail!("无效的启动路径");
-    }
-    Ok(format!("\"{text}\""))
-}
 #[cfg(all(test, windows))]
 mod auto_launch_tests {
     use super::*;
@@ -676,13 +598,12 @@ mod auto_launch_tests {
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
             .create_subkey(&name)
             .unwrap();
-        let command = auto_launch_command(Path::new("D:\\应用 程序\\FlClash RS.exe")).unwrap();
-        assert!(command.starts_with('"') && command.ends_with('"'));
+        // launch/entries.rs run_value: the unquoted path, as upstream writes it.
+        let command = "D:\\应用 程序\\FlClash RS.exe".to_string();
         assert!(read_launch(&key).unwrap().is_none());
         write_launch(&key, Some(&command)).unwrap();
         assert_eq!(read_launch(&key).unwrap(), Some(command));
         write_launch(&key, None).unwrap();
         assert!(read_launch(&key).unwrap().is_none());
-        assert!(auto_launch_command(Path::new("relative.exe")).is_err());
     }
 }
