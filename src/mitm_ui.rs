@@ -4,7 +4,7 @@ use crate::mitm::{
     module::{ArgumentType, SkipReason},
     MitmList,
 };
-use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleRow};
+use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow, ModuleRow};
 use slint::{Model, ModelRc, VecModel};
 
 /// Runtime stop clears the selected ID: close its sheet and body return route.
@@ -335,6 +335,12 @@ pub fn accept(window: &AppWindow, view: &View) {
     }
     window.set_mitm_module_arguments(model(arguments));
     window.set_mitm_module_groups(model(groups));
+    window.set_mitm_module_network(model(
+        view.network
+            .iter()
+            .map(|(title, value)| ModuleNetworkRow { title: title.as_str().into(), value: value.as_str().into() })
+            .collect(),
+    ));
     window.set_mitm_module_arguments_footer(footer.join("\n").into());
     window.set_mitm_module_saved(view.saved as i32);
     if let Some(editor) = &view.editor {

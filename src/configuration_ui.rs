@@ -452,6 +452,22 @@ pub fn install_rule_form(window: &AppWindow) {
 }
 /// override.dart OverrideView on the UI thread: "open" takes the section
 /// id and its YAML.
+thread_local! {
+    /// mitmTakeoverProvider as the override pages read it.
+    static TAKEOVER: std::cell::RefCell<crate::mitm::network::Takeover> = Default::default();
+}
+/// A new takeover reaches the open DNS / 虚拟网卡 pages' notes.
+pub fn set_takeover(window: &AppWindow, takeover: crate::mitm::network::Takeover) {
+    let changed = TAKEOVER.with(|t| {
+        let changed = *t.borrow() != takeover;
+        *t.borrow_mut() = takeover;
+        changed
+    });
+    if changed {
+        window.invoke_app_override_form("notes".into(), "".into(), "".into());
+        window.invoke_configuration_override_form("notes".into(), "".into(), "".into());
+    }
+}
 pub fn install_override_form(window: &AppWindow) {
     let rows = Rc::new(VecModel::<crate::ProxyFormRow>::default());
     window.set_configuration_override_rows(ModelRc::from(rows.clone()));
@@ -504,8 +520,8 @@ fn override_handler(
                 }
             }
             true
-        } else if action == "code" {
-            // The page as it stands, for the save.
+        } else if action == "code" || action == "notes" {
+            // The page as it stands, for the save, or its notes again.
             false
         } else {
             let Some(current) = state.as_mut() else {
@@ -547,6 +563,12 @@ fn override_handler(
             }
         }
         set_issues(current.issues().join("；").into());
+        let notes = TAKEOVER.with(|t| t.borrow().notes(current.spec.id, &current.listed_keys(), &current.section)).join("\n");
+        if app {
+            window.set_app_override_notes(notes.into());
+        } else {
+            window.set_configuration_override_notes(notes.into());
+        }
         // An empty page is "{}" (saved as no section), never "", which the
         // editor reads as a form that did not open.
         let code = current.code();

@@ -572,3 +572,33 @@ fn review_asks_about_the_next_module_awaiting_an_answer() {
     assert_eq!(m.view().modules[0].accepted, Some(true));
     assert!(m.awaiting().is_empty());
 }
+#[test]
+fn network_changes_name_later_modules_and_the_users_settings() {
+    let f = Fixture::new();
+    std::fs::write(f.0.join("overrides.yaml"), "hosts:\n  a.example: 9.9.9.9\n").unwrap();
+    let mut m = f.manager();
+    let add = |m: &mut Manager, text: &str| {
+        command(m, "module-new", &[]);
+        command(m, "module-save", &["", text]);
+        wait(m).unwrap();
+        let consent = m.view().consent.clone().expect("network changes ask");
+        let id = m.view().modules[0].id.to_string();
+        command(m, "module-consent-accept", &[&id, &consent.sequence.to_string()]);
+        consent
+    };
+    let first = add(&mut m, "#!name=First\n[Host]\na.example = 0.0.0.0\nb.example = 1.1.1.1");
+    assert!(first.message.contains("Hosts: a.example → 0.0.0.0\n  会盖过你的设置"), "{}", first.message);
+    // A new module goes first, so First comes after it and replaces b.
+    add(&mut m, "#!name=Second\n[Host]\nb.example = 2.2.2.2");
+    let second = m.view().modules[0].id.to_string();
+    command(&mut m, "module-open", &[&second]);
+    assert_eq!(m.view().network, [("Hosts".to_string(), "b.example → 2.2.2.2\n已被模块 First 覆盖".to_string())]);
+    let first_id = m.view().modules[1].id.to_string();
+    command(&mut m, "module-open", &[&first_id]);
+    assert_eq!(m.view().network[0].1, "a.example → 0.0.0.0\n会盖过你的设置");
+    assert_eq!(m.view().network[1].1, "b.example → 1.1.1.1");
+    assert_eq!(
+        m.view().takeover.hosts,
+        [("b.example".to_string(), "First".to_string()), ("a.example".to_string(), "First".to_string())]
+    );
+}

@@ -1223,6 +1223,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if slint::Model::iter(&window.get_mitm_awaiting()).ne(awaiting.iter().cloned()) {
                 window.set_mitm_awaiting(slint::ModelRc::new(slint::VecModel::from(awaiting)));
             }
+            // mitmTakeoverProvider: only while MITM applies the modules.
+            let takeover = if s.settings.mitm.enable { s.mitm_modules.takeover.clone() } else { Default::default() };
+            let bypass = takeover.module_of(crate::mitm::network::Key::BypassDomain).map(|m| format!("已被模块 {m} 覆盖")).unwrap_or_default();
+            if window.get_net_bypass_takeover() != bypass.as_str() {
+                window.set_net_bypass_takeover(bypass.into());
+            }
+            configuration_ui::set_takeover(&window, takeover);
             window.set_status(s.status.into());
             let dns = if window.get_page() != 16 || !window.get_history_paused() {
                 Some(s.dashboard_dns)

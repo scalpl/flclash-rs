@@ -44,7 +44,7 @@ impl Consent {
             &BTreeMap::new(),
             &BTreeMap::new(),
         );
-        let mut consent = consent_text(id, name, scripts, Some(&content));
+        let mut consent = consent_text(id, name, scripts, Some(&content), &serde_yaml::Value::Null);
         consent.sequence = 1;
         consent
     }
@@ -52,7 +52,7 @@ impl Consent {
 
 /// answerMitmModule's prompt for the module's file as it reads now (None
 /// when it cannot be read).
-fn consent_text(id: i64, name: &str, scripts: usize, content: Option<&Content>) -> Consent {
+fn consent_text(id: i64, name: &str, scripts: usize, content: Option<&Content>, overrides: &serde_yaml::Value) -> Consent {
     let asks = content.is_none_or(Content::asks_consent);
     let mut lines = Vec::new();
     if content.is_none() {
@@ -73,6 +73,9 @@ fn consent_text(id: i64, name: &str, scripts: usize, content: Option<&Content>) 
             let mut block = vec!["生成配置时，它会修改下列网络设置，并优先于你在 FlClash 中对同一项的设置。关闭或删除模块后即恢复。".to_string()];
             for change in changes {
                 block.push(format!("• {}: {}", change.key.title(), change.value_text()));
+                if change.overrides_user(overrides) {
+                    block.push("  会盖过你的设置".into());
+                }
             }
             lines.push(block.join("\n"));
         }
@@ -106,6 +109,18 @@ pub struct View {
     pub saved: u64,
     pub consent: Option<Consent>,
     pub note: String,
+    /// mitmModuleNetworkChanges for the selected module: title and value,
+    /// with whether a later module replaces it or it goes over the user's.
+    pub network: Vec<(String, String)>,
+    /// mitmTakeover over the enabled modules.
+    pub takeover: super::network::Takeover,
+}
+/// The app overrides the module's changes are weighed against.
+fn user_overrides(data: &std::path::Path) -> serde_yaml::Value {
+    std::fs::read_to_string(data.join("overrides.yaml"))
+        .ok()
+        .and_then(|text| serde_yaml::from_str(&text).ok())
+        .unwrap_or_default()
 }
 #[derive(Clone)]
 enum Source {
@@ -277,10 +292,36 @@ impl Manager {
                 .chain(self.running.iter().map(|r| &r.job))
                 .any(|j| j.editor_sequence == Some(e.sequence))
         });
+        let networks = repo.networks()?;
+        let overrides = user_overrides(&self.data);
+        let position = |id: i64| rows.iter().position(|m| m.id == id);
+        let network = match (&selected, &content) {
+            (Some(module), Some(content)) => content
+                .network
+                .changes()
+                .into_iter()
+                .map(|change| {
+                    // A later enabled module replacing it names that module;
+                    // otherwise whether it goes over the user's setting.
+                    let replaced_by = networks
+                        .iter()
+                        .filter(|(id, _, _)| position(*id) > position(module.id))
+                        .rfind(|(_, _, later)| change.replaced_by(later))
+                        .map(|(_, name, _)| format!("已被模块 {name} 覆盖"));
+                    let note = replaced_by.or_else(|| change.overrides_user(&overrides).then(|| "会盖过你的设置".to_string()));
+                    let value = change.value_text().lines().map(str::to_string).chain(note).collect::<Vec<_>>().join("\n");
+                    (change.key.title().to_string(), value)
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let takeover = super::network::Takeover::of(networks.iter().map(|(_, name, n)| (name.as_str(), n)));
         let v = self.state();
         v.modules = rows;
         v.selected = selected;
         v.content = content;
+        v.network = network;
+        v.takeover = takeover;
         if v.selected.is_some() && v.content.is_none() {
             v.note = "模块正文缺失；远程模块可以通过更新恢复".into();
         } else if v.note == "模块正文缺失；远程模块可以通过更新恢复" {
@@ -313,7 +354,7 @@ impl Manager {
             .and_then(|repo| repo.read(module.id))
             .ok()
             .map(|text| module::parse(&text, &module.arguments, &module.resources));
-        consent_text(module.id, &module.name, content.as_ref().map_or(module.scripts, |c| c.declared_script_lines.len()), content.as_ref())
+        consent_text(module.id, &module.name, content.as_ref().map_or(module.scripts, |c| c.declared_script_lines.len()), content.as_ref(), &user_overrides(&self.data))
     }
     /// The modules awaiting an answer, for the dashboard card.
     pub fn awaiting(&self) -> Vec<Module> {

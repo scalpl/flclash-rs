@@ -383,6 +383,11 @@ impl OverrideForm {
         Ok(Self { spec, section })
     }
 
+    /// The keys the page lists now, with their labels (notesOf's keys).
+    pub fn listed_keys(&self) -> Vec<(&'static str, &'static str)> {
+        self.spec.listed().filter(|k| self.shown(k)).map(|k| (k.path, k.label)).collect()
+    }
+
     pub fn code(&self) -> String {
         if self.section.is_empty() {
             return String::new();

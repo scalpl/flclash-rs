@@ -118,6 +118,111 @@ impl Change {
         }
         lines.join("\n")
     }
+
+    /// MitmNetworkChange.replaces: an entry always replaces the user's.
+    pub fn replaces(&self) -> bool {
+        self.entry.is_some() || self.edit.as_ref().is_some_and(|e| e.replace)
+    }
+
+    /// MitmNetworkChange.replacedBy: a later module replaces this change.
+    pub fn replaced_by(&self, later: &Network) -> bool {
+        let entry = self.entry.as_deref().unwrap_or_default();
+        match self.key {
+            Key::NameserverPolicy => later.nameserver_policy.iter().any(|(k, _)| k == entry),
+            Key::Hosts => later.hosts.iter().any(|(k, _)| k == entry),
+            key => later.edit_of(key).is_some_and(|e| e.replace),
+        }
+    }
+
+    /// providers/mitm.dart mitmChangeOverridesUser: a list goes over the
+    /// user's only when it replaces it whole, a per-domain entry only where
+    /// the user wrote that domain. Adaptation: the user's settings are the
+    /// app overrides (`dns`, `tun`, top-level `hosts`), a key the user set
+    /// standing for a listed override key.
+    pub fn overrides_user(&self, overrides: &Value) -> bool {
+        let dns = |key: &str| overrides.get("dns").and_then(|d| d.get(key)).is_some();
+        let entry = self.entry.as_deref().unwrap_or_default();
+        match self.key {
+            Key::Nameserver | Key::DefaultNameserver | Key::FakeIpFilter => self.replaces() && dns(self.key.path()),
+            Key::NameserverPolicy => {
+                overrides.get("dns").and_then(|d| d.get("nameserver-policy")).and_then(|p| p.get(entry)).is_some()
+            }
+            Key::Hosts => overrides.get("hosts").and_then(|h| h.get(entry)).is_some(),
+            Key::RouteExcludeAddress => {
+                self.replaces() && overrides.get("tun").and_then(|t| t.get("route-exclude-address")).is_some()
+            }
+            Key::BypassDomain => self.replaces(),
+            Key::RouteAddress => false,
+        }
+    }
+}
+
+/// providers/mitm.dart MitmTakeover: the module that last replaces each
+/// setting, for the setting's own page to name; a module that only adds to
+/// a list leaves it the user's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Takeover {
+    pub keys: Vec<(Key, String)>,
+    pub hosts: Vec<(String, String)>,
+    pub nameserver_policy: Vec<(String, String)>,
+}
+
+impl Takeover {
+    /// mitmTakeover over the enabled modules in their order.
+    pub fn of<'a>(modules: impl IntoIterator<Item = (&'a str, &'a Network)>) -> Self {
+        let mut out = Self::default();
+        for (name, network) in modules {
+            for change in network.changes() {
+                let entry = change.entry.clone().unwrap_or_default();
+                match change.key {
+                    Key::Hosts => put_name(&mut out.hosts, entry, name),
+                    Key::NameserverPolicy => put_name(&mut out.nameserver_policy, entry, name),
+                    key if change.replaces() => match out.keys.iter_mut().find(|(k, _)| *k == key) {
+                        Some(found) => found.1 = name.to_string(),
+                        None => out.keys.push((key, name.to_string())),
+                    },
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+
+    pub fn module_of(&self, key: Key) -> Option<&str> {
+        self.keys.iter().find(|(k, _)| *k == key).map(|(_, m)| m.as_str())
+    }
+
+    /// dns.dart / tun.dart notesOf: what of the listed override keys a
+    /// module goes over, as `label: 已被模块 X 覆盖`.
+    pub fn notes(&self, page: &str, listed: &[(&str, &str)], section: &Mapping) -> Vec<String> {
+        let keys: &[Key] = match page {
+            "dns" => &[Key::Nameserver, Key::DefaultNameserver, Key::FakeIpFilter],
+            "tun" => &[Key::RouteExcludeAddress],
+            _ => &[],
+        };
+        let mut notes = Vec::new();
+        for (path, label) in listed {
+            if let Some(module) = keys.iter().find(|k| k.path() == *path).and_then(|k| self.module_of(*k)) {
+                notes.push(format!("{label}: 已被模块 {module} 覆盖"));
+            }
+        }
+        if page == "dns" && listed.iter().any(|(p, _)| *p == "nameserver-policy") {
+            let policy = section.get("nameserver-policy");
+            for (domain, module) in &self.nameserver_policy {
+                if policy.and_then(|p| p.get(domain.as_str())).is_some() {
+                    notes.push(format!("{domain}: 已被模块 {module} 覆盖"));
+                }
+            }
+        }
+        notes
+    }
+}
+
+fn put_name(map: &mut Vec<(String, String)>, key: String, name: &str) {
+    match map.iter_mut().find(|(k, _)| *k == key) {
+        Some(found) => found.1 = name.to_string(),
+        None => map.push((key, name.to_string())),
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -538,6 +643,40 @@ impl Builder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overriding_and_takeover_follow_upstream() {
+        let mut first = Network::default();
+        first.nameserver = Some(ListEdit { replace: true, before: vec![], after: vec!["1.1.1.1".into()] });
+        first.fake_ip_filter = Some(ListEdit { replace: false, before: vec![], after: vec!["a.example".into()] });
+        first.hosts = vec![("h.example".into(), vec!["1.2.3.4".into()])];
+        first.bypass_domain = Some(ListEdit { replace: true, before: vec![], after: vec!["*.lan".into()] });
+        let mut second = Network::default();
+        second.nameserver = Some(ListEdit { replace: true, before: vec![], after: vec!["8.8.8.8".into()] });
+        let overrides: Value = serde_yaml::from_str("dns: {nameserver: [x], fake-ip-filter: [y]}\nhosts: {h.example: 1.1.1.1}\n").unwrap();
+        let mine: Vec<(Key, bool, bool)> = first
+            .changes()
+            .iter()
+            .map(|c| (c.key, c.overrides_user(&overrides), c.replaced_by(&second)))
+            .collect();
+        assert_eq!(
+            mine,
+            [
+                (Key::Nameserver, true, true),
+                // Only adding to the user's list leaves it theirs.
+                (Key::FakeIpFilter, false, false),
+                (Key::Hosts, true, false),
+                (Key::BypassDomain, true, false),
+            ]
+        );
+        let takeover = Takeover::of([("A", &first), ("B", &second)]);
+        assert_eq!(takeover.module_of(Key::Nameserver), Some("B"));
+        assert_eq!(takeover.module_of(Key::FakeIpFilter), None);
+        assert_eq!(takeover.module_of(Key::BypassDomain), Some("A"));
+        assert_eq!(takeover.hosts, [("h.example".to_string(), "A".to_string())]);
+        let notes = takeover.notes("dns", &[("nameserver", "Nameserver"), ("fake-ip-filter", "Fake-IP过滤")], &Mapping::new());
+        assert_eq!(notes, ["Nameserver: 已被模块 B 覆盖"]);
+    }
 
     fn general(lines: &[&str], sections: &[&str]) -> Network {
         let mut builder = Builder::default();

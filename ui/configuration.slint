@@ -184,7 +184,7 @@ export component ConfigurationView inherits Rectangle {
     callback rule-form(string,string,string)->string;
     callback rules-text()->string;
     // override.dart OverrideView: a custom profile's NTP / sniffer pages.
-    in property <[ProxyFormRow]> override-rows;in property <string> override-issues;
+    in property <[ProxyFormRow]> override-rows;in property <string> override-issues;in property <string> override-notes;
     callback override-form(string,string,string)->string;
     property <bool> override-section:root.custom-section=="ntp" || root.custom-section=="sniffer" || root.custom-section=="dns" || root.custom-section=="tun";
     // RulePresetSheet and the list's quick edit.
@@ -495,6 +495,7 @@ export component ConfigurationView inherits Rectangle {
                 for row in root.proxy-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{if a=="delete" {root.delete-action="custom-delete";root.delete-a=root.custom-key;root.delete-b=root.custom-token;root.delete-name=root.custom-name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",root.custom-key,root.custom-token,root.delete-ticket,"");}else{root.save-blocked=false;root.custom-code=root.proxy-form(a,k,v);}}}
             }}
             if root.custom-form && root.override-section && root.override-issues!="": Label {text:(root.save-blocked ? "无法保存：" : "")+root.override-issues;color:#c85858;wrap:word-wrap;}
+            if root.custom-form && root.override-section && root.override-notes!="": Label {text:root.override-notes;wrap:word-wrap;}
             if root.custom-form && root.override-section: ScrollView {vertical-stretch:1;VerticalLayout {spacing:2px;padding-right:12px;
                 for row in root.override-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{root.save-blocked=false;root.custom-code=root.override-form(a,k,v);}}
             }}

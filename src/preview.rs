@@ -63,7 +63,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.show()?;
     app.set_page(20);
     frame(&app, &surface, dir, "modules-empty")?;
-    let source="#!name=本地规则\n#!desc=模块说明示例\n#!system=ios\n#!arguments=Enabled:true,Remark:demo\n[Argument]\nRegion = select,JP,SG,US,tag=地区\n[MITM]\nhostname=%APPEND% *.example.invalid\n[URL Rewrite]\n^https://example.invalid/ad reject\n[Map Local]\n^https://example.invalid/api data-type=text data='{}'\n[Body Rewrite]\nhttp-response-jq ^https://example.invalid 'del(.ad)'";
+    let source="#!name=本地规则\n#!desc=模块说明示例\n#!system=ios\n#!requirement=CORE_VERSION>=99000000\n#!arguments=Enabled:true,Remark:demo\n[Argument]\nRegion = select,JP,SG,US,tag=地区\n[MITM]\nhostname=%APPEND% *.example.invalid\n[URL Rewrite]\n^https://example.invalid/ad reject\n[Map Local]\n^https://example.invalid/api data-type=text data='{}'\n[Body Rewrite]\nhttp-response-jq ^https://example.invalid 'del(.ad)'";
     let local = Module {
         id: 1,
         name: "本地规则".into(),
@@ -169,6 +169,12 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         &BTreeMap::new(),
         &BTreeMap::new(),
     ));
+    // mitmModuleNetworkChanges: a replaced entry, one over the user's.
+    view.network = vec![
+        ("Nameserver".into(), "在前面添加 223.5.5.5\n会盖过你的设置".into()),
+        ("Hosts".into(), "ads.example → 0.0.0.0\n已被模块 网络优化 覆盖".into()),
+        ("排除域名".into(), "添加 *.corp".into()),
+    ];
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-detail-light")?;
     surface.set_size(PhysicalSize::new(620, 740));
@@ -1530,6 +1536,11 @@ ipv6: true
 ";
     app.set_override_text(overrides.into());
     app.set_page(11);
+    // mitmTakeover: a module replacing the listed nameserver.
+    crate::configuration_ui::set_takeover(app, crate::mitm::network::Takeover {
+        keys: vec![(crate::mitm::network::Key::Nameserver, "示例模块".into())],
+        ..Default::default()
+    });
     for page in ["dns", "tun", "general"] {
         app.set_app_override_page(page.into());
         app.set_app_override_code(app.invoke_app_override_form("open".into(), page.into(), overrides.into()));
@@ -1558,7 +1569,9 @@ ipv6: true
     app.set_app_override_page("network".into());
     app.set_net_bypass(crate::network::DEFAULT_BYPASS_DOMAIN.join("
 ").into());
+    app.set_net_bypass_takeover("已被模块 示例模块 覆盖".into());
     frame(app, surface, dir, "advanced-network")?;
+    app.set_net_bypass_takeover("".into());
     click(1037.0, 647.0);
     frame(app, surface, dir, "advanced-network-stack-open")?;
     click(600.0, 760.0);

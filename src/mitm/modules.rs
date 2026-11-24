@@ -506,6 +506,11 @@ impl Repository {
         }
         Ok(contents)
     }
+    /// The enabled modules' network changes in their order, with each
+    /// module's id and name (mitmModuleNetworkChanges, mitmTakeover).
+    pub fn networks(&self) -> Result<Vec<(i64, String, super::network::Network)>> {
+        Ok(self.enabled_rows()?.into_iter().filter(|(_, c)| !c.network.is_empty()).map(|(m, c)| (m.id, m.name, c.network)).collect())
+    }
     /// v0.9.4 5766b05 mitmModuleNetwork with the enabled modules'
     /// skip-server-cert-verify hosts and client-source-address.
     pub fn network(&self) -> Result<(super::network::Network, super::proxy::ModuleSettings)> {

@@ -3,7 +3,7 @@ import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow }
 import { LogScrollbar } from "log-scrollbar.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
-import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine } from "mitm-modules.slint";
+import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
@@ -846,6 +846,7 @@ export component AppWindow inherits Window {
     callback configuration-rules-text()->string;
     in-out property <[ProxyFormRow]> configuration-override-rows;
     in-out property <string> configuration-override-issues;
+    in property <string> configuration-override-notes;
     callback configuration-override-form(string,string,string)->string;
     in property <string> configuration-profile-id;
     in property <string> configuration-profile-name;
@@ -1074,6 +1075,7 @@ export component AppWindow inherits Window {
     in property <bool> mitm-module-busy;
     in property <[ModuleArgumentRow]> mitm-module-arguments;
     in property <[ModuleGroup]> mitm-module-groups;
+    in property <[ModuleNetworkRow]> mitm-module-network;
     in property <[string]> mitm-module-attachments;
     in property <string> mitm-module-note;
     in property <int> mitm-module-editor-sequence;
@@ -1177,9 +1179,11 @@ export component AppWindow inherits Window {
     // the app-wide override pages.
     in-out property <[ProxyFormRow]> app-override-rows;
     in-out property <string> app-override-issues;
+    in property <string> app-override-notes;
     in-out property <string> app-override-page: "network";
     // network.dart NetworkListView (desktop rows).
     in-out property <string> net-bypass;
+    in property <string> net-bypass-takeover;
     in-out property <bool> net-pac-mode;
     in-out property <string> net-pac-script;
     in-out property <bool> net-bypass-private: true;
@@ -1820,6 +1824,8 @@ export component AppWindow inherits Window {
                         // domains for the PAC script.
                         HorizontalLayout { spacing: 12px; Text { text: "PAC 模式"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.net-pac-mode; enabled: !root.busy; clicked => { root.tool-action("network", "pac-mode", root.net-pac-mode ? "false" : "true", "", ""); } } }
                         if !root.net-pac-mode: Text { text: "排除域名"; color: Theme.text; }
+                        // network.dart BypassDomainItem: the module replacing it.
+                        if !root.net-pac-mode && root.net-bypass-takeover != "": Text { text: root.net-bypass-takeover; color: Theme.muted; font-size: 13px * Appearance.text-scale; wrap: word-wrap; }
                         if !root.net-pac-mode: TextEdit { text <=> root.net-bypass; font-size: 13px * Appearance.text-scale; height: 140px; }
                         if !root.net-pac-mode: Caption { text: "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"; wrap: word-wrap; }
                         if !root.net-pac-mode: HorizontalLayout { spacing: 8px;
@@ -1859,6 +1865,8 @@ export component AppWindow inherits Window {
                 } }
                 if root.app-override-page != "yaml" && root.app-override-page != "network": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。" : root.app-override-page == "tun" ? "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。" : "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"; }
                 if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? "无法保存：" : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
+                // dns.dart / tun.dart notesOf: what an enabled module goes over.
+                if (root.app-override-page == "dns" || root.app-override-page == "tun") && root.app-override-notes != "": Caption { text: root.app-override-notes; wrap: word-wrap; }
                 if root.app-override-page != "yaml" && root.app-override-page != "network": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
                     for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
                 } }
@@ -1958,7 +1966,7 @@ export component AppWindow inherits Window {
                 rows:root.mitm-module-rows;selected-id:root.mitm-module-selected;selected-name:root.mitm-module-name;description:root.mitm-module-description;
                 selected-enabled:root.mitm-module-enabled;selected-remote:root.mitm-module-remote;selected-updating:root.mitm-module-updating;
                 source:root.mitm-module-source;updated:root.mitm-module-updated;system-tip:root.mitm-module-system-tip;arguments-footer:root.mitm-module-arguments-footer;
-                arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;attachments:root.mitm-module-attachments;
+                arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;network:root.mitm-module-network;attachments:root.mitm-module-attachments;
                 editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;
                 consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-title:root.mitm-module-consent-title;consent-emphasis:root.mitm-module-consent-emphasis;consent-message:root.mitm-module-consent-message;consent-sequence:root.mitm-module-consent-sequence;
                 request(a,b,c,d)=>{root.tool-action(a,b,c,d,"");}
@@ -2147,7 +2155,7 @@ export component AppWindow inherits Window {
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
         configuration-view:=ConfigurationView {proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:root.error-message;profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
-            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
+            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
         }
     }
     profile-file-popup := PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(980px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;

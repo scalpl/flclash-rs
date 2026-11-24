@@ -4,6 +4,7 @@ export struct ModuleRow {id:string,name:string,subtitle:string,enabled:bool,remo
 export struct ModuleArgumentRow {name:string,label:string,value:string,kind:string,options:[string]}
 export struct ModuleLine {text:string,issue:string}
 export struct ModuleGroup {label:string,lines:[ModuleLine]}
+export struct ModuleNetworkRow {title:string,value:string}
 global Colors {in-out property<bool> dark;out property<color> card:dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;out property<color> text:dark ? #e9e5ed : #24242a;out property<color> muted:dark ? #b3aebc : #706b77;out property<color> side:dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;out property<color> accent:dark ? #9bc5ff : #007aff;out property<color> selected:dark ? #293f60 : #e3ecff;}
 component Button inherits Rectangle {
     in property<string> label;in property<bool> primary;in property<bool> destructive;in property<bool> enabled:true;callback clicked;
@@ -34,7 +35,7 @@ export component MitmModulesView inherits Rectangle {
     in property<[ModuleRow]> rows;in property<string> selected-id;in property<string> selected-name;in property<string> description;
     in property<bool> selected-enabled;in property<bool> selected-remote;in property<bool> selected-updating;
     in property<string> source;in property<string> updated;in property<string> system-tip;in property<string> arguments-footer;
-    in property<[ModuleArgumentRow]> arguments;in property<[ModuleGroup]> groups;in property<[string]> attachments;
+    in property<[ModuleArgumentRow]> arguments;in property<[ModuleGroup]> groups;in property<[ModuleNetworkRow]> network;in property<[string]> attachments;
     in property<int> editor-sequence;in property<string> editor-id;in property<string> editor-title;in property<string> editor-source;in property<int> saved-nonce;
     in property<bool> editor-modified;
     in property<string> consent-id;in property<string> consent-name;in property<string> consent-title;in property<string> consent-emphasis;in property<string> consent-message;in property<string> consent-sequence;
@@ -95,6 +96,12 @@ export component MitmModulesView inherits Rectangle {
                 if argument.kind=="input": Button {label:argument.value=="" ? "设置" : argument.value;enabled:!root.selected-updating;clicked=>{root.argument-name=argument.name;root.argument-label=argument.label;root.argument-value=argument.value;argument-popup.show();}}
             }}
             if root.arguments-footer!="": Label {text:root.arguments-footer;}
+            // mitm_modules.dart: mitmNetworkChanges, after the arguments.
+            if root.network.length>0: Text {text:"网络设置";color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
+            for change in root.network: Rectangle {height:max(58px,change-row.preferred-height);border-radius:18px;background:Colors.card;change-row:=VerticalLayout {padding:14px;padding-left:16px;spacing:4px;
+                Text {text:change.title;color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;}
+                Label {text:change.value;}
+            }}
             Text {text:"解析内容";color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
             for group in root.groups: Rectangle {height:58px;border-radius:18px;background:Colors.card;HorizontalLayout {padding:16px;Text {text:group.label;color:Colors.text;font-size: 15px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;}Label {text:group.lines.length+" 项";vertical-alignment:center;}Image {source:@image-url("icons/chevron-down.svg");transform-rotation:-90deg;width:18px;height:18px;colorize:Colors.muted;}}TouchArea {mouse-cursor:pointer;clicked=>{root.lines-title=group.label;root.lines=group.lines;lines-popup.show();}}}
             Rectangle {height:10px;}
