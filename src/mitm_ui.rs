@@ -230,7 +230,17 @@ pub fn accept(window: &AppWindow, view: &View) {
             .and_then(|m| m.system.as_ref())
             .filter(|s| !s.to_ascii_lowercase().contains("windows"))
             .map(|s| format!("此模块面向 {s} 编写，仍可尝试应用。"))
-            .unwrap_or_default()
+            .into_iter()
+            // _aboutFooter: mitmModuleRequirementTip.
+            .chain(
+                view.content
+                    .as_ref()
+                    .filter(|c| c.requirement_met != Some(true))
+                    .and_then(|c| c.requirement.as_ref())
+                    .map(|r| format!("模块要求 {r}，本设备不满足，可能无法按预期工作。")),
+            )
+            .collect::<Vec<_>>()
+            .join("\n\n")
             .into(),
     );
     window.set_mitm_module_attachments(model(
@@ -371,6 +381,7 @@ fn skip_text(reason: &SkipReason, section: &str) -> String {
         SkipReason::SkipVerifyAll => "不会对全部主机关闭证书校验".into(),
         SkipReason::FinalRule => "模块的规则排在最前面，兜底规则会盖住后面的所有规则".into(),
         SkipReason::DeviceRule => "这类规则依赖 FlClash 读不到的设备或网络信息".into(),
+        SkipReason::Requirement => "这一行的使用条件在本设备上不满足".into(),
         SkipReason::Setting => "未使用的设置".into(),
         SkipReason::ScriptType => "不支持此脚本类型".into(),
         SkipReason::Event => "不支持此事件".into(),

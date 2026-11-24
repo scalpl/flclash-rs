@@ -56,6 +56,8 @@ pub enum SkipReason {
     FinalRule,
     /// deviceRule: what only an Apple device knows of its network or itself.
     DeviceRule,
+    /// requirement: the line's requirement does not hold on this device.
+    Requirement,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skip {
@@ -87,6 +89,10 @@ pub struct Content {
     pub exits: Vec<String>,
     /// The rule sets its rules name, under names no profile uses.
     pub rule_providers: Vec<(String, serde_yaml::Value)>,
+    /// 5766b05: the module's `#!requirement`, and whether this device meets
+    /// it (None when it cannot be read).
+    pub requirement: Option<String>,
+    pub requirement_met: Option<bool>,
 }
 impl Content {
     /// MitmModuleContent.asksConsent: turning it on changes what the user
@@ -131,6 +137,29 @@ pub fn merge(hostname: &[String], modules: &[Content]) -> (MitmRules, Vec<String
 }
 fn comment(s: &str) -> bool {
     s.starts_with('#') || s.starts_with(';') || s.starts_with("//")
+}
+/// _lineRequirement: a line with its Surge line requirement taken off, and
+/// the requirement.
+fn line_requirement(line: &str) -> (&str, Option<String>) {
+    static LEADING: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static TRAILING: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let leading = LEADING.get_or_init(|| regex::Regex::new(r#"^#!REQUIREMENT\s+("[^"]*"|\S+)\s+(.*)$"#).unwrap());
+    let trailing = TRAILING.get_or_init(|| {
+        regex::Regex::new(r#"\s+(?:#|//)!(?:REQUIREMENT\s+("[^"]*"|\S+)|(IOS|MACOS|TVOS)-ONLY)\s*$"#).unwrap()
+    });
+    if let Some(found) = leading.captures(line) {
+        return (found.get(2).unwrap().as_str().trim(), Some(unquote(&found[1]).to_string()));
+    }
+    if let Some(found) = trailing.captures(line) {
+        let requirement = match found.get(2).map(|m| m.as_str()) {
+            Some("IOS") => "SYSTEM=='iOS'".to_string(),
+            Some("MACOS") => "SYSTEM=='macOS'".to_string(),
+            Some("TVOS") => "SYSTEM=='tvOS'".to_string(),
+            _ => unquote(&found[1]).to_string(),
+        };
+        return (line[..found.get(0).unwrap().start()].trim(), Some(requirement));
+    }
+    (line, None)
 }
 fn section(s: &str) -> Option<&str> {
     s.strip_prefix('[')?
@@ -271,6 +300,17 @@ pub fn parse(
     values: &BTreeMap<String, String>,
     resources: &BTreeMap<String, String>,
 ) -> Content {
+    static CURRENT: std::sync::OnceLock<super::requirement::Environment> = std::sync::OnceLock::new();
+    parse_in(text, values, resources, CURRENT.get_or_init(super::requirement::Environment::current))
+}
+
+/// parse, reading requirements against the given device.
+pub fn parse_in(
+    text: &str,
+    values: &BTreeMap<String, String>,
+    resources: &BTreeMap<String, String>,
+    environment: &super::requirement::Environment,
+) -> Content {
     let lines: Vec<_> = text.split(['\r', '\n']).map(str::trim).collect();
     let mut out = Content::default();
     // Sectioned modules take precedence over YAML, as in the original parser.
@@ -343,6 +383,8 @@ pub fn parse(
     out.description = get("desc");
     out.system = get("system");
     out.arguments_description = get("arguments-desc");
+    out.requirement = get("requirement");
+    out.requirement_met = out.requirement.as_deref().and_then(|r| super::requirement::evaluate(r, environment));
     let mut surge = Vec::new();
     if let Some(arguments) = meta.get("arguments") {
         for part in comma_parts(arguments, false)
@@ -371,13 +413,18 @@ pub fn parse(
     let context = RuleContext { rulesets: &ruleset_names, resources };
     let mut network = super::network::Builder::default();
     let mut skip_verify: Option<(String, String)> = None;
-    for raw in lines {
-        if let Some(s) = section(raw) {
+    for whole in lines {
+        if let Some(s) = section(whole) {
             active = s;
             sections.push(s.to_ascii_lowercase());
             continue;
         }
+        let (raw, requirement) = line_requirement(whole);
         if raw.is_empty() || comment(raw) {
+            continue;
+        }
+        if requirement.is_some_and(|r| super::requirement::evaluate(&r, environment) != Some(true)) {
+            out.skip(active, whole, SkipReason::Requirement);
             continue;
         }
         if active.eq_ignore_ascii_case("script")
@@ -1732,6 +1779,35 @@ RULE-SET,https://example.com/list,REJECT
             c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
             [&SkipReason::Rule]
         );
+    }
+    #[test]
+    fn requirements_skip_lines_and_mark_the_module_like_upstream() {
+        let text = [
+            "#!name=Needs",
+            "#!requirement=SYSTEM == 'iOS'",
+            "[Rule]",
+            "#!REQUIREMENT CORE_VERSION>=20 DOMAIN,a.example,REJECT",
+            "#!REQUIREMENT \"SYSTEM == 'iOS'\" DOMAIN,b.example,REJECT",
+            "DOMAIN,c.example,REJECT #!REQUIREMENT LANGUAGE=='zh-CN'",
+            "DOMAIN,d.example,REJECT //!MACOS-ONLY",
+            "DOMAIN,e.example,REJECT #!REQUIREMENT UNKNOWN==1",
+        ]
+        .join("
+");
+        let environment = super::super::requirement::Environment { system: String::new(), language: "zh-CN".into() };
+        let c = parse_in(&text, &BTreeMap::new(), &BTreeMap::new(), &environment);
+        assert_eq!(c.rules, ["DOMAIN,a.example,REJECT", "DOMAIN,c.example,REJECT"]);
+        let skipped: Vec<_> = c.skipped.iter().map(|s| (s.line.as_str(), &s.reason)).collect();
+        assert_eq!(
+            skipped,
+            [
+                ("#!REQUIREMENT \"SYSTEM == 'iOS'\" DOMAIN,b.example,REJECT", &SkipReason::Requirement),
+                ("DOMAIN,d.example,REJECT //!MACOS-ONLY", &SkipReason::Requirement),
+                ("DOMAIN,e.example,REJECT #!REQUIREMENT UNKNOWN==1", &SkipReason::Requirement),
+            ]
+        );
+        assert_eq!(c.requirement.as_deref(), Some("SYSTEM == 'iOS'"));
+        assert_eq!(c.requirement_met, Some(false));
     }
     #[test]
     fn rule_sets_exits_and_skipped_rules_read_like_upstream() {
