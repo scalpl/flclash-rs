@@ -452,10 +452,8 @@ pub fn install_rule_form(window: &AppWindow) {
         current.code().into()
     });
 }
-/// override.dart OverrideView on the UI thread: "open" takes the section
-/// id and its YAML.
 thread_local! {
-    /// mitmTakeoverProvider as the override pages read it.
+    // mitmTakeoverProvider as the override pages read it.
     static TAKEOVER: std::cell::RefCell<crate::mitm::network::Takeover> = Default::default();
 }
 /// A new takeover reaches the open DNS / 虚拟网卡 pages' notes.
@@ -470,6 +468,8 @@ pub fn set_takeover(window: &AppWindow, takeover: crate::mitm::network::Takeover
         window.invoke_configuration_override_form("notes".into(), "".into(), "".into());
     }
 }
+/// override.dart OverrideView on the UI thread: "open" takes the section
+/// id and its YAML.
 pub fn install_override_form(window: &AppWindow) {
     let rows = Rc::new(VecModel::<crate::ProxyFormRow>::default());
     window.set_configuration_override_rows(ModelRc::from(rows.clone()));

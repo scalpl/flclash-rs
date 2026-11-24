@@ -148,7 +148,9 @@ pub(super) fn parse(
     let providers = get(document, "script-providers")
         .and_then(Value::as_mapping)
         .unwrap_or(&empty);
+    let stash_providers = rule_providers(&mut out, get(document, "rule-providers"), &args, values);
     let meta = [
+        "rule-providers",
         "name",
         "desc",
         "icon",
@@ -241,7 +243,7 @@ pub(super) fn parse(
         } else if key == "rules" && value.is_sequence() {
             for item in value.as_sequence().unwrap() {
                 let before = out.skipped.len();
-                read_rule(&mut out, "rules", &text(Some(item), &args, values), &super::RuleContext { rulesets: &[], resources });
+                read_rule(&mut out, "rules", &text(Some(item), &args, values), &super::RuleContext { rulesets: &[], resources, stash_providers: &stash_providers });
                 for skip in &mut out.skipped[before..] {
                     skip.line = shown(item);
                 }
@@ -262,6 +264,44 @@ pub(super) fn parse(
         }
     }
     out
+}
+/// _readStashRuleProviders: http and inline providers become the module's
+/// own rule sets, the path left to the core; a file names data the module
+/// does not carry.
+fn rule_providers(
+    out: &mut Content,
+    providers: Option<&Value>,
+    args: &[Argument],
+    values: &BTreeMap<String, String>,
+) -> Vec<(String, String)> {
+    let mut names = Vec::new();
+    let Some(providers) = providers.and_then(Value::as_mapping) else {
+        return names;
+    };
+    for (name, value) in providers {
+        let name = scalar(name);
+        let kind = value.get("type").and_then(Value::as_str);
+        let Some(fields) = value.as_mapping().filter(|_| matches!(kind, Some("http" | "inline"))) else {
+            let reason = if kind == Some("file") { SkipReason::RelativeData } else { SkipReason::Unreadable };
+            out.skip("rule-providers", &name, reason);
+            continue;
+        };
+        let mut provider = Mapping::new();
+        for (key, field) in fields {
+            if key.as_str() == Some("path") {
+                continue;
+            }
+            let field = if field.is_string() { Value::String(text(Some(field), args, values)) } else { field.clone() };
+            provider.insert(key.clone(), field);
+        }
+        let provider = Value::Mapping(provider);
+        let mapped = super::rule_set_name(&format!("stash:{name}:{}", serde_json::to_string(&provider).unwrap_or_default()));
+        if !out.rule_providers.iter().any(|(n, _)| *n == mapped) {
+            out.rule_providers.push((mapped.clone(), provider));
+        }
+        names.push((name, mapped));
+    }
+    names
 }
 fn url_rewrite(out: &mut Content, section: &str, line: &str) {
     let Some(tokens) = tokens(line).filter(|t| t.len() >= 2) else {
@@ -416,6 +456,22 @@ mod tests {
     use super::*;
     // Exact override fixture from test/common/mitm_module_test.dart (be847366).
     const SOURCE: &str = include_str!("../../../tests/fixtures/mitm-stash.yaml");
+    #[test]
+    fn stash_rule_providers_become_the_modules_rule_sets() {
+        let source = "name: Sets\narguments:\n  host:\n    type: input\n    default: e.test\nrule-providers:\n  ads:\n    type: http\n    behavior: domain\n    url: https://${args.host}/ads.txt\n    path: ./ads.txt\n  inline-set:\n    type: inline\n    behavior: classical\n    payload: ['DOMAIN,a.example']\n  local:\n    type: file\n    path: ./local.txt\nrules:\n  - RULE-SET,ads,REJECT\n  - RULE-SET,inline-set,DIRECT\n  - RULE-SET,local,DIRECT\n";
+        let c = super::super::parse(source, &BTreeMap::new(), &BTreeMap::new());
+        assert_eq!(c.rule_providers.len(), 2);
+        let (ads, def) = &c.rule_providers[0];
+        assert_eq!(def["url"], "https://e.test/ads.txt");
+        assert!(def.get("path").is_none());
+        assert_eq!(c.rule_providers[1].1["payload"][0], "DOMAIN,a.example");
+        assert_eq!(c.rules, [format!("RULE-SET,{ads},REJECT"), format!("RULE-SET,{},DIRECT", c.rule_providers[1].0)]);
+        let skipped: Vec<_> = c.skipped.iter().map(|s| (s.section.as_str(), s.line.as_str(), &s.reason)).collect();
+        assert_eq!(
+            skipped,
+            [("rule-providers", "local", &SkipReason::RelativeData), ("rules", "RULE-SET,local,DIRECT", &SkipReason::Rule)]
+        );
+    }
     #[test]
     fn upstream_stash_fixture_preserves_lists_arguments_scripts_and_skip_reasons() {
         let values = BTreeMap::from([("region".into(), "JP".into())]);

@@ -410,7 +410,7 @@ pub fn parse_in(
     active = "";
     let mut sections: Vec<String> = Vec::new();
     let mut rulesets: Vec<(String, Vec<String>)> = Vec::new();
-    let context = RuleContext { rulesets: &ruleset_names, resources };
+    let context = RuleContext { rulesets: &ruleset_names, resources, stash_providers: &[] };
     let mut network = super::network::Builder::default();
     let mut skip_verify: Option<(String, String)> = None;
     for whole in lines {
@@ -772,9 +772,12 @@ fn valid_ports(value: &str) -> bool {
 pub(super) struct RuleContext<'a> {
     pub rulesets: &'a [String],
     pub resources: &'a BTreeMap<String, String>,
+    /// _stashProviderNames: a Stash override's rule providers by the name
+    /// its rules use, and the name the module gives them.
+    pub stash_providers: &'a [(String, String)],
 }
 /// mitm_module.dart _ruleSetName: names no profile uses.
-fn rule_set_name(key: &str) -> String {
+pub(super) fn rule_set_name(key: &str) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, key.as_bytes());
     let hex: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
     format!("mitm-{}", &hex[..12])
@@ -895,6 +898,8 @@ fn read_rule_set(out: &mut Content, section: &str, line: &str, value: &str, poli
         rule_set_name(&format!("surge:{}", value.to_ascii_uppercase()))
     } else if context.rulesets.iter().any(|s| s == value) {
         rule_set_name(&format!("ruleset:{value}"))
+    } else if let Some((_, mapped)) = context.stash_providers.iter().find(|(n, _)| n == value) {
+        mapped.clone()
     } else if section == "rules" {
         out.skip(section, line, SkipReason::Rule);
         return;
@@ -1505,7 +1510,7 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
         }
         let translated = format!("{target},{}", rule[1..].join(","));
         let before = out.skipped.len();
-        read_rule(out, "filter_local", &translated, &RuleContext { rulesets: &[], resources: &BTreeMap::new() });
+        read_rule(out, "filter_local", &translated, &RuleContext { rulesets: &[], resources: &BTreeMap::new(), stash_providers: &[] });
         for skip in &mut out.skipped[before..] {
             skip.line = line.into();
         }
