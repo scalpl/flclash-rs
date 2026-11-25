@@ -291,9 +291,13 @@ pub fn accept(window: &AppWindow, view: &View) {
         };
         for list in MitmList::ALL {
             if list == MitmList::Script {
-                for (label, lines) in [("客户端地址", &content.client_source_address), ("不校验证书的主机", &content.skip_verify_hostname)] {
+                // mitmClientSourceTunTip under the client addresses.
+                for (label, note, lines) in [
+                    ("客户端地址", "开启 TUN 时，本机应用的来源是 TUN 地址；列表不包含它时，本机应用的流量不会被解密。", &content.client_source_address),
+                    ("不校验证书的主机", "", &content.skip_verify_hostname),
+                ] {
                     if !lines.is_empty() {
-                        groups.push(ModuleGroup { label: label.into(), lines: plain(lines) });
+                        groups.push(ModuleGroup { label: label.into(), note: note.into(), lines: plain(lines) });
                     }
                 }
             }
@@ -304,15 +308,16 @@ pub fn accept(window: &AppWindow, view: &View) {
             };
             lines.extend(content.mitm.lines(list).iter().cloned());
             if !lines.is_empty() {
-                groups.push(ModuleGroup { label: list.label().into(), lines: plain(&lines) });
+                groups.push(ModuleGroup { label: list.label().into(), note: "".into(), lines: plain(&lines) });
             }
         }
         if !content.rules.is_empty() {
-            groups.push(ModuleGroup { label: "分流规则".into(), lines: plain(&content.rules) });
+            groups.push(ModuleGroup { label: "分流规则".into(), note: "".into(), lines: plain(&content.rules) });
         }
         if !content.skipped.is_empty() {
             groups.push(ModuleGroup {
                 label: "忽略的行".into(),
+                note: "".into(),
                 lines: model(
                     content
                         .skipped

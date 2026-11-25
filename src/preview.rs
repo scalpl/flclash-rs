@@ -63,7 +63,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.show()?;
     app.set_page(20);
     frame(&app, &surface, dir, "modules-empty")?;
-    let source="#!name=本地规则\n#!desc=模块说明示例\n#!system=ios\n#!requirement=CORE_VERSION>=99000000\n#!arguments=Enabled:true,Remark:demo\n[Argument]\nRegion = select,JP,SG,US,tag=地区\n[MITM]\nhostname=%APPEND% *.example.invalid\n[URL Rewrite]\n^https://example.invalid/ad reject\n[Map Local]\n^https://example.invalid/api data-type=text data='{}'\n[Body Rewrite]\nhttp-response-jq ^https://example.invalid 'del(.ad)'\n[Rule]\nUSER-AGENT,httpdns*,REJECT";
+    let source="#!name=本地规则\n#!desc=模块说明示例\n#!system=ios\n#!requirement=CORE_VERSION>=99000000\n#!arguments=Enabled:true,Remark:demo\n[Argument]\nRegion = select,JP,SG,US,tag=地区\n[MITM]\nhostname=%APPEND% *.example.invalid\nclient-source-address=192.168.1.0/24\n[URL Rewrite]\n^https://example.invalid/ad reject\n[Map Local]\n^https://example.invalid/api data-type=text data='{}'\n[Body Rewrite]\nhttp-response-jq ^https://example.invalid 'del(.ad)'\n[Rule]\nUSER-AGENT,httpdns*,REJECT";
     let local = Module {
         id: 1,
         name: "本地规则".into(),
@@ -194,6 +194,15 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
             delta_y: -1400.0,
         });
     frame(&app, &surface, dir, "modules-detail-rules")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(300.0, 500.0),
+            delta_x: 0.0,
+            delta_y: -1400.0,
+        });
+    frame(&app, &surface, dir, "modules-detail-rules-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     view.editor = Some(Editor {
         sequence: 1,
         id: "1".into(),
