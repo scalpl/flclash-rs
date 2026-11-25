@@ -516,9 +516,18 @@ impl Repository {
     pub fn network(&self) -> Result<(super::network::Network, super::proxy::ModuleSettings)> {
         let contents = self.enabled_contents()?;
         let network = super::network::Network::merge(contents.iter().map(|c| &c.network));
+        let mut lists = super::MitmRules::default();
+        for c in &contents {
+            lists.url_rewrite.extend(c.mitm.url_rewrite.iter().cloned());
+            lists.header_rewrite.extend(c.mitm.header_rewrite.iter().cloned());
+            lists.body_rewrite.extend(c.mitm.body_rewrite.iter().cloned());
+            lists.map_local.extend(c.mitm.map_local.iter().cloned());
+            lists.request_body_mock.extend(c.mitm.request_body_mock.iter().cloned());
+        }
         let settings = super::proxy::ModuleSettings {
             skip_verify: contents.iter().flat_map(|c| c.skip_verify_hostname.iter().cloned()).collect(),
             client_source: contents.iter().flat_map(|c| c.client_source_address.iter().cloned()).collect(),
+            rewrites: std::sync::Arc::new(super::rewrite::Rules::compile(&lists, &self.directory.join("resources"))),
             ..Default::default()
         };
         Ok((network, settings))

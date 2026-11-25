@@ -3,9 +3,11 @@
 //! certificate from `ca::Authority`, and every request is forwarded to the
 //! upstream through mihomo so routing, rules and DNS stay the core's job.
 //!
-//! HTTP/2, WebSocket upgrades, rewrites, scripts and map-local are not ported
-//! yet; a request that needs them is still forwarded as HTTP/1.1.
+//! The enabled modules' URL, header and body rewrites, map local and request
+//! body mocks apply here (`rewrite.rs`); scripts, HTTP/2 and WebSocket
+//! upgrades are not ported, and such a request is still forwarded as HTTP/1.1.
 use super::ca::Authority;
+use super::rewrite::{self, Step};
 use super::{base64, body, MitmAction, MitmBody, MitmExchange, MitmExchangeSummary};
 use anyhow::{bail, Context, Result};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
@@ -165,6 +167,8 @@ pub struct ModuleSettings {
     /// Mitm.decryptTls off: the CA is not trusted on this machine and
     /// decrypting regardless is off, so TLS passes through untouched.
     pub pass_tls: bool,
+    /// The enabled modules' rewrite lists, compiled.
+    pub rewrites: Arc<rewrite::Rules>,
 }
 
 /// client-source-address: an address or CIDR; a leading `-` excludes it.
@@ -330,30 +334,38 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     let mut request_parts = request.line.split_whitespace();
     let method = request_parts.next().unwrap_or("").to_string();
     let target = request_parts.next().unwrap_or("/").to_string();
-    let (path, url) = request_path(&target, &host, port);
+    let (_, url) = request_path(&target, &host, port);
     let framing = request_framing(&request)?;
+    let mut rw = Rewriting::new(module.rewrites.clone(), &method, &url, &request.headers);
+    let step = rw.request();
     let mut record = ExchangeStart {
         started,
         start: start.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
         method: method.clone(),
-        url: url.clone(),
-        request_header: header_map(&request.headers),
+        url: rw.request.url.clone(),
+        original_url: rw.original_url(&url),
+        request_header: header_map(&rw.request.headers),
         request: Vec::new(),
+        actions: Vec::new(),
     };
     let live = shared
         .capturing
         .load(Ordering::Relaxed)
         .then(|| shared.capture.begin(&record, shared.config.max_body));
-    match forward(
-        &request,
-        &path,
-        &host,
-        port,
-        framing,
-        shared,
-        &mut stream,
-        live.as_ref(),
-    ) {
+    let outcome = match step {
+        Step::Respond(reply) => local_reply(&mut stream, &request, framing, &method, reply, shared.config.max_body),
+        Step::Forward => (|| {
+            let next = url::Url::parse(&rw.request.url)?;
+            if next.scheme() != "https" {
+                bail!("改写后的 URL 不是 HTTPS，无法在解密的连接上转发");
+            }
+            let host = next.host_str().unwrap_or("").to_string();
+            let port = next.port_or_known_default().unwrap_or(443);
+            forward(&request, &origin_form(&next), &host, port, framing, shared, &mut stream, live.as_ref(), &mut rw)
+        })(),
+    };
+    record.actions = std::mem::take(&mut rw.actions);
+    match outcome {
         Ok(response) => {
             record.request = response.request_body.clone();
             write_response(&mut stream, &response)?;
@@ -433,51 +445,65 @@ fn plain_inner(
         respond_error(&mut client, 400, "非 CONNECT 的 HTTPS 请求不受支持")?;
         return Ok(());
     }
-    let host = url.host_str().unwrap_or("").to_string();
-    let port = url.port_or_known_default().unwrap_or(80);
-    let path = match url.query() {
-        Some(query) => format!("{}?{query}", url.path()),
-        None => url.path().to_string(),
-    };
     let framing = request_framing(&request)?;
     let method = request.line.split_whitespace().next().unwrap_or("GET");
     let started = Instant::now();
     let start = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let rules = shared.module.lock().map(|m| m.rewrites.clone()).unwrap_or_default();
+    let mut rw = Rewriting::new(rules, method, &target, &request.headers);
+    let step = rw.request();
     let mut record = ExchangeStart {
         started,
         start,
         method: method.to_string(),
-        url: target.clone(),
-        request_header: header_map(&request.headers),
+        url: rw.request.url.clone(),
+        original_url: rw.original_url(&target),
+        request_header: header_map(&rw.request.headers),
         request: Vec::new(),
+        actions: Vec::new(),
     };
     let live = shared
         .capturing
         .load(Ordering::Relaxed)
         .then(|| shared.capture.begin(&record, shared.config.max_body));
-    let mut lines = vec![if shared.config.upstream.is_some() {
-        format!("{method} {target} HTTP/1.1")
-    } else {
-        format!("{method} {path} HTTP/1.1")
-    }];
-    let mut has_host = false;
-    for (name, value) in forwarded_headers(&request.headers) {
-        if name.eq_ignore_ascii_case("content-length")
-            || name.eq_ignore_ascii_case("expect")
-        {
-            continue;
+    let outcome: Result<Response> = match step {
+        Step::Respond(reply) => local_reply(&mut reader, &request, framing, method, reply, shared.config.max_body),
+        Step::Forward => (|| {
+        let next = url::Url::parse(&rw.request.url)?;
+        if next.scheme() != "http" {
+            bail!("改写后的 URL 不是 HTTP，无法在明文连接上转发");
         }
-        if name.eq_ignore_ascii_case("host") {
-            has_host = true;
+        let target = rw.request.url.clone();
+        let host = next.host_str().unwrap_or("").to_string();
+        let port = next.port_or_known_default().unwrap_or(80);
+        let path = origin_form(&next);
+        let buffered = rw.buffer_request(&mut Duplex(&mut reader, &mut client), &request, framing, shared.config.max_body)?;
+        let framing = match &buffered {
+            Some(body) if !body.is_empty() || !matches!(framing, RequestFraming::Empty) => RequestFraming::Fixed(body.len()),
+            _ => framing,
+        };
+        let mut lines = vec![if shared.config.upstream.is_some() {
+            format!("{method} {target} HTTP/1.1")
+        } else {
+            format!("{method} {path} HTTP/1.1")
+        }];
+        let mut has_host = false;
+        for (name, value) in forwarded_headers(&rw.request.headers) {
+            if name.eq_ignore_ascii_case("content-length")
+                || name.eq_ignore_ascii_case("expect")
+            {
+                continue;
+            }
+            if name.eq_ignore_ascii_case("host") {
+                has_host = true;
+            }
+            lines.push(format!("{name}: {value}"));
         }
-        lines.push(format!("{name}: {value}"));
-    }
-    if !has_host {
-        lines.push(format!("Host: {host}"));
-    }
-    lines.push("Connection: close".into());
-    lines.extend(framing.headers());
-    let outcome: Result<Response> = (|| {
+        if !has_host {
+            lines.push(format!("Host: {host}"));
+        }
+        lines.push("Connection: close".into());
+        lines.extend(framing.headers());
         let mut upstream = match shared.config.upstream {
             Some(proxy) => TcpStream::connect_timeout(&proxy, CONNECT_TIMEOUT)
                 .with_context(|| format!("无法连接上游代理 {proxy}"))?,
@@ -493,47 +519,32 @@ fn plain_inner(
         upstream.set_write_timeout(Some(Duration::from_secs(30)))?;
         upstream.write_all(lines.join("\r\n").as_bytes())?;
         upstream.write_all(b"\r\n\r\n")?;
-        let (request_body, request_total) = transfer_request(
-            &mut reader,
-            &mut upstream,
-            &mut client,
-            &request,
-            framing,
-            shared.config.max_body,
-        )?;
+        let (request_body, request_total) = match buffered {
+            Some(body) => {
+                upstream.write_all(&body)?;
+                let total = body.len();
+                (body, total)
+            }
+            None => transfer_request(&mut reader, &mut upstream, &mut client, &request, framing, shared.config.max_body)?,
+        };
         upstream.flush()?;
         let mut upstream = BufReader::new(upstream);
         let first_byte = response_first_byte(&mut upstream)?;
-        let response = read_final_head(&mut upstream)?;
-        let mut status_line = response.line.splitn(3, ' ');
-        let _version = status_line.next();
-        let status = status_line
-            .next()
-            .and_then(|value| value.parse().ok())
-            .unwrap_or(0);
-        let reason = status_line.next().unwrap_or("").to_string();
-        if let Some(live) = &live {
-            live.response(status, &response.headers, first_byte);
-        }
-        let (response_body, streamed, total) = response_body(
-            &mut upstream,
-            &mut client,
-            &response,
-            method,
-            shared.config.max_body,
-        )?;
+        let received = receive(&mut upstream, &mut client, method, shared.config.max_body, live.as_ref(), first_byte, &mut rw)?;
         Ok(Response {
-            status,
-            reason,
-            headers: response.headers,
-            body: response_body,
+            status: received.status,
+            reason: received.reason,
+            headers: received.headers,
+            body: received.body,
             request_body,
             request_total,
-            bodyless: method.eq_ignore_ascii_case("HEAD") || status == 204 || status == 304,
-            streamed,
-            total,
+            bodyless: method.eq_ignore_ascii_case("HEAD") || received.status == 204 || received.status == 304,
+            streamed: received.streamed,
+            total: received.total,
         })
-    })();
+    })(),
+    };
+    record.actions = std::mem::take(&mut rw.actions);
     let response = match outcome {
         Ok(response) => response,
         Err(error) => {
@@ -671,14 +682,20 @@ fn forward<W: Read + Write>(
     shared: &Shared,
     client: &mut W,
     live: Option<&LiveCapture<'_>>,
+    rw: &mut Rewriting,
 ) -> Result<Response> {
+    let buffered = rw.buffer_request(client, request, framing, shared.config.max_body)?;
+    let framing = match &buffered {
+        Some(body) if !body.is_empty() || !matches!(framing, RequestFraming::Empty) => RequestFraming::Fixed(body.len()),
+        _ => framing,
+    };
     let tls = client_tls(host, port, shared)?;
     let mut upstream = Buffered::new(tls);
     let mut lines = Vec::new();
     let method = request.line.split_whitespace().next().unwrap_or("GET");
     lines.push(format!("{method} {path} HTTP/1.1"));
     let mut has_host = false;
-    for (name, value) in forwarded_headers(&request.headers) {
+    for (name, value) in forwarded_headers(&rw.request.headers) {
         if name.eq_ignore_ascii_case("content-length")
             || name.eq_ignore_ascii_case("expect")
         {
@@ -702,48 +719,319 @@ fn forward<W: Read + Write>(
     lines.extend(framing.headers());
     let head = lines.join("\r\n") + "\r\n\r\n";
     upstream.write_all(head.as_bytes())?;
-    let (request_body, request_total) = transfer_request_same(
-        client,
-        &mut upstream,
-        request,
-        framing,
-        shared.config.max_body,
-    )?;
+    let (request_body, request_total) = match buffered {
+        Some(body) => {
+            upstream.write_all(&body)?;
+            let total = body.len();
+            (body, total)
+        }
+        None => transfer_request_same(client, &mut upstream, request, framing, shared.config.max_body)?,
+    };
     upstream.flush()?;
     let first_byte = response_first_byte(&mut upstream)?;
-    let response = read_final_head(&mut upstream)?;
-    let mut status_line = response.line.splitn(3, ' ');
-    let _version = status_line.next();
-    let status = status_line
-        .next()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(0);
-    let reason = status_line.next().unwrap_or("").to_string();
-    if let Some(live) = live {
-        live.response(status, &response.headers, first_byte);
-    }
-    let (body, streamed, total) = response_body(
-        &mut upstream,
-        client,
-        &response,
-        method,
-        shared.config.max_body,
-    )?;
-    let mut headers = response.headers.clone();
+    let received = receive(&mut upstream, client, method, shared.config.max_body, live, first_byte, rw)?;
+    let mut headers = received.headers;
     if connection.contains("close") {
         headers.push(("Connection".into(), "close".into()));
     }
     Ok(Response {
-        status,
-        reason,
+        status: received.status,
+        reason: received.reason,
         headers,
-        body,
+        body: received.body,
         request_body,
         request_total,
-        bodyless: method.eq_ignore_ascii_case("HEAD") || status == 204 || status == 304,
-        streamed,
+        bodyless: method.eq_ignore_ascii_case("HEAD") || received.status == 204 || received.status == 304,
+        streamed: received.streamed,
+        total: received.total,
+    })
+}
+
+/// The rewrites one request goes through, and what matched.
+struct Rewriting {
+    rules: Arc<rewrite::Rules>,
+    request: rewrite::Request,
+    actions: Vec<MitmAction>,
+}
+
+impl Rewriting {
+    fn new(rules: Arc<rewrite::Rules>, method: &str, url: &str, headers: &[(String, String)]) -> Self {
+        Self {
+            rules,
+            request: rewrite::Request { method: method.into(), url: url.into(), headers: headers.to_vec() },
+            actions: Vec::new(),
+        }
+    }
+    fn request(&mut self) -> Step {
+        if self.rules.is_empty() {
+            return Step::Forward;
+        }
+        self.rules.request(&mut self.request, &mut self.actions)
+    }
+    fn original_url(&self, url: &str) -> String {
+        if self.request.url == url { String::new() } else { url.into() }
+    }
+    /// The whole request body when a mock or body rewrite applies and it
+    /// fits the limit, rewritten; `None` streams it as it is.
+    fn buffer_request<S: Read + Write>(
+        &mut self,
+        client: &mut S,
+        head: &Head,
+        framing: RequestFraming,
+        limit: usize,
+    ) -> Result<Option<Vec<u8>>> {
+        if self.rules.is_empty() || !self.rules.wants_request_body(&self.request) {
+            return Ok(None);
+        }
+        if matches!(framing, RequestFraming::Fixed(n) if n > limit) {
+            return Ok(None);
+        }
+        if expects_continue(head) {
+            client.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+            client.flush()?;
+        }
+        let mut body = match framing {
+            RequestFraming::Empty => Vec::new(),
+            RequestFraming::Fixed(n) => {
+                let mut body = vec![0; n];
+                client.read_exact(&mut body)?;
+                body
+            }
+            RequestFraming::Chunked => read_chunked(client, limit)?,
+        };
+        self.rules.request_body(&mut self.request, &mut body, &mut self.actions);
+        Ok(Some(body))
+    }
+}
+
+/// A reader and a writer as one stream, for the plain path's split socket.
+struct Duplex<'a, R, W>(&'a mut R, &'a mut W);
+impl<R: Read, W> Read for Duplex<'_, R, W> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+impl<R, W: Write> Write for Duplex<'_, R, W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.1.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.1.flush()
+    }
+}
+
+fn origin_form(url: &url::Url) -> String {
+    match url.query() {
+        Some(query) => format!("{}?{query}", url.path()),
+        None => url.path().to_string(),
+    }
+}
+
+fn reason_phrase(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        201 => "Created",
+        204 => "No Content",
+        301 => "Moved Permanently",
+        302 => "Found",
+        304 => "Not Modified",
+        307 => "Temporary Redirect",
+        308 => "Permanent Redirect",
+        400 => "Bad Request",
+        403 => "Forbidden",
+        404 => "Not Found",
+        500 => "Internal Server Error",
+        _ => "",
+    }
+}
+
+/// A rewrite's own reply. The request body is read and dropped first, unless
+/// the client is still waiting for 100 Continue.
+fn local_reply<R: Read>(
+    reader: &mut R,
+    request: &Head,
+    framing: RequestFraming,
+    method: &str,
+    reply: rewrite::Reply,
+    limit: usize,
+) -> Result<Response> {
+    let (request_body, request_total) = if expects_continue(request) {
+        (Vec::new(), 0)
+    } else {
+        upload_body(reader, &mut std::io::sink(), framing, limit)?
+    };
+    let total = reply.body.len();
+    Ok(Response {
+        status: reply.status,
+        reason: reason_phrase(reply.status).into(),
+        headers: reply.headers,
+        body: reply.body,
+        request_body,
+        request_total,
+        bodyless: method.eq_ignore_ascii_case("HEAD") || reply.status == 204 || reply.status == 304,
+        streamed: false,
         total,
     })
+}
+
+struct Received {
+    status: u16,
+    reason: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+    streamed: bool,
+    total: usize,
+}
+
+/// The origin's response: its head after the response header rewrites, and
+/// its body streamed, or held and rewritten when a body rewrite applies.
+fn receive<R: BufRead, W: Write>(
+    upstream: &mut R,
+    client: &mut W,
+    method: &str,
+    limit: usize,
+    live: Option<&LiveCapture<'_>>,
+    first_byte: Instant,
+    rw: &mut Rewriting,
+) -> Result<Received> {
+    let mut response = read_final_head(upstream)?;
+    let mut status_line = response.line.splitn(3, ' ');
+    let _version = status_line.next();
+    let status = status_line.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    let reason = status_line.next().unwrap_or("").to_string();
+    let rewriting = !rw.rules.is_empty();
+    if rewriting {
+        rw.rules.response_head(&rw.request, &response.line, &mut response.headers, &mut rw.actions);
+    }
+    if let Some(live) = live {
+        live.response(status, &response.headers, first_byte);
+    }
+    let (body, streamed, total) = if rewriting && rw.rules.wants_response_body(&rw.request, &response.line, &response.headers) {
+        rewrite_response_body(upstream, client, &mut response, method, limit, rw)?
+    } else {
+        response_body(upstream, client, &response, method, limit)?
+    };
+    Ok(Received { status, reason, headers: response.headers, body, streamed, total })
+}
+
+/// Holds a body up to the limit to rewrite it; a larger one is sent on as
+/// it arrives, unchanged.
+fn rewrite_response_body<R: Read, W: Write>(
+    reader: &mut R,
+    client: &mut W,
+    head: &mut Head,
+    method: &str,
+    limit: usize,
+    rw: &mut Rewriting,
+) -> Result<(Vec<u8>, bool, usize)> {
+    let status = head.line.split_whitespace().nth(1).and_then(|v| v.parse::<u16>().ok()).unwrap_or(0);
+    let chunked = head.headers.iter().any(|(n, _)| n.eq_ignore_ascii_case("transfer-encoding"));
+    let length = head
+        .headers
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, v)| v.parse::<usize>().ok());
+    let bodyless = method.eq_ignore_ascii_case("HEAD") || status == 204 || status == 304 || (100..200).contains(&status);
+    if bodyless || (!chunked && length.is_some_and(|n| n > limit)) {
+        return response_body(reader, client, head, method, limit);
+    }
+    let mut source: Box<dyn Read + '_> = if chunked {
+        Box::new(Dechunk { inner: &mut *reader, left: 0, done: false })
+    } else if let Some(length) = length {
+        Box::new((&mut *reader).take(length as u64))
+    } else {
+        Box::new(&mut *reader)
+    };
+    let mut body = Vec::new();
+    (&mut source).take(limit as u64 + 1).read_to_end(&mut body).context("读取响应 body 失败")?;
+    if let Some(length) = length.filter(|_| !chunked) {
+        anyhow::ensure!(body.len() == length, "上游响应 body 提前结束");
+    }
+    if body.len() > limit {
+        let mut wire = format!("{}\r\n", head.line);
+        for (name, value) in forwarded_headers(&head.headers) {
+            if !name.eq_ignore_ascii_case("content-length") {
+                wire.push_str(&format!("{name}: {value}\r\n"));
+            }
+        }
+        wire.push_str("Connection: close\r\n\r\n");
+        let total = (|| -> Result<usize> {
+            client.write_all(wire.as_bytes())?;
+            client.write_all(&body)?;
+            let rest = std::io::copy(&mut source, client)? as usize;
+            client.flush()?;
+            Ok(body.len() + rest)
+        })()
+        .map_err(ResponseStarted)?;
+        body.truncate(limit + 1);
+        return Ok((body, true, total));
+    }
+    drop(source);
+    let encoding = head
+        .headers
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case("content-encoding"))
+        .map(|(_, v)| v.clone())
+        .unwrap_or_default();
+    if let Some(mut decoded) = rewrite::decode(&encoding, &body) {
+        if rw.rules.response_body(&rw.request, &head.line, &head.headers, &mut decoded, &mut rw.actions) {
+            body = decoded;
+            head.headers.retain(|(n, _)| !n.eq_ignore_ascii_case("content-encoding"));
+        }
+    }
+    let total = body.len();
+    Ok((body, false, total))
+}
+
+/// A chunked body, decoded as it is read.
+struct Dechunk<R> {
+    inner: R,
+    left: usize,
+    done: bool,
+}
+impl<R: Read> Read for Dechunk<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let invalid = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, m.to_string());
+        if self.done || buf.is_empty() {
+            return Ok(0);
+        }
+        if self.left == 0 {
+            let mut line = String::new();
+            read_line_bytes(&mut self.inner, &mut line).map_err(|e| invalid(&e.to_string()))?;
+            if !line.ends_with("\r\n") {
+                return Err(invalid("chunk 长度行提前结束"));
+            }
+            let size = usize::from_str_radix(line.trim().split(';').next().unwrap_or("").trim(), 16)
+                .map_err(|_| invalid("无效的 chunk 长度"))?;
+            if size == 0 {
+                loop {
+                    let mut trailer = String::new();
+                    if read_line_bytes(&mut self.inner, &mut trailer).map_err(|e| invalid(&e.to_string()))? == 0
+                        || trailer == "\r\n"
+                    {
+                        break;
+                    }
+                }
+                self.done = true;
+                return Ok(0);
+            }
+            self.left = size;
+        }
+        let want = buf.len().min(self.left);
+        let n = self.inner.read(&mut buf[..want])?;
+        if n == 0 {
+            return Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "chunk body 提前结束"));
+        }
+        self.left -= n;
+        if self.left == 0 {
+            let mut crlf = [0; 2];
+            self.inner.read_exact(&mut crlf)?;
+            if crlf != *b"\r\n" {
+                return Err(invalid("chunk 结束符无效"));
+            }
+        }
+        Ok(n)
+    }
 }
 #[derive(Clone, Copy)]
 enum RequestFraming {
@@ -1490,8 +1778,11 @@ struct ExchangeStart {
     start: String,
     method: String,
     url: String,
+    /// The URL before a `header` URL rewrite; empty when unchanged.
+    original_url: String,
     request_header: BTreeMap<String, Vec<String>>,
     request: Vec<u8>,
+    actions: Vec<MitmAction>,
 }
 
 struct Finished {
@@ -1542,7 +1833,7 @@ impl ExchangeStart {
                 ttfb: 0,
                 method: self.method,
                 url: self.url,
-                original_url: String::new(),
+                original_url: self.original_url,
                 proto: "HTTP/1.1".into(),
                 status: status as i64,
                 request_size,
@@ -1551,7 +1842,7 @@ impl ExchangeStart {
                 connection: String::new(),
                 request_header: self.request_header,
                 response_header: header_map(headers),
-                actions: Vec::<MitmAction>::new(),
+                actions: self.actions,
             },
             request_body: self.request,
             response_body,
@@ -1897,6 +2188,10 @@ pub(super) fn append_body(text: &mut String, body: Option<MitmBody>, headers: &B
 mod header_tests;
 
 #[cfg(test)]
+#[path = "proxy_rewrite_tests.rs"]
+mod rewrite_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::{Read as _, Write as _};
@@ -2131,8 +2426,10 @@ mod tests {
                 start: "2026-11-17T00:00:00Z".into(),
                 method: "GET".into(),
                 url: format!("https://example.invalid/{label}"),
+                original_url: String::new(),
                 request_header: BTreeMap::new(),
                 request: b"request".to_vec(),
+                actions: Vec::new(),
             }
             .finish(200, &[], b"response".to_vec(), "")
         };
@@ -2159,8 +2456,10 @@ mod tests {
             start: "2026-11-18T00:00:00Z".into(),
             method: "POST".into(),
             url: "http://example.invalid/live".into(),
+            original_url: String::new(),
             request_header: BTreeMap::from([("Content-Type".into(), vec!["text/plain".into()])]),
             request: Vec::new(),
+            actions: Vec::new(),
         }
     }
 

@@ -228,6 +228,10 @@ struct Token {
     text: String,
     end: usize,
 }
+/// A rewrite line's words, unquoted the way `tokens` reads them.
+pub(crate) fn words(s: &str) -> Option<Vec<String>> {
+    Some(tokens(s)?.into_iter().map(|t| t.text).collect())
+}
 /// Preserve regex backslashes; quotes open on a double quote or on a single
 /// quote at the start of a value, including `data='{}'`.
 fn tokens(s: &str) -> Option<Vec<Token>> {
