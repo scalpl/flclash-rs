@@ -1,12 +1,14 @@
 //! What the MITM proxy does with the rewrite lists of the enabled modules:
 //! URL rewrites (reject, redirect, header), map local and request body
 //! mocks, header rewrites and body rewrites (regex and jq), in the Surge
-//! forms `module.rs` passes on. Upstream runs these in a core that is not in
-//! its public source, so this follows the Surge semantics of the same lines;
-//! scripts are not run.
+//! forms `module.rs` passes on, and which `http-request` / `http-response`
+//! scripts (`script.rs`) a request runs. Upstream runs these in a core that
+//! is not in its public source, so this follows the Surge semantics of the
+//! same lines.
 use super::{MitmAction, MitmRules};
 use fancy_regex::Regex;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// A transparent 1×1 GIF, for `reject-img` and `data-type=tiny-gif`.
 const TINY_GIF: &[u8] = &[
@@ -107,6 +109,60 @@ struct Local {
     detail: String,
 }
 
+/// An `http-request` / `http-response` script line.
+pub struct ScriptRule {
+    pub name: String,
+    pub response: bool,
+    matcher: Matcher,
+    pub requires_body: bool,
+    pub binary: bool,
+    pub max_size: Option<usize>,
+    pub timeout: Duration,
+    pub path: PathBuf,
+    pub argument: String,
+}
+
+/// Surge's default for a script line without `timeout`.
+const SCRIPT_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn script_rule(line: &str, resources: &Path) -> Result<Option<ScriptRule>, String> {
+    let (name, kind, params) = super::module::script_entry(line).ok_or("无法读取脚本行")?;
+    let response = match kind.as_str() {
+        "http-request" => false,
+        "http-response" => true,
+        // cron, event and generic scripts do not run on requests.
+        _ => return Ok(None),
+    };
+    let mut matcher = matcher(params.get("pattern").ok_or("缺少 pattern")?)?;
+    if let Some(head) = params.get("request-head") {
+        matcher.request_head = Some(regex(head)?);
+    }
+    if let Some(head) = params.get("response-head") {
+        matcher.response_head = Some(regex(head)?);
+    }
+    let file = params.get("script-path").ok_or("缺少 script-path")?;
+    if file.is_empty() || file.contains(['/', '\\']) || file.starts_with('.') {
+        return Err("脚本文件无效".into());
+    }
+    let flag = |key: &str| params.get(key).is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "true" | "1"));
+    Ok(Some(ScriptRule {
+        name,
+        response,
+        matcher,
+        requires_body: flag("requires-body"),
+        binary: flag("binary-body-mode"),
+        max_size: params.get("max-size").and_then(|v| v.parse::<i64>().ok()).filter(|n| *n > 0).map(|n| n as usize),
+        timeout: params
+            .get("timeout")
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|s| *s > 0.0)
+            .map(Duration::from_secs_f64)
+            .unwrap_or(SCRIPT_TIMEOUT),
+        path: resources.join(file),
+        argument: params.get("argument").cloned().unwrap_or_default(),
+    }))
+}
+
 /// The compiled lists. Lines that do not compile are kept in `invalid`
 /// with the reason, and otherwise left out.
 #[derive(Default)]
@@ -117,6 +173,7 @@ pub struct Rules {
     body: Vec<(bool, Matcher, BodyOp)>,
     local: Vec<Local>,
     mock: Vec<Local>,
+    scripts: Vec<ScriptRule>,
     pub invalid: Vec<(String, String)>,
 }
 
@@ -453,12 +510,37 @@ impl Rules {
                 }
             }
         }
+        for line in &source.script {
+            match script_rule(line, resources) {
+                Ok(Some(rule)) => rules.scripts.push(rule),
+                Ok(None) => {}
+                Err(e) => invalid.push((line.clone(), e)),
+            }
+        }
         rules.invalid = invalid;
         rules
     }
 
     pub fn is_empty(&self) -> bool {
-        self.url.is_empty() && self.header.is_empty() && self.body.is_empty() && self.local.is_empty() && self.mock.is_empty()
+        self.url.is_empty()
+            && self.header.is_empty()
+            && self.body.is_empty()
+            && self.local.is_empty()
+            && self.mock.is_empty()
+            && self.scripts.is_empty()
+    }
+
+    /// The request scripts that match, in order.
+    pub fn request_scripts<'a>(&'a self, request: &Request) -> Vec<&'a ScriptRule> {
+        let head = request.head();
+        self.scripts.iter().filter(|s| !s.response && s.matcher.request(request, &head)).collect()
+    }
+
+    /// The response scripts that match, in order.
+    pub fn response_scripts<'a>(&'a self, request: &Request, status_line: &str, headers: &[(String, String)]) -> Vec<&'a ScriptRule> {
+        let head = request.head();
+        let response_head = head_text(status_line, headers);
+        self.scripts.iter().filter(|s| s.response && s.matcher.response(request, &head, &response_head)).collect()
     }
 
     /// The first URL rewrite and map local that match, then the request
@@ -512,6 +594,7 @@ impl Rules {
         let head = request.head();
         self.mock.iter().any(|l| l.matcher.request(request, &head))
             || self.body.iter().any(|(response, m, _)| !response && m.request(request, &head))
+            || self.request_scripts(request).iter().any(|s| s.requires_body)
     }
 
     /// Request body mocks, then request body rewrites, over the whole body.
@@ -549,6 +632,7 @@ impl Rules {
         let head = request.head();
         let response_head = head_text(status_line, headers);
         self.body.iter().any(|(response, m, _)| *response && m.response(request, &head, &response_head))
+            || self.response_scripts(request, status_line, headers).iter().any(|s| s.requires_body)
     }
 
     /// Response body rewrites over a decoded body; the caller drops

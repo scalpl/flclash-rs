@@ -523,6 +523,7 @@ impl Repository {
             lists.body_rewrite.extend(c.mitm.body_rewrite.iter().cloned());
             lists.map_local.extend(c.mitm.map_local.iter().cloned());
             lists.request_body_mock.extend(c.mitm.request_body_mock.iter().cloned());
+            lists.script.extend(c.mitm.script.iter().cloned());
         }
         let settings = super::proxy::ModuleSettings {
             skip_verify: contents.iter().flat_map(|c| c.skip_verify_hostname.iter().cloned()).collect(),

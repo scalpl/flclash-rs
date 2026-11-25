@@ -3,11 +3,13 @@
 //! certificate from `ca::Authority`, and every request is forwarded to the
 //! upstream through mihomo so routing, rules and DNS stay the core's job.
 //!
-//! The enabled modules' URL, header and body rewrites, map local and request
-//! body mocks apply here (`rewrite.rs`); scripts, HTTP/2 and WebSocket
-//! upgrades are not ported, and such a request is still forwarded as HTTP/1.1.
+//! The enabled modules' URL, header and body rewrites, map local, request
+//! body mocks and request / response scripts apply here (`rewrite.rs`,
+//! `script.rs`); HTTP/2 and WebSocket upgrades are not ported, and such a
+//! request is still forwarded as HTTP/1.1.
 use super::ca::Authority;
 use super::rewrite::{self, Step};
+use super::script;
 use super::{base64, body, MitmAction, MitmBody, MitmExchange, MitmExchangeSummary};
 use anyhow::{bail, Context, Result};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
@@ -83,6 +85,7 @@ impl Proxy {
             capturing: capturing.clone(),
             decrypt: decrypt.clone(),
             module: module.clone(),
+            scripts: Arc::new(script::Env::new(config.data.join("mitm/script-store.json"), config.upstream)),
         });
         let thread_stop = stop.clone();
         let thread = thread::Builder::new()
@@ -266,6 +269,7 @@ struct Shared {
     capturing: Arc<AtomicBool>,
     decrypt: Arc<Mutex<Vec<String>>>,
     module: Arc<Mutex<ModuleSettings>>,
+    scripts: Arc<script::Env>,
 }
 
 fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
@@ -336,7 +340,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     let target = request_parts.next().unwrap_or("/").to_string();
     let (_, url) = request_path(&target, &host, port);
     let framing = request_framing(&request)?;
-    let mut rw = Rewriting::new(module.rewrites.clone(), &method, &url, &request.headers);
+    let mut rw = Rewriting::new(module.rewrites.clone(), shared.scripts.clone(), &method, &url, &request.headers);
     let step = rw.request();
     let mut record = ExchangeStart {
         started,
@@ -354,15 +358,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
         .then(|| shared.capture.begin(&record, shared.config.max_body));
     let outcome = match step {
         Step::Respond(reply) => local_reply(&mut stream, &request, framing, &method, reply, shared.config.max_body),
-        Step::Forward => (|| {
-            let next = url::Url::parse(&rw.request.url)?;
-            if next.scheme() != "https" {
-                bail!("改写后的 URL 不是 HTTPS，无法在解密的连接上转发");
-            }
-            let host = next.host_str().unwrap_or("").to_string();
-            let port = next.port_or_known_default().unwrap_or(443);
-            forward(&request, &origin_form(&next), &host, port, framing, shared, &mut stream, live.as_ref(), &mut rw)
-        })(),
+        Step::Forward => forward(&request, framing, shared, &mut stream, live.as_ref(), &mut rw),
     };
     record.actions = std::mem::take(&mut rw.actions);
     match outcome {
@@ -450,7 +446,7 @@ fn plain_inner(
     let started = Instant::now();
     let start = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let rules = shared.module.lock().map(|m| m.rewrites.clone()).unwrap_or_default();
-    let mut rw = Rewriting::new(rules, method, &target, &request.headers);
+    let mut rw = Rewriting::new(rules, shared.scripts.clone(), method, &target, &request.headers);
     let step = rw.request();
     let mut record = ExchangeStart {
         started,
@@ -469,6 +465,13 @@ fn plain_inner(
     let outcome: Result<Response> = match step {
         Step::Respond(reply) => local_reply(&mut reader, &request, framing, method, reply, shared.config.max_body),
         Step::Forward => (|| {
+        let mut buffered = rw.buffer_request(&mut Duplex(&mut reader, &mut client), &request, framing, shared.config.max_body)?;
+        if let Some(reply) = rw.request_scripts(&mut buffered) {
+            return match buffered {
+                Some(body) => Ok(reply_response(reply, body, method)),
+                None => local_reply(&mut reader, &request, framing, method, reply, shared.config.max_body),
+            };
+        }
         let next = url::Url::parse(&rw.request.url)?;
         if next.scheme() != "http" {
             bail!("改写后的 URL 不是 HTTP，无法在明文连接上转发");
@@ -477,7 +480,6 @@ fn plain_inner(
         let host = next.host_str().unwrap_or("").to_string();
         let port = next.port_or_known_default().unwrap_or(80);
         let path = origin_form(&next);
-        let buffered = rw.buffer_request(&mut Duplex(&mut reader, &mut client), &request, framing, shared.config.max_body)?;
         let framing = match &buffered {
             Some(body) if !body.is_empty() || !matches!(framing, RequestFraming::Empty) => RequestFraming::Fixed(body.len()),
             _ => framing,
@@ -675,16 +677,28 @@ fn response_first_byte<R: BufRead>(reader: &mut R) -> Result<Instant> {
 }
 fn forward<W: Read + Write>(
     request: &Head,
-    path: &str,
-    host: &str,
-    port: u16,
     framing: RequestFraming,
     shared: &Shared,
     client: &mut W,
     live: Option<&LiveCapture<'_>>,
     rw: &mut Rewriting,
 ) -> Result<Response> {
-    let buffered = rw.buffer_request(client, request, framing, shared.config.max_body)?;
+    let method = request.line.split_whitespace().next().unwrap_or("GET");
+    let mut buffered = rw.buffer_request(client, request, framing, shared.config.max_body)?;
+    if let Some(reply) = rw.request_scripts(&mut buffered) {
+        return match buffered {
+            Some(body) => Ok(reply_response(reply, body, method)),
+            None => local_reply(client, request, framing, method, reply, shared.config.max_body),
+        };
+    }
+    let next = url::Url::parse(&rw.request.url)?;
+    if next.scheme() != "https" {
+        bail!("改写后的 URL 不是 HTTPS，无法在解密的连接上转发");
+    }
+    let host = next.host_str().unwrap_or("").to_string();
+    let port = next.port_or_known_default().unwrap_or(443);
+    let path = origin_form(&next);
+    let (host, port, path) = (host.as_str(), port, path.as_str());
     let framing = match &buffered {
         Some(body) if !body.is_empty() || !matches!(framing, RequestFraming::Empty) => RequestFraming::Fixed(body.len()),
         _ => framing,
@@ -692,7 +706,6 @@ fn forward<W: Read + Write>(
     let tls = client_tls(host, port, shared)?;
     let mut upstream = Buffered::new(tls);
     let mut lines = Vec::new();
-    let method = request.line.split_whitespace().next().unwrap_or("GET");
     lines.push(format!("{method} {path} HTTP/1.1"));
     let mut has_host = false;
     for (name, value) in forwarded_headers(&rw.request.headers) {
@@ -750,17 +763,120 @@ fn forward<W: Read + Write>(
 /// The rewrites one request goes through, and what matched.
 struct Rewriting {
     rules: Arc<rewrite::Rules>,
+    env: Arc<script::Env>,
     request: rewrite::Request,
     actions: Vec<MitmAction>,
 }
 
 impl Rewriting {
-    fn new(rules: Arc<rewrite::Rules>, method: &str, url: &str, headers: &[(String, String)]) -> Self {
+    fn new(rules: Arc<rewrite::Rules>, env: Arc<script::Env>, method: &str, url: &str, headers: &[(String, String)]) -> Self {
         Self {
             rules,
+            env,
             request: rewrite::Request { method: method.into(), url: url.into(), headers: headers.to_vec() },
             actions: Vec::new(),
         }
+    }
+
+    /// Runs one script and records it on the exchange.
+    fn run_script(
+        &mut self,
+        rule: &rewrite::ScriptRule,
+        request_body: Option<&[u8]>,
+        response: Option<script::Response<'_>>,
+    ) -> Option<script::Done> {
+        let phase = if rule.response { "response" } else { "request" };
+        let source = match std::fs::read_to_string(&rule.path) {
+            Ok(source) => source,
+            Err(_) => {
+                self.actions.push(MitmAction { kind: "script".into(), phase: phase.into(), detail: format!("{}：无法读取脚本文件", rule.name) });
+                return None;
+            }
+        };
+        let output = script::run(
+            &self.env,
+            &script::Input {
+                name: &rule.name,
+                kind: if rule.response { "http-response" } else { "http-request" },
+                source: &source,
+                argument: &rule.argument,
+                timeout: rule.timeout,
+                binary: rule.binary,
+                method: &self.request.method,
+                url: &self.request.url,
+                request_headers: &self.request.headers,
+                request_body,
+                response,
+            },
+        );
+        let detail = match &output.error {
+            Some(error) => format!("{}：{}", rule.name, error.lines().next().unwrap_or("")),
+            None => rule.name.clone(),
+        };
+        self.actions.push(MitmAction { kind: "script".into(), phase: phase.into(), detail });
+        output.done
+    }
+
+    /// The request scripts in order; a script's own response ends the
+    /// request. A script that needs the body runs only when it was held.
+    fn request_scripts(&mut self, body: &mut Option<Vec<u8>>) -> Option<rewrite::Reply> {
+        let rules = self.rules.clone();
+        for rule in rules.request_scripts(&self.request) {
+            let held = body.as_deref().filter(|b| rule.max_size.is_none_or(|limit| b.len() <= limit));
+            if rule.requires_body && held.is_none() {
+                continue;
+            }
+            let passed = held.filter(|_| rule.requires_body).map(<[u8]>::to_vec);
+            let Some(done) = self.run_script(rule, passed.as_deref(), None) else { continue };
+            if let Some(response) = done.response {
+                return Some(rewrite::Reply {
+                    status: response.status.unwrap_or(200),
+                    headers: response.headers.unwrap_or_default(),
+                    body: response.body.unwrap_or_default(),
+                });
+            }
+            if let Some(url) = done.url.filter(|u| url::Url::parse(u).is_ok()) {
+                self.request.url = url;
+            }
+            if let Some(headers) = done.headers {
+                self.request.headers = headers;
+            }
+            if let (Some(next), Some(held)) = (done.body, body.as_mut()) {
+                *held = next;
+            }
+        }
+        None
+    }
+
+    /// The response scripts in order, over the head and, when it was held,
+    /// the decoded body; true when a script replaced the body.
+    fn response_scripts(&mut self, head: &mut Head, mut body: Option<&mut Vec<u8>>) -> bool {
+        let rules = self.rules.clone();
+        let mut changed = false;
+        for rule in rules.response_scripts(&self.request, &head.line, &head.headers) {
+            let held = body.as_deref().filter(|b| rule.max_size.is_none_or(|limit| b.len() <= limit));
+            if rule.requires_body && held.is_none() {
+                continue;
+            }
+            let passed = held.filter(|_| rule.requires_body).cloned();
+            let status = head.line.split_whitespace().nth(1).and_then(|v| v.parse::<u16>().ok()).unwrap_or(0);
+            let headers = head.headers.clone();
+            let Some(done) = self.run_script(rule, None, Some((status, &headers, passed.as_deref()))) else { continue };
+            if let Some(status) = done.status {
+                head.line = format!("HTTP/1.1 {status} {}", reason_phrase(status));
+            }
+            if let Some(mut next) = done.headers {
+                // The framing stays the origin's, which the body still follows.
+                next.retain(|(n, _)| !n.eq_ignore_ascii_case("content-length") && !n.eq_ignore_ascii_case("transfer-encoding"));
+                next.extend(headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case("content-length") || n.eq_ignore_ascii_case("transfer-encoding")).cloned());
+                head.headers = next;
+            }
+            if let (Some(next), Some(held)) = (done.body, body.as_mut()) {
+                **held = next;
+                changed = true;
+            }
+        }
+        changed
     }
     fn request(&mut self) -> Step {
         if self.rules.is_empty() {
@@ -860,8 +976,15 @@ fn local_reply<R: Read>(
     } else {
         upload_body(reader, &mut std::io::sink(), framing, limit)?
     };
+    let mut response = reply_response(reply, request_body, method);
+    response.request_total = request_total;
+    Ok(response)
+}
+
+fn reply_response(reply: rewrite::Reply, request_body: Vec<u8>, method: &str) -> Response {
     let total = reply.body.len();
-    Ok(Response {
+    let request_total = request_body.len();
+    Response {
         status: reply.status,
         reason: reason_phrase(reply.status).into(),
         headers: reply.headers,
@@ -871,7 +994,7 @@ fn local_reply<R: Read>(
         bodyless: method.eq_ignore_ascii_case("HEAD") || reply.status == 204 || reply.status == 304,
         streamed: false,
         total,
-    })
+    }
 }
 
 struct Received {
@@ -895,22 +1018,29 @@ fn receive<R: BufRead, W: Write>(
     rw: &mut Rewriting,
 ) -> Result<Received> {
     let mut response = read_final_head(upstream)?;
-    let mut status_line = response.line.splitn(3, ' ');
-    let _version = status_line.next();
-    let status = status_line.next().and_then(|value| value.parse().ok()).unwrap_or(0);
-    let reason = status_line.next().unwrap_or("").to_string();
     let rewriting = !rw.rules.is_empty();
     if rewriting {
         rw.rules.response_head(&rw.request, &response.line, &mut response.headers, &mut rw.actions);
     }
-    if let Some(live) = live {
-        live.response(status, &response.headers, first_byte);
+    let buffer = rewriting && rw.rules.wants_response_body(&rw.request, &response.line, &response.headers);
+    if rewriting && !buffer {
+        rw.response_scripts(&mut response, None);
     }
-    let (body, streamed, total) = if rewriting && rw.rules.wants_response_body(&rw.request, &response.line, &response.headers) {
+    let status_of = |line: &str| -> (u16, String) {
+        let mut parts = line.splitn(3, ' ');
+        let _version = parts.next();
+        let status = parts.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+        (status, parts.next().unwrap_or("").to_string())
+    };
+    if let Some(live) = live {
+        live.response(status_of(&response.line).0, &response.headers, first_byte);
+    }
+    let (body, streamed, total) = if buffer {
         rewrite_response_body(upstream, client, &mut response, method, limit, rw)?
     } else {
         response_body(upstream, client, &response, method, limit)?
     };
+    let (status, reason) = status_of(&response.line);
     Ok(Received { status, reason, headers: response.headers, body, streamed, total })
 }
 
@@ -933,6 +1063,7 @@ fn rewrite_response_body<R: Read, W: Write>(
         .and_then(|(_, v)| v.parse::<usize>().ok());
     let bodyless = method.eq_ignore_ascii_case("HEAD") || status == 204 || status == 304 || (100..200).contains(&status);
     if bodyless || (!chunked && length.is_some_and(|n| n > limit)) {
+        rw.response_scripts(head, None);
         return response_body(reader, client, head, method, limit);
     }
     let mut source: Box<dyn Read + '_> = if chunked {
@@ -948,6 +1079,7 @@ fn rewrite_response_body<R: Read, W: Write>(
         anyhow::ensure!(body.len() == length, "上游响应 body 提前结束");
     }
     if body.len() > limit {
+        rw.response_scripts(head, None);
         let mut wire = format!("{}\r\n", head.line);
         for (name, value) in forwarded_headers(&head.headers) {
             if !name.eq_ignore_ascii_case("content-length") {
@@ -973,10 +1105,17 @@ fn rewrite_response_body<R: Read, W: Write>(
         .find(|(n, _)| n.eq_ignore_ascii_case("content-encoding"))
         .map(|(_, v)| v.clone())
         .unwrap_or_default();
-    if let Some(mut decoded) = rewrite::decode(&encoding, &body) {
-        if rw.rules.response_body(&rw.request, &head.line, &head.headers, &mut decoded, &mut rw.actions) {
-            body = decoded;
-            head.headers.retain(|(n, _)| !n.eq_ignore_ascii_case("content-encoding"));
+    match rewrite::decode(&encoding, &body) {
+        Some(mut decoded) => {
+            let rewritten = rw.rules.response_body(&rw.request, &head.line, &head.headers, &mut decoded, &mut rw.actions);
+            let scripted = rw.response_scripts(head, Some(&mut decoded));
+            if rewritten || scripted {
+                body = decoded;
+                head.headers.retain(|(n, _)| !n.eq_ignore_ascii_case("content-encoding"));
+            }
+        }
+        None => {
+            rw.response_scripts(head, None);
         }
     }
     let total = body.len();

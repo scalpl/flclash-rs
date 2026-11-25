@@ -250,3 +250,69 @@ fn a_decrypted_host_is_answered_by_map_local_without_the_origin() {
     drop(proxy);
     thread::sleep(Duration::from_millis(300));
 }
+
+fn scripted(head: &Head, _body: &[u8]) -> Vec<u8> {
+    match head.line.split_whitespace().nth(1).unwrap_or("") {
+        "/feed" => {
+            assert_eq!(header(head, "X-Signed"), Some("yes"));
+            let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            gzip.write_all(br#"{"items":[1,2],"ad":{"x":1}}"#).unwrap();
+            let gzip = gzip.finish().unwrap();
+            let mut out = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\n\r\n",
+                gzip.len()
+            )
+            .into_bytes();
+            out.extend_from_slice(&gzip);
+            out
+        }
+        "/head" => b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+        other => panic!("意外的请求 {other}"),
+    }
+}
+
+#[test]
+fn module_scripts_sign_answer_and_rewrite_requests() {
+    let data = temporary();
+    std::fs::create_dir_all(data.join("resources")).unwrap();
+    let write = |name: &str, source: &str| std::fs::write(data.join("resources").join(name), source).unwrap();
+    write("sign.js", "$done({ headers: { ...$request.headers, 'X-Signed': 'yes' } });");
+    write("answer.js", "$done({ response: { status: 200, headers: { 'Content-Type': 'text/plain' }, body: 'from script ' + $argument } });");
+    write("feed.js", "const b = JSON.parse($response.body); delete b.ad; $done({ body: JSON.stringify(b) });");
+    write("status.js", "$done({ status: 202, headers: { ...$response.headers, 'X-Script': '1' } });");
+    write("broken.js", "throw new Error('nope');");
+    let (port, stop, origin) = origin(scripted);
+    let proxy = proxy(data.clone(), Vec::new(), Vec::new());
+    with_rules(&proxy, &data, |r| {
+        r.script = vec![
+            r"sign = type=http-request,pattern=^http://127\.0\.0\.1:\d+/feed,script-path=sign.js".into(),
+            r"answer = type=http-request,pattern=^http://127\.0\.0\.1:\d+/answer,script-path=answer.js,argument=hi".into(),
+            r"feed = type=http-response,pattern=^http://127\.0\.0\.1:\d+/feed,requires-body=true,script-path=feed.js".into(),
+            r"status = type=http-response,pattern=^http://127\.0\.0\.1:\d+/head,script-path=status.js".into(),
+            r"broken = type=http-response,pattern=^http://127\.0\.0\.1:\d+/head,script-path=broken.js".into(),
+            r#"night = type=cron,cronexp="0 0 * * *",script-path=sign.js"#.into(),
+        ];
+    });
+    let (head, body) = plain(&proxy, port, "GET", "/answer", "", "");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert_eq!(body, b"from script hi");
+    let (head, body) = plain(&proxy, port, "GET", "/feed", "", "");
+    assert!(!head.to_ascii_lowercase().contains("content-encoding"), "{head}");
+    assert_eq!(body, br#"{"items":[1,2]}"#);
+    let (head, body) = plain(&proxy, port, "GET", "/head", "", "");
+    assert!(head.starts_with("HTTP/1.1 202"), "{head}");
+    assert!(head.contains("X-Script: 1"), "{head}");
+    assert_eq!(body, b"ok");
+    let rows = finished(&proxy, 3);
+    let capture = proxy.capture();
+    let find = |suffix: &str| capture.exchange(rows.iter().find(|r| r.url.ends_with(suffix)).unwrap().id).unwrap();
+    let scripts = |e: &MitmExchange| e.actions.iter().map(|a| format!("{}/{}", a.phase, a.detail)).collect::<Vec<_>>();
+    assert_eq!(scripts(&find("/answer")), ["request/answer"]);
+    assert_eq!(scripts(&find("/feed")), ["request/sign", "response/feed"]);
+    assert_eq!(scripts(&find("/head")), ["response/status", "response/broken：nope"]);
+    assert_eq!(find("/head").status, 202);
+    stop.send(()).unwrap();
+    origin.join().unwrap();
+    drop(proxy);
+    thread::sleep(Duration::from_millis(300));
+}

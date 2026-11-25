@@ -26,6 +26,7 @@ pub mod protobuf;
 pub mod proxy;
 pub mod requirement;
 pub mod rewrite;
+pub mod script;
 pub mod runtime;
 
 use serde::{Deserialize, Serialize};

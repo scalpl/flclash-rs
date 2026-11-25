@@ -1369,6 +1369,10 @@ fn script_params(text: &str) -> Option<BTreeMap<String, String>> {
     add(&text[start..], &mut result);
     Some(result)
 }
+/// A normalized `[Script]` line as its name, type and parameters.
+pub(crate) fn script_entry(line: &str) -> Option<(String, String, BTreeMap<String, String>)> {
+    script_line(line).map(|s| (s.name, s.kind, s.params))
+}
 struct ScriptLine {
     name: String,
     kind: String,
