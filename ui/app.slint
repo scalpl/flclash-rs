@@ -953,6 +953,17 @@ export component AppWindow inherits Window {
     in property <string> mitm-fingerprint;
     in property <string> mitm-ca-path;
     in property <bool> mitm-trusted;
+    in property <string> mitm-subject;
+    in property <int> mitm-host-count;
+    in property <string> mitm-not-after;
+    in property <bool> mitm-skip-verify;
+    in property <bool> mitm-quic-block;
+    in property <bool> mitm-h2;
+    in property <bool> mitm-decrypt-untrusted;
+    in property <string> mitm-capture-entries;
+    in property <[string]> mitm-capture-options;
+    in property <string> mitm-capture-footer;
+    in property <string> mitm-capture-limit-desc;
     in property <[MitmRow]> mitm-rows;
     in-out property <length> mitm-list-scroll-y;
     property <length> mitm-list-saved-y;
@@ -1255,10 +1266,12 @@ export component AppWindow inherits Window {
             padding: 16px; padding-top: root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
             HorizontalLayout {
                 height: 44px; spacing: 10px;
-                if root.page == 19 || root.page == 20: Action { label: "返回 MITM"; clicked => { root.page = 18; root.navigate(18); } }
+                if root.page == 18 || root.page == 20 || root.page == 23: Action { label: "返回进阶配置"; clicked => { root.app-override-page = "mitm"; root.page = 11; root.navigate(11); } }
+                if root.page == 22: Action { label: "返回选项"; clicked => { root.page = 18; root.navigate(18); } }
+                if root.page == 19: Action { label: "返回抓包"; clicked => { root.page = 22; root.navigate(22); } }
                 if root.page == 21: Action {label:"返回交换记录";clicked=>{root.page=19;root.navigate(19);}}
-                if root.page >= 7 && root.page != 15 && root.page != 19 && root.page != 20 && root.page != 21: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","MITM","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page >= 7 && root.page != 15 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:root.page==3 ? 118px : 144px;height:44px;
                     HorizontalLayout {spacing:5px;Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-size: 24px * Appearance.text-scale;font-weight:650;vertical-alignment:center;}Rectangle {width:20px;Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - 18px)/2;colorize:Theme.muted;}}}
                     feed-menu := PopupWindow {y:48px;width:180px;height:104px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;spacing:0px;
@@ -1640,13 +1653,12 @@ export component AppWindow inherits Window {
                     spacing: 18px;
                     Card { height: root.open-logs ? 224px : 168px; VerticalLayout { spacing: 0px; MenuRow {label:"规则";clicked=>{root.page=4;root.navigate(4);}} if root.open-logs: MenuRow {label:"日志";clicked=>{root.page=5;root.navigate(5);}} MenuRow { label: "DNS 查询"; detail: root.dns-count; clicked => { root.page=16; root.navigate(16); } } MenuRow { label: "资源"; detail: "规则集合、代理集合与地理数据库"; clicked => { root.page=12; root.navigate(12); } } } }
                     Heading { text: "设置"; }
-                    Card { height: 392px;
+                    Card { height: 336px;
                         VerticalLayout { spacing: 0px;
                             MenuRow { label: "主题"; detail: root.dark ? "深色" : "浅色"; clicked => { root.page=8; root.navigate(8); } }
                             MenuRow { label: "快捷键管理"; clicked => { root.page=17; root.navigate(17); } }
                             MenuRow { label: "备份与恢复"; detail: "本地 / WebDAV"; clicked => { root.page=10; root.navigate(10); } }
-                            MenuRow { label: "进阶配置"; detail: "网络、DNS、虚拟网卡、内核与 YAML 覆写"; clicked => { root.app-override-code=root.app-override-page=="yaml" || root.app-override-page=="network" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
-                            MenuRow { label: "MITM"; detail: root.mitm-enabled ? "已启用" : "未启用"; clicked => { root.page=18; root.navigate(18); } }
+                            MenuRow { label: "进阶配置"; detail: "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"; clicked => { root.app-override-code=root.app-override-page=="yaml" || root.app-override-page=="network" || root.app-override-page=="mitm" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
                             MenuRow { label: "常规"; clicked => { root.page=9; root.navigate(9); } }
                             MenuRow { label: "内核连接"; clicked => { root.page=7; root.navigate(7); } }
                         }
@@ -1811,12 +1823,22 @@ export component AppWindow inherits Window {
                 }
             }
             if root.page == 11: VerticalLayout { spacing: 12px;
-                HorizontalLayout { spacing: 8px;
-                    for tab in [{id:"network",name:"网络"},{id:"dns",name:"DNS"},{id:"tun",name:"虚拟网卡"},{id:"general",name:"内核"},{id:"yaml",name:"YAML"}]: Action { least: 64px; horizontal-stretch: 0; label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id != "yaml" && tab.id != "network" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
+                HorizontalLayout { spacing: 4px;
+                    for tab in [{id:"network",name:"网络"},{id:"dns",name:"DNS"},{id:"tun",name:"虚拟网卡"},{id:"general",name:"内核"},{id:"yaml",name:"YAML"},{id:"mitm",name:"MITM"}]: Action { least: 56px; horizontal-stretch: 0; label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id == "mitm" { root.navigate(11); } if tab.id != "yaml" && tab.id != "network" && tab.id != "mitm" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 if root.app-override-page == "yaml": Caption { text: "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"; wrap: word-wrap; }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
+                if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+                    Card { height: mitm-section.preferred-height; mitm-section := VerticalLayout { spacing: 0px;
+                        HorizontalLayout { padding-left: 22px; padding-right: 22px; height: 56px; spacing: 12px; Text { text: "HTTPS 解密"; color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; } Toggle { y: (56px - self.height) / 2; checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { mitm-enable-confirm.show(); } } } }
+                        MenuRow { label: "模块"; detail: root.mitm-module-rows.length + " 项"; clicked => { root.page = 20; root.navigate(20); } }
+                        MenuRow { label: "主机名"; detail: root.mitm-hosts == "" ? "无" : root.mitm-host-count + " 项"; clicked => { root.page = 23; root.navigate(23); } }
+                        MenuRow { label: "选项"; clicked => { root.page = 18; root.navigate(18); } }
+                    } }
+                    // The app's own proxy stands where upstream's core decrypts.
+                    Caption { text: "状态：" + root.mitm-status + "。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"; wrap: word-wrap; }
+                } }
                 if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     Heading { text: "系统"; }
                     Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { padding: 18px; spacing: 10px;
@@ -1864,14 +1886,14 @@ export component AppWindow inherits Window {
                     } }
                     Caption { text: "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"; wrap: word-wrap; }
                 } }
-                if root.app-override-page != "yaml" && root.app-override-page != "network": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。" : root.app-override-page == "tun" ? "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。" : "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"; }
-                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? "无法保存：" : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
+                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。" : root.app-override-page == "tun" ? "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。" : "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"; }
+                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? "无法保存：" : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
                 // dns.dart / tun.dart notesOf: what an enabled module goes over.
                 if (root.app-override-page == "dns" || root.app-override-page == "tun") && root.app-override-notes != "": Caption { text: root.app-override-notes; wrap: word-wrap; }
-                if root.app-override-page != "yaml" && root.app-override-page != "network": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
+                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
                     for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
                 } }
-                if root.app-override-page != "network": HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => {
+                if root.app-override-page != "network" && root.app-override-page != "mitm": HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => {
                     if root.app-override-page == "yaml" { root.tool-action("save-overrides", root.override-text, "", "", ""); }
                     else { root.app-override-code = root.app-override-form("code","",""); if root.app-override-issues != "" { root.app-override-blocked = true; } else { root.tool-action("save-app-override", root.app-override-page, root.app-override-code, "", ""); } }
                 } } }
@@ -1931,36 +1953,47 @@ export component AppWindow inherits Window {
                     }}
                 }
             }}
-            if root.page == 18: ScrollView { VerticalLayout { spacing:18px;
-                Card { height: 430px; VerticalLayout { padding:22px; spacing:12px;
-                    Heading { text: "MITM 解密"; }
-                    Caption { text: "本程序自带本地 MITM 代理，转发仍走 mihomo。当前支持 HTTP/1.1，大正文继续转发，抓包仅保存最多 4 MiB 的前缀。" ; wrap: word-wrap; }
-                    CheckBox { text: "启用 MITM 代理"; checked <=> root.mitm-enabled; }
-                    Text { text: root.mitm-status; color: Theme.muted; font-size: 12px * Appearance.text-scale; wrap: word-wrap; }
-                    if root.mitm-address != "": Text { text: "监听 " + root.mitm-address; color: Theme.text; font-size: 12px * Appearance.text-scale; }
-                    Caption { text: "需要解密的主机（每行一个；- 开头表示排除，* 为通配符；列表为空不解密）"; wrap: word-wrap; }
-                    TextEdit { text <=> root.mitm-hosts; height: 120px; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; }
-                    CheckBox { text: "记录请求 / 响应 body"; checked <=> root.mitm-capture; }
-                    HorizontalLayout { spacing: 8px;
-                        Action { label: "保存 MITM 设置"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm", root.mitm-enabled ? "true" : "false", root.mitm-hosts, root.mitm-capture ? "true" : "false", ""); } }
-                        Action { label: "交换记录"; enabled: !root.busy; clicked => { root.page = 19; root.navigate(19); } }
+            // mitm.dart MitmOptionsView: the certificate, capture and options.
+            if root.page == 18: mitm-options-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-options-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+                Card { height: mitm-cert.preferred-height; mitm-cert := VerticalLayout { spacing: 0px;
+                    if root.mitm-fingerprint == "": MenuRow { label: "生成证书"; has-submenu: false; clicked => { root.tool-action("mitm-generate", "", "", "", ""); } }
+                    if root.mitm-fingerprint != "": Rectangle { height: 68px; background: cert-touch.has-hover ? Theme.selected : transparent;
+                        HorizontalLayout { height: 68px; padding-left: 22px; padding-right: 22px; spacing: 14px;
+                            VerticalLayout { alignment: center; spacing: 2px; horizontal-stretch: 1;
+                                Text { text: root.mitm-subject; color: Theme.text; font-size: 16px * Appearance.text-scale; overflow: elide; }
+                                Text { text: root.mitm-trusted ? "已信任" : "未安装"; color: root.mitm-trusted ? #09883c : Theme.muted; font-size: 13px * Appearance.text-scale; }
+                            }
+                            VerticalLayout { alignment: center; Action { label: "导出证书"; enabled: !root.busy; clicked => { root.tool-action("mitm-export-ca", "", "", "", ""); } } }
+                        }
+                        cert-touch := TouchArea { x: 0px; width: parent.width - 150px; mouse-cursor: pointer; clicked => { if root.mitm-trusted { mitm-cert-details.show(); } else { root.tool-action("mitm-trust", "", "", "", ""); } } }
                     }
+                    if root.mitm-fingerprint != "": MenuRow { label: "重新生成证书"; danger: true; has-submenu: false; clicked => { mitm-regenerate-confirm.show(); } }
                 } }
-                Card {height:74px;HorizontalLayout {padding:18px;Heading {text:"模块";vertical-alignment:center;horizontal-stretch:1;}Caption {text:root.mitm-module-rows.length+" 项";vertical-alignment:center;}IconAction {icon:@image-url("icons/chevron-down.svg");label:"管理 MITM 模块";clicked=>{root.page=20;root.navigate(20);}}}}
-                Card { height: 300px; VerticalLayout { padding:22px; spacing:10px;
-                    Heading { text: "本地 CA"; }
-                    Caption { text: "首次启用会生成 CA；私钥用当前 Windows 用户 DPAPI 保护。安装到当前用户根证书库后浏览器才会接受解密后的证书。" ; wrap: word-wrap; }
-                    if root.mitm-fingerprint != "": Text { text: "SHA-256  " + root.mitm-fingerprint; color: Theme.text; font-size: 12px * Appearance.text-scale; wrap: word-wrap; }
-                    if root.mitm-ca-path != "": Text { text: "CA 文件  " + root.mitm-ca-path; color: Theme.muted; font-size: 11px * Appearance.text-scale; wrap: word-wrap; }
-                    Text { text: root.mitm-fingerprint == "" ? "尚未生成 CA" : (root.mitm-trusted ? "已信任：当前用户根证书库" : "未信任：浏览器会拒绝解密后的证书"); color: root.mitm-trusted ? #09883c : (root.mitm-fingerprint == "" ? Theme.muted : #c85858); font-size: 12px * Appearance.text-scale; font-weight: 600; }
-                    HorizontalLayout { spacing: 8px;
-                        Action { label: "安装到当前用户"; primary: true; enabled: !root.busy && root.mitm-fingerprint != "" && !root.mitm-trusted; clicked => { root.tool-action("mitm-trust", "", "", "", ""); } }
-                        Action { label: "移除信任"; destructive: true; enabled: !root.busy && root.mitm-trusted; clicked => { root.tool-action("mitm-untrust", "", "", "", ""); } }
-                    }
-                    Caption { text: "安装时 Windows 会弹出确认；取消则不会写入证书库。"; wrap: word-wrap; }
+                if root.mitm-fingerprint != "" && !root.mitm-trusted: Caption { text: "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"; wrap: word-wrap; }
+                Card { height: 56px; MenuRow { label: "抓包"; detail: root.mitm-enabled && root.mitm-capture ? "已开启" : "已关闭"; clicked => { root.page = 22; root.navigate(22); } } }
+                Card { height: mitm-opts.preferred-height; mitm-opts := VerticalLayout { padding: 18px; spacing: 14px;
+                    HorizontalLayout { spacing: 12px; Text { text: "跳过服务器证书验证"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-skip-verify; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "skip-server-cert-verify", root.mitm-skip-verify ? "false" : "true", "", ""); } } }
+                    HorizontalLayout { spacing: 12px; Text { text: "阻止 QUIC"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-quic-block; enabled: false; } }
+                    HorizontalLayout { spacing: 12px; Text { text: "HTTP/2"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-h2; enabled: false; } }
+                    HorizontalLayout { spacing: 12px; Text { text: "本机未信任时也解密"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-decrypt-untrusted; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "decrypt-untrusted", root.mitm-decrypt-untrusted ? "false" : "true", "", ""); } } }
                 } }
-                Caption { text: "启用后，点击工具栏“系统代理”会把系统代理指向 MITM 端口；停止内核或关闭 MITM 会恢复。TUN 流量不经过此代理。" ; wrap: word-wrap; }
+                Caption { text: "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"; wrap: word-wrap; }
             } }
+            // mitm.dart _MitmCaptureView.
+            if root.page == 22: mitm-capture-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-capture-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+                Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: "抓包"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } Toggle { checked: root.mitm-enabled && root.mitm-capture; enabled: root.mitm-enabled && !root.busy; clicked => { root.tool-action("mitm-capture", root.mitm-capture ? "false" : "true", "", "", ""); } } } }
+                Caption { text: root.mitm-capture-footer; wrap: word-wrap; }
+                Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: "最多记录条数"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } ComboBox { width: 140px; model: root.mitm-capture-options; current-value: root.mitm-capture-entries; enabled: !root.busy; selected(value) => { root.tool-action("mitm-capture-entries", value, "", "", ""); } } } }
+                Caption { text: root.mitm-capture-limit-desc; wrap: word-wrap; }
+                // Upstream opens the records from a connection's details.
+                Card { height: 56px; MenuRow { label: "交换记录"; detail: root.mitm-rows.length + " 条"; clicked => { root.page = 19; root.navigate(19); } } }
+            } }
+            // mitm.dart _MitmHostnameView, edited as lines like the bypass domains.
+            if root.page == 23: VerticalLayout { spacing: 12px;
+                Caption { text: "每行一项；- 开头表示排除，* 为通配符。列表为空时不解密。"; wrap: word-wrap; }
+                TextEdit { text <=> root.mitm-hosts; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
+                HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "保存"; primary: true; enabled: !root.busy; clicked => { root.tool-action("mitm-hostname", root.mitm-hosts, "", "", ""); } } }
+            }
 
             if root.page == 20: MitmModulesView {
                 dark:root.dark;busy:root.mitm-module-busy;error:root.error-message;note:root.mitm-module-note;
@@ -2150,6 +2183,15 @@ export component AppWindow inherits Window {
                 clicked=>{root.mitm-rule-target-chosen(row.id);}
             }}}
         }}
+    }
+    mitm-enable-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:220px;close-policy:no-auto-close;
+        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"HTTPS 解密";}Caption {text:"开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-enable-confirm.close();}}Action {label:"确定";primary:true;clicked=>{mitm-enable-confirm.close();root.tool-action("mitm-enable","true","","","");}}}}}
+    }
+    mitm-regenerate-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:220px;close-policy:no-auto-close;
+        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"重新生成证书";}Caption {text:"新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-regenerate-confirm.close();}}Action {label:"确定";primary:true;destructive:true;clicked=>{mitm-regenerate-confirm.close();root.tool-action("mitm-regenerate","","","","");}}}}}
+    }
+    mitm-cert-details:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(520px,root.width - 40px);height:260px;close-policy:close-on-click-outside;
+        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:root.mitm-subject;}Caption {text:"有效期至 " + root.mitm-not-after + "\n\nSHA-256\n" + root.mitm-fingerprint;wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"关闭";clicked=>{mitm-cert-details.close();}}Action {label:"移除证书";primary:true;destructive:true;clicked=>{mitm-cert-details.close();root.tool-action("mitm-untrust","","","","");}}}}}
     }
     mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"导出请求数据";}Caption {text:"请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-export-confirm.close();}}Action {label:"继续";primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}

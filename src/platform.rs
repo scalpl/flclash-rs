@@ -108,6 +108,15 @@ pub fn choose_log_export() -> Result<Option<String>> {
 pub fn choose_log_export() -> Result<Option<String>> {
     bail!("此平台尚未接入日志导出文件选择器")
 }
+/// mitm.dart _export: the CA as `FlClash CA.crt`.
+#[cfg(windows)]
+pub fn choose_ca_export() -> Result<Option<String>> {
+    choose_file(true, "证书 (*.crt)\0*.crt\0所有文件 (*.*)\0*.*\0\0", "crt", "导出证书", "FlClash CA.crt")
+}
+#[cfg(not(windows))]
+pub fn choose_ca_export() -> Result<Option<String>> {
+    bail!("此平台尚未接入证书保存选择器")
+}
 #[cfg(windows)]
 pub fn choose_mitm_export() -> Result<Option<String>> {
     choose_file(

@@ -4,7 +4,7 @@ use crate::{
     store::{Settings, Store},
     ItemRow, MitmRow, NodeRow,
 };
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use reqwest::Method;
 use serde_json::{json, Value};
 use std::{
@@ -126,6 +126,11 @@ pub struct Snapshot {
     pub mitm_status: String,
     pub mitm_address: String,
     pub mitm_fingerprint: String,
+    pub mitm_subject: String,
+    pub mitm_not_after: String,
+    /// _MitmCaptureView's footers.
+    pub mitm_capture_footer: String,
+    pub mitm_capture_limit_desc: String,
     pub mitm_ca_path: String,
     pub mitm_trusted: bool,
     pub mitm_rows: Vec<MitmRow>,
@@ -301,6 +306,8 @@ struct Worker {
     mitm: Option<crate::mitm::proxy::Proxy>,
     mitm_status: String,
     mitm_trusted: bool,
+    /// The saved CA's details, read without its key.
+    mitm_certificate: Option<crate::mitm::MitmCertificate>,
     mitm_rows: Vec<MitmRow>,
     mitm_detail: String,
     mitm_detail_exists: bool,
@@ -435,6 +442,7 @@ pub fn run(
         mitm: None,
         mitm_status: "未启动".into(),
         mitm_trusted: false,
+        mitm_certificate: None,
         mitm_rows: Vec::new(),
         mitm_detail: String::new(),
         mitm_detail_exists: false,
@@ -574,6 +582,14 @@ pub fn run(
                             | "theme-mode"
                             | "appearance"
                             | "mitm"
+                            | "mitm-enable"
+                            | "mitm-hostname"
+                            | "mitm-capture"
+                            | "mitm-capture-entries"
+                            | "mitm-option"
+                            | "mitm-generate"
+                            | "mitm-export-ca"
+                            | "mitm-regenerate"
                             | "mitm-trust"
                             | "mitm-untrust"
                             | "mitm-refresh"
@@ -1333,10 +1349,10 @@ impl Worker {
             Command::Navigate(page) => {
                 if self.page == 21 && page != 21 { self.mitm_body_view = None; }
                 self.page = page;
-                if page == 20 || (matches!(page, 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
+                if page == 20 || (matches!(page, 11 | 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
                 }
-                if page == 18 {
+                if matches!(page, 11 | 18) {
                     self.refresh_mitm_trust();
                 }
                 self.proxy_picker = false;
@@ -1995,6 +2011,7 @@ impl Worker {
     }
 
     fn refresh_mitm_trust(&mut self) {
+        self.mitm_certificate = crate::mitm::ca::read_info(&self.store.dir);
         self.mitm_trusted = self
             .mitm_pem()
             .and_then(|pem| crate::mitm::ca::trusted(&pem).ok())
@@ -2038,7 +2055,7 @@ impl Worker {
             extra_roots: Vec::new(),
         };
         let proxy = crate::mitm::proxy::Proxy::start(config)?;
-        proxy.set_module(crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable)?.1)?;
+        proxy.set_module(self.mitm_module_settings()?)?;
         self.mitm_status = format!("已启动 · 127.0.0.1:{}", proxy.address().port());
         self.mitm = Some(proxy);
         Ok(())
@@ -2054,73 +2071,109 @@ impl Worker {
         }
         let a = args.first().map(String::as_str).unwrap_or("");
         match action {
-            "mitm" => {
-                self.settings_revision += 1;
-                let enabled = match a {
-                    "true" => true,
-                    "false" => false,
-                    _ => bail!("无效的 MITM 开关"),
+            // mitm.dart: each setting applies as it changes.
+            "mitm" | "mitm-enable" | "mitm-hostname" | "mitm-capture" | "mitm-capture-entries" | "mitm-option" => {
+                let flag = |value: &str| match value {
+                    "true" => Ok(true),
+                    "false" => Ok(false),
+                    _ => Err(anyhow!("无效的 MITM 开关")),
                 };
-                let capture = match args.get(2).map(String::as_str).unwrap_or("false") {
-                    "true" => true,
-                    "false" => false,
-                    _ => bail!("无效的 MITM 抓包开关"),
+                let lines = |text: &str| -> Vec<String> {
+                    text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect()
                 };
-                let mut next = self.settings.clone();
-                next.mitm.enable = enabled;
-                next.mitm.capture = capture;
-                next.mitm.hostname = args
-                    .get(1)
-                    .map(|text| {
-                        text.lines()
-                            .map(str::trim)
-                            .filter(|line| !line.is_empty())
-                            .map(str::to_owned)
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let restart = self.settings.mitm.enable != next.mitm.enable
-                    || self.settings.mitm.hostname != next.mitm.hostname;
-                self.store.save_settings(&next)?;
-                let previous = std::mem::replace(&mut self.settings, next);
-                if let Err(error) = self.apply_module_rules() {
-                    self.settings = previous;
-                    self.store.save_settings(&self.settings)?;
-                    return Err(error);
-                }
-                if !restart {
-                    if let Some(proxy) = &self.mitm {
-                        proxy.set_capture(capture);
-                        self.refresh_mitm_rows();
-                        self.status = if capture {
-                            "MITM 抓包已开启"
-                        } else {
-                            "MITM 抓包已关闭；已有记录保留"
+                let mut next = self.settings.mitm.clone();
+                match action {
+                    // The former single form, kept for the tests and tools.
+                    "mitm" => {
+                        next.enable = flag(a)?;
+                        next.hostname = lines(args.get(1).map(String::as_str).unwrap_or(""));
+                        next.capture = flag(args.get(2).map(String::as_str).unwrap_or("false"))?;
+                    }
+                    "mitm-enable" => {
+                        next.enable = flag(a)?;
+                        // MitmEnableItem: a certificate first.
+                        if next.enable && crate::mitm::ca::read_info(&self.store.dir).is_none() {
+                            crate::mitm::ca::Authority::load_or_create(&self.store.dir)?;
+                            self.refresh_mitm_trust();
                         }
-                        .into();
-                        return Ok(());
+                    }
+                    "mitm-hostname" => next.hostname = lines(a),
+                    "mitm-capture" => next.capture = flag(a)?,
+                    "mitm-capture-entries" => {
+                        next.capture_entries = Some(a.parse().context("无效的最多记录条数")?);
+                    }
+                    _ => {
+                        let value = flag(args.get(1).map(String::as_str).unwrap_or(""))?;
+                        match a {
+                            "skip-server-cert-verify" => next.skip_server_cert_verify = value,
+                            "auto-quic-block" => next.auto_quic_block = value,
+                            "h2" => next.h2 = value,
+                            "decrypt-untrusted" => next.decrypt_untrusted = value,
+                            _ => bail!("未知的 MITM 选项"),
+                        }
                     }
                 }
-                self.mitm_modules.request_scan();
-                self.stop_mitm();
-                self.refresh_mitm();
-                if self.proxy_enabled {
-                    self.repoint_proxy()?;
-                }
-                self.status = if self.mitm.is_some() {
+                self.apply_mitm(next)?;
+                self.status = if action == "mitm-capture" {
+                    if self.settings.mitm.capture { "MITM 抓包已开启" } else { "MITM 抓包已关闭；已有记录保留" }.into()
+                } else if self.mitm.is_some() {
                     self.mitm_status.clone()
                 } else {
                     format!("MITM {}", self.mitm_status)
                 };
                 return Ok(());
             }
+            "mitm-generate" => {
+                crate::mitm::ca::Authority::load_or_create(&self.store.dir)?;
+                self.refresh_mitm_trust();
+                self.status = "证书已生成".into();
+                return Ok(());
+            }
+            "mitm-export-ca" => {
+                let pem = self.mitm_pem().context("尚未生成证书")?;
+                crate::mitm::export::save(std::path::Path::new(a), &pem)?;
+                self.status = "证书已导出".into();
+                return Ok(());
+            }
+            // mitm.dart _regenerate: the old CA leaves the root store where
+            // it can, a new one replaces it and is installed if the old was.
+            "mitm-regenerate" => {
+                let was_trusted = self.mitm_trusted;
+                let old = self.mitm_pem();
+                let subject = self.mitm_certificate.as_ref().map(|c| c.subject.clone()).unwrap_or_default();
+                let mut left = false;
+                if was_trusted {
+                    if let Some(old) = &old {
+                        left = crate::mitm::ca::uninstall(old).is_err() || crate::mitm::ca::trusted(old).unwrap_or(false);
+                    }
+                }
+                self.stop_mitm();
+                crate::mitm::ca::remove(&self.store.dir)?;
+                crate::mitm::ca::Authority::load_or_create(&self.store.dir)?;
+                if was_trusted {
+                    let _ = crate::mitm::ca::install(&self.store.dir.join("mitm/ca.pem"));
+                }
+                self.refresh_mitm();
+                if self.proxy_enabled && self.settings.mitm.enable {
+                    self.repoint_proxy()?;
+                }
+                self.status = if left {
+                    format!("无法移除旧证书 {subject}，请自行从信任的根证书中移除。")
+                } else {
+                    "已重新生成证书".into()
+                };
+                return Ok(());
+            }
             "mitm-trust" => {
                 let path = self.store.dir.join("mitm/ca.pem");
                 if !path.is_file() {
-                    bail!("请先启用 MITM 并连接内核以生成 CA");
+                    bail!("尚未生成证书");
                 }
                 crate::mitm::ca::install(&path)?;
                 self.refresh_mitm_trust();
+                if let Some(proxy) = &self.mitm {
+                    proxy.set_module(self.mitm_module_settings()?)?;
+                }
                 self.status = if self.mitm_trusted {
                     "CA 已安装到当前用户的根证书库".into()
                 } else {
@@ -2131,9 +2184,12 @@ impl Worker {
             "mitm-untrust" => {
                 let pem = self
                     .mitm_pem()
-                    .context("请先启用 MITM 并连接内核以生成 CA")?;
+                    .context("尚未生成证书")?;
                 crate::mitm::ca::uninstall(&pem)?;
                 self.refresh_mitm_trust();
+                if let Some(proxy) = &self.mitm {
+                    proxy.set_module(self.mitm_module_settings()?)?;
+                }
                 self.status = if self.mitm_trusted {
                     "根证书库中仍存在该 CA，请检查 certutil 输出".into()
                 } else {
@@ -3443,6 +3499,51 @@ impl Worker {
         }
         Ok(before != self.resource_downloads.ids())
     }
+    /// What the proxy takes from the enabled modules and the MITM options:
+    /// skipServerCertVerify covers every host, and TLS passes through unless
+    /// the CA is trusted here or decryptUntrusted is on (Mitm.decryptTls).
+    fn mitm_module_settings(&self) -> Result<crate::mitm::proxy::ModuleSettings> {
+        let (_, mut settings) = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable)?;
+        if self.settings.mitm.skip_server_cert_verify {
+            settings.skip_verify = vec!["*".into()];
+        }
+        settings.pass_tls = !self.settings.mitm.decrypt_untrusted && !self.mitm_trusted;
+        Ok(settings)
+    }
+    /// Saves the MITM settings and applies them: the proxy restarts when it
+    /// is turned on or off or its hosts or limits change, and otherwise
+    /// takes the capture switch and options in place.
+    fn apply_mitm(&mut self, next: crate::mitm::Mitm) -> Result<()> {
+        self.settings_revision += 1;
+        let restart = self.settings.mitm.enable != next.enable
+            || self.settings.mitm.hostname != next.hostname
+            || self.settings.mitm.capture_entries != next.capture_entries;
+        let capture = next.capture;
+        let mut settings = self.settings.clone();
+        settings.mitm = next;
+        self.store.save_settings(&settings)?;
+        let previous = std::mem::replace(&mut self.settings, settings);
+        if let Err(error) = self.apply_module_rules() {
+            self.settings = previous;
+            self.store.save_settings(&self.settings)?;
+            return Err(error);
+        }
+        if !restart {
+            if let Some(proxy) = &self.mitm {
+                proxy.set_capture(capture);
+                proxy.set_module(self.mitm_module_settings()?)?;
+                self.refresh_mitm_rows();
+                return Ok(());
+            }
+        }
+        self.mitm_modules.request_scan();
+        self.stop_mitm();
+        self.refresh_mitm();
+        if self.proxy_enabled {
+            self.repoint_proxy()?;
+        }
+        Ok(())
+    }
     fn module_hosts(&self) -> Result<Vec<String>> {
         if self.store.dir.join("mitm/modules.json").is_file() {
             Ok(crate::mitm::modules::Repository::new(&self.store.dir)?
@@ -3455,7 +3556,7 @@ impl Worker {
     }
     fn apply_module_changes(&mut self) -> Result<()> {
         self.apply_module_rules()?;
-        let (_, settings) = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable)?;
+        let settings = self.mitm_module_settings()?;
         if let Some(proxy) = &self.mitm {
             proxy.set_decrypt(self.module_hosts()?)?;
             proxy.set_module(settings)?;
@@ -5304,11 +5405,23 @@ impl Worker {
                 .as_ref()
                 .map(|proxy| format!("127.0.0.1:{}", proxy.address().port()))
                 .unwrap_or_default(),
-            mitm_fingerprint: self
-                .mitm
-                .as_ref()
-                .map(|proxy| proxy.certificate().fingerprint)
-                .unwrap_or_default(),
+            mitm_fingerprint: self.mitm_certificate.as_ref().map(|c| c.fingerprint.clone()).unwrap_or_default(),
+            mitm_subject: self.mitm_certificate.as_ref().map(|c| c.subject.clone()).unwrap_or_default(),
+            mitm_capture_footer: if self.settings.mitm.enable
+                && self.settings.mitm.capture
+                && self.settings.mitm.hostname.iter().all(|l| l.starts_with('-'))
+                && !self.mitm_modules.view().modules.iter().any(|m| m.enabled)
+            {
+                "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。".into()
+            } else {
+                "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。".into()
+            },
+            mitm_capture_limit_desc: format!(
+                "达到此条数或占满 {} 内存后，先丢弃最早的记录。每段内容只保留前 {}。",
+                crate::api::bytes(crate::mitm::capture_bytes(crate::mitm::Platform::Desktop)),
+                crate::api::bytes(crate::mitm::max_body_size(crate::mitm::Platform::Desktop))
+            ),
+            mitm_not_after: self.mitm_certificate.as_ref().map(|c| c.not_after.chars().take(10).collect()).unwrap_or_default(),
             mitm_ca_path: self.store.dir.join("mitm/ca.pem").display().to_string(),
             mitm_trusted: self.mitm_trusted,
             mitm_rows: self.mitm_rows.clone(),

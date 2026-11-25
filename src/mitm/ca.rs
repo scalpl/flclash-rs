@@ -250,6 +250,24 @@ fn pem_der(pem: &str) -> Vec<u8> {
     base64::decode(&encoded)
 }
 
+/// The saved CA's details, read without unlocking its key.
+pub fn read_info(data: &Path) -> Option<MitmCertificate> {
+    let bytes = fs::read(data.join("mitm").join(INFO_FILE)).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// mitm_trust.dart regenerate: the CA's files go, so the next use makes a
+/// new one.
+pub fn remove(data: &Path) -> Result<()> {
+    for file in [CERT_FILE, KEY_FILE, INFO_FILE] {
+        let path = data.join("mitm").join(file);
+        if path.exists() {
+            fs::remove_file(&path).with_context(|| format!("无法删除 {}", path.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// certutil addresses a certificate by the SHA-1 thumbprint, without colons.
 pub fn sha1_hex(pem: &str) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, &pem_der(pem));

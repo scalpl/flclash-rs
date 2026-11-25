@@ -519,6 +519,7 @@ impl Repository {
         let settings = super::proxy::ModuleSettings {
             skip_verify: contents.iter().flat_map(|c| c.skip_verify_hostname.iter().cloned()).collect(),
             client_source: contents.iter().flat_map(|c| c.client_source_address.iter().cloned()).collect(),
+            ..Default::default()
         };
         Ok((network, settings))
     }

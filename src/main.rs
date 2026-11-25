@@ -802,6 +802,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             return;
         }
+        if action == "mitm-export-ca" {
+            if let Some(window) = weak.upgrade() {
+                match platform::choose_ca_export() {
+                    Ok(Some(path)) => send(&tx, Command::Tool(action.into(), vec![path]), &weak),
+                    Ok(None) => {}
+                    Err(error) => window.set_error_message(error.to_string().into()),
+                }
+            }
+            return;
+        }
         if action == "mitm-export" {
             if let Some(window) = weak.upgrade() {
                 match platform::choose_mitm_export() {
@@ -1018,7 +1028,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
+                window.set_mitm_host_count(s.settings.mitm.hostname.len() as i32);
                 window.set_mitm_capture(s.settings.mitm.capture);
+                window.set_mitm_skip_verify(s.settings.mitm.skip_server_cert_verify);
+                window.set_mitm_quic_block(s.settings.mitm.auto_quic_block);
+                window.set_mitm_h2(s.settings.mitm.h2);
+                window.set_mitm_decrypt_untrusted(s.settings.mitm.decrypt_untrusted);
+                // mitm.dart: the limit among the options, sorted in if new.
+                let entries = s.settings.mitm.capture_limit(mitm::Platform::Desktop);
+                let mut options = mitm::capture_options(mitm::Platform::Desktop).to_vec();
+                if !options.contains(&entries) {
+                    options.push(entries);
+                    options.sort_unstable();
+                }
+                window.set_mitm_capture_entries(entries.to_string().into());
+                window.set_mitm_capture_options(std::rc::Rc::new(slint::VecModel::from(
+                    options.iter().map(|o| slint::SharedString::from(o.to_string())).collect::<Vec<_>>(),
+                )).into());
                 window.set_theme_mode(
                     match s.settings.theme_mode.as_deref() {
                         Some("system") => "跟随系统",
@@ -1259,6 +1285,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_mitm_fingerprint(s.mitm_fingerprint.into());
             window.set_mitm_ca_path(s.mitm_ca_path.into());
             window.set_mitm_trusted(s.mitm_trusted);
+            window.set_mitm_subject(s.mitm_subject.into());
+            window.set_mitm_not_after(s.mitm_not_after.into());
+            window.set_mitm_capture_footer(s.mitm_capture_footer.into());
+            window.set_mitm_capture_limit_desc(s.mitm_capture_limit_desc.into());
             window.set_resource_rows(ModelRc::new(VecModel::from(s.resources)));
             window.set_version(s.version.into());
             window.set_mode(s.mode.into());

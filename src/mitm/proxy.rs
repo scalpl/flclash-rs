@@ -162,6 +162,9 @@ pub struct ModuleSettings {
     pub skip_verify: Vec<String>,
     /// The clients decrypted for; empty decrypts for every client.
     pub client_source: Vec<String>,
+    /// Mitm.decryptTls off: the CA is not trusted on this machine and
+    /// decrypting regardless is off, so TLS passes through untouched.
+    pub pass_tls: bool,
 }
 
 /// client-source-address: an address or CIDR; a leading `-` excludes it.
@@ -300,7 +303,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
         .map_err(|_| anyhow::anyhow!("MITM 模块设置状态不可用"))?
         .clone();
     let client_ip = client.peer_addr().map(|a| a.ip()).ok();
-    if !decrypts(&decrypt, &host) || !client_ip.is_none_or(|ip| client_allowed(&module.client_source, ip)) {
+    if module.pass_tls || !decrypts(&decrypt, &host) || !client_ip.is_none_or(|ip| client_allowed(&module.client_source, ip)) {
         return tunnel(client, target, shared);
     }
     #[cfg(not(test))]
@@ -2726,7 +2729,7 @@ mod tests {
             })
             .unwrap();
             if skip {
-                proxy.set_module(ModuleSettings { skip_verify: vec!["127.0.0.1".into()], client_source: Vec::new() }).unwrap();
+                proxy.set_module(ModuleSettings { skip_verify: vec!["127.0.0.1".into()], ..Default::default() }).unwrap();
             }
             let mut client = TcpStream::connect(proxy.address()).unwrap();
             client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
@@ -2750,6 +2753,94 @@ mod tests {
             let answer = String::from_utf8_lossy(&answer);
             assert_eq!(answer.contains("200 OK") && answer.ends_with("hello"), skip, "{answer}");
             drop(tls);
+            drop(proxy);
+            let _ = origin_thread.join();
+            settle();
+        }
+    }
+    /// Mitm.decryptTls: with the CA untrusted here and decryptUntrusted
+    /// off, a listed host's TLS passes through and nothing is recorded.
+    #[test]
+    fn an_untrusted_ca_passes_tls_through_unless_decrypting_regardless() {
+        for pass in [false, true] {
+            let data = temporary();
+            let authority = Authority::load_or_create(&data).unwrap();
+            let issued = authority.issue("127.0.0.1").unwrap();
+            let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+            let origin_port = origin.local_addr().unwrap().port();
+            let origin_thread = thread::spawn(move || {
+                let Ok((stream, _)) = origin.accept() else { return };
+                let config = ServerConfig::builder()
+                    .with_no_client_auth()
+                    .with_single_cert(
+                        vec![CertificateDer::from(pem_der(&issued.cert_pem))],
+                        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(pem_der(&issued.key_pem))),
+                    )
+                    .unwrap();
+                let mut tls = StreamOwned::new(ServerConnection::new(Arc::new(config)).unwrap(), stream);
+                let mut reader = BufReader::new(&mut tls);
+                if read_head(&mut reader).ok().flatten().is_some() {
+                    let _ = reader.get_mut().write_all(b"HTTP/1.1 200 OK
+Content-Length: 5
+
+hello");
+                    let _ = reader.get_mut().flush();
+                    thread::sleep(Duration::from_millis(50));
+                }
+            });
+            let info = authority.info();
+            let proxy = Proxy::start(Config {
+                data,
+                listen: "127.0.0.1:0".parse().unwrap(),
+                upstream: None,
+                decrypt: vec!["127.0.0.1".into()],
+                capture: true,
+                capture_entries: 10,
+                capture_bytes: 1 << 20,
+                max_body: 1 << 20,
+                extra_roots: Vec::new(),
+            })
+            .unwrap();
+            proxy
+                .set_module(ModuleSettings { skip_verify: vec!["*".into()], pass_tls: pass, ..Default::default() })
+                .unwrap();
+            let mut client = TcpStream::connect(proxy.address()).unwrap();
+            client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            client
+                .write_all(format!("CONNECT 127.0.0.1:{origin_port} HTTP/1.1
+Host: 127.0.0.1:{origin_port}
+
+").as_bytes())
+                .unwrap();
+            let mut reader = BufReader::new(client.try_clone().unwrap());
+            assert!(read_head(&mut reader).unwrap().unwrap().line.contains("200"));
+            drop(reader);
+            let mut roots = RootCertStore::empty();
+            roots.add(CertificateDer::from(pem_der(&info.pem))).unwrap();
+            let config = ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+            let mut tls = StreamOwned::new(
+                ClientConnection::new(Arc::new(config), ServerName::IpAddress("127.0.0.1".parse::<IpAddr>().unwrap().into())).unwrap(),
+                client,
+            );
+            let _ = tls.write_all(format!("GET /hello HTTP/1.1
+Host: 127.0.0.1:{origin_port}
+Connection: close
+
+").as_bytes());
+            let _ = tls.flush();
+            let mut answer = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut tls, &mut answer);
+            let answer = String::from_utf8_lossy(&answer);
+            assert!(answer.contains("200 OK") && answer.ends_with("hello"), "{answer}");
+            drop(tls);
+            let recorded = (0..50).any(|_| {
+                let seen = !proxy.capture().summaries().is_empty();
+                if !seen {
+                    thread::sleep(Duration::from_millis(20));
+                }
+                seen
+            });
+            assert_eq!(recorded, !pass);
             drop(proxy);
             let _ = origin_thread.join();
             settle();

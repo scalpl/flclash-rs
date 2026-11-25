@@ -263,7 +263,8 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.selected = None;
     view.content = None;
     crate::mitm_ui::accept(&app, &view);
-    app.set_page(18);
+    app.set_app_override_page("mitm".into());
+    app.set_page(11);
     frame(&app, &surface, dir, "modules-back-settings")?;
     app.set_page(20);
     frame(&app, &surface, dir, "modules-return-clean")?;
@@ -1877,13 +1878,69 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
              响应 body\n{\n  \"items\": [\n    1,\n    2\n  ]\n}\n"
                 .into(),
         );
+        // The MITM section of 进阶配置 and its sub-pages (advanced.dart, mitm.dart).
+        let theme = if dark { "dark" } else { "light" };
+        app.set_mitm_host_count(3);
+        app.set_mitm_subject("FlClash CA 1A2B3C4D".into());
+        app.set_mitm_not_after("2036-11-25".into());
+        app.set_mitm_capture_entries("1000".into());
+        app.set_mitm_capture_options(ModelRc::new(VecModel::from(
+            ["500", "1000", "2000", "5000", "10000", "20000"].map(slint::SharedString::from).to_vec(),
+        )));
+        app.set_mitm_capture_footer("记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。".into());
+        app.set_mitm_capture_limit_desc("达到此条数或占满 64 MB 内存后，先丢弃最早的记录。每段内容只保留前 4 MB。".into());
+        app.set_mitm_quic_block(true);
+        app.set_app_override_page("mitm".into());
+        app.set_page(11);
+        frame(&app, &surface, dir, &format!("mitm-advanced-{theme}"))?;
         app.set_page(18);
-        frame(
-            &app,
-            &surface,
-            dir,
-            &format!("mitm-{}", if dark { "dark" } else { "light" }),
-        )?;
+        frame(&app, &surface, dir, &format!("mitm-{theme}"))?;
+        app.set_mitm_trusted(false);
+        frame(&app, &surface, dir, &format!("mitm-options-untrusted-{theme}"))?;
+        app.set_mitm_trusted(true);
+        app.set_page(22);
+        frame(&app, &surface, dir, &format!("mitm-capture-{theme}"))?;
+        app.set_page(23);
+        frame(&app, &surface, dir, &format!("mitm-hosts-{theme}"))?;
+        if !dark {
+            surface.set_size(PhysicalSize::new(620, 740));
+            app.set_page(11);
+            frame(&app, &surface, dir, "mitm-advanced-narrow")?;
+            app.set_page(18);
+            frame(&app, &surface, dir, "mitm-options-narrow")?;
+            app.set_page(22);
+            frame(&app, &surface, dir, "mitm-capture-narrow")?;
+            surface.set_size(PhysicalSize::new(1176, 816));
+            app.set_mitm_fingerprint("".into());
+            app.set_page(18);
+            frame(&app, &surface, dir, "mitm-options-no-certificate")?;
+            app.set_mitm_fingerprint("AB:CD:EF:01".into());
+            // The confirmations: turning decryption on, regenerating and the
+            // trusted certificate's details.
+            let press = |x: f32, y: f32| {
+                let position = slint::LogicalPosition::new(x, y);
+                let button = slint::platform::PointerEventButton::Left;
+                app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+                app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+            };
+            app.set_mitm_enabled(false);
+            app.set_page(11);
+            frame(&app, &surface, dir, "mitm-advanced-off")?;
+            press(1090.0, 160.0);
+            frame(&app, &surface, dir, "mitm-enable-confirm")?;
+            press(685.0, 278.0);
+            app.set_mitm_enabled(true);
+            app.set_page(18);
+            frame(&app, &surface, dir, "mitm-options-after-cancel")?;
+            press(305.0, 180.0);
+            frame(&app, &surface, dir, "mitm-regenerate-confirm")?;
+            press(685.0, 278.0);
+            press(400.0, 118.0);
+            frame(&app, &surface, dir, "mitm-certificate-details")?;
+            press(693.0, 318.0);
+            frame(&app, &surface, dir, "mitm-options-closed")?;
+        }
+        app.set_page(18);
         app.set_page(19);
         frame(
             &app,
