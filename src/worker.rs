@@ -1188,7 +1188,11 @@ impl Worker {
             payload,
             &self.selected_for(id)?,
             &self.selected_for(&self.settings.active_profile)?,
-        )
+        )?;
+        if let Some(proxy) = &self.mitm {
+            proxy.event("profile-reloaded");
+        }
+        Ok(())
     }
     fn command(&mut self, command: Command) -> Result<()> {
         let barrier = match &command {
@@ -2054,19 +2058,27 @@ impl Worker {
             max_body: crate::mitm::max_body_size(crate::mitm::Platform::Desktop) as usize,
             extra_roots: Vec::new(),
         };
-        let proxy = crate::mitm::proxy::Proxy::start(config)?;
+        let mut proxy = crate::mitm::proxy::Proxy::start(config)?;
         proxy.set_module(self.mitm_module_settings()?)?;
+        proxy.start_tasks();
         self.mitm_status = format!("已启动 · 127.0.0.1:{}", proxy.address().port());
         self.mitm = Some(proxy);
         Ok(())
     }
 
     fn tool(&mut self, action: &str, args: &[String]) -> Result<()> {
+        if action == "module-run-script" {
+            // mitmRunScriptItem: only while decryption is on.
+            let name = args.first().context("缺少脚本名称")?;
+            let proxy = self.mitm.as_ref().filter(|_| self.settings.mitm.enable).context("HTTPS 解密未开启")?;
+            let runner = proxy.task(name).context("没有找到这个脚本；模块可能已关闭")?;
+            return self.mitm_modules.run_task(name, runner);
+        }
         if action.starts_with("module-") {
             let before=self.mitm_modules.view();
             self.mitm_modules.command(action,args)?;
             if before.modules!=self.mitm_modules.view().modules{self.apply_module_changes()?;}
-            self.status="MITM 模块已保存；普通规则用于自有内核，重写与脚本执行尚未接入".into();
+            self.status="MITM 模块已保存".into();
             return Ok(());
         }
         let a = args.first().map(String::as_str).unwrap_or("");
@@ -3615,12 +3627,13 @@ impl Worker {
             None
         };
         let before = self.mitm_modules.view();
+        self.mitm_modules.set_tasks_available(self.settings.mitm.enable && self.mitm.is_some());
         let changed = self.mitm_modules.tick(
             proxy,
             self.settings.mitm.enable,
             &config,
             crate::subscriptions::unix_now(),
-        )?;
+        )? || before.revision != self.mitm_modules.view().revision;
         if changed {
             if before.modules != self.mitm_modules.view().modules {
                 self.apply_module_changes()?;

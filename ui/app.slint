@@ -1107,6 +1107,9 @@ export component AppWindow inherits Window {
     in property <string> mitm-module-editor-source;
     in property <bool> mitm-module-editor-modified;
     in property <int> mitm-module-saved;
+    in property <int> mitm-module-run-sequence;
+    in property <string> mitm-module-run-title;
+    in property <string> mitm-module-run-output;
     in property <string> mitm-module-consent-id;
     in property <string> mitm-module-consent-name;
     in property <string> mitm-module-consent-title;
@@ -2046,7 +2049,7 @@ export component AppWindow inherits Window {
                 selected-enabled:root.mitm-module-enabled;selected-remote:root.mitm-module-remote;selected-updating:root.mitm-module-updating;
                 source:root.mitm-module-source;updated:root.mitm-module-updated;system-tip:root.mitm-module-system-tip;arguments-footer:root.mitm-module-arguments-footer;rules-footer:root.mitm-module-rules-footer;
                 arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;network:root.mitm-module-network;attachments:root.mitm-module-attachments;
-                editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;
+                editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;run-sequence:root.mitm-module-run-sequence;run-title:root.mitm-module-run-title;run-output:root.mitm-module-run-output;
                 consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-title:root.mitm-module-consent-title;consent-emphasis:root.mitm-module-consent-emphasis;consent-message:root.mitm-module-consent-message;consent-sequence:root.mitm-module-consent-sequence;
                 request(a,b,c,d)=>{root.tool-action(a,b,c,d,"");}
             }

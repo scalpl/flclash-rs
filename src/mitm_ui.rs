@@ -287,7 +287,27 @@ pub fn accept(window: &AppWindow, view: &View) {
         // mitm_modules.dart: the lists in MitmList's order, only those with
         // lines, then the routing rules and the ignored lines.
         let plain = |lines: &[String]| {
-            model(lines.iter().map(|text| ModuleLine { text: text.as_str().into(), issue: "".into() }).collect())
+            model(lines.iter().map(|text| ModuleLine { text: text.as_str().into(), ..Default::default() }).collect())
+        };
+        // mitmRunScriptItem / MitmTaskRunning: a cron, event or generic line
+        // of an enabled module runs now while decryption is on, one at a time.
+        let scripts = |lines: &[String]| {
+            model(
+                lines
+                    .iter()
+                    .map(|text| {
+                        let task = crate::mitm::tasks::task_name(text).unwrap_or_default();
+                        let running = !task.is_empty() && view.running_tasks.contains(&task);
+                        ModuleLine {
+                            text: text.as_str().into(),
+                            runnable: !task.is_empty() && module.enabled && view.tasks_available,
+                            running,
+                            task: task.into(),
+                            ..Default::default()
+                        }
+                    })
+                    .collect(),
+            )
         };
         for list in MitmList::ALL {
             if list == MitmList::Script {
@@ -308,7 +328,8 @@ pub fn accept(window: &AppWindow, view: &View) {
             };
             lines.extend(content.mitm.lines(list).iter().cloned());
             if !lines.is_empty() {
-                groups.push(ModuleGroup { label: list.label().into(), note: "".into(), lines: plain(&lines) });
+                let lines = if list == MitmList::Script { scripts(&lines) } else { plain(&lines) };
+                groups.push(ModuleGroup { label: list.label().into(), note: "".into(), lines });
             }
         }
         if !content.rules.is_empty() {
@@ -325,6 +346,7 @@ pub fn accept(window: &AppWindow, view: &View) {
                         .map(|s| ModuleLine {
                             text: s.line.clone().into(),
                             issue: skip_text(&s.reason, &s.section).into(),
+                            ..Default::default()
                         })
                         .collect(),
                 ),
@@ -347,6 +369,13 @@ pub fn accept(window: &AppWindow, view: &View) {
     }
     window.set_mitm_module_rules_footer(if view.content.is_some() { rules_footer.into() } else { "".into() });
     window.set_mitm_module_saved(view.saved as i32);
+    if let Some((sequence, title, text)) = &view.task_output {
+        if window.get_mitm_module_run_sequence() != *sequence as i32 {
+            window.set_mitm_module_run_title(title.as_str().into());
+            window.set_mitm_module_run_output(text.as_str().into());
+            window.set_mitm_module_run_sequence(*sequence as i32);
+        }
+    }
     if let Some(editor) = &view.editor {
         window.set_mitm_module_editor_modified(editor.modified);
         if window.get_mitm_module_editor_sequence() != editor.sequence as i32 {

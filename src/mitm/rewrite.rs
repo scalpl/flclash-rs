@@ -174,6 +174,7 @@ pub struct Rules {
     local: Vec<Local>,
     mock: Vec<Local>,
     scripts: Vec<ScriptRule>,
+    tasks: Vec<super::tasks::Task>,
     pub invalid: Vec<(String, String)>,
 }
 
@@ -511,6 +512,17 @@ impl Rules {
             }
         }
         for line in &source.script {
+            match super::tasks::task(line, resources) {
+                Ok(Some(task)) => {
+                    rules.tasks.push(task);
+                    continue;
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    invalid.push((line.clone(), e));
+                    continue;
+                }
+            }
             match script_rule(line, resources) {
                 Ok(Some(rule)) => rules.scripts.push(rule),
                 Ok(None) => {}
@@ -528,6 +540,11 @@ impl Rules {
             && self.local.is_empty()
             && self.mock.is_empty()
             && self.scripts.is_empty()
+    }
+
+    /// The cron, event and generic scripts, in order.
+    pub fn tasks(&self) -> &[super::tasks::Task] {
+        &self.tasks
     }
 
     /// The request scripts that match, in order.

@@ -163,7 +163,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "modules-list-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
-    view.selected = Some(local);
+    view.selected = Some(local.clone());
     view.content = Some(crate::mitm::module::parse(
         source,
         &BTreeMap::new(),
@@ -272,6 +272,71 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.selected = None;
     view.content = None;
     crate::mitm_ui::accept(&app, &view);
+    // mitmRunScriptItem / MitmTaskRunning / _runScript: script lines run now.
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    view.selected = Some(Module { enabled: true, ..local.clone() });
+    view.content = Some(crate::mitm::module::parse(
+        "#!name=脚本示例
+[Script]
+每日签到 = type=cron,cronexp=\"0 8 * * *\",script-path=https://example.invalid/checkin.js
+面板 = type=generic,script-path=https://example.invalid/panel.js
+改写 = type=http-response,pattern=^https://example.invalid,script-path=https://example.invalid/rewrite.js",
+        &BTreeMap::new(),
+        &["checkin", "panel", "rewrite"]
+            .into_iter()
+            .map(|n| (format!("https://example.invalid/{n}.js"), format!("{n}.js")))
+            .collect(),
+    ));
+    view.network.clear();
+    view.tasks_available = true;
+    view.running_tasks = vec!["每日签到".into()];
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-scripts-detail")?;
+    click(690.0, 657.0);
+    frame(&app, &surface, dir, "modules-scripts-lines")?;
+    let right_click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed {
+            position,
+            button: slint::platform::PointerEventButton::Right,
+        });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased {
+            position,
+            button: slint::platform::PointerEventButton::Right,
+        });
+    };
+    // A running script and a request script have no menu.
+    right_click(400.0, 166.0);
+    right_click(400.0, 256.0);
+    frame(&app, &surface, dir, "modules-scripts-no-menu")?;
+    right_click(400.0, 211.0);
+    frame(&app, &surface, dir, "modules-scripts-menu")?;
+    click(490.0, 233.0);
+    assert!(
+        calls.borrow().iter().any(|c| c.0 == "module-run-script" && c.1 == "面板"),
+        "the menu runs the line's script"
+    );
+    view.running_tasks.push("面板".into());
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-scripts-both-running")?;
+    view.running_tasks = vec!["每日签到".into()];
+    view.task_output = Some((
+        9,
+        "面板".into(),
+        crate::mitm::tasks::output_text(&crate::mitm::tasks::TaskOutput {
+            logs: vec!["签到成功，获得 10 积分".into(), "下次签到：明天 08:00".into()],
+            result: r#"{"title":"今日流量","content":"已用 1.2 GB / 剩余 98.8 GB"}"#.into(),
+            error: String::new(),
+        }),
+    ));
+    crate::mitm_ui::accept(&app, &view);
+    frame(&app, &surface, dir, "modules-scripts-output")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "modules-scripts-output-narrow")?;
+    click(518.0, 300.0);
+    frame(&app, &surface, dir, "modules-scripts-lines-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     app.set_app_override_page("mitm".into());
     app.set_page(11);
     frame(&app, &surface, dir, "modules-back-settings")?;

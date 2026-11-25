@@ -114,6 +114,12 @@ pub struct View {
     pub network: Vec<(String, String)>,
     /// mitmTakeover over the enabled modules.
     pub takeover: super::network::Takeover,
+    /// mitmRunScriptItem: decryption is on, so scripts can run now.
+    pub tasks_available: bool,
+    /// The cron, event and generic scripts run now and not yet finished.
+    pub running_tasks: Vec<String>,
+    /// The last run's name and _runOutput text, numbered so each shows once.
+    pub task_output: Option<(u64, String, String)>,
 }
 /// The app overrides the module's changes are weighed against.
 fn user_overrides(data: &std::path::Path) -> serde_yaml::Value {
@@ -161,6 +167,7 @@ pub struct Manager {
     editor_base: Option<String>,
     editor_attachments: BTreeMap<String, Arc<Vec<u8>>>,
     scan: Instant,
+    task_runs: Vec<(String, mpsc::Receiver<super::tasks::TaskOutput>)>,
 }
 impl Manager {
     pub fn new(data: PathBuf) -> Self {
@@ -173,7 +180,66 @@ impl Manager {
             editor_base: None,
             editor_attachments: BTreeMap::new(),
             scan: Instant::now() - Duration::from_secs(60),
+            task_runs: Vec::new(),
         }
+    }
+    /// Whether decryption is on, which the run-now item needs.
+    pub fn set_tasks_available(&mut self, available: bool) {
+        if self.view.tasks_available != available {
+            let view = self.state();
+            view.tasks_available = available;
+            view.revision = view.revision.wrapping_add(1);
+        }
+    }
+    /// _runScript: runs a cron, event or generic script now; one of a name
+    /// at a time. The output shows once the run ends.
+    pub fn run_task(
+        &mut self,
+        name: &str,
+        runner: impl FnOnce() -> super::tasks::TaskOutput + Send + 'static,
+    ) -> Result<()> {
+        if self.task_runs.iter().any(|(n, _)| n == name) {
+            bail!("脚本 {name} 仍在运行");
+        }
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("mitm-run-script".into())
+            .spawn(move || {
+                let _ = tx.send(runner());
+            })?;
+        self.task_runs.push((name.to_string(), rx));
+        self.publish_tasks();
+        Ok(())
+    }
+    fn publish_tasks(&mut self) {
+        let running = self.task_runs.iter().map(|(n, _)| n.clone()).collect();
+        let view = self.state();
+        view.running_tasks = running;
+        view.revision = view.revision.wrapping_add(1);
+    }
+    /// The runs that ended since the last call, shown in order.
+    fn finish_tasks(&mut self) -> bool {
+        let mut finished = Vec::new();
+        self.task_runs.retain(|(name, rx)| match rx.try_recv() {
+            Ok(output) => {
+                finished.push((name.clone(), super::tasks::output_text(&output)));
+                false
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                finished.push((name.clone(), "脚本运行中断".into()));
+                false
+            }
+            Err(mpsc::TryRecvError::Empty) => true,
+        });
+        if finished.is_empty() {
+            return false;
+        }
+        for (name, text) in finished {
+            let sequence = self.next();
+            self.state().task_output = Some((sequence, name, text));
+        }
+        self.publish_tasks();
+        true
     }
     pub fn view(&self) -> Arc<View> {
         self.view.clone()
@@ -677,7 +743,7 @@ impl Manager {
         config: &serde_yaml::Value,
         now: u64,
     ) -> Result<bool> {
-        let mut changed = false;
+        let mut changed = self.finish_tasks();
         if self.scan.elapsed() >= Duration::from_secs(60)
             && self.running.is_none()
             && self.queue.is_empty()

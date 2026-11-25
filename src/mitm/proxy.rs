@@ -60,6 +60,9 @@ pub struct Proxy {
     decrypt: Arc<Mutex<Vec<String>>>,
     module: Arc<Mutex<ModuleSettings>>,
     certificate: super::MitmCertificate,
+    scripts: Arc<script::Env>,
+    /// Cron and event scripts; dropped before the listener stops.
+    tasks: Option<super::tasks::Scheduler>,
 }
 
 impl Proxy {
@@ -71,6 +74,7 @@ impl Proxy {
         let capturing = Arc::new(AtomicBool::new(config.capture));
         let decrypt = Arc::new(Mutex::new(config.decrypt.clone()));
         let module = Arc::new(Mutex::new(ModuleSettings::default()));
+        let scripts = Arc::new(script::Env::new(config.data.join("mitm/script-store.json"), config.upstream));
         let listener = TcpListener::bind(config.listen)
             .with_context(|| format!("无法监听 MITM 端口 {}", config.listen))?;
         listener.set_nonblocking(true)?;
@@ -85,7 +89,7 @@ impl Proxy {
             capturing: capturing.clone(),
             decrypt: decrypt.clone(),
             module: module.clone(),
-            scripts: Arc::new(script::Env::new(config.data.join("mitm/script-store.json"), config.upstream)),
+            scripts: scripts.clone(),
         });
         let thread_stop = stop.clone();
         let thread = thread::Builder::new()
@@ -131,7 +135,36 @@ impl Proxy {
             decrypt,
             module,
             certificate,
+            scripts,
+            tasks: None,
         })
+    }
+
+    /// Starts the cron and event scripts of the module settings set from now
+    /// on, and fires `engine-started`.
+    pub fn start_tasks(&mut self) {
+        let module = self.module.clone();
+        let source: super::tasks::Source = Arc::new(move || {
+            module.lock().map(|m| m.rewrites.tasks().to_vec()).unwrap_or_default()
+        });
+        let scheduler = super::tasks::Scheduler::start(self.scripts.clone(), source);
+        scheduler.event("engine-started");
+        self.tasks = Some(scheduler);
+    }
+
+    /// Fires an event's scripts, such as `profile-reloaded`.
+    pub fn event(&self, name: &str) {
+        if let Some(tasks) = &self.tasks {
+            tasks.event(name);
+        }
+    }
+
+    /// mitm.runScript: the enabled modules' cron, event or generic script of
+    /// this name, ready to run on another thread.
+    pub fn task(&self, name: &str) -> Option<impl FnOnce() -> super::tasks::TaskOutput + Send + 'static> {
+        let task = self.module.lock().ok()?.rewrites.tasks().iter().find(|t| t.name == name)?.clone();
+        let env = self.scripts.clone();
+        Some(move || super::tasks::run(&env, &task, None))
     }
 
     pub fn address(&self) -> SocketAddr {
@@ -247,6 +280,7 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
 
 impl Drop for Proxy {
     fn drop(&mut self) {
+        self.tasks = None;
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -807,6 +841,7 @@ impl Rewriting {
                 request_headers: &self.request.headers,
                 request_body,
                 response,
+                event: None,
             },
         );
         let detail = match &output.error {

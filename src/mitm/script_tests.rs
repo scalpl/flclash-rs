@@ -22,6 +22,7 @@ fn input<'a>(source: &'a str, headers: &'a [(String, String)]) -> Input<'a> {
         request_headers: headers,
         request_body: None,
         response: None,
+        event: None,
     }
 }
 

@@ -170,7 +170,7 @@ pub type Response<'a> = (u16, &'a [(String, String)], Option<&'a [u8]>);
 /// One run: the script and what it sees.
 pub struct Input<'a> {
     pub name: &'a str,
-    /// `http-request` or `http-response`.
+    /// `http-request`, `http-response`, `cron`, `event` or `generic`.
     pub kind: &'a str,
     pub source: &'a str,
     pub argument: &'a str,
@@ -182,6 +182,8 @@ pub struct Input<'a> {
     pub request_body: Option<&'a [u8]>,
     /// The response's status, headers and body, in the response phase.
     pub response: Option<Response<'a>>,
+    /// The event an event script runs on, as `$event.name`.
+    pub event: Option<&'a str>,
 }
 
 /// What a script gave `$done`, read as Surge reads it.
@@ -200,6 +202,8 @@ pub struct Output {
     pub logs: Vec<String>,
     /// `None` when the script ended without calling `$done`.
     pub done: Option<Done>,
+    /// What the script gave `$done`, as JSON; empty without `$done`.
+    pub result: String,
     pub error: Option<String>,
 }
 
@@ -217,7 +221,11 @@ pub fn run(env: &Arc<Env>, input: &Input) -> Output {
     let logs = Rc::new(RefCell::new(Vec::new()));
     let mut output = Output::default();
     match run_inner(env, input, logs.clone()) {
-        Ok(done) => output.done = done,
+        Ok(Some((done, result))) => {
+            output.done = Some(done);
+            output.result = result;
+        }
+        Ok(None) => {}
         Err(error) => output.error = Some(error),
     }
     output.logs = logs.take();
@@ -370,7 +378,7 @@ fn http_request(upstream: Option<SocketAddr>, method: &str, options: &str, bytes
     result
 }
 
-fn run_inner(env: &Arc<Env>, input: &Input, logs: Rc<RefCell<Vec<String>>>) -> Result<Option<Done>, String> {
+fn run_inner(env: &Arc<Env>, input: &Input, logs: Rc<RefCell<Vec<String>>>) -> Result<Option<(Done, String)>, String> {
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
     runtime.set_memory_limit(memory_limit());
     let deadline = Instant::now() + input.timeout;
@@ -379,7 +387,7 @@ fn run_inner(env: &Arc<Env>, input: &Input, logs: Rc<RefCell<Vec<String>>>) -> R
     let (sender, results) = mpsc::channel::<HttpResult>();
     let inflight = Rc::new(Cell::new(0usize));
     let upstream = env.upstream;
-    context.with(|ctx| -> Result<Option<Done>, String> {
+    context.with(|ctx| -> Result<Option<(Done, String)>, String> {
         let setup = || -> rquickjs::Result<()> {
             let globals = ctx.globals();
             let console = Object::new(ctx.clone())?;
@@ -438,14 +446,22 @@ fn run_inner(env: &Arc<Env>, input: &Input, logs: Rc<RefCell<Vec<String>>>) -> R
             environment.set("language", "zh-Hans")?;
             environment.set("flclash-rs-version", env!("CARGO_PKG_VERSION"))?;
             globals.set("$environment", environment)?;
-            let request = Object::new(ctx.clone())?;
-            request.set("url", input.url)?;
-            request.set("method", input.method)?;
-            request.set("headers", headers_object(&ctx, input.request_headers)?)?;
-            if let Some(body) = input.request_body.filter(|_| input.response.is_none()) {
-                request.set("body", body_value(&ctx, body, input.binary)?)?;
+            // Cron, event and generic scripts run on no request.
+            if input.kind.starts_with("http-") {
+                let request = Object::new(ctx.clone())?;
+                request.set("url", input.url)?;
+                request.set("method", input.method)?;
+                request.set("headers", headers_object(&ctx, input.request_headers)?)?;
+                if let Some(body) = input.request_body.filter(|_| input.response.is_none()) {
+                    request.set("body", body_value(&ctx, body, input.binary)?)?;
+                }
+                globals.set("$request", request)?;
             }
-            globals.set("$request", request)?;
+            if let Some(name) = input.event {
+                let event = Object::new(ctx.clone())?;
+                event.set("name", name)?;
+                globals.set("$event", event)?;
+            }
             if let Some((status, headers, body)) = input.response {
                 let response = Object::new(ctx.clone())?;
                 response.set("status", status)?;
@@ -489,7 +505,10 @@ fn run_inner(env: &Arc<Env>, input: &Input, logs: Rc<RefCell<Vec<String>>>) -> R
             return Ok(None);
         }
         let result: Value = ctx.globals().get("__result").map_err(|e| e.to_string())?;
-        Ok(Some(read_done(&ctx, &result, input.response.is_some())))
+        let text = text_of(&ctx, &result).unwrap_or_default();
+        // A string is given as JSON, as `MitmScriptOutput.result` holds it.
+        let text = if result.is_string() { serde_json::to_string(&text).unwrap_or_default() } else { text };
+        Ok(Some((read_done(&ctx, &result, input.response.is_some()), text)))
     })
 }
 
