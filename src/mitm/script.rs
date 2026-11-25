@@ -15,9 +15,15 @@ use std::rc::Rc;
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-const MEMORY_LIMIT: usize = 128 * 1024 * 1024;
-/// Scripts running at once; the rest wait for a slot.
-const SLOTS: usize = 8;
+/// Upstream's desktop `script-memory`, here the heap cap of each run.
+fn memory_limit() -> usize {
+    super::limit(super::Platform::Desktop, "script-memory") as usize
+}
+
+/// Upstream's desktop `script-concurrency`: scripts running at once; the rest wait for a slot.
+fn slots() -> usize {
+    super::limit(super::Platform::Desktop, "script-concurrency") as usize
+}
 const STORE_VALUE_LIMIT: usize = 1024 * 1024;
 const STORE_TOTAL_LIMIT: usize = 16 * 1024 * 1024;
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -140,7 +146,7 @@ impl Env {
     fn acquire(&self) -> Slot<'_> {
         let (count, ready) = &self.slots;
         let mut running = count.lock().unwrap_or_else(|e| e.into_inner());
-        while *running >= SLOTS {
+        while *running >= slots() {
             running = ready.wait(running).unwrap_or_else(|e| e.into_inner());
         }
         *running += 1;
@@ -366,7 +372,7 @@ fn http_request(upstream: Option<SocketAddr>, method: &str, options: &str, bytes
 
 fn run_inner(env: &Arc<Env>, input: &Input, logs: Rc<RefCell<Vec<String>>>) -> Result<Option<Done>, String> {
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
-    runtime.set_memory_limit(MEMORY_LIMIT);
+    runtime.set_memory_limit(memory_limit());
     let deadline = Instant::now() + input.timeout;
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
     let context = Context::full(&runtime).map_err(|e| e.to_string())?;

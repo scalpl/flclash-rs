@@ -703,6 +703,13 @@ impl Store {
         // profile and the app's overrides; their TUN routes feed only
         // Android's VPN upstream.
         crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
+        // task.dart: the app's section is written over every profile's
+        // `mitm`, so a profile never turns MITM on. Only upstream's private
+        // core reads that section; this app's MITM proxy reads the app's
+        // settings, so the profile's own section is simply dropped.
+        if let Some(map) = yaml.as_mapping_mut() {
+            map.remove(serde_yaml::Value::String("mitm".into()));
+        }
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources)?;
         }
@@ -923,7 +930,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("flclash-rs-test-{unique}"));
         std::fs::create_dir_all(dir.join("profiles")).unwrap();
         let store = Store { dir: dir.clone() };
-        let source = b"proxies: []\nexternal-controller: 0.0.0.0:1234\nexternal-controller-pipe: danger\nsecret: old\n";
+        let source = b"proxies: []\nexternal-controller: 0.0.0.0:1234\nexternal-controller-pipe: danger\nsecret: old\nmitm:\n  enable: true\n";
         std::fs::write(dir.join("profiles/1.yaml"), source).unwrap();
         let mut settings = Settings {
             active_profile: "1".into(),
@@ -935,6 +942,7 @@ mod tests {
             serde_yaml::from_slice(&std::fs::read(runtime).unwrap()).unwrap();
         assert_eq!(yaml["external-controller"].as_str(), Some("127.0.0.1:9090"));
         assert!(yaml.get("external-controller-pipe").is_none());
+        assert!(yaml.get("mitm").is_none(), "a profile never turns MITM on");
         assert_eq!(std::fs::read(dir.join("profiles/1.yaml")).unwrap(), source);
         settings.managed_port = Some(17890);
         crate::tools::save_overrides(
