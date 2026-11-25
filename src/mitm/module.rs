@@ -727,24 +727,20 @@ fn translate(kind: &str, payload: &str, options: &[&str], nested: bool) -> Optio
         return Some((format!("{kind},({})", rules.join(",")), false));
     }
     let mut value = unquote(payload.trim()).to_string();
-    if kind == "PROTOCOL" && nested {
-        return Some((
-            format!(
-                "NETWORK,{}",
-                match value.to_ascii_uppercase().as_str() {
-                    "TCP" => "TCP",
-                    "UDP" | "QUIC" => "UDP",
-                    _ => return None,
-                }
-            ),
-            false,
-        ));
+    if kind == "PROTOCOL" {
+        let network = match value.to_ascii_uppercase().as_str() {
+            "TCP" => "TCP",
+            "UDP" => "UDP",
+            "QUIC" if nested => "UDP",
+            _ => return None,
+        };
+        return Some((format!("NETWORK,{network}"), false));
     }
+    // _ruleTypes: the types the Core shares with mihomo.
     let target = match kind.as_str() {
         "DOMAIN" | "DOMAIN-SUFFIX" | "DOMAIN-KEYWORD" | "DOMAIN-WILDCARD" | "IP-CIDR"
-        | "IP-CIDR6" | "SRC-IP-CIDR" | "DST-PORT" | "SRC-PORT" | "IN-PORT" | "PROCESS-NAME" => {
-            kind.as_str()
-        }
+        | "IP-CIDR6" | "SRC-IP-CIDR" | "DST-PORT" | "SRC-PORT" | "IN-PORT" | "PROCESS-NAME"
+        | "PROCESS-PATH" | "GEOIP" | "IP-ASN" | "GEOSITE" | "DOMAIN-REGEX" | "NETWORK" => kind.as_str(),
         "SRC-IP" => "SRC-IP-CIDR",
         "DEST-PORT" => "DST-PORT",
         _ => return None,
@@ -770,7 +766,17 @@ fn translate(kind: &str, payload: &str, options: &[&str], nested: bool) -> Optio
         }
         value = format!("{ip}/{prefix}");
     } else if target.ends_with("PORT") {
+        if let Some(range) = port_range(&value) {
+            value = range;
+        }
         if !valid_ports(&value) {
+            return None;
+        }
+    } else if target == "IP-ASN" {
+        value.parse::<i64>().ok()?;
+    } else if target == "NETWORK" {
+        value = value.to_ascii_uppercase();
+        if value != "TCP" && value != "UDP" {
             return None;
         }
     } else if value.is_empty() || value.contains(',') {
@@ -778,9 +784,23 @@ fn translate(kind: &str, payload: &str, options: &[&str], nested: bool) -> Optio
     }
     Some((
         format!("{target},{value}"),
-        target.starts_with("IP-CIDR")
-            && options.iter().any(|s| s.eq_ignore_ascii_case("no-resolve")),
+        matches!(target, "IP-CIDR" | "IP-CIDR6" | "GEOIP" | "IP-ASN")
+            && options.iter().any(|s| s.trim().eq_ignore_ascii_case("no-resolve")),
     ))
+}
+/// _portRange: `>=443` and the like as the range of ports they cover.
+fn port_range(value: &str) -> Option<String> {
+    static COMPARISON: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"^(>=|=>|<=|=<|>|<)\s*([0-9]{1,5})$").unwrap());
+    let m = COMPARISON.captures(value.trim())?;
+    let port: i64 = m[2].parse().ok().filter(|p| *p <= 65535)?;
+    let (low, high) = match &m[1] {
+        ">=" | "=>" => (port, 65535),
+        ">" => (port + 1, 65535),
+        "<=" | "=<" => (0, port),
+        _ => (0, port - 1),
+    };
+    (low <= high).then(|| format!("{low}-{high}"))
 }
 fn valid_ports(value: &str) -> bool {
     !value.is_empty()
@@ -1997,6 +2017,58 @@ RULE-SET,https://example.com/list,REJECT
         assert!(c.skipped.is_empty());
     }
     #[test]
+    fn rule_types_the_core_shares_with_mihomo_pass_on() {
+        let c = parse(
+            r"[Rule]
+GEOIP,CN,DIRECT,no-resolve
+IP-ASN,13335,REJECT,no-resolve
+GEOSITE,category-ads-all,REJECT
+DOMAIN-REGEX,^ad\d+\.example\.com$,REJECT
+NETWORK,udp,REJECT
+PROCESS-PATH,/usr/bin/curl,DIRECT
+PROTOCOL,UDP,REJECT
+PROTOCOL,QUIC,REJECT
+DEST-PORT,>=8000,REJECT
+DST-PORT,<1024,DIRECT
+DOMAIN,direct.example.com
+IP-CIDR,10.1.0.0/16,no-resolve
+FINAL,DIRECT
+CELLULAR-RADIO,LTE,DIRECT
+",
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert_eq!(
+            c.rules,
+            [
+                "GEOIP,CN,DIRECT,no-resolve",
+                "IP-ASN,13335,REJECT,no-resolve",
+                "GEOSITE,category-ads-all,REJECT",
+                r"DOMAIN-REGEX,^ad\d+\.example\.com$,REJECT",
+                "NETWORK,UDP,REJECT",
+                "PROCESS-PATH,/usr/bin/curl,DIRECT",
+                "NETWORK,UDP,REJECT",
+                "DST-PORT,8000-65535,REJECT",
+                "DST-PORT,0-1023,DIRECT",
+                "DOMAIN,direct.example.com,DIRECT",
+                "IP-CIDR,10.1.0.0/16,DIRECT,no-resolve",
+            ]
+        );
+        assert_eq!(
+            c.skipped.iter().map(|s| (s.line.as_str(), &s.reason)).collect::<Vec<_>>(),
+            [
+                ("PROTOCOL,QUIC,REJECT", &SkipReason::Rule),
+                ("FINAL,DIRECT", &SkipReason::FinalRule),
+                ("CELLULAR-RADIO,LTE,DIRECT", &SkipReason::DeviceRule),
+            ]
+        );
+        assert_eq!(
+            parse("geoip, cn, direct\nip-asn, 4134, reject\nfinal, proxy", &BTreeMap::new(), &BTreeMap::new()).rules,
+            ["GEOIP,cn,DIRECT", "IP-ASN,4134,REJECT"]
+        );
+        assert_eq!(parse("[Rule]\nGEOSITE,nope,Proxy", &BTreeMap::new(), &BTreeMap::new()).exits, ["Proxy"]);
+    }
+    #[test]
     fn user_agent_rules_become_rewrites_judged_by_the_head() {
         let c = parse(
             r#"[Rule]
@@ -2151,7 +2223,8 @@ event-timer https://cdn.example.com/a.js
             &BTreeMap::from([("https://cdn.example.com/a.js".into(), "hash.js".into())]),
         );
         assert_eq!(c.mitm.hostname, ["*.example.com"]);
-        assert_eq!(c.rules, ["DOMAIN-SUFFIX,ads.example.com,REJECT"]);
+        // v0.9.4 _qxFilterTypes: geoip passes on as GEOIP.
+        assert_eq!(c.rules, ["DOMAIN-SUFFIX,ads.example.com,REJECT", "GEOIP,cn,DIRECT"]);
         assert_eq!(
             c.mitm.url_rewrite,
             [r"^https://example\.com/ad reject-dict"]
@@ -2171,7 +2244,6 @@ event-timer https://cdn.example.com/a.js
         assert_eq!(
             c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
             [
-                &SkipReason::Rule,
                 &SkipReason::RawHeader,
                 &SkipReason::Disabled,
                 &SkipReason::ScriptType
