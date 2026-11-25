@@ -27,8 +27,9 @@ static LOON_TRIGGERED: LazyLock<regex::Regex> = LazyLock::new(|| {
 /// Loon's default timeouts for a script a request runs and one none does.
 const LOON_HTTP_SCRIPT_TIMEOUT: &str = "20";
 const LOON_TRIGGERED_TIMEOUT: &str = "300";
-static QX_CONDITIONAL: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"\surl-and-header\s").unwrap());
+/// Quantumult X's `pattern head url-and-header type ...`.
+static QX_HEADED: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"^(\S+)\s+(.+?)\s+url-and-header\s+(\S+)\s*(.*)$").unwrap());
 static QX_REWRITE: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"^(\S+)\s+url\s+(\S+)\s*(.*)$").unwrap());
 
@@ -58,8 +59,6 @@ pub enum SkipReason {
     Disabled,
     Rule,
     Policy,
-    Jq,
-    RawHeader,
     Conditional,
     RelativeData,
     NotDownloaded,
@@ -1784,21 +1783,33 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
         );
         return true;
     }
-    if QX_CONDITIONAL.is_match(line) {
-        out.skip("rewrite_local", line, SkipReason::Conditional);
-        return true;
-    }
-    let Some(captures) = QX_REWRITE.captures(line).map(|c| {
-        [
-            c[1].to_string(),
-            c[2].to_ascii_lowercase(),
-            c[3].trim().to_string(),
-        ]
-    }) else {
+    // _readQxRewrite: `pattern url type ...`, or `pattern head
+    // url-and-header type ...`, whose head pattern is the Core's
+    // `request-head`.
+    let captures = QX_REWRITE
+        .captures(line)
+        .map(|c| (c[1].to_string(), None, c[2].to_ascii_lowercase(), c[3].trim().to_string()))
+        .or_else(|| {
+            QX_HEADED.captures(line).map(|c| {
+                (c[1].to_string(), Some(c[2].trim().to_string()), c[3].to_ascii_lowercase(), c[4].trim().to_string())
+            })
+        });
+    let Some((pattern, head, kind, rest)) = captures else {
         return false;
     };
-    let [pattern, kind, rest] = captures;
     let section = "rewrite_local";
+    let url = match &head {
+        Some(head) => format!("{} {} url-and-header", field(&pattern), field(head)),
+        None => field(&pattern),
+    };
+    let rule = |phase: &str, after: &[String]| {
+        let mut parts = vec![phase.to_string(), field(&pattern)];
+        if let Some(head) = &head {
+            parts.extend(["request-head".to_string(), field(head)]);
+        }
+        parts.extend(after.iter().cloned());
+        parts.join(" ")
+    };
     let script = match kind.as_str() {
         "script-request-header" | "script-echo-response" => Some(("http-request", false)),
         "script-request-body" | "script-analyze-echo-response" => Some(("http-request", true)),
@@ -1809,6 +1820,9 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
     if let Some((phase, body)) = script {
         out.declared_script_lines.push(line.into());
         let mut fields = vec![("type", phase.into()), ("pattern", pattern)];
+        if let Some(head) = head {
+            fields.push(("request-head", head));
+        }
         if body {
             fields.push(("requires-body", "true".into()));
         }
@@ -1817,30 +1831,33 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
     }
     let repeated = rest.find(&kind).filter(|at| *at > 0);
     match kind.as_str() {
-        "reject" | "reject-img" | "reject-dict" | "reject-array" | "reject-200" => out
-            .mitm
-            .url_rewrite
-            .push(format!("{} {kind}", field(&pattern))),
-        "302" | "307" if !rest.is_empty() && !rest.contains(' ') => out
-            .mitm
-            .url_rewrite
-            .push(format!("{} {} {kind}", field(&pattern), field(&rest))),
+        "reject" | "reject-img" | "reject-dict" | "reject-array" | "reject-200" => {
+            out.mitm.url_rewrite.push(format!("{url} {kind}"))
+        }
+        "302" | "307" if !rest.is_empty() && !rest.contains(' ') => out.mitm.url_rewrite.push(if head.is_none() {
+            format!("{url} {} {kind}", field(&rest))
+        } else {
+            format!("{url} {kind} {}", field(&rest))
+        }),
         "request-body" | "response-body" if repeated.is_some() => {
             let at = repeated.unwrap();
-            out.mitm.body_rewrite.push(format!(
-                "{} {} {} {}",
-                if kind == "request-body" {
-                    "http-request"
-                } else {
-                    "http-response"
-                },
-                field(&pattern),
-                field(rest[..at].trim()),
-                field(rest[at + kind.len()..].trim())
+            let phase = if kind == "request-body" { "http-request" } else { "http-response" };
+            out.mitm
+                .body_rewrite
+                .push(rule(phase, &[field(rest[..at].trim()), field(rest[at + kind.len()..].trim())]));
+        }
+        "request-header" | "response-header" if repeated.is_some() => {
+            let at = repeated.unwrap();
+            let phase = if kind == "request-header" { "http-request" } else { "http-response" };
+            out.mitm.header_rewrite.push(rule(
+                phase,
+                &["header-text-replace".into(), field(rest[..at].trim()), field(rest[at + kind.len()..].trim())],
             ));
         }
-        "request-header" | "response-header" => out.skip(section, line, SkipReason::RawHeader),
-        "jsonjq-request-body" | "jsonjq-response-body" => out.skip(section, line, SkipReason::Jq),
+        "jsonjq-request-body" | "jsonjq-response-body" if !rest.is_empty() => {
+            let phase = if kind == "jsonjq-request-body" { "http-request-jq" } else { "http-response-jq" };
+            out.mitm.body_rewrite.push(rule(phase, std::slice::from_ref(&rest)));
+        }
         "echo-response" if repeated.is_some() => {
             let at = repeated.unwrap();
             let headers: Vec<_> = rest[..at].trim().split(r"\r\n").collect();
@@ -1850,7 +1867,7 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
                     header.push_str(&format!("|{}:{}", key.trim(), value.trim()));
                 }
             }
-            add_map_local(
+            add_local(
                 out,
                 section,
                 line,
@@ -1861,6 +1878,8 @@ fn quantumult(out: &mut Content, line: &str, resources: &BTreeMap<String, String
                     ("header".into(), header),
                 ],
                 resources,
+                head.as_deref(),
+                false,
             );
         }
         _ => out.skip(section, line, SkipReason::Unreadable),
@@ -2240,15 +2259,79 @@ event-timer https://cdn.example.com/a.js
                 r#"night = type=cron,cronexp="0 0 * * *",script-path=hash.js,timeout=120"#
             ]
         );
+        assert_eq!(
+            c.mitm.header_rewrite,
+            [r"http-response ^https://example\.com/raw header-text-replace x y"]
+        );
         assert_eq!(c.declared_script_lines.len(), 3);
         assert_eq!(
             c.skipped.iter().map(|s| &s.reason).collect::<Vec<_>>(),
+            [&SkipReason::Disabled, &SkipReason::ScriptType]
+        );
+    }
+    /// mitm_module_test.dart "pass Quantumult X url-and-header rewrites on"
+    /// and "jq rewrites".
+    #[test]
+    fn quantumult_url_and_header_and_jq_rewrites_pass_on() {
+        let c = parse(
+            r##"^http:\/\/.+\/amdc\/mobileDispatch %E8%8F%9C%E9%B8%9F%E8%A3%B9%E8%A3%B9* url-and-header reject
+^https?:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?a=get_searching_info WeiboOverseas url-and-header reject-dict
+^http://example\.com/resource1/1/ ^POST url-and-header 302 http://example.com/post
+^http://example\.com/resource1/1/ \r\nUser-Agent: example-agent url-and-header reject
+^https:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$ (?i)\r\nUser-Agent:\s*QQSportsV3\/ url-and-header script-response-body https://cdn.test/a.js
+^https?:\/\/api\.weibo\.cn\/\d\/(cardlist\?v_f=\d|ad\/weibointl\?) WeiboOverseas url-and-header echo-response text/html echo-response https://cdn.test/reject-dict.json
+^https:\/\/a\.com\/j WeiboOverseas url-and-header jsonjq-response-body '.ads = []'
+^https:\/\/a\.com\/h ^POST url-and-header request-header (\r\n)X-Ad:[^\r]*(\r\n) request-header $1$2
+"##,
+            &BTreeMap::new(),
+            &BTreeMap::from([
+                ("https://cdn.test/a.js".into(), "a0.js".into()),
+                ("https://cdn.test/reject-dict.json".into(), "r0.json".into()),
+            ]),
+        );
+        assert_eq!(
+            c.mitm.url_rewrite,
             [
-                &SkipReason::RawHeader,
-                &SkipReason::Disabled,
-                &SkipReason::ScriptType
+                r"^http:\/\/.+\/amdc\/mobileDispatch %E8%8F%9C%E9%B8%9F%E8%A3%B9%E8%A3%B9* url-and-header reject",
+                r"^https?:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?a=get_searching_info WeiboOverseas url-and-header reject-dict",
+                r"^http://example\.com/resource1/1/ ^POST url-and-header 302 http://example.com/post",
+                r#"^http://example\.com/resource1/1/ "\r\nUser-Agent: example-agent" url-and-header reject"#,
             ]
         );
+        assert_eq!(
+            c.mitm.script,
+            [r#"a.js = type=http-response,pattern="^https:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$",request-head="(?i)\r\nUser-Agent:\s*QQSportsV3\/",requires-body=true,script-path=a0.js"#]
+        );
+        assert_eq!(
+            c.mitm.map_local,
+            [r#"^https?:\/\/api\.weibo\.cn\/\d\/(cardlist\?v_f=\d|ad\/weibointl\?) request-head WeiboOverseas data-type="file" data="r0.json" header="Content-Type:text/html""#]
+        );
+        assert_eq!(c.mitm.body_rewrite, [r"http-response-jq ^https:\/\/a\.com\/j request-head WeiboOverseas '.ads = []'"]);
+        assert_eq!(
+            c.mitm.header_rewrite,
+            [r"http-request ^https:\/\/a\.com\/h request-head ^POST header-text-replace (\r\n)X-Ad:[^\r]*(\r\n) $1$2"]
+        );
+        assert!(c.skipped.is_empty(), "{:?}", c.skipped);
+
+        let jq = parse(
+            r##"^https:\/\/bp-api\.bestv\.cn\/cms\/api\/free\/open\/advertisingV2 url jsonjq-response-body '.dt = []'
+^https:\/\/bp-api\.bestv\.cn\/cms\/api\/c\/search\/hot\/v(2|4) url jsonjq-response-body '.dt.hot = [] | .dt.recommand = [] | .dt.bannerList = []'
+^https:\/\/(apissl|az2-api(-js|-idc)?)\.(gifshow|ksapisrv)\.com\/rest\/system\/startup\? url jsonjq-response-body 'del(.reskinConfig.sidebarExSquareStyle.moreList, .reskinConfig.sidebarExSquareStyle.topList)'
+^https?://a\.com/req url jsonjq-request-body '.ad = false'
+"##,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert_eq!(
+            jq.mitm.body_rewrite,
+            [
+                r"http-response-jq ^https:\/\/bp-api\.bestv\.cn\/cms\/api\/free\/open\/advertisingV2 '.dt = []'",
+                r"http-response-jq ^https:\/\/bp-api\.bestv\.cn\/cms\/api\/c\/search\/hot\/v(2|4) '.dt.hot = [] | .dt.recommand = [] | .dt.bannerList = []'",
+                r"http-response-jq ^https:\/\/(apissl|az2-api(-js|-idc)?)\.(gifshow|ksapisrv)\.com\/rest\/system\/startup\? 'del(.reskinConfig.sidebarExSquareStyle.moreList, .reskinConfig.sidebarExSquareStyle.topList)'",
+                r"http-request-jq ^https?://a\.com/req '.ad = false'",
+            ]
+        );
+        assert!(jq.skipped.is_empty(), "{:?}", jq.skipped);
     }
     #[test]
     fn scripts_resolve_resources_preserve_regex_and_track_consent_scope() {

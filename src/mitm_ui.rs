@@ -393,8 +393,6 @@ fn skip_text(reason: &SkipReason, section: &str) -> String {
         SkipReason::Disabled => "已被参数关闭".into(),
         SkipReason::Rule => "无法转换为内核规则".into(),
         SkipReason::Policy => "URL-REGEX 和 USER-AGENT 规则只能用 REJECT 类策略".into(),
-        SkipReason::Jq => "不支持 jq 重写".into(),
-        SkipReason::RawHeader => "不支持原始头重写".into(),
         SkipReason::Conditional => "不支持条件重写".into(),
         SkipReason::RelativeData => "缺少本地附件".into(),
         SkipReason::NotDownloaded => "资源尚未下载".into(),

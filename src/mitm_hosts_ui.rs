@@ -6,7 +6,6 @@ use crate::AppWindow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::rc::Rc;
 
 const LABEL: &str = "主机名";
 
