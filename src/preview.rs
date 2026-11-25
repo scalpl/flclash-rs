@@ -1880,7 +1880,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         );
         // The MITM section of 进阶配置 and its sub-pages (advanced.dart, mitm.dart).
         let theme = if dark { "dark" } else { "light" };
-        app.set_mitm_host_count(3);
+        crate::mitm_hosts_ui::install(&app);
+        crate::mitm_hosts_ui::set_lines(&app, &["api.example.com".into(), "-private.example.com".into(), "*.internal.test".into()]);
         app.set_mitm_subject("FlClash CA 1A2B3C4D".into());
         app.set_mitm_not_after("2036-11-25".into());
         app.set_mitm_capture_entries("1000".into());
@@ -1902,6 +1903,39 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         frame(&app, &surface, dir, &format!("mitm-capture-{theme}"))?;
         app.set_page(23);
         frame(&app, &surface, dir, &format!("mitm-hosts-{theme}"))?;
+        if !dark {
+            // ListEditorPage: searching, sorting and a selection.
+            app.set_mitm_host_sorting(true);
+            frame(&app, &surface, dir, "mitm-hosts-sorting")?;
+            app.set_mitm_host_sorting(false);
+            app.set_mitm_host_searching(true);
+            app.set_mitm_host_query("example".into());
+            app.invoke_mitm_host("search".into(), "example".into(), "".into());
+            frame(&app, &surface, dir, "mitm-hosts-search")?;
+            app.invoke_mitm_host("search".into(), "nothing".into(), "".into());
+            app.set_mitm_host_query("nothing".into());
+            frame(&app, &surface, dir, "mitm-hosts-no-match")?;
+            app.set_mitm_host_query("".into());
+            app.set_mitm_host_searching(false);
+            app.invoke_mitm_host("search".into(), "".into(), "".into());
+            app.invoke_mitm_host("toggle".into(), "1".into(), "".into());
+            frame(&app, &surface, dir, "mitm-hosts-selected")?;
+            app.invoke_mitm_host("clear".into(), "".into(), "".into());
+            let press = |x: f32, y: f32| {
+                let position = slint::LogicalPosition::new(x, y);
+                let button = slint::platform::PointerEventButton::Left;
+                app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+                app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+            };
+            press(1142.0, 104.0);
+            frame(&app, &surface, dir, "mitm-hosts-add-menu")?;
+            press(1088.0, 176.0);
+            app.set_mitm_host_edit_value("api.example.com".into());
+            press(751.0, 288.0);
+            frame(&app, &surface, dir, "mitm-hosts-entry-exists")?;
+            press(665.0, 288.0);
+            frame(&app, &surface, dir, "mitm-hosts-entry-closed")?;
+        }
         if !dark {
             surface.set_size(PhysicalSize::new(620, 740));
             app.set_page(11);

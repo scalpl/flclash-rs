@@ -26,6 +26,7 @@ mod log_ui;
 mod logs;
 mod mitm;
 mod mitm_ui;
+mod mitm_hosts_ui;
 mod network;
 mod appearance;
 mod group_icons;
@@ -331,6 +332,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
+    mitm_hosts_ui::install(&window);
     group_icons::install(&window, store.dir.clone());
     group_icons::arm_window(group_icons::shared(&store.dir));
     let icon_picker = icon_picker::install(&window);
@@ -1028,7 +1030,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
-                window.set_mitm_host_count(s.settings.mitm.hostname.len() as i32);
+                mitm_hosts_ui::set_lines(&window, &s.settings.mitm.hostname);
                 window.set_mitm_capture(s.settings.mitm.capture);
                 window.set_mitm_skip_verify(s.settings.mitm.skip_server_cert_verify);
                 window.set_mitm_quic_block(s.settings.mitm.auto_quic_block);
