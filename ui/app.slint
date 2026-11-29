@@ -244,7 +244,7 @@ component DelayLabel inherits Rectangle {
     height: 18px;
     accessible-role: button; accessible-label: "测试此节点延迟"; accessible-enabled: !root.busy;
     accessible-action-default => { if !root.busy { root.test(); } }
-    if root.value == "未测速" || root.value == "": Image { x: root.align-right ? root.width - 13px : 0px; y: 2px; width: 13px; height: 13px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : root.phase=="running" ? @image-url("icons/refresh.svg") : @image-url("icons/bolt.svg"); transform-rotation:root.phase=="running" ? root.turn : 0deg; colorize: Theme.accent; }
+    if root.value == "未测速" || root.value == "": Image { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : root.phase=="running" ? @image-url("icons/refresh.svg") : @image-url("icons/bolt.svg"); transform-rotation:root.phase=="running" ? root.turn : 0deg; colorize: Theme.accent; }
     if root.value != "未测速" && root.value != "": Text { x: 0px; y: 0px; width: parent.width; height: parent.height; text: root.value; font-size: 11px * Appearance.text-scale; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
     TouchArea { mouse-cursor:pointer;clicked=>{if !root.busy{root.test();}} }
     Tooltip { text: @markdown("测试此节点延迟"); }
