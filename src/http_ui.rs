@@ -282,6 +282,7 @@ fn row_of(e: &MitmExchangeSummary) -> ConnRow {
         tone: tone.into(),
         has_host: true,
         has_app: false,
+        ..Default::default()
     }
 }
 

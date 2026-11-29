@@ -19,6 +19,8 @@ pub struct Controller {
     pub filters: Filters,
     trackers: Arc<Vec<Tracker>>,
     context: Arc<crate::connection_log::Context>,
+    /// Icons loaded once by their PNG path.
+    images: HashMap<String, slint::Image>,
     selected: Option<String>,
     /// While the list stands away from the newest, it keeps what it shows.
     following: bool,
@@ -173,13 +175,19 @@ fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
         active,
         has_host: !host.is_empty(),
         has_app: !process.is_empty(),
-        tone: "".into(),
+        tone: "".into(), ..Default::default()
     }
 }
 
 impl Controller {
     pub fn new() -> Self {
         Self { following: true, ..Default::default() }
+    }
+
+    fn icon_of(&self, t: &Tracker) -> Option<slint::Image> {
+        let path = t.metadata["processPath"].as_str()?;
+        let file = self.context.icons.get(path)?;
+        self.images.get(file).cloned()
     }
 
     pub fn tracker(&self, id: &str) -> Option<&Tracker> {
@@ -222,7 +230,14 @@ impl Controller {
                 j += 1;
             }
             rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), ..Default::default() });
-            rows.extend(picked[i..j].iter().map(|(t, n)| row_of(t, *n, now)));
+            rows.extend(picked[i..j].iter().map(|(t, n)| {
+                let mut row = row_of(t, *n, now);
+                if let Some(image) = self.icon_of(t) {
+                    row.icon = image;
+                    row.has_icon = true;
+                }
+                row
+            }));
             i = j;
         }
         rows
@@ -233,7 +248,15 @@ impl Controller {
             self.trackers = trackers;
         }
         if let Some(context) = context {
+            for file in context.icons.values() {
+                if !self.images.contains_key(file) {
+                    if let Ok(image) = slint::Image::load_from_path(std::path::Path::new(file)) {
+                        self.images.insert(file.clone(), image);
+                    }
+                }
+            }
             self.context = context;
+            self.shown.clear();
         }
         self.render(w);
     }

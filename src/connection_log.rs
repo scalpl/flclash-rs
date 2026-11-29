@@ -136,6 +136,10 @@ pub struct Hop {
 pub struct Context {
     pub dns: std::collections::HashMap<u64, DnsLink>,
     pub hops: std::collections::HashMap<String, Hop>,
+    /// TrackerAppWell: each process path's cached icon PNG, where it has one.
+    pub icons: std::collections::HashMap<String, String>,
+    /// The connections whose rule still stands at its index in the rules in force.
+    pub standing: std::collections::HashSet<String>,
 }
 
 /// Start, then the order the log learned of it.

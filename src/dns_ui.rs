@@ -279,7 +279,7 @@ fn row_of(q: &DnsQuery) -> ConnRow {
         active: false,
         has_host: true,
         has_app: !q.answers.is_empty(),
-        tone: "".into(),
+        tone: "".into(), ..Default::default()
     }
 }
 

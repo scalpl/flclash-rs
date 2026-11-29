@@ -8,7 +8,7 @@ import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
 /// A row: a minute header when `minute` is set, else a connection.
 export struct ConnLabel { text:string, error:bool }
-export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool, tone:string }
+export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool, tone:string, icon:image, has-icon:bool }
 export struct ConnStatus { key:string, label:string, count:string }
 export struct ConnChip { key:string, operator:string, value:string }
 export struct ConnConditionRow { title:string, chips:[ConnChip] }
@@ -277,8 +277,11 @@ export component ConnectionsView inherits Rectangle {
                 if row.minute == "": Rectangle {x:4px;width:parent.width - 8px;border-radius:12px;
                     background:row.id == root.selected-id ? root.chosen : touch.has-hover ? root.hover : transparent;
                     // TrackerAppWell: the app's letter where its icon is not read.
-                    Rectangle {x:12px;y:10px;width:40px;height:40px;border-radius:10px;background:root.raised;
+                    if row.has-icon: Image {x:12px;y:10px;width:40px;height:40px;source:row.icon;image-fit:contain;}
+                    if !row.has-icon: Rectangle {x:12px;y:10px;width:40px;height:40px;border-radius:10px;background:root.raised;
                         Text {text:row.letter;color:root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: (row.letter.character-count > 2 ? 11px : 16px) * Appearance.text-scale;font-weight:600;}}
+                    // TrackerAppWell: an open connection's dot.
+                    if !root.dns && root.menu && row.active: Rectangle {x:12px + 40px - 9px;y:10px + 40px - 9px;width:10px;height:10px;border-radius:5px;background:root.dark ? #7bd88f : #34c759;border-width:1.5px;border-color:root.card;}
                     property <length> tail-width:max(56px,max(primary.preferred-width,secondary.preferred-width));
                     Text {x:64px;y:10px;height:20px;width:parent.width - 64px - 12px - parent.tail-width - 8px;text:row.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
                     HorizontalLayout {x:64px;y:33px;height:20px;width:parent.width - 64px - 12px - parent.tail-width - 8px;spacing:6px;alignment:start;

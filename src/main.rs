@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod app_icon;
 mod bootstrap;
 mod config_script;
 mod configuration;

@@ -81,7 +81,10 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
     events.push(Rail {
         kind: "规则".into(),
         title: rule_line(t),
-        notes: notes(&[t.rule_index.map(|i| format!("第 {} 条", i + 1)), t.chains.last().map(|c| format!("→ {c}"))]),
+        notes: notes(&[
+            t.rule_index.filter(|_| context.standing.contains(&t.id)).map(|i| format!("第 {} 条", i + 1)),
+            t.chains.last().map(|c| format!("→ {c}")),
+        ]),
         trailing: String::new(),
         mark: "step",
     });
@@ -222,6 +225,7 @@ mod tests {
 
     fn context() -> Context {
         let mut c = Context::default();
+        c.standing.insert("1".into());
         c.dns.insert(7, DnsLink { id: 7, kind: "A".into(), summary: "198.18.0.7".into(), cached: true, delay: 12, failed: false });
         c.hops.insert("Proxy".into(), Hop { group: true, kind: "Selector".into(), delay: None });
         c.hops.insert("香港 01".into(), Hop { group: false, kind: "Trojan".into(), delay: Some(88) });
@@ -241,6 +245,9 @@ mod tests {
         assert_eq!(events[1].notes, [("第 5 条".to_string(), false), ("→ Proxy".into(), false)]);
         assert_eq!(events[2].notes, [("Selector".to_string(), false), ("延迟 88 ms".into(), false)]);
         assert_eq!((events[4].mark, events[4].trailing.as_str()), ("end", "现在"));
+        // A rule the reload moved shows no index.
+        let moved = timeline(&sample(false), &Context { standing: Default::default(), ..context() }, now);
+        assert_eq!(moved[1].notes, [("→ Proxy".to_string(), false)]);
         let failed = timeline(&sample(true), &Context::default(), now);
         // Without the query the log no longer holds, the host stands for it.
         assert_eq!(failed[0].title, "api.example.com");

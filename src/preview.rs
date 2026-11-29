@@ -2941,6 +2941,13 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     context.hops.insert("Proxy".into(), crate::connection_log::Hop { group: true, kind: "Selector".into(), delay: None });
     context.hops.insert("香港 01".into(), crate::connection_log::Hop { group: false, kind: "Trojan".into(), delay: Some(86) });
     context.hops.insert("日本 02".into(), crate::connection_log::Hop { group: false, kind: "Hysteria2".into(), delay: Some(142) });
+    // TrackerAppWell: real icons for two apps, letters for the rest.
+    let icon_dir = dir.join("app-icons");
+    for (process, source) in [("chrome.exe", r"C:\Windows\explorer.exe"), ("Code.exe", r"C:\Windows\System32\cmd.exe")] {
+        if let Ok(Some(file)) = crate::app_icon::icon_file(source, 80, &icon_dir) {
+            context.icons.insert(format!(r"C:\Program Files\{process}"), file.to_string_lossy().into_owned());
+        }
+    }
     controller.accept(&app, Some(std::sync::Arc::new(trackers)), Some(std::sync::Arc::new(context)));
     frame(&app, &surface, dir, "connections-wide")?;
     controller.event(&app, "select", "d", "", &sink);

@@ -266,6 +266,9 @@ struct Worker {
     /// The log revision the requests page last took.
     connection_log_sent: std::cell::Cell<Option<u64>>,
     connection_context_sent: std::cell::Cell<Option<u64>>,
+    /// app_icon_file results by process path, so each is extracted once.
+    app_icons: std::cell::RefCell<std::collections::HashMap<String, Option<String>>>,
+    rules_stale: std::cell::Cell<bool>,
     dns_sent: std::cell::Cell<Option<u64>>,
     http_sent: std::cell::Cell<Option<u64>>,
     history_detail: String,
@@ -409,6 +412,8 @@ pub fn run(
         connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
         connection_log_sent: std::cell::Cell::new(None),
         connection_context_sent: std::cell::Cell::new(None),
+        app_icons: Default::default(),
+        rules_stale: std::cell::Cell::new(false),
         dns_sent: std::cell::Cell::new(None),
         http_sent: std::cell::Cell::new(None),
         history_detail: String::new(),
@@ -1212,6 +1217,8 @@ impl Worker {
         if let Some(proxy) = &self.mitm {
             proxy.event("profile-reloaded");
         }
+        // A reload may have put another rule where a connection's stood.
+        self.rules_stale.set(true);
         Ok(())
     }
     fn command(&mut self, command: Command) -> Result<()> {
@@ -4792,8 +4799,11 @@ impl Worker {
         if self.visible && (matches!(self.page, 0 | 1) || self.proxies.is_null()) {
             self.proxies = api.get(&["proxies"])?;
         }
-        if self.visible && self.page == 4 {
+        // _standingRuleIndex reads the rules in force on the requests page too.
+        if self.visible && (self.page == 4 || (matches!(self.page, 3 | 15) && (self.rules.is_null() || self.rules_stale.get()))) {
             self.rules = api.get(&["rules"])?;
+            self.rules_stale.set(false);
+            self.connection_context_sent.set(None);
         }
         let yaml = if self.child.is_some() {
             std::fs::read(self.store.dir.join("runtime.yaml"))
@@ -4929,9 +4939,46 @@ impl Worker {
                 (name, hop)
             })
             .collect();
+        // OwnPackageIcon: the app's icon by its executable, cached under the
+        // data directory as upstream's app_icon_file does.
+        let mut cache = self.app_icons.borrow_mut();
+        let mut icons = std::collections::HashMap::new();
+        for tracker in self.connection_log.iter() {
+            let path = tracker.metadata["processPath"].as_str().unwrap_or("");
+            if path.is_empty() {
+                continue;
+            }
+            let file = cache
+                .entry(path.to_string())
+                .or_insert_with(|| {
+                    crate::app_icon::icon_file(path, 80, &self.store.dir.join("app-icons"))
+                        .ok()
+                        .flatten()
+                        .map(|f| f.to_string_lossy().into_owned())
+                })
+                .clone();
+            if let Some(file) = file {
+                icons.insert(path.to_string(), file);
+            }
+        }
+        // _standingRuleIndex: the index only while the rule there is the one
+        // that routed the connection.
+        let rules = self.rules["rules"].as_array();
+        let standing = self
+            .connection_log
+            .iter()
+            .filter(|t| {
+                t.rule_index.and_then(|i| rules?.get(usize::try_from(i).ok()?)).is_some_and(|r| {
+                    r["type"].as_str() == Some(t.rule.as_str()) && r["payload"].as_str().unwrap_or("") == t.rule_payload
+                })
+            })
+            .map(|t| t.id.clone())
+            .collect();
         crate::connection_log::Context {
             dns: self.history.dns_links(&ids).into_iter().map(|d| (d.id, d)).collect(),
             hops,
+            icons,
+            standing,
         }
     }
     fn groups(&self) -> Vec<String> {
