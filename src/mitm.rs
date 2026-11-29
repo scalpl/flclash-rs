@@ -368,6 +368,24 @@ pub struct MitmExchangeSummary {
     /// MitmExchangeSummary.actionKinds: each kind of rewrite applied, in order.
     #[serde(default)]
     pub action_kinds: Vec<String>,
+    /// MitmExchangeSummary.answer: what answered without the origin —
+    /// `reject`, `redirect`, `map-local` or `script` — or empty.
+    #[serde(default)]
+    pub answer: String,
+}
+
+/// What answered an exchange without the origin, read from its actions.
+pub fn answer_of(actions: &[MitmAction]) -> String {
+    for a in actions {
+        match (a.kind.as_str(), a.phase.as_str()) {
+            ("url-rewrite", _) if a.detail.starts_with("reject") => return "reject".into(),
+            ("url-rewrite", _) if a.detail == "302" || a.detail == "307" => return "redirect".into(),
+            ("map-local", "response") => return "map-local".into(),
+            ("script", "answer") => return "script".into(),
+            _ => {}
+        }
+    }
+    String::new()
 }
 
 /// Every request that started after `since` is still kept.

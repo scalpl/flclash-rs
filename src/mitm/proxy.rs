@@ -864,6 +864,10 @@ impl Rewriting {
             let passed = held.filter(|_| rule.requires_body).map(<[u8]>::to_vec);
             let Some(done) = self.run_script(rule, passed.as_deref(), None) else { continue };
             if let Some(response) = done.response {
+                // The script answered: its record says so, as upstream's answer does.
+                if let Some(last) = self.actions.last_mut() {
+                    last.phase = "answer".into();
+                }
                 return Some(rewrite::Reply {
                     status: response.status.unwrap_or(200),
                     headers: response.headers.unwrap_or_default(),
@@ -2200,6 +2204,7 @@ impl Capture {
                     request_size: detail.request_size,
                     response_size: detail.response_size,
                     error: detail.error.clone(),
+                    answer: super::answer_of(&detail.actions),
                     action_kinds: detail.actions.iter().fold(Vec::new(), |mut kinds, a| {
                         if !kinds.contains(&a.kind) {
                             kinds.push(a.kind.clone());

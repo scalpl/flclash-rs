@@ -8,7 +8,7 @@ import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
 /// A row: a minute header when `minute` is set, else a connection.
 export struct ConnLabel { text:string, error:bool }
-export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool }
+export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool, tone:string }
 export struct ConnStatus { key:string, label:string, count:string }
 export struct ConnChip { key:string, operator:string, value:string }
 export struct ConnConditionRow { title:string, chips:[ConnChip] }
@@ -179,6 +179,8 @@ export component ConnectionsView inherits Rectangle {
     in property <bool> dns;
     /// HttpRequestRow has no menu.
     in property <bool> menu:true;
+    in property <[ConnStatus]> suggestions; in property <string> values-in; in property <string> shows;
+    in property <string> condition-tip:"同一字段的条件满足其一即可，不同字段的都要满足。";
     /// Whether a selection shows beside the list or in a sheet here; the HTTP
     /// segment opens the MITM detail sheet instead.
     in property <bool> detail:true;
@@ -230,7 +232,7 @@ export component ConnectionsView inherits Rectangle {
             Rectangle {horizontal-stretch:1;}
             Rectangle {width:36px;border-radius:18px;background:root.card;
                 Image {source:@image-url("icons/add.svg");width:20px;height:20px;colorize:root.ink;}
-                TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";form.show();}}
+                TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";root.event("draft",root.form-field + ":" + root.form-operator,"");form.show();}}
                 accessible-role:button;accessible-label:"添加条件";
             }
         }
@@ -284,10 +286,12 @@ export component ConnectionsView inherits Rectangle {
                         for c in row.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
                     }
                     primary := Text {x:parent.width - 12px - parent.tail-width;width:parent.tail-width;y:row.active ? 12px : 20px;height:20px;horizontal-alignment:right;vertical-alignment:center;
-                        text:row.primary;color:row.active ? root.ink : root.muted;font-weight:row.active ? 600 : 400;font-size: 13px * Appearance.text-scale;}
+                        text:row.primary;color:row.tone == "error" ? #d94e5a : row.tone == "success" ? (root.dark ? #7bd88f : #1e8e3e) : row.active ? root.ink : root.muted;font-weight:row.active ? 600 : 400;font-size: 13px * Appearance.text-scale;}
                     secondary := Text {x:parent.width - 12px - parent.tail-width;width:parent.tail-width;y:32px;height:16px;horizontal-alignment:right;vertical-alignment:center;
                         visible:row.active;text:row.secondary;color:root.muted;font-size: 11px * Appearance.text-scale;}
                     touch := TouchArea {mouse-cursor:pointer;
+                        // RecordFeedView.onHover: new rows wait while the pointer rests on the list.
+                        changed has-hover=>{root.event("hover",self.has-hover ? "1" : "0","");}
                         clicked=>{root.event("select",row.id,"");}
                         pointer-event(e)=>{if root.menu && e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                             root.menu-id=row.id;root.menu-active=row.active;root.menu-host=row.has-host;root.menu-app=row.has-app;
@@ -352,25 +356,35 @@ export component ConnectionsView inherits Rectangle {
         }
     }
     // showConditionDialog: a field, how it matches and the value.
-    form := PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(440px,root.width - 16px);height:290px;close-policy:no-auto-close;
+    form := PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(440px,root.width - 16px);height:min(root.height - 48px,form-body.preferred-height + 2px);close-policy:no-auto-close;
         Rectangle {background:root.card;border-radius:22px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:16px;drop-shadow-color:#0003;
             FocusScope {key-pressed(e)=>{if e.text == Key.Escape {form.close();return accept;}return reject;}
-            VerticalLayout {padding:20px;spacing:12px;
+            form-body := VerticalLayout {padding:20px;spacing:12px;
                 Text {text:"添加条件";color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
                 HorizontalLayout {spacing:6px;
                     for f in root.fields: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
                         Text {text:f.label;color:f.key == root.form-field ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-field=f.key;}}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-field=f.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
                         accessible-role:radio-button;accessible-label:f.label;accessible-checked:f.key == root.form-field;}
                 }
                 HorizontalLayout {spacing:6px;
                     for o in [{key:"contains",label:"包含"},{key:"not-contains",label:"不包含"},{key:"equals",label:"等于"},{key:"not-equals",label:"不等于"}]: Rectangle {height:32px;border-radius:16px;background:o.key == root.form-operator ? root.chosen : root.raised;
                         Text {text:o.label;color:o.key == root.form-operator ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-operator=o.key;}}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-operator=o.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
                         accessible-role:radio-button;accessible-label:o.label;accessible-checked:o.key == root.form-operator;}
                 }
-                LineEdit {text <=> root.form-value;placeholder-text:"值";accepted=>{if root.form-value != "" {root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
-                Rectangle {vertical-stretch:1;}
+                LineEdit {text <=> root.form-value;placeholder-text:"值";edited(v)=>{root.event("draft",root.form-field + ":" + root.form-operator,v);}accepted=>{if root.form-value != "" {root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
+                if root.suggestions.length > 0: Text {text:root.values-in;color:root.muted;font-size: 12px * Appearance.text-scale;}
+                if root.suggestions.length > 0: HorizontalLayout {spacing:6px;alignment:start;
+                    for s in root.suggestions: Rectangle {height:30px;width:min(180px,sug-text.preferred-width + sug-count.preferred-width + 30px);border-radius:15px;background:root.raised;
+                        HorizontalLayout {padding-left:12px;padding-right:12px;spacing:6px;
+                            sug-text := Text {text:s.label;color:root.ink;vertical-alignment:center;overflow:elide;font-size: 12px * Appearance.text-scale;}
+                            sug-count := Text {text:s.count;color:root.muted;vertical-alignment:center;font-size: 11px * Appearance.text-scale;}}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-value=s.key;root.event("draft",root.form-field + ":" + root.form-operator,s.key);}}
+                        accessible-role:button;accessible-label:s.label;}
+                }
+                Text {text:root.shows;color:root.ink;font-weight:600;font-size: 13px * Appearance.text-scale;}
+                Text {text:root.condition-tip;color:root.muted;wrap:word-wrap;font-size: 12px * Appearance.text-scale;}
                 HorizontalLayout {spacing:8px;alignment:end;
                     Rectangle {width:80px;height:36px;border-radius:18px;background:root.raised;
                         Text {text:"取消";color:root.accent;horizontal-alignment:center;vertical-alignment:center;}

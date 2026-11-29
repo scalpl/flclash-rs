@@ -68,6 +68,7 @@ impl Detail {
             let phase = match action.phase.as_str() {
                 "request" => "请求",
                 "response" => "响应",
+                "answer" => "应答",
                 other => other,
             };
             overview.push_str(&format!("{kind}  {phase}  {}\n", action.detail));

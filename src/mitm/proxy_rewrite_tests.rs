@@ -307,7 +307,8 @@ fn module_scripts_sign_answer_and_rewrite_requests() {
     let capture = proxy.capture();
     let find = |suffix: &str| capture.exchange(rows.iter().find(|r| r.url.ends_with(suffix)).unwrap().id).unwrap();
     let scripts = |e: &MitmExchange| e.actions.iter().map(|a| format!("{}/{}", a.phase, a.detail)).collect::<Vec<_>>();
-    assert_eq!(scripts(&find("/answer")), ["request/answer"]);
+    assert_eq!(scripts(&find("/answer")), ["answer/answer"]);
+    assert_eq!(rows.iter().find(|r| r.url.ends_with("/answer")).unwrap().answer, "script");
     assert_eq!(scripts(&find("/feed")), ["request/sign", "response/feed"]);
     assert_eq!(scripts(&find("/head")), ["response/status", "response/broken：nope"]);
     assert_eq!(find("/head").status, 202);

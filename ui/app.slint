@@ -810,6 +810,9 @@ export component AppWindow inherits Window {
     in property <string> conn-down; in property <string> conn-up; in property <string> conn-down-speed; in property <string> conn-up-speed; in property <string> conn-empty;
     in property <bool> conn-searching; in property <bool> conn-following:true; in property <int> conn-active-count;
     callback conn-event(string,string,string);
+    in property <[ConnStatus]> conn-suggestions; in property <string> conn-values-in; in property <string> conn-shows;
+    in property <[ConnStatus]> dns-suggestions; in property <string> dns-values-in; in property <string> dns-shows;
+    in property <[ConnStatus]> http-suggestions; in property <string> http-values-in; in property <string> http-shows;
     // dns_queries.dart: the DNS segment.
     in property <[ConnRow]> dns-rows; in property <[ConnStatus]> dns-statuses; in property <string> dns-status; in property <string> dns-status-label; in property <string> dns-status-count;
     in property <[ConnConditionRow]> dns-conditions; in property <string> dns-selected; in property <string> dns-empty; in property <bool> dns-following:true;
@@ -1316,15 +1319,36 @@ export component AppWindow inherits Window {
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:"搜索请求";clicked=>{root.request-search-open=true;}}
                 }}
-                if root.page==3 || root.page==15 || root.page==16: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
+                if root.page==3 || root.page==15 || root.page==16 || (root.page==24 && root.mitm-enabled): Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
                     Image {source:@image-url("icons/ellipsis.svg");width:24px;height:24px;x:10px;y:10px;colorize:Theme.text;}
-                    request-menu := PopupWindow {x:-196px;y:48px;width:240px;height:60px;close-policy:close-on-click-outside;
-                        Rectangle {background:Theme.card;border-radius:18px;drop-shadow-blur:14px;drop-shadow-color:#0003;
-                            if root.page!=16: MenuRow {x:8px;y:8px;width:224px;height:44px;label:"关闭全部活动连接";has-submenu:false;opacity:root.conn-active-count > 0 ? 1 : 0.45;
-                                clicked=>{if root.conn-active-count > 0 {request-menu.close();close-all-confirm.show();}}}
-                            // _buildMenuItems: the DNS segment clears the core's DNS cache.
-                            if root.page==16: MenuRow {x:8px;y:8px;width:224px;height:44px;label:"清除DNS缓存";has-submenu:false;
-                                clicked=>{root.action("clear-dns-cache");request-menu.close();}}
+                    // _buildMenuItems: the HTTP capture section while decryption is on,
+                    // then the segment's own item.
+                    request-menu := PopupWindow {x:-236px;y:48px;width:280px;height:menu-body.preferred-height;close-policy:close-on-click-outside;
+                        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                            menu-body := VerticalLayout {padding:8px;
+                                if root.mitm-enabled: Text {text:"抓包";color:Theme.muted;font-size: 12px * Appearance.text-scale;height:28px;vertical-alignment:center;x:14px;}
+                                if root.mitm-enabled: MenuRow {height:52px;label:"开启";has-submenu:false;detail:root.mitm-capture ? "✓" : "仅保存在内存中";
+                                    clicked=>{request-menu.close();if !root.mitm-capture {root.tool-action("mitm-capture","true","","","");}}}
+                                if root.mitm-enabled: MenuRow {height:44px;label:"关闭";has-submenu:false;detail:root.mitm-capture ? "" : "✓";
+                                    clicked=>{request-menu.close();if root.mitm-capture {root.tool-action("mitm-capture","false","","","");}}}
+                                if root.mitm-enabled: MenuRow {height:44px;label:"最多记录条数";detail:root.mitm-capture-entries;
+                                    clicked=>{capture-limit-menu.show();}}
+                                if root.mitm-enabled && root.page != 24: Rectangle {height:1px;background:Theme.border;}
+                                if root.page==3 || root.page==15: MenuRow {height:44px;label:"关闭全部活动连接";has-submenu:false;danger:true;opacity:root.conn-active-count > 0 ? 1 : 0.45;
+                                    clicked=>{if root.conn-active-count > 0 {request-menu.close();close-all-confirm.show();}}}
+                                if root.page==16: MenuRow {height:44px;label:"清除DNS缓存";has-submenu:false;
+                                    clicked=>{root.action("clear-dns-cache");request-menu.close();}}
+                            }
+                        }
+                    }
+                    // The capture limit's sub-menu.
+                    capture-limit-menu := PopupWindow {x:-236px;y:48px;width:280px;height:limit-body.preferred-height;close-policy:close-on-click-outside;
+                        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                            limit-body := VerticalLayout {padding:8px;
+                                MenuRow {height:44px;label:"‹ 最多记录条数";has-submenu:false;clicked=>{request-menu.show();}}
+                                for option in root.mitm-capture-options: MenuRow {height:40px;label:option;has-submenu:false;detail:option == root.mitm-capture-entries ? "✓" : "";
+                                    clicked=>{capture-limit-menu.close();root.tool-action("mitm-capture-entries",option,"","","");}}
+                            }
                         }
                     }
                     close-all-confirm := PopupWindow {x:-380px;y:48px;width:420px;height:190px;close-policy:no-auto-close;
@@ -1620,7 +1644,8 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.page == 3 || root.page == 15: ConnectionsView {vertical-stretch:1;
+            if root.page == 3 || root.page == 15: ConnectionsView {vertical-stretch:1;suggestions:root.conn-suggestions;values-in:root.conn-values-in;shows:root.conn-shows;
+                condition-tip:"同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack";
                 segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:"连接详情";detail-text:root.conn-detail;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
@@ -1629,7 +1654,7 @@ export component AppWindow inherits Window {
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a != "connections" {root.page=a == "dns" ? 16 : 24;root.navigate(root.page);}}else{root.conn-event(kind,a,b);}}
             }
-            if root.page == 16: ConnectionsView {vertical-stretch:1;dns:true;
+            if root.page == 16: ConnectionsView {vertical-stretch:1;dns:true;suggestions:root.dns-suggestions;values-in:root.dns-values-in;shows:root.dns-shows;
                 segments:root.request-segments;segment:"dns";
                 fields:[{key:"domain",label:"域名"},{key:"type",label:"记录类型"},{key:"initiator",label:"发起方"},{key:"upstream",label:"上游"}];
                 rows:root.dns-rows;statuses:root.dns-statuses;status:root.dns-status;status-label:root.dns-status-label;status-count:root.dns-status-count;
@@ -1639,7 +1664,7 @@ export component AppWindow inherits Window {
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a != "dns" {root.page=a == "connections" ? 3 : 24;root.navigate(root.page);}}else{root.dns-event(kind,a,b);}}
             }
-            if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;
+            if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;suggestions:root.http-suggestions;values-in:root.http-values-in;shows:root.http-shows;
                 segments:root.request-segments;segment:"http";
                 fields:[{key:"host",label:"主机"},{key:"path",label:"路径"},{key:"method",label:"方法"},{key:"status",label:"状态码"}];
                 rows:root.http-rows;statuses:root.http-statuses;status:root.http-status;status-label:root.http-status-label;status-count:root.http-status-count;

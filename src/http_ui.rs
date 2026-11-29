@@ -52,11 +52,33 @@ pub fn action_label(kind: &str) -> String {
     .to_string()
 }
 
-/// exchangeMark: the first action and how many others.
+/// exchangeMark: what answered it, else the first action, and how many
+/// others.
 pub fn mark(e: &MitmExchangeSummary) -> Option<String> {
-    let first = e.action_kinds.first()?;
-    let others = e.action_kinds.len() - 1;
-    Some(if others > 0 { format!("{} +{others}", action_label(first)) } else { action_label(first) })
+    let (answer, answer_kind) = match e.answer.as_str() {
+        "" => (None, None),
+        "reject" => (Some("拒绝".to_string()), Some("url-rewrite")),
+        "redirect" => (Some("重定向".to_string()), Some("url-rewrite")),
+        "map-local" => (Some("本地映射".to_string()), Some("map-local")),
+        "script" => (Some("脚本响应".to_string()), Some("script")),
+        other => (Some(other.to_string()), None),
+    };
+    let label = answer.clone().or_else(|| e.action_kinds.first().map(|k| action_label(k)))?;
+    let others = match answer_kind {
+        _ if answer.is_none() => e.action_kinds.len().saturating_sub(1),
+        Some(kind) => e.action_kinds.iter().filter(|k| k.as_str() != kind).count(),
+        None => e.action_kinds.len(),
+    };
+    Some(if others > 0 { format!("{label} +{others}") } else { label })
+}
+
+/// httpStatusTone.
+pub fn status_tone(status: i64) -> &'static str {
+    match status {
+        s if s >= 400 => "error",
+        200..=299 => "success",
+        _ => "",
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -218,6 +240,8 @@ pub struct Controller {
     pub filters: Filters,
     exchanges: Arc<Vec<MitmExchangeSummary>>,
     following: bool,
+    /// The pointer rests on the list: new rows wait, as on upstream's desktop.
+    hovered: bool,
     shown: Vec<ConnRow>,
 }
 
@@ -236,12 +260,12 @@ fn row_of(e: &MitmExchangeSummary) -> ConnRow {
     if let Some(mark) = mark(e) {
         chips.push(ConnLabel { text: mark.into(), error: false });
     }
-    let status = if e.status > 0 {
-        e.status.to_string()
+    let (status, tone) = if e.status > 0 {
+        (e.status.to_string(), status_tone(e.status))
     } else if e.pending {
-        "进行中".into()
+        ("进行中".into(), "")
     } else {
-        "失败".into()
+        ("失败".into(), "error")
     };
     ConnRow {
         id: e.id.to_string().into(),
@@ -252,8 +276,10 @@ fn row_of(e: &MitmExchangeSummary) -> ConnRow {
         chips: model(chips),
         primary: status.into(),
         secondary: crate::api::bytes(e.response_size.max(0) as u64).into(),
-        // The status leads in the strong style unless it failed.
-        active: !is_failed(e),
+        // The status leads in the strong style, coloured by its tone; one in
+        // progress in the secondary colour.
+        active: e.status > 0,
+        tone: tone.into(),
         has_host: true,
         has_app: false,
     }
@@ -312,7 +338,7 @@ impl Controller {
         w.set_http_status(self.filters.status.key().into());
         w.set_http_status_label(self.filters.status.label().into());
         w.set_http_status_count(counts[at].to_string().into());
-        if self.following || self.shown.is_empty() {
+        if (self.following && !self.hovered) || self.shown.is_empty() {
             self.shown = self.rows();
         }
         w.set_http_rows(model(self.shown.clone()));
@@ -347,6 +373,12 @@ impl Controller {
                 self.following = true;
             }
             "follow" => self.following = true,
+            "hover" => {
+                self.hovered = a == "1";
+                if self.hovered {
+                    return;
+                }
+            }
             "unfollow" => self.following = false,
             "condition-add" => {
                 let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
@@ -365,6 +397,21 @@ impl Controller {
                 }
             }
             "conditions-clear" => self.filters.conditions.clear(),
+            "draft" => {
+                let (name, excludes, equals) = crate::connection_filter::draft_parts(a);
+                let Some(field) = Field::from_name(name) else { return };
+                let suggested = crate::connection_filter::suggestions(self.exchanges.iter().map(|e| field.values_of(e)), b, 4);
+                let mut draft = self.filters.clone();
+                if !b.trim().is_empty() {
+                    draft.conditions.push(Condition { field, value: b.trim().into(), excludes, equals });
+                }
+                let matches = draft.matcher();
+                let shown = self.exchanges.iter().filter(|e| matches(e)).count();
+                w.set_http_suggestions(model(suggested.into_iter().map(|(v, n)| ConnStatus { key: v.as_str().into(), label: v.into(), count: n.to_string().into() }).collect()));
+                w.set_http_values_in(format!("当前请求里的{}", field.label()).into());
+                w.set_http_shows(format!("将筛出 {shown} 个请求").into());
+                return;
+            }
             _ => return,
         }
         if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "follow") {
@@ -412,6 +459,12 @@ mod tests {
         assert_eq!(shown(&f), [2]);
         assert_eq!(path_of(&list[0].url), "/v1/items?page=2");
         assert_eq!(mark(&list[1]).unwrap(), "Header 重写 +1");
+        let mut answered = list[3].clone();
+        answered.answer = "reject".into();
+        assert_eq!(mark(&answered).unwrap(), "拒绝");
+        answered.action_kinds.push("header-rewrite".into());
+        assert_eq!(mark(&answered).unwrap(), "拒绝 +1");
+        assert_eq!((status_tone(204), status_tone(404), status_tone(301)), ("success", "error", ""));
         assert_eq!(millis_text(1234), "1.2 s");
         assert_eq!(millis_text(87), "87 ms");
     }

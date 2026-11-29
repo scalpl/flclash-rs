@@ -2961,8 +2961,9 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     frame(&app, &surface, dir, "connections-row-menu")?;
     press(900.0, 600.0, Left);
     press(610.0, 154.0, Left);
+    controller.event(&app, "draft", "host:contains", "example", &sink);
     frame(&app, &surface, dir, "connections-condition-form")?;
-    press(770.0, 376.0, Left);
+    press(770.0, 500.0, Left);
     controller.event(&app, "condition-add", "exit:contains", "香港", &sink);
     controller.event(&app, "condition-add", "host:not-contains", "github", &sink);
     frame(&app, &surface, dir, "connections-conditions")?;
@@ -3057,6 +3058,15 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         ])),
     );
     frame(&app, &surface, dir, "connections-http")?;
+    app.set_mitm_capture_options(ModelRc::new(VecModel::from(
+        ["500", "1000", "2000", "5000", "10000", "20000"].iter().map(|s| slint::SharedString::from(*s)).collect::<Vec<_>>(),
+    )));
+    app.set_mitm_capture_entries("2000".into());
+    press(1138.0, 48.0, Left);
+    frame(&app, &surface, dir, "connections-http-menu")?;
+    press(1020.0, 228.0, Left);
+    frame(&app, &surface, dir, "connections-http-menu-limit")?;
+    press(600.0, 600.0, Left);
     http.event(&app, "status", "rewritten", "");
     frame(&app, &surface, dir, "connections-http-rewritten")?;
     http.event(&app, "status", "all", "");

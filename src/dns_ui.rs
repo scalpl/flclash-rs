@@ -236,6 +236,8 @@ pub struct Controller {
     trackers: Arc<Vec<Tracker>>,
     selected: Option<u64>,
     following: bool,
+    /// The pointer rests on the list: new rows wait, as on upstream's desktop.
+    hovered: bool,
     shown: Vec<ConnRow>,
 }
 
@@ -277,6 +279,7 @@ fn row_of(q: &DnsQuery) -> ConnRow {
         active: false,
         has_host: true,
         has_app: !q.answers.is_empty(),
+        tone: "".into(),
     }
 }
 
@@ -334,7 +337,7 @@ impl Controller {
         w.set_dns_status(self.filters.status.key().into());
         w.set_dns_status_label(self.filters.status.label().into());
         w.set_dns_status_count(counts[at].to_string().into());
-        if self.following || self.shown.is_empty() {
+        if (self.following && !self.hovered) || self.shown.is_empty() {
             self.shown = self.rows();
         }
         w.set_dns_rows(model(self.shown.clone()));
@@ -437,6 +440,12 @@ impl Controller {
                 self.selected = if id.is_none() || self.selected == id { None } else { id };
             }
             "follow" => self.following = true,
+            "hover" => {
+                self.hovered = a == "1";
+                if self.hovered {
+                    return;
+                }
+            }
             "unfollow" => self.following = false,
             "condition-add" => {
                 let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
@@ -460,6 +469,21 @@ impl Controller {
                 }
             }
             "conditions-clear" => self.filters.conditions.clear(),
+            "draft" => {
+                let (name, excludes, equals) = crate::connection_filter::draft_parts(a);
+                let Some(field) = Field::from_name(name) else { return };
+                let suggested = crate::connection_filter::suggestions(self.queries.iter().map(|q| field.values_of(q)), b, 4);
+                let mut draft = self.filters.clone();
+                if !b.trim().is_empty() {
+                    draft.conditions.push(Condition { field, value: b.trim().into(), excludes, equals });
+                }
+                let matches = draft.matcher();
+                let shown = self.queries.iter().filter(|q| matches(q)).count();
+                w.set_dns_suggestions(model(suggested.into_iter().map(|(v, n)| ConnStatus { key: v.as_str().into(), label: v.into(), count: n.to_string().into() }).collect()));
+                w.set_dns_values_in(format!("当前查询里的{}", field.label()).into());
+                w.set_dns_shows(format!("将筛出 {shown} 次查询").into());
+                return;
+            }
             "copy" => {
                 if let Some(q) = self.query(a) {
                     sink(Effect::Copy(q.domain.clone()));

@@ -22,6 +22,8 @@ pub struct Controller {
     selected: Option<String>,
     /// While the list stands away from the newest, it keeps what it shows.
     following: bool,
+    /// The pointer rests on the list: new rows wait, as on upstream's desktop.
+    hovered: bool,
     shown: Vec<ConnRow>,
 }
 
@@ -171,6 +173,7 @@ fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
         active,
         has_host: !host.is_empty(),
         has_app: !process.is_empty(),
+        tone: "".into(),
     }
 }
 
@@ -249,7 +252,7 @@ impl Controller {
         let at = Status::ALL.iter().position(|s| *s == self.filters.status).unwrap_or(0);
         w.set_conn_status_label(self.filters.status.label().into());
         w.set_conn_status_count(group_digits(counts[at]).into());
-        if self.following || self.shown.is_empty() {
+        if (self.following && !self.hovered) || self.shown.is_empty() {
             self.shown = self.rows(now);
         }
         w.set_conn_rows(model(self.shown.clone()));
@@ -340,6 +343,12 @@ impl Controller {
                 self.selected = if a.is_empty() || self.selected.as_deref() == Some(a) { None } else { Some(a.into()) };
             }
             "follow" => self.following = true,
+            "hover" => {
+                self.hovered = a == "1";
+                if self.hovered {
+                    return;
+                }
+            }
             "unfollow" => self.following = false,
             "condition-add" => {
                 let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
@@ -365,6 +374,34 @@ impl Controller {
                 }
             }
             "conditions-clear" => self.filters.clear_conditions(),
+            // ConnectionConditionForm: the values the field holds, and what the
+            // draft would show.
+            "draft" => {
+                let (name, excludes, equals) = filter::draft_parts(a);
+                let Some(field) = Field::from_name(name) else { return };
+                let suggested = filter::suggestions(
+                    self.trackers.iter().map(|t| match field {
+                        Field::Host => vec![if meta(t, "host").is_empty() { filter::title(t) } else { meta(t, "host").to_string() }],
+                        Field::App => vec![meta(t, "process").to_string()],
+                        Field::Ip => vec![meta(t, "destinationIP").to_string()],
+                        _ => field.values_of(t),
+                    }),
+                    b,
+                    4,
+                );
+                let mut draft = self.filters.clone();
+                if !b.trim().is_empty() {
+                    draft.add_condition(Condition { field, value: b.trim().into(), excludes, equals });
+                }
+                let matches = draft.matcher();
+                let shown = self.trackers.iter().filter(|t| matches(t)).count();
+                w.set_conn_suggestions(ModelRc::new(VecModel::from(
+                    suggested.into_iter().map(|(v, n)| ConnStatus { key: v.as_str().into(), label: v.into(), count: group_digits(n).into() }).collect::<Vec<_>>(),
+                )));
+                w.set_conn_values_in(format!("当前连接里的{}", field.label()).into());
+                w.set_conn_shows(format!("将筛出 {} 条连接", group_digits(shown)).into());
+                return;
+            }
             "copy" => {
                 if let Some(t) = self.tracker(a) {
                     sink(Effect::Copy(copy_text(t)));

@@ -248,6 +248,29 @@ pub fn parse_fields<F>(query: &str, lookup: impl Fn(&str) -> Option<F>) -> (Vec<
     (conditions, rest.join(" "))
 }
 
+/// FieldDraft.suggestionsOf: the values the items hold most, those holding
+/// `text` if any, up to `limit`, with how many hold each.
+pub fn suggestions<I: IntoIterator<Item = Vec<String>>>(values: I, text: &str, limit: usize) -> Vec<(String, usize)> {
+    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for item in values {
+        for value in item {
+            if !value.is_empty() {
+                *counts.entry(value).or_default() += 1;
+            }
+        }
+    }
+    let mut sorted: Vec<(String, usize)> = counts.into_iter().collect();
+    sorted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let needle = text.trim().to_lowercase();
+    sorted.into_iter().filter(|(v, _)| v.to_lowercase().contains(&needle)).take(limit).collect()
+}
+
+/// The draft a condition dialog reads: its field, how it matches and the value.
+pub fn draft_parts(a: &str) -> (&str, bool, bool) {
+    let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
+    (field, operator.starts_with("not-"), operator.ends_with("equals"))
+}
+
 /// RecordFacetKind for connections: the chips that open their values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Facet {
