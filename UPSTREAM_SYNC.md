@@ -265,7 +265,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | 提交 | 内容 | 状态 |
 | --- | --- | --- |
 | 9b01010 / da96bd0 | 规则类型按规则名（DOMAIN-KEYWORD）显示、选择与搜索 | 已一致：本项目规则行、表单与搜索一直使用配置写法的规则名 |
-| 8736f48 / 243c76c / 9c931f7 / 76e0ac4 / 3a1c050 | 请求页改为一条打开 / 关闭连接共存的列表（ConnectionLog，保留最近 2,000 条已关闭、失败拨号及原因）、状态段（全部 / 活动 / 失败）与条件筛选、DNS / HTTP 分段、详情时间线 | **迁移中**（用户 11-29 确认按新版重做）：第 1 步 `src/connection_log.rs` 移植 connection_log.dart（打开 / 关闭共存、最近 2,000 条已关闭、失败拨号与原因、按开始时间放置迟到记录、快照 1 秒宽限关闭、内核断开全部关闭），worker 由 request / requestTraffic（closed）事件与 /connections 快照驱动；事件内核改由 deba70d 构建（含 dial_failure / dns_link / rule_index）。页面仍是旧结构，后续步骤替换 |
+| 8736f48 / 243c76c / 9c931f7 / 76e0ac4 / 3a1c050 | 请求页改为一条打开 / 关闭连接共存的列表（ConnectionLog，保留最近 2,000 条已关闭、失败拨号及原因）、状态段（全部 / 活动 / 失败）与条件筛选、DNS / HTTP 分段、详情时间线 | **迁移中**（用户 11-29 确认按新版重做）：第 1 步 `src/connection_log.rs` 移植 connection_log.dart（打开 / 关闭共存、最近 2,000 条已关闭、失败拨号与原因、按开始时间放置迟到记录、快照 1 秒宽限关闭、内核断开全部关闭），worker 由 request / requestTraffic（closed）事件与 /connections 快照驱动；事件内核改由 deba70d 构建（含 dial_failure / dns_link / rule_index）。第 2 步 `src/connection_filter.rs` 移植 connection_query.dart / connection_filters.dart（状态全部 / 活动 / 失败与计数、host / app / exit / rule / net / ip 条件及 `-` 排除、`=` 等于、引号值、同字段放宽 / 跨字段收窄、应用 / 出口 / 规则 / 协议分面计数与“仅此项”、搜索字段、失败重复合并键）。页面仍是旧结构，后续步骤替换 |
 | 2d1126f / 617223a / 8682368 / bfa6a03 | 状态菜单带计数、记录单行标签、状态为空时的专用空态、仪表盘实时连接打开“活动” | 依赖上一行，待随请求页迁移 |
 | 94288d7 | 策略组展开动画（iOS outline 弹簧） | 待评估：本项目列表视图按需绘制，动画尚未迁移 |
 | 1951468 / 0105a4f | 关于页更新行图标与行高、测速图标 | 不适用于更新行（本项目无更新检查）；测速图标待评估 |

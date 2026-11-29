@@ -20,6 +20,7 @@ mod event_core;
 mod filters;
 mod flag_assets;
 mod flags;
+mod connection_filter;
 mod connection_log;
 mod history;
 mod hotkeys;
