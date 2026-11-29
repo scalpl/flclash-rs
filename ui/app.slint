@@ -352,7 +352,7 @@ component ProxyGroupCard inherits Rectangle {
             }
             Caption { text: root.entry.kind; vertical-alignment: center; font-size: 11px * Appearance.text-scale; }
             if root.verge: Rectangle { width: 38px; height: 26px; border-radius: 13px; background: Theme.selected; Text { text: root.entry.count; color: Theme.accent; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } }
-            Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; Image { source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; transform-rotation: root.entry.expanded ? 180deg : 0deg; } TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } } }
+            Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; Image { source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; transform-rotation: root.entry.expanded ? 0deg : 90deg; animate transform-rotation { duration: 250ms; easing: ease-out; } } TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } } }
         }
     }
     if root.entry.expanded: Rectangle { x: 10px; y: 68px; width: root.width - 20px; height: root.height - 78px;
