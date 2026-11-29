@@ -130,6 +130,29 @@ pub fn detail_text(t: &Tracker, now: DateTime<Utc>) -> String {
     lines.join("\n")
 }
 
+/// TrackerInfoItem's label line: a failure leads alone, else the node it
+/// left by and its lifetime; then the repeats and MITM.
+fn chips(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ModelRc<crate::ConnLabel> {
+    let label = |text: String, error: bool| crate::ConnLabel { text: text.into(), error };
+    let mut out = Vec::new();
+    match &t.failure {
+        Some(f) => out.push(label(failure_label(f.kind).into(), true)),
+        None => {
+            if let Some(node) = t.chains.first().filter(|n| !n.is_empty()) {
+                out.push(label(node.clone(), false));
+            }
+            out.push(label(lifetime_text(t, now), false));
+        }
+    }
+    if repeats > 1 {
+        out.push(label(format!("×{repeats}"), false));
+    }
+    if t.metadata["mitm"].as_bool().unwrap_or(false) {
+        out.push(label("MITM".into(), false));
+    }
+    model(out)
+}
+
 fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
     let host = meta(t, "host");
     let process = meta(t, "process");
@@ -141,11 +164,8 @@ fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
         minute: "".into(),
         title: if host.is_empty() { endpoint(meta(t, "destinationIP"), &port(t, "destinationPort")) } else { host.into() }.into(),
         letter: process.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into()).into(),
-        node: t.chains.first().cloned().unwrap_or_default().into(),
-        lifetime: lifetime_text(t, now).into(),
-        failure: t.failure.as_ref().map(|f| failure_label(f.kind)).unwrap_or("").into(),
-        repeats: if repeats > 1 { format!("×{repeats}") } else { String::new() }.into(),
-        mitm: t.metadata["mitm"].as_bool().unwrap_or(false),
+        text: "".into(),
+        chips: chips(t, repeats, now),
         primary: if active { format!("{}/s", crate::api::bytes(speed)) } else { total.clone() }.into(),
         secondary: if active { total } else { String::new() }.into(),
         active,

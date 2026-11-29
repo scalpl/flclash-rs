@@ -20,6 +20,8 @@ pub struct History {
     dns: VecDeque<Dns>,
     pub request_total: u64,
     pub dns_total: u64,
+    /// Changes with every DNS query kept or cleared.
+    pub dns_revision: u64,
 }
 struct Request {
     raw: Value,
@@ -42,6 +44,7 @@ struct Dns {
     upstream: String,
     initiator: String,
     answers: String,
+    answer_list: Vec<String>,
     error: String,
     rcode: String,
     cached: bool,
@@ -149,6 +152,7 @@ impl History {
                         .map(|v| text(v, 256))
                         .collect::<Vec<_>>()
                         .join(", "),
+                    answer_list: data["answers"].as_array().into_iter().flatten().take(32).map(|v| text(v, 256)).collect(),
                     error: text(&data["error"], 512),
                     rcode: text(&data["rcode"], 64),
                     cached: data["cached"].as_bool().unwrap_or(false),
@@ -156,6 +160,7 @@ impl History {
                     time: text(&data["time"], 64),
                 });
                 self.dns_total = self.dns_total.saturating_add(1);
+                self.dns_revision = self.dns_revision.wrapping_add(1);
                 while self.dns.len() > LIMIT {
                     self.dns.pop_front();
                 }
@@ -318,6 +323,25 @@ impl History {
                 .collect()
         }
     }
+    /// DnsQuery: the queries kept, oldest first.
+    pub fn dns_queries(&self) -> Vec<crate::dns_ui::DnsQuery> {
+        self.dns
+            .iter()
+            .map(|d| crate::dns_ui::DnsQuery {
+                id: d.id,
+                domain: d.domain.clone(),
+                kind: d.kind.clone(),
+                initiator: d.initiator.clone(),
+                upstream: d.upstream.clone(),
+                answers: d.answer_list.clone(),
+                error: d.error.clone(),
+                rcode: d.rcode.clone(),
+                cached: d.cached,
+                delay: d.delay,
+                time: chrono::DateTime::parse_from_rfc3339(&d.time).ok().map(|t| t.with_timezone(&chrono::Utc)),
+            })
+            .collect()
+    }
     /// _LinkedQueries: the queries `ids` name, newest first, as far as the
     /// history still holds them.
     pub fn dns_links(&self, ids: &[u64]) -> Vec<crate::connection_log::DnsLink> {
@@ -349,6 +373,7 @@ impl History {
         if dns {
             self.dns.clear();
             self.dns_total = 0;
+            self.dns_revision = self.dns_revision.wrapping_add(1);
         } else {
             self.requests.clear();
             self.order.clear();

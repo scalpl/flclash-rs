@@ -110,6 +110,8 @@ pub struct Snapshot {
     pub connection_log: Option<std::sync::Arc<Vec<crate::connection_log::Tracker>>>,
     pub active_connections: usize,
     pub connection_context: Option<std::sync::Arc<crate::connection_log::Context>>,
+    /// The DNS queries, when they changed since the DNS segment last took them.
+    pub dns_queries: Option<std::sync::Arc<Vec<crate::dns_ui::DnsQuery>>>,
     pub dashboard_live: Vec<crate::FeedRow>,
     pub dashboard_recent: Vec<crate::FeedRow>,
     pub dashboard_dns: Vec<crate::FeedRow>,
@@ -262,6 +264,7 @@ struct Worker {
     /// The log revision the requests page last took.
     connection_log_sent: std::cell::Cell<Option<u64>>,
     connection_context_sent: std::cell::Cell<Option<u64>>,
+    dns_sent: std::cell::Cell<Option<u64>>,
     history_detail: String,
     history_filter: String,
     last_poll: Instant,
@@ -403,6 +406,7 @@ pub fn run(
         connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
         connection_log_sent: std::cell::Cell::new(None),
         connection_context_sent: std::cell::Cell::new(None),
+        dns_sent: std::cell::Cell::new(None),
         history_detail: String::new(),
         history_filter: "全部".into(),
         last_poll: Instant::now(),
@@ -5381,7 +5385,13 @@ impl Worker {
                 Vec::new()
             },
             request_page: self.page,
-            connection_log: if matches!(self.page, 3 | 15) && self.connection_log_sent.get() != Some(self.connection_log.revision()) {
+            dns_queries: if self.page == 16 && self.dns_sent.get() != Some(self.history.dns_revision) {
+                self.dns_sent.set(Some(self.history.dns_revision));
+                Some(std::sync::Arc::new(self.history.dns_queries()))
+            } else {
+                None
+            },
+            connection_log: if matches!(self.page, 3 | 15 | 16) && self.connection_log_sent.get() != Some(self.connection_log.revision()) {
                 self.connection_log_sent.set(Some(self.connection_log.revision()));
                 Some(std::sync::Arc::new(self.connection_log.iter().cloned().collect()))
             } else {

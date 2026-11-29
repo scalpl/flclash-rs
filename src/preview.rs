@@ -2285,17 +2285,18 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             captured.set(captured.get() + 1);
         }
     });
+    // _buildMenuItems: the DNS segment's page menu clears the cache.
     frame(&app, &surface, dir, "dns-cache-disabled")?;
-    click(1141.0, 150.0);
     assert_eq!(cache_calls.get(), 0);
     app.set_connected(true);
     app.set_event_source(true);
+    click(1138.0, 48.0);
     frame(&app, &surface, dir, "dns-cache-ready")?;
-    click(1141.0, 150.0);
+    click(998.0, 105.0);
     assert_eq!(
         cache_calls.get(),
         1,
-        "cache broom must dispatch separately from history clear"
+        "the DNS segment menu clears the core's DNS cache"
     );
     app.set_connected(false);
     app.set_event_source(false);
@@ -2933,6 +2934,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         tracker("e", "www.example.com", "chrome.exe", &["香港 01", "Proxy"], 75, None, None, 52_000, 8_400_000),
         tracker("f", "a-very-long-host-name-for-the-narrow-window.cdn.example.org", "msedge.exe", &["DIRECT"], 20, None, None, 900, 12_000),
     ];
+    let trackers_for_dns = trackers.clone();
     let mut controller = crate::connections_ui::Controller::new();
     let sink = |_effect: crate::connections_ui::Effect| {};
     let mut context = crate::connection_log::Context::default();
@@ -2989,7 +2991,45 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     controller.event(&app, "select", "", "", &sink);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_page(16);
+    // dns_queries.dart: the DNS segment with its own statuses, rows and detail.
+    let query = |id: u64, domain: &str, kind: &str, initiator: &str, rcode: &str, error: &str, cached: bool, ago: i64| crate::dns_ui::DnsQuery {
+        id,
+        domain: domain.into(),
+        kind: kind.into(),
+        initiator: initiator.into(),
+        upstream: "https://dns.example.invalid/dns-query".into(),
+        answers: if (rcode.is_empty() || rcode == "NOERROR") && error.is_empty() { vec!["203.0.113.7".into(), "203.0.113.8".into()] } else { Vec::new() },
+        error: error.into(),
+        rcode: rcode.into(),
+        cached,
+        delay: 18,
+        time: Some(now - chrono::Duration::seconds(ago)),
+    };
+    let queries = vec![
+        query(1, "api.github.com", "A", "app", "NOERROR", "", false, 160),
+        query(2, "telemetry.example.net", "AAAA", "rule", "NXDOMAIN", "", false, 120),
+        query(3, "www.example.com", "HTTPS", "proxy", "NOERROR", "", true, 70),
+        query(4, "slow.example.org", "A", "direct", "", "dial udp 192.0.2.53:53: i/o timeout", false, 10),
+    ];
+    let mut dns = crate::dns_ui::Controller::new();
+    let dns_sink = |_effect: crate::dns_ui::Effect| {};
+    let mut linked = trackers_for_dns;
+    linked[3].dns_queries = vec![1];
+    dns.accept(&app, Some(std::sync::Arc::new(queries)), Some(std::sync::Arc::new(linked)));
     frame(&app, &surface, dir, "connections-dns-segment")?;
+    dns.event(&app, "select", "1", "", &dns_sink);
+    frame(&app, &surface, dir, "connections-dns-detail")?;
+    dns.event(&app, "status", "failed", "", &dns_sink);
+    dns.event(&app, "select", "4", "", &dns_sink);
+    frame(&app, &surface, dir, "connections-dns-failed")?;
+    dns.event(&app, "status", "all", "", &dns_sink);
+    press(450.0, 330.0, Right);
+    frame(&app, &surface, dir, "connections-dns-row-menu")?;
+    press(900.0, 700.0, Left);
+    surface.set_size(PhysicalSize::new(760, 740));
+    dns.event(&app, "select", "3", "", &dns_sink);
+    frame(&app, &surface, dir, "connections-dns-narrow-sheet")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     app.hide()?;
     Ok(())
 }

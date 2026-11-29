@@ -7,12 +7,12 @@ import { Appearance } from "appearance.slint";
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
 /// A row: a minute header when `minute` is set, else a connection.
-export struct ConnRow { id:string, minute:string, title:string, letter:string, node:string, lifetime:string, failure:string, repeats:string, mitm:bool, primary:string, secondary:string, active:bool, has-host:bool, has-app:bool }
+export struct ConnLabel { text:string, error:bool }
+export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool }
 export struct ConnStatus { key:string, label:string, count:string }
 export struct ConnChip { key:string, operator:string, value:string }
 export struct ConnConditionRow { title:string, chips:[ConnChip] }
 export struct ConnSegment { key:string, label:string }
-export struct ConnLabel { text:string, error:bool }
 /// A row on a rail: a timeline step or a hop of the path.
 export struct ConnRail { kind:string, title:string, labels:[ConnLabel], trailing:string, mark:string, first:bool, last:bool }
 export struct ConnInfoRow { title:string, value:string }
@@ -117,6 +117,53 @@ export component ConnDetail inherits Rectangle {
     }
 }
 
+/// DnsQueryDetailView: the head, the error, the answers, the connections it
+/// gave an address to, and the query's fields.
+export component DnsDetail inherits Rectangle {
+    in property <string> domain; in property <string> kind; in property <[ConnLabel]> chips;
+    in property <string> error-title; in property <string> error; in property <[string]> answers;
+    in property <[ConnRow]> related; in property <[ConnInfoRow]> fields;
+    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <color> hover; in property <bool> dark;
+    callback event(string,string);
+    ScrollView {VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
+        HorizontalLayout {spacing:12px;
+            Rectangle {width:48px;height:48px;border-radius:12px;background:root.raised;
+                Text {text:root.kind;color:root.ink;font-weight:600;horizontal-alignment:center;vertical-alignment:center;font-size: (root.kind.character-count > 2 ? 12px : 16px) * Appearance.text-scale;}}
+            VerticalLayout {spacing:6px;alignment:center;
+                Text {text:root.domain;color:root.ink;font-size: 17px * Appearance.text-scale;font-weight:600;wrap:word-wrap;}
+                HorizontalLayout {spacing:6px;alignment:start;
+                    for c in root.chips: Chip {label:c.text;fill:root.raised;ink:root.muted;}}
+            }
+        }
+        if root.error-title != "": Section {title:"错误";muted:root.muted;fill:root.raised;
+            VerticalLayout {padding:12px;spacing:4px;
+                Text {text:root.error-title;color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
+                Text {text:root.error;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
+        }
+        if root.answers.length == 0: Text {text:"应答 0";color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+        if root.answers.length > 0: Section {title:"应答 " + root.answers.length;muted:root.muted;fill:root.raised;
+            for a in root.answers: Rectangle {height:40px;border-radius:10px;background:answer-touch.has-hover ? root.hover : transparent;
+                Text {x:12px;width:parent.width - 24px;text:a;color:root.ink;vertical-alignment:center;overflow:elide;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
+                answer-touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event("copy-answer",a);}}
+                accessible-role:button;accessible-label:"复制 " + a;}
+        }
+        if root.related.length > 0: Section {title:"相关的连接 " + root.related.length;muted:root.muted;fill:root.raised;
+            for r in root.related: Rectangle {height:52px;border-radius:10px;background:related-touch.has-hover ? root.hover : transparent;
+                VerticalLayout {x:12px;width:parent.width - 24px;alignment:center;spacing:2px;
+                    Text {text:r.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
+                    Text {text:r.text;color:root.muted;overflow:elide;font-size: 12px * Appearance.text-scale;}}
+                related-touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event("open-connection",r.id);}}
+                accessible-role:button;accessible-label:r.title;}
+        }
+        Section {title:"查询";muted:root.muted;fill:root.raised;
+            for a in root.fields: HorizontalLayout {padding-left:12px;padding-right:12px;padding-top:7px;padding-bottom:7px;spacing:12px;
+                Text {text:a.title;color:root.muted;width:96px;font-size: 13px * Appearance.text-scale;}
+                Text {text:a.value;color:root.ink;wrap:word-wrap;horizontal-stretch:1;font-size: 13px * Appearance.text-scale;}
+            }
+        }
+    }}
+}
+
 export component ConnectionsView inherits Rectangle {
     in property <[ConnSegment]> segments;
     in property <string> segment;
@@ -128,6 +175,12 @@ export component ConnectionsView inherits Rectangle {
     in property <string> selected-id;
     in property <string> detail-title;
     in property <string> detail-text;
+    /// The DNS segment: its rows, menu and detail.
+    in property <bool> dns;
+    in property <[ConnSegment]> fields:[{key:"host",label:"主机"},{key:"app",label:"应用"},{key:"exit",label:"出口"},{key:"rule",label:"规则"},{key:"net",label:"协议"},{key:"ip",label:"IP"}];
+    in property <string> dns-domain; in property <string> dns-kind; in property <[ConnLabel]> dns-chips;
+    in property <string> dns-error-title; in property <string> dns-error; in property <[string]> dns-answers;
+    in property <[ConnRow]> dns-related; in property <[ConnInfoRow]> dns-fields;
     in property <[ConnRail]> detail-timeline; in property <[ConnRail]> detail-path; in property <[ConnInfoRow]> detail-addresses;
     in property <string> detail-failure-title; in property <string> detail-failure;
     in property <string> detail-down; in property <string> detail-up; in property <string> detail-down-speed; in property <string> detail-up-speed;
@@ -172,7 +225,7 @@ export component ConnectionsView inherits Rectangle {
             Rectangle {horizontal-stretch:1;}
             Rectangle {width:36px;border-radius:18px;background:root.card;
                 Image {source:@image-url("icons/add.svg");width:20px;height:20px;colorize:root.ink;}
-                TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field="host";root.form-operator="contains";form.show();}}
+                TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";form.show();}}
                 accessible-role:button;accessible-label:"添加条件";
             }
         }
@@ -218,15 +271,12 @@ export component ConnectionsView inherits Rectangle {
                     background:row.id == root.selected-id ? root.chosen : touch.has-hover ? root.hover : transparent;
                     // TrackerAppWell: the app's letter where its icon is not read.
                     Rectangle {x:12px;y:10px;width:40px;height:40px;border-radius:10px;background:root.raised;
-                        Text {text:row.letter;color:root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 16px * Appearance.text-scale;font-weight:600;}}
+                        Text {text:row.letter;color:root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: (row.letter.character-count > 2 ? 11px : 16px) * Appearance.text-scale;font-weight:600;}}
                     property <length> tail-width:max(56px,max(primary.preferred-width,secondary.preferred-width));
                     Text {x:64px;y:10px;height:20px;width:parent.width - 64px - 12px - parent.tail-width - 8px;text:row.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
                     HorizontalLayout {x:64px;y:33px;height:20px;width:parent.width - 64px - 12px - parent.tail-width - 8px;spacing:6px;alignment:start;
-                        if row.failure != "": Chip {label:row.failure;fill:root.dark ? #5c2a2e : #fde4e6;ink:root.dark ? #ffb4ab : #ba1a1a;}
-                        if row.failure == "" && row.node != "": Chip {label:row.node;fill:root.raised;ink:root.muted;}
-                        if row.failure == "": Chip {label:row.lifetime;fill:root.raised;ink:root.muted;}
-                        if row.repeats != "": Chip {label:row.repeats;fill:root.raised;ink:root.muted;}
-                        if row.mitm: Chip {label:"MITM";fill:root.raised;ink:root.muted;}
+                        if row.text != "": Text {text:row.text;color:root.muted;overflow:elide;vertical-alignment:center;font-size: 12px * Appearance.text-scale;}
+                        for c in row.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
                     }
                     primary := Text {x:parent.width - 12px - parent.tail-width;width:parent.tail-width;y:row.active ? 12px : 20px;height:20px;horizontal-alignment:right;vertical-alignment:center;
                         text:row.primary;color:row.active ? root.ink : root.muted;font-weight:row.active ? 600 : 400;font-size: 13px * Appearance.text-scale;}
@@ -247,12 +297,14 @@ export component ConnectionsView inherits Rectangle {
     }
     // RequestsDetailPane beside the list, or the selection's side sheet.
     if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.card;
-        if root.selected-id == "": Text {text:"选择一条连接查看详情";color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
+        if root.selected-id == "": Text {text:root.dns ? "选择一条 DNS 查询查看详情" : "选择一条连接查看详情";color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             Text {text:root.detail-title;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}
-            ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+            if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
+                if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
+                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
         }
     }
     if !root.split && root.selected-id != "": Rectangle {background:#0004;
@@ -265,9 +317,11 @@ export component ConnectionsView inherits Rectangle {
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.event("select","","");}}
                         accessible-role:button;accessible-label:"关闭";}}
-                ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+                if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
+                if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
+                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
             }
         }
     }
@@ -282,10 +336,13 @@ export component ConnectionsView inherits Rectangle {
     row-menu := PopupWindow {x:root.menu-x;y:root.menu-y;width:210px;height:menu-items.preferred-height;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             menu-items := VerticalLayout {padding:8px;
-                if root.menu-active: MenuItem {label:"关闭连接";danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("close",root.menu-id,"");}}
-                MenuItem {label:root.menu-host ? "复制主机" : "复制目标地址";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
-                if root.menu-app: MenuItem {label:"只看此应用";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-app",root.menu-id,"");}}
-                MenuItem {label:"隐藏此主机";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("hide-host",root.menu-id,"");}}
+                if root.dns: MenuItem {label:"复制域名";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
+                if root.dns && root.menu-app: MenuItem {label:"复制应答";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy-answers",root.menu-id,"");}}
+                if root.dns: MenuItem {label:"只看此域名";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-domain",root.menu-id,"");}}
+                if !root.dns && root.menu-active: MenuItem {label:"关闭连接";danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("close",root.menu-id,"");}}
+                if !root.dns: MenuItem {label:root.menu-host ? "复制主机" : "复制目标地址";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
+                if !root.dns && root.menu-app: MenuItem {label:"只看此应用";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-app",root.menu-id,"");}}
+                if !root.dns: MenuItem {label:"隐藏此主机";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("hide-host",root.menu-id,"");}}
             }
         }
     }
@@ -296,7 +353,7 @@ export component ConnectionsView inherits Rectangle {
             VerticalLayout {padding:20px;spacing:12px;
                 Text {text:"添加条件";color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
                 HorizontalLayout {spacing:6px;
-                    for f in [{key:"host",label:"主机"},{key:"app",label:"应用"},{key:"exit",label:"出口"},{key:"rule",label:"规则"},{key:"net",label:"协议"},{key:"ip",label:"IP"}]: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
+                    for f in root.fields: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
                         Text {text:f.label;color:f.key == root.form-field ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.form-field=f.key;}}
                         accessible-role:radio-button;accessible-label:f.label;accessible-checked:f.key == root.form-field;}

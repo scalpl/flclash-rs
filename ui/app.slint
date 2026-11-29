@@ -810,6 +810,13 @@ export component AppWindow inherits Window {
     in property <string> conn-down; in property <string> conn-up; in property <string> conn-down-speed; in property <string> conn-up-speed; in property <string> conn-empty;
     in property <bool> conn-searching; in property <bool> conn-following:true; in property <int> conn-active-count;
     callback conn-event(string,string,string);
+    // dns_queries.dart: the DNS segment.
+    in property <[ConnRow]> dns-rows; in property <[ConnStatus]> dns-statuses; in property <string> dns-status; in property <string> dns-status-label; in property <string> dns-status-count;
+    in property <[ConnConditionRow]> dns-conditions; in property <string> dns-selected; in property <string> dns-empty; in property <bool> dns-following:true;
+    in property <string> dns-detail-domain; in property <string> dns-detail-type; in property <[ConnLabel]> dns-detail-chips;
+    in property <string> dns-detail-error-title; in property <string> dns-detail-error; in property <[string]> dns-detail-answers;
+    in property <[ConnRow]> dns-detail-related; in property <[ConnInfoRow]> dns-detail-fields;
+    callback dns-event(string,string,string);
     property <length> request-width:root.width - 252px;
     changed request-width=>{root.request-event("metrics","","",0);}
     changed request-scroll-y=>{root.request-event("scroll","","",root.request-scroll-y/1px);}
@@ -1297,17 +1304,20 @@ export component AppWindow inherits Window {
                 if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
                 if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16) && !root.request-search-open: Text {text:"请求";font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
-                if (root.page==3 || root.page==15) && root.request-search-open: ProxySearchBox {placeholder:"搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{root.conn-event("search",value,"");}closed=>{root.request-search-open=false;root.request-query="";root.conn-event("search","","");}}
-                if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
-                if (root.page==3 || root.page==15) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
+                if (root.page==3 || root.page==15 || root.page==16) && root.request-search-open: ProxySearchBox {placeholder:root.page==16 ? "搜索，或 domain: type: initiator: upstream:" : "搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else{root.conn-event("search","","");}}}
+                if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
+                if (root.page==3 || root.page==15 || root.page==16) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:"搜索请求";clicked=>{root.request-search-open=true;}}
                 }}
-                if root.page==3 || root.page==15: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
+                if root.page==3 || root.page==15 || root.page==16: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
                     Image {source:@image-url("icons/ellipsis.svg");width:24px;height:24px;x:10px;y:10px;colorize:Theme.text;}
-                    request-menu := PopupWindow {x:-196px;y:48px;width:240px;height:60px;
+                    request-menu := PopupWindow {x:-196px;y:48px;width:240px;height:60px;close-policy:close-on-click-outside;
                         Rectangle {background:Theme.card;border-radius:18px;drop-shadow-blur:14px;drop-shadow-color:#0003;
-                            MenuRow {x:8px;y:8px;width:224px;height:44px;label:"关闭全部活动连接";has-submenu:false;opacity:root.conn-active-count > 0 ? 1 : 0.45;
+                            if root.page!=16: MenuRow {x:8px;y:8px;width:224px;height:44px;label:"关闭全部活动连接";has-submenu:false;opacity:root.conn-active-count > 0 ? 1 : 0.45;
                                 clicked=>{if root.conn-active-count > 0 {request-menu.close();close-all-confirm.show();}}}
+                            // _buildMenuItems: the DNS segment clears the core's DNS cache.
+                            if root.page==16: MenuRow {x:8px;y:8px;width:224px;height:44px;label:"清除DNS缓存";has-submenu:false;
+                                clicked=>{root.action("clear-dns-cache");request-menu.close();}}
                         }
                     }
                     close-all-confirm := PopupWindow {x:-380px;y:48px;width:420px;height:190px;close-policy:no-auto-close;
@@ -1612,34 +1622,15 @@ export component AppWindow inherits Window {
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a == "dns" {root.page=16;root.navigate(16);}}else{root.conn-event(kind,a,b);}}
             }
-            if root.page == 16: VerticalLayout {
-                spacing: 12px;
-                // The requests page's DNS segment.
-                Rectangle {height:36px;border-radius:18px;background:Theme.card;
-                    HorizontalLayout {padding:3px;spacing:3px;
-                        for seg in [{key:"connections",label:"连接"},{key:"dns",label:"DNS"}]: Rectangle {border-radius:15px;background:seg.key == "dns" ? Theme.selected : transparent;
-                            Text {text:seg.label;color:seg.key == "dns" ? Theme.accent : Theme.text;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;font-weight:seg.key == "dns" ? 600 : 400;}
-                            TouchArea {mouse-cursor:pointer;clicked=>{if seg.key == "connections" {root.page=3;root.navigate(3);}}}
-                            accessible-role:tab;accessible-label:seg.label;
-                        }
-                    }
-                }
-                HorizontalLayout { spacing: 10px;
-                    LineEdit { text <=> root.search; placeholder-text: root.page == 15 ? "搜索域名、IP、进程、规则或代理链" : "搜索域名、上游、结果或错误"; edited => { root.search-changed(root.search); } }
-                    ComboBox { model: root.page == 15 ? ["全部", "TCP", "UDP"] : ["全部", "A", "AAAA", "HTTPS", "CNAME", "TXT"]; current-value <=> root.history-filter; selected(value) => { root.tool-action("history-filter", value, "", "", ""); } }
-                    CheckBox { text: "暂停显示"; checked <=> root.history-paused; }
-                    Action { label: "清空"; enabled: !root.busy; clicked => { root.action(root.page == 15 ? "clear-recent" : "clear-dns"); } }
-                    if root.page==16: IconAction {icon:@image-url("icons/broom.svg");label:"清除 DNS 缓存（需要原版事件内核）";enabled:root.connected && root.event-source && !root.busy;clicked=>{root.action("clear-dns-cache");}}
-                }
-                Caption { text: (root.page == 15 ? "最近请求" : "DNS 查询") + " · 当前会话累计 " + (root.page == 15 ? root.recent-count : root.dns-count) + " 条 · 分别保留最近 1,000 条 · 本地拥塞丢弃 " + root.event-dropped; wrap: word-wrap; }
-                if !root.event-source: Card { height: 94px; VerticalLayout { padding: 14px; spacing: 10px;
-                    Caption { text: "记录来自原版内核事件。通用 HTTP 控制器不能提供相同的历史记录；已收到的记录仍可查看。"; wrap: word-wrap; }
-                    Action { label: "启用独立事件内核"; primary: true; enabled: !root.busy; clicked => { root.action("enable-events"); } }
-                } }
-                if root.history-rows.length == 0: Caption { text: "暂无匹配记录；后续代理连接和 DNS 查询会自动记录。"; }
-                DashboardTable {vertical-stretch:1;feed:2;interactive:false;columns:root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(2,kind,id,n);}
-                    rows:root.dashboard-dns;detail(id)=>{root.tool-action("history-detail",id,"","","");}}
-                if root.history-detail != "": TextEdit { text: root.history-detail; read-only: true; height: 170px; font-size: 12px * Appearance.text-scale; }
+            if root.page == 16: ConnectionsView {vertical-stretch:1;dns:true;
+                segments:[{key:"connections",label:"连接"},{key:"dns",label:"DNS"}];segment:"dns";
+                fields:[{key:"domain",label:"域名"},{key:"type",label:"记录类型"},{key:"initiator",label:"发起方"},{key:"upstream",label:"上游"}];
+                rows:root.dns-rows;statuses:root.dns-statuses;status:root.dns-status;status-label:root.dns-status-label;status-count:root.dns-status-count;
+                conditions:root.dns-conditions;selected-id:root.dns-selected;detail-title:"DNS详情";empty-text:root.dns-empty;following:root.dns-following;dark:Theme.dark;
+                dns-domain:root.dns-detail-domain;dns-kind:root.dns-detail-type;dns-chips:root.dns-detail-chips;dns-error-title:root.dns-detail-error-title;dns-error:root.dns-detail-error;
+                dns-answers:root.dns-detail-answers;dns-related:root.dns-detail-related;dns-fields:root.dns-detail-fields;
+                ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
+                event(kind,a,b)=>{if kind == "segment" {if a == "connections" {root.page=3;root.navigate(3);}}else{root.dns-event(kind,a,b);}}
             }
             if root.page == 5: VerticalLayout {
                 spacing:12px;

@@ -176,6 +176,13 @@ impl Condition {
 /// ConnectionQuery.parse: the conditions read out of a search, and the rest.
 /// A value in quotes may hold spaces and runs to the end unclosed.
 pub fn parse_query(query: &str) -> (Vec<Condition>, String) {
+    let (found, rest) = parse_fields(query, Field::from_name);
+    (found.into_iter().map(|(field, value, excludes, equals)| Condition { field, value, excludes, equals }).collect(), rest)
+}
+
+/// The query syntax over any fields: `name:value`, `-` to exclude, `=` for a
+/// whole value, quotes for spaces. Each found is (field, value, excludes, equals).
+pub fn parse_fields<F>(query: &str, lookup: impl Fn(&str) -> Option<F>) -> (Vec<(F, String, bool, bool)>, String) {
     let mut conditions = Vec::new();
     let mut rest = Vec::new();
     let chars: Vec<char> = query.chars().collect();
@@ -196,7 +203,7 @@ pub fn parse_query(query: &str) -> (Vec<Condition>, String) {
             j += 1;
         }
         let name: String = chars[name_start..j].iter().collect();
-        let field = Field::from_name(&name).filter(|_| j < chars.len() && chars[j] == ':');
+        let field = lookup(&name).filter(|_| j < chars.len() && chars[j] == ':');
         if let Some(field) = field {
             j += 1;
             let equals = j < chars.len() && chars[j] == '=';
@@ -224,7 +231,7 @@ pub fn parse_query(query: &str) -> (Vec<Condition>, String) {
             if let Some(value) = value {
                 let value = value.trim().to_string();
                 if !value.is_empty() {
-                    conditions.push(Condition { field, value, excludes, equals });
+                    conditions.push((field, value, excludes, equals));
                 }
                 i = j;
                 continue;

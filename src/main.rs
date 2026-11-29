@@ -53,6 +53,7 @@ mod system_proxy;
 mod tray;
 mod request_ui;
 mod connections_ui;
+mod dns_ui;
 mod request_view;
 mod requests;
 mod rule_sets;
@@ -574,6 +575,38 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     c.event(&w, &kind, &a, &b, &sink);
                 }
+            }
+        });
+    }
+    // dns_queries.dart: the DNS segment's filters, selection and rows.
+    let dns_segment = Rc::new(std::cell::RefCell::new(dns_ui::Controller::new()));
+    {
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        let d = dns_segment.clone();
+        let c = connections.clone();
+        window.on_dns_event(move |kind, a, b| {
+            let Some(w) = weak.upgrade() else { return };
+            let open = std::cell::RefCell::new(None);
+            let sink = |effect| match effect {
+                dns_ui::Effect::Copy(text) => {
+                    if let Err(e) = platform::copy_text(&text) {
+                        w.set_error_message(e.to_string().into());
+                    }
+                }
+                dns_ui::Effect::OpenConnection(id) => *open.borrow_mut() = Some(id),
+            };
+            if let Ok(mut d) = d.try_borrow_mut() {
+                d.event(&w, &kind, &a, &b, &sink);
+            }
+            // _openConnection: the connections segment, with it selected.
+            if let Some(id) = open.into_inner() {
+                w.set_page(3);
+                w.invoke_navigate(3);
+                if let Ok(mut c) = c.try_borrow_mut() {
+                    c.event(&w, "select", &id, "", &|_| {});
+                }
+                send(&tx, Command::Navigate(3), &weak);
             }
         });
     }
@@ -1317,6 +1350,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if matches!(window.get_page(), 3 | 15) {
                 if let Ok(mut c) = connections.try_borrow_mut() {
                     c.accept(&window, s.connection_log, s.connection_context);
+                }
+            } else if window.get_page() == 16 {
+                if let Ok(mut d) = dns_segment.try_borrow_mut() {
+                    d.accept(&window, s.dns_queries, s.connection_log);
                 }
             }
             window.set_event_source(s.event_source);
