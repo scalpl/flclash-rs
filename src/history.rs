@@ -36,6 +36,7 @@ struct Request {
     download: u64,
 }
 struct Dns {
+    id: u64,
     domain: String,
     kind: String,
     upstream: String,
@@ -135,6 +136,7 @@ impl History {
                     return false;
                 }
                 self.dns.push_back(Dns {
+                    id: data["id"].as_u64().unwrap_or(0),
                     domain,
                     kind: text(&data["type"], 32),
                     upstream: text(&data["upstream"], 512),
@@ -315,6 +317,33 @@ impl History {
                 })
                 .collect()
         }
+    }
+    /// _LinkedQueries: the queries `ids` name, newest first, as far as the
+    /// history still holds them.
+    pub fn dns_links(&self, ids: &[u64]) -> Vec<crate::connection_log::DnsLink> {
+        self.dns
+            .iter()
+            .rev()
+            .filter(|d| d.id != 0 && ids.contains(&d.id))
+            .take(ids.len())
+            .map(|d| {
+                let failed_rcode = !d.rcode.is_empty() && d.rcode != "NOERROR";
+                crate::connection_log::DnsLink {
+                    id: d.id,
+                    kind: d.kind.clone(),
+                    summary: if !d.error.is_empty() {
+                        d.error.clone()
+                    } else if failed_rcode {
+                        d.rcode.clone()
+                    } else {
+                        d.answers.clone()
+                    },
+                    cached: d.cached,
+                    delay: d.delay,
+                    failed: !d.error.is_empty() || failed_rcode,
+                }
+            })
+            .collect()
     }
     pub fn clear(&mut self, dns: bool) {
         if dns {

@@ -20,6 +20,7 @@ mod event_core;
 mod filters;
 mod flag_assets;
 mod flags;
+mod connection_detail;
 mod connection_filter;
 mod connection_log;
 mod history;
@@ -1315,7 +1316,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_conn_active_count(s.active_connections as i32);
             if matches!(window.get_page(), 3 | 15) {
                 if let Ok(mut c) = connections.try_borrow_mut() {
-                    c.accept(&window, s.connection_log);
+                    c.accept(&window, s.connection_log, s.connection_context);
                 }
             }
             window.set_event_source(s.event_source);

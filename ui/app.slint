@@ -3,7 +3,7 @@ import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow }
 import { LogScrollbar } from "log-scrollbar.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
-import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment } from "connections.slint";
+import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow } from "connections.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
@@ -804,7 +804,10 @@ export component AppWindow inherits Window {
     // requests.dart: the connections segment.
     in property <[ConnRow]> conn-rows; in property <[ConnStatus]> conn-statuses; in property <string> conn-status; in property <string> conn-status-label; in property <string> conn-status-count;
     in property <[ConnConditionRow]> conn-conditions; in property <[ConnSegment]> conn-segments;
-    in property <string> conn-selected; in property <string> conn-detail; in property <string> conn-empty;
+    in property <string> conn-selected; in property <string> conn-detail;
+    in property <[ConnRail]> conn-timeline; in property <[ConnRail]> conn-path; in property <[ConnInfoRow]> conn-addresses;
+    in property <string> conn-failure-title; in property <string> conn-failure;
+    in property <string> conn-down; in property <string> conn-up; in property <string> conn-down-speed; in property <string> conn-up-speed; in property <string> conn-empty;
     in property <bool> conn-searching; in property <bool> conn-following:true; in property <int> conn-active-count;
     callback conn-event(string,string,string);
     property <length> request-width:root.width - 252px;
@@ -1603,6 +1606,8 @@ export component AppWindow inherits Window {
             if root.page == 3 || root.page == 15: ConnectionsView {vertical-stretch:1;
                 segments:[{key:"connections",label:"连接"},{key:"dns",label:"DNS"}];segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:"连接详情";detail-text:root.conn-detail;
+                detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
+                detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
                 empty-text:root.conn-empty;searching:root.conn-searching;following:root.conn-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a == "dns" {root.page=16;root.navigate(16);}}else{root.conn-event(kind,a,b);}}

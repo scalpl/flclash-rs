@@ -109,6 +109,7 @@ pub struct Snapshot {
     /// The connection log, when it changed since the last snapshot sent it.
     pub connection_log: Option<std::sync::Arc<Vec<crate::connection_log::Tracker>>>,
     pub active_connections: usize,
+    pub connection_context: Option<std::sync::Arc<crate::connection_log::Context>>,
     pub dashboard_live: Vec<crate::FeedRow>,
     pub dashboard_recent: Vec<crate::FeedRow>,
     pub dashboard_dns: Vec<crate::FeedRow>,
@@ -260,6 +261,7 @@ struct Worker {
     connection_log: crate::connection_log::ConnectionLog,
     /// The log revision the requests page last took.
     connection_log_sent: std::cell::Cell<Option<u64>>,
+    connection_context_sent: std::cell::Cell<Option<u64>>,
     history_detail: String,
     history_filter: String,
     last_poll: Instant,
@@ -400,6 +402,7 @@ pub fn run(
         history: Default::default(),
         connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
         connection_log_sent: std::cell::Cell::new(None),
+        connection_context_sent: std::cell::Cell::new(None),
         history_detail: String::new(),
         history_filter: "全部".into(),
         last_poll: Instant::now(),
@@ -4890,6 +4893,39 @@ impl Worker {
             .timeout(Duration::from_secs(6))
             .build()?)
     }
+    /// tracker_timeline.dart / TrackerPathSection: the DNS queries the
+    /// connections' addresses came from and each chain hop's type and delay.
+    fn connection_context(&self) -> crate::connection_log::Context {
+        let mut ids: Vec<u64> = Vec::new();
+        let mut names: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
+        for tracker in self.connection_log.iter() {
+            ids.extend(tracker.dns_queries.iter().copied());
+            for (i, name) in tracker.chains.iter().enumerate() {
+                names.entry(name.clone()).or_insert_with(|| tracker.chains.get(i + 1).cloned());
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let all = &self.proxies["proxies"];
+        let hops = names
+            .into_iter()
+            .map(|(name, picker)| {
+                let proxy = &all[name.as_str()];
+                let group = proxy["all"].is_array();
+                let delay = if group {
+                    None
+                } else {
+                    picker.and_then(|g| self.delays.delay(all, &name, &g, false).0).filter(|d| *d > 0)
+                };
+                let hop = crate::connection_log::Hop { group, kind: proxy["type"].as_str().unwrap_or("").to_string(), delay };
+                (name, hop)
+            })
+            .collect();
+        crate::connection_log::Context {
+            dns: self.history.dns_links(&ids).into_iter().map(|d| (d.id, d)).collect(),
+            hops,
+        }
+    }
     fn groups(&self) -> Vec<String> {
         crate::proxies::groups(
             &self.proxies["proxies"],
@@ -5352,6 +5388,12 @@ impl Worker {
                 None
             },
             active_connections: self.connection_log.active_count(),
+            connection_context: if matches!(self.page, 3 | 15) && self.connection_context_sent.get() != Some(self.connection_log.revision()) {
+                self.connection_context_sent.set(Some(self.connection_log.revision()));
+                Some(std::sync::Arc::new(self.connection_context()))
+            } else {
+                None
+            },
             proxy_picker: self.proxy_picker,
             request_records: if self.page == 3 {
                 self.rates.records(&self.connections)

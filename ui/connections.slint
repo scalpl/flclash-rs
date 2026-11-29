@@ -12,6 +12,10 @@ export struct ConnStatus { key:string, label:string, count:string }
 export struct ConnChip { key:string, operator:string, value:string }
 export struct ConnConditionRow { title:string, chips:[ConnChip] }
 export struct ConnSegment { key:string, label:string }
+export struct ConnLabel { text:string, error:bool }
+/// A row on a rail: a timeline step or a hop of the path.
+export struct ConnRail { kind:string, title:string, labels:[ConnLabel], trailing:string, mark:string, first:bool, last:bool }
+export struct ConnInfoRow { title:string, value:string }
 
 component Chip inherits Rectangle {
     in property <string> label; in property <color> fill; in property <color> ink;
@@ -33,6 +37,86 @@ component MenuItem inherits Rectangle {
     touch := TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 
+// TrackerRailRow: the point sits level with the title, on a rail that runs
+// on through the rows above and below.
+component RailRow inherits Rectangle {
+    in property <ConnRail> item; in property <color> ink; in property <color> muted; in property <color> line; in property <color> accent; in property <color> raised; in property <bool> dark;
+    height:max(52px,body.preferred-height);
+    if !root.item.first: Rectangle {x:21px;y:0px;width:1.5px;height:12px;background:root.line;}
+    if !root.item.last: Rectangle {x:21px;y:30px;width:1.5px;height:parent.height - 30px;background:root.line;}
+    Rectangle {x:16px;y:16px;width:11px;height:11px;border-radius:5.5px;border-width:1.7px;
+        border-color:root.item.mark == "error" ? #d94e5a : root.item.mark == "end" ? root.accent : root.muted;
+        background:root.item.mark == "error" ? #d94e5a : root.item.mark == "end" ? root.accent : transparent;}
+    body := VerticalLayout {x:44px;width:parent.width - 44px - 8px;padding-top:10px;padding-bottom:10px;spacing:4px;
+        HorizontalLayout {spacing:8px;
+            Text {text:root.item.title;color:root.ink;font-weight:root.item.mark == "end" ? 600 : 400;overflow:elide;horizontal-stretch:1;font-size: 14px * Appearance.text-scale;}
+            if root.item.trailing != "": Text {text:root.item.trailing;color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;}
+        }
+        if root.item.kind != "" || root.item.labels.length > 0: HorizontalLayout {spacing:6px;alignment:start;
+            if root.item.kind != "": Text {text:root.item.kind;color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;}
+            for l in root.item.labels: Chip {label:l.text;fill:l.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:l.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
+        }
+    }
+}
+
+component Section inherits VerticalLayout {
+    in property <string> title; in property <color> muted; in property <color> fill;
+    spacing:6px;
+    if root.title != "": Text {text:root.title;color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+    Rectangle {border-radius:14px;background:root.fill;height:inner.preferred-height;
+        inner := VerticalLayout {padding-top:4px;padding-bottom:4px;@children}}
+}
+
+/// TrackerInfoDetailView: a timeline tab and an info tab.
+export component ConnDetail inherits Rectangle {
+    in property <[ConnRail]> timeline; in property <[ConnRail]> path; in property <[ConnInfoRow]> addresses;
+    in property <string> failure-title; in property <string> failure;
+    in property <string> down; in property <string> up; in property <string> down-speed; in property <string> up-speed;
+    in-out property <int> tab;
+    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> chosen; in property <color> raised; in property <color> line; in property <bool> dark;
+    VerticalLayout {spacing:12px;
+        Rectangle {height:32px;border-radius:16px;background:root.raised;
+            HorizontalLayout {padding:2px;spacing:2px;
+                for label[i] in ["时间线","信息"]: Rectangle {border-radius:14px;background:root.tab == i ? root.chosen : transparent;
+                    Text {text:label;color:root.tab == i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.tab == i ? 600 : 400;}
+                    TouchArea {mouse-cursor:pointer;clicked=>{root.tab=i;}}
+                    accessible-role:AccessibleRole.tab;accessible-label:label;}
+            }
+        }
+        if root.tab == 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
+            Section {muted:root.muted;fill:root.raised;
+                for r in root.timeline: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
+            }
+        }}
+        if root.tab == 1: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
+            if root.failure-title != "": Section {title:"失败";muted:root.muted;fill:root.raised;
+                VerticalLayout {padding:12px;spacing:4px;
+                    Text {text:root.failure-title;color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
+                    Text {text:root.failure;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
+            }
+            Section {title:"链路";muted:root.muted;fill:root.raised;
+                for r in root.path: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
+            }
+            Text {text:"流量";color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+            HorizontalLayout {spacing:8px;
+                for cell in [{label:"下载",figure:root.down,speed:root.down-speed,arrow:"↓"},{label:"上传",figure:root.up,speed:root.up-speed,arrow:"↑"}]: Rectangle {border-radius:14px;background:root.raised;height:cell-body.preferred-height;
+                    cell-body := VerticalLayout {padding:12px;spacing:2px;
+                        Text {text:cell.arrow + " " + cell.label;color:root.muted;font-size: 12px * Appearance.text-scale;}
+                        Text {text:cell.figure;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
+                        if cell.speed != "": Text {text:cell.speed;color:root.muted;font-size: 11px * Appearance.text-scale;}
+                    }
+                }
+            }
+            Section {title:"地址";muted:root.muted;fill:root.raised;
+                for a in root.addresses: HorizontalLayout {padding-left:12px;padding-right:12px;padding-top:7px;padding-bottom:7px;spacing:12px;
+                    Text {text:a.title;color:root.muted;width:96px;font-size: 13px * Appearance.text-scale;}
+                    Text {text:a.value;color:root.ink;wrap:word-wrap;horizontal-stretch:1;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
+                }
+            }
+        }}
+    }
+}
+
 export component ConnectionsView inherits Rectangle {
     in property <[ConnSegment]> segments;
     in property <string> segment;
@@ -44,6 +128,10 @@ export component ConnectionsView inherits Rectangle {
     in property <string> selected-id;
     in property <string> detail-title;
     in property <string> detail-text;
+    in property <[ConnRail]> detail-timeline; in property <[ConnRail]> detail-path; in property <[ConnInfoRow]> detail-addresses;
+    in property <string> detail-failure-title; in property <string> detail-failure;
+    in property <string> detail-down; in property <string> detail-up; in property <string> detail-down-speed; in property <string> detail-up-speed;
+    property <int> detail-tab;
     in property <bool> detail-active;
     in property <string> empty-text;
     in property <bool> searching;
@@ -162,8 +250,9 @@ export component ConnectionsView inherits Rectangle {
         if root.selected-id == "": Text {text:"选择一条连接查看详情";color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             Text {text:root.detail-title;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}
-            ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
-                Text {text:root.detail-text;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}}
+            ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+                failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
+                tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
         }
     }
     if !root.split && root.selected-id != "": Rectangle {background:#0004;
@@ -176,8 +265,9 @@ export component ConnectionsView inherits Rectangle {
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.event("select","","");}}
                         accessible-role:button;accessible-label:"关闭";}}
-                ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
-                    Text {text:root.detail-text;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}}
+                ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+                failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
+                tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
             }
         }
     }

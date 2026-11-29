@@ -18,6 +18,7 @@ pub enum Effect {
 pub struct Controller {
     pub filters: Filters,
     trackers: Arc<Vec<Tracker>>,
+    context: Arc<crate::connection_log::Context>,
     selected: Option<String>,
     /// While the list stands away from the newest, it keeps what it shows.
     following: bool,
@@ -204,9 +205,12 @@ impl Controller {
         rows
     }
 
-    pub fn accept(&mut self, w: &AppWindow, trackers: Option<Arc<Vec<Tracker>>>) {
+    pub fn accept(&mut self, w: &AppWindow, trackers: Option<Arc<Vec<Tracker>>>, context: Option<Arc<crate::connection_log::Context>>) {
         if let Some(trackers) = trackers {
             self.trackers = trackers;
+        }
+        if let Some(context) = context {
+            self.context = context;
         }
         self.render(w);
     }
@@ -248,6 +252,21 @@ impl Controller {
         let selected = self.selected.as_ref().and_then(|id| self.tracker(id));
         w.set_conn_selected(self.selected.clone().unwrap_or_default().into());
         w.set_conn_detail(selected.map(|t| detail_text(t, now)).unwrap_or_default().into());
+        // TrackerInfoDetailView.
+        use crate::connection_detail as d;
+        let context = self.context.clone();
+        w.set_conn_timeline(d::rail_rows(selected.map(|t| d::timeline(t, &context, now)).unwrap_or_default()));
+        w.set_conn_path(d::rail_rows(selected.map(|t| d::path(t, &context)).unwrap_or_default()));
+        w.set_conn_addresses(d::info_rows(selected.map(d::addresses).unwrap_or_default()));
+        let failure = selected.and_then(|t| t.failure.as_ref());
+        w.set_conn_failure_title(failure.map(|f| failure_label(f.kind)).unwrap_or("").into());
+        w.set_conn_failure(failure.map(|f| f.message.clone()).unwrap_or_default().into());
+        let bytes = crate::api::bytes;
+        w.set_conn_down(selected.map(|t| bytes(t.download)).unwrap_or_default().into());
+        w.set_conn_up(selected.map(|t| bytes(t.upload)).unwrap_or_default().into());
+        let speed = |s: Option<u64>| selected.filter(|t| t.is_active()).map(|_| format!("{}/s", bytes(s.unwrap_or(0)))).unwrap_or_default();
+        w.set_conn_down_speed(speed(selected.and_then(|t| t.download_speed)).into());
+        w.set_conn_up_speed(speed(selected.and_then(|t| t.upload_speed)).into());
         w.set_conn_segments(model(vec![
             ConnSegment { key: "connections".into(), label: "连接".into() },
             ConnSegment { key: "dns".into(), label: "DNS".into() },

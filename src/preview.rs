@@ -2935,7 +2935,11 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     ];
     let mut controller = crate::connections_ui::Controller::new();
     let sink = |_effect: crate::connections_ui::Effect| {};
-    controller.accept(&app, Some(std::sync::Arc::new(trackers)));
+    let mut context = crate::connection_log::Context::default();
+    context.hops.insert("Proxy".into(), crate::connection_log::Hop { group: true, kind: "Selector".into(), delay: None });
+    context.hops.insert("香港 01".into(), crate::connection_log::Hop { group: false, kind: "Trojan".into(), delay: Some(86) });
+    context.hops.insert("日本 02".into(), crate::connection_log::Hop { group: false, kind: "Hysteria2".into(), delay: Some(142) });
+    controller.accept(&app, Some(std::sync::Arc::new(trackers)), Some(std::sync::Arc::new(context)));
     frame(&app, &surface, dir, "connections-wide")?;
     controller.event(&app, "select", "d", "", &sink);
     frame(&app, &surface, dir, "connections-wide-selected")?;
@@ -2945,6 +2949,9 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
     };
     use slint::platform::PointerEventButton::{Left, Right};
+    press(1011.0, 160.0, Left);
+    frame(&app, &surface, dir, "connections-detail-info")?;
+    press(774.0, 160.0, Left);
     press(275.0, 154.0, Left);
     frame(&app, &surface, dir, "connections-status-menu")?;
     press(900.0, 600.0, Left);
@@ -2960,6 +2967,12 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     controller.event(&app, "conditions-clear", "", "", &sink);
     controller.event(&app, "status", "failed", "", &sink);
     frame(&app, &surface, dir, "connections-failed")?;
+    controller.event(&app, "select", "c", "", &sink);
+    frame(&app, &surface, dir, "connections-failed-timeline")?;
+    press(1011.0, 160.0, Left);
+    frame(&app, &surface, dir, "connections-failed-info")?;
+    press(774.0, 160.0, Left);
+    controller.event(&app, "select", "d", "", &sink);
     controller.event(&app, "status", "active", "", &sink);
     controller.event(&app, "search", "host:nothing", "", &sink);
     frame(&app, &surface, dir, "connections-no-match")?;

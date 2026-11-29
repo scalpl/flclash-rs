@@ -109,6 +109,35 @@ impl Tracker {
     }
 }
 
+/// A DNS query a connection's address came from, as its detail shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DnsLink {
+    pub id: u64,
+    pub kind: String,
+    /// The error, a failing rcode, or the answers.
+    pub summary: String,
+    pub cached: bool,
+    pub delay: i64,
+    pub failed: bool,
+}
+
+/// A hop of a connection's chain: a group with its type, or a node with
+/// its type and its delay at the group that picked it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Hop {
+    pub group: bool,
+    pub kind: String,
+    pub delay: Option<i64>,
+}
+
+/// What a connection's detail reads beside the log: the DNS queries and the
+/// chain's hops.
+#[derive(Clone, Debug, Default)]
+pub struct Context {
+    pub dns: std::collections::HashMap<u64, DnsLink>,
+    pub hops: std::collections::HashMap<String, Hop>,
+}
+
 /// Start, then the order the log learned of it.
 type Key = (DateTime<Utc>, u64);
 
