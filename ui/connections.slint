@@ -1,0 +1,234 @@
+// The requests page's connections segment (lib/views/connection/requests.dart,
+// connection_filter_row.dart, connection_conditions.dart, tracker_info_item.dart,
+// requests_detail_pane.dart): a filter row, the conditions block, the
+// connections under the minute they opened, and the detail beside the list
+// from 392 + 496 px or in a side sheet below that.
+import { Appearance } from "appearance.slint";
+import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
+
+/// A row: a minute header when `minute` is set, else a connection.
+export struct ConnRow { id:string, minute:string, title:string, letter:string, node:string, lifetime:string, failure:string, repeats:string, mitm:bool, primary:string, secondary:string, active:bool, has-host:bool, has-app:bool }
+export struct ConnStatus { key:string, label:string, count:string }
+export struct ConnChip { key:string, operator:string, value:string }
+export struct ConnConditionRow { title:string, chips:[ConnChip] }
+export struct ConnSegment { key:string, label:string }
+
+component Chip inherits Rectangle {
+    in property <string> label; in property <color> fill; in property <color> ink;
+    height:20px; width:chip-text.preferred-width + 12px; border-radius:6px; background:root.fill;
+    chip-text := Text {x:6px;width:parent.width - 12px;height:parent.height;text:root.label;color:root.ink;font-size: 11px * Appearance.text-scale;vertical-alignment:center;overflow:elide;}
+}
+
+component MenuItem inherits Rectangle {
+    in property <string> label; in property <string> detail; in property <bool> checked; in property <bool> danger; in property <bool> enabled:true;
+    in property <color> ink; in property <color> muted; in property <color> hover;
+    callback clicked;
+    height:40px;border-radius:10px;background:touch.has-hover && root.enabled ? root.hover : transparent;opacity:root.enabled ? 1 : 0.45;
+    accessible-role:button;accessible-label:root.label;accessible-action-default=>{if root.enabled {root.clicked();}}
+    HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
+        Text {text:root.checked ? "✓" : "";width:14px;color:root.ink;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+        Text {text:root.label;color:root.danger ? #d94e5a : root.ink;vertical-alignment:center;horizontal-stretch:1;overflow:elide;font-size: 14px * Appearance.text-scale;}
+        if root.detail!="": Text {text:root.detail;color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+    }
+    touch := TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+
+export component ConnectionsView inherits Rectangle {
+    in property <[ConnSegment]> segments;
+    in property <string> segment;
+    in property <[ConnRow]> rows;
+    in property <[ConnStatus]> statuses;
+    in property <string> status;
+    in property <string> status-label; in property <string> status-count;
+    in property <[ConnConditionRow]> conditions;
+    in property <string> selected-id;
+    in property <string> detail-title;
+    in property <string> detail-text;
+    in property <bool> detail-active;
+    in property <string> empty-text;
+    in property <bool> searching;
+    in property <bool> following:true;
+    in property <bool> dark;
+    in property <color> ink; in property <color> muted; in property <color> card; in property <color> page; in property <color> accent; in property <color> chosen;
+    callback event(string,string,string);
+    property <bool> split: root.width >= 392px + 496px;
+    property <color> hover: root.dark ? #ffffff14 : #0000000d;
+    property <color> raised: root.dark ? #ffffff10 : #00000008;
+    property <string> menu-id; property <bool> menu-active; property <bool> menu-host; property <bool> menu-app;
+    property <length> menu-x; property <length> menu-y;
+    property <string> form-field:"host"; property <string> form-operator:"contains"; property <string> form-value;
+
+    list-column := VerticalLayout {
+        x:0px; width:root.split ? 392px : root.width; spacing:12px; padding-top:4px;
+        // ConnectedButtonBar: Connections / HTTP / DNS.
+        Rectangle {height:36px;border-radius:18px;background:root.card;
+            HorizontalLayout {padding:3px;spacing:3px;
+                for seg in root.segments: Rectangle {border-radius:15px;background:seg.key == root.segment ? root.chosen : transparent;
+                    Text {text:seg.label;color:seg.key == root.segment ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;font-weight:seg.key == root.segment ? 600 : 400;}
+                    TouchArea {mouse-cursor:pointer;clicked=>{root.event("segment",seg.key,"");}}
+                    accessible-role:tab;accessible-label:seg.label;
+                }
+            }
+        }
+        // ConditionFilterRow: the status menu and the add button.
+        HorizontalLayout {height:36px;spacing:8px;
+            status-button := Rectangle {width:min(parent.width - 52px,status-line.preferred-width);border-radius:18px;background:root.card;
+                status-line := HorizontalLayout {padding-left:14px;padding-right:10px;spacing:6px;
+                    Text {text:root.status-label;color:root.ink;font-weight:600;vertical-alignment:center;font-size: 14px * Appearance.text-scale;overflow:elide;}
+                    Text {text:root.status-count;color:root.muted;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
+                    VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:root.muted;}}
+                }
+                TouchArea {mouse-cursor:pointer;clicked=>{status-menu.show();}}
+                accessible-role:combobox;accessible-label:"状态 " + root.status-label;
+            }
+            Rectangle {horizontal-stretch:1;}
+            Rectangle {width:36px;border-radius:18px;background:root.card;
+                Image {source:@image-url("icons/add.svg");width:20px;height:20px;colorize:root.ink;}
+                TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field="host";root.form-operator="contains";form.show();}}
+                accessible-role:button;accessible-label:"添加条件";
+            }
+        }
+        // ConditionBlock: one row a field, any chip in a row, every row.
+        if root.conditions.length > 0: Rectangle {border-radius:16px;background:root.card;height:block.preferred-height;
+            block := VerticalLayout {padding-left:16px;padding-right:8px;padding-top:4px;
+                for row in root.conditions: HorizontalLayout {spacing:8px;padding-top:6px;padding-bottom:6px;
+                    Text {text:row.title;color:root.muted;width:48px;vertical-alignment:center;font-size: 12px * Appearance.text-scale;}
+                    HorizontalLayout {spacing:6px;alignment:start;
+                        for chip[i] in row.chips: HorizontalLayout {spacing:6px;
+                            if i > 0: Text {text:"或";color:root.muted;vertical-alignment:center;font-size: 11px * Appearance.text-scale;}
+                            Rectangle {height:30px;width:chip-text.preferred-width + 44px;border-radius:15px;background:root.raised;
+                                chip-text := Text {x:12px;width:parent.width - 40px;height:parent.height;vertical-alignment:center;overflow:elide;font-size: 12px * Appearance.text-scale;
+                                    text:(chip.operator != "" ? chip.operator + " " : "") + chip.value;color:root.ink;}
+                                Rectangle {x:parent.width - 28px;width:28px;
+                                    Image {source:@image-url("icons/close.svg");width:14px;height:14px;colorize:root.muted;}
+                                    TouchArea {mouse-cursor:pointer;clicked=>{root.event("condition-remove",chip.key,"");}}
+                                    accessible-role:button;accessible-label:"移除 " + chip.value;
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {height:40px;
+                    Text {text:"同一行满足其一，各行都要满足";color:root.muted;vertical-alignment:center;horizontal-stretch:1;overflow:elide;font-size: 11px * Appearance.text-scale;}
+                    Text {text:"清除全部";color:root.accent;vertical-alignment:center;font-size: 12px * Appearance.text-scale;
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.event("conditions-clear","","");}}}
+                }
+            }
+        }
+        if !root.following && root.rows.length > 0: Rectangle {height:32px;border-radius:16px;background:root.chosen;
+            Text {text:"回到最新";color:root.accent;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+            TouchArea {mouse-cursor:pointer;clicked=>{list.viewport-y=0px;root.event("follow","","");}}
+        }
+        if root.rows.length == 0: Rectangle {vertical-stretch:1;
+            Text {text:root.empty-text;color:root.muted;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;font-size: 14px * Appearance.text-scale;}
+        }
+        list := ListView {vertical-stretch:1;visible:root.rows.length > 0;
+            scrolled=>{root.event(self.viewport-y >= -1px ? "follow" : "unfollow","","");}
+            for row in root.rows: Rectangle {height:row.minute != "" ? 32px : 60px;
+                if row.minute != "": Text {x:16px;text:row.minute;color:root.muted;vertical-alignment:bottom;height:parent.height - 6px;font-size: 12px * Appearance.text-scale;font-weight:600;}
+                if row.minute == "": Rectangle {x:4px;width:parent.width - 8px;border-radius:12px;
+                    background:row.id == root.selected-id ? root.chosen : touch.has-hover ? root.hover : transparent;
+                    // TrackerAppWell: the app's letter where its icon is not read.
+                    Rectangle {x:12px;y:10px;width:40px;height:40px;border-radius:10px;background:root.raised;
+                        Text {text:row.letter;color:root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 16px * Appearance.text-scale;font-weight:600;}}
+                    property <length> tail-width:max(56px,max(primary.preferred-width,secondary.preferred-width));
+                    Text {x:64px;y:10px;height:20px;width:parent.width - 64px - 12px - parent.tail-width - 8px;text:row.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
+                    HorizontalLayout {x:64px;y:33px;height:20px;width:parent.width - 64px - 12px - parent.tail-width - 8px;spacing:6px;alignment:start;
+                        if row.failure != "": Chip {label:row.failure;fill:root.dark ? #5c2a2e : #fde4e6;ink:root.dark ? #ffb4ab : #ba1a1a;}
+                        if row.failure == "" && row.node != "": Chip {label:row.node;fill:root.raised;ink:root.muted;}
+                        if row.failure == "": Chip {label:row.lifetime;fill:root.raised;ink:root.muted;}
+                        if row.repeats != "": Chip {label:row.repeats;fill:root.raised;ink:root.muted;}
+                        if row.mitm: Chip {label:"MITM";fill:root.raised;ink:root.muted;}
+                    }
+                    primary := Text {x:parent.width - 12px - parent.tail-width;width:parent.tail-width;y:row.active ? 12px : 20px;height:20px;horizontal-alignment:right;vertical-alignment:center;
+                        text:row.primary;color:row.active ? root.ink : root.muted;font-weight:row.active ? 600 : 400;font-size: 13px * Appearance.text-scale;}
+                    secondary := Text {x:parent.width - 12px - parent.tail-width;width:parent.tail-width;y:32px;height:16px;horizontal-alignment:right;vertical-alignment:center;
+                        visible:row.active;text:row.secondary;color:root.muted;font-size: 11px * Appearance.text-scale;}
+                    touch := TouchArea {mouse-cursor:pointer;
+                        clicked=>{root.event("select",row.id,"");}
+                        pointer-event(e)=>{if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
+                            root.menu-id=row.id;root.menu-active=row.active;root.menu-host=row.has-host;root.menu-app=row.has-app;
+                            root.menu-x=min(root.width - 220px,self.absolute-position.x - root.absolute-position.x + self.mouse-x);
+                            root.menu-y=min(root.height - 200px,self.absolute-position.y - root.absolute-position.y + self.mouse-y);
+                            row-menu.show();}}
+                    }
+                    accessible-role:list-item;accessible-label:row.title + " " + row.primary;accessible-action-default=>{root.event("select",row.id,"");}
+                }
+            }
+        }
+    }
+    // RequestsDetailPane beside the list, or the selection's side sheet.
+    if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.card;
+        if root.selected-id == "": Text {text:"选择一条连接查看详情";color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
+        if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
+            Text {text:root.detail-title;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}
+            ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
+                Text {text:root.detail-text;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}}
+        }
+    }
+    if !root.split && root.selected-id != "": Rectangle {background:#0004;
+        TouchArea {clicked=>{root.event("select","","");}}
+        Rectangle {x:parent.width - self.width;width:min(parent.width - 40px,480px);background:root.card;border-radius:20px;
+            TouchArea {}
+            VerticalLayout {padding:20px;spacing:12px;
+                HorizontalLayout {Text {text:root.detail-title;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;vertical-alignment:center;}
+                    Rectangle {width:36px;height:36px;border-radius:18px;
+                        Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.event("select","","");}}
+                        accessible-role:button;accessible-label:"关闭";}}
+                ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
+                    Text {text:root.detail-text;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}}
+            }
+        }
+    }
+    status-menu := PopupWindow {x:status-button.x;y:list-column.y + 4px + 36px + 12px + 40px;width:220px;height:root.statuses.length * 40px + 16px;
+        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+            VerticalLayout {padding:8px;
+                for s in root.statuses: MenuItem {label:s.label;detail:s.count;checked:s.key == root.status;ink:root.ink;muted:root.muted;hover:root.hover;
+                    clicked=>{root.event("status",s.key,"");status-menu.close();}}
+            }
+        }
+    }
+    row-menu := PopupWindow {x:root.menu-x;y:root.menu-y;width:210px;height:menu-items.preferred-height;
+        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+            menu-items := VerticalLayout {padding:8px;
+                if root.menu-active: MenuItem {label:"关闭连接";danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("close",root.menu-id,"");}}
+                MenuItem {label:root.menu-host ? "复制主机" : "复制目标地址";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
+                if root.menu-app: MenuItem {label:"只看此应用";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-app",root.menu-id,"");}}
+                MenuItem {label:"隐藏此主机";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("hide-host",root.menu-id,"");}}
+            }
+        }
+    }
+    // showConditionDialog: a field, how it matches and the value.
+    form := PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(440px,root.width - 16px);height:290px;close-policy:no-auto-close;
+        Rectangle {background:root.card;border-radius:22px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:16px;drop-shadow-color:#0003;
+            FocusScope {key-pressed(e)=>{if e.text == Key.Escape {form.close();return accept;}return reject;}
+            VerticalLayout {padding:20px;spacing:12px;
+                Text {text:"添加条件";color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
+                HorizontalLayout {spacing:6px;
+                    for f in [{key:"host",label:"主机"},{key:"app",label:"应用"},{key:"exit",label:"出口"},{key:"rule",label:"规则"},{key:"net",label:"协议"},{key:"ip",label:"IP"}]: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
+                        Text {text:f.label;color:f.key == root.form-field ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-field=f.key;}}
+                        accessible-role:radio-button;accessible-label:f.label;accessible-checked:f.key == root.form-field;}
+                }
+                HorizontalLayout {spacing:6px;
+                    for o in [{key:"contains",label:"包含"},{key:"not-contains",label:"不包含"},{key:"equals",label:"等于"},{key:"not-equals",label:"不等于"}]: Rectangle {height:32px;border-radius:16px;background:o.key == root.form-operator ? root.chosen : root.raised;
+                        Text {text:o.label;color:o.key == root.form-operator ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-operator=o.key;}}
+                        accessible-role:radio-button;accessible-label:o.label;accessible-checked:o.key == root.form-operator;}
+                }
+                LineEdit {text <=> root.form-value;placeholder-text:"值";accepted=>{if root.form-value != "" {root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
+                Rectangle {vertical-stretch:1;}
+                HorizontalLayout {spacing:8px;alignment:end;
+                    Rectangle {width:80px;height:36px;border-radius:18px;background:root.raised;
+                        Text {text:"取消";color:root.accent;horizontal-alignment:center;vertical-alignment:center;}
+                        TouchArea {mouse-cursor:pointer;clicked=>{form.close();}}}
+                    Rectangle {width:80px;height:36px;border-radius:18px;background:root.form-value != "" ? root.accent : root.raised;
+                        Text {text:"添加";color:root.form-value != "" ? (root.dark ? #172940 : white) : root.muted;horizontal-alignment:center;vertical-alignment:center;}
+                        TouchArea {enabled:root.form-value != "";mouse-cursor:pointer;clicked=>{root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
+                }
+            }
+            }
+        }
+    }
+}

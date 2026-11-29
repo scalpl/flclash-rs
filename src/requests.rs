@@ -116,6 +116,10 @@ impl Rates {
             .collect();
         self.previous = next;
     }
+    /// The last sampled upload and download speeds of an open connection.
+    pub fn speed(&self, id: &str) -> Option<(u64, u64)> {
+        self.previous.get(id).map(|s| (s.up, s.down))
+    }
     pub fn records(&self, connections: &Value) -> Vec<Record> {
         let map: HashMap<_, _> = connections["connections"]
             .as_array()

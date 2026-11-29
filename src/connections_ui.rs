@@ -1,0 +1,385 @@
+//! UI adapter for the requests page's connections segment
+//! (lib/views/connection/requests.dart). The log lives in the worker; this
+//! keeps the page's filters, selection and following, and turns a snapshot
+//! of the log into rows under the minute each connection opened in.
+use crate::connection_filter::{self as filter, Condition, Field, Filters, Status};
+use crate::connection_log::{FailureKind, Tracker};
+use crate::{AppWindow, ConnChip, ConnConditionRow, ConnRow, ConnSegment, ConnStatus};
+use chrono::{DateTime, Local, Utc};
+use slint::{ModelRc, VecModel};
+use std::{collections::HashMap, sync::Arc};
+
+pub enum Effect {
+    Copy(String),
+    Close(String),
+}
+
+#[derive(Default)]
+pub struct Controller {
+    pub filters: Filters,
+    trackers: Arc<Vec<Tracker>>,
+    selected: Option<String>,
+    /// While the list stands away from the newest, it keeps what it shows.
+    following: bool,
+    shown: Vec<ConnRow>,
+}
+
+fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+/// ConnectionFailureKindL10n.
+pub fn failure_label(kind: FailureKind) -> &'static str {
+    match kind {
+        FailureKind::Timeout => "超时",
+        FailureKind::Refused => "连接被拒绝",
+        FailureKind::Unreachable => "不可达",
+        FailureKind::Dns => "DNS 解析失败",
+        FailureKind::Handshake => "握手失败",
+        FailureKind::Other => "其他错误",
+    }
+}
+
+fn meta<'a>(t: &'a Tracker, key: &str) -> &'a str {
+    t.metadata[key].as_str().unwrap_or("")
+}
+
+fn port(t: &Tracker, key: &str) -> String {
+    let v = &t.metadata[key];
+    v.as_str().map(str::to_owned).unwrap_or_else(|| v.as_u64().map(|p| p.to_string()).unwrap_or_default())
+}
+
+/// trackerEndpointText.
+pub fn endpoint(ip: &str, port: &str) -> String {
+    if ip.is_empty() {
+        String::new()
+    } else if port.is_empty() {
+        ip.into()
+    } else if ip.contains(':') {
+        format!("[{ip}]:{port}")
+    } else {
+        format!("{ip}:{port}")
+    }
+}
+
+/// trackerCopyText: the host, or the address without one.
+pub fn copy_text(t: &Tracker) -> String {
+    let host = meta(t, "host");
+    if host.is_empty() { endpoint(meta(t, "destinationIP"), &port(t, "destinationPort")) } else { host.into() }
+}
+
+/// trackerDurationText.
+pub fn duration_text(seconds: i64) -> String {
+    if seconds < 60 {
+        return format!("{} s", seconds.max(0));
+    }
+    let minutes = seconds as f64 / 60.0;
+    if minutes < 60.0 {
+        return if minutes < 10.0 { format!("{minutes:.1} min") } else { format!("{} min", minutes.round()) };
+    }
+    format!("{:.1} h", minutes / 60.0)
+}
+
+/// trackerLifetimeText: how long a closed one lasted, or the open one's clock.
+pub fn lifetime_text(t: &Tracker, now: DateTime<Utc>) -> String {
+    if let Some(closed) = t.closed_at {
+        return duration_text((closed - t.start).num_seconds());
+    }
+    let elapsed = (now - t.start).num_seconds().max(0);
+    if elapsed < 3600 {
+        format!("{}:{:02}", elapsed / 60, elapsed % 60)
+    } else {
+        format!("{}:{:02}:{:02}", elapsed / 3600, elapsed / 60 % 60, elapsed % 60)
+    }
+}
+
+/// The detail's text: the connection's headline and each part it has.
+pub fn detail_text(t: &Tracker, now: DateTime<Utc>) -> String {
+    let process = meta(t, "process");
+    let mut lines = vec![format!(
+        "{}{}",
+        if process.is_empty() { String::new() } else { format!("{process} · ") },
+        t.chains.first().cloned().unwrap_or_default()
+    )];
+    lines.push(format!(
+        "{} · {}",
+        if t.is_active() { "活动" } else if t.failure.is_some() { "失败" } else { "已关闭" },
+        lifetime_text(t, now)
+    ));
+    let start = t.start.with_timezone(&Local).format("%Y-%m-%d %H:%M:%S").to_string();
+    for (label, value) in [
+        ("开始时间", start),
+        ("来源", endpoint(meta(t, "sourceIP"), &port(t, "sourcePort"))),
+        ("目标地址", endpoint(meta(t, "destinationIP"), &port(t, "destinationPort"))),
+        ("主机", meta(t, "host").to_string()),
+        ("协议", meta(t, "network").to_uppercase()),
+        ("进程路径", meta(t, "processPath").to_string()),
+        ("规则", filter::rule_text(t)),
+        ("链路", t.chains.iter().rev().cloned().collect::<Vec<_>>().join(" → ")),
+        ("上传", crate::api::bytes(t.upload)),
+        ("下载", crate::api::bytes(t.download)),
+    ] {
+        if !value.is_empty() {
+            lines.push(format!("{label}: {value}"));
+        }
+    }
+    if let Some(failure) = &t.failure {
+        lines.push(format!("{}: {}", failure_label(failure.kind), failure.message));
+    }
+    lines.join("\n")
+}
+
+fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
+    let host = meta(t, "host");
+    let process = meta(t, "process");
+    let total = crate::api::bytes(t.upload.saturating_add(t.download));
+    let active = t.is_active();
+    let speed = t.upload_speed.unwrap_or(0).saturating_add(t.download_speed.unwrap_or(0));
+    ConnRow {
+        id: t.id.as_str().into(),
+        minute: "".into(),
+        title: if host.is_empty() { endpoint(meta(t, "destinationIP"), &port(t, "destinationPort")) } else { host.into() }.into(),
+        letter: process.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into()).into(),
+        node: t.chains.first().cloned().unwrap_or_default().into(),
+        lifetime: lifetime_text(t, now).into(),
+        failure: t.failure.as_ref().map(|f| failure_label(f.kind)).unwrap_or("").into(),
+        repeats: if repeats > 1 { format!("×{repeats}") } else { String::new() }.into(),
+        mitm: t.metadata["mitm"].as_bool().unwrap_or(false),
+        primary: if active { format!("{}/s", crate::api::bytes(speed)) } else { total.clone() }.into(),
+        secondary: if active { total } else { String::new() }.into(),
+        active,
+        has_host: !host.is_empty(),
+        has_app: !process.is_empty(),
+    }
+}
+
+impl Controller {
+    pub fn new() -> Self {
+        Self { following: true, ..Default::default() }
+    }
+
+    pub fn tracker(&self, id: &str) -> Option<&Tracker> {
+        self.trackers.iter().find(|t| t.id == id)
+    }
+
+    /// RequestsView(status:): the status a page opens on.
+    pub fn open_on(&mut self, status: Status) {
+        self.filters.status = status;
+        self.following = true;
+    }
+
+    /// The rows the filters show: newest first, under the minute each opened
+    /// in, with Failed merging repeated dials into the newest.
+    fn rows(&self, now: DateTime<Utc>) -> Vec<ConnRow> {
+        let matches = self.filters.matcher();
+        let shown: Vec<&Tracker> = self.trackers.iter().rev().filter(|t| matches(t)).collect();
+        let mut picked: Vec<(&Tracker, usize)> = Vec::new();
+        if self.filters.status == Status::Failed {
+            let mut at: HashMap<_, usize> = HashMap::new();
+            for t in shown {
+                let key = filter::repeat_key(t);
+                match at.get(&key) {
+                    Some(&i) => picked[i].1 += 1,
+                    None => {
+                        at.insert(key, picked.len());
+                        picked.push((t, 1));
+                    }
+                }
+            }
+        } else {
+            picked = shown.into_iter().map(|t| (t, 1)).collect();
+        }
+        let mut rows = Vec::with_capacity(picked.len() + picked.len() / 8 + 1);
+        let mut i = 0;
+        while i < picked.len() {
+            let minute = picked[i].0.start.with_timezone(&Local).format("%H:%M").to_string();
+            let mut j = i;
+            while j < picked.len() && picked[j].0.start.with_timezone(&Local).format("%H:%M").to_string() == minute {
+                j += 1;
+            }
+            rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), ..Default::default() });
+            rows.extend(picked[i..j].iter().map(|(t, n)| row_of(t, *n, now)));
+            i = j;
+        }
+        rows
+    }
+
+    pub fn accept(&mut self, w: &AppWindow, trackers: Option<Arc<Vec<Tracker>>>) {
+        if let Some(trackers) = trackers {
+            self.trackers = trackers;
+        }
+        self.render(w);
+    }
+
+    pub fn render(&mut self, w: &AppWindow) {
+        let now = Utc::now();
+        let counts = filter::status_counts(self.trackers.iter());
+        w.set_conn_statuses(model(
+            Status::ALL
+                .iter()
+                .zip(counts)
+                .map(|(s, n)| ConnStatus { key: s.key().into(), label: s.label().into(), count: group_digits(n).into() })
+                .collect(),
+        ));
+        w.set_conn_status(self.filters.status.key().into());
+        let at = Status::ALL.iter().position(|s| *s == self.filters.status).unwrap_or(0);
+        w.set_conn_status_label(self.filters.status.label().into());
+        w.set_conn_status_count(group_digits(counts[at]).into());
+        if self.following || self.shown.is_empty() {
+            self.shown = self.rows(now);
+        }
+        w.set_conn_rows(model(self.shown.clone()));
+        w.set_conn_following(self.following);
+        w.set_conn_conditions(model(self.condition_rows()));
+        w.set_conn_searching(self.filters.narrows_past_status());
+        w.set_conn_empty(
+            if self.trackers.is_empty() && !w.get_connected() {
+                "连接内核后显示数据"
+            } else if self.filters.narrows_past_status() {
+                "没有匹配的结果"
+            } else {
+                self.filters.status.empty_label()
+            }
+            .into(),
+        );
+        if self.selected.as_ref().is_some_and(|id| self.tracker(id).is_none()) {
+            self.selected = None;
+        }
+        let selected = self.selected.as_ref().and_then(|id| self.tracker(id));
+        w.set_conn_selected(self.selected.clone().unwrap_or_default().into());
+        w.set_conn_detail(selected.map(|t| detail_text(t, now)).unwrap_or_default().into());
+        w.set_conn_segments(model(vec![
+            ConnSegment { key: "connections".into(), label: "连接".into() },
+            ConnSegment { key: "dns".into(), label: "DNS".into() },
+        ]));
+    }
+
+    /// ConditionBlock: a row a field, the excluding ones each alone.
+    fn condition_rows(&self) -> Vec<ConnConditionRow> {
+        let mut rows = Vec::new();
+        for field in Field::ALL {
+            let mut widening: Vec<ConnChip> = self
+                .filters
+                .picked
+                .iter()
+                .enumerate()
+                .filter(|(_, (f, _))| f.field() == field)
+                .map(|(i, (f, v))| ConnChip { key: format!("pick:{i}").into(), operator: "等于".into(), value: f.value_label(v).into() })
+                .collect();
+            widening.extend(self.filters.conditions.iter().enumerate().filter(|(_, c)| c.field == field && !c.excludes).map(|(i, c)| ConnChip {
+                key: format!("cond:{i}").into(),
+                operator: c.operator_label().into(),
+                value: c.value.as_str().into(),
+            }));
+            if !widening.is_empty() {
+                rows.push(ConnConditionRow { title: field.label().into(), chips: model(widening) });
+            }
+            for (i, c) in self.filters.conditions.iter().enumerate().filter(|(_, c)| c.field == field && c.excludes) {
+                rows.push(ConnConditionRow {
+                    title: field.label().into(),
+                    chips: model(vec![ConnChip { key: format!("cond:{i}").into(), operator: c.operator_label().into(), value: c.value.as_str().into() }]),
+                });
+            }
+        }
+        rows
+    }
+
+    pub fn event(&mut self, w: &AppWindow, kind: &str, a: &str, b: &str, sink: &dyn Fn(Effect)) {
+        match kind {
+            "status" => {
+                if let Some(status) = Status::from_key(a) {
+                    self.filters.status = status;
+                    self.following = true;
+                }
+            }
+            "search" => {
+                self.filters.query = a.into();
+                self.following = true;
+            }
+            "select" => {
+                // Beside the list, choosing the selected row again empties the pane.
+                self.selected = if a.is_empty() || self.selected.as_deref() == Some(a) { None } else { Some(a.into()) };
+            }
+            "follow" => self.following = true,
+            "unfollow" => self.following = false,
+            "condition-add" => {
+                let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
+                if let Some(field) = Field::from_name(field) {
+                    self.filters.add_condition(Condition {
+                        field,
+                        value: b.trim().into(),
+                        excludes: operator.starts_with("not-"),
+                        equals: operator.ends_with("equals"),
+                    });
+                    self.following = true;
+                }
+            }
+            "condition-remove" => {
+                if let Some(i) = a.strip_prefix("cond:").and_then(|i| i.parse::<usize>().ok()) {
+                    if i < self.filters.conditions.len() {
+                        self.filters.conditions.remove(i);
+                    }
+                } else if let Some(i) = a.strip_prefix("pick:").and_then(|i| i.parse::<usize>().ok()) {
+                    if i < self.filters.picked.len() {
+                        self.filters.picked.remove(i);
+                    }
+                }
+            }
+            "conditions-clear" => self.filters.clear_conditions(),
+            "copy" => {
+                if let Some(t) = self.tracker(a) {
+                    sink(Effect::Copy(copy_text(t)));
+                }
+            }
+            "close" => sink(Effect::Close(a.into())),
+            "only-app" => {
+                if let Some(process) = self.tracker(a).map(|t| meta(t, "process").to_string()) {
+                    self.filters.only(filter::Facet::App, &process);
+                }
+            }
+            "hide-host" => {
+                if let Some(t) = self.tracker(a) {
+                    let host = meta(t, "host");
+                    let value = if host.is_empty() { filter::title(t) } else { host.into() };
+                    self.filters.add_condition(Condition { field: Field::Host, value, excludes: true, equals: false });
+                }
+            }
+            _ => return,
+        }
+        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "only-app" | "hide-host" | "follow") {
+            self.shown.clear();
+        }
+        self.render(w);
+    }
+}
+
+/// NumberFormat.decimalPattern: grouped digits.
+fn group_digits(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn texts_follow_tracker_texts() {
+        assert_eq!(duration_text(-3), "0 s");
+        assert_eq!(duration_text(59), "59 s");
+        assert_eq!(duration_text(90), "1.5 min");
+        assert_eq!(duration_text(30 * 60), "30 min");
+        assert_eq!(duration_text(5400), "1.5 h");
+        assert_eq!(endpoint("2001:db8::1", "443"), "[2001:db8::1]:443");
+        assert_eq!(endpoint("1.2.3.4", ""), "1.2.3.4");
+        assert_eq!(group_digits(1234567), "1,234,567");
+        assert_eq!(group_digits(12), "12");
+    }
+}

@@ -106,6 +106,9 @@ pub struct Snapshot {
     pub request_page: i32,
     pub proxy_picker: bool,
     pub request_records: Vec<crate::requests::Record>,
+    /// The connection log, when it changed since the last snapshot sent it.
+    pub connection_log: Option<std::sync::Arc<Vec<crate::connection_log::Tracker>>>,
+    pub active_connections: usize,
     pub dashboard_live: Vec<crate::FeedRow>,
     pub dashboard_recent: Vec<crate::FeedRow>,
     pub dashboard_dns: Vec<crate::FeedRow>,
@@ -255,6 +258,8 @@ struct Worker {
     history: crate::history::History,
     /// requestsProvider: every connection of this run, open or closed.
     connection_log: crate::connection_log::ConnectionLog,
+    /// The log revision the requests page last took.
+    connection_log_sent: std::cell::Cell<Option<u64>>,
     history_detail: String,
     history_filter: String,
     last_poll: Instant,
@@ -394,6 +399,7 @@ pub fn run(
         event_rx: None,
         history: Default::default(),
         connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
+        connection_log_sent: std::cell::Cell::new(None),
         history_detail: String::new(),
         history_filter: "全部".into(),
         last_poll: Instant::now(),
@@ -4771,10 +4777,7 @@ impl Worker {
         } else {
             Value::Null
         };
-        if connections.is_object() {
-            self.connection_log
-                .sync(crate::connection_log::ConnectionLog::trackers_of(&connections), requested_at);
-        }
+
         if self.visible && (matches!(self.page, 0 | 1) || self.proxies.is_null()) {
             self.proxies = api.get(&["proxies"])?;
         }
@@ -4805,6 +4808,17 @@ impl Worker {
         let down = connections["downloadTotal"].as_u64().unwrap_or(0);
         let now = Instant::now();
         self.rates.update(&connections, now);
+        if connections.is_object() {
+            // ConnectionPoller: the open ones with their sampled speeds.
+            let mut open = crate::connection_log::ConnectionLog::trackers_of(&connections);
+            for tracker in &mut open {
+                if let Some((up, down)) = self.rates.speed(&tracker.id) {
+                    tracker.upload_speed = Some(up);
+                    tracker.download_speed = Some(down);
+                }
+            }
+            self.connection_log.sync(open, requested_at);
+        }
         if let Some((time, prev_up, prev_down)) = self.previous {
             let secs = now.duration_since(time).as_secs_f64().max(0.1);
             let u = native_traffic.map(|v| v.0).unwrap_or_else(|| {
@@ -5331,6 +5345,13 @@ impl Worker {
                 Vec::new()
             },
             request_page: self.page,
+            connection_log: if matches!(self.page, 3 | 15) && self.connection_log_sent.get() != Some(self.connection_log.revision()) {
+                self.connection_log_sent.set(Some(self.connection_log.revision()));
+                Some(std::sync::Arc::new(self.connection_log.iter().cloned().collect()))
+            } else {
+                None
+            },
+            active_connections: self.connection_log.active_count(),
             proxy_picker: self.proxy_picker,
             request_records: if self.page == 3 {
                 self.rates.records(&self.connections)

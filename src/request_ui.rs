@@ -57,11 +57,6 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 }
 impl Controller {
     pub fn navigate(&mut self, w: &AppWindow, page: i32) -> i32 {
-        let page = if page == 3 && self.state.prefs.recent {
-            15
-        } else {
-            page
-        };
         if page == 3 || page == 15 {
             self.page = page;
             self.state.recent = page == 15;

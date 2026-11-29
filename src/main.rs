@@ -51,6 +51,7 @@ mod launch;
 mod system_proxy;
 mod tray;
 mod request_ui;
+mod connections_ui;
 mod request_view;
 mod requests;
 mod rule_sets;
@@ -252,6 +253,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .is_some_and(|a| a == "--render-configuration-preview")
     {
         return preview::render_configuration(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-connections-preview") {
+        return preview::render_connections(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
         ));
     }
@@ -543,6 +549,33 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
+    // requests.dart: the connections segment's filters, selection and rows.
+    let connections = Rc::new(std::cell::RefCell::new(connections_ui::Controller::new()));
+    {
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        let c = connections.clone();
+        window.on_conn_event(move |kind, a, b| {
+            let Some(w) = weak.upgrade() else { return };
+            let sink = |effect| match effect {
+                connections_ui::Effect::Copy(text) => {
+                    if let Err(e) = platform::copy_text(&text) {
+                        w.set_error_message(e.to_string().into());
+                    }
+                }
+                connections_ui::Effect::Close(id) => send(&tx, Command::Close(id), &weak),
+            };
+            if let Ok(mut c) = c.try_borrow_mut() {
+                if kind == "open" {
+                    // The dashboard's feeds open on the status their count is of.
+                    c.open_on(connection_filter::Status::from_key(&a).unwrap_or_default());
+                    c.event(&w, "select", &b, "", &sink);
+                } else {
+                    c.event(&w, &kind, &a, &b, &sink);
+                }
+            }
+        });
+    }
     let request_nav = request_controller.clone();
     let log_nav = log_controller.clone();
     window.on_navigate(move |page| {
@@ -550,6 +583,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(window) = weak.upgrade() {
             if window.get_proxy_picker_open() {
                 window.invoke_close_proxy_picker();
+            }
+            // The running and recent feeds are one connections list now.
+            if page == 15 {
+                page = 3;
             }
             page = request_nav.borrow_mut().navigate(&window, page);
             log_nav.borrow_mut().navigate(&window, page);
@@ -1275,6 +1312,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             request_controller
                 .borrow_mut()
                 .accept(&window, s.request_page, s.request_records);
+            window.set_conn_active_count(s.active_connections as i32);
+            if matches!(window.get_page(), 3 | 15) {
+                if let Ok(mut c) = connections.try_borrow_mut() {
+                    c.accept(&window, s.connection_log);
+                }
+            }
             window.set_event_source(s.event_source);
             window.set_event_dropped(s.events_dropped.to_string().into());
             window.set_recent_count(s.request_total.to_string().into());

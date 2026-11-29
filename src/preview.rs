@@ -2286,12 +2286,12 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         }
     });
     frame(&app, &surface, dir, "dns-cache-disabled")?;
-    click(1138.0, 106.0);
+    click(1141.0, 150.0);
     assert_eq!(cache_calls.get(), 0);
     app.set_connected(true);
     app.set_event_source(true);
     frame(&app, &surface, dir, "dns-cache-ready")?;
-    click(1138.0, 106.0);
+    click(1141.0, 150.0);
     assert_eq!(
         cache_calls.get(),
         1,
@@ -2896,19 +2896,93 @@ fn frame(
     )?;
     Ok(())
 }
-pub fn render_requests(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+/// requests.dart's connections segment: filters, rows by minute, the
+/// detail beside the list or in a side sheet, and the menus.
+pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::connection_log::Tracker;
+    use serde_json::json;
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Offscreen {
-        window: surface.clone(),
-        started: Instant::now(),
-    }))?;
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_connected(true);
     app.show()?;
-    request_examples(&app, &surface, dir)
+    app.set_page(3);
+    let now = chrono::Utc::now();
+    let at = |seconds: i64| (now - chrono::Duration::seconds(seconds)).to_rfc3339();
+    let tracker = |id: &str, host: &str, process: &str, chains: &[&str], start: i64, closed: Option<i64>, failure: Option<&str>, up: u64, down: u64| {
+        let mut data = json!({
+            "id": id, "start": at(start), "upload": up, "download": down,
+            "metadata": {"host": host, "process": process, "processPath": format!(r"C:\Program Files\{process}"), "network": "tcp",
+                         "destinationIP": "203.0.113.7", "destinationPort": "443", "sourceIP": "192.168.1.20", "sourcePort": "52011"},
+            "chains": chains, "rule": "DOMAIN-SUFFIX", "rulePayload": "example.com",
+        });
+        if let Some(c) = closed { data["closedAt"] = json!(at(c)); }
+        if let Some(kind) = failure { data["failure"] = json!({"kind": kind, "message": "dial tcp 203.0.113.7:443: i/o timeout"}); }
+        let mut t = Tracker::from_json(&data).unwrap();
+        if closed.is_none() { t.download_speed = Some(down / 10); t.upload_speed = Some(up / 10); }
+        t
+    };
+    let trackers = vec![
+        tracker("a", "", "svchost.exe", &["DIRECT"], 400, Some(395), None, 1200, 3400),
+        tracker("b", "telemetry.example.net", "app.exe", &["日本 02", "Proxy"], 200, Some(200), Some("timeout"), 0, 0),
+        tracker("c", "telemetry.example.net", "app.exe", &["日本 02", "Proxy"], 190, Some(190), Some("timeout"), 0, 0),
+        tracker("d", "api.github.com", "Code.exe", &["香港 01", "Proxy"], 150, Some(30), None, 48_000, 1_200_000),
+        tracker("e", "www.example.com", "chrome.exe", &["香港 01", "Proxy"], 75, None, None, 52_000, 8_400_000),
+        tracker("f", "a-very-long-host-name-for-the-narrow-window.cdn.example.org", "msedge.exe", &["DIRECT"], 20, None, None, 900, 12_000),
+    ];
+    let mut controller = crate::connections_ui::Controller::new();
+    let sink = |_effect: crate::connections_ui::Effect| {};
+    controller.accept(&app, Some(std::sync::Arc::new(trackers)));
+    frame(&app, &surface, dir, "connections-wide")?;
+    controller.event(&app, "select", "d", "", &sink);
+    frame(&app, &surface, dir, "connections-wide-selected")?;
+    let press = |x: f32, y: f32, button: slint::platform::PointerEventButton| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    use slint::platform::PointerEventButton::{Left, Right};
+    press(275.0, 154.0, Left);
+    frame(&app, &surface, dir, "connections-status-menu")?;
+    press(900.0, 600.0, Left);
+    press(450.0, 330.0, Right);
+    frame(&app, &surface, dir, "connections-row-menu")?;
+    press(900.0, 600.0, Left);
+    press(610.0, 154.0, Left);
+    frame(&app, &surface, dir, "connections-condition-form")?;
+    press(770.0, 376.0, Left);
+    controller.event(&app, "condition-add", "exit:contains", "香港", &sink);
+    controller.event(&app, "condition-add", "host:not-contains", "github", &sink);
+    frame(&app, &surface, dir, "connections-conditions")?;
+    controller.event(&app, "conditions-clear", "", "", &sink);
+    controller.event(&app, "status", "failed", "", &sink);
+    frame(&app, &surface, dir, "connections-failed")?;
+    controller.event(&app, "status", "active", "", &sink);
+    controller.event(&app, "search", "host:nothing", "", &sink);
+    frame(&app, &surface, dir, "connections-no-match")?;
+    controller.event(&app, "search", "", "", &sink);
+    controller.event(&app, "status", "all", "", &sink);
+    surface.set_size(PhysicalSize::new(760, 740));
+    controller.event(&app, "select", "", "", &sink);
+    frame(&app, &surface, dir, "connections-narrow")?;
+    controller.event(&app, "select", "e", "", &sink);
+    frame(&app, &surface, dir, "connections-narrow-sheet")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "connections-narrow-sheet-dark")?;
+    app.set_dark(false);
+    controller.event(&app, "select", "", "", &sink);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_page(16);
+    frame(&app, &surface, dir, "connections-dns-segment")?;
+    app.hide()?;
+    Ok(())
+}
+/// The requests page is the connections segment now (v0.9.5).
+pub fn render_requests(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    render_connections(dir)
 }
 pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use serde_json::json;
@@ -3006,166 +3080,6 @@ pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Err
     app.set_group_testing(true);
     std::thread::sleep(std::time::Duration::from_millis(120));
     frame(&app, &surface, dir, "proxy-probe-phases")?;
-    Ok(())
-}
-fn request_examples(
-    app: &AppWindow,
-    surface: &MinimalSoftwareWindow,
-    dir: &Path,
-) -> Result<(), Box<dyn std::error::Error>> {
-    use serde_json::json;
-    use slint::platform::{PointerEventButton, WindowEvent};
-    let click = |x: f32, y: f32| {
-        let position = slint::LogicalPosition::new(x, y);
-        app.window()
-            .dispatch_event(WindowEvent::PointerMoved { position });
-        app.window().dispatch_event(WindowEvent::PointerPressed {
-            position,
-            button: PointerEventButton::Left,
-        });
-        app.window().dispatch_event(WindowEvent::PointerReleased {
-            position,
-            button: PointerEventButton::Left,
-        });
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        slint::platform::update_timers_and_animations();
-        let size = app.window().size();
-        let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
-        surface.request_redraw();
-        surface.draw_if_needed(|renderer| {
-            renderer.render(pixels.make_mut_slice(), size.width as usize);
-        });
-    };
-    app.set_page(3);
-    let measured = app.invoke_measure_request_label("DomainSuffix(example.invalid)".into(), false);
-    assert!(
-        measured > 100.0 && measured < 220.0,
-        "request labels must use actual font metrics"
-    );
-    app.set_event_source(true);
-    app.set_status("离屏合成请求示例；未连接网络".into());
-    let effects = Rc::new(std::cell::RefCell::new(Vec::new()));
-    let captured = effects.clone();
-    let requests = crate::request_ui::install(app, Default::default(), move |effect| {
-        captured.borrow_mut().push(effect)
-    });
-    let fixture = |count: usize| {
-        (0..count).map(|i|crate::requests::Record{data:json!({"id":format!("example-{i}"),"start":"2026-11-01T12:34:56Z","upload":1024*i,"download":4096*i,"rule":if i%3==0{"GeoIP"}else{"DomainSuffix"},"rulePayload":"example.invalid","chains":[if i%3==0{"DIRECT"}else{"🇯🇵 日本 01 | 1x JP"},"🧲 海外 AI","🙂 示例策略组"],"metadata":{"network":if i%2==0{"tcp"}else{"udp"},"host":format!("sample{i}.example.invalid"),"destinationIP":"192.0.2.1","destinationPort":443,"process":if i%2==0{"example.exe"}else{"sample.exe"},"processPath":"C:\\Example\\example.exe","sourceIP":"127.0.0.1","sourcePort":12345,"mitm":i==1}}),up:i as u64*37,down:i as u64*400}).collect::<Vec<_>>()
-    };
-    requests.borrow_mut().accept(app, 3, fixture(40));
-    frame(app, surface, dir, "requests-table-layout")?;
-    assert_eq!(app.get_request_display().row_count(), 40);
-    assert!(app.get_request_table());
-    // Exercise real header sort hit testing: first numeric descending, then ascending, then unsorted.
-    let speed = app
-        .get_request_columns()
-        .iter()
-        .find(|c| c.id == "downloadSpeed")
-        .unwrap();
-    click(236.0 + speed.left + speed.size / 2.0, 151.0);
-    assert_eq!(
-        requests.borrow().state.sort_live,
-        Some(("downloadSpeed".into(), true))
-    );
-    click(236.0 + speed.left + speed.size / 2.0, 151.0);
-    assert_eq!(
-        requests.borrow().state.sort_live,
-        Some(("downloadSpeed".into(), false))
-    );
-    click(236.0 + speed.left + speed.size / 2.0, 151.0);
-    assert!(requests.borrow().state.sort_live.is_none());
-    // Actual title dropdown and toolbar popups.
-    click(287.0, 48.0);
-    frame(app, surface, dir, "request-feed-menu")?;
-    click(296.0, 146.0);
-    assert_eq!(app.get_page(), 15);
-    assert!(requests.borrow().state.prefs.recent);
-    requests.borrow_mut().accept(app, 15, fixture(40));
-    frame(app, surface, dir, "recent-table-layout")?;
-    click(1138.0, 48.0);
-    frame(app, surface, dir, "request-group-menu")?;
-    click(1020.0, 98.0);
-    frame(app, surface, dir, "request-group-submenu")?;
-    click(1020.0, 190.0);
-    assert_eq!(app.get_request_grouping(), "app");
-    assert_eq!(
-        app.get_request_display().iter().filter(|r| r.group).count(),
-        2
-    );
-    frame(app, surface, dir, "request-grouped-table")?;
-    app.invoke_request_event("group".into(), "".into(), "".into(), 0.0);
-    app.invoke_request_event("filter".into(), "network".into(), "tcp".into(), 0.0);
-    assert_eq!(app.get_request_display().row_count(), 20);
-    app.invoke_request_event("filter".into(), "network".into(), "udp".into(), 0.0);
-    assert_eq!(app.get_request_display().row_count(), 40);
-    app.invoke_request_event("search".into(), "SAMPLE1 sample.exe".into(), "".into(), 0.0);
-    assert_eq!(app.get_request_display().row_count(), 6);
-    frame(app, surface, dir, "request-combined-search")?;
-    app.invoke_request_event("search".into(), "".into(), "".into(), 0.0);
-    app.invoke_request_event("filter".into(), "network".into(), "tcp".into(), 0.0);
-    app.invoke_request_event("filter".into(), "network".into(), "udp".into(), 0.0);
-    // Column drag (release) saves preferences, double-click/reset returns automatic widths.
-    let first = app.get_request_columns().row_data(0).unwrap();
-    app.invoke_request_event("resize".into(), first.id.clone(), "".into(), 30.0);
-    assert!((app.get_request_columns().row_data(0).unwrap().size - first.size - 30.0).abs() < 0.01);
-    app.invoke_request_event("reset-widths".into(), "".into(), "".into(), 0.0);
-    assert!((app.get_request_columns().row_data(0).unwrap().size - first.size).abs() < 0.01);
-    for (width, table, name) in [
-        (971, false, "requests-breakpoint-719"),
-        (972, true, "requests-breakpoint-720"),
-        (1252, true, "requests-wide-1000"),
-        (1452, true, "requests-detailed-1200"),
-        (900, false, "requests-cards-layout"),
-    ] {
-        surface.set_size(PhysicalSize::new(width, 816));
-        requests.borrow_mut().render(app);
-        frame(app, surface, dir, name)?;
-        assert_eq!(app.get_request_table(), table);
-    }
-    // Narrow recent records show full timestamps, the complete route and the source endpoint.
-    let first = app.get_request_display().row_data(0).unwrap();
-    assert!(first.age.contains("2026-11-01"));
-    assert_eq!(first.route.row_count(), 4);
-    assert!(first.source.contains("127.0.0.1:12345"));
-    app.invoke_request_event("detail".into(), first.id.clone(), "".into(), 0.0);
-    std::thread::sleep(std::time::Duration::from_millis(2));
-    frame(app, surface, dir, "request-overview")?;
-    assert!(app.get_request_overview().contains("代理链"));
-    click(850.0, 740.0);
-    let before = effects.borrow().len();
-    app.invoke_request_event("copy-destination".into(), first.id.clone(), "".into(), 0.0);
-    assert!(
-        matches!(&effects.borrow()[before],crate::request_ui::Effect::Copy(s) if s=="192.0.2.1:443")
-    );
-    // Scroll-away retains old rows and their viewport anchor across a history append.
-    app.set_request_scroll_y(-240.0);
-    app.invoke_request_event("scroll".into(), "".into(), "".into(), -240.0);
-    requests.borrow_mut().accept(app, 15, fixture(42));
-    assert!(!app.get_request_following());
-    assert!(app.get_request_scroll_y() < -240.0);
-    frame(app, surface, dir, "recent-paused-follow")?;
-    app.invoke_request_event("resume".into(), "".into(), "".into(), 0.0);
-    assert!(app.get_request_following());
-    assert_eq!(app.get_request_scroll_y(), 0.0);
-    app.invoke_request_event("open-feed".into(), "live".into(), "".into(), 0.0);
-    assert!(requests.borrow().state.prefs.recent); // Dashboard opening live does not change saved sidebar feed.
-    requests.borrow_mut().accept(app, 3, fixture(40));
-    frame(app, surface, dir, "requests-live-cards")?;
-    app.set_dark(true);
-    frame(app, surface, dir, "requests-cards-dark")?;
-    app.set_dark(false);
-    surface.set_size(PhysicalSize::new(1176, 816));
-    requests.borrow_mut().render(app);
-    app.invoke_request_event("close".into(), "example-0".into(), "".into(), 0.0);
-    app.invoke_request_event("close-all".into(), "".into(), "".into(), 0.0);
-    assert!(effects
-        .borrow()
-        .iter()
-        .any(|e| matches!(e,crate::request_ui::Effect::Close(id) if id=="example-0")));
-    assert!(effects
-        .borrow()
-        .iter()
-        .any(|e| matches!(e, crate::request_ui::Effect::CloseAll)));
     Ok(())
 }
 fn picker_fixture_render(app: &AppWindow) {
@@ -3622,8 +3536,6 @@ fn layout_examples(
     frame(app, surface, dir, "proxy-tabs-wide-window")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_proxy_card("标准".into());
-    app.set_page(3);
-    request_examples(app, surface, dir)?;
     app.set_page(2);
     app.set_error_message("".into());
     app.set_status("配置编辑布局示例；使用 example.invalid，无真实订阅或流量".into());
