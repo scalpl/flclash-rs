@@ -5,7 +5,7 @@
 # is only read.
 param(
     # The FlClash commit the port follows (AGENTS.md).
-    [string]$FlClashCommit = '89791d7c11978bf9b580ba71bffcb00506a17659',
+    [string]$FlClashCommit = 'deba70d80d2af509171f9c6465de9d14719f0399',
     [string]$GoVersion = '1.27.4',
     [string]$GoSha256 = '178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e'
 )

@@ -253,6 +253,8 @@ struct Worker {
     native: Option<crate::event_core::Client>,
     event_rx: Option<Receiver<crate::event_core::Event>>,
     history: crate::history::History,
+    /// requestsProvider: every connection of this run, open or closed.
+    connection_log: crate::connection_log::ConnectionLog,
     history_detail: String,
     history_filter: String,
     last_poll: Instant,
@@ -391,6 +393,7 @@ pub fn run(
         native: None,
         event_rx: None,
         history: Default::default(),
+        connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
         history_detail: String::new(),
         history_filter: "全部".into(),
         last_poll: Instant::now(),
@@ -1596,6 +1599,7 @@ impl Worker {
             }
             "clear-recent" => {
                 self.history.clear(false);
+                self.connection_log.clear();
                 self.history_detail.clear();
             }
             "clear-dns-cache" => {
@@ -4761,11 +4765,16 @@ impl Worker {
         let api = self.api()?;
         let version = api.get(&["version"])?;
         let configs = api.get(&["configs"])?;
+        let requested_at = chrono::Utc::now();
         let connections = if self.visible && matches!(self.page, 0 | 3) {
             api.get(&["connections"])?
         } else {
             Value::Null
         };
+        if connections.is_object() {
+            self.connection_log
+                .sync(crate::connection_log::ConnectionLog::trackers_of(&connections), requested_at);
+        }
         if self.visible && (matches!(self.page, 0 | 1) || self.proxies.is_null()) {
             self.proxies = api.get(&["proxies"])?;
         }
@@ -4902,6 +4911,10 @@ impl Worker {
     }
     fn drain_events(&mut self) -> bool {
         let mut changed = false;
+        // core_manager.dart: leaving the connected state closes every open one.
+        if self.api.is_none() && self.connection_log.active_count() > 0 {
+            changed |= self.connection_log.close_all(chrono::Utc::now());
+        }
         if let Some(core) = &self.native {
             for data in core.take_delays() {
                 changed |= self.delays.remote(&data);
@@ -4912,7 +4925,8 @@ impl Worker {
                 changed |= if event.kind == "delay" {
                     self.delays.remote(&event.data)
                 } else {
-                    self.history.event(&event.kind, &event.data)
+                    let logged = self.connection_log.event(&event.kind, &event.data, chrono::Utc::now());
+                    self.history.event(&event.kind, &event.data) | logged
                 };
             }
         }
