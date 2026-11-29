@@ -2200,6 +2200,12 @@ impl Capture {
                     request_size: detail.request_size,
                     response_size: detail.response_size,
                     error: detail.error.clone(),
+                    action_kinds: detail.actions.iter().fold(Vec::new(), |mut kinds, a| {
+                        if !kinds.contains(&a.kind) {
+                            kinds.push(a.kind.clone());
+                        }
+                        kinds
+                    }),
                 }
             })
             .collect()

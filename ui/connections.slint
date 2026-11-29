@@ -177,6 +177,11 @@ export component ConnectionsView inherits Rectangle {
     in property <string> detail-text;
     /// The DNS segment: its rows, menu and detail.
     in property <bool> dns;
+    /// HttpRequestRow has no menu.
+    in property <bool> menu:true;
+    /// Whether a selection shows beside the list or in a sheet here; the HTTP
+    /// segment opens the MITM detail sheet instead.
+    in property <bool> detail:true;
     in property <[ConnSegment]> fields:[{key:"host",label:"主机"},{key:"app",label:"应用"},{key:"exit",label:"出口"},{key:"rule",label:"规则"},{key:"net",label:"协议"},{key:"ip",label:"IP"}];
     in property <string> dns-domain; in property <string> dns-kind; in property <[ConnLabel]> dns-chips;
     in property <string> dns-error-title; in property <string> dns-error; in property <[string]> dns-answers;
@@ -192,7 +197,7 @@ export component ConnectionsView inherits Rectangle {
     in property <bool> dark;
     in property <color> ink; in property <color> muted; in property <color> card; in property <color> page; in property <color> accent; in property <color> chosen;
     callback event(string,string,string);
-    property <bool> split: root.width >= 392px + 496px;
+    property <bool> split: root.detail && root.width >= 392px + 496px;
     property <color> hover: root.dark ? #ffffff14 : #0000000d;
     property <color> raised: root.dark ? #ffffff10 : #00000008;
     property <string> menu-id; property <bool> menu-active; property <bool> menu-host; property <bool> menu-app;
@@ -284,7 +289,7 @@ export component ConnectionsView inherits Rectangle {
                         visible:row.active;text:row.secondary;color:root.muted;font-size: 11px * Appearance.text-scale;}
                     touch := TouchArea {mouse-cursor:pointer;
                         clicked=>{root.event("select",row.id,"");}
-                        pointer-event(e)=>{if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
+                        pointer-event(e)=>{if root.menu && e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                             root.menu-id=row.id;root.menu-active=row.active;root.menu-host=row.has-host;root.menu-app=row.has-app;
                             root.menu-x=min(root.width - 220px,self.absolute-position.x - root.absolute-position.x + self.mouse-x);
                             root.menu-y=min(root.height - 200px,self.absolute-position.y - root.absolute-position.y + self.mouse-y);
@@ -307,7 +312,7 @@ export component ConnectionsView inherits Rectangle {
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
         }
     }
-    if !root.split && root.selected-id != "": Rectangle {background:#0004;
+    if root.detail && !root.split && root.selected-id != "": Rectangle {background:#0004;
         TouchArea {clicked=>{root.event("select","","");}}
         Rectangle {x:parent.width - self.width;width:min(parent.width - 40px,480px);background:root.card;border-radius:20px;
             TouchArea {}

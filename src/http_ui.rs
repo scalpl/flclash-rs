@@ -1,0 +1,418 @@
+//! The requests page's HTTP segment (lib/features/connection/http_requests.dart):
+//! the requests this app's MITM proxy captured, under the minute each started
+//! in, filtered by status and conditions. Upstream reads them from its private
+//! core (`mitm.query`); here they come from the proxy's capture, and a request
+//! opens the MITM detail sheet the exchanges page uses.
+use crate::connection_filter::parse_fields;
+use crate::mitm::MitmExchangeSummary;
+use crate::{AppWindow, ConnChip, ConnConditionRow, ConnLabel, ConnRow, ConnStatus};
+use chrono::{DateTime, Local, Utc};
+use slint::{ModelRc, VecModel};
+use std::sync::Arc;
+
+/// isFailed: answered 4xx or 5xx, or not answered at all.
+pub fn is_failed(e: &MitmExchangeSummary) -> bool {
+    e.status >= 400 || (!e.pending && e.status == 0)
+}
+
+pub fn path_of(url: &str) -> String {
+    match url::Url::parse(url) {
+        Ok(u) => match u.query() {
+            Some(q) => format!("{}?{q}", u.path()),
+            None => u.path().to_string(),
+        },
+        Err(_) => url.to_string(),
+    }
+}
+
+pub fn host_of(url: &str) -> String {
+    url::Url::parse(url).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default()
+}
+
+/// httpMillisText.
+pub fn millis_text(ms: i64) -> String {
+    if ms < 1000 {
+        format!("{ms} ms")
+    } else {
+        format!("{:.1} s", ms as f64 / 1000.0)
+    }
+}
+
+/// mitmActionLabel.
+pub fn action_label(kind: &str) -> String {
+    match kind {
+        "url-rewrite" => "URL 重写",
+        "header-rewrite" => "Header 重写",
+        "body-rewrite" => "Body 重写",
+        "request-body-mock" => "请求体替换",
+        "map-local" => "本地映射",
+        "script" => "脚本",
+        other => other,
+    }
+    .to_string()
+}
+
+/// exchangeMark: the first action and how many others.
+pub fn mark(e: &MitmExchangeSummary) -> Option<String> {
+    let first = e.action_kinds.first()?;
+    let others = e.action_kinds.len() - 1;
+    Some(if others > 0 { format!("{} +{others}", action_label(first)) } else { action_label(first) })
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    #[default]
+    All,
+    Failed,
+    Rewritten,
+}
+
+impl Status {
+    pub const ALL: [Status; 3] = [Status::All, Status::Failed, Status::Rewritten];
+    pub fn holds(self, e: &MitmExchangeSummary) -> bool {
+        match self {
+            Status::All => true,
+            Status::Failed => is_failed(e),
+            Status::Rewritten => !e.action_kinds.is_empty(),
+        }
+    }
+    pub fn key(self) -> &'static str {
+        match self {
+            Status::All => "all",
+            Status::Failed => "failed",
+            Status::Rewritten => "rewritten",
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Status::All => "全部",
+            Status::Failed => "失败",
+            Status::Rewritten => "已改写",
+        }
+    }
+    pub fn empty_label(self) -> &'static str {
+        match self {
+            Status::All => "暂无HTTP 请求",
+            Status::Failed => "暂无失败的 HTTP 请求",
+            Status::Rewritten => "暂无改写过的 HTTP 请求",
+        }
+    }
+}
+
+/// HttpField, without the content kind and the app the capture does not
+/// record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Host,
+    Path,
+    Method,
+    Status,
+}
+
+impl Field {
+    pub const ALL: [Field; 4] = [Field::Host, Field::Path, Field::Method, Field::Status];
+    pub fn name(self) -> &'static str {
+        match self {
+            Field::Host => "host",
+            Field::Path => "path",
+            Field::Method => "method",
+            Field::Status => "status",
+        }
+    }
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.name() == name)
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Field::Host => "主机",
+            Field::Path => "路径",
+            Field::Method => "方法",
+            Field::Status => "状态码",
+        }
+    }
+    pub fn values_of(self, e: &MitmExchangeSummary) -> Vec<String> {
+        match self {
+            Field::Host => vec![host_of(&e.url)],
+            Field::Path => vec![path_of(&e.url)],
+            Field::Method => vec![e.method.clone()],
+            Field::Status => if e.status > 0 { vec![e.status.to_string()] } else { Vec::new() },
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Condition {
+    pub field: Field,
+    pub value: String,
+    pub excludes: bool,
+    pub equals: bool,
+}
+
+impl Condition {
+    fn holds(&self, e: &MitmExchangeSummary) -> bool {
+        let needle = self.value.to_lowercase();
+        let values = self.field.values_of(e);
+        if self.equals {
+            values.iter().any(|v| v.to_lowercase() == needle)
+        } else {
+            values.join("\n").to_lowercase().contains(&needle)
+        }
+    }
+    fn operator_label(&self) -> &'static str {
+        match (self.excludes, self.equals) {
+            (false, false) => "包含",
+            (false, true) => "等于",
+            (true, false) => "不包含",
+            (true, true) => "不等于",
+        }
+    }
+}
+
+/// searchFields.
+fn search_text(e: &MitmExchangeSummary) -> String {
+    let mut fields = vec![e.method.clone(), host_of(&e.url), path_of(&e.url), e.error.clone()];
+    if e.status > 0 {
+        fields.push(e.status.to_string());
+    }
+    fields.join("\n").to_lowercase()
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Filters {
+    pub status: Status,
+    pub conditions: Vec<Condition>,
+    pub query: String,
+}
+
+impl Filters {
+    pub fn narrows_past_status(&self) -> bool {
+        !self.conditions.is_empty() || !self.query.trim().is_empty()
+    }
+    pub fn matcher(&self) -> impl Fn(&MitmExchangeSummary) -> bool + '_ {
+        let (typed, text) = parse_fields(&self.query, Field::from_name);
+        let all: Vec<Condition> = self
+            .conditions
+            .iter()
+            .cloned()
+            .chain(typed.into_iter().map(|(field, value, excludes, equals)| Condition { field, value, excludes, equals }))
+            .collect();
+        let terms: Vec<String> = text.to_lowercase().split_whitespace().map(String::from).collect();
+        let status = self.status;
+        move |e: &MitmExchangeSummary| {
+            status.holds(e)
+                && !all.iter().filter(|c| c.excludes).any(|c| c.holds(e))
+                && Field::ALL.iter().all(|f| {
+                    let row: Vec<&Condition> = all.iter().filter(|c| !c.excludes && c.field == *f).collect();
+                    row.is_empty() || row.iter().any(|c| c.holds(e))
+                })
+                && (terms.is_empty() || {
+                    let text = search_text(e);
+                    terms.iter().all(|t| text.contains(t.as_str()))
+                })
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Controller {
+    pub filters: Filters,
+    exchanges: Arc<Vec<MitmExchangeSummary>>,
+    following: bool,
+    shown: Vec<ConnRow>,
+}
+
+fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+fn start_of(e: &MitmExchangeSummary) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(&e.start).ok().map(|t| t.with_timezone(&Utc))
+}
+
+/// HttpRequestRow.
+fn row_of(e: &MitmExchangeSummary) -> ConnRow {
+    let path = path_of(&e.url);
+    let mut chips = vec![ConnLabel { text: millis_text(e.duration).into(), error: false }];
+    if let Some(mark) = mark(e) {
+        chips.push(ConnLabel { text: mark.into(), error: false });
+    }
+    let status = if e.status > 0 {
+        e.status.to_string()
+    } else if e.pending {
+        "进行中".into()
+    } else {
+        "失败".into()
+    };
+    ConnRow {
+        id: e.id.to_string().into(),
+        minute: "".into(),
+        title: if path.is_empty() { e.url.clone() } else { path }.into(),
+        letter: e.method.as_str().into(),
+        text: host_of(&e.url).into(),
+        chips: model(chips),
+        primary: status.into(),
+        secondary: crate::api::bytes(e.response_size.max(0) as u64).into(),
+        // The status leads in the strong style unless it failed.
+        active: !is_failed(e),
+        has_host: true,
+        has_app: false,
+    }
+}
+
+impl Controller {
+    pub fn new() -> Self {
+        Self { following: true, ..Default::default() }
+    }
+
+    /// The URL of a captured request, which the detail sheet opens by.
+    pub fn url(&self, id: &str) -> Option<String> {
+        let id: i64 = id.parse().ok()?;
+        self.exchanges.iter().find(|e| e.id == id).map(|e| e.url.clone())
+    }
+
+    pub fn accept(&mut self, w: &AppWindow, exchanges: Option<Arc<Vec<MitmExchangeSummary>>>) {
+        if let Some(exchanges) = exchanges {
+            self.exchanges = exchanges;
+        }
+        self.render(w);
+    }
+
+    fn rows(&self) -> Vec<ConnRow> {
+        let matches = self.filters.matcher();
+        let shown: Vec<&MitmExchangeSummary> = self.exchanges.iter().rev().filter(|e| matches(e)).collect();
+        let minute = |e: &MitmExchangeSummary| start_of(e).map(|t| t.with_timezone(&Local).format("%H:%M").to_string()).unwrap_or_default();
+        let mut rows = Vec::new();
+        let mut i = 0;
+        while i < shown.len() {
+            let m = minute(shown[i]);
+            let mut j = i;
+            while j < shown.len() && minute(shown[j]) == m {
+                j += 1;
+            }
+            rows.push(ConnRow { minute: format!("{m}  {}", j - i).into(), ..Default::default() });
+            rows.extend(shown[i..j].iter().map(|e| row_of(e)));
+            i = j;
+        }
+        rows
+    }
+
+    pub fn render(&mut self, w: &AppWindow) {
+        let mut counts = [0usize; 3];
+        for e in self.exchanges.iter() {
+            for (i, s) in Status::ALL.into_iter().enumerate() {
+                if s.holds(e) {
+                    counts[i] += 1;
+                }
+            }
+        }
+        w.set_http_statuses(model(
+            Status::ALL.iter().zip(counts).map(|(s, n)| ConnStatus { key: s.key().into(), label: s.label().into(), count: n.to_string().into() }).collect(),
+        ));
+        let at = Status::ALL.iter().position(|s| *s == self.filters.status).unwrap_or(0);
+        w.set_http_status(self.filters.status.key().into());
+        w.set_http_status_label(self.filters.status.label().into());
+        w.set_http_status_count(counts[at].to_string().into());
+        if self.following || self.shown.is_empty() {
+            self.shown = self.rows();
+        }
+        w.set_http_rows(model(self.shown.clone()));
+        w.set_http_following(self.following);
+        w.set_http_conditions(model(self.condition_rows()));
+        w.set_http_empty(if self.filters.narrows_past_status() { "没有匹配的结果" } else { self.filters.status.empty_label() }.into());
+    }
+
+    fn condition_rows(&self) -> Vec<ConnConditionRow> {
+        let mut rows = Vec::new();
+        for field in Field::ALL {
+            let chip = |(i, c): (usize, &Condition)| ConnChip { key: format!("cond:{i}").into(), operator: c.operator_label().into(), value: c.value.as_str().into() };
+            let widening: Vec<ConnChip> = self.filters.conditions.iter().enumerate().filter(|(_, c)| c.field == field && !c.excludes).map(chip).collect();
+            if !widening.is_empty() {
+                rows.push(ConnConditionRow { title: field.label().into(), chips: model(widening) });
+            }
+            for c in self.filters.conditions.iter().enumerate().filter(|(_, c)| c.field == field && c.excludes) {
+                rows.push(ConnConditionRow { title: field.label().into(), chips: model(vec![chip(c)]) });
+            }
+        }
+        rows
+    }
+
+    pub fn event(&mut self, w: &AppWindow, kind: &str, a: &str, b: &str) {
+        match kind {
+            "status" => {
+                self.filters.status = Status::ALL.into_iter().find(|s| s.key() == a).unwrap_or_default();
+                self.following = true;
+            }
+            "search" => {
+                self.filters.query = a.into();
+                self.following = true;
+            }
+            "follow" => self.following = true,
+            "unfollow" => self.following = false,
+            "condition-add" => {
+                let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
+                if let Some(field) = Field::from_name(field) {
+                    let condition = Condition { field, value: b.trim().into(), excludes: operator.starts_with("not-"), equals: operator.ends_with("equals") };
+                    if !self.filters.conditions.contains(&condition) {
+                        self.filters.conditions.push(condition);
+                    }
+                }
+            }
+            "condition-remove" => {
+                if let Some(i) = a.strip_prefix("cond:").and_then(|i| i.parse::<usize>().ok()) {
+                    if i < self.filters.conditions.len() {
+                        self.filters.conditions.remove(i);
+                    }
+                }
+            }
+            "conditions-clear" => self.filters.conditions.clear(),
+            _ => return,
+        }
+        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "follow") {
+            self.shown.clear();
+        }
+        self.render(w);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn e(id: i64, method: &str, url: &str, status: i64, pending: bool, kinds: &[&str]) -> MitmExchangeSummary {
+        MitmExchangeSummary {
+            id,
+            start: "2027-01-15T08:00:00Z".into(),
+            pending,
+            duration: 1234,
+            method: method.into(),
+            url: url.into(),
+            status,
+            action_kinds: kinds.iter().map(|k| k.to_string()).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn statuses_conditions_and_marks_follow_http_requests() {
+        let list = vec![
+            e(1, "GET", "https://api.example.com/v1/items?page=2", 200, false, &[]),
+            e(2, "POST", "https://api.example.com/v1/login", 401, false, &["header-rewrite", "script"]),
+            e(3, "GET", "https://cdn.example.org/a.js", 0, true, &[]),
+            e(4, "GET", "https://ads.example.org/x", 0, false, &["url-rewrite"]),
+        ];
+        let shown = |f: &Filters| list.iter().filter(|x| f.matcher()(x)).map(|x| x.id).collect::<Vec<_>>();
+        let mut f = Filters { status: Status::Failed, ..Default::default() };
+        assert_eq!(shown(&f), [2, 4]);
+        f.status = Status::Rewritten;
+        assert_eq!(shown(&f), [2, 4]);
+        f.status = Status::All;
+        f.query = "host:api.example.com -method:=post".into();
+        assert_eq!(shown(&f), [1]);
+        f.query = "status:401".into();
+        assert_eq!(shown(&f), [2]);
+        assert_eq!(path_of(&list[0].url), "/v1/items?page=2");
+        assert_eq!(mark(&list[1]).unwrap(), "Header 重写 +1");
+        assert_eq!(millis_text(1234), "1.2 s");
+        assert_eq!(millis_text(87), "87 ms");
+    }
+}

@@ -3030,6 +3030,42 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     dns.event(&app, "select", "3", "", &dns_sink);
     frame(&app, &surface, dir, "connections-dns-narrow-sheet")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    // http_requests.dart: the HTTP segment while decryption and capture are on.
+    app.set_mitm_enabled(true);
+    app.set_mitm_capture(true);
+    app.set_page(24);
+    let exchange = |id: i64, method: &str, url: &str, status: i64, pending: bool, ago: i64, kinds: &[&str]| crate::mitm::MitmExchangeSummary {
+        id,
+        start: (now - chrono::Duration::seconds(ago)).to_rfc3339(),
+        pending,
+        duration: 40 + id * 37,
+        method: method.into(),
+        url: url.into(),
+        status,
+        response_size: 1200 * id,
+        action_kinds: kinds.iter().map(|k| k.to_string()).collect(),
+        ..Default::default()
+    };
+    let mut http = crate::http_ui::Controller::new();
+    http.accept(
+        &app,
+        Some(std::sync::Arc::new(vec![
+            exchange(1, "GET", "https://api.example.invalid/v1/items?page=2", 200, false, 150, &[]),
+            exchange(2, "POST", "https://api.example.invalid/v1/login", 401, false, 90, &["header-rewrite", "script"]),
+            exchange(3, "GET", "https://ads.example.invalid/banner", 0, false, 60, &["url-rewrite"]),
+            exchange(4, "GET", "https://cdn.example.invalid/app.js", 0, true, 5, &[]),
+        ])),
+    );
+    frame(&app, &surface, dir, "connections-http")?;
+    http.event(&app, "status", "rewritten", "");
+    frame(&app, &surface, dir, "connections-http-rewritten")?;
+    http.event(&app, "status", "all", "");
+    surface.set_size(PhysicalSize::new(760, 740));
+    frame(&app, &surface, dir, "connections-http-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_page(3);
+    frame(&app, &surface, dir, "connections-three-segments")?;
+    app.set_mitm_capture(false);
     app.hide()?;
     Ok(())
 }

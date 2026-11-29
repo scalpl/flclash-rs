@@ -140,6 +140,8 @@ pub struct Snapshot {
     pub mitm_ca_path: String,
     pub mitm_trusted: bool,
     pub mitm_rows: Vec<MitmRow>,
+    /// The captured requests, when they changed since the HTTP segment took them.
+    pub http_exchanges: Option<std::sync::Arc<Vec<crate::mitm::MitmExchangeSummary>>>,
     pub mitm_detail: String,
     pub mitm_detail_exists: bool,
     pub mitm_detail_request: String,
@@ -265,6 +267,7 @@ struct Worker {
     connection_log_sent: std::cell::Cell<Option<u64>>,
     connection_context_sent: std::cell::Cell<Option<u64>>,
     dns_sent: std::cell::Cell<Option<u64>>,
+    http_sent: std::cell::Cell<Option<u64>>,
     history_detail: String,
     history_filter: String,
     last_poll: Instant,
@@ -407,6 +410,7 @@ pub fn run(
         connection_log_sent: std::cell::Cell::new(None),
         connection_context_sent: std::cell::Cell::new(None),
         dns_sent: std::cell::Cell::new(None),
+        http_sent: std::cell::Cell::new(None),
         history_detail: String::new(),
         history_filter: "全部".into(),
         last_poll: Instant::now(),
@@ -1994,7 +1998,7 @@ impl Worker {
     }
 
     fn tick_mitm(&mut self) -> bool {
-        if !matches!(self.page, 18 | 19) || self.mitm.is_none() {
+        if !matches!(self.page, 18 | 19 | 24) || self.mitm.is_none() {
             return false;
         }
         if self.last_mitm.elapsed() < Duration::from_secs(1) {
@@ -5525,6 +5529,12 @@ impl Worker {
             mitm_ca_path: self.store.dir.join("mitm/ca.pem").display().to_string(),
             mitm_trusted: self.mitm_trusted,
             mitm_rows: self.mitm_rows.clone(),
+            http_exchanges: if self.page == 24 && self.http_sent.get() != Some(self.mitm_revision) {
+                self.http_sent.set(Some(self.mitm_revision));
+                Some(std::sync::Arc::new(self.mitm.as_ref().map(|p| p.capture().summaries()).unwrap_or_default()))
+            } else {
+                None
+            },
             mitm_detail: self.mitm_detail.clone(),
             mitm_detail_exists: self.mitm_detail_exists,
             mitm_detail_request: self.mitm_detail_request.clone(),

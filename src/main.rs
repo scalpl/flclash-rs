@@ -54,6 +54,7 @@ mod tray;
 mod request_ui;
 mod connections_ui;
 mod dns_ui;
+mod http_ui;
 mod request_view;
 mod requests;
 mod rule_sets;
@@ -607,6 +608,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     c.event(&w, "select", &id, "", &|_| {});
                 }
                 send(&tx, Command::Navigate(3), &weak);
+            }
+        });
+    }
+    // http_requests.dart: the HTTP segment's filters and rows; a request opens
+    // the MITM detail sheet.
+    let http_segment = Rc::new(std::cell::RefCell::new(http_ui::Controller::new()));
+    {
+        let weak = window.as_weak();
+        let h = http_segment.clone();
+        window.on_http_event(move |kind, a, b| {
+            let Some(w) = weak.upgrade() else { return };
+            if kind == "select" {
+                let url = h.borrow().url(&a);
+                if let Some(url) = url {
+                    w.invoke_mitm_detail_open(a, url.into());
+                }
+                return;
+            }
+            if let Ok(mut h) = h.try_borrow_mut() {
+                h.event(&w, &kind, &a, &b);
             }
         });
     }
@@ -1350,6 +1371,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if matches!(window.get_page(), 3 | 15) {
                 if let Ok(mut c) = connections.try_borrow_mut() {
                     c.accept(&window, s.connection_log, s.connection_context);
+                }
+            } else if window.get_page() == 24 {
+                // The segment leaves for connections once capture stops.
+                if !(window.get_mitm_enabled() && window.get_mitm_capture()) {
+                    window.set_page(3);
+                    window.invoke_navigate(3);
+                } else if let Ok(mut h) = http_segment.try_borrow_mut() {
+                    h.accept(&window, s.http_exchanges);
                 }
             } else if window.get_page() == 16 {
                 if let Ok(mut d) = dns_segment.try_borrow_mut() {

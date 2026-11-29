@@ -817,6 +817,13 @@ export component AppWindow inherits Window {
     in property <string> dns-detail-error-title; in property <string> dns-detail-error; in property <[string]> dns-detail-answers;
     in property <[ConnRow]> dns-detail-related; in property <[ConnInfoRow]> dns-detail-fields;
     callback dns-event(string,string,string);
+    // http_requests.dart: the HTTP segment, while decryption and capture are on.
+    in property <[ConnRow]> http-rows; in property <[ConnStatus]> http-statuses; in property <string> http-status; in property <string> http-status-label; in property <string> http-status-count;
+    in property <[ConnConditionRow]> http-conditions; in property <string> http-empty; in property <bool> http-following:true;
+    callback http-event(string,string,string);
+    out property <[ConnSegment]> request-segments: root.mitm-enabled && root.mitm-capture
+        ? [{key:"connections",label:"连接"},{key:"http",label:"HTTP"},{key:"dns",label:"DNS"}]
+        : [{key:"connections",label:"连接"},{key:"dns",label:"DNS"}];
     property <length> request-width:root.width - 252px;
     changed request-width=>{root.request-event("metrics","","",0);}
     changed request-scroll-y=>{root.request-event("scroll","","",root.request-scroll-y/1px);}
@@ -1280,7 +1287,7 @@ export component AppWindow inherits Window {
                 for item in [ {label: "仪表盘", icon: @image-url("icons/dashboard.svg"), target: 0}, {label: "代理", icon: @image-url("icons/proxies.svg"), target: 1}, {label: "配置", icon: @image-url("icons/profiles.svg"), target: 2}, {label: "请求", icon: @image-url("icons/connections.svg"), target: 3}, {label: "日志", icon: @image-url("icons/logs.svg"), target: 5}, {label: "工具", icon: @image-url("icons/tools.svg"), target: 6} ]: NavItem {
                     visible: item.target != 5 || root.open-logs;
                     height: item.target == 5 && !root.open-logs ? 0px : 42px;
-                    label: item.label; icon: item.icon; selected: item.target == 3 ? (root.page >= 3 && root.page <= 4) || root.page == 15 || root.page == 16 : item.target == 6 ? (root.page >= 6 && root.page < 15) || root.page == 17 : root.page == item.target;
+                    label: item.label; icon: item.icon; selected: item.target == 3 ? (root.page >= 3 && root.page <= 4) || root.page == 15 || root.page == 16 || root.page == 24 : item.target == 6 ? (root.page >= 6 && root.page < 15) || root.page == 17 : root.page == item.target;
                     clicked => { root.page = item.target; root.navigate(item.target); }
                 }
                 Rectangle { vertical-stretch: 1; }
@@ -1301,12 +1308,12 @@ export component AppWindow inherits Window {
                 if root.page == 22: Action { label: "返回选项"; clicked => { root.page = 18; root.navigate(18); } }
                 if root.page == 19: Action { label: "返回抓包"; clicked => { root.page = 22; root.navigate(22); } }
                 if root.page == 21: Action {label:"返回交换记录";clicked=>{root.page=19;root.navigate(19);}}
-                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
-                if (root.page==3 || root.page==15 || root.page==16) && !root.request-search-open: Text {text:"请求";font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
-                if (root.page==3 || root.page==15 || root.page==16) && root.request-search-open: ProxySearchBox {placeholder:root.page==16 ? "搜索，或 domain: type: initiator: upstream:" : "搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else{root.conn-event("search","","");}}}
-                if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
-                if (root.page==3 || root.page==15 || root.page==16) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
+                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:"请求";font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
+                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:root.page==24 ? "搜索，或 host: path: method: status:" : root.page==16 ? "搜索，或 domain: type: initiator: upstream:" : "搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else{root.conn-event("search","","");}}}
+                if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
+                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:"搜索请求";clicked=>{root.request-search-open=true;}}
                 }}
                 if root.page==3 || root.page==15 || root.page==16: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
@@ -1614,23 +1621,31 @@ export component AppWindow inherits Window {
             }
 
             if root.page == 3 || root.page == 15: ConnectionsView {vertical-stretch:1;
-                segments:[{key:"connections",label:"连接"},{key:"dns",label:"DNS"}];segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
+                segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:"连接详情";detail-text:root.conn-detail;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
                 detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
                 empty-text:root.conn-empty;searching:root.conn-searching;following:root.conn-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
-                event(kind,a,b)=>{if kind == "segment" {if a == "dns" {root.page=16;root.navigate(16);}}else{root.conn-event(kind,a,b);}}
+                event(kind,a,b)=>{if kind == "segment" {if a != "connections" {root.page=a == "dns" ? 16 : 24;root.navigate(root.page);}}else{root.conn-event(kind,a,b);}}
             }
             if root.page == 16: ConnectionsView {vertical-stretch:1;dns:true;
-                segments:[{key:"connections",label:"连接"},{key:"dns",label:"DNS"}];segment:"dns";
+                segments:root.request-segments;segment:"dns";
                 fields:[{key:"domain",label:"域名"},{key:"type",label:"记录类型"},{key:"initiator",label:"发起方"},{key:"upstream",label:"上游"}];
                 rows:root.dns-rows;statuses:root.dns-statuses;status:root.dns-status;status-label:root.dns-status-label;status-count:root.dns-status-count;
                 conditions:root.dns-conditions;selected-id:root.dns-selected;detail-title:"DNS详情";empty-text:root.dns-empty;following:root.dns-following;dark:Theme.dark;
                 dns-domain:root.dns-detail-domain;dns-kind:root.dns-detail-type;dns-chips:root.dns-detail-chips;dns-error-title:root.dns-detail-error-title;dns-error:root.dns-detail-error;
                 dns-answers:root.dns-detail-answers;dns-related:root.dns-detail-related;dns-fields:root.dns-detail-fields;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
-                event(kind,a,b)=>{if kind == "segment" {if a == "connections" {root.page=3;root.navigate(3);}}else{root.dns-event(kind,a,b);}}
+                event(kind,a,b)=>{if kind == "segment" {if a != "dns" {root.page=a == "connections" ? 3 : 24;root.navigate(root.page);}}else{root.dns-event(kind,a,b);}}
+            }
+            if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;
+                segments:root.request-segments;segment:"http";
+                fields:[{key:"host",label:"主机"},{key:"path",label:"路径"},{key:"method",label:"方法"},{key:"status",label:"状态码"}];
+                rows:root.http-rows;statuses:root.http-statuses;status:root.http-status;status-label:root.http-status-label;status-count:root.http-status-count;
+                conditions:root.http-conditions;selected-id:"";empty-text:root.http-empty;following:root.http-following;dark:Theme.dark;
+                ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
+                event(kind,a,b)=>{if kind == "segment" {if a != "http" {root.page=a == "dns" ? 16 : 3;root.navigate(root.page);}}else{root.http-event(kind,a,b);}}
             }
             if root.page == 5: VerticalLayout {
                 spacing:12px;

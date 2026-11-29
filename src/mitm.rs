@@ -344,7 +344,7 @@ pub struct MitmCertificate {
 }
 
 /// Times are in milliseconds, sizes those of the client's bodies.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct MitmExchangeSummary {
     pub id: i64,
@@ -365,6 +365,9 @@ pub struct MitmExchangeSummary {
     pub response_size: i64,
     #[serde(default)]
     pub error: String,
+    /// MitmExchangeSummary.actionKinds: each kind of rewrite applied, in order.
+    #[serde(default)]
+    pub action_kinds: Vec<String>,
 }
 
 /// Every request that started after `since` is still kept.
