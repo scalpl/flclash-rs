@@ -5,13 +5,13 @@ export struct ModuleArgumentRow {name:string,label:string,value:string,kind:stri
 export struct ModuleLine {text:string,issue:string,task:string,running:bool,runnable:bool}
 export struct ModuleGroup {label:string,note:string,lines:[ModuleLine]}
 export struct ModuleNetworkRow {title:string,value:string}
-global Colors {in-out property<bool> dark;out property<color> card:dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;out property<color> text:dark ? #e9e5ed : #24242a;out property<color> muted:dark ? #b3aebc : #706b77;out property<color> side:dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;out property<color> accent:dark ? #9bc5ff : #007aff;out property<color> selected:dark ? #293f60 : #e3ecff;}
+global Colors {in-out property<bool> dark;out property<color> card:dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;out property<color> text:dark ? #e9e5ed : #24242a;out property<color> muted:dark ? #b3aebc : #706b77;out property<color> side:dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;out property<color> accent:dark ? Appearance.accent-dark : Appearance.accent-light;out property<color> on-accent:dark ? Appearance.on-accent-dark : Appearance.on-accent-light;out property<color> selected:dark ? Appearance.container-dark : Appearance.container-light;}
 component Button inherits Rectangle {
     in property<string> label;in property<bool> primary;in property<bool> destructive;in property<bool> enabled:true;callback clicked;
     min-width:64px;preferred-width:100px;height:36px;border-radius:18px;
     background:root.primary ? (root.destructive ? #ba1a1a : Colors.accent) : Colors.card;opacity:root.enabled ? 1 : 0.45;
     accessible-role:button;accessible-label:root.label;accessible-enabled:root.enabled;accessible-action-default=>{if root.enabled{root.clicked();}}
-    Text {text:root.label;color:root.destructive ? (root.primary ? white : #d94e5a) : root.primary ? (Colors.dark ? #172940 : white) : Colors.accent;font-size: 13px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;overflow:elide;}
+    Text {text:root.label;color:root.destructive ? (root.primary ? white : #d94e5a) : root.primary ? Colors.on-accent : Colors.accent;font-size: 13px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;overflow:elide;}
     TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 component Icon inherits Rectangle {

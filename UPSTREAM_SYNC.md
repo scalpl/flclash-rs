@@ -274,3 +274,15 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | 0981835 | 屏幕休眠 / 锁屏时视为窗口不可见 | 不适用：上游仅实现 macOS / Linux |
 | 73a0182 / 7f5972c | macOS 应用内更新 | 不适用 |
 | 其余 perf / test / docs 提交 | Flutter 渲染与测试 | 不适用：框架相关 |
+
+
+## 主题色彩（2026-11-30）
+
+来源：上游子模块 `plugins/prism_ui`（chen08209/prism_ui，v0.9.5 固定于 `cae9a43`，GPL-3；其 `lib/hct` 源自 Google material_color_utilities，Apache-2.0），本地只读副本在 `.dev/prism-ui-reference`。
+
+- `lib/hct/{color_math,viewing_conditions,hct,hct_solver,tonal_palette}.dart` → `src/theme_color.rs`（逐函数移植，含 255 个临界平面表）；`dynamic_scheme.dart` 只取 content / tonalSpot / monochrome 的主色调色板，`dynamic_color.dart` / `material_dynamic_colors.dart` 只取 primary、onPrimary、primaryContainer 的色调规则（ToneDeltaPair、对比度）。content 的第三色（温度类比色）与中性色未移植，因为本程序表面颜色不随主题变化。
+- `lib/color.dart:seededColorScheme`、`_accent` → `theme_color::seeded`：鲜明 / 氛围在色调 35–60（深色 +3，50–75）内直接用种子色，onPrimary 白或色调 10；primaryContainer 取色度 ≤48 的 90 / 30 色调。
+- FlClash `lib/views/theme.dart:_PrimaryColorItem / _ColorSwatches / _ColorSwatch / _AddColorButton / _ResetButton`、`models/config.dart:ThemeProps / _readColorStyle`、`common/constant.dart:defaultPrimaryColor(s)`、`common/migration.dart:_resetThemeColors` → `src/appearance.rs`（primary-color / -add / -edit / -delete、color-style、colors-reset）与 `ui/app.slint` 主题页“主题色彩”节。
+- `plugins/dynamic_color/windows/dynamic_color_plugin.cpp:getAccentColor` → `platform::system_accent_color`（AccentColorMenu，其次 DWM ColorizationColor；未调用未公开的 DwmGetColorizationParameters），与 bootstrap.dart 一样启动时读取一次。
+- `lib/widgets/palette.dart`（_ColorGrid、_Spectrum、_HsvSliders、_GradientSlider、HexColorField）→ `theme_color::{palette_grid, hsv_of, from_hsv, hsl_of, from_hsl, spectrum_color}` 与 `ui/app.slint` 的 ThemeSlider / 自定义颜色对话框；HSV / HSL 换算按 Flutter HSVColor / HSLColor。Slint 软件渲染下渐变不带圆角，滑块两端以纯色圆帽补齐；网格与光谱的 8px 圆角同理未显示。
+- 待迁移：`theme_preview.dart:MiniScreen` 的完整缩略界面（原版为手机样式）；表面配色（tinted 的着色、surface 层级）。

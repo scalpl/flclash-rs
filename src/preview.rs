@@ -1697,7 +1697,8 @@ ipv6: true
     app.global::<crate::Appearance>().set_pure_black(false);
     app.set_dark(false);
     app.set_page(8);
-    click(680.0, 420.0);
+    // The font row, below the theme colours.
+    click(680.0, 637.0);
     frame(app, surface, dir, "theme-font-picker")?;
     click(20.0, 790.0);
     let face = families.iter().find(|f| f.as_str() == "SimSun" || f.as_str() == "Consolas").cloned().unwrap_or_else(|| families[0].clone());
@@ -2899,6 +2900,92 @@ fn frame(
 }
 /// requests.dart's connections segment: filters, rows by minute, the
 /// detail beside the list or in a side sheet, and the menus.
+/// theme.dart _PrimaryColorItem: the swatches, the menus and the custom
+/// colour sheet, at the common and narrow widths, light and dark.
+pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_page(8);
+    let edits = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = edits.clone();
+    app.on_tool_action(move |action, a, b, _, _| sink.borrow_mut().push(format!("{action} {a} {b}")));
+    crate::install_theme_picker(&app);
+    let pointer = |x: f32, y: f32, button: slint::platform::PointerEventButton| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    let click = |x: f32, y: f32| pointer(x, y, slint::platform::PointerEventButton::Left);
+    let mut appearance = crate::appearance::Appearance::default();
+    crate::apply_appearance(&app, &appearance);
+    frame(&app, &surface, dir, "theme-colors")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "theme-colors-dark")?;
+    app.set_dark(false);
+    // A chosen custom colour in the soft style: the reset button shows.
+    appearance = appearance.edit("primary-color-add", "8E44AD")?.edit("color-style", "soft")?;
+    crate::apply_appearance(&app, &appearance);
+    frame(&app, &surface, dir, "theme-colors-custom")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "theme-colors-custom-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "theme-colors-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    std::fs::write(dir.join("theme-colors.txt"), "")?;
+    // Clicks: a swatch, the style row, a swatch's menu, the add sheet.
+    click(SWATCH_X + 52.0 * 2.0, SWATCH_Y);
+    pointer(SWATCH_X + 52.0 * 3.0, SWATCH_Y, slint::platform::PointerEventButton::Right);
+    frame(&app, &surface, dir, "theme-swatch-menu")?;
+    click(20.0, 20.0);
+    click(STYLE_X, STYLE_Y);
+    frame(&app, &surface, dir, "theme-style-menu")?;
+    click(20.0, 20.0);
+    click(SWATCH_X + 52.0 * 10.0, SWATCH_Y);
+    frame(&app, &surface, dir, "theme-color-sheet")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "theme-color-sheet-dark")?;
+    app.set_dark(false);
+    // palette.dart: a grid cell, the spectrum and the sliders.
+    click(GRID_X, GRID_Y);
+    frame(&app, &surface, dir, "theme-palette-grid-picked")?;
+    click(SEGMENT_X + SEGMENT_STEP, SEGMENT_Y);
+    click(PAD_X, PAD_Y);
+    frame(&app, &surface, dir, "theme-palette-spectrum")?;
+    click(SEGMENT_X + SEGMENT_STEP * 2.0, SEGMENT_Y);
+    frame(&app, &surface, dir, "theme-palette-sliders")?;
+    click(SLIDER_X, SLIDER_Y);
+    frame(&app, &surface, dir, "theme-palette-slid")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "theme-palette-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(true);
+    frame(&app, &surface, dir, "theme-palette-sliders-dark")?;
+    app.set_dark(false);
+    std::fs::write(dir.join("theme-colors.txt"), edits.borrow().join("\n"))?;
+    Ok(())
+}
+
+const SWATCH_X: f32 = 268.0;
+const SWATCH_Y: f32 = 452.0;
+const STYLE_X: f32 = 680.0;
+const STYLE_Y: f32 = 526.0;
+const GRID_X: f32 = 403.0;
+const GRID_Y: f32 = 540.0;
+const SEGMENT_X: f32 = 455.0;
+const SEGMENT_Y: f32 = 323.0;
+const SEGMENT_STEP: f32 = 133.0;
+const PAD_X: f32 = 640.0;
+const PAD_Y: f32 = 450.0;
+const SLIDER_X: f32 = 470.0;
+const SLIDER_Y: f32 = 413.0;
+
 pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use crate::connection_log::Tracker;
     use serde_json::json;

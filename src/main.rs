@@ -2,6 +2,7 @@
 
 mod api;
 mod app_icon;
+mod theme_color;
 mod bootstrap;
 mod config_script;
 mod configuration;
@@ -257,6 +258,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .is_some_and(|a| a == "--render-configuration-preview")
     {
         return preview::render_configuration(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-theme-preview") {
+        return preview::render_theme(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
         ));
     }
@@ -960,6 +966,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.on_submit_age_key(move |id, key| send(&tx, Command::AgeKey(id.into(), key.into()), &weak));
     let tx = command_tx.clone();
     let weak = window.as_weak();
+    install_theme_picker(&window);
     // font_family.dart: the installed fonts, read once when the picker opens.
     let fonts_weak = window.as_weak();
     window.on_load_fonts(move || {
@@ -1529,10 +1536,79 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// theme.dart _CustomColorSheet: the previews and palette.dart's picker.
+fn install_theme_picker(window: &AppWindow) {
+    let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
+    let hex6 = |c: u32| SharedString::from(&theme_color::hex(c)[1..]);
+    // _CustomColorPreview: the draft's light and dark schemes in the current style.
+    window.on_theme_preview(move |hex, style| {
+        let Some(seed) = theme_color::parse_hex(&hex) else { return ThemePreview::default() };
+        let style = theme_color::ColorStyle::from_key(&style).unwrap_or_default();
+        let (l, d) = (theme_color::seeded(seed, false, style), theme_color::seeded(seed, true, style));
+        ThemePreview {
+            valid: true,
+            light: argb(l.primary),
+            light_on: argb(l.on_primary),
+            light_container: argb(l.primary_container),
+            dark: argb(d.primary),
+            dark_on: argb(d.on_primary),
+            dark_container: argb(d.primary_container),
+        }
+    });
+    window.set_theme_grid(slint::ModelRc::new(slint::VecModel::from(
+        theme_color::palette_grid()
+            .into_iter()
+            .map(|c| ThemeSwatch { key: hex6(c), hex: hex6(c), fill: argb(c), selected: false, light_check: theme_color::is_dark(c) })
+            .collect::<Vec<_>>(),
+    )));
+    window.on_theme_hsv_hex(move |h, s, v| hex6(theme_color::from_hsv(h.into(), s.into(), v.into())));
+    window.on_theme_hsv_color(move |h, s, v| argb(theme_color::from_hsv(h.into(), s.into(), v.into())));
+    window.on_theme_hsv_of(|hex| {
+        let (h, s, v) = theme_color::parse_hex(&hex).map(theme_color::hsv_of).unwrap_or((0.0, 0.0, 0.0));
+        slint::ModelRc::new(slint::VecModel::from(vec![h as f32, s as f32, v as f32]))
+    });
+    window.on_theme_spectrum_pick(move |x, y| hex6(theme_color::spectrum_color(x.into(), y.into())));
+    window.on_theme_spectrum_at(|hex| {
+        let (h, l) = theme_color::parse_hex(&hex).map(theme_color::hsl_of).unwrap_or((0.0, 0.5));
+        slint::ModelRc::new(slint::VecModel::from(vec![(h / 360.0) as f32, (1.0 - l) as f32]))
+    });
+}
+
 /// theme.dart's pure black, font and text scale on the window.
 fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let global = window.global::<Appearance>();
     global.set_pure_black(appearance.pure_black);
+    // genColorScheme: the chosen colour, or the system's, seeds each brightness.
+    let seed = appearance.seed(platform::system_accent_color());
+    let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
+    for dark in [false, true] {
+        let a = theme_color::seeded(seed, dark, appearance.color_style);
+        if dark {
+            global.set_accent_dark(argb(a.primary));
+            global.set_on_accent_dark(argb(a.on_primary));
+            global.set_container_dark(argb(a.primary_container));
+        } else {
+            global.set_accent_light(argb(a.primary));
+            global.set_on_accent_light(argb(a.on_primary));
+            global.set_container_light(argb(a.primary_container));
+        }
+    }
+    window.set_theme_colors(slint::ModelRc::new(slint::VecModel::from(
+        std::iter::once(None)
+            .chain(appearance.primary_colors.iter().copied().map(Some))
+            .map(|c| ThemeSwatch {
+                key: c.map(theme_color::hex).unwrap_or_default().into(),
+                hex: theme_color::hex(c.or(platform::system_accent_color()).unwrap_or(theme_color::DEFAULT_PRIMARY_COLOR))[1..].into(),
+                fill: argb(c.or(platform::system_accent_color()).unwrap_or(theme_color::DEFAULT_PRIMARY_COLOR)),
+                selected: c == appearance.primary_color,
+                light_check: theme_color::is_dark(c.or(platform::system_accent_color()).unwrap_or(theme_color::DEFAULT_PRIMARY_COLOR)),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    window.set_theme_color_style(appearance.color_style.key().into());
+    window.set_theme_color_style_label(appearance.color_style.label().into());
+    window.set_theme_colors_default(appearance.colors_are_default());
+    window.set_theme_add_hex(theme_color::hex(seed)[1..].into());
     global.set_text_scale(appearance.effective_scale(platform::system_text_scale()) as f32);
     window.set_font_family(appearance.font_family.clone().unwrap_or_default().into());
     window.set_text_scale_custom(appearance.text_scale_enable);

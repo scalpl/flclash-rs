@@ -14,11 +14,11 @@ export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:s
 // filters.dart FiltersView row.
 export struct ConfigurationFilterRow {label:string,regex:string}
 export struct ConfigurationRuleSetRow {id:string,label:string,behavior:string,url:string,remote:bool,editable:bool,text:bool,updated:string,token:string,updating:bool}
-export global Colors {in-out property <bool> dark;out property <color> card:dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;out property <color> side:dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? #9bc5ff : #007aff;out property <color> selected:dark ? #293f60 : #e3ecff;}
+export global Colors {in-out property <bool> dark;out property <color> card:dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;out property <color> side:dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;out property <color> text:dark ? #e9e5ed : #24242a;out property <color> muted:dark ? #b3aebc : #706b77;out property <color> accent:dark ? Appearance.accent-dark : Appearance.accent-light;out property <color> on-accent:dark ? Appearance.on-accent-dark : Appearance.on-accent-light;out property <color> selected:dark ? Appearance.container-dark : Appearance.container-light;}
 component Button inherits Rectangle {
     in property <string> label;in property <bool> primary;in property <bool> enabled:true;callback clicked;
     min-width:72px;min-height:36px;max-height:36px;border-radius:18px;background:primary ? Colors.accent : Colors.side;opacity:enabled ? 1 : 0.4;
-    HorizontalLayout {padding-left:14px;padding-right:14px;Text {text:root.label;vertical-alignment:center;horizontal-alignment:center;color:root.primary ? (Colors.dark ? #182735 : white) : Colors.text;font-size: 13px * Appearance.text-scale;}}
+    HorizontalLayout {padding-left:14px;padding-right:14px;Text {text:root.label;vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
     TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 component IconButton inherits Rectangle {

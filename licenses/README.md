@@ -9,3 +9,5 @@
 
 - regex 1.13.1：MIT OR Apache-2.0，选择 MIT，见 regex-MIT.txt。原为传递依赖，本轮直接用于按原版 log_payload.dart 识别路由和拨号失败消息；未匹配则保留普通消息。
 - MITM 新增：rcgen 0.13.2（MIT OR Apache-2.0，证书生成）、rustls 0.23.46（Apache-2.0 OR ISC OR MIT，TLS 客户端 / 服务端）、ring 0.17.14（ISC，密码学）、x509-parser 0.16.0（MIT OR Apache-2.0，重新加载 CA）、rustls-native-certs 0.8.1（Apache-2.0 OR ISC OR MIT，Windows 根证书）。以上均为 crates.io 依赖；发布前需补对应许可文本并复核版本。
+
+- 主题色彩（src/theme_color.rs）：HCT 色彩空间、求解器、色调调色板与动态色调规则移植自 chen08209/prism_ui（cae9a43，GPL-3.0）的 lib/hct，后者源自 Google material_color_utilities（Copyright 2021 Google LLC，Apache-2.0，https://github.com/material-foundation/material-color-utilities）；按 Apache-2.0 保留版权声明，发布前需附 Apache-2.0 许可全文。

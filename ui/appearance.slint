@@ -2,4 +2,12 @@
 export global Appearance {
     in-out property <float> text-scale: 1;
     in-out property <bool> pure-black: false;
+    // _PrimaryColorItem through seededColorScheme (src/theme_color.rs): the
+    // primary roles for each brightness; these are #007AFF's.
+    in-out property <color> accent-light: #007aff;
+    in-out property <color> accent-dark: #2f83ff;
+    in-out property <color> on-accent-light: #ffffff;
+    in-out property <color> on-accent-dark: #ffffff;
+    in-out property <color> container-light: #d8e2ff;
+    in-out property <color> container-dark: #0e448e;
 }

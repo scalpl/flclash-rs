@@ -5,11 +5,20 @@
 //! `models/config.dart:ThemeProps / TextScale`, `common/constant.dart`
 //! (minTextScale / maxTextScale).
 //!
-//! Adaptations: the colours are this app's fixed palette, so pure black
+//! The theme colour is v0.9.5's `_PrimaryColorItem` (primaryColor,
+//! primaryColors, colorStyle; common/migration.dart:_resetThemeColors), its
+//! scheme from `crate::theme_color`.
+//!
+//! Adaptations: the surfaces are this app's fixed palette, so pure black
 //! darkens its dark page and steps the cards up from black instead of
-//! deriving them from a Material scheme.
+//! deriving them from a Material scheme; the theme colour sets the accent
+//! roles only.
 use anyhow::{bail, Result};
+use crate::theme_color::{parse_hex, ColorStyle, DEFAULT_PRIMARY_COLOR, DEFAULT_PRIMARY_COLORS};
 use serde::{Deserialize, Serialize};
+
+/// Swatches kept, beyond which an added colour is refused.
+const MAX_PRIMARY_COLORS: usize = 64;
 
 pub const MIN_TEXT_SCALE: f64 = 0.8;
 pub const MAX_TEXT_SCALE: f64 = 1.4;
@@ -24,11 +33,28 @@ pub struct Appearance {
     /// TextScale.enable: false follows the system's text size.
     pub text_scale_enable: bool,
     pub text_scale: f64,
+    /// ThemeProps.primaryColor: None follows the system's accent colour.
+    pub primary_color: Option<u32>,
+    pub primary_colors: Vec<u32>,
+    #[serde(deserialize_with = "read_color_style")]
+    pub color_style: ColorStyle,
+}
+
+fn read_color_style<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<ColorStyle, D::Error> {
+    Ok(ColorStyle::read(&String::deserialize(d)?))
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Self { pure_black: false, font_family: None, text_scale_enable: false, text_scale: 1.0 }
+        Self {
+            pure_black: false,
+            font_family: None,
+            text_scale_enable: false,
+            text_scale: 1.0,
+            primary_color: Some(DEFAULT_PRIMARY_COLOR),
+            primary_colors: DEFAULT_PRIMARY_COLORS.to_vec(),
+            color_style: ColorStyle::Vivid,
+        }
     }
 }
 
@@ -46,7 +72,22 @@ impl Appearance {
         if self.font_family.as_ref().is_some_and(|f| f.trim().is_empty() || f.chars().count() > 128) {
             bail!("无效的字体");
         }
+        if self.primary_colors.len() > MAX_PRIMARY_COLORS {
+            bail!("颜色过多");
+        }
         Ok(())
+    }
+
+    /// The colours at their defaults: the reset button hides (isDefault).
+    pub fn colors_are_default(&self) -> bool {
+        self.primary_color == Some(DEFAULT_PRIMARY_COLOR)
+            && self.primary_colors == DEFAULT_PRIMARY_COLORS
+            && self.color_style == ColorStyle::Vivid
+    }
+
+    /// The seed the scheme grows from: the chosen colour or the system's.
+    pub fn seed(&self, system: Option<u32>) -> u32 {
+        self.primary_color.or(system).unwrap_or(DEFAULT_PRIMARY_COLOR)
     }
 
     /// The scale the window uses: the custom one, or the system's text
@@ -69,6 +110,52 @@ impl Appearance {
                 let scale: f64 = value.trim().parse().map_err(|_| anyhow::anyhow!("无效的文字缩放"))?;
                 next.text_scale = snap(scale);
             }
+            // _ColorSwatches.onSelect: "" follows the system.
+            "primary-color" => {
+                next.primary_color = match value {
+                    "" => None,
+                    hex => Some(color(hex)?),
+                };
+            }
+            // _handleAdd: kept once, and chosen.
+            "primary-color-add" => {
+                let c = color(value)?;
+                if !next.primary_colors.contains(&c) {
+                    next.primary_colors.push(c);
+                }
+                next.primary_color = Some(c);
+            }
+            // _handleEdit: "OLD NEW"; a colour already kept drops the edited one.
+            "primary-color-edit" => {
+                let (old, new) = value.split_once(' ').ok_or_else(|| anyhow::anyhow!("无效的颜色"))?;
+                let (old, new) = (color(old)?, color(new)?);
+                if let Some(index) = next.primary_colors.iter().position(|c| *c == old).filter(|_| old != new) {
+                    if next.primary_colors.contains(&new) {
+                        next.primary_colors.remove(index);
+                    } else {
+                        next.primary_colors[index] = new;
+                    }
+                    if next.primary_color == Some(old) {
+                        next.primary_color = Some(new);
+                    }
+                }
+            }
+            // _handleDelete: the chosen one falls back to the default blue, if kept.
+            "primary-color-delete" => {
+                let c = color(value)?;
+                next.primary_colors.retain(|x| *x != c);
+                if next.primary_color == Some(c) {
+                    next.primary_color = next.primary_colors.contains(&DEFAULT_PRIMARY_COLOR).then_some(DEFAULT_PRIMARY_COLOR);
+                }
+            }
+            "color-style" => next.color_style = ColorStyle::from_key(value).ok_or_else(|| anyhow::anyhow!("无效的配色风格"))?,
+            // _handleReset.
+            "colors-reset" => {
+                let d = Self::default();
+                next.primary_color = d.primary_color;
+                next.primary_colors = d.primary_colors;
+                next.color_style = d.color_style;
+            }
             _ => bail!("未知的主题设置"),
         }
         next.validate()?;
@@ -77,9 +164,48 @@ impl Appearance {
 }
 
 
+fn color(hex: &str) -> Result<u32> {
+    parse_hex(hex).ok_or_else(|| anyhow::anyhow!("无效的颜色"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colors_add_edit_delete_and_reset_as_upstream() {
+        let a = Appearance::default();
+        assert!(a.colors_are_default());
+        let a = a.edit("primary-color", "").unwrap();
+        assert_eq!(a.primary_color, None);
+        assert_eq!(a.seed(Some(0xFF112233)), 0xFF112233);
+        assert_eq!(a.seed(None), DEFAULT_PRIMARY_COLOR);
+        let a = a.edit("primary-color-add", "123456").unwrap();
+        assert_eq!((a.primary_color, a.primary_colors.len()), (Some(0xFF123456), 9));
+        // Adding a kept one only chooses it.
+        let b = a.edit("primary-color-add", "#007AFF").unwrap();
+        assert_eq!((b.primary_color, b.primary_colors.len()), (Some(DEFAULT_PRIMARY_COLOR), 9));
+        let a = a.edit("primary-color-edit", "123456 654321").unwrap();
+        assert_eq!((a.primary_color, a.primary_colors[8]), (Some(0xFF654321), 0xFF654321));
+        // Edited into one kept: the edited one goes.
+        let a = a.edit("primary-color-edit", "654321 34C759").unwrap();
+        assert_eq!((a.primary_color, a.primary_colors.len()), (Some(0xFF34C759), 8));
+        let a = a.edit("primary-color-delete", "34C759").unwrap();
+        assert_eq!(a.primary_color, Some(DEFAULT_PRIMARY_COLOR));
+        let a = a.edit("primary-color-delete", "007AFF").unwrap().edit("primary-color", "FF2D55").unwrap();
+        let a = a.edit("primary-color-delete", "FF2D55").unwrap();
+        assert_eq!(a.primary_color, None);
+        let a = a.edit("color-style", "monochrome").unwrap();
+        assert_eq!(a.color_style, ColorStyle::Monochrome);
+        assert!(a.edit("color-style", "x").is_err());
+        assert!(a.edit("primary-color", "nope").is_err());
+        assert!(a.edit("colors-reset", "").unwrap().colors_are_default());
+        // Older files: no colour fields, or the old style names.
+        let old: Appearance = serde_json::from_str(r#"{"pure_black":true}"#).unwrap();
+        assert!(old.colors_are_default());
+        let old: Appearance = serde_json::from_str(r#"{"color_style":"tonalSpot","primary_color":null}"#).unwrap();
+        assert_eq!((old.color_style, old.primary_color), (ColorStyle::Soft, None));
+    }
 
     #[test]
     fn edits_snap_and_bound_the_scale() {

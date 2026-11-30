@@ -15,8 +15,9 @@ global Theme {
     out property <color> card: dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;
     out property <color> text: dark ? #e9e5ed : #24242a;
     out property <color> muted: dark ? #b3aebc : #706b77;
-    out property <color> accent: dark ? #9bc5ff : #007aff;
-    out property <color> selected: dark ? #293f60 : #e3ecff;
+    out property <color> accent: dark ? Appearance.accent-dark : Appearance.accent-light;
+    out property <color> on-accent: dark ? Appearance.on-accent-dark : Appearance.on-accent-light;
+    out property <color> selected: dark ? Appearance.container-dark : Appearance.container-light;
     out property <color> border: dark ? (Appearance.pure-black ? #2a2a2f : #37373e) : #e9e5ed;
 }
 
@@ -60,6 +61,9 @@ component NameLabel inherits Rectangle {
     }
 }
 export struct MitmHostRow { text: string, index: int, selected: bool }
+// theme.dart _ColorSwatches: key "" follows the system; hex labels the fill.
+export struct ThemeSwatch { key: string, hex: string, fill: color, selected: bool, light-check: bool }
+export struct ThemePreview { valid: bool, light: color, light-on: color, light-container: color, dark: color, dark-on: color, dark-container: color }
 component IconAction inherits Rectangle {
     in property <image> icon;
     in property <string> label;
@@ -127,7 +131,7 @@ component Action inherits Rectangle {
     opacity: enabled ? 1 : 0.5;
     HorizontalLayout {
         padding-left: root.least < 86px ? 6px : 16px; padding-right: root.least < 86px ? 6px : 16px;
-        Text { text: label; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.dark ? #241537 : white) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px * Appearance.text-scale; }
+        Text { text: label; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.on-accent) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px * Appearance.text-scale; }
     }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -178,6 +182,77 @@ component ServiceRow inherits Rectangle {
     HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text:root.name; color:Theme.text; font-size: 11px * Appearance.text-scale; vertical-alignment:center; } Caption { text:root.value; font-size: 11px * Appearance.text-scale; vertical-alignment:center; horizontal-alignment:right; } }
 }
 
+// theme.dart _ColorSwatch: a 32px dot in a 44px cell, a ring and a check
+// when chosen, the eyedropper badge on the system's colour.
+component ColorSwatch inherits Rectangle {
+    in property <ThemeSwatch> item;
+    callback pressed;
+    callback menu(length, length);
+    width:44px;height:44px;
+    accessible-role:button;accessible-label:root.item.key == "" ? "跟随系统" : "#" + root.item.hex;accessible-action-default=>{root.pressed();}
+    Rectangle {border-radius:22px;border-width:2.5px;border-color:root.item.fill;opacity:root.item.selected ? 1 : 0;animate opacity {duration:200ms;}}
+    Rectangle {x:6px;y:6px;width:32px;height:32px;border-radius:16px;background:root.item.fill;}
+    if root.item.key == "": Rectangle {x:24px;y:24px;width:20px;height:20px;border-radius:10px;background:Theme.card;
+        Rectangle {x:2px;y:2px;width:16px;height:16px;border-radius:8px;background:Theme.side;
+            Image {x:2px;y:2px;width:12px;height:12px;source:@image-url("icons/eyedropper.svg");colorize:Theme.text;}
+        }
+    }
+    Image {x:13px;y:13px;width:18px;height:18px;source:@image-url("icons/check.svg");colorize:root.item.light-check ? white : black;opacity:root.item.selected ? 1 : 0;animate opacity {duration:200ms;}}
+    touch := TouchArea {mouse-cursor:pointer;
+        clicked=>{root.pressed();}
+        pointer-event(e)=>{if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && root.item.key != "" {root.menu(self.mouse-x,self.mouse-y);}}
+    }
+}
+// theme_preview.dart MiniScreen, drawn as this app's palette: page, a card
+// with an accent bar and a selected (container) row, and an accent button.
+component ThemeMiniScreen inherits Rectangle {
+    in property <bool> night; in property <color> accent; in property <color> on-accent; in property <color> container;
+    width:72px;height:96px;border-radius:10px;clip:true;
+    background:root.night ? (Appearance.pure-black ? #000000 : #1d1d22) : #f4f2f6;
+    Rectangle {x:6px;y:8px;width:60px;height:56px;border-radius:8px;background:root.night ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;
+        Rectangle {x:6px;y:8px;width:28px;height:5px;border-radius:2.5px;background:root.accent;}
+        Rectangle {x:6px;y:20px;width:48px;height:12px;border-radius:6px;background:root.container;}
+        Rectangle {x:6px;y:38px;width:40px;height:4px;border-radius:2px;background:root.night ? #4a4a52 : #dedce2;}
+        Rectangle {x:6px;y:46px;width:32px;height:4px;border-radius:2px;background:root.night ? #4a4a52 : #dedce2;}
+    }
+    Rectangle {x:6px;y:72px;width:60px;height:16px;border-radius:8px;background:root.accent;
+        Rectangle {x:22px;y:6px;width:16px;height:4px;border-radius:2px;background:root.on-accent;}
+    }
+}
+// palette.dart _LabeledSlider / _GradientSlider: a 20px gradient pill with
+// a 14px-radius thumb travelling between its end caps.
+component ThemeSlider inherits VerticalLayout {
+    in property <string> label; in property <string> value-text; in property <float> value;
+    in property <[color]> stops; in property <color> thumb;
+    callback changed(float);
+    spacing: 10px;
+    HorizontalLayout {
+        Text { text: root.label; color: Theme.muted; font-size: 14px * Appearance.text-scale; font-weight: 600; horizontal-stretch: 1; }
+        Text { text: root.value-text; color: Theme.muted; font-size: 14px * Appearance.text-scale; }
+    }
+    track := Rectangle { height: 28px;
+        accessible-role: slider; accessible-label: root.label; accessible-value: root.value-text;
+        property <length> travel: self.width - 28px;
+        // The gradient runs between the thumb's end positions; the caps hold
+        // its end colours (drawn apart: gradients here take no corner radius).
+        Rectangle { x: 0px; y: 4px; width: 20px; height: 20px; border-radius: 10px; background: root.stops[0]; }
+        Rectangle { x: track.width - 20px; y: 4px; width: 20px; height: 20px; border-radius: 10px; background: root.stops[root.stops.length - 1]; }
+        Rectangle { x: 10px; y: 4px; width: 4px; height: 20px; background: root.stops[0]; }
+        Rectangle { x: track.width - 14px; y: 4px; width: 4px; height: 20px; background: root.stops[root.stops.length - 1]; }
+        Rectangle { x: 14px; y: 4px; width: track.travel; height: 20px;
+            background: root.stops.length > 2
+                ? @linear-gradient(90deg, root.stops[0] 0%, root.stops[1] 16.667%, root.stops[2] 33.333%, root.stops[3] 50%, root.stops[4] 66.667%, root.stops[5] 83.333%, root.stops[6] 100%)
+                : @linear-gradient(90deg, root.stops[0] 0%, root.stops[1] 100%);
+        }
+        Rectangle { x: root.value * track.travel; y: 0px; width: 28px; height: 28px; border-radius: 14px; background: white; drop-shadow-blur: 5px; drop-shadow-offset-y: 1px; drop-shadow-color: #00000047;
+            Rectangle { x: 3px; y: 3px; width: 22px; height: 22px; border-radius: 11px; background: root.thumb; }
+        }
+        TouchArea { mouse-cursor: pointer;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { root.changed(max(0, min(1, (self.mouse-x - 14px) / track.travel))); } }
+            moved => { if self.pressed { root.changed(max(0, min(1, (self.mouse-x - 14px) / track.travel))); } }
+        }
+    }
+}
 component MenuRow inherits Rectangle {
     in property <bool> danger:false;
     in property <string> label;
@@ -296,7 +371,7 @@ component ProxyNode inherits Rectangle {
         }}
     }
     NameLabel { x: 12px; y: 8px; width: parent.width - 24px - (root.entry.selected || root.entry.pinned ? 24px : 0px); height: root.card-size == "紧凑" ? 20px : 40px; text: root.entry.name; font-size: 15px * Appearance.text-scale; two-lines: root.card-size != "紧凑"; leading-top: true; }
-    if root.entry.selected || root.entry.pinned: Rectangle { x: parent.width - 32px; y: 10px; width: 21px; height: 21px; border-radius: 11px; background: root.entry.selected ? Theme.accent : Theme.side; Image { x: 3px; y: 3px; width: 15px; height: 15px; source: root.entry.pinned ? @image-url("icons/pin.svg") : @image-url("icons/check.svg"); colorize: root.entry.selected ? white : Theme.accent; } }
+    if root.entry.selected || root.entry.pinned: Rectangle { x: parent.width - 32px; y: 10px; width: 21px; height: 21px; border-radius: 11px; background: root.entry.selected ? Theme.accent : Theme.side; Image { x: 3px; y: 3px; width: 15px; height: 15px; source: root.entry.pinned ? @image-url("icons/pin.svg") : @image-url("icons/check.svg"); colorize: root.entry.selected ? Theme.on-accent : Theme.accent; } }
     Text { x: 12px; y: root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? parent.width - 24px : parent.width - 94px; height: 18px; text: root.entry.kind; color: Theme.muted; font-size: 13px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
     DelayLabel { x: root.card-size == "宽松" ? 12px : root.width - 76px; y: root.card-size == "宽松" ? 80px : root.card-size == "紧凑" ? 36px : 56px; width: root.card-size == "宽松" ? root.width - 24px : 64px; value: root.entry.delay; align-right: root.card-size != "宽松"; phase:root.entry.phase;busy:root.busy || root.entry.phase!=""; test => { root.test(root.entry.name); } }
 }
@@ -367,7 +442,7 @@ component FeedTab inherits Rectangle {
     height:32px; width: max(80px, text.preferred-width + 28px); border-radius: root.selected ? 16px : 10px;
     background: root.selected ? Theme.accent : touch.has-hover ? Theme.selected : (Theme.dark ? #35353c : #efedf1);
     accessible-role:button;accessible-label:root.label;accessible-action-default=>{root.clicked();}
-    text := Text { text:root.label; x:14px; width:parent.width - 28px; height:parent.height; vertical-alignment:center; font-size: 13px * Appearance.text-scale; font-weight:600; color:root.selected ? (Theme.dark ? #17212f : white) : Theme.muted; }
+    text := Text { text:root.label; x:14px; width:parent.width - 28px; height:parent.height; vertical-alignment:center; font-size: 13px * Appearance.text-scale; font-weight:600; color:root.selected ? Theme.on-accent : Theme.muted; }
     touch := TouchArea { mouse-cursor:pointer; clicked => {root.clicked();} }
 }
 export struct RequestColumn { id:string, label:string, left:float, size:float, numeric:bool, mark:string }
@@ -647,6 +722,63 @@ export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     // theme.dart _FontFamilyItem: "" is the default font.
     in-out property <string> font-family;
+    // theme.dart _PrimaryColorItem.
+    in property <[ThemeSwatch]> theme-colors;
+    in property <string> theme-color-style: "vivid";
+    in property <string> theme-color-style-label: "鲜明";
+    in property <bool> theme-colors-default: true;
+    // _handleAdd: the sheet starts from the chosen colour, or the system's.
+    in property <string> theme-add-hex: "007AFF";
+    pure callback theme-preview(string, string) -> ThemePreview;
+    property <string> theme-menu-key;
+    property <string> theme-menu-hex;
+    property <length> theme-menu-x;
+    property <length> theme-menu-y;
+    property <string> theme-confirm;
+    property <string> theme-editing;
+    property <string> theme-draft;
+    property <ThemePreview> theme-draft-preview: root.theme-preview(root.theme-draft, root.theme-color-style);
+    // palette.dart: the mode, the grid's cells, the spectrum's picked point
+    // and the sliders' HSV, kept while they make the draft.
+    in property <[ThemeSwatch]> theme-grid;
+    property <string> theme-palette-mode: "grid";
+    property <string> theme-spectrum-hex;
+    property <float> theme-spectrum-x;
+    property <float> theme-spectrum-y;
+    property <float> theme-hue;
+    property <float> theme-saturation;
+    property <float> theme-value;
+    pure callback theme-hsv-hex(float, float, float) -> string;
+    pure callback theme-hsv-color(float, float, float) -> color;
+    pure callback theme-hsv-of(string) -> [float];
+    pure callback theme-spectrum-pick(float, float) -> string;
+    pure callback theme-spectrum-at(string) -> [float];
+    // _PaletteState._syncHsv: a gray drops its hue and black its saturation,
+    // so the sliders keep theirs until the colour comes from elsewhere.
+    function theme-sync-hsv() {
+        if root.theme-hsv-hex(root.theme-hue, root.theme-saturation, root.theme-value) != root.theme-draft {
+            root.theme-hue = root.theme-hsv-of(root.theme-draft)[0];
+            root.theme-saturation = root.theme-hsv-of(root.theme-draft)[1];
+            root.theme-value = root.theme-hsv-of(root.theme-draft)[2];
+        }
+    }
+    function theme-pick-hsv(h: float, s: float, v: float) {
+        root.theme-hue = h; root.theme-saturation = s; root.theme-value = v;
+        root.theme-draft = root.theme-hsv-hex(h, s, v);
+    }
+    function theme-pick-spectrum(x: float, y: float) {
+        root.theme-spectrum-x = max(0, min(1, x));
+        root.theme-spectrum-y = max(0, min(1, y));
+        root.theme-spectrum-hex = root.theme-spectrum-pick(root.theme-spectrum-x, root.theme-spectrum-y);
+        root.theme-draft = root.theme-spectrum-hex;
+        root.theme-sync-hsv();
+    }
+    function theme-open-color(editing: string, hex: string) {
+        root.theme-editing = editing;
+        root.theme-draft = hex;
+        root.theme-sync-hsv();
+        theme-color-sheet.show();
+    }
     // theme.dart: the text scale switch, the custom scale and the fonts the
     // picker lists (font_family.dart).
     in-out property <bool> text-scale-custom;
@@ -1064,6 +1196,128 @@ export component AppWindow inherits Window {
                 for family in root.font-families: Rectangle { height: 40px; border-radius: 10px; background: root.font-family == family ? Theme.selected : family-touch.has-hover ? Theme.side : transparent;
                     Text { x: 12px; width: parent.width - 24px; height: parent.height; text: family; font-family: family; color: Theme.text; vertical-alignment: center; overflow: elide; }
                     family-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", family, "", ""); font-popup.close(); } }
+                }
+            }
+        }
+    }
+    // _ColorSwatch.menuItems.
+    theme-swatch-menu := PopupWindow { x: min(root.theme-menu-x, root.width - 196px); y: min(root.theme-menu-y, root.height - 108px); width: 180px; height: 96px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003;
+            VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                MenuRow { height: 44px; label: "编辑"; has-submenu: false; clicked => { theme-swatch-menu.close(); root.theme-open-color(root.theme-menu-hex, root.theme-menu-hex); } }
+                MenuRow { height: 44px; label: "删除"; danger: true; has-submenu: false; clicked => { theme-swatch-menu.close(); root.theme-confirm = "delete"; theme-confirm-popup.show(); } }
+            }
+        }
+    }
+    theme-confirm-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(400px, root.width - 32px); height: 150px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 22px; drop-shadow-blur: 16px; drop-shadow-color: #0003;
+            VerticalLayout { padding: 20px; spacing: 16px;
+                Text { text: root.theme-confirm == "reset" ? "确定要重置吗？" : "确定删除当前颜色吗？"; color: Theme.text; font-size: 16px * Appearance.text-scale; wrap: word-wrap; vertical-stretch: 1; }
+                HorizontalLayout { spacing: 8px; alignment: end;
+                    Action { label: "取消"; clicked => { theme-confirm-popup.close(); } }
+                    Action { label: root.theme-confirm == "reset" ? "重置" : "删除"; primary: true; destructive: true; clicked => {
+                        theme-confirm-popup.close();
+                        if root.theme-confirm == "reset" { root.tool-action("appearance", "colors-reset", "", "", ""); } else { root.tool-action("appearance", "primary-color-delete", root.theme-menu-key, "", ""); }
+                    } }
+                }
+            }
+        }
+    }
+    // ListItem.options of ColorStyle.
+    theme-style-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 4 * 48px + 40px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        VerticalLayout { padding: 8px;
+            HorizontalLayout { height: 40px; padding-left: 14px; Text { text: "配色风格"; color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
+            for style in [{key: "vivid", label: "鲜明"}, {key: "tinted", label: "氛围"}, {key: "soft", label: "柔和"}, {key: "monochrome", label: "单色"}]: MenuRow {
+                height: 48px; label: style.label; has-submenu: false; detail: root.theme-color-style == style.key ? "✓" : "";
+                clicked => { theme-style-popup.close(); root.tool-action("appearance", "color-style", style.key, "", ""); }
+            }
+        }
+    }
+    // _CustomColorSheet: the light and dark previews and the hex field.
+    theme-color-sheet := PopupWindow { x: (root.width - self.width) / 2; y: max(16px, (root.height - 600px) / 2); width: min(440px, root.width - 32px); height: min(sheet-body.preferred-height, root.height - 32px); close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 22px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        sheet-body := VerticalLayout { padding: 18px; spacing: 14px;
+            HorizontalLayout { spacing: 8px; height: 32px;
+                Text { text: "自定义颜色"; color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                Rectangle { width: 32px; height: 32px; border-radius: 16px; background: root.theme-draft-preview.valid ? Theme.accent : Theme.side; opacity: root.theme-draft-preview.valid ? 1 : 0.5;
+                    accessible-role: button; accessible-label: "确定";
+                    Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: root.theme-draft-preview.valid ? Theme.on-accent : Theme.muted; }
+                    TouchArea { mouse-cursor: pointer; enabled: root.theme-draft-preview.valid; clicked => {
+                        theme-color-sheet.close();
+                        if root.theme-editing == "" { root.tool-action("appearance", "primary-color-add", root.theme-draft, "", ""); } else { root.tool-action("appearance", "primary-color-edit", root.theme-editing + " " + root.theme-draft, "", ""); }
+                    } }
+                }
+            }
+            Rectangle { border-radius: 20px; background: Theme.side; height: 120px;
+                HorizontalLayout { padding: 12px; spacing: 12px;
+                    ThemeMiniScreen { night: false; accent: root.theme-draft-preview.light; on-accent: root.theme-draft-preview.light-on; container: root.theme-draft-preview.light-container; }
+                    ThemeMiniScreen { night: true; accent: root.theme-draft-preview.dark; on-accent: root.theme-draft-preview.dark-on; container: root.theme-draft-preview.dark-container; }
+                    VerticalLayout { horizontal-stretch: 1; alignment: center; spacing: 6px;
+                        Caption { text: "十六进制"; }
+                        HorizontalLayout { spacing: 4px;
+                            Text { text: "#"; color: Theme.muted; font-family: "Consolas"; vertical-alignment: center; }
+                            LineEdit { text <=> root.theme-draft; font-size: 15px; input-type: text; edited => { root.theme-sync-hsv(); } }
+                        }
+                    }
+                }
+            }
+            // SegmentedControl: 网格 / 光谱 / 滑块.
+            Rectangle { height: 36px; border-radius: 18px; background: Theme.side;
+                for mode[i] in [{key: "grid", label: "网格"}, {key: "spectrum", label: "光谱"}, {key: "sliders", label: "滑块"}]: Rectangle {
+                    x: 3px + i * (parent.width - 6px) / 3; y: 3px; width: (parent.width - 6px) / 3; height: 30px; border-radius: 15px;
+                    background: root.theme-palette-mode == mode.key ? Theme.card : transparent;
+                    accessible-role: tab; accessible-label: mode.label;
+                    Text { text: mode.label; color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: root.theme-palette-mode == mode.key ? 600 : 400; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.theme-palette-mode = mode.key; } }
+                }
+            }
+            // _ColorGrid: 12 hues by 10 rows; the chosen cell is ringed.
+            if root.theme-palette-mode == "grid": grid := Rectangle { height: self.width * 10 / 12; border-radius: 8px; clip: true;
+                property <length> cell-w: self.width / 12;
+                property <length> cell-h: self.height / 10;
+                for cell[i] in root.theme-grid: Rectangle { x: mod(i, 12) * grid.cell-w; y: floor(i / 12) * grid.cell-h; width: grid.cell-w + 0.5px; height: grid.cell-h + 0.5px; background: cell.fill;
+                    if cell.hex == root.theme-draft: Rectangle { x: 1.5px; y: 1.5px; width: parent.width - 3.5px; height: parent.height - 3.5px; border-radius: 4px; border-width: 3px; border-color: cell.light-check ? white : black; }
+                }
+                TouchArea { mouse-cursor: pointer;
+                    function pick() {
+                        root.theme-draft = root.theme-grid[max(0, min(9, floor(self.mouse-y / grid.cell-h))) * 12 + max(0, min(11, floor(self.mouse-x / grid.cell-w)))].hex;
+                        root.theme-sync-hsv();
+                    }
+                    pointer-event(e) => { if e.kind == PointerEventKind.down { self.pick(); } }
+                    moved => { if self.pressed { self.pick(); } }
+                }
+            }
+            // _Spectrum: hue across, HSL lightness down at full saturation.
+            if root.theme-palette-mode == "spectrum": pad := Rectangle { height: self.width * 5 / 6; border-radius: 8px; clip: true;
+                property <[float]> at: root.theme-spectrum-at(root.theme-draft);
+                property <float> tx: root.theme-spectrum-hex == root.theme-draft ? root.theme-spectrum-x : self.at[0];
+                property <float> ty: root.theme-spectrum-hex == root.theme-draft ? root.theme-spectrum-y : self.at[1];
+                background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.667%, #00ff00 33.333%, #00ffff 50%, #0000ff 66.667%, #ff00ff 83.333%, #ff0000 100%);
+                Rectangle { background: @linear-gradient(180deg, #ffffff 0%, #ffffff00 50%, #00000000 50%, #000000 100%); }
+                Rectangle { x: pad.tx * pad.width - 14px; y: pad.ty * pad.height - 14px; width: 28px; height: 28px; border-radius: 14px; background: white; drop-shadow-blur: 5px; drop-shadow-offset-y: 1px; drop-shadow-color: #00000047;
+                    Rectangle { x: 3px; y: 3px; width: 22px; height: 22px; border-radius: 11px; background: root.theme-draft-preview.valid ? root.theme-hsv-color(root.theme-hue, root.theme-saturation, root.theme-value) : transparent; }
+                }
+                TouchArea { mouse-cursor: pointer;
+                    pointer-event(e) => { if e.kind == PointerEventKind.down { root.theme-pick-spectrum(self.mouse-x / pad.width, self.mouse-y / pad.height); } }
+                    moved => { if self.pressed { root.theme-pick-spectrum(self.mouse-x / pad.width, self.mouse-y / pad.height); } }
+                }
+            }
+            // _HsvSliders: hue, saturation and brightness on gradient pills.
+            if root.theme-palette-mode == "sliders": Rectangle { border-radius: 20px; background: Theme.side; height: sliders.preferred-height;
+                sliders := VerticalLayout { padding-left: 16px; padding-right: 16px; padding-top: 16px; padding-bottom: 20px; spacing: 20px;
+                    ThemeSlider { label: "色相"; value-text: round(root.theme-hue) + "°"; value: root.theme-hue / 360;
+                        stops: [root.theme-hsv-color(0, 1, 1), root.theme-hsv-color(60, 1, 1), root.theme-hsv-color(120, 1, 1), root.theme-hsv-color(180, 1, 1), root.theme-hsv-color(240, 1, 1), root.theme-hsv-color(300, 1, 1), root.theme-hsv-color(360, 1, 1)];
+                        thumb: root.theme-hsv-color(root.theme-hue, 1, 1);
+                        changed(v) => { root.theme-pick-hsv(v * 360, root.theme-saturation, root.theme-value); } }
+                    ThemeSlider { label: "饱和度"; value-text: round(root.theme-saturation * 100) + "%"; value: root.theme-saturation;
+                        stops: [root.theme-hsv-color(root.theme-hue, 0, root.theme-value), root.theme-hsv-color(root.theme-hue, 1, root.theme-value)];
+                        thumb: root.theme-hsv-color(root.theme-hue, root.theme-saturation, root.theme-value);
+                        changed(v) => { root.theme-pick-hsv(root.theme-hue, v, root.theme-value); } }
+                    ThemeSlider { label: "亮度"; value-text: round(root.theme-value * 100) + "%"; value: root.theme-value;
+                        stops: [root.theme-hsv-color(root.theme-hue, root.theme-saturation, 0), root.theme-hsv-color(root.theme-hue, root.theme-saturation, 1)];
+                        thumb: root.theme-hsv-color(root.theme-hue, root.theme-saturation, root.theme-value);
+                        changed(v) => { root.theme-pick-hsv(root.theme-hue, root.theme-saturation, v); } }
                 }
             }
         }
@@ -1594,7 +1848,7 @@ export component AppWindow inherits Window {
                             Caption {text:profile.state!="" ? profile.state : profile.subtitle;font-size: 12px * Appearance.text-scale;overflow:elide;color:profile.updating ? Theme.accent : profile.state!="" ? #c85858 : Theme.muted;}
                         }
                         Caption {x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? "更新中…" : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size: 12px * Appearance.text-scale;overflow:elide;}
-                        if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check.svg");x:5px;y:5px;width:14px;height:14px;colorize:white;}}
+                        if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check.svg");x:5px;y:5px;width:14px;height:14px;colorize:Theme.on-accent;}}
                         if card-touch.has-hover: IconAction {x:parent.width - 36px;y:2px;width:32px;height:28px;icon:@image-url("icons/ellipsis.svg");label:"配置操作（也可右键）";clicked=>{root.profile-menu-more=false;profile-actions.show();}}
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
                             Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
@@ -1676,7 +1930,7 @@ export component AppWindow inherits Window {
                 spacing:12px;
                 Rectangle {property <int> columns:max(1,floor(self.width/106px));height:ceil(root.log-chips.length/self.columns)*40px;
                     for chip[index] in root.log-chips: Rectangle {x:mod(index,parent.columns)*106px;y:floor(index/parent.columns)*40px;width:100px;height:34px;border-radius:17px;background:chip.selected ? Theme.accent : Theme.card;
-                        Text {text:chip.label;color:chip.selected ? (Theme.dark ? #002f64 : white) : Theme.text;font-size: 13px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
+                        Text {text:chip.label;color:chip.selected ? Theme.on-accent : Theme.text;font-size: 13px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.log-event("toggle-level",chip.value);}}
                     }
                 }
@@ -1769,6 +2023,46 @@ export component AppWindow inherits Window {
                         }
                         Caption { text: "纯黑模式用于深色主题，页面背景为纯黑。"; wrap: word-wrap; }
                     } }
+                    HorizontalLayout { spacing: 8px; height: 32px;
+                        Heading { text: "主题色彩"; horizontal-stretch: 1; vertical-alignment: center; }
+                        if !root.theme-colors-default: Rectangle { width: 32px; height: 32px; border-radius: 16px; background: reset-touch.has-hover ? Theme.selected : Theme.side;
+                            accessible-role: button; accessible-label: "重置";
+                            Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/reset.svg"); colorize: Theme.text; }
+                            reset-touch := TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.theme-confirm = "reset"; theme-confirm-popup.show(); } }
+                        }
+                    }
+                    swatches := Rectangle { border-radius: 28px; background: Theme.card; border-width: 1px; border-color: Theme.border;
+                        property <length> inner: self.width - 20px;
+                        property <int> columns: max(1, floor((self.inner + 6px) / 50px));
+                        property <length> gap: self.columns > 1 ? floor((self.inner - self.columns * 44px) / (self.columns - 1) / 1px) * 1px : 0px;
+                        property <int> rows: ceil((root.theme-colors.length + 1) / self.columns);
+                        height: 20px + self.rows * 44px + (self.rows - 1) * self.gap;
+                        for swatch[i] in root.theme-colors: ColorSwatch { item: swatch;
+                            x: 10px + mod(i, swatches.columns) * (44px + swatches.gap); y: 10px + floor(i / swatches.columns) * (44px + swatches.gap);
+                            pressed => { if !root.busy { root.tool-action("appearance", "primary-color", swatch.key, "", ""); } }
+                            menu(mx, my) => { root.theme-menu-key = swatch.key; root.theme-menu-hex = swatch.hex; root.theme-menu-x = self.absolute-position.x + mx; root.theme-menu-y = self.absolute-position.y + my; theme-swatch-menu.show(); }
+                        }
+                        Rectangle { property <int> i: root.theme-colors.length;
+                            x: 10px + mod(self.i, swatches.columns) * (44px + swatches.gap); y: 10px + floor(self.i / swatches.columns) * (44px + swatches.gap);
+                            width: 44px; height: 44px; border-radius: 22px; background: add-touch.has-hover ? Theme.selected : transparent;
+                            accessible-role: button; accessible-label: "添加";
+                            Rectangle { x: 6px; y: 6px; width: 32px; height: 32px; border-radius: 16px; background: Theme.side;
+                                Image { x: 6px; y: 6px; width: 20px; height: 20px; source: @image-url("icons/add.svg"); colorize: Theme.muted; }
+                            }
+                            add-touch := TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => {
+                                // _handleAdd: starts from the chosen colour, or the system's.
+                                root.theme-open-color("", root.theme-add-hex);
+                            } }
+                        }
+                    }
+                    Card { height: 56px;
+                        HorizontalLayout { padding-left: 18px; padding-right: 14px; spacing: 12px;
+                            Text { text: "配色风格"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.theme-color-style-label; color: Theme.muted; vertical-alignment: center; }
+                            Text { text: "›"; font-size: 20px * Appearance.text-scale; color: Theme.muted; vertical-alignment: center; }
+                        }
+                        TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { theme-style-popup.show(); } }
+                    }
                     Heading { text: "字体"; }
                     Card { height: 64px;
                         HorizontalLayout { padding-left: 18px; padding-right: 14px; spacing: 12px;
@@ -2144,7 +2438,7 @@ export component AppWindow inherits Window {
                 if root.mitm-body-mode==1: BodyTextView {text:root.mitm-body-text;vertical-stretch:1;
                     search-open<=>root.mitm-find-open;query<=>root.mitm-find-query;case-sensitive<=>root.mitm-find-case;regex<=>root.mitm-find-regex;
                     summary:root.mitm-find-summary;count:root.mitm-find-count;anchor:root.mitm-find-anchor;focus-offset:root.mitm-find-focus;selection-nonce:root.mitm-find-selection;focus-nonce:root.mitm-find-focus-nonce;
-                    foreground:Theme.text;surface:Theme.side;accent:Theme.accent;on-accent:Theme.dark ? #05294a : white;
+                    foreground:Theme.text;surface:Theme.side;accent:Theme.accent;on-accent:Theme.on-accent;
                     request(action)=>{root.mitm-find-event(action);}
                 }
                 if root.mitm-body-mode==2: Rectangle {vertical-stretch:1;

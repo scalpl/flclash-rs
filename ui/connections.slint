@@ -393,7 +393,7 @@ export component ConnectionsView inherits Rectangle {
                         Text {text:"取消";color:root.accent;horizontal-alignment:center;vertical-alignment:center;}
                         TouchArea {mouse-cursor:pointer;clicked=>{form.close();}}}
                     Rectangle {width:80px;height:36px;border-radius:18px;background:root.form-value != "" ? root.accent : root.raised;
-                        Text {text:"添加";color:root.form-value != "" ? (root.dark ? #172940 : white) : root.muted;horizontal-alignment:center;vertical-alignment:center;}
+                        Text {text:"添加";color:root.form-value != "" ? (root.dark ? Appearance.on-accent-dark : Appearance.on-accent-light) : root.muted;horizontal-alignment:center;vertical-alignment:center;}
                         TouchArea {enabled:root.form-value != "";mouse-cursor:pointer;clicked=>{root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
                 }
             }

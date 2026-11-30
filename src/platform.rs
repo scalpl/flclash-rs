@@ -503,6 +503,30 @@ pub fn system_text_scale() -> f64 {
     }
 }
 
+/// dynamic_color's Windows getAccentColor, read once at start as
+/// bootstrap.dart does: the Explorer accent (ABGR), else DWM's
+/// colorization colour. (The undocumented DwmGetColorizationParameters
+/// step between them is left out; its registry fallback stays.)
+pub fn system_accent_color() -> Option<u32> {
+    static ACCENT: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    *ACCENT.get_or_init(|| {
+        #[cfg(windows)]
+        {
+            use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+            let user = RegKey::predef(HKEY_CURRENT_USER);
+            let read = |path: &str, name: &str| user.open_subkey(path).and_then(|k| k.get_value::<u32, _>(name)).ok();
+            if let Some(abgr) = read(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentColorMenu") {
+                return Some((abgr & 0xFF00FF00) + ((abgr & 0xFF) << 16) + ((abgr & 0xFF0000) >> 16));
+            }
+            read(r"Software\Microsoft\Windows\DWM", "ColorizationColor")
+        }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    })
+}
+
 /// system_fonts.dart _directWriteFamilies: the system font collection's
 /// family names, en-us where a family has one, else its first name.
 pub fn system_font_families() -> Vec<String> {

@@ -673,7 +673,7 @@ mod tests {
                 )]),
             },
             network: crate::network::Network { stack: "gvisor".into(), keep_alive_idle: 60, ..Default::default() },
-            appearance: crate::appearance::Appearance { pure_black: true, font_family: Some("Segoe UI".into()), text_scale_enable: true, text_scale: 1.2 },
+            appearance: crate::appearance::Appearance { pure_black: true, font_family: Some("Segoe UI".into()), text_scale_enable: true, text_scale: 1.2, primary_color: None, color_style: crate::theme_color::ColorStyle::Soft, ..Default::default() },
             secret: "never-export".into(),
             ..Default::default()
         };
