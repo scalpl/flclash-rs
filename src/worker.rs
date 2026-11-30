@@ -608,6 +608,8 @@ pub fn run(
                             | "appearance"
                             | "requests"
                             | "core-hosts"
+                            | "ports"
+                            | "ports-reset"
                             | "append-system-dns"
                             | "mitm"
                             | "mitm-enable"
@@ -2445,6 +2447,50 @@ impl Worker {
             }
             // general.dart HostsItem / appendSystemDns: saved, then the owned
             // core reloads the runtime config.
+            // port_form.dart: saved, reloaded, then the system proxy and
+            // the MITM proxy follow a new mixed port.
+            "ports" | "ports-reset" => {
+                let Some(old_mixed) = self.settings.managed_port else {
+                    bail!("端口只适用于本程序启动的内核");
+                };
+                let controller = url::Url::parse(&self.settings.endpoint).ok().and_then(|u| u.port_or_known_default());
+                let (mixed, ports) = if action == "ports-reset" {
+                    (crate::ports::DEFAULT_MIXED, crate::ports::InboundPorts::default())
+                } else {
+                    // The form sends the five fields in one argument.
+                    let fields: Vec<&str> = a.split(' ').collect();
+                    let arg = |i: usize| fields.get(i).copied().unwrap_or("");
+                    crate::ports::parse(&[arg(0), arg(1), arg(2), arg(3), arg(4)], controller)?
+                };
+                if controller == Some(mixed) {
+                    bail!("请输入不同的端口");
+                }
+                let old = self.settings.inbound_ports;
+                if mixed != old_mixed {
+                    crate::ports::ensure_free(crate::ports::LABELS[0], mixed)?;
+                }
+                for (i, ((_, new), (_, before))) in ports.keys().into_iter().zip(old.keys()).enumerate() {
+                    if new != before {
+                        crate::ports::ensure_free(crate::ports::LABELS[i + 1], new)?;
+                    }
+                }
+                if mixed == old_mixed && ports == old {
+                    return Ok(());
+                }
+                let mut next = self.settings.clone();
+                next.managed_port = Some(mixed);
+                next.inbound_ports = ports;
+                self.settings_revision += 1;
+                self.save_runtime_settings(next, "端口")?;
+                if mixed != old_mixed {
+                    if self.mitm.is_some() {
+                        self.stop_mitm();
+                        self.refresh_mitm();
+                    }
+                    self.repoint_proxy()?;
+                }
+                return Ok(());
+            }
             "core-hosts" | "append-system-dns" => {
                 let mut next = self.settings.clone();
                 if action == "core-hosts" {

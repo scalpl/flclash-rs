@@ -293,8 +293,10 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 ## 常规页（2026-11-30）
 
-`lib/views/config/general.dart`（GeneralView 的六个 generateSection、UaItem、DelayTestTimeoutItem）、`lib/views/config/user_agents.dart`、`lib/state.dart:ua`、`lib/common/package.dart:ua`、`lib/common/request.dart:_clashDio`、`lib/common/http.dart:allowBadCertificate`、`lib/common/task.dart`（global-ua）、`lib/views/logs.dart:_buildMenuItems` → `ui/app.slint`（page 9、page 25、日志页菜单）、`src/http_prefs.rs`、`src/store.rs`。适配：原版 globalState.ua 为全局读取，这里由设置加载 / 保存时安装到 `http_prefs`，各下载客户端读取；拖动排序以上移 / 下移代替；ListItem.options 为窗口居中的选项弹层。入站的端口 / 外部控制器与按需运行尚未迁移：本程序的控制器与代理端口由自身管理，需要另行设计适配后再接入。
+`lib/views/config/general.dart`（GeneralView 的六个 generateSection、UaItem、DelayTestTimeoutItem）、`lib/views/config/user_agents.dart`、`lib/state.dart:ua`、`lib/common/package.dart:ua`、`lib/common/request.dart:_clashDio`、`lib/common/http.dart:allowBadCertificate`、`lib/common/task.dart`（global-ua）、`lib/views/logs.dart:_buildMenuItems` → `ui/app.slint`（page 9、page 25、日志页菜单）、`src/http_prefs.rs`、`src/store.rs`。适配：原版 globalState.ua 为全局读取，这里由设置加载 / 保存时安装到 `http_prefs`，各下载客户端读取；拖动排序以上移 / 下移代替；ListItem.options 为窗口居中的选项弹层。入站的外部控制器与按需运行尚未迁移：本程序的控制器与代理端口由自身管理，需要另行设计适配后再接入。
 
 内核分区（同日）：`general.dart:HostsItem`、`features/form/map_edit_view.dart`、`features/form/quick_edit.dart:showMapQuickEdit`、`common/input_entries.dart:parseMapInput`、`common/string.dart:splitByMultipleSeparators`、`common/task.dart`（hosts、appendSystemDns）→ `src/hosts_ui.rs`、`src/store.rs`、`src/worker.rs:save_runtime_settings`。适配：长按多选改为右键，拖动排序改为上移 / 下移；hosts 存于本程序设置（原版 patchClashConfig）。
 
 入站认证（同日）：`general.dart:AuthenticationItem / AuthenticationAccountItem / AuthenticationPasswordItem`、`models/config.dart:AuthenticationProps`、`common/string.dart:generateRandomSecret`、`common/task.dart:inboundConfigOf`、`common/http.dart:findProxyForReader` → `src/network.rs:Authentication`、`src/credentials.rs:random_text`、`src/mitm/proxy.rs:connect_target`、`src/worker.rs:proxy_credentials`。适配：MITM 代理是本程序自有的，向内核发 CONNECT 时带 Basic 凭据；Windows 系统代理不能携带凭据，与原版相同，浏览器会自行询问。
+
+入站端口（同日）：`general.dart:PortItem`、`general/port_form.dart`（validatePort、_handleReset）、`common/task.dart:inboundConfigOf` → `src/ports.rs`、`src/store.rs`（inbound_ports）、`src/worker.rs`（ports / ports-reset）。适配见 FUNCTIONAL_PARITY 常规行：混合端口映射到托管端口，额外检查控制器端口与占用。

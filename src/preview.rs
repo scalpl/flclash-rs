@@ -2995,6 +2995,9 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     crate::install_ua_check(&app);
     crate::hosts_ui::install(&app);
     crate::install_general_input_check(&app);
+    crate::install_port_check(&app);
+    app.set_port_mixed(17890);
+    app.set_port_controller(19090);
     let hosts = vec![
         ("api.example.com".to_string(), "1.1.1.1".to_string()),
         ("cdn.example.com".to_string(), "2.2.2.2, 2001:db8::2".to_string()),
@@ -3010,7 +3013,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // Switches save at once, as ConfigToggleItem does.
     click(1089.0, 509.0);
     assert!(!app.get_check_certificate());
-    click(1089.0, 643.0);
+    click(1089.0, 699.0);
     assert!(app.get_allow_lan());
     scroll(-1200.0);
     frame(&app, &surface, dir, "general-scrolled")?;
@@ -3054,6 +3057,25 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_auth_password("h7Gx2LmQ9vRt4BnW".into());
     scroll(-300.0);
     frame(&app, &surface, dir, "general-inbound-auth")?;
+    // PortItem: the form, a field at fault, then a save.
+    click(680.0, PORT_ROW_Y);
+    frame(&app, &surface, dir, "general-port-form")?;
+    assert_eq!(app.invoke_port_check("17890".into(), "19090".into(), "0".into(), "0".into(), "0".into()), "请输入不同的端口");
+    assert_eq!(app.invoke_port_check_index("17890".into(), "80".into(), "0".into(), "0".into(), "0".into()), 1);
+    app.set_port_edit(ModelRc::new(VecModel::from(["17890", "80", "0", "0", "0"].map(slint::SharedString::from).to_vec())));
+    app.set_port_issue("端口 必须在 1024 到 49151 之间".into());
+    app.set_port_issue_index(1);
+    frame(&app, &surface, dir, "general-port-form-issue")?;
+    app.set_port_edit(ModelRc::new(VecModel::from(["17891", "17892", "0", "0", "0"].map(slint::SharedString::from).to_vec())));
+    app.set_port_issue("".into());
+    app.set_port_issue_index(-1);
+    click(PORT_SAVE_X, PORT_SAVE_Y);
+    surface.set_size(PhysicalSize::new(620, 740));
+    click(400.0, PORT_ROW_Y);
+    frame(&app, &surface, dir, "general-port-form-narrow")?;
+    // 取消 at this width.
+    click(389.0, 193.0);
+    surface.set_size(PhysicalSize::new(1176, 816));
     click(680.0, AUTH_ACCOUNT_Y);
     frame(&app, &surface, dir, "general-auth-input")?;
     app.set_general_input_value(" : ".into());
@@ -3111,6 +3133,7 @@ broken".into(), "".into()));
     assert!(calls.iter().any(|c| c.starts_with("requests edit mihomo/1.19.0") && c.contains("mihomo/1.19.1")), "{calls:?}");
     assert!(calls.iter().any(|c| c.starts_with("core-hosts ") && c.contains("1.1.1.2")), "{calls:?}");
     assert!(calls.iter().any(|c| c == "network auth-username alice"), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "ports 17891 17892 0 0 0 "), "{calls:?}");
     std::fs::write(dir.join("general.txt"), calls.join("
 "))?;
     Ok(())
@@ -3127,7 +3150,10 @@ const LOG_LEVEL_Y: f32 = 160.0;
 const LOG_ERROR_Y: f32 = 261.0;
 const HOSTS_ROW_Y: f32 = 524.0;
 const HOSTS_FIRST_Y: f32 = 170.0;
-const AUTH_ACCOUNT_Y: f32 = 455.0;
+const AUTH_ACCOUNT_Y: f32 = 511.0;
+const PORT_ROW_Y: f32 = 343.0;
+const PORT_SAVE_X: f32 = 760.0;
+const PORT_SAVE_Y: f32 = 229.0;
 const AUTH_OK_X: f32 = 750.0;
 const AUTH_OK_Y: f32 = 245.0;
 const AUTH_ERROR_SHIFT: f32 = 30.0;

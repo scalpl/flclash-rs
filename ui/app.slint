@@ -1164,6 +1164,17 @@ export component AppWindow inherits Window {
     in-out property <string> general-input-value;
     in-out property <string> general-input-error;
     pure callback general-input-check(string, string) -> string;
+    // PortItem / _PortForm: the managed mixed port (0 when the core is not
+    // this app's), the four others and the form's fields.
+    in property <int> port-mixed;
+    in property <[int]> port-others: [0, 0, 0, 0];
+    in property <int> port-controller;
+    in-out property <[string]> port-edit: ["", "", "", "", ""];
+    in-out property <string> port-issue;
+    in-out property <int> port-issue-index: -1;
+    // The first fault's message and its field (-1 when none).
+    pure callback port-check(string, string, string, string, string) -> string;
+    pure callback port-check-index(string, string, string, string, string) -> int;
     callback hosts(string, string, string) -> string;
     in property <string> mitm-not-after;
     in property <bool> mitm-skip-verify;
@@ -2243,6 +2254,8 @@ export component AppWindow inherits Window {
                     Caption { text: "关闭证书校验后，订阅和备份可能遭中间人攻击。"; wrap: word-wrap; }
                     Heading { text: "入站"; }
                     Card { height: inbound-rows.preferred-height; inbound-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        MenuRow { label: "端口"; detail: root.port-mixed > 0 ? "" + root.port-mixed : "由外部内核决定"; has-submenu: false; opacity: root.port-mixed > 0 ? 1 : 0.6;
+                            clicked => { if root.port-mixed > 0 { root.port-edit = [root.port-mixed, root.port-others[0], root.port-others[1], root.port-others[2], root.port-others[3]]; root.port-issue = ""; root.port-issue-index = -1; port-form.show(); } } }
                         SwitchRow { label: "局域网代理"; checked: root.allow-lan; enabled: !root.busy; toggled => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
                         SwitchRow { label: "认证"; checked: root.auth-enabled; enabled: !root.busy; toggled => { root.tool-action("network", "authentication", root.auth-enabled ? "false" : "true", "", ""); } }
                         if root.auth-enabled: MenuRow { label: "账号"; detail: root.auth-username; has-submenu: false; clicked => { root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; general-input.show(); } }
@@ -2791,6 +2804,32 @@ export component AppWindow inherits Window {
     }
     mitm-host-delete:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(440px,root.width - 40px);height:170px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Caption {text:"确定删除选中的主机名吗？";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-host-delete.close();}}Action {label:"删除";primary:true;destructive:true;clicked=>{mitm-host-delete.close();root.mitm-host("delete","","");}}}}}
+    }
+    // general/port_form.dart: the five ports, checked as they are typed,
+    // and 重置 after a confirmation.
+    port-form:=PopupWindow {x:(root.width - self.width)/2;y:max(16px,(root.height - 440px)/2);width:min(480px,root.width - 40px);height:port-form-body.preferred-height;close-policy:no-auto-close;
+        Card {port-form-body := VerticalLayout {padding:24px;spacing:10px;
+            HorizontalLayout {spacing:8px;Heading {text:"端口";vertical-alignment:center;horizontal-stretch:1;}Action {label:"取消";clicked=>{port-form.close();}}
+                Action {label:"保存";primary:true;clicked=>{root.port-issue=root.port-check(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);root.port-issue-index=root.port-check-index(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);if root.port-issue=="" {root.tool-action("ports",root.port-edit[0] + " " + root.port-edit[1] + " " + root.port-edit[2] + " " + root.port-edit[3] + " " + root.port-edit[4],"","","");port-form.close();}}}}
+            for label[i] in ["混合端口", "端口", "Socks端口", "Redir端口", "Tproxy端口"]: HorizontalLayout {spacing:12px;
+                Text {text:label;color:root.port-issue-index == i ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text;font-size: 15px * Appearance.text-scale;vertical-alignment:center;width:110px;}
+                LineEdit {horizontal-stretch:1;input-type:number;placeholder-text:"必填";text:root.port-edit[i];edited(value)=>{root.port-edit[i]=value;root.port-issue=root.port-check(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);root.port-issue-index=root.port-check-index(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);}}
+            }
+            if root.port-issue != "": Caption {text:root.port-issue;color:#c85858;wrap:word-wrap;}
+            Rectangle {height:1px;background:Theme.border;}
+            MenuRow {height:44px;label:"重置";has-submenu:false;clicked=>{port-reset-confirm.show();}}
+        }}
+    }
+    port-reset-confirm:=PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(400px,root.width - 32px);height:150px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:22px;border-width:1px;border-color:Theme.border;drop-shadow-blur:16px;drop-shadow-color:#0003;
+            VerticalLayout {padding:20px;spacing:16px;
+                Text {text:"确定要重置吗？";color:Theme.text;font-size: 16px * Appearance.text-scale;wrap:word-wrap;vertical-stretch:1;}
+                HorizontalLayout {spacing:8px;alignment:end;
+                    Action {label:"取消";clicked=>{port-reset-confirm.close();}}
+                    Action {label:"重置";primary:true;destructive:true;clicked=>{port-reset-confirm.close();port-form.close();root.tool-action("ports-reset","","","","");}}
+                }
+            }
+        }
     }
     // ListItem.input of ConfigTextItem: one field, its label as the title.
     general-input:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:general-input-body.preferred-height;close-policy:no-auto-close;

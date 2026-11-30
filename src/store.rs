@@ -46,6 +46,9 @@ pub struct Settings {
     pub hosts: Vec<(String, String)>,
     /// networkSetting.appendSystemDns.
     pub append_system_dns: bool,
+    /// port_form.dart's HTTP, SOCKS, redir and TProxy ports beside the
+    /// managed mixed port.
+    pub inbound_ports: crate::ports::InboundPorts,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -85,6 +88,7 @@ impl Default for Settings {
             requests: Default::default(),
             hosts: Vec::new(),
             append_system_dns: false,
+            inbound_ports: Default::default(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -742,8 +746,8 @@ impl Store {
         yaml["global-ua"] = settings.requests.ua().into();
         if let Some(port) = settings.managed_port {
             yaml["mixed-port"] = port.into();
-            for key in ["port", "socks-port", "redir-port", "tproxy-port"] {
-                yaml[key] = 0.into();
+            for (key, port) in settings.inbound_ports.keys() {
+                yaml[key] = port.into();
             }
             if overrides["allow-lan"].as_bool() == Some(true)
                 && overrides.get("bind-address").is_none()
@@ -984,11 +988,14 @@ mod tests {
         settings.hosts = vec![("a.example".into(), "1.1.1.1, 2.2.2.2".into())];
         settings.append_system_dns = true;
         settings.requests.global_ua = Some("mihomo".into());
+        settings.inbound_ports.socks = 17893;
         let runtime = store.runtime(&settings).unwrap();
         let yaml: serde_yaml::Value = serde_yaml::from_slice(&fs::read(runtime).unwrap()).unwrap();
         assert_eq!(yaml["hosts"]["a.example"], serde_yaml::from_str::<serde_yaml::Value>("[1.1.1.1, 2.2.2.2]").unwrap());
         assert_eq!(yaml["dns"]["nameserver"].as_sequence().unwrap().last().unwrap(), "system://");
         assert_eq!(yaml["global-ua"].as_str(), Some("mihomo"));
+        // port_form.dart: the other inbound ports beside the managed one.
+        assert_eq!((yaml["mixed-port"].as_u64(), yaml["socks-port"].as_u64(), yaml["port"].as_u64()), (Some(17890), Some(17893), Some(0)));
         settings.endpoint = "http://192.0.2.1:9090".into();
         assert!(store.runtime(&settings).is_err());
         std::fs::remove_dir_all(dir).unwrap();

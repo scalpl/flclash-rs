@@ -26,6 +26,7 @@ mod connection_detail;
 mod connection_filter;
 mod connection_log;
 mod history;
+mod ports;
 mod hosts_ui;
 mod http_prefs;
 mod hotkeys;
@@ -200,6 +201,20 @@ pub(crate) fn install_general_input_check(window: &AppWindow) {
     window.on_general_input_check(|key, value| match network::Network::default().edit(&key, &value) {
         Ok(_) => SharedString::new(),
         Err(error) => error.to_string().into(),
+    });
+}
+
+/// _PortFormState._issues: the first field at fault and its message.
+pub(crate) fn install_port_check(window: &AppWindow) {
+    let weak = window.as_weak();
+    window.on_port_check(move |m, h, s, r, t| {
+        let controller = weak.upgrade().and_then(|w| u16::try_from(w.get_port_controller()).ok()).filter(|p| *p > 0);
+        ports::issue(&[m.as_str(), h.as_str(), s.as_str(), r.as_str(), t.as_str()], controller).map(|i| i.1).unwrap_or_default().into()
+    });
+    let weak = window.as_weak();
+    window.on_port_check_index(move |m, h, s, r, t| {
+        let controller = weak.upgrade().and_then(|w| u16::try_from(w.get_port_controller()).ok()).filter(|p| *p > 0);
+        ports::issue(&[m.as_str(), h.as_str(), s.as_str(), r.as_str(), t.as_str()], controller).map_or(-1, |i| i.0 as i32)
     });
 }
 
@@ -1011,6 +1026,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     install_ua_check(&window);
     install_general_input_check(&window);
+    install_port_check(&window);
     window.on_save_general(move |allow_lan, log, process| {
         let json = serde_json::json!({"allow-lan": allow_lan,
             "log-level": log.as_str(), "find-process-mode": process.as_str()});
@@ -1151,7 +1167,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 dashboard_controller
                     .borrow_mut()
                     .preferences(&window, s.settings.dashboard_view.clone());
-                window.set_endpoint(s.settings.endpoint.into());
+                window.set_endpoint(s.settings.endpoint.as_str().into());
                 window.set_secret(s.settings.secret.into());
                 window.set_core_path(s.settings.core_path.into());
                 window.set_close_to_tray(s.settings.close_to_tray);
@@ -1402,6 +1418,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             hosts_ui::set_entries(&window, &s.settings.hosts, &takeover.hosts);
             window.set_append_system_dns(s.settings.append_system_dns);
+            // PortItem: only the owned core's ports are this app's to set.
+            window.set_port_mixed(s.settings.managed_port.map_or(0, i32::from));
+            let ports = s.settings.inbound_ports;
+            window.set_port_others(model(vec![ports.http as i32, ports.socks as i32, ports.redir as i32, ports.tproxy as i32]));
+            window.set_port_controller(url::Url::parse(&s.settings.endpoint).ok().and_then(|u| u.port_or_known_default()).map_or(0, i32::from));
             let auth = &s.settings.network.authentication;
             window.set_auth_enabled(auth.enable);
             window.set_auth_username(auth.username.as_str().into());
