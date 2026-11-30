@@ -850,6 +850,16 @@ impl Worker {
         Ok(changed)
     }
     /// The owned core's local mixed port, for downloads made through it.
+    /// The core's first `user:pass`, as upstream's findProxy sends it.
+    fn proxy_credentials(&self) -> Option<String> {
+        self.configs["authentication"]
+            .as_array()
+            .and_then(|a| a.first())
+            .and_then(Value::as_str)
+            .filter(|auth| auth.contains(':'))
+            .map(String::from)
+            .or_else(|| self.settings.network.authentication.credentials().into_iter().next())
+    }
     fn local_proxy(&self) -> Option<String> {
         if self.connected
             && url::Url::parse(&self.settings.endpoint)
@@ -2079,6 +2089,7 @@ impl Worker {
             data: self.store.dir.clone(),
             listen: SocketAddr::from(([127, 0, 0, 1], 0)),
             upstream: Some(SocketAddr::from(([127, 0, 0, 1], upstream))),
+            upstream_auth: self.proxy_credentials(),
             decrypt: self.module_hosts()?,
             capture: self.settings.mitm.capture,
             capture_entries: self
@@ -2500,7 +2511,14 @@ impl Worker {
             "network" => {
                 let next = self.settings.network.edit(a, args.get(1).map(String::as_str).unwrap_or(""))?;
                 self.settings_revision = self.settings_revision.wrapping_add(1);
+                let credentials = self.settings.network.authentication.credentials();
                 self.save_network(next)?;
+                // The MITM proxy dials the core with the credentials it started with.
+                if credentials != self.settings.network.authentication.credentials() && self.mitm.is_some() {
+                    self.stop_mitm();
+                    self.refresh_mitm();
+                    self.repoint_proxy()?;
+                }
                 return Ok(());
             }
             "proxy-behavior" => {
@@ -4976,8 +4994,12 @@ impl Worker {
             .or_else(|| self.configs["port"].as_u64().filter(|p| *p > 0))
             .context("内核未启用 HTTP 代理端口")?;
         let port = u16::try_from(port)?;
+        let mut proxy = reqwest::Proxy::all(format!("http://127.0.0.1:{port}"))?;
+        if let Some((user, pass)) = self.proxy_credentials().as_deref().and_then(|a| a.split_once(':')) {
+            proxy = proxy.basic_auth(user, pass);
+        }
         Ok(reqwest::blocking::Client::builder()
-            .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}"))?)
+            .proxy(proxy)
             .connect_timeout(Duration::from_secs(3))
             .timeout(Duration::from_secs(6))
             .build()?)

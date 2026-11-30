@@ -36,6 +36,7 @@ fn proxy(data: PathBuf, decrypt: Vec<String>, extra_roots: Vec<CertificateDer<'s
         data,
         listen: "127.0.0.1:0".parse().unwrap(),
         upstream: None,
+        upstream_auth: None,
         decrypt,
         capture: true,
         capture_entries: 20,

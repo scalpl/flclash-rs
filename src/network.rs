@@ -69,9 +69,34 @@ const MAX_UINT32: u64 = 0xFFFF_FFFF;
 /// constant.dart appName: the desktop TUN device (TunExt.coreJson).
 const DEVICE: &str = "FlClash";
 
+/// config.dart AuthenticationProps (networkSetting.authentication).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Authentication {
+    pub enable: bool,
+    pub username: String,
+    pub password: String,
+}
+
+/// input_limits.dart: TextInputLimits.userName and password.
+pub const USERNAME_MAX: usize = 128;
+pub const PASSWORD_MAX: usize = 512;
+
+impl Authentication {
+    /// AuthenticationPropsExt.credentials.
+    pub fn credentials(&self) -> Vec<String> {
+        if self.enable && !self.username.is_empty() {
+            vec![format!("{}:{}", self.username, self.password)]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Network {
+    pub authentication: Authentication,
     pub bypass_domain: Vec<String>,
     /// NetworkProps.pacMode / pacScript (v0.9.4 7633c3c).
     pub pac_mode: bool,
@@ -89,6 +114,7 @@ impl Default for Network {
     /// NetworkProps(), defaultClashConfig and defaultTun.
     fn default() -> Self {
         Self {
+            authentication: Authentication::default(),
             bypass_domain: default_bypass_domain(),
             pac_mode: false,
             pac_script: crate::system_proxy::DEFAULT_PAC_SCRIPT.into(),
@@ -124,6 +150,10 @@ impl Network {
         }
         if self.pac_script.len() > 1024 * 1024 {
             bail!("PAC 脚本过长");
+        }
+        let auth = &self.authentication;
+        if auth.username.contains(':') || auth.username.chars().count() > USERNAME_MAX || auth.password.chars().count() > PASSWORD_MAX {
+            bail!("认证账号或密码无效");
         }
         Ok(())
     }
@@ -162,6 +192,36 @@ impl Network {
             "disable-keep-alive" => next.disable_keep_alive = value == "true",
             "keep-alive-idle" => next.keep_alive_idle = number("TCP 保持活动空闲时间")?,
             "keep-alive-interval" => next.keep_alive_interval = number("TCP保持活动间隔")?,
+            // general.dart AuthenticationItem: turning it on with no account
+            // generates one (8 letters) and a password (16).
+            "authentication" => {
+                next.authentication.enable = value == "true";
+                if next.authentication.enable && next.authentication.username.is_empty() {
+                    next.authentication.username = crate::credentials::random_text(8)?;
+                    next.authentication.password = crate::credentials::random_text(16)?;
+                }
+            }
+            // A colon would split user:pass in the wrong place.
+            "auth-username" => {
+                let value = value.trim().replace(':', "");
+                if value.is_empty() {
+                    bail!("账号不能为空");
+                }
+                if value.chars().count() > USERNAME_MAX {
+                    bail!("账号最多{USERNAME_MAX}个字符");
+                }
+                next.authentication.username = value;
+            }
+            "auth-password" => {
+                let value = value.trim();
+                if value.is_empty() {
+                    bail!("密码不能为空");
+                }
+                if value.chars().count() > PASSWORD_MAX {
+                    bail!("密码最多{PASSWORD_MAX}个字符");
+                }
+                next.authentication.password = value.into();
+            }
             _ => bail!("未知的网络设置"),
         }
         next.validate()?;
@@ -181,6 +241,9 @@ impl Network {
     /// task.dart, after the overrides: interface-name, keep-alive, the
     /// TUN's core keys and the private-route bypass.
     pub fn after_overrides(&self, yaml: &mut Value) {
+        // inboundConfigOf: the app's credentials, and no profile exemption.
+        yaml["authentication"] = Value::Sequence(self.authentication.credentials().into_iter().map(Value::from).collect());
+        yaml["skip-auth-prefixes"] = Value::Sequence(Vec::new());
         match self.interface_name_mode.as_str() {
             "follow" => {}
             "custom" => yaml["interface-name"] = self.interface_name.clone().into(),
@@ -251,4 +314,27 @@ mod tests {
         assert_eq!(y["interface-name"], "eth9");
         assert!(y["tun"].get("route-exclude-address").is_none());
     }
+
+    #[test]
+    fn authentication_generates_credentials_and_reaches_the_runtime() {
+        let on = Network::default().edit("authentication", "true").unwrap();
+        let auth = &on.authentication;
+        assert!(auth.enable && auth.username.len() == 8 && auth.password.len() == 16);
+        assert!(auth.username.chars().chain(auth.password.chars()).all(|c| c.is_ascii_alphanumeric()));
+        // Turning it off and on keeps the account.
+        let again = on.edit("authentication", "false").unwrap().edit("authentication", "true").unwrap();
+        assert_eq!(again.authentication.username, auth.username);
+        let named = on.edit("auth-username", " us:er ").unwrap().edit("auth-password", " p:w ").unwrap();
+        assert_eq!(named.authentication.credentials(), ["user:p:w"]);
+        assert!(on.edit("auth-username", " : ").is_err());
+        assert!(on.edit("auth-password", "  ").is_err());
+        let mut yaml: Value = serde_yaml::from_str("authentication: ['old:x']
+skip-auth-prefixes: [127.0.0.1/8]").unwrap();
+        named.after_overrides(&mut yaml);
+        assert_eq!(yaml["authentication"], serde_yaml::from_str::<Value>("['user:p:w']").unwrap());
+        assert_eq!(yaml["skip-auth-prefixes"], serde_yaml::from_str::<Value>("[]").unwrap());
+        Network::default().after_overrides(&mut yaml);
+        assert_eq!(yaml["authentication"], serde_yaml::from_str::<Value>("[]").unwrap());
+    }
+
 }

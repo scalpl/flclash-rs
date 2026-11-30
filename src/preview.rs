@@ -2994,6 +2994,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_ua_selected("clash.meta".into());
     crate::install_ua_check(&app);
     crate::hosts_ui::install(&app);
+    crate::install_general_input_check(&app);
     let hosts = vec![
         ("api.example.com".to_string(), "1.1.1.1".to_string()),
         ("cdn.example.com".to_string(), "2.2.2.2, 2001:db8::2".to_string()),
@@ -3046,6 +3047,22 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "general-user-agents-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    // AuthenticationItem: account and password rows, ListItem.input.
+    app.set_page(9);
+    app.set_auth_enabled(true);
+    app.set_auth_username("Zq8mKp2a".into());
+    app.set_auth_password("h7Gx2LmQ9vRt4BnW".into());
+    scroll(-300.0);
+    frame(&app, &surface, dir, "general-inbound-auth")?;
+    click(680.0, AUTH_ACCOUNT_Y);
+    frame(&app, &surface, dir, "general-auth-input")?;
+    app.set_general_input_value(" : ".into());
+    click(AUTH_OK_X, AUTH_OK_Y);
+    assert_eq!(app.get_general_input_error(), "账号不能为空");
+    frame(&app, &surface, dir, "general-auth-input-empty")?;
+    app.set_general_input_value("alice".into());
+    click(AUTH_OK_X, AUTH_OK_Y + AUTH_ERROR_SHIFT);
+    scroll(300.0);
     // HostsItem: the list, an entry, the quick edit and selection.
     app.set_page(9);
     scroll(-1200.0);
@@ -3093,6 +3110,7 @@ broken".into(), "".into()));
     }
     assert!(calls.iter().any(|c| c.starts_with("requests edit mihomo/1.19.0") && c.contains("mihomo/1.19.1")), "{calls:?}");
     assert!(calls.iter().any(|c| c.starts_with("core-hosts ") && c.contains("1.1.1.2")), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "network auth-username alice"), "{calls:?}");
     std::fs::write(dir.join("general.txt"), calls.join("
 "))?;
     Ok(())
@@ -3109,6 +3127,10 @@ const LOG_LEVEL_Y: f32 = 160.0;
 const LOG_ERROR_Y: f32 = 261.0;
 const HOSTS_ROW_Y: f32 = 524.0;
 const HOSTS_FIRST_Y: f32 = 170.0;
+const AUTH_ACCOUNT_Y: f32 = 455.0;
+const AUTH_OK_X: f32 = 750.0;
+const AUTH_OK_Y: f32 = 245.0;
+const AUTH_ERROR_SHIFT: f32 = 30.0;
 const SWATCH_X: f32 = 268.0;
 const SWATCH_Y: f32 = 452.0;
 const STYLE_X: f32 = 680.0;

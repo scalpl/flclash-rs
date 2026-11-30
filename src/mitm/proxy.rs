@@ -40,6 +40,8 @@ pub struct Config {
     pub listen: SocketAddr,
     /// mihomo's mixed HTTP port; `None` dials the origin directly (tests).
     pub upstream: Option<SocketAddr>,
+    /// `user:pass` for the upstream's authentication, when it asks for one.
+    pub upstream_auth: Option<String>,
     /// Hostnames to decrypt, with the same leading `-` exclusion and `*` glob as
     /// the upstream list.
     pub decrypt: Vec<String>,
@@ -627,7 +629,7 @@ fn plain_inner(
 }
 fn tunnel(mut client: TcpStream, target: &str, shared: &Shared) -> Result<()> {
     let (host, port) = split_target(target)?;
-    let mut upstream = connect_target(shared.config.upstream, &host, port)?;
+    let mut upstream = connect_target(shared.config.upstream, shared.config.upstream_auth.as_deref(), &host, port)?;
     client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
     client.flush()?;
     client.set_read_timeout(None)?;
@@ -668,7 +670,7 @@ fn client_tls(
     port: u16,
     shared: &Shared,
 ) -> Result<StreamOwned<ClientConnection, TcpStream>> {
-    let stream = connect_target(shared.config.upstream, host, port)?;
+    let stream = connect_target(shared.config.upstream, shared.config.upstream_auth.as_deref(), host, port)?;
     let _ = stream.set_nodelay(true);
     let skip_verify = shared.module.lock().is_ok_and(|m| decrypts(&m.skip_verify, host));
     let mut config = if skip_verify {
@@ -1564,16 +1566,20 @@ fn respond_error<W: Write>(stream: &mut W, status: u16, message: &str) -> Result
     Ok(())
 }
 
-fn connect_target(proxy: Option<SocketAddr>, host: &str, port: u16) -> Result<TcpStream> {
+fn connect_target(proxy: Option<SocketAddr>, auth: Option<&str>, host: &str, port: u16) -> Result<TcpStream> {
     let mut stream = match proxy {
         Some(proxy) => {
             let mut stream = TcpStream::connect_timeout(&proxy, CONNECT_TIMEOUT)
                 .with_context(|| format!("无法连接上游代理 {proxy}"))?;
             stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
             stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
+            // inboundConfigOf's authentication: Basic over user:pass.
+            let authorization = auth
+                .map(|auth| format!("Proxy-Authorization: Basic {}\r\n", super::base64::encode(auth.as_bytes())))
+                .unwrap_or_default();
             write!(
                 stream,
-                "CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n"
+                "CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n{authorization}\r\n"
             )?;
             stream.flush()?;
             let response = {
@@ -2475,6 +2481,7 @@ mod tests {
             data,
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
+            upstream_auth: None,
             decrypt: Vec::new(),
             capture: true,
             capture_entries: 10,
@@ -2602,6 +2609,7 @@ mod tests {
             data,
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
+            upstream_auth: None,
             decrypt: Vec::new(),
             capture: true,
             capture_entries: 1,
@@ -2747,6 +2755,7 @@ mod tests {
             data: temporary(),
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
+            upstream_auth: None,
             decrypt: Vec::new(),
             capture: true,
             capture_entries: 10,
@@ -2878,13 +2887,15 @@ mod tests {
         assert_eq!(total, 3);
     }
 
-    fn connect_proxy() -> (SocketAddr, thread::JoinHandle<()>) {
+    /// A CONNECT proxy; its thread returns the Proxy-Authorization it got.
+    fn connect_proxy() -> (SocketAddr, thread::JoinHandle<Option<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let handle = thread::spawn(move || {
             let (mut client, _) = listener.accept().unwrap();
             let mut reader = BufReader::new(client.try_clone().unwrap());
             let head = read_head(&mut reader).unwrap().unwrap();
+            let authorization = head.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("proxy-authorization")).map(|(_, v)| v.clone());
             let target = head.line.split_whitespace().nth(1).unwrap().to_string();
             let (host, port) = split_target(&target).unwrap();
             let mut upstream = TcpStream::connect((host.as_str(), port)).unwrap();
@@ -2899,6 +2910,7 @@ mod tests {
             });
             let _ = std::io::copy(&mut upstream, &mut client);
             let _ = client.shutdown(std::net::Shutdown::Write);
+            authorization
         });
         (address, handle)
     }
@@ -2919,6 +2931,8 @@ mod tests {
             data,
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: Some(upstream),
+            // inboundConfigOf's authentication reaches the core's port.
+            upstream_auth: Some("user:pa:ss".into()),
             decrypt: Vec::new(),
             capture: false,
             capture_entries: 10,
@@ -2942,7 +2956,7 @@ mod tests {
         reader.read_exact(&mut answer).unwrap();
         assert_eq!(&answer, b"pong");
         echo_thread.join().unwrap();
-        proxy_thread.join().unwrap();
+        assert_eq!(proxy_thread.join().unwrap().as_deref(), Some("Basic dXNlcjpwYTpzcw=="));
         drop(reader);
         drop(client);
         drop(proxy);
@@ -2972,6 +2986,7 @@ mod tests {
             data,
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
+            upstream_auth: None,
             decrypt: Vec::new(),
             capture: true,
             capture_entries: 10,
@@ -3041,6 +3056,7 @@ mod tests {
             data: temporary(),
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
+            upstream_auth: None,
             decrypt: Vec::new(),
             capture: true,
             capture_entries: 10,
@@ -3117,6 +3133,7 @@ mod tests {
             data,
             listen: "127.0.0.1:0".parse().unwrap(),
             upstream: None,
+            upstream_auth: None,
             decrypt: Vec::new(),
             capture: true,
             capture_entries: 10,
@@ -3218,6 +3235,7 @@ mod tests {
                 data,
                 listen: "127.0.0.1:0".parse().unwrap(),
                 upstream: None,
+                upstream_auth: None,
                 decrypt: vec!["127.0.0.1".into()],
                 capture: false,
                 capture_entries: 10,
@@ -3291,6 +3309,7 @@ hello");
                 data,
                 listen: "127.0.0.1:0".parse().unwrap(),
                 upstream: None,
+                upstream_auth: None,
                 decrypt: vec!["127.0.0.1".into()],
                 capture: true,
                 capture_entries: 10,

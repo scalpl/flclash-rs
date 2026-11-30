@@ -20,6 +20,30 @@ pub fn random_secret() -> Result<String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// string.dart generateRandomSecret: letters and digits from the system
+/// generator, without modulo bias.
+#[cfg(windows)]
+pub fn random_text(length: usize) -> Result<String> {
+    use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+    const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let mut out = String::with_capacity(length);
+    while out.len() < length {
+        let mut bytes = [0u8; 64];
+        let status = unsafe { BCryptGenRandom(std::ptr::null_mut(), bytes.as_mut_ptr(), bytes.len() as u32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        if status < 0 {
+            bail!("无法生成随机文本");
+        }
+        // 248 = 4 * 62: larger bytes would favour the first letters.
+        for b in bytes.into_iter().filter(|b| *b < 248) {
+            if out.len() == length {
+                break;
+            }
+            out.push(CHARS[(b % 62) as usize] as char);
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(windows)]
 fn transform(input: &[u8], decrypt: bool) -> Result<Vec<u8>> {
     use windows_sys::Win32::{
@@ -84,6 +108,10 @@ pub fn unprotect(bytes: &[u8]) -> Result<String> {
 #[cfg(not(windows))]
 pub fn random_secret() -> Result<String> {
     bail!("此版本初始化仅支持 Windows")
+}
+#[cfg(not(windows))]
+pub fn random_text(_: usize) -> Result<String> {
+    bail!("此版本仅支持 Windows")
 }
 #[cfg(not(windows))]
 pub fn protect(_: &str) -> Result<Vec<u8>> {

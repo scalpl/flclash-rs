@@ -1154,6 +1154,16 @@ export component AppWindow inherits Window {
     in-out property <string> hosts-quick-text;
     in-out property <string> hosts-quick-error;
     in property <bool> append-system-dns;
+    // general.dart AuthenticationItem / Account / Password.
+    in property <bool> auth-enabled;
+    in property <string> auth-username;
+    in property <string> auth-password;
+    // ListItem.input: the field being edited, its title and text.
+    in-out property <string> general-input-key;
+    in-out property <string> general-input-title;
+    in-out property <string> general-input-value;
+    in-out property <string> general-input-error;
+    pure callback general-input-check(string, string) -> string;
     callback hosts(string, string, string) -> string;
     in property <string> mitm-not-after;
     in property <bool> mitm-skip-verify;
@@ -2234,6 +2244,9 @@ export component AppWindow inherits Window {
                     Heading { text: "入站"; }
                     Card { height: inbound-rows.preferred-height; inbound-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         SwitchRow { label: "局域网代理"; checked: root.allow-lan; enabled: !root.busy; toggled => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
+                        SwitchRow { label: "认证"; checked: root.auth-enabled; enabled: !root.busy; toggled => { root.tool-action("network", "authentication", root.auth-enabled ? "false" : "true", "", ""); } }
+                        if root.auth-enabled: MenuRow { label: "账号"; detail: root.auth-username; has-submenu: false; clicked => { root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; general-input.show(); } }
+                        if root.auth-enabled: MenuRow { label: "密码"; detail: root.auth-password; has-submenu: false; clicked => { root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; general-input.show(); } }
                     } }
                     Heading { text: "连接"; }
                     Card { height: connection-rows.preferred-height; connection-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
@@ -2778,6 +2791,13 @@ export component AppWindow inherits Window {
     }
     mitm-host-delete:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(440px,root.width - 40px);height:170px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Caption {text:"确定删除选中的主机名吗？";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-host-delete.close();}}Action {label:"删除";primary:true;destructive:true;clicked=>{mitm-host-delete.close();root.mitm-host("delete","","");}}}}}
+    }
+    // ListItem.input of ConfigTextItem: one field, its label as the title.
+    general-input:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:general-input-body.preferred-height;close-policy:no-auto-close;
+        Card {general-input-body := VerticalLayout {padding:24px;spacing:12px;Heading {text:root.general-input-title;}
+            LineEdit {text<=>root.general-input-value;accepted=>{root.general-input-error=root.general-input-check(root.general-input-key,root.general-input-value);if root.general-input-error=="" {root.tool-action("network",root.general-input-key,root.general-input-value,"","");general-input.close();}}}
+            if root.general-input-error != "": Caption {text:root.general-input-error;color:#c85858;wrap:word-wrap;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{general-input.close();}}Action {label:"确定";primary:true;clicked=>{root.general-input-error=root.general-input-check(root.general-input-key,root.general-input-value);if root.general-input-error=="" {root.tool-action("network",root.general-input-key,root.general-input-value,"","");general-input.close();}}}}}}
     }
     // _MapEntryForm: 键 and 值, checked on 确定.
     hosts-entry:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:hosts-entry-body.preferred-height;close-policy:no-auto-close;

@@ -195,6 +195,14 @@ pub(crate) fn install_ua_check(window: &AppWindow) {
     });
 }
 
+/// ConfigTextItem's validator: the field's own edit on a scratch copy.
+pub(crate) fn install_general_input_check(window: &AppWindow) {
+    window.on_general_input_check(|key, value| match network::Network::default().edit(&key, &value) {
+        Ok(_) => SharedString::new(),
+        Err(error) => error.to_string().into(),
+    });
+}
+
 pub(crate) fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     Rc::new(VecModel::from(items)).into()
 }
@@ -1002,6 +1010,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     install_ua_check(&window);
+    install_general_input_check(&window);
     window.on_save_general(move |allow_lan, log, process| {
         let json = serde_json::json!({"allow-lan": allow_lan,
             "log-level": log.as_str(), "find-process-mode": process.as_str()});
@@ -1393,6 +1402,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             hosts_ui::set_entries(&window, &s.settings.hosts, &takeover.hosts);
             window.set_append_system_dns(s.settings.append_system_dns);
+            let auth = &s.settings.network.authentication;
+            window.set_auth_enabled(auth.enable);
+            window.set_auth_username(auth.username.as_str().into());
+            window.set_auth_password(auth.password.as_str().into());
             configuration_ui::set_takeover(&window, takeover);
             window.set_status(s.status.into());
             let dns = if window.get_page() != 16 || !window.get_history_paused() {
