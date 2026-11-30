@@ -26,6 +26,7 @@ mod connection_detail;
 mod connection_filter;
 mod connection_log;
 mod history;
+mod hosts_ui;
 mod http_prefs;
 mod hotkeys;
 mod log_ui;
@@ -374,6 +375,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
     mitm_hosts_ui::install(&window);
+    hosts_ui::install(&window);
     group_icons::install(&window, store.dir.clone());
     group_icons::arm_window(group_icons::shared(&store.dir));
     let icon_picker = icon_picker::install(&window);
@@ -1389,6 +1391,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if window.get_net_bypass_takeover() != bypass.as_str() {
                 window.set_net_bypass_takeover(bypass.into());
             }
+            hosts_ui::set_entries(&window, &s.settings.hosts, &takeover.hosts);
+            window.set_append_system_dns(s.settings.append_system_dns);
             configuration_ui::set_takeover(&window, takeover);
             window.set_status(s.status.into());
             let dns = if window.get_page() != 16 || !window.get_history_paused() {

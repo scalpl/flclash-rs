@@ -55,6 +55,10 @@ struct Backup {
     #[serde(default)]
     requests: Option<crate::http_prefs::Requests>,
     #[serde(default)]
+    hosts: Option<Vec<(String, String)>>,
+    #[serde(default)]
+    append_system_dns: Option<bool>,
+    #[serde(default)]
     hotkeys: Option<Vec<crate::hotkeys::Binding>>,
     /// icon_sets.dart: the sets and recent icons (icon-sets.json).
     #[serde(default)]
@@ -179,6 +183,8 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         network: Some(settings.network.clone()),
         appearance: Some(settings.appearance.clone()),
         requests: Some(settings.requests.clone()),
+        hosts: Some(settings.hosts.clone()),
+        append_system_dns: Some(settings.append_system_dns),
         hotkeys: Some(settings.hotkeys.clone()),
         icon_sets: Some(crate::icon_sets::IconSets::load(&store.dir)),
         overrides: overrides(store)?,
@@ -380,6 +386,13 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     if let Some(requests) = backup.requests {
         requests.validate()?;
         restored_settings.requests = requests;
+    }
+    if let Some(hosts) = backup.hosts {
+        crate::hosts_ui::validate(&hosts)?;
+        restored_settings.hosts = hosts;
+    }
+    if let Some(append) = backup.append_system_dns {
+        restored_settings.append_system_dns = append;
     }
     if let Some(bindings) = backup.hotkeys {
         crate::hotkeys::validate(&bindings)?;
@@ -612,6 +625,8 @@ mod tests {
             network: None,
             appearance: None,
             requests: None,
+            hosts: None,
+            append_system_dns: None,
             hotkeys: None,
             icon_sets: None,
             config_resources: None,
@@ -775,6 +790,8 @@ mod tests {
             network: None,
             appearance: None,
             requests: None,
+            hosts: None,
+            append_system_dns: None,
             hotkeys: None,
             icon_sets: None,
             overrides: "ipv6: true".into(),

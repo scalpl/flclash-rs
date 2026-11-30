@@ -2149,7 +2149,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     // section sits below the fold.
     let scroll_general = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(600.0, 500.0), delta_x: 0.0, delta_y: dy });
     scroll_general(-1200.0);
-    click(1089.0, 424.0);
+    click(1089.0, 312.0);
     assert!(
         behavior_calls
             .borrow()
@@ -2157,7 +2157,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "8000 ms"),
         "auto-close switch must dispatch its updated value"
     );
-    click(680.0, 312.0);
+    click(680.0, 200.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
     click(588.0, 332.0);
     frame(&app, &surface, dir, "general-timeout-selected")?;
@@ -2993,6 +2993,13 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_ua_entries(ModelRc::new(VecModel::from(requests.entries().into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
     app.set_ua_selected("clash.meta".into());
     crate::install_ua_check(&app);
+    crate::hosts_ui::install(&app);
+    let hosts = vec![
+        ("api.example.com".to_string(), "1.1.1.1".to_string()),
+        ("cdn.example.com".to_string(), "2.2.2.2, 2001:db8::2".to_string()),
+        ("ads.example.net".to_string(), "0.0.0.0".to_string()),
+    ];
+    crate::hosts_ui::set_entries(&app, &hosts, &[("ads.example.net".to_string(), "广告过滤".to_string())]);
     app.set_open_logs(true);
     app.set_page(9);
     frame(&app, &surface, dir, "general")?;
@@ -3006,7 +3013,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     assert!(app.get_allow_lan());
     scroll(-1200.0);
     frame(&app, &surface, dir, "general-scrolled")?;
-    click(680.0, 312.0);
+    click(680.0, 200.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
     click(GENERAL_TIMEOUT_X, GENERAL_TIMEOUT_Y);
     frame(&app, &surface, dir, "general-timeout-after")?;
@@ -3039,6 +3046,38 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "general-user-agents-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    // HostsItem: the list, an entry, the quick edit and selection.
+    app.set_page(9);
+    scroll(-1200.0);
+    frame(&app, &surface, dir, "general-core-hosts")?;
+    click(680.0, HOSTS_ROW_Y);
+    assert_eq!(app.get_page(), 26, "Hosts opens its list");
+    frame(&app, &surface, dir, "general-hosts")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "general-hosts-dark")?;
+    app.set_dark(false);
+    click(600.0, HOSTS_FIRST_Y);
+    frame(&app, &surface, dir, "general-hosts-edit")?;
+    app.set_hosts_edit_key("cdn.example.com".into());
+    app.set_hosts_error(app.invoke_hosts("save".into(), "0".into(), "cdn.example.com
+1.1.1.1".into()));
+    assert_eq!(app.get_hosts_error(), "键当前已存在");
+    frame(&app, &surface, dir, "general-hosts-exists")?;
+    app.set_hosts_error(app.invoke_hosts("save".into(), "0".into(), "api.example.com
+1.1.1.2".into()));
+    assert_eq!(app.get_hosts_error(), "");
+    // 取消 closes the form.
+    click(657.0, 363.0);
+    app.set_hosts_quick_text(app.invoke_hosts("text".into(), "".into(), "".into()));
+    app.set_hosts_quick_error(app.invoke_hosts("quick".into(), "a.com 1.1.1.1
+broken".into(), "".into()));
+    assert_eq!(app.get_hosts_quick_error(), "第 2 行：值不能为空");
+    pointer(600.0, HOSTS_FIRST_Y, slint::platform::PointerEventButton::Right);
+    frame(&app, &surface, dir, "general-hosts-selected")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "general-hosts-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.invoke_hosts("clear".into(), "".into(), "".into());
     app.set_page(5);
     frame(&app, &surface, dir, "logs-menu-closed")?;
     click(1098.0, 44.0);
@@ -3053,6 +3092,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         assert!(calls.iter().any(|c| c.starts_with(expected)), "missing {expected}: {calls:?}");
     }
     assert!(calls.iter().any(|c| c.starts_with("requests edit mihomo/1.19.0") && c.contains("mihomo/1.19.1")), "{calls:?}");
+    assert!(calls.iter().any(|c| c.starts_with("core-hosts ") && c.contains("1.1.1.2")), "{calls:?}");
     std::fs::write(dir.join("general.txt"), calls.join("
 "))?;
     Ok(())
@@ -3067,6 +3107,8 @@ const UA_OK_Y: f32 = 475.0;
 const LOG_LEVEL_X: f32 = 1000.0;
 const LOG_LEVEL_Y: f32 = 160.0;
 const LOG_ERROR_Y: f32 = 261.0;
+const HOSTS_ROW_Y: f32 = 524.0;
+const HOSTS_FIRST_Y: f32 = 170.0;
 const SWATCH_X: f32 = 268.0;
 const SWATCH_Y: f32 = 452.0;
 const STYLE_X: f32 = 680.0;

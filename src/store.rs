@@ -42,6 +42,10 @@ pub struct Settings {
     pub appearance: crate::appearance::Appearance,
     /// general.dart's 请求 section: user agents and certificate checking.
     pub requests: crate::http_prefs::Requests,
+    /// patchClashConfig.hosts, in the order they were added.
+    pub hosts: Vec<(String, String)>,
+    /// networkSetting.appendSystemDns.
+    pub append_system_dns: bool,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -79,6 +83,8 @@ impl Default for Settings {
             network: Default::default(),
             appearance: Default::default(),
             requests: Default::default(),
+            hosts: Vec::new(),
+            append_system_dns: false,
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -250,6 +256,7 @@ impl Store {
         s.proxy_behavior.validate()?;
         crate::hotkeys::validate(&s.hotkeys)?;
         s.requests.validate()?;
+        crate::hosts_ui::validate(&s.hosts)?;
         if !s.secret.is_empty() {
             self.write("secret.dpapi", &crate::credentials::protect(&s.secret)?)?;
         } else if self.dir.join("secret.dpapi").exists() {
@@ -709,7 +716,12 @@ impl Store {
         // task.dart (v0.9.4 5766b05): module hosts and DNS edits go over the
         // profile and the app's overrides; their TUN routes feed only
         // Android's VPN upstream.
+        // task.dart: the app's hosts over the profile's, then the modules'.
+        crate::hosts_ui::apply(&mut yaml, &settings.hosts);
         crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
+        if settings.append_system_dns {
+            crate::hosts_ui::append_system_dns(&mut yaml);
+        }
         // task.dart: the app's section is written over every profile's
         // `mitm`, so a profile never turns MITM on. Only upstream's private
         // core reads that section; this app's MITM proxy reads the app's
@@ -966,6 +978,17 @@ mod tests {
         assert_eq!(yaml["mixed-port"].as_u64(), Some(17890));
         assert_eq!(yaml["dns"]["enable"].as_bool(), Some(true));
         assert_eq!(yaml["profile"]["store-selected"].as_bool(), Some(false));
+        assert_eq!(yaml["global-ua"].as_str(), Some(crate::http_prefs::default_ua().as_str()));
+        assert!(yaml["dns"]["nameserver"].as_sequence().is_none_or(|l| !l.iter().any(|v| v == "system://")));
+        // general.dart: the app's hosts and appendSystemDns reach the runtime.
+        settings.hosts = vec![("a.example".into(), "1.1.1.1, 2.2.2.2".into())];
+        settings.append_system_dns = true;
+        settings.requests.global_ua = Some("mihomo".into());
+        let runtime = store.runtime(&settings).unwrap();
+        let yaml: serde_yaml::Value = serde_yaml::from_slice(&fs::read(runtime).unwrap()).unwrap();
+        assert_eq!(yaml["hosts"]["a.example"], serde_yaml::from_str::<serde_yaml::Value>("[1.1.1.1, 2.2.2.2]").unwrap());
+        assert_eq!(yaml["dns"]["nameserver"].as_sequence().unwrap().last().unwrap(), "system://");
+        assert_eq!(yaml["global-ua"].as_str(), Some("mihomo"));
         settings.endpoint = "http://192.0.2.1:9090".into();
         assert!(store.runtime(&settings).is_err());
         std::fs::remove_dir_all(dir).unwrap();

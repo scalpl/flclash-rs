@@ -607,6 +607,8 @@ pub fn run(
                             | "theme-mode"
                             | "appearance"
                             | "requests"
+                            | "core-hosts"
+                            | "append-system-dns"
                             | "mitm"
                             | "mitm-enable"
                             | "mitm-hostname"
@@ -2428,6 +2430,23 @@ impl Worker {
                 self.upload_bars.iter_mut().for_each(|v| *v = 0);
                 self.download_bars.iter_mut().for_each(|v| *v = 0);
                 self.last_poll = Instant::now() - Duration::from_secs(3);
+                return Ok(());
+            }
+            // general.dart HostsItem / appendSystemDns: saved, then the owned
+            // core reloads the runtime config.
+            "core-hosts" | "append-system-dns" => {
+                let mut next = self.settings.clone();
+                if action == "core-hosts" {
+                    next.hosts = serde_json::from_str(a).context("无效的 Hosts")?;
+                } else {
+                    next.append_system_dns = match a {
+                        "true" => true,
+                        "false" => false,
+                        _ => bail!("无效的追加系统DNS设置"),
+                    };
+                }
+                self.settings_revision += 1;
+                self.save_runtime_settings(next, if action == "core-hosts" { "Hosts" } else { "追加系统DNS" })?;
                 return Ok(());
             }
             "requests" => {
@@ -4609,6 +4628,49 @@ impl Worker {
         } else {
             "网络设置已保存".into()
         };
+        Ok(())
+    }
+    /// Settings that reach the runtime config (hosts, appendSystemDns):
+    /// saved, checked by the real core and reloaded into a local one; a
+    /// failure restores the old settings and runtime.
+    fn save_runtime_settings(&mut self, next: Settings, label: &str) -> Result<()> {
+        self.delays.cancel();
+        let old = self.settings.clone();
+        let local = url::Url::parse(&self.settings.endpoint)
+            .is_ok_and(|u| matches!(u.host_str(), Some("127.0.0.1" | "localhost")));
+        self.store.save_settings(&next)?;
+        self.settings = next;
+        let old_runtime = std::fs::read(self.store.dir.join("runtime.yaml")).ok();
+        let mut attempted_reload = false;
+        let result = (|| -> Result<()> {
+            if self.settings.active_profile.is_empty() {
+                return Ok(());
+            }
+            let runtime = self.store.runtime(&self.settings)?;
+            crate::bootstrap::validate(std::path::Path::new(&self.settings.core_path), &self.store.dir, &runtime)?;
+            if self.api.is_some() && local {
+                let payload = std::fs::read_to_string(runtime)?;
+                attempted_reload = true;
+                self.reload_profile(&payload, &self.settings.active_profile)?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = result {
+            self.store.save_settings(&old)?;
+            self.settings = old;
+            let _ = self.store.runtime(&self.settings);
+            if attempted_reload {
+                if let Some(old_runtime) = old_runtime {
+                    self.reload_profile(&String::from_utf8_lossy(&old_runtime), &self.settings.active_profile)
+                        .with_context(|| format!("保存{label}失败，恢复旧内核也失败"))?;
+                }
+            }
+            return Err(error);
+        }
+        if self.api.is_some() && local {
+            self.poll()?;
+        }
+        self.status = if self.api.is_some() && local { format!("{label}已验证、保存并重新加载") } else { format!("{label}已保存") };
         Ok(())
     }
     fn save_overrides(&mut self, text: &str) -> Result<()> {
