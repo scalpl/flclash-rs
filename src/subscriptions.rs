@@ -372,14 +372,15 @@ pub fn download_import(url: &str, proxy: Option<&str>) -> Result<Vec<u8>> {
     let mut builder = reqwest::blocking::Client::builder()
         .no_proxy()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(30));
+        .timeout(Duration::from_secs(30))
+        .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs());
     if let Some(proxy) = proxy {
         builder = builder.proxy(reqwest::Proxy::all(proxy)?);
     }
     let response = builder
         .build()?
         .get(parsed)
-        .header("User-Agent", "clash.meta/flclash-rs")
+        .header("User-Agent", crate::http_prefs::user_agent())
         .send()
         // Never echo the URL, which may carry a token.
         .map_err(|_| anyhow::anyhow!("下载失败，请检查网络、证书或地址"))?;
@@ -497,7 +498,8 @@ fn fetch(
         let _runtime_context = runtime.enter();
         let mut builder = reqwest::Client::builder()
             .no_proxy()
-            .timeout(Duration::from_secs(20));
+            .timeout(Duration::from_secs(20))
+            .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs());
         if let Some(proxy) = proxy {
             builder = builder.proxy(reqwest::Proxy::custom(move |url| {
                 if url
@@ -518,7 +520,7 @@ fn fetch(
             cancel,
             client
                 .get(&profile.source)
-                .header("User-Agent", "clash.meta/flclash-rs")
+                .header("User-Agent", crate::http_prefs::user_agent())
                 .send(),
         )?;
         if !response.status().is_success() {

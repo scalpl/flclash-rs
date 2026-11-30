@@ -85,13 +85,15 @@ pub fn fetch(url: &str, proxy: Option<&str>) -> Result<String> {
     let mut client = reqwest::blocking::Client::builder()
         .no_proxy()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(30));
+        .timeout(Duration::from_secs(30))
+        .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs());
     if let Some(proxy) = proxy {
         client = client.proxy(reqwest::Proxy::all(proxy)?);
     }
     let response = client
         .build()?
         .get(url)
+        .header("User-Agent", crate::http_prefs::user_agent())
         .send()
         .map_err(|error| {
             // Only test diagnostics: never print the resource URL or query.

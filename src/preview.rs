@@ -2145,26 +2145,21 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.set_connected(true);
     app.set_dark(dark);
     app.set_page(page);
-    click(267.0, 388.0);
+    // general.dart: ConfigToggleItem switches save at once; the connection
+    // section sits below the fold.
+    let scroll_general = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(600.0, 500.0), delta_x: 0.0, delta_y: dy });
+    scroll_general(-1200.0);
+    click(1089.0, 424.0);
     assert!(
         behavior_calls
             .borrow()
             .iter()
             .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "8000 ms"),
-        "auto-close checkbox must dispatch its updated value"
+        "auto-close switch must dispatch its updated value"
     );
-    click(1040.0, 332.0);
+    click(680.0, 312.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
-    for _ in 0..4 {
-        app.window()
-            .dispatch_event(slint::platform::WindowEvent::KeyPressed {
-                text: slint::platform::Key::UpArrow.into(),
-            });
-    }
-    app.window()
-        .dispatch_event(slint::platform::WindowEvent::KeyPressed {
-            text: slint::platform::Key::Return.into(),
-        });
+    click(588.0, 332.0);
     frame(&app, &surface, dir, "general-timeout-selected")?;
     assert!(
         behavior_calls
@@ -2173,28 +2168,24 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "500 ms"),
         "timeout picker must dispatch the selected option"
     );
+    scroll_general(1200.0);
     surface.set_size(PhysicalSize::new(1000, 740));
     frame(&app, &surface, dir, "general-behavior-narrow-light")?;
     app.set_dark(true);
     frame(&app, &surface, dir, "general-behavior-narrow-dark")?;
     app.set_dark(false);
     surface.set_size(PhysicalSize::new(1176, 816));
-    app.window()
-        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
-            position: slint::LogicalPosition::new(600.0, 600.0),
-            delta_x: 0.0,
-            delta_y: -1200.0,
-        });
+    scroll_general(-1200.0);
     frame(&app, &surface, dir, "general-traffic-scope")?;
     frame(&app, &surface, dir, "general-log-output-disabled")?;
-    click(267.0, 633.0);
-    assert!(app.get_open_logs(), "log checkbox must update its state");
+    click(1089.0, 686.0);
+    assert!(app.get_open_logs(), "log switch must update its state");
     assert!(
         behavior_calls
             .borrow()
             .iter()
             .any(|(action, value, _)| action == "log-output" && value == "true"),
-        "log checkbox must dispatch its updated value"
+        "log switch must dispatch its updated value"
     );
     frame(&app, &surface, dir, "general-log-output-enabled")?;
     click(65.0, 255.0);
@@ -2972,6 +2963,110 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// general.dart (v0.9.5): the six sections, the 用户代理 list and the logs
+/// page's menu with 日志级别.
+pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = calls.clone();
+    app.on_tool_action(move |action, a, b, _, _| sink.borrow_mut().push(format!("{action} {a} {b}")));
+    let sink = calls.clone();
+    app.on_save_general(move |lan, level, process| sink.borrow_mut().push(format!("save-general {lan} {level} {process}")));
+    let pointer = |x: f32, y: f32, button: slint::platform::PointerEventButton| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    let click = |x: f32, y: f32| pointer(x, y, slint::platform::PointerEventButton::Left);
+    let scroll = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: dy });
+    let requests = crate::http_prefs::Requests::default()
+        .edit("add", "clash.meta")?
+        .edit("add", "mihomo/1.19.0 (Windows NT 10.0; Win64; x64) a rather long agent string that wraps onto a second line")?
+        .edit("select", "clash.meta")?;
+    app.set_ua_entries(ModelRc::new(VecModel::from(requests.entries().into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
+    app.set_ua_selected("clash.meta".into());
+    crate::install_ua_check(&app);
+    app.set_open_logs(true);
+    app.set_page(9);
+    frame(&app, &surface, dir, "general")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "general-dark")?;
+    app.set_dark(false);
+    // Switches save at once, as ConfigToggleItem does.
+    click(1089.0, 509.0);
+    assert!(!app.get_check_certificate());
+    click(1089.0, 643.0);
+    assert!(app.get_allow_lan());
+    scroll(-1200.0);
+    frame(&app, &surface, dir, "general-scrolled")?;
+    click(680.0, 312.0);
+    frame(&app, &surface, dir, "general-timeout-menu")?;
+    click(GENERAL_TIMEOUT_X, GENERAL_TIMEOUT_Y);
+    frame(&app, &surface, dir, "general-timeout-after")?;
+    assert_eq!(app.get_delay_timeout(), "2000 ms");
+    scroll(1200.0);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "general-narrow")?;
+    scroll(-1200.0);
+    frame(&app, &surface, dir, "general-narrow-scrolled")?;
+    scroll(1200.0);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    click(680.0, 452.0);
+    assert_eq!(app.get_page(), 25, "用户代理 opens its list");
+    frame(&app, &surface, dir, "general-user-agents")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "general-user-agents-dark")?;
+    app.set_dark(false);
+    click(600.0, 165.0);
+    pointer(600.0, 277.0, slint::platform::PointerEventButton::Right);
+    frame(&app, &surface, dir, "general-user-agents-menu")?;
+    click(UA_MENU_X, UA_MENU_Y);
+    frame(&app, &surface, dir, "general-user-agents-edit")?;
+    // 确定 on another listed agent's text is refused by the validator.
+    app.set_ua_edit_value("clash.meta".into());
+    click(UA_OK_X, UA_OK_Y);
+    assert_eq!(app.get_ua_error(), "用户代理当前已存在");
+    frame(&app, &surface, dir, "general-user-agents-exists")?;
+    app.set_ua_edit_value("mihomo/1.19.1".into());
+    click(UA_OK_X, UA_OK_Y);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "general-user-agents-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_page(5);
+    frame(&app, &surface, dir, "logs-menu-closed")?;
+    click(1098.0, 44.0);
+    frame(&app, &surface, dir, "logs-menu")?;
+    click(LOG_LEVEL_X, LOG_LEVEL_Y);
+    frame(&app, &surface, dir, "logs-level-menu")?;
+    click(LOG_LEVEL_X, LOG_ERROR_Y);
+    assert_eq!(app.get_log_level(), "error");
+    let calls = calls.borrow();
+    for expected in ["requests select ", "requests check-certificate false", "save-general true info strict",
+        "proxy-behavior true 2000 ms", "save-general true error strict"] {
+        assert!(calls.iter().any(|c| c.starts_with(expected)), "missing {expected}: {calls:?}");
+    }
+    assert!(calls.iter().any(|c| c.starts_with("requests edit mihomo/1.19.0") && c.contains("mihomo/1.19.1")), "{calls:?}");
+    std::fs::write(dir.join("general.txt"), calls.join("
+"))?;
+    Ok(())
+}
+
+const GENERAL_TIMEOUT_X: f32 = 588.0;
+const GENERAL_TIMEOUT_Y: f32 = 428.0;
+const UA_MENU_X: f32 = 1000.0;
+const UA_MENU_Y: f32 = 300.0;
+const UA_OK_X: f32 = 755.0;
+const UA_OK_Y: f32 = 475.0;
+const LOG_LEVEL_X: f32 = 1000.0;
+const LOG_LEVEL_Y: f32 = 160.0;
+const LOG_ERROR_Y: f32 = 261.0;
 const SWATCH_X: f32 = 268.0;
 const SWATCH_Y: f32 = 452.0;
 const STYLE_X: f32 = 680.0;

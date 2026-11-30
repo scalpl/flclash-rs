@@ -606,6 +606,7 @@ pub fn run(
                             | "traffic-scope"
                             | "theme-mode"
                             | "appearance"
+                            | "requests"
                             | "mitm"
                             | "mitm-enable"
                             | "mitm-hostname"
@@ -2427,6 +2428,14 @@ impl Worker {
                 self.upload_bars.iter_mut().for_each(|v| *v = 0);
                 self.download_bars.iter_mut().for_each(|v| *v = 0);
                 self.last_poll = Instant::now() - Duration::from_secs(3);
+                return Ok(());
+            }
+            "requests" => {
+                self.settings_revision += 1;
+                let mut next = self.settings.clone();
+                next.requests = self.settings.requests.edit(a, args.get(1).map(String::as_str).unwrap_or(""))?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
                 return Ok(());
             }
             "appearance" => {

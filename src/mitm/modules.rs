@@ -667,13 +667,15 @@ pub fn fetch_resource(url: &str, proxy: Option<&str>) -> Result<Vec<u8>> {
     let mut builder = reqwest::blocking::Client::builder()
         .no_proxy()
         .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(30));
+        .timeout(std::time::Duration::from_secs(30))
+        .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs());
     if let Some(proxy) = proxy {
         builder = builder.proxy(reqwest::Proxy::all(proxy)?);
     }
     let response = builder
         .build()?
         .get(url)
+        .header("User-Agent", crate::http_prefs::user_agent())
         .send()
         .map_err(|_| anyhow::anyhow!("MITM 资源下载失败，请检查网络或证书"))?;
     if !response.status().is_success() {

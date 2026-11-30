@@ -290,3 +290,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 请求页 HTTP 分段“应用”字段（2026-11-30）
 
 `lib/models/core.dart:MitmApp`、`lib/models/connection_query.dart:HttpField.app`、`lib/features/connection/http_requests.dart`（searchFields、suggestedValuesOf）→ `src/mitm.rs:MitmApp`、`src/mitm/owner.rs`、`src/http_ui.rs:Field::App`。原版由私有内核填写；本程序的 MITM 代理直接接受浏览器的回环连接，按客户端套接字在 `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_CONNECTIONS)` 中找到所属进程，再以 `QueryFullProcessImageNameW` 取路径，仅在抓包开启时查询。非回环客户端（局域网设备）没有应用。HttpField.kind 仍未迁移。
+
+## 常规页（2026-11-30）
+
+`lib/views/config/general.dart`（GeneralView 的六个 generateSection、UaItem、DelayTestTimeoutItem）、`lib/views/config/user_agents.dart`、`lib/state.dart:ua`、`lib/common/package.dart:ua`、`lib/common/request.dart:_clashDio`、`lib/common/http.dart:allowBadCertificate`、`lib/common/task.dart`（global-ua）、`lib/views/logs.dart:_buildMenuItems` → `ui/app.slint`（page 9、page 25、日志页菜单）、`src/http_prefs.rs`、`src/store.rs`。适配：原版 globalState.ua 为全局读取，这里由设置加载 / 保存时安装到 `http_prefs`，各下载客户端读取；拖动排序以上移 / 下移代替；ListItem.options 为窗口居中的选项弹层。入站的端口 / 外部控制器 / 认证、内核分区的 Hosts / 追加系统DNS 与按需运行尚未迁移：本程序的控制器与代理端口由自身管理，需要另行设计适配后再接入。

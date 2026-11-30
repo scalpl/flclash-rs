@@ -322,7 +322,8 @@ pub fn download(url: &str, proxy: Option<&str>) -> Result<String> {
     let mut client = reqwest::blocking::Client::builder()
         .no_proxy()
         .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(60));
+        .timeout(std::time::Duration::from_secs(60))
+        .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs());
     if let Some(proxy) = proxy {
         client = client.proxy(reqwest::Proxy::all(proxy)?);
     }

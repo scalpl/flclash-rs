@@ -53,6 +53,8 @@ struct Backup {
     #[serde(default)]
     appearance: Option<crate::appearance::Appearance>,
     #[serde(default)]
+    requests: Option<crate::http_prefs::Requests>,
+    #[serde(default)]
     hotkeys: Option<Vec<crate::hotkeys::Binding>>,
     /// icon_sets.dart: the sets and recent icons (icon-sets.json).
     #[serde(default)]
@@ -176,6 +178,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         proxy_behavior: Some(settings.proxy_behavior.clone()),
         network: Some(settings.network.clone()),
         appearance: Some(settings.appearance.clone()),
+        requests: Some(settings.requests.clone()),
         hotkeys: Some(settings.hotkeys.clone()),
         icon_sets: Some(crate::icon_sets::IconSets::load(&store.dir)),
         overrides: overrides(store)?,
@@ -374,6 +377,10 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         appearance.validate()?;
         restored_settings.appearance = appearance;
     }
+    if let Some(requests) = backup.requests {
+        requests.validate()?;
+        restored_settings.requests = requests;
+    }
     if let Some(bindings) = backup.hotkeys {
         crate::hotkeys::validate(&bindings)?;
         restored_settings.hotkeys = bindings;
@@ -552,6 +559,7 @@ fn dav_client() -> Result<reqwest::blocking::Client> {
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(60))
         .redirect(reqwest::redirect::Policy::none())
+        .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs())
         .build()?)
 }
 fn dav_url(text: &str) -> Result<url::Url> {
@@ -603,6 +611,7 @@ mod tests {
             proxy_behavior: None,
             network: None,
             appearance: None,
+            requests: None,
             hotkeys: None,
             icon_sets: None,
             config_resources: None,
@@ -765,6 +774,7 @@ mod tests {
             proxy_behavior: None,
             network: None,
             appearance: None,
+            requests: None,
             hotkeys: None,
             icon_sets: None,
             overrides: "ipv6: true".into(),

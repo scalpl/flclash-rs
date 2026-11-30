@@ -26,6 +26,7 @@ mod connection_detail;
 mod connection_filter;
 mod connection_log;
 mod history;
+mod http_prefs;
 mod hotkeys;
 mod log_ui;
 mod logs;
@@ -177,6 +178,22 @@ fn send(tx: &mpsc::SyncSender<Command>, command: Command, window: &slint::Weak<A
         }
     }
 }
+/// user_agents.dart's InputDialog validator over the listed agents.
+pub(crate) fn install_ua_check(window: &AppWindow) {
+    let ua_weak = window.as_weak();
+    window.on_ua_check(move |value, old| {
+        let Some(window) = ua_weak.upgrade() else { return SharedString::new() };
+        let requests = http_prefs::Requests {
+            user_agents: window.get_ua_entries().iter().map(|e| e.to_string()).collect(),
+            ..Default::default()
+        };
+        match requests.checked(&value, (!old.is_empty()).then_some(old.as_str())) {
+            Ok(_) => SharedString::new(),
+            Err(error) => error.to_string().into(),
+        }
+    });
+}
+
 pub(crate) fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     Rc::new(VecModel::from(items)).into()
 }
@@ -261,6 +278,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-general-preview") {
+        return preview::render_general(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-theme-preview") {
         return preview::render_theme(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -301,6 +323,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let store = store::Store::new()?;
     let mut settings = store.settings()?;
+    http_prefs::install(&settings.requests);
     bootstrap::repair_reserved_ports(&store, &mut settings)?;
     if let Err(error) = platform::restore_legacy_proxy(&store.dir) {
         eprintln!("恢复旧版系统代理记录失败：{error:#}");
@@ -976,6 +999,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
+    install_ua_check(&window);
     window.on_save_general(move |allow_lan, log, process| {
         let json = serde_json::json!({"allow-lan": allow_lan,
             "log-level": log.as_str(), "find-process-mode": process.as_str()});
@@ -1129,6 +1153,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 window.set_dark(s.settings.dark);
                 window.set_only_statistics_proxy(s.settings.only_statistics_proxy);
+                let entries = s.settings.requests.entries();
+                if window.get_ua_entries().iter().map(|e| e.to_string()).ne(entries.iter().cloned()) {
+                    window.set_ua_entries(model(entries.into_iter().map(SharedString::from).collect()));
+                }
+                window.set_ua_selected(s.settings.requests.global_ua.clone().unwrap_or_default().into());
+                window.set_check_certificate(s.settings.requests.check_certificate);
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());

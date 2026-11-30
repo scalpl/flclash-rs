@@ -182,6 +182,19 @@ component ServiceRow inherits Rectangle {
     HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text:root.name; color:Theme.text; font-size: 11px * Appearance.text-scale; vertical-alignment:center; } Caption { text:root.value; font-size: 11px * Appearance.text-scale; vertical-alignment:center; horizontal-alignment:right; } }
 }
 
+// widgets/config_item.dart ConfigToggleItem: a 56px row with its switch.
+component SwitchRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled;
+    height: 56px;
+    HorizontalLayout { padding-left: 22px; padding-right: 22px; spacing: 12px;
+        Text { text: root.label; color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Toggle { y: (56px - self.height) / 2; checked: root.checked; enabled: root.enabled; clicked => { root.toggled(); } }
+    }
+}
+
 // theme.dart _ColorSwatch: a 32px dot in a 44px cell, a ring and a check
 // when chosen, the eyedropper badge on the system's colour.
 component ColorSwatch inherits Rectangle {
@@ -268,7 +281,7 @@ component MenuRow inherits Rectangle {
         Text { text: root.label; color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch:1;min-width:0px;overflow:elide; }
         Rectangle { horizontal-stretch: 1; }
         if root.detail == "✓": Rectangle { width: 18px; Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; colorize: Theme.accent; } }
-        if root.detail != "✓": Caption { text: root.detail; vertical-alignment: center; }
+        if root.detail != "✓": Caption { text: root.detail; vertical-alignment: center; overflow: elide; min-width: 0px; }
         if root.has-submenu: Text { text: "›"; color: Theme.muted; font-size: 24px * Appearance.text-scale; vertical-alignment: center; }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -367,7 +380,7 @@ component ProxyNode inherits Rectangle {
     node-context:=PopupWindow {x:0px;y:24px;width:220px;height:16px+(root.context-selectable ? 44px : 0px)+(root.context-importable ? 44px : 0px);close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
             if root.context-selectable: MenuRow {height:44px;has-submenu:false;label:(root.context-pin ? "首选" : "选择")+(root.context-chosen ? " ✓" : "");clicked=>{node-context.close();root.choose(root.context-name);}}
-            if root.context-importable: MenuRow {height:44px;has-submenu:false;label:"加入本地节点";clicked=>{node-context.close();ProxyCommands.import-node(root.context-name);}}
+            if root.context-importable: MenuRow {height:44px;has-submenu:false;label:"添加到本地代理";clicked=>{node-context.close();ProxyCommands.import-node(root.context-name);}}
         }}
     }
     NameLabel { x: 12px; y: 8px; width: parent.width - 24px - (root.entry.selected || root.entry.pinned ? 24px : 0px); height: root.card-size == "紧凑" ? 20px : 40px; text: root.entry.name; font-size: 15px * Appearance.text-scale; two-lines: root.card-size != "紧凑"; leading-top: true; }
@@ -1209,6 +1222,49 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // user_agents.dart _buildMenuItems: 编辑 / 删除.
+    ua-menu := PopupWindow { x: max(16px, root.width - 236px); y: min(root.ua-menu-y, root.height - 120px); width: 180px; height: 104px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 14px; drop-shadow-color: #0003;
+            VerticalLayout { padding: 8px;
+                MenuRow { height: 44px; label: "编辑"; has-submenu: false; clicked => { ua-menu.close(); root.ua-edit-value = root.ua-edit-old; root.ua-error = ""; ua-entry.show(); } }
+                MenuRow { height: 44px; label: "删除"; danger: true; has-submenu: false; clicked => { ua-menu.close(); ua-delete.show(); } }
+            }
+        }
+    }
+    // _showInputDialog: InputDialog with the 用户代理 field.
+    ua-entry := PopupWindow { x: (root.width - self.width) / 2; y: max(16px, (root.height - self.height) / 2); width: min(460px, root.width - 32px); height: ua-entry-body.preferred-height; close-policy: no-auto-close;
+        Rectangle { background: Theme.card; border-radius: 22px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003;
+            ua-entry-body := VerticalLayout { padding: 20px; spacing: 12px;
+                Text { text: root.ua-edit-old == "" ? "添加" : "编辑"; color: Theme.text; font-size: 18px * Appearance.text-scale; font-weight: 600; }
+                Caption { text: "用户代理"; }
+                LineEdit { text <=> root.ua-edit-value; edited => { root.ua-error = ""; } }
+                if root.ua-error != "": Text { text: root.ua-error; color: Theme.dark ? #ffb4ab : #ba1a1a; font-size: 13px * Appearance.text-scale; wrap: word-wrap; }
+                HorizontalLayout { spacing: 8px; alignment: end;
+                    Action { label: "取消"; clicked => { ua-entry.close(); } }
+                    Action { label: "确定"; primary: true; clicked => {
+                        root.ua-error = root.ua-check(root.ua-edit-value, root.ua-edit-old);
+                        if root.ua-error == "" {
+                            ua-entry.close();
+                            if root.ua-edit-old == "" { root.tool-action("requests", "add", root.ua-edit-value, "", ""); }
+                            else { root.tool-action("requests", "edit", root.ua-edit-old + "\n" + root.ua-edit-value, "", ""); }
+                        }
+                    } }
+                }
+            }
+        }
+    }
+    ua-delete := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(400px, root.width - 32px); height: 170px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 22px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003;
+            VerticalLayout { padding: 20px; spacing: 12px;
+                Text { text: "提示"; color: Theme.text; font-size: 18px * Appearance.text-scale; font-weight: 600; }
+                Text { text: "确定删除当前用户代理吗？"; color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; vertical-stretch: 1; }
+                HorizontalLayout { spacing: 8px; alignment: end;
+                    Action { label: "取消"; clicked => { ua-delete.close(); } }
+                    Action { label: "删除"; primary: true; destructive: true; clicked => { ua-delete.close(); root.tool-action("requests", "delete", root.ua-edit-old, "", ""); } }
+                }
+            }
+        }
+    }
     theme-confirm-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(400px, root.width - 32px); height: 150px; close-policy: close-on-click-outside;
         Rectangle { background: Theme.card; border-radius: 22px; drop-shadow-blur: 16px; drop-shadow-color: #0003;
             VerticalLayout { padding: 20px; spacing: 16px;
@@ -1220,6 +1276,17 @@ export component AppWindow inherits Window {
                         if root.theme-confirm == "reset" { root.tool-action("appearance", "colors-reset", "", "", ""); } else { root.tool-action("appearance", "primary-color-delete", root.theme-menu-key, "", ""); }
                     } }
                 }
+            }
+        }
+    }
+    // general.dart DelayTestTimeoutItem: ListItem.options of delayTestTimeoutOptions.
+    delay-timeout-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 5 * 48px + 40px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        VerticalLayout { padding: 8px;
+            HorizontalLayout { height: 40px; padding-left: 14px; Text { text: "延迟测试超时"; color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
+            for option in ["500 ms", "1000 ms", "2000 ms", "5000 ms", "8000 ms"]: MenuRow {
+                height: 48px; label: option; has-submenu: false; detail: option == root.delay-timeout ? "✓" : "";
+                clicked => { root.delay-timeout = option; root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",option,"",""); delay-timeout-popup.close(); }
             }
         }
     }
@@ -1451,6 +1518,18 @@ export component AppWindow inherits Window {
     in-out property <bool> silent-launch: false;
     in-out property <bool> auto-launch: false;
     in-out property <bool> close-to-tray: true;
+    // general.dart 请求: the agents (saved plus a selected one), the selected
+    // one ("" is 默认) and checkCertificate.
+    in property <[string]> ua-entries;
+    in property <string> ua-selected;
+    in-out property <bool> check-certificate: true;
+    in-out property <bool> ua-sorting: false;
+    in-out property <string> ua-edit-old;
+    in-out property <string> ua-edit-value;
+    in-out property <string> ua-error;
+    in-out property <length> ua-menu-y;
+    // The InputDialog validator; "" when the text may be saved.
+    pure callback ua-check(string, string) -> string;
     in property <[HotKeyRow]> hotkey-rows;
     in-out property <bool> hotkey-recording:false;
     in property <string> hotkey-title;
@@ -1562,11 +1641,12 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 height: 44px; spacing: 10px;
                 if root.page == 18 || root.page == 20 || root.page == 23: Action { label: "返回进阶配置"; clicked => { root.app-override-page = "mitm"; root.page = 11; root.navigate(11); } }
+                if root.page == 25: Action { label: "返回常规"; clicked => { root.ua-sorting = false; root.page = 9; root.navigate(9); } }
                 if root.page == 22: Action { label: "返回选项"; clicked => { root.page = 18; root.navigate(18); } }
                 if root.page == 19: Action { label: "返回抓包"; clicked => { root.page = 22; root.navigate(22); } }
                 if root.page == 21: Action {label:"返回交换记录";clicked=>{root.page=19;root.navigate(19);}}
-                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名","请求","用户代理"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:"请求";font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:root.page==24 ? "搜索，或 host: path: method: status:" : root.page==16 ? "搜索，或 domain: type: initiator: upstream:" : "搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else{root.conn-event("search","","");}}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
@@ -1622,7 +1702,26 @@ export component AppWindow inherits Window {
                 if root.page==5: HorizontalLayout {spacing:8px;
                     if root.log-search-open: ProxySearchBox {text <=> root.log-query;placeholder:"搜索日志消息或级别";edited(value)=>{root.log-event("search",value);}closed=>{root.log-query="";root.log-search-open=false;root.log-event("search","");}}
                     if !root.log-search-open: IconAction {icon:@image-url("icons/search.svg");label:"搜索日志";clicked=>{root.log-search-open=true;}}
-                    IconAction {icon:@image-url("icons/export.svg");label:"导出全部日志";clicked=>{root.log-event("export","");}}
+                    // logs.dart _buildMenuItems: 导出日志, then 日志级别's options.
+                    IconAction {icon:@image-url("icons/ellipsis.svg");label:"更多";clicked=>{log-menu.show();}
+                        log-menu := PopupWindow {x:-236px;y:42px;width:280px;height:log-menu-body.preferred-height;close-policy:close-on-click-outside;
+                            Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                                log-menu-body := VerticalLayout {padding:8px;
+                                    MenuRow {height:44px;label:"导出日志";has-submenu:false;clicked=>{log-menu.close();root.log-event("export","");}}
+                                    MenuRow {height:44px;label:"日志级别";detail:root.log-level;clicked=>{log-level-menu.show();}}
+                                }
+                            }
+                        }
+                        log-level-menu := PopupWindow {x:-236px;y:42px;width:280px;height:log-level-body.preferred-height;close-policy:close-on-click-outside;
+                            Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                                log-level-body := VerticalLayout {padding:8px;
+                                    MenuRow {height:44px;label:"‹ 日志级别";has-submenu:false;clicked=>{log-menu.show();}}
+                                    for option in ["debug", "info", "warning", "error", "silent"]: MenuRow {height:40px;label:option;has-submenu:false;detail:option == root.log-level ? "✓" : "";
+                                        clicked=>{root.log-level=option;root.save-general(root.allow-lan,option,root.find-process-mode);log-level-menu.close();}}
+                                }
+                            }
+                        }
+                    }
                     IconAction {icon:@image-url("icons/broom.svg");label:"清空日志";clicked=>{root.log-event("clear","");root.action("clear-logs");}}
                 }
                 if root.page == 1 && root.proxy-search-open: ProxySearchBox { text <=> root.search; edited(value) => { root.search-changed(value); } closed => { root.proxy-search-open = false; root.search = ""; root.search-changed(""); } }
@@ -2051,7 +2150,7 @@ export component AppWindow inherits Window {
                             }
                             add-touch := TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => {
                                 // _handleAdd: starts from the chosen colour, or the system's.
-                                root.theme-open-color("", root.theme-add-hex);
+                                root.theme-open-color("", root.theme-add-hex);
                             } }
                         }
                     }
@@ -2098,49 +2197,80 @@ export component AppWindow inherits Window {
                     } }
                 }
             }
-            if root.page == 9: ScrollView {
-                VerticalLayout { spacing: 18px;
+            // views/config/general.dart (v0.9.5): six sections, each change saved at once.
+            if root.page == 9: general-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+                VerticalLayout { width: general-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Heading { text: "启动与后台"; }
-                    Card { height: 114px; VerticalLayout { padding: 22px; spacing: 12px;
-                        CheckBox { text: "关闭窗口后留在托盘"; checked <=> root.close-to-tray; toggled => { root.action("close-mode"); } }
-                        Caption { text: "从托盘退出时，停止本程序启动的内核并恢复系统代理。"; wrap: word-wrap; }
+                    Card { height: startup-rows.preferred-height; startup-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        SwitchRow { label: "自启动"; checked: root.auto-launch; enabled: !root.busy; toggled => { root.auto-launch = !root.auto-launch; root.tool-action("auto-launch",root.auto-launch ? "true" : "false","","",""); } }
+                        SwitchRow { label: "静默启动"; checked: root.silent-launch; enabled: !root.busy; toggled => { root.silent-launch = !root.silent-launch; root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","",""); } }
+                        SwitchRow { label: "自动运行"; checked: root.auto-run; enabled: !root.busy; toggled => { root.auto-run = !root.auto-run; root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","",""); } }
+                        SwitchRow { label: "退出时最小化"; checked: root.close-to-tray; toggled => { root.close-to-tray = !root.close-to-tray; root.action("close-mode"); } }
                     } }
-                    Heading { text: "入站与连接"; }
-                    Card { height: 142px; VerticalLayout { padding: 22px; spacing: 14px;
-                        HorizontalLayout { spacing: 18px;
-                            Caption { text: "延迟测试超时"; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 160px; model: ["500 ms", "1000 ms", "2000 ms", "5000 ms", "8000 ms"]; current-value <=> root.delay-timeout; selected(value) => { root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",value,"",""); } }
-                        }
-                        CheckBox { text: "自动关闭连接"; checked <=> root.auto-close-connections; toggled => { root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
+                    Caption { text: "自动运行会在打开应用时启动代理。"; wrap: word-wrap; }
+                    Heading { text: "请求"; }
+                    Card { height: request-rows.preferred-height; request-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        MenuRow { label: "用户代理"; detail: root.ua-selected == "" ? "默认" : root.ua-selected; clicked => { root.page = 25; root.navigate(25); } }
+                        SwitchRow { label: "校验 TLS 证书"; checked: root.check-certificate; enabled: !root.busy; toggled => { root.check-certificate = !root.check-certificate; root.tool-action("requests","check-certificate",root.check-certificate ? "true" : "false","",""); } }
                     } }
-                    Card { height: 236px; VerticalLayout { padding: 22px; spacing: 14px;
-                        CheckBox { text: "允许局域网连接"; checked <=> root.allow-lan; }
+                    Caption { text: "关闭证书校验后，订阅和备份可能遭中间人攻击。"; wrap: word-wrap; }
+                    Heading { text: "入站"; }
+                    Card { height: inbound-rows.preferred-height; inbound-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        SwitchRow { label: "局域网代理"; checked: root.allow-lan; enabled: !root.busy; toggled => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
+                    } }
+                    Heading { text: "连接"; }
+                    Card { height: connection-rows.preferred-height; connection-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        MenuRow { label: "延迟测试超时"; detail: root.delay-timeout; has-submenu: false; clicked => { delay-timeout-popup.show(); } }
                         // general.dart (v0.9.4 044f5b5): always, else strict (a process is looked up when a rule needs one).
-                        CheckBox { text: "始终查找进程"; checked: root.find-process-mode == "always"; toggled => { root.find-process-mode = self.checked ? "always" : "strict"; } }
-                        HorizontalLayout { spacing: 18px; Caption { text: "日志级别"; vertical-alignment: center; } ComboBox { model: ["info", "warning", "error", "debug", "silent"]; current-value <=> root.log-level; } }
-                        Action { label: "验证并保存"; primary: true; enabled: !root.busy; clicked => { root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
-                    } }
-                    Card { height: 110px; VerticalLayout { padding: 22px; spacing: 12px;
-                        CheckBox { text: "仅统计代理流量"; checked <=> root.only-statistics-proxy; toggled => { root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
-                        Caption { text: "需要原版事件内核；通用 HTTP 模式不提供完整的代理累计统计。"; wrap: word-wrap; }
-                    } }
-                    Card { height: 180px; VerticalLayout {padding:22px;spacing:12px;
-                        CheckBox {text:"开机启动";checked <=> root.auto-launch;toggled=>{root.tool-action("auto-launch",root.auto-launch ? "true" : "false","","","");}}
-                        CheckBox {text:"静默启动";checked <=> root.silent-launch;toggled=>{root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","","");}}
-                        CheckBox {text:"自动运行";checked <=> root.auto-run;toggled=>{root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","","");}}
-                        Caption {text:"下次启动生效：静默启动保留在托盘；自动运行控制是否启动内核。";wrap:word-wrap;}
+                        SwitchRow { label: "始终查找进程"; checked: root.find-process-mode == "always"; enabled: !root.busy; toggled => { root.find-process-mode = root.find-process-mode == "always" ? "strict" : "always"; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
+                        SwitchRow { label: "自动关闭连接"; checked: root.auto-close-connections; enabled: !root.busy; toggled => { root.auto-close-connections = !root.auto-close-connections; root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
+                        SwitchRow { label: "仅统计代理流量"; checked: root.only-statistics-proxy; enabled: !root.busy; toggled => { root.only-statistics-proxy = !root.only-statistics-proxy; root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
                     } }
                     Heading { text: "内核"; }
                     Card { height: 56px; VerticalLayout { spacing: 0px;
-                        MenuRow { label: "覆写项"; detail: "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"; clicked => { root.app-override-page="general"; root.app-override-code=root.app-override-form("open","general",root.override-text); root.app-override-blocked=false; root.page=11; root.navigate(11); } }
+                        MenuRow { label: "覆写项"; detail: "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"; clicked => { root.app-override-page="general"; root.app-override-code=root.app-override-form("open","general",root.override-text); root.page=11; root.navigate(11); } }
                     } }
                     Heading { text: "日志与诊断"; }
-                    Card { height: 114px; VerticalLayout { padding: 22px; spacing: 12px;
-                        CheckBox { text: "日志输出"; checked <=> root.open-logs; toggled => { root.tool-action("log-output",root.open-logs ? "true" : "false","","",""); } }
-                        Caption { text: "开启后显示日志入口并持续收集内核日志；关闭后停止订阅，保留已有记录。"; wrap: word-wrap; }
+                    Card { height: log-rows.preferred-height; log-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        SwitchRow { label: "日志捕获"; checked: root.open-logs; enabled: !root.busy; toggled => { root.open-logs = !root.open-logs; root.tool-action("log-output",root.open-logs ? "true" : "false","","",""); } }
                     } }
-                    Caption { text: "设置保存为独立覆写，更新订阅时保留；连接本地内核时重新加载生效。"; wrap: word-wrap; }
+                    Caption { text: "关闭日志捕获会隐藏日志入口。"; wrap: word-wrap; }
                 }
+            }
+            // views/config/user_agents.dart: 默认, then the saved agents; click
+            // selects, the trailing button or the context menu edits.
+            if root.page == 25: VerticalLayout { spacing: 12px;
+                HorizontalLayout { height: 40px; spacing: 8px;
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.ua-entries.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: "排序"; tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
+                    IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: "添加"; enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; ua-entry.show(); } }
+                }
+                ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: ua-scroll.visible-width; alignment: start;
+                    Rectangle { height: 58px;
+                        Rectangle { y: 3px; height: 52px; border-radius: 16px; background: root.ua-selected == "" ? Theme.selected : ua-default-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                            HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                Rectangle { width: 24px; if root.ua-selected == "": Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
+                                Text { text: "默认"; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; }
+                            }
+                            ua-default-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("requests","select","","",""); } }
+                        }
+                    }
+                    for ua[index] in root.ua-entries: Rectangle { height: max(58px, min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale) + 30px);
+                        Rectangle { y: 3px; height: parent.height - 6px; border-radius: 16px; background: ua == root.ua-selected ? Theme.selected : ua-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                            HorizontalLayout { padding-left: 14px; padding-right: 8px; spacing: 10px;
+                                Rectangle { width: 24px; if ua == root.ua-selected: Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
+                                VerticalLayout { horizontal-stretch: 1; alignment: center; Rectangle { clip: true; height: min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale); ua-text := Text { y: 0px; width: parent.width; text: ua; color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; } } }
+                                if root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-up.svg"); label: "上移"; enabled: index > 0 && !root.busy; clicked => { root.tool-action("requests","move",index + " " + (index - 1),"",""); } }
+                                if root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: "下移"; enabled: index < root.ua-entries.length - 1 && !root.busy; clicked => { root.tool-action("requests","move",index + " " + (index + 1),"",""); } }
+                                if !root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/edit.svg"); label: "编辑"; clicked => { root.ua-edit-old = ua; root.ua-edit-value = ua; root.ua-error = ""; ua-entry.show(); } }
+                            }
+                            ua-touch := TouchArea { width: parent.width - (root.ua-sorting ? 104px : 56px); x: 0px; mouse-cursor: pointer;
+                                clicked => { root.tool-action("requests","select",ua,"",""); }
+                                pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.ua-edit-old = ua; root.ua-menu-y = self.absolute-position.y + self.mouse-y - root.absolute-position.y; ua-menu.show(); } }
+                            }
+                        }
+                    }
+                } }
             }
             if root.page == 10: backup-scroll := ScrollView {
                 min-width: 0px;

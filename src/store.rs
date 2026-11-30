@@ -40,6 +40,8 @@ pub struct Settings {
     pub network: crate::network::Network,
     /// theme.dart: pure black, font and text scale.
     pub appearance: crate::appearance::Appearance,
+    /// general.dart's 请求 section: user agents and certificate checking.
+    pub requests: crate::http_prefs::Requests,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -76,6 +78,7 @@ impl Default for Settings {
             mitm: Default::default(),
             network: Default::default(),
             appearance: Default::default(),
+            requests: Default::default(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -246,12 +249,15 @@ impl Store {
         s.request_view.validate()?;
         s.proxy_behavior.validate()?;
         crate::hotkeys::validate(&s.hotkeys)?;
+        s.requests.validate()?;
         if !s.secret.is_empty() {
             self.write("secret.dpapi", &crate::credentials::protect(&s.secret)?)?;
         } else if self.dir.join("secret.dpapi").exists() {
             fs::remove_file(self.dir.join("secret.dpapi"))?;
         }
-        self.write("settings.json", &serde_json::to_vec_pretty(s)?)
+        self.write("settings.json", &serde_json::to_vec_pretty(s)?)?;
+        crate::http_prefs::install(&s.requests);
+        Ok(())
     }
     pub fn profiles(&self) -> Result<Vec<Profile>> {
         let file = self.dir.join("profiles.json");
@@ -349,9 +355,10 @@ impl Store {
             use std::io::Read;
             let response = reqwest::blocking::Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
+                .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs())
                 .build()?
                 .get(source)
-                .header("User-Agent", "clash.meta/flclash-rs")
+                .header("User-Agent", crate::http_prefs::user_agent())
                 .send()?
                 .error_for_status()?;
             let mut content = Vec::new();
@@ -719,6 +726,8 @@ impl Store {
             yaml["profile"] = serde_yaml::Mapping::new().into();
         }
         yaml["profile"]["store-selected"] = false.into();
+        // task.dart: rawConfig['global-ua'] = globalUa ?? defaultUA.
+        yaml["global-ua"] = settings.requests.ua().into();
         if let Some(port) = settings.managed_port {
             yaml["mixed-port"] = port.into();
             for key in ["port", "socks-port", "redir-port", "tproxy-port"] {
