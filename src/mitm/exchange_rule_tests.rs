@@ -22,6 +22,7 @@ fn exchange() -> MitmExchange {
             vec!["application/octet-stream".into()],
         )]),
         actions: vec![],
+        app: None,
     }
 }
 #[test]

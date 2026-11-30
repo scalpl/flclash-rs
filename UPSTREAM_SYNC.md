@@ -286,3 +286,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 - `plugins/dynamic_color/windows/dynamic_color_plugin.cpp:getAccentColor` → `platform::system_accent_color`（AccentColorMenu，其次 DWM ColorizationColor；未调用未公开的 DwmGetColorizationParameters），与 bootstrap.dart 一样启动时读取一次。
 - `lib/widgets/palette.dart`（_ColorGrid、_Spectrum、_HsvSliders、_GradientSlider、HexColorField）→ `theme_color::{palette_grid, hsv_of, from_hsv, hsl_of, from_hsl, spectrum_color}` 与 `ui/app.slint` 的 ThemeSlider / 自定义颜色对话框；HSV / HSL 换算按 Flutter HSVColor / HSLColor。Slint 软件渲染下渐变不带圆角，滑块两端以纯色圆帽补齐；网格与光谱的 8px 圆角同理未显示。
 - 待迁移：`theme_preview.dart:MiniScreen` 的完整缩略界面（原版为手机样式）；表面配色（tinted 的着色、surface 层级）。
+
+## 请求页 HTTP 分段“应用”字段（2026-11-30）
+
+`lib/models/core.dart:MitmApp`、`lib/models/connection_query.dart:HttpField.app`、`lib/features/connection/http_requests.dart`（searchFields、suggestedValuesOf）→ `src/mitm.rs:MitmApp`、`src/mitm/owner.rs`、`src/http_ui.rs:Field::App`。原版由私有内核填写；本程序的 MITM 代理直接接受浏览器的回环连接，按客户端套接字在 `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_CONNECTIONS)` 中找到所属进程，再以 `QueryFullProcessImageNameW` 取路径，仅在抓包开启时查询。非回环客户端（局域网设备）没有应用。HttpField.kind 仍未迁移。

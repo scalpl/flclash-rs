@@ -1920,7 +1920,7 @@ export component AppWindow inherits Window {
             }
             if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;suggestions:root.http-suggestions;values-in:root.http-values-in;shows:root.http-shows;
                 segments:root.request-segments;segment:"http";
-                fields:[{key:"host",label:"主机"},{key:"path",label:"路径"},{key:"method",label:"方法"},{key:"status",label:"状态码"}];
+                fields:[{key:"host",label:"主机"},{key:"path",label:"路径"},{key:"method",label:"方法"},{key:"status",label:"状态码"},{key:"app",label:"应用"}];
                 rows:root.http-rows;statuses:root.http-statuses;status:root.http-status;status-label:root.http-status-label;status-count:root.http-status-count;
                 conditions:root.http-conditions;selected-id:"";empty-text:root.http-empty;following:root.http-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;

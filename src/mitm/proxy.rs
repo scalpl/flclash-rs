@@ -364,6 +364,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
     }
     client.flush()?;
     let issued = shared.authority.issue(&host)?;
+    let app = shared.capturing.load(Ordering::Relaxed).then(|| super::owner::app_of(&client)).flatten();
     let tls = server_tls(&issued, client)?;
     let mut stream = Buffered::new(tls);
     let request = read_head(&mut stream)?.context("TLS 内没有请求")?;
@@ -385,6 +386,7 @@ fn serve(mut client: TcpStream, shared: &Shared) -> Result<()> {
         request_header: header_map(&rw.request.headers),
         request: Vec::new(),
         actions: Vec::new(),
+        app,
     };
     let live = shared
         .capturing
@@ -491,6 +493,7 @@ fn plain_inner(
         request_header: header_map(&rw.request.headers),
         request: Vec::new(),
         actions: Vec::new(),
+        app: shared.capturing.load(Ordering::Relaxed).then(|| super::owner::app_of(&client)).flatten(),
     };
     let live = shared
         .capturing
@@ -1961,6 +1964,7 @@ struct ExchangeStart {
     request_header: BTreeMap<String, Vec<String>>,
     request: Vec<u8>,
     actions: Vec<MitmAction>,
+    app: Option<super::MitmApp>,
 }
 
 struct Finished {
@@ -2021,6 +2025,7 @@ impl ExchangeStart {
                 request_header: self.request_header,
                 response_header: header_map(headers),
                 actions: self.actions,
+                app: self.app,
             },
             request_body: self.request,
             response_body,
@@ -2204,6 +2209,7 @@ impl Capture {
                     request_size: detail.request_size,
                     response_size: detail.response_size,
                     error: detail.error.clone(),
+                    app: detail.app.clone(),
                     answer: super::answer_of(&detail.actions),
                     action_kinds: detail.actions.iter().fold(Vec::new(), |mut kinds, a| {
                         if !kinds.contains(&a.kind) {
@@ -2615,6 +2621,7 @@ mod tests {
                 request_header: BTreeMap::new(),
                 request: b"request".to_vec(),
                 actions: Vec::new(),
+                app: None,
             }
             .finish(200, &[], b"response".to_vec(), "")
         };
@@ -2645,6 +2652,7 @@ mod tests {
             request_header: BTreeMap::from([("Content-Type".into(), vec!["text/plain".into()])]),
             request: Vec::new(),
             actions: Vec::new(),
+            app: None,
         }
     }
 
@@ -2766,6 +2774,12 @@ mod tests {
         let pending = capture.summaries();
         assert_eq!(pending.len(), 1);
         assert!(pending[0].pending);
+        // MitmExchangeSummary.app: the loopback client is this test process.
+        #[cfg(windows)]
+        assert_eq!(
+            pending[0].app.as_ref().map(|a| a.process.clone()),
+            std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        );
         let id = pending[0].id;
         proxy.set_capture(false);
         release.send(()).unwrap();

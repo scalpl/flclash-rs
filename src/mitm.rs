@@ -22,6 +22,7 @@ mod manager_tests;
 pub mod module;
 pub mod modules;
 pub mod network;
+pub mod owner;
 pub mod protobuf;
 pub mod proxy;
 pub mod requirement;
@@ -368,6 +369,9 @@ pub struct MitmExchangeSummary {
     /// MitmExchangeSummary.actionKinds: each kind of rewrite applied, in order.
     #[serde(default)]
     pub action_kinds: Vec<String>,
+    /// MitmExchangeSummary.app: the process that sent it, where known.
+    #[serde(default)]
+    pub app: Option<MitmApp>,
     /// MitmExchangeSummary.answer: what answered without the origin —
     /// `reject`, `redirect`, `map-local` or `script` — or empty.
     #[serde(default)]
@@ -443,6 +447,17 @@ pub struct MitmExchange {
     pub response_header: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub actions: Vec<MitmAction>,
+    #[serde(default)]
+    pub app: Option<MitmApp>,
+}
+
+/// models/core.dart:MitmApp.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MitmApp {
+    #[serde(default)]
+    pub process: String,
+    #[serde(default, rename = "process-path")]
+    pub process_path: String,
 }
 
 fn headers<'de, D>(deserializer: D) -> Result<BTreeMap<String, Vec<String>>, D::Error>

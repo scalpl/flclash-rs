@@ -129,16 +129,18 @@ pub enum Field {
     Path,
     Method,
     Status,
+    App,
 }
 
 impl Field {
-    pub const ALL: [Field; 4] = [Field::Host, Field::Path, Field::Method, Field::Status];
+    pub const ALL: [Field; 5] = [Field::Host, Field::Path, Field::Method, Field::Status, Field::App];
     pub fn name(self) -> &'static str {
         match self {
             Field::Host => "host",
             Field::Path => "path",
             Field::Method => "method",
             Field::Status => "status",
+            Field::App => "app",
         }
     }
     pub fn from_name(name: &str) -> Option<Self> {
@@ -150,6 +152,7 @@ impl Field {
             Field::Path => "路径",
             Field::Method => "方法",
             Field::Status => "状态码",
+            Field::App => "应用",
         }
     }
     pub fn values_of(self, e: &MitmExchangeSummary) -> Vec<String> {
@@ -158,6 +161,15 @@ impl Field {
             Field::Path => vec![path_of(&e.url)],
             Field::Method => vec![e.method.clone()],
             Field::Status => if e.status > 0 { vec![e.status.to_string()] } else { Vec::new() },
+            Field::App => e.app.iter().flat_map(|a| [a.process.clone(), a.process_path.clone()]).collect(),
+        }
+    }
+
+    /// suggestedValuesOf: an app is offered by its process name.
+    pub fn suggested_of(self, e: &MitmExchangeSummary) -> Vec<String> {
+        match self {
+            Field::App => e.app.iter().map(|a| a.process.clone()).collect(),
+            _ => self.values_of(e),
         }
     }
 }
@@ -196,6 +208,7 @@ fn search_text(e: &MitmExchangeSummary) -> String {
     if e.status > 0 {
         fields.push(e.status.to_string());
     }
+    fields.push(e.app.as_ref().map(|a| a.process.clone()).unwrap_or_default());
     fields.join("\n").to_lowercase()
 }
 
@@ -401,7 +414,7 @@ impl Controller {
             "draft" => {
                 let (name, excludes, equals) = crate::connection_filter::draft_parts(a);
                 let Some(field) = Field::from_name(name) else { return };
-                let suggested = crate::connection_filter::suggestions(self.exchanges.iter().map(|e| field.values_of(e)), b, 4);
+                let suggested = crate::connection_filter::suggestions(self.exchanges.iter().map(|e| field.suggested_of(e)), b, 4);
                 let mut draft = self.filters.clone();
                 if !b.trim().is_empty() {
                     draft.conditions.push(Condition { field, value: b.trim().into(), excludes, equals });
@@ -458,6 +471,20 @@ mod tests {
         assert_eq!(shown(&f), [1]);
         f.query = "status:401".into();
         assert_eq!(shown(&f), [2]);
+        // HttpField.app: the process name or path; search reads the name.
+        let mut list = list;
+        list[2].app = Some(crate::mitm::MitmApp { process: "chrome.exe".into(), process_path: r"C:\Program Files\Google\chrome.exe".into() });
+        let shown = |f: &Filters| list.iter().filter(|x| f.matcher()(x)).map(|x| x.id).collect::<Vec<_>>();
+        f.query = "app:chrome".into();
+        assert_eq!(shown(&f), [3]);
+        f.query = r"app:google\".into();
+        assert_eq!(shown(&f), [3]);
+        f.query = "-app:chrome".into();
+        assert_eq!(shown(&f), [1, 2, 4]);
+        f.query = "chrome.exe".into();
+        assert_eq!(shown(&f), [3]);
+        assert_eq!(Field::App.suggested_of(&list[2]), ["chrome.exe"]);
+        f.query = "status:401".into();
         assert_eq!(path_of(&list[0].url), "/v1/items?page=2");
         assert_eq!(mark(&list[1]).unwrap(), "Header 重写 +1");
         let mut answered = list[3].clone();
