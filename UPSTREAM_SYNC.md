@@ -92,6 +92,8 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 `lib/views/logs.dart:LogListController`、`lib/common/fixed.dart:retainTrimmedHead`、`pausedMaxLogsLength` → `src/logs.rs:View.accept / resume`。实时最新快照与暂停阅读列表分别保存，按稳定接收 ID 找到重叠前缀；无重叠时保留整个当前列表，合并后 take(10000)，与原版保留旧头部 / 丢弃新尾部的方向一致。恢复只替换日志和 following，查询与多选级别保持；空最新快照清空暂停列表。导出仍仅取 worker 最近 5,000 条，不导出暂停阅读副本。
 
+`lib/features/connection/dns_queries.dart:DnsQueryFeed.offer`、`maxDnsQueriesLength` / `pausedMaxDnsQueriesLength` → `src/history.rs:DNS_LIMIT`（3,000）、`src/dns_ui.rs:Controller.offer`。与日志同一 retainTrimmedHead 规则，按查询 id 找重叠，合并后 take(6000)；重新跟随（含改状态 / 搜索）时换回最新快照。
+
 原版 `plugins/prism_ui` 子模块提交 `63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185`，与本地 `.dev/prism-reference` HEAD 一致。`scroll.dart:ScrollToEndBox`、`scroll_behavior.dart:FollowEndScrollPhysics / NextClampingScrollPhysics` → `app.slint` 原生 ListView 高度 / 偏移监听、`src/log_ui.rs` 的滚动结束检测。保留原生列表构建，仅适配输入和定位：滚轮直接钳制偏移，避免 Slint 1.18.1 的 180ms 平滑滚轮目标在动态高度估算变化后提前停下；向上滚动暂停，明确滚至尾部时维持尾部目标。原生滚动条与最后位置变更静止 200ms 后判定尾部并恢复实时缓存。离开页时停止计时器。
 
 原版也通过 post-frame jump 完成初次尾部定位。Slint 虚拟列表会在布局中修正范围并调整偏移，所以初次定位和尾部追加在必要时以 16ms 布局完成步骤收敛到真实尾部；仅跟随状态或用户明确滚至尾部且仍有偏差时运行，空闲 / 暂停时不轮询。内部范围修正不作为用户暂停输入；用户滚动回调与程序定位分开。暂停时不主动改写阅读位置；不引入手动可见区域裁剪。

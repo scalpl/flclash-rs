@@ -4,6 +4,8 @@ use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 
 const LIMIT: usize = 1000;
+/// common/constant.dart:maxDnsQueriesLength.
+pub const DNS_LIMIT: usize = 3000;
 fn text(value: &Value, limit: usize) -> String {
     value.as_str().unwrap_or("").chars().take(limit).collect()
 }
@@ -161,7 +163,7 @@ impl History {
                 });
                 self.dns_total = self.dns_total.saturating_add(1);
                 self.dns_revision = self.dns_revision.wrapping_add(1);
-                while self.dns.len() > LIMIT {
+                while self.dns.len() > DNS_LIMIT {
                     self.dns.pop_front();
                 }
                 true

@@ -229,10 +229,16 @@ pub enum Effect {
     OpenConnection(String),
 }
 
+/// common/constant.dart:pausedMaxDnsQueriesLength.
+pub const PAUSED_LIMIT: usize = crate::history::DNS_LIMIT * 2;
+
 #[derive(Default)]
 pub struct Controller {
     pub filters: Filters,
+    /// The queries shown: the latest while following, else those plus the
+    /// oldest the history has since dropped (DnsQueryFeed.offer).
     queries: Arc<Vec<DnsQuery>>,
+    latest: Arc<Vec<DnsQuery>>,
     trackers: Arc<Vec<Tracker>>,
     selected: Option<u64>,
     following: bool,
@@ -295,12 +301,28 @@ impl Controller {
 
     pub fn accept(&mut self, w: &AppWindow, queries: Option<Arc<Vec<DnsQuery>>>, trackers: Option<Arc<Vec<Tracker>>>) {
         if let Some(queries) = queries {
-            self.queries = queries;
+            self.offer(queries);
         }
         if let Some(trackers) = trackers {
             self.trackers = trackers;
         }
         self.render(w);
+    }
+
+    /// DnsQueryFeed.offer with common/fixed.dart:retainTrimmedHead, by id.
+    fn offer(&mut self, latest: Arc<Vec<DnsQuery>>) {
+        self.queries = match (self.following, latest.first()) {
+            (false, Some(first)) if !self.queries.is_empty() => {
+                let head = self.queries.iter().position(|q| q.id == first.id).unwrap_or(self.queries.len());
+                if head == 0 {
+                    latest.clone()
+                } else {
+                    Arc::new(self.queries[..head].iter().chain(latest.iter()).take(PAUSED_LIMIT).cloned().collect())
+                }
+            }
+            _ => latest.clone(),
+        };
+        self.latest = latest;
     }
 
     fn rows(&self) -> Vec<ConnRow> {
@@ -426,6 +448,17 @@ impl Controller {
     }
 
     pub fn event(&mut self, w: &AppWindow, kind: &str, a: &str, b: &str, sink: &dyn Fn(Effect)) {
+        let was_following = self.following;
+        self.event_inner(w, kind, a, b, sink);
+        // Following again drops what was held past the history.
+        if self.following && !was_following {
+            self.queries = self.latest.clone();
+            self.shown.clear();
+            self.render(w);
+        }
+    }
+
+    fn event_inner(&mut self, w: &AppWindow, kind: &str, a: &str, b: &str, sink: &dyn Fn(Effect)) {
         match kind {
             "status" => {
                 self.filters.status = Status::ALL.into_iter().find(|s| s.key() == a).unwrap_or_default();
@@ -515,6 +548,27 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paused_list_keeps_the_queries_the_history_dropped() {
+        let feed = |ids: std::ops::Range<u64>| Arc::new(ids.map(|i| q(i, "a.test", "A", "", "", "", false)).collect::<Vec<_>>());
+        let ids = |c: &Controller| (c.queries.first().unwrap().id, c.queries.last().unwrap().id, c.queries.len());
+        let mut c = Controller::new();
+        c.offer(feed(0..3000));
+        c.following = false;
+        c.offer(feed(1000..4000));
+        assert_eq!(ids(&c), (0, 3999, 4000));
+        // Past pausedMaxDnsQueriesLength the newest are cut, as upstream's take(limit).
+        c.offer(feed(4000..7000));
+        assert_eq!(ids(&c), (0, 5999, PAUSED_LIMIT));
+        // A cleared history clears the list too.
+        c.offer(feed(0..0));
+        assert!(c.queries.is_empty());
+        c.offer(feed(0..3000));
+        c.following = true;
+        c.offer(feed(1000..4000));
+        assert_eq!(ids(&c), (1000, 3999, 3000));
+    }
 
     fn q(id: u64, domain: &str, kind: &str, initiator: &str, rcode: &str, error: &str, cached: bool) -> DnsQuery {
         DnsQuery {
