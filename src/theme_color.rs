@@ -786,6 +786,72 @@ pub fn seeded(seed: u32, dark: bool, style: ColorStyle) -> Accent {
     }
 }
 
+/// color.dart's surface chroma caps and its dark tones for the card, block
+/// and inset levels.
+const SURFACE_CHROMA: f64 = 3.0;
+const PAPER_CHROMA: f64 = 1.5;
+const TINT_DIVISOR: f64 = 6.0;
+const MAX_TINT_CHROMA: f64 = 10.0;
+const DARK_ON_SURFACE_TONE: f64 = 97.0;
+const DARK_CARD_TONE: f64 = 15.0;
+const DARK_BLOCK_TONE: f64 = 21.0;
+const DARK_INSET_TONE: f64 = 27.0;
+
+/// The surface roles this app's palette reads, per surface.dart's levels:
+/// page (light surfaceContainer, dark surface), card (light surfaceBright,
+/// dark surfaceContainer), side the inset level (surfaceContainerHighest;
+/// surfaceContainerLow in the dark),
+/// border surfaceContainerHigh and text onSurface. Muted text keeps this
+/// app's tones on the neutral-variant palette (adaptation: upstream's
+/// captions mix several roles).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Surfaces {
+    pub page: u32,
+    pub card: u32,
+    pub side: u32,
+    pub border: u32,
+    pub text: u32,
+    pub muted: u32,
+}
+
+/// seededColorScheme's neutral roles, then toPureBlack in the dark.
+pub fn surfaces(seed: u32, dark: bool, style: ColorStyle, pure_black: bool) -> Surfaces {
+    let source = Hct::from_int(seed);
+    // DynamicScheme: content's neutrals follow the seed's chroma, tonal
+    // spot's are fixed, monochrome's grey.
+    let (neutral, variant) = match style {
+        ColorStyle::Vivid | ColorStyle::Tinted => (source.chroma / 8.0, source.chroma / 8.0 + 4.0),
+        ColorStyle::Soft => (6.0, 8.0),
+        ColorStyle::Monochrome => (0.0, 0.0),
+    };
+    let tint = (style == ColorStyle::Tinted).then(|| (source.chroma / TINT_DIVISOR).min(MAX_TINT_CHROMA));
+    let role = |max: f64, light: f64, dark_tone: f64| -> Hct {
+        Hct::from(source.hue, tint.unwrap_or(neutral.min(max)), if dark { dark_tone } else { light })
+    };
+    let paper = if dark { SURFACE_CHROMA } else { PAPER_CHROMA };
+    let surface = role(paper, 98.0, 6.0);
+    let bright = role(paper, 98.0, 24.0);
+    let container = role(SURFACE_CHROMA, 94.0, DARK_CARD_TONE);
+    let high = role(SURFACE_CHROMA, 92.0, DARK_BLOCK_TONE);
+    let highest = role(SURFACE_CHROMA, 90.0, DARK_INSET_TONE);
+    let low = role(SURFACE_CHROMA, 96.0, 10.0);
+    // toPureBlack: surface is black and the rest drop by its tone.
+    let shift = if dark && pure_black { surface.tone } else { 0.0 };
+    let lower = |c: Hct| Hct::from(c.hue, c.chroma, (c.tone - shift).clamp(0.0, 100.0)).to_int();
+    let text = TonalPalette::of(source.hue, neutral).get(if dark { DARK_ON_SURFACE_TONE } else { 10.0 });
+    let muted = TonalPalette::of(source.hue, variant).get(if dark { 72.0 } else { 46.0 });
+    Surfaces {
+        page: if dark { if pure_black { 0xFF00_0000 } else { surface.to_int() } } else { container.to_int() },
+        card: if dark { lower(container) } else { bright.to_int() },
+        // Light: the inset level; dark: surfaceContainerLow, which keeps the
+        // sidebar and tonal fills just under the cards as this app's palette had.
+        side: if dark { lower(low) } else { highest.to_int() },
+        border: lower(high),
+        text,
+        muted,
+    }
+}
+
 /// common/constant.dart:defaultPrimaryColor.
 pub const DEFAULT_PRIMARY_COLOR: u32 = 0xFF00_7AFF;
 
@@ -1010,4 +1076,30 @@ mod tests {
         assert_eq!(ColorStyle::read("tonalSpot"), ColorStyle::Soft);
         assert_eq!(ColorStyle::read("x"), ColorStyle::Vivid);
     }
+
+    #[test]
+    fn surfaces_follow_the_seed_and_style() {
+        let tone = |argb: u32| Hct::from_int(argb).tone;
+        let chroma = |argb: u32| Hct::from_int(argb).chroma;
+        let light = surfaces(DEFAULT_PRIMARY_COLOR, false, ColorStyle::Vivid, false);
+        // surface.dart's levels: the page under the cards, the inset darker.
+        assert!((tone(light.page) - 94.0).abs() < 0.6 && (tone(light.card) - 98.0).abs() < 0.6);
+        assert!((tone(light.side) - 90.0).abs() < 0.6 && (tone(light.border) - 92.0).abs() < 0.6);
+        assert!(chroma(light.page) <= 3.2 && chroma(light.card) <= 1.7);
+        let dark = surfaces(DEFAULT_PRIMARY_COLOR, true, ColorStyle::Vivid, false);
+        assert!((tone(dark.page) - 6.0).abs() < 0.6 && (tone(dark.card) - 15.0).abs() < 0.6 && (tone(dark.side) - 10.0).abs() < 0.6);
+        assert!((tone(dark.text) - 97.0).abs() < 0.6);
+        // 氛围 tints the paper with up to a tenth of chroma; 鲜明 stays near grey.
+        let tinted = surfaces(DEFAULT_PRIMARY_COLOR, false, ColorStyle::Tinted, false);
+        assert!(chroma(tinted.page) > 5.0 && tinted.page != light.page);
+        let mono = surfaces(DEFAULT_PRIMARY_COLOR, false, ColorStyle::Monochrome, false).page;
+        // Monochrome has no neutral chroma: an exact grey.
+        assert!(mono & 0xFF == (mono >> 8) & 0xFF && mono & 0xFF == (mono >> 16) & 0xFF, "{mono:08x}");
+        // toPureBlack: a black page, the card dropped by the surface's tone.
+        let black = surfaces(DEFAULT_PRIMARY_COLOR, true, ColorStyle::Vivid, true);
+        assert_eq!(black.page, 0xFF00_0000);
+        assert!((tone(black.card) - 9.0).abs() < 0.6);
+        assert_eq!(surfaces(DEFAULT_PRIMARY_COLOR, false, ColorStyle::Vivid, true), light);
+    }
+
 }

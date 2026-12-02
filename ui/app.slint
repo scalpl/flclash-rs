@@ -10,15 +10,15 @@ import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, 
 
 global Theme {
     in-out property <bool> dark: false;
-    out property <color> page: dark ? (Appearance.pure-black ? #000000 : #1d1d22) : #f0edf2;
-    out property <color> side: dark ? (Appearance.pure-black ? #121214 : #25252a) : #e3e2e5;
-    out property <color> card: dark ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;
-    out property <color> text: dark ? #e9e5ed : #24242a;
-    out property <color> muted: dark ? #b3aebc : #706b77;
+    out property <color> page: dark ? Appearance.page-dark : Appearance.page-light;
+    out property <color> side: dark ? Appearance.side-dark : Appearance.side-light;
+    out property <color> card: dark ? Appearance.card-dark : Appearance.card-light;
+    out property <color> text: dark ? Appearance.text-dark : Appearance.text-light;
+    out property <color> muted: dark ? Appearance.muted-dark : Appearance.muted-light;
     out property <color> accent: dark ? Appearance.accent-dark : Appearance.accent-light;
     out property <color> on-accent: dark ? Appearance.on-accent-dark : Appearance.on-accent-light;
     out property <color> selected: dark ? Appearance.container-dark : Appearance.container-light;
-    out property <color> border: dark ? (Appearance.pure-black ? #2a2a2f : #37373e) : #e9e5ed;
+    out property <color> border: dark ? Appearance.border-dark : Appearance.border-light;
 }
 
 // live_status.dart / live_status_deck.dart container colors.
@@ -223,8 +223,8 @@ component ColorSwatch inherits Rectangle {
 component ThemeMiniScreen inherits Rectangle {
     in property <bool> night; in property <color> accent; in property <color> on-accent; in property <color> container;
     width:72px;height:96px;border-radius:10px;clip:true;
-    background:root.night ? (Appearance.pure-black ? #000000 : #1d1d22) : #f4f2f6;
-    Rectangle {x:6px;y:8px;width:60px;height:56px;border-radius:8px;background:root.night ? (Appearance.pure-black ? #1a1a1d : #29292f) : #fffbff;
+    background:root.night ? Appearance.page-dark : Appearance.page-light;
+    Rectangle {x:6px;y:8px;width:60px;height:56px;border-radius:8px;background:root.night ? Appearance.card-dark : Appearance.card-light;
         Rectangle {x:6px;y:8px;width:28px;height:5px;border-radius:2.5px;background:root.accent;}
         Rectangle {x:6px;y:20px;width:48px;height:12px;border-radius:6px;background:root.container;}
         Rectangle {x:6px;y:38px;width:40px;height:4px;border-radius:2px;background:root.night ? #4a4a52 : #dedce2;}

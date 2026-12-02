@@ -1663,6 +1663,22 @@ fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
     for dark in [false, true] {
         let a = theme_color::seeded(seed, dark, appearance.color_style);
+        let s = theme_color::surfaces(seed, dark, appearance.color_style, appearance.pure_black);
+        if dark {
+            global.set_page_dark(argb(s.page));
+            global.set_card_dark(argb(s.card));
+            global.set_side_dark(argb(s.side));
+            global.set_border_dark(argb(s.border));
+            global.set_text_dark(argb(s.text));
+            global.set_muted_dark(argb(s.muted));
+        } else {
+            global.set_page_light(argb(s.page));
+            global.set_card_light(argb(s.card));
+            global.set_side_light(argb(s.side));
+            global.set_border_light(argb(s.border));
+            global.set_text_light(argb(s.text));
+            global.set_muted_light(argb(s.muted));
+        }
         if dark {
             global.set_accent_dark(argb(a.primary));
             global.set_on_accent_dark(argb(a.on_primary));

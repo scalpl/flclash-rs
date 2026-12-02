@@ -306,3 +306,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 请求页样式切换（2026-12-02，用户授权的额外样式）
 
 非原版功能。连接分段默认保持 v0.9.5 列表；切换为“表格”时恢复 v0.9.4 的 `requests.dart` / `record_table.dart` 视图（`src/request_ui.rs`、`src/request_view.rs`，偏好 `request_view.style`）。跟进上游请求页改动时，两种样式分别比对：列表对应 v0.9.5 及以后，表格冻结在 v0.9.4 语义。
+
+## 主题表面色（2026-12-03）
+
+prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / _paperChroma、tinted 的 _tintDivisor / _maxTintChroma、深色 15 / 21 / 27 色调）、`ColorSchemeExtension.toPureBlack`、`lib/surface.dart:SurfaceLevel` → `src/theme_color.rs:surfaces`，经 `ui/appearance.slint` 的 page / card / side / border / text / muted 驱动 Theme 与各页 Colors。DynamicScheme 中性色板：content 为种子色度 / 8（变体 +4），tonalSpot 为 6 / 8，monochrome 为 0。
