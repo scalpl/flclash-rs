@@ -105,6 +105,79 @@ pub fn provider_cache_path(section: &str, name: &str, source: &str) -> PathBuf {
         .join(section)
         .join(format!("{hash:016x}.{extension}"))
 }
+/// The DNS keys whose servers may name the profile's own `dns.listen`.
+const DNS_SERVER_LISTS: [&str; 5] = ["nameserver", "default-nameserver", "fallback", "proxy-server-nameserver", "direct-nameserver"];
+const DNS_SERVER_POLICIES: [&str; 2] = ["nameserver-policy", "proxy-server-nameserver-policy"];
+
+/// `udp://127.0.0.1:7874` and the like: a server on this machine at `port`.
+fn names_local_port(server: &str, port: u16) -> bool {
+    let rest = server.split_once("://").map_or(server, |(_, r)| r);
+    let authority = rest.split(['/', '#', '?']).next().unwrap_or("");
+    let Some((host, p)) = authority.rsplit_once(':') else { return false };
+    p.parse::<u16>() == Ok(port) && matches!(host.trim_matches(['[', ']']), "127.0.0.1" | "localhost" | "0.0.0.0" | "::1" | "::")
+}
+
+fn listen_port(listen: &str) -> Option<u16> {
+    listen.rsplit_once(':').and_then(|(_, p)| p.parse().ok()).filter(|p| *p > 0)
+}
+
+/// A port free for both of the DNS listener's protocols.
+fn free_dns_port() -> Option<u16> {
+    (0..16).find_map(|_| {
+        let tcp = TcpListener::bind(("127.0.0.1", 0)).ok()?;
+        let port = tcp.local_addr().ok()?.port();
+        std::net::UdpSocket::bind(("127.0.0.1", port)).ok().map(|_| port)
+    })
+}
+
+/// The profile's DNS listener could take a port another core holds, so it
+/// is dropped; but a profile may send its own lookups (often
+/// proxy-server-nameserver, which resolves the nodes) to that listener.
+/// Then the listener moves to a free loopback port and those servers
+/// follow it; otherwise every node fails with "couldn't find ip".
+fn relocate_dns_listener(dns: &mut Value) {
+    let old = dns["listen"].as_str().and_then(listen_port);
+    let rewrite = |value: &mut Value, port: u16, to: &str| -> bool {
+        let mut hit = false;
+        let mut fix = |v: &mut Value| {
+            if let Some(s) = v.as_str().filter(|s| names_local_port(s, port)) {
+                let (scheme, rest) = s.split_once("://").map_or(("", s), |(a, b)| (a, b));
+                let tail = rest.find(['/', '#', '?']).map_or("", |i| &rest[i..]);
+                let prefix = if scheme.is_empty() { String::new() } else { format!("{scheme}://") };
+                *v = Value::from(format!("{prefix}{to}{tail}"));
+                hit = true;
+            }
+        };
+        match value {
+            Value::Sequence(items) => items.iter_mut().for_each(&mut fix),
+            other => fix(other),
+        }
+        hit
+    };
+    let referenced = old.is_some_and(|port| {
+        let mut probe = dns.clone();
+        DNS_SERVER_LISTS.iter().any(|k| rewrite(&mut probe[*k], port, "x"))
+            || DNS_SERVER_POLICIES.iter().any(|k| probe[*k].as_mapping_mut().is_some_and(|m| m.values_mut().any(|v| rewrite(v, port, "x"))))
+    });
+    let new = old.filter(|_| referenced).and_then(|old| free_dns_port().map(|new| (old, new)));
+    let Some((old, new)) = new else {
+        dns["listen"] = "".into();
+        return;
+    };
+    let to = format!("127.0.0.1:{new}");
+    dns["listen"] = to.clone().into();
+    for key in DNS_SERVER_LISTS {
+        rewrite(&mut dns[key], old, &to);
+    }
+    for key in DNS_SERVER_POLICIES {
+        if let Some(map) = dns[key].as_mapping_mut() {
+            for value in map.values_mut() {
+                rewrite(value, old, &to);
+            }
+        }
+    }
+}
+
 pub fn isolate_network(yaml: &mut Value, port: u16) {
     yaml["mixed-port"] = port.into();
     for key in ["port", "socks-port", "redir-port", "tproxy-port"] {
@@ -117,7 +190,7 @@ pub fn isolate_network(yaml: &mut Value, port: u16) {
     }
     yaml["tun"]["enable"] = false.into();
     if yaml["dns"].is_mapping() {
-        yaml["dns"]["listen"] = "".into();
+        relocate_dns_listener(&mut yaml["dns"]);
     }
     if let Some(map) = yaml.as_mapping_mut() {
         for key in [
@@ -372,6 +445,26 @@ mod tests {
         assert_eq!(config["allow-lan"].as_bool(), Some(false));
         assert_eq!(config["dns"]["listen"].as_str(), Some(""));
         assert!(config.get("listeners").is_none());
+    }
+    #[test]
+    fn a_dns_listener_the_profile_resolves_through_moves_with_its_servers() {
+        let mut config: Value = serde_yaml::from_str(
+            "proxies: []\ndns:\n  listen: 0.0.0.0:7874\n  nameserver: [https://doh.example/dns-query]\n  proxy-server-nameserver: ['udp://127.0.0.1:7874', 'tcp://localhost:7874#DIRECT', '1.1.1.1']\n  nameserver-policy: {'+.lan': '127.0.0.1:7874', other: ['8.8.8.8']}\n",
+        )
+        .unwrap();
+        isolate_network(&mut config, 17890);
+        let listen = config["dns"]["listen"].as_str().unwrap().to_string();
+        let port = listen.strip_prefix("127.0.0.1:").expect("a loopback listener").parse::<u16>().unwrap();
+        assert_ne!(port, 7874);
+        let servers: Vec<&str> = config["dns"]["proxy-server-nameserver"].as_sequence().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        assert_eq!(servers, [format!("udp://{listen}"), format!("tcp://{listen}#DIRECT"), "1.1.1.1".into()]);
+        assert_eq!(config["dns"]["nameserver-policy"]["+.lan"].as_str(), Some(listen.as_str()));
+        assert_eq!(config["dns"]["nameserver"][0].as_str(), Some("https://doh.example/dns-query"));
+        // Nothing resolves through it: dropped as before.
+        let mut plain: Value = serde_yaml::from_str("proxies: []\ndns: {listen: '0.0.0.0:7874', nameserver: ['127.0.0.1:53']}").unwrap();
+        isolate_network(&mut plain, 17890);
+        assert_eq!(plain["dns"]["listen"].as_str(), Some(""));
+        assert_eq!(plain["dns"]["nameserver"][0].as_str(), Some("127.0.0.1:53"));
     }
     #[test]
     fn provider_cache_paths_are_relocated_into_the_new_data_directory() {
