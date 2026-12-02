@@ -458,6 +458,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let tx = command_tx.clone();
     let weak = window.as_weak();
     let log_controller = log_ui::install(&window, command_tx.clone());
+    window.set_request_table_style(settings.request_view.table());
     let request_controller = request_ui::install(
         &window,
         settings.request_view.clone(),
@@ -694,8 +695,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if window.get_proxy_picker_open() {
                 window.invoke_close_proxy_picker();
             }
-            // The running and recent feeds are one connections list now.
-            if page == 15 {
+            // The list style folds the running and recent feeds into one
+            // connections list; the table style keeps both.
+            if page == 15 && !window.get_request_table_style() {
                 page = 3;
             }
             page = request_nav.borrow_mut().navigate(&window, page);

@@ -9,12 +9,19 @@ use std::{
 #[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Preferences {
+    /// The page's style (user-authorised, not upstream): "列表" is v0.9.5's
+    /// connections list, "表格" v0.9.4's running / recent table.
+    pub style: String,
     pub recent: bool,
     pub grouping: String,
     pub widths: BTreeMap<String, BTreeMap<String, f64>>,
 }
 impl Preferences {
+    pub fn table(&self) -> bool {
+        self.style == "表格"
+    }
     pub fn validate(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(["", "列表", "表格"].contains(&self.style.as_str()), "无效请求样式");
         anyhow::ensure!(
             ["", "app", "host", "rule", "exit"].contains(&self.grouping.as_str()),
             "无效请求分组"
@@ -744,6 +751,10 @@ mod tests {
             .unwrap()
             .insert("target".into(), f64::NAN);
         assert!(p.validate().is_err());
+        // The style switch: the list unless the table was picked.
+        assert!(!Preferences::default().table());
+        assert!(Preferences { style: "表格".into(), ..Default::default() }.table());
+        assert!(Preferences { style: "卡片".into(), ..Default::default() }.validate().is_err());
         assert!(Preferences {
             grouping: "unknown".into(),
             ..Default::default()

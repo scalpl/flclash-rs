@@ -938,6 +938,8 @@ export component AppWindow inherits Window {
     in property <bool> request-table:true;
     in property <[RequestColumn]> request-columns;
     in property <[RequestDisplay]> request-display;
+    // The page's style: v0.9.4's running / recent table instead of the list.
+    in property <bool> request-table-style;
     in property <[RequestChip]> request-chips;
     in property <string> request-grouping;
     in property <bool> request-following:true;
@@ -1686,7 +1688,7 @@ export component AppWindow inherits Window {
                 if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26: Action { label: root.page == 16 ? "返回请求" : "返回工具"; clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
                 if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: ["仪表盘", "代理", "配置", "运行中", "规则", "日志", "工具", "内核连接", "主题", "常规", "备份与恢复", "进阶配置", "资源", "关于", "免责声明", "最近请求", "DNS 查询","快捷键管理","选项","MITM 交换","MITM 模块",root.mitm-body-mode==0 ? "十六进制" : "查看正文","抓包","主机名","请求","用户代理","Hosts"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:"请求";font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
-                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:root.page==24 ? "搜索，或 host: path: method: status:" : root.page==16 ? "搜索，或 domain: type: initiator: upstream:" : "搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else{root.conn-event("search","","");}}}
+                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? "搜索进程、目标、规则或出口" : root.page==24 ? "搜索，或 host: path: method: status:" : root.page==16 ? "搜索，或 domain: type: initiator: upstream:" : "搜索，或 host: app: exit: rule: net: ip:";text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else if root.request-table-style {root.request-event("search","","",0);}else{root.conn-event("search","","");}}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:"搜索请求";clicked=>{root.request-search-open=true;}}
@@ -1710,6 +1712,24 @@ export component AppWindow inherits Window {
                                     clicked=>{if root.conn-active-count > 0 {request-menu.close();close-all-confirm.show();}}}
                                 if root.page==16: MenuRow {height:44px;label:"清除DNS缓存";has-submenu:false;
                                     clicked=>{root.action("clear-dns-cache");request-menu.close();}}
+                                // The table style's grouping, then the style switch.
+                                if (root.page==3 || root.page==15) && root.request-table-style: MenuRow {height:44px;label:"分类";detail:root.request-grouping=="" ? "无" : root.request-grouping=="app" ? "应用" : root.request-grouping=="host" ? "主机" : root.request-grouping=="rule" ? "规则" : "出口";
+                                    clicked=>{request-group-menu.show();}}
+                                if root.page==3 || root.page==15: Rectangle {height:1px;background:Theme.border;}
+                                if root.page==3 || root.page==15: Text {text:"样式";color:Theme.muted;font-size: 12px * Appearance.text-scale;height:28px;vertical-alignment:center;x:14px;}
+                                if root.page==3 || root.page==15: MenuRow {height:44px;label:"列表";has-submenu:false;detail:root.request-table-style ? "" : "✓";
+                                    clicked=>{if root.request-table-style {root.request-event("style","列表","",0);}request-menu.close();}}
+                                if root.page==3 || root.page==15: MenuRow {height:44px;label:"表格";has-submenu:false;detail:root.request-table-style ? "✓" : "";
+                                    clicked=>{if !root.request-table-style {root.request-event("style","表格","",0);}request-menu.close();}}
+                            }
+                        }
+                    }
+                    request-group-menu := PopupWindow {x:-236px;y:48px;width:280px;height:group-body.preferred-height;close-policy:close-on-click-outside;
+                        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                            group-body := VerticalLayout {padding:8px;
+                                MenuRow {height:44px;label:"‹ 分类";has-submenu:false;clicked=>{request-menu.show();}}
+                                for group in [{name:"无",value:""},{name:"应用",value:"app"},{name:"主机",value:"host"},{name:"规则",value:"rule"},{name:"出口",value:"exit"}]: MenuRow {height:40px;label:group.name;has-submenu:false;detail:root.request-grouping==group.value ? "✓" : "";
+                                    clicked=>{root.request-event("group",group.value,"",0);request-group-menu.close();}}
                             }
                         }
                     }
@@ -1719,7 +1739,7 @@ export component AppWindow inherits Window {
                             limit-body := VerticalLayout {padding:8px;
                                 MenuRow {height:44px;label:"‹ 最多记录条数";has-submenu:false;clicked=>{request-menu.show();}}
                                 for option in root.mitm-capture-options: MenuRow {height:40px;label:option;has-submenu:false;detail:option == root.mitm-capture-entries ? "✓" : "";
-                                    clicked=>{capture-limit-menu.close();root.tool-action("mitm-capture-entries",option,"","","");}}
+                                    clicked=>{root.tool-action("mitm-capture-entries",option,"","","");capture-limit-menu.close();}}
                             }
                         }
                     }
@@ -2035,7 +2055,52 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.page == 3 || root.page == 15: ConnectionsView {vertical-stretch:1;suggestions:root.conn-suggestions;values-in:root.conn-values-in;shows:root.conn-shows;
+            // The table style: v0.9.4's running / recent feeds under the segment bar.
+            if (root.page == 3 || root.page == 15) && root.request-table-style: VerticalLayout {spacing:12px;
+                Rectangle {height:36px;border-radius:18px;background:Theme.card;
+                    HorizontalLayout {padding:3px;spacing:3px;
+                        for seg in root.request-segments: Rectangle {border-radius:15px;background:seg.key == "connections" ? Theme.selected : transparent;
+                            Text {text:seg.label;color:seg.key == "connections" ? Theme.accent : Theme.text;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;font-weight:seg.key == "connections" ? 600 : 400;}
+                            TouchArea {mouse-cursor:pointer;clicked=>{if seg.key != "connections" {root.page=seg.key == "dns" ? 16 : 24;root.navigate(root.page);}}}
+                            accessible-role:tab;accessible-label:seg.label;
+                        }
+                    }
+                }
+                HorizontalLayout {height:36px;spacing:8px;
+                    feed-button := Rectangle {width:feed-line.preferred-width;border-radius:18px;background:Theme.card;
+                        feed-line := HorizontalLayout {padding-left:14px;padding-right:10px;spacing:6px;
+                            Text {text:root.page==3 ? "运行中" : "最近请求";color:Theme.text;font-weight:600;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
+                            VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:Theme.muted;}}
+                        }
+                        TouchArea {mouse-cursor:pointer;clicked=>{feed-menu.show();}}
+                        feed-menu := PopupWindow {y:40px;width:180px;height:104px;close-policy:close-on-click-outside;
+                            Rectangle {background:Theme.card;border-radius:16px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                                VerticalLayout {padding:8px;
+                                    for feed in [{name:"运行中",value:"live"},{name:"最近请求",value:"recent"}]: MenuRow {height:44px;label:feed.name;has-submenu:false;detail:(root.page==15)==(feed.value=="recent") ? "✓" : "";
+                                        clicked=>{root.request-event("feed",feed.value,"",0);feed-menu.close();}}
+                                }
+                            }
+                        }
+                        accessible-role:combobox;accessible-label:root.page==3 ? "运行中" : "最近请求";
+                    }
+                    Rectangle {horizontal-stretch:1;}
+                }
+                ScrollView {height:48px;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
+                    HorizontalLayout {spacing:8px;height:36px;
+                        for chip in root.request-chips: Rectangle {width:chip-label.preferred-width+32px;height:36px;border-radius:18px;background:chip.selected ? Theme.selected : Theme.card;
+                            chip-label := Text {x:16px;width:parent.width - 32px;height:parent.height;text:chip.label+(chip.selected && (chip.kind=="app" || chip.kind=="proxy") ? " ×" : "");color:chip.selected ? Theme.accent : Theme.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
+                            TouchArea {mouse-cursor:pointer;clicked=>{root.request-event("filter",chip.kind,chip.value,0);}}
+                        }
+                    }
+                }
+                if root.page==15 && !root.event-source: Caption {text:"最近请求需要原版事件内核；通用控制器仅提供活动连接。";wrap:word-wrap;}
+                if root.page==15 && root.event-dropped!="" && root.event-dropped!="0": Caption {text:"本地事件队列已丢弃 "+root.event-dropped+" 项，记录可能不完整。";}
+                if root.request-display.length==0: Caption {text:root.connected ? "没有匹配记录" : "连接内核后显示数据";}
+                if root.page==3: RequestRecords {vertical-stretch:1;columns:root.request-columns;rows:root.request-display;table:root.request-table;live:true;busy:root.busy;scroll-y <=> root.request-scroll-y;event(kind,a,b,n)=>{root.request-event(kind,a,b,n);}}
+                if root.page==15: RequestRecords {vertical-stretch:1;columns:root.request-columns;rows:root.request-display;table:root.request-table;live:false;busy:root.busy;scroll-y <=> root.request-scroll-y;event(kind,a,b,n)=>{root.request-event(kind,a,b,n);}}
+                if root.page==15 && !root.request-following: Action {label:"跟随最新记录";clicked=>{root.request-event("resume","","",0);}}
+            }
+            if (root.page == 3 || root.page == 15) && !root.request-table-style: ConnectionsView {vertical-stretch:1;suggestions:root.conn-suggestions;values-in:root.conn-values-in;shows:root.conn-shows;
                 condition-tip:"同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack";
                 segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:"连接详情";detail-text:root.conn-detail;

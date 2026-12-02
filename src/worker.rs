@@ -6723,6 +6723,7 @@ mod tests {
         );
         let prefs = crate::request_view::Preferences {
             // Display preference coverage continues below the behavior checks.
+            style: "表格".into(),
             recent: true,
             grouping: "exit".into(),
             widths: std::collections::BTreeMap::from([(

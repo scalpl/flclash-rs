@@ -3354,10 +3354,65 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_page(3);
     frame(&app, &surface, dir, "connections-three-segments")?;
+    // The page's style switch (user-authorised): v0.9.4's running / recent
+    // table under the segment bar, then back to the list.
+    let effects = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = effects.clone();
+    let requests = crate::request_ui::install(&app, Default::default(), move |effect| {
+        sink.borrow_mut().push(match effect {
+            crate::request_ui::Effect::Navigate(page) => format!("navigate {page}"),
+            crate::request_ui::Effect::Save(prefs) => format!("save {}", prefs.style),
+            _ => String::new(),
+        })
+    });
+    let fixture = |count: usize| {
+        (0..count).map(|i| crate::requests::Record { data: json!({"id": format!("example-{i}"), "start": "2026-11-01T12:34:56Z", "upload": 1024 * i, "download": 4096 * i,
+            "rule": if i % 3 == 0 { "GeoIP" } else { "DomainSuffix" }, "rulePayload": "example.invalid",
+            "chains": [if i % 3 == 0 { "DIRECT" } else { "🇯🇵 日本 01 | 1x JP" }, "🧲 海外 AI", "🙂 示例策略组"],
+            "metadata": {"network": if i % 2 == 0 { "tcp" } else { "udp" }, "host": format!("sample{i}.example.invalid"), "destinationIP": "192.0.2.1", "destinationPort": 443,
+                "process": if i % 2 == 0 { "example.exe" } else { "sample.exe" }, "processPath": "C:\\Example\\example.exe", "sourceIP": "127.0.0.1", "sourcePort": 12345}}),
+            up: i as u64 * 37, down: i as u64 * 400 }).collect::<Vec<_>>()
+    };
+    app.set_event_source(true);
+    // The page menu's 样式 section.
+    press(1138.0, 48.0, Left);
+    frame(&app, &surface, dir, "requests-style-menu")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(REQUEST_TABLE_X, REQUEST_TABLE_Y) });
+    press(REQUEST_TABLE_X, REQUEST_TABLE_Y, Left);
+    frame(&app, &surface, dir, "requests-style-picked")?;
+    assert!(app.get_request_table_style(), "表格 switches the style");
+    assert_eq!(effects.borrow().last().map(String::as_str), Some("save 表格"));
+    requests.borrow_mut().accept(&app, 3, fixture(40));
+    frame(&app, &surface, dir, "requests-table-style")?;
+    assert_eq!(app.get_request_display().row_count(), 40);
+    app.set_dark(true);
+    frame(&app, &surface, dir, "requests-table-style-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(760, 740));
+    requests.borrow_mut().accept(&app, 3, fixture(40));
+    frame(&app, &surface, dir, "requests-table-style-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    // The feed menu, then the recent feed.
+    press(FEED_X, FEED_Y, Left);
+    frame(&app, &surface, dir, "requests-table-feed-menu")?;
+    app.invoke_request_event("feed".into(), "recent".into(), "".into(), 0.0);
+    assert_eq!(app.get_page(), 15);
+    requests.borrow_mut().accept(&app, 15, fixture(12));
+    frame(&app, &surface, dir, "requests-table-recent")?;
+    // Back to the list: the recent feed folds into page 3.
+    app.invoke_request_event("style".into(), "列表".into(), "".into(), 0.0);
+    assert!(!app.get_request_table_style());
+    assert_eq!(app.get_page(), 3);
+    frame(&app, &surface, dir, "requests-list-style-again")?;
     app.set_mitm_capture(false);
     app.hide()?;
     Ok(())
 }
+
+const REQUEST_TABLE_X: f32 = 1000.0;
+const REQUEST_TABLE_Y: f32 = 390.0;
+const FEED_X: f32 = 280.0;
+const FEED_Y: f32 = 150.0;
 /// The requests page is the connections segment now (v0.9.5).
 pub fn render_requests(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     render_connections(dir)

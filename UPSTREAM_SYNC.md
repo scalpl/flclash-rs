@@ -300,3 +300,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 入站认证（同日）：`general.dart:AuthenticationItem / AuthenticationAccountItem / AuthenticationPasswordItem`、`models/config.dart:AuthenticationProps`、`common/string.dart:generateRandomSecret`、`common/task.dart:inboundConfigOf`、`common/http.dart:findProxyForReader` → `src/network.rs:Authentication`、`src/credentials.rs:random_text`、`src/mitm/proxy.rs:connect_target`、`src/worker.rs:proxy_credentials`。适配：MITM 代理是本程序自有的，向内核发 CONNECT 时带 Basic 凭据；Windows 系统代理不能携带凭据，与原版相同，浏览器会自行询问。
 
 入站端口（同日）：`general.dart:PortItem`、`general/port_form.dart`（validatePort、_handleReset）、`common/task.dart:inboundConfigOf` → `src/ports.rs`、`src/store.rs`（inbound_ports）、`src/worker.rs`（ports / ports-reset）。适配见 FUNCTIONAL_PARITY 常规行：混合端口映射到托管端口，额外检查控制器端口与占用。
+
+## 请求页样式切换（2026-12-02，用户授权的额外样式）
+
+非原版功能。连接分段默认保持 v0.9.5 列表；切换为“表格”时恢复 v0.9.4 的 `requests.dart` / `record_table.dart` 视图（`src/request_ui.rs`、`src/request_view.rs`，偏好 `request_view.style`）。跟进上游请求页改动时，两种样式分别比对：列表对应 v0.9.5 及以后，表格冻结在 v0.9.4 语义。

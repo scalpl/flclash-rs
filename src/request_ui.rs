@@ -73,6 +73,7 @@ impl Controller {
         page
     }
     pub fn preferences(&mut self, w: &AppWindow, prefs: Preferences) {
+        w.set_request_table_style(prefs.table());
         self.state.prefs = prefs;
         if w.get_page() == 3 || w.get_page() == 15 {
             self.render(w);
@@ -160,6 +161,20 @@ impl Controller {
                         }
                     }
                 }
+            }
+            // The page's style switch: back on the list, the recent feed
+            // folds into the one connections list.
+            "style" => {
+                self.state.prefs.style = if a == "表格" { "表格".into() } else { "列表".into() };
+                w.set_request_table_style(self.state.prefs.table());
+                self.save();
+                if !self.state.prefs.table() && self.page == 15 {
+                    self.page = 3;
+                    self.state.recent = false;
+                    w.set_page(3);
+                    (self.sink)(Effect::Navigate(3));
+                }
+                w.set_request_scroll_y(0.0);
             }
             "group" => {
                 self.state.prefs.grouping = a.into();
