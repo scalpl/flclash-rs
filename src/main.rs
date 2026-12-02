@@ -36,6 +36,8 @@ mod mitm;
 mod mitm_ui;
 mod mitm_hosts_ui;
 mod network;
+mod on_demand;
+mod on_demand_ui;
 mod appearance;
 mod group_icons;
 mod icon_picker;
@@ -502,6 +504,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let worker_quit = quit.clone();
     let tray_dir = store.dir.clone();
     configuration_ui::install_rule_search(&window);
+    // connectivity_manager.dart: each settled network change wakes the worker.
+    let network_tx = command_tx.clone();
+    on_demand::listen(move || {
+        let _ = network_tx.try_send(Command::Tool("on-demand-network".into(), Vec::new()));
+    });
+    on_demand_ui::install(&window);
     let join = std::thread::Builder::new()
         .name("mihomo-controller".into())
         .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
@@ -1145,6 +1153,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 shared.owned_core = s.owned_core;
                 let state = tray::menu::State {
                     is_start: s.connected,
+                    suspended: s.on_demand.suspended,
                     tun: s.tun,
                     system_proxy: s.system_proxy,
                     mode: s.mode.clone(),
@@ -1420,6 +1429,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             hosts_ui::set_entries(&window, &s.settings.hosts, &takeover.hosts);
             window.set_append_system_dns(s.settings.append_system_dns);
+            on_demand_ui::set(&window, &s.settings.exclude_ssids, &s.on_demand);
             // PortItem: only the owned core's ports are this app's to set.
             window.set_port_mixed(s.settings.managed_port.map_or(0, i32::from));
             let ports = s.settings.inbound_ports;

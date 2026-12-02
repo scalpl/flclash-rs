@@ -59,6 +59,8 @@ struct PendingCustomImport {
 }
 #[derive(Default)]
 pub struct Snapshot {
+    /// on_demand.dart / system.dart suspend.
+    pub on_demand: crate::on_demand::Status,
     pub configuration_view: u64,
     pub configuration_custom_section: String,
     pub configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
@@ -316,6 +318,12 @@ struct Worker {
     native_log_running: bool,
     connected: bool,
     proxy_enabled: bool,
+    on_demand: crate::on_demand::Status,
+    /// What the current suspension parked; None when not parked.
+    on_demand_park: Option<crate::on_demand::Park>,
+    on_demand_request: Option<mpsc::Receiver<crate::on_demand::Permission>>,
+    /// LocationPermissions._autoRequested.
+    on_demand_asked: bool,
     /// live_status.dart CoreStatus.connecting: a start or restart in hand.
     core_starting: bool,
     /// v0.9.4 8298573 coreStopReason: why the core stopped, kept until it
@@ -426,6 +434,10 @@ pub fn run(
         visible: true,
         // SystemProxyQueue: only a start of this run is ever undone.
         proxy_enabled: false,
+        on_demand: Default::default(),
+        on_demand_park: None,
+        on_demand_request: None,
+        on_demand_asked: false,
         core_starting: false,
         core_stop_reason: String::new(),
         store,
@@ -524,6 +536,9 @@ pub fn run(
     }
     worker.tick_theme();
     worker.tick_memory();
+    if let Err(error) = worker.refresh_on_demand() {
+        worker.error_message = error.to_string();
+    }
     worker.emit(&tx, false);
     loop {
         if quit.load(Ordering::Relaxed) {
@@ -607,6 +622,10 @@ pub fn run(
                             | "theme-mode"
                             | "appearance"
                             | "requests"
+                            | "on-demand"
+                            | "on-demand-network"
+                            | "on-demand-permission"
+                            | "on-demand-location-settings"
                             | "core-hosts"
                             | "ports"
                             | "ports-reset"
@@ -687,6 +706,13 @@ pub fn run(
         }
         if quit.load(Ordering::Relaxed) {
             break;
+        }
+        match worker.tick_on_demand() {
+            Ok(changed) => emit |= changed,
+            Err(error) => {
+                worker.error_message = error.to_string();
+                emit = true;
+            }
         }
         match worker.flush_selections(false) {
             Ok(changed) => emit |= changed,
@@ -863,7 +889,9 @@ impl Worker {
             .or_else(|| self.settings.network.authentication.credentials().into_iter().next())
     }
     fn local_proxy(&self) -> Option<String> {
+        // common/http.dart findProxyForReader: DIRECT while suspended.
         if self.connected
+            && self.on_demand_park.is_none()
             && url::Url::parse(&self.settings.endpoint)
                 .ok()
                 .is_some_and(|u| matches!(u.host_str(), Some("localhost" | "127.0.0.1")))
@@ -2110,6 +2138,135 @@ impl Worker {
         Ok(())
     }
 
+    fn request_location_permission(&mut self) {
+        if self.on_demand_request.is_some() {
+            return;
+        }
+        if self.on_demand.permission == crate::on_demand::Permission::PermanentlyDenied {
+            self.on_demand.prompt += 1;
+            return;
+        }
+        let (send, receive) = mpsc::channel();
+        if std::thread::Builder::new()
+            .name("wifi-consent".into())
+            .spawn(move || {
+                let _ = send.send(crate::on_demand::request_permission());
+            })
+            .is_ok()
+        {
+            self.on_demand_request = Some(receive);
+        }
+    }
+
+    /// connectivity_manager.dart _updateSsid, LocationPermissions.refresh
+    /// and system.dart suspend: the SSID is read only on Wi-Fi with
+    /// something excluded.
+    fn refresh_on_demand(&mut self) -> Result<()> {
+        use crate::on_demand::Permission;
+        let state = crate::on_demand::network_state().unwrap_or_default();
+        self.on_demand.wifi = state.wifi;
+        // Only a request tells a permanent denial apart, so a check leaves
+        // that answer until it sees the grant.
+        let permission = crate::on_demand::check_permission();
+        if permission == Permission::Granted || self.on_demand.permission != Permission::PermanentlyDenied {
+            self.on_demand.permission = permission;
+        }
+        if self.settings.exclude_ssids.is_empty() {
+            self.on_demand_asked = false;
+        } else if permission == Permission::Denied && !self.on_demand_asked {
+            self.on_demand_asked = true;
+            self.request_location_permission();
+        }
+        self.on_demand.ssid = if state.wifi && !self.settings.exclude_ssids.is_empty() {
+            crate::on_demand::ssid().ok().flatten()
+        } else {
+            None
+        };
+        self.on_demand.suspended = crate::on_demand::suspended(&self.settings.exclude_ssids, self.on_demand.ssid.as_deref());
+        self.sync_suspend()
+    }
+
+    /// The answer to a consent request, and a suspension that a reload or a
+    /// start has undone.
+    fn tick_on_demand(&mut self) -> Result<bool> {
+        let mut changed = false;
+        if let Some(receive) = &self.on_demand_request {
+            if let Ok(permission) = receive.try_recv() {
+                self.on_demand_request = None;
+                self.on_demand.permission = permission;
+                if permission != crate::on_demand::Permission::Granted {
+                    self.on_demand.prompt += 1;
+                }
+                self.refresh_on_demand()?;
+                changed = true;
+            }
+        }
+        if self.on_demand.suspended && self.connected {
+            let reopened = self.on_demand_park.is_some_and(|p| p.ports)
+                && self.configs["mixed-port"].as_u64().is_some_and(|p| p > 0);
+            if self.on_demand_park.is_none() || reopened {
+                self.sync_suspend()?;
+                changed = true;
+            }
+        }
+        Ok(changed)
+    }
+
+    /// setup.dart syncSuspend: an excluded SSID parks the listeners without
+    /// ending the run. mihomo has no setCoreRunning, so parking drops the
+    /// system proxy, turns the TUN off and, for the owned core, closes its
+    /// inbound ports; ending it restores what was parked.
+    fn sync_suspend(&mut self) -> Result<()> {
+        let local = url::Url::parse(&self.settings.endpoint)
+            .is_ok_and(|u| matches!(u.host_str(), Some("127.0.0.1" | "localhost")));
+        if self.on_demand.suspended && self.connected {
+            let mut park = self.on_demand_park.unwrap_or_default();
+            if self.proxy_enabled {
+                self.stop_system_proxy()?;
+                park.system_proxy = true;
+            }
+            if self.configs["tun"]["enable"].as_bool() == Some(true) {
+                self.api()?.patch(json!({"tun": {"enable": false}}))?;
+                park.tun = true;
+            }
+            if local && self.settings.managed_port.is_some() {
+                self.api()?.patch(json!({"mixed-port": 0, "port": 0, "socks-port": 0, "redir-port": 0, "tproxy-port": 0}))?;
+                park.ports = true;
+            }
+            self.on_demand_park = Some(park);
+            self.poll()?;
+            self.status = "已连接到排除的 Wi-Fi，挂起中…".into();
+        } else if !self.on_demand.suspended {
+            let Some(park) = self.on_demand_park.take() else {
+                return Ok(());
+            };
+            if !self.connected {
+                return Ok(());
+            }
+            if park.ports {
+                if let Some(mixed) = self.settings.managed_port {
+                    let p = self.settings.inbound_ports;
+                    self.api()?.patch(json!({"mixed-port": mixed, "port": p.http, "socks-port": p.socks, "redir-port": p.redir, "tproxy-port": p.tproxy}))?;
+                }
+            }
+            if park.tun {
+                self.api()?.patch(json!({"tun": {"enable": true}}))?;
+            }
+            self.poll()?;
+            // The MITM proxy's upstream dials were refused while parked.
+            if park.ports && self.mitm.is_some() {
+                self.stop_mitm();
+                self.refresh_mitm();
+            }
+            if park.system_proxy {
+                let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
+                self.start_system_proxy(port)?;
+            }
+            self.status = "已离开排除的 Wi-Fi，恢复运行".into();
+        }
+        Ok(())
+    }
+
     fn tool(&mut self, action: &str, args: &[String]) -> Result<()> {
         if action == "module-run-script" {
             // mitmRunScriptItem: only while decryption is on.
@@ -2504,6 +2661,32 @@ impl Worker {
                 }
                 self.settings_revision += 1;
                 self.save_runtime_settings(next, if action == "core-hosts" { "Hosts" } else { "追加系统DNS" })?;
+                return Ok(());
+            }
+            // on_demand.dart's list; the SSID is read again for it.
+            "on-demand" => {
+                let mut next = self.settings.clone();
+                next.exclude_ssids = crate::on_demand::edit(&self.settings.exclude_ssids, a, args.get(1).map(String::as_str).unwrap_or(""))?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.refresh_on_demand()?;
+                return Ok(());
+            }
+            // connectivity_manager.dart: the watcher's settled network change.
+            "on-demand-network" => {
+                self.refresh_on_demand()?;
+                return Ok(());
+            }
+            // _handleRequestLocationPermission: Windows asks on its own
+            // thread; the answer comes back in tick_on_demand.
+            "on-demand-permission" => {
+                self.request_location_permission();
+                return Ok(());
+            }
+            // _promptLocationSettings: ms-settings:privacy-location.
+            "on-demand-location-settings" => {
+                std::process::Command::new("explorer.exe").arg("ms-settings:privacy-location").spawn().context("无法打开位置设置")?;
                 return Ok(());
             }
             "requests" => {
@@ -5495,6 +5678,7 @@ impl Worker {
             "—".into()
         };
         let snapshot = Snapshot {
+            on_demand: self.on_demand.clone(),
             mitm_modules: self.mitm_modules.view(),
             configuration_view: self.configuration_view,
             configuration_custom_section: self.configuration_custom_section.clone(),

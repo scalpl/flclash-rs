@@ -2996,6 +2996,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     crate::hosts_ui::install(&app);
     crate::install_general_input_check(&app);
     crate::install_port_check(&app);
+    crate::on_demand_ui::install(&app);
     app.set_port_mixed(17890);
     app.set_port_controller(19090);
     let hosts = vec![
@@ -3011,10 +3012,12 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "general-dark")?;
     app.set_dark(false);
     // Switches save at once, as ConfigToggleItem does.
-    click(1089.0, 509.0);
+    click(1089.0, 565.0);
     assert!(!app.get_check_certificate());
-    click(1089.0, 699.0);
+    scroll(-300.0);
+    click(1089.0, 455.0);
     assert!(app.get_allow_lan());
+    scroll(300.0);
     scroll(-1200.0);
     frame(&app, &surface, dir, "general-scrolled")?;
     click(680.0, 200.0);
@@ -3029,7 +3032,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "general-narrow-scrolled")?;
     scroll(1200.0);
     surface.set_size(PhysicalSize::new(1176, 816));
-    click(680.0, 452.0);
+    click(680.0, 508.0);
     assert_eq!(app.get_page(), 25, "用户代理 opens its list");
     frame(&app, &surface, dir, "general-user-agents")?;
     app.set_dark(true);
@@ -3119,6 +3122,49 @@ broken".into(), "".into()));
     app.invoke_hosts("clear".into(), "".into(), "".into());
     app.set_page(5);
     frame(&app, &surface, dir, "logs-menu-closed")?;
+    // on_demand.dart: the consent row, the excluded SSIDs and the dialogs.
+    app.set_page(9);
+    frame(&app, &surface, dir, "general-on-demand-row")?;
+    click(680.0, ON_DEMAND_ROW_Y);
+    assert_eq!(app.get_page(), 27, "按需运行 opens its page");
+    let status = crate::on_demand::Status { permission: crate::on_demand::Permission::Denied, ..Default::default() };
+    crate::on_demand_ui::set(&app, &[], &status);
+    frame(&app, &surface, dir, "on-demand-empty")?;
+    let ssids = ["Office-5G".to_string(), "家里的 Wi-Fi".to_string(), "Cafe".to_string()];
+    let status = crate::on_demand::Status { permission: crate::on_demand::Permission::Granted, ..Default::default() };
+    crate::on_demand_ui::set(&app, &ssids, &status);
+    frame(&app, &surface, dir, "on-demand")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "on-demand-dark")?;
+    app.set_dark(false);
+    click(600.0, ON_DEMAND_FIRST_Y);
+    frame(&app, &surface, dir, "on-demand-edit")?;
+    assert_eq!(app.invoke_on_demand("save".into(), "Office-5G".into(), "Cafe".into()), "SSID当前已存在");
+    assert_eq!(app.invoke_on_demand("save".into(), "".into(), "".into()), "SSID不能为空");
+    app.set_on_demand_error("SSID当前已存在".into());
+    frame(&app, &surface, dir, "on-demand-edit-exists")?;
+    app.set_on_demand_error("".into());
+    app.set_on_demand_edit_value("Office-2.4G".into());
+    click(ON_DEMAND_OK_X, ON_DEMAND_OK_Y);
+    pointer(600.0, ON_DEMAND_FIRST_Y + 58.0, slint::platform::PointerEventButton::Right);
+    frame(&app, &surface, dir, "on-demand-selected")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "on-demand-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.invoke_on_demand("delete".into(), "".into(), "".into());
+    // A request that ended without consent offers the settings.
+    let status = crate::on_demand::Status { permission: crate::on_demand::Permission::PermanentlyDenied, prompt: 1, ..Default::default() };
+    crate::on_demand_ui::set(&app, &ssids, &status);
+    frame(&app, &surface, dir, "on-demand-settings-prompt")?;
+    click(20.0, 20.0);
+    // current_outbound.dart: 挂起中… on the dashboard while suspended.
+    app.set_connected(true);
+    let status = crate::on_demand::Status { suspended: true, ..Default::default() };
+    crate::on_demand_ui::set(&app, &ssids, &status);
+    app.set_page(0);
+    frame(&app, &surface, dir, "dashboard-suspended")?;
+    app.set_connected(false);
+    app.set_page(5);
     click(1098.0, 44.0);
     frame(&app, &surface, dir, "logs-menu")?;
     click(LOG_LEVEL_X, LOG_LEVEL_Y);
@@ -3134,6 +3180,8 @@ broken".into(), "".into()));
     assert!(calls.iter().any(|c| c.starts_with("core-hosts ") && c.contains("1.1.1.2")), "{calls:?}");
     assert!(calls.iter().any(|c| c == "network auth-username alice"), "{calls:?}");
     assert!(calls.iter().any(|c| c == "ports 17891 17892 0 0 0 "), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "on-demand edit Office-5G\nOffice-2.4G"), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "on-demand delete 家里的 Wi-Fi"), "{calls:?}");
     std::fs::write(dir.join("general.txt"), calls.join("
 "))?;
     Ok(())
@@ -3150,8 +3198,12 @@ const LOG_LEVEL_Y: f32 = 160.0;
 const LOG_ERROR_Y: f32 = 261.0;
 const HOSTS_ROW_Y: f32 = 524.0;
 const HOSTS_FIRST_Y: f32 = 170.0;
-const AUTH_ACCOUNT_Y: f32 = 511.0;
-const PORT_ROW_Y: f32 = 343.0;
+const AUTH_ACCOUNT_Y: f32 = 567.0;
+const PORT_ROW_Y: f32 = 399.0;
+const ON_DEMAND_ROW_Y: f32 = 318.0;
+const ON_DEMAND_FIRST_Y: f32 = 300.0;
+const ON_DEMAND_OK_X: f32 = 750.0;
+const ON_DEMAND_OK_Y: f32 = 240.0;
 const PORT_SAVE_X: f32 = 760.0;
 const PORT_SAVE_Y: f32 = 229.0;
 const AUTH_OK_X: f32 = 750.0;

@@ -7,6 +7,8 @@ use std::sync::{mpsc, Mutex, PoisonError};
 mod windows;
 #[cfg(windows)]
 pub use windows::{hide, open_menu, show};
+#[cfg(windows)]
+pub(crate) use windows::os_build;
 
 pub mod menu;
 

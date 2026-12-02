@@ -59,6 +59,8 @@ struct Backup {
     #[serde(default)]
     append_system_dns: Option<bool>,
     #[serde(default)]
+    exclude_ssids: Option<Vec<String>>,
+    #[serde(default)]
     hotkeys: Option<Vec<crate::hotkeys::Binding>>,
     /// icon_sets.dart: the sets and recent icons (icon-sets.json).
     #[serde(default)]
@@ -185,6 +187,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         requests: Some(settings.requests.clone()),
         hosts: Some(settings.hosts.clone()),
         append_system_dns: Some(settings.append_system_dns),
+        exclude_ssids: Some(settings.exclude_ssids.clone()),
         hotkeys: Some(settings.hotkeys.clone()),
         icon_sets: Some(crate::icon_sets::IconSets::load(&store.dir)),
         overrides: overrides(store)?,
@@ -393,6 +396,10 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
     }
     if let Some(append) = backup.append_system_dns {
         restored_settings.append_system_dns = append;
+    }
+    if let Some(ssids) = backup.exclude_ssids {
+        crate::on_demand::validate(&ssids)?;
+        restored_settings.exclude_ssids = ssids;
     }
     if let Some(bindings) = backup.hotkeys {
         crate::hotkeys::validate(&bindings)?;
@@ -627,6 +634,7 @@ mod tests {
             requests: None,
             hosts: None,
             append_system_dns: None,
+            exclude_ssids: None,
             hotkeys: None,
             icon_sets: None,
             config_resources: None,
@@ -792,6 +800,7 @@ mod tests {
             requests: None,
             hosts: None,
             append_system_dns: None,
+            exclude_ssids: None,
             hotkeys: None,
             icon_sets: None,
             overrides: "ipv6: true".into(),

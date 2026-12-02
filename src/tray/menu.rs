@@ -12,6 +12,8 @@ const APP_NAME: &str = "FlClash";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub is_start: bool,
+    /// tray.dart: a suspended run shows the stopped icon.
+    pub suspended: bool,
     pub tun: bool,
     pub system_proxy: bool,
     pub mode: String,
@@ -82,7 +84,7 @@ pub fn install_icons(dir: &Path) -> std::io::Result<PathBuf> {
 
 /// getTrayIcon on Windows (never a template, safe mode not built here).
 pub fn icon_status(state: &State) -> u8 {
-    match (state.is_start, state.tun) {
+    match (state.is_start && !state.suspended, state.tun) {
         (false, _) => 1,
         (true, false) => 2,
         (true, true) => 3,

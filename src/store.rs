@@ -49,6 +49,8 @@ pub struct Settings {
     /// port_form.dart's HTTP, SOCKS, redir and TProxy ports beside the
     /// managed mixed port.
     pub inbound_ports: crate::ports::InboundPorts,
+    /// on_demand.dart excludeSSIDs.
+    pub exclude_ssids: Vec<String>,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -89,6 +91,7 @@ impl Default for Settings {
             hosts: Vec::new(),
             append_system_dns: false,
             inbound_ports: Default::default(),
+            exclude_ssids: Vec::new(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -261,6 +264,7 @@ impl Store {
         crate::hotkeys::validate(&s.hotkeys)?;
         s.requests.validate()?;
         crate::hosts_ui::validate(&s.hosts)?;
+        crate::on_demand::validate(&s.exclude_ssids)?;
         if !s.secret.is_empty() {
             self.write("secret.dpapi", &crate::credentials::protect(&s.secret)?)?;
         } else if self.dir.join("secret.dpapi").exists() {

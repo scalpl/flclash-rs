@@ -383,7 +383,7 @@ fn allow_dark_menus() -> Option<unsafe extern "system" fn()> {
     }
 }
 
-fn os_build() -> Option<u32> {
+pub(crate) fn os_build() -> Option<u32> {
     unsafe {
         let ntdll = GetModuleHandleW(wide("ntdll.dll").as_ptr());
         if ntdll.is_null() {
