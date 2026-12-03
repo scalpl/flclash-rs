@@ -357,6 +357,20 @@ mod tests {
         assert!(!process_alive(u32::MAX - 3));
     }
 
+    /// HelperCoreLease.stop: a confirmed stop ends the wait even while the
+    /// pid still looks alive, as a SYSTEM core's does until the pipe closes.
+    #[test]
+    fn a_confirmed_helper_stop_needs_no_liveness_wait() {
+        let pid = std::process::id();
+        assert!(process_alive(pid));
+        let mut child = crate::event_core::CoreChild::Helper { pid, session: "0".repeat(32), exited: true };
+        let started = Instant::now();
+        child.wait().unwrap();
+        assert!(started.elapsed() < Duration::from_secs(1));
+        assert!(child.try_wait().unwrap().is_some());
+        child.kill().unwrap();
+    }
+
     /// The helper's console mode with this account's rights: the same routes,
     /// owner check and core verification the service uses, driving a real
     /// event core over this client's pipe. Only the SCM registration and the

@@ -134,6 +134,10 @@ impl CoreChild {
     pub fn wait(&mut self) -> std::io::Result<()> {
         match self {
             Self::Direct(child) => child.wait().map(|_| ()),
+            // HelperCoreLease.stop: the helper answers once the core exited
+            // (exitConfirmed). A SYSTEM core's pid stays unopenable, not gone,
+            // while this client still holds the pipe it used.
+            Self::Helper { exited: true, .. } => Ok(()),
             Self::Helper { pid, .. } => {
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
                 while crate::helper_client::process_alive(*pid) {
