@@ -321,3 +321,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## UWP 回环解锁（2026-12-03）
 
 `lib/views/config/network.dart:LoopbackItem`（SystemProxySection 的 Windows 行）、`windows/CMakeLists.txt` 安装 `EnableLoopback.exe` → `ui/app.slint` 网络页“系统”卡片末行、`src/worker.rs` 的 `loopback`、`src/platform.rs:open_elevated`（runas，显示窗口且不等待）；`scripts/build.ps1` 从本地参考的 `windows/EnableLoopback.exe` 复制到发布目录。
+
+## 程序图标（2026-12-03）
+
+`windows/runner/resources/app_icon.ico`（Runner.rc 的 IDI_APP_ICON 101）→ `ui/icons/app_icon.ico`，由根目录 `build.rs` 写成 .res 并链接进 flclash-rs.exe（GNU 工具链经 windres 转成 COFF 对象）；`assets/images/icon.png` → `ui/icons/app_icon.png`，作为 AppWindow 的窗口 / 任务栏图标。上游更换图标时替换这两个文件。

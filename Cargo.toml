@@ -17,6 +17,8 @@ name = "FlClashRSHelper"
 path = "helper/main.rs"
 
 [dependencies]
+# ui/: the generated Slint code, recompiled only when a .slint file changes.
+flclash-ui = { path = "ui" }
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 rquickjs = { version = "=0.12.0", default-features = false }
 regex = "=1.13.1"
@@ -56,8 +58,8 @@ winreg = "0.55"
 clipboard-win = "=5.4.3"
 windows-sys = { version = "0.59", features = ["Win32_Networking_WinInet", "Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Authorization", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls_Dialogs", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_Com", "Win32_System_Services", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_NetworkManagement_IpHelper", "Win32_UI_Shell"] }
 
-[build-dependencies]
-slint-build = "=1.18.1"
+[workspace]
+members = ["ui"]
 
 [profile.release]
 lto = "thin"

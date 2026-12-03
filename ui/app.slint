@@ -735,6 +735,8 @@ component ProxyPane inherits VerticalLayout {
 export { Appearance, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
+    // Upstream's runner icon (assets/images/icon.png) on the title bar and taskbar.
+    icon: @image-url("icons/app_icon.png");
     // theme.dart _FontFamilyItem: "" is the default font.
     in-out property <string> font-family;
     // theme.dart _PrimaryColorItem.

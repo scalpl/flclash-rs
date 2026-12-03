@@ -85,7 +85,7 @@ use std::{
     time::Duration,
 };
 use worker::Command;
-slint::include_modules!();
+pub use flclash_ui::*;
 
 fn rebuild_proxy_view(window: &AppWindow) {
     if window.get_page() != 1 && !window.get_proxy_picker_open() {
