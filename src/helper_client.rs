@@ -95,14 +95,21 @@ pub fn core_sha256(core: &Path) -> Result<String> {
     Ok(digest)
 }
 
+// Tests never reach a helper service installed on the machine: it manages
+// one core at a time, so parallel tests would replace each other's cores.
+// Only the thread that started its own helper sees it.
 #[cfg(test)]
-static TEST_PORT: Mutex<Option<u16>> = Mutex::new(None);
+thread_local! {
+    static TEST_PORT: std::cell::Cell<Option<u16>> = const { std::cell::Cell::new(None) };
+}
 
+#[cfg(test)]
 fn port() -> Option<u16> {
-    #[cfg(test)]
-    if let Some(port) = *TEST_PORT.lock().unwrap() {
-        return Some(port);
-    }
+    TEST_PORT.get()
+}
+
+#[cfg(not(test))]
+fn port() -> Option<u16> {
     let key = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey(PORT_KEY).ok()?;
     let value: u32 = key.get_value("Port").ok()?;
     u16::try_from(value).ok().filter(|p| *p != 0)
@@ -392,7 +399,7 @@ mod tests {
         std::io::BufReader::new(server.stdout.take().unwrap()).read_line(&mut line).unwrap();
         let _cleanup = Cleanup(server, root.clone());
         let port: u16 = line.trim().strip_prefix("port ").unwrap().parse().unwrap();
-        *TEST_PORT.lock().unwrap() = Some(port);
+        TEST_PORT.set(Some(port));
 
         assert_eq!(readiness_at(&core, Some(&helper)), Readiness::Ready);
         // Another copy of the helper, or another core, is not this helper.
@@ -428,7 +435,7 @@ mod tests {
         // Nothing runs under that session any more.
         let crate::event_core::CoreChild::Helper { session, .. } = &child else { unreachable!() };
         assert_eq!(stop(session), Ok(false));
-        *TEST_PORT.lock().unwrap() = None;
+        TEST_PORT.set(None);
     }
 
     #[test]
