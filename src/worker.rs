@@ -1879,7 +1879,18 @@ impl Worker {
                 let enabled = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
                 self.api()?.patch(json!({"tun":{"enable":!enabled}}))?;
                 self.poll()?;
-                self.status = "TUN 设置已更新".into();
+                // setup.dart requestAdmin: an unauthorised TUN is switched
+                // back off with tunAuthorizationFailed. A core started
+                // without elevation cannot create the adapter.
+                let now = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
+                if !enabled && (!now || (self.child.is_some() && !crate::platform::is_elevated())) {
+                    if now {
+                        let _ = self.api()?.patch(json!({"tun":{"enable":false}}));
+                        self.poll()?;
+                    }
+                    bail!("虚拟网卡授权失败，已关闭。请以管理员身份运行本程序后再开启");
+                }
+                self.status = if now { "虚拟网卡已开启" } else { "虚拟网卡已关闭" }.into();
             }
             "system-proxy" => {
                 if self.proxy_enabled {

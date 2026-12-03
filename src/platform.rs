@@ -4,6 +4,37 @@ use std::{
     process::{Child, Command, Stdio},
 };
 
+/// Whether this process runs elevated: a core it starts may then create the
+/// TUN adapter; otherwise Windows refuses with "Access is denied".
+#[cfg(windows)]
+pub fn is_elevated() -> bool {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, HANDLE},
+        Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return false;
+        }
+        let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+        let mut size = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&mut elevation as *mut TOKEN_ELEVATION).cast(),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut size,
+        );
+        CloseHandle(token);
+        ok != 0 && elevation.TokenIsElevated != 0
+    }
+}
+#[cfg(not(windows))]
+pub fn is_elevated() -> bool {
+    true
+}
 #[cfg(windows)]
 pub fn choose_mitm_file(attachment:bool)->Result<Option<String>>{
     choose_file(false,"所有文件 (*.*)\0*.*\0\0","",if attachment{"选择模块附件"}else{"导入 MITM 模块"},"")
