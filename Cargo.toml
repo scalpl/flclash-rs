@@ -61,6 +61,11 @@ windows-sys = { version = "0.59", features = ["Win32_Networking_WinInet", "Win32
 [workspace]
 members = ["ui"]
 
+# Full debug info made each debug exe about 1.1 GB (mostly the generated UI)
+# and slowed every link. Line tables still give file:line in backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
