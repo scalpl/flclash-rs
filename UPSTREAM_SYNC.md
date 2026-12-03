@@ -317,3 +317,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `owner.rs`、`peer.rs`、`windows.rs` → `helper/owner.rs`、`helper/service.rs`：所有者 SID、TCP 表定位客户端进程、易失注册表发布端口、失败自动重启，均在 windows-sys 上实现。
 - `lib/core/desktop/helper_client.dart`、`launcher.dart`、`process_probe.dart`，`lib/common/system.dart` registerHelperService / Windows.runas，`setup.dart` requestAdmin → `src/helper_client.rs`、`src/event_core.rs:CoreChild`、`src/worker.rs` 的 `tun` / `start`。
 - 适配：服务名 `FlClashRSHelperService`、管道前缀 `\\.\pipe\FlClashRS-`；安装把助手与内核复制到 `%ProgramFiles%\FlClash-RS\Helper` 并以服务参数 `--core-sha256` 登记摘要（原版 CORE_SHA256 编译时写入）；ping 比对的助手路径为该安装路径；额外 `serve` 控制台模式供测试；连接套接字设为不可继承（std 套接字会被内核继承，导致客户端等不到响应结束）。跟进上游时比对上述文件的协议字段与错误码。
+
+## UWP 回环解锁（2026-12-03）
+
+`lib/views/config/network.dart:LoopbackItem`（SystemProxySection 的 Windows 行）、`windows/CMakeLists.txt` 安装 `EnableLoopback.exe` → `ui/app.slint` 网络页“系统”卡片末行、`src/worker.rs` 的 `loopback`、`src/platform.rs:open_elevated`（runas，显示窗口且不等待）；`scripts/build.ps1` 从本地参考的 `windows/EnableLoopback.exe` 复制到发布目录。

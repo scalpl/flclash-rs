@@ -625,6 +625,7 @@ pub fn run(
                             | "on-demand-network"
                             | "on-demand-permission"
                             | "on-demand-location-settings"
+                            | "loopback"
                             | "core-hosts"
                             | "ports"
                             | "ports-reset"
@@ -2731,6 +2732,15 @@ impl Worker {
             // _promptLocationSettings: ms-settings:privacy-location.
             "on-demand-location-settings" => {
                 std::process::Command::new("explorer.exe").arg("ms-settings:privacy-location").spawn().context("无法打开位置设置")?;
+                return Ok(());
+            }
+            // network.dart LoopbackItem: runas the bundled EnableLoopback.exe.
+            "loopback" => {
+                let tool = std::env::current_exe()?.parent().context("无法定位程序目录")?.join("EnableLoopback.exe");
+                if !tool.is_file() {
+                    bail!("未找到 EnableLoopback.exe，请将其放在程序目录");
+                }
+                platform::open_elevated(&tool)?;
                 return Ok(());
             }
             "requests" => {

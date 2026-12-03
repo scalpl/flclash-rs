@@ -109,6 +109,32 @@ pub fn run_elevated(program: &std::path::Path, arguments: &str, timeout: std::ti
 pub fn run_elevated(_: &std::path::Path, _: &str, _: std::time::Duration) -> Result<u32> {
     bail!("此平台不支持管理员授权")
 }
+/// Windows.runas for a windowed tool: shown normally and not waited on.
+#[cfg(windows)]
+pub fn open_elevated(program: &std::path::Path) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW};
+    let verb: Vec<u16> = "runas".encode_utf16().chain(Some(0)).collect();
+    let file: Vec<u16> = program.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.nShow = 1;
+    // SAFETY: both strings outlive the call; no process handle is requested.
+    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+        let error = std::io::Error::last_os_error();
+        if error.raw_os_error() == Some(1223) {
+            bail!("已取消管理员授权");
+        }
+        return Err(error).context("无法以管理员身份启动");
+    }
+    Ok(())
+}
+#[cfg(not(windows))]
+pub fn open_elevated(_: &std::path::Path) -> Result<()> {
+    bail!("此平台不支持管理员授权")
+}
 #[cfg(windows)]
 pub fn choose_mitm_file(attachment:bool)->Result<Option<String>>{
     choose_file(false,"所有文件 (*.*)\0*.*\0\0","",if attachment{"选择模块附件"}else{"导入 MITM 模块"},"")

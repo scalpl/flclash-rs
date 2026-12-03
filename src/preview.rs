@@ -1649,7 +1649,7 @@ ipv6: true
     app.set_net_bypass_takeover("已被模块 示例模块 覆盖".into());
     frame(app, surface, dir, "advanced-network")?;
     app.set_net_bypass_takeover("".into());
-    click(1037.0, 647.0);
+    click(1037.0, 703.0);
     frame(app, surface, dir, "advanced-network-stack-open")?;
     click(600.0, 760.0);
     frame(app, surface, dir, "advanced-network-stack-closed")?;

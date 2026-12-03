@@ -2452,7 +2452,7 @@ export component AppWindow inherits Window {
                 } }
                 if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     Heading { text: "系统"; }
-                    Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { padding: 18px; spacing: 10px;
+                    Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { spacing: 0px; VerticalLayout { padding: 18px; spacing: 10px;
                         HorizontalLayout { spacing: 12px; Text { text: "系统代理"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
                         // v0.9.4 SystemProxySection: PAC mode swaps the bypass
                         // domains for the PAC script.
@@ -2475,6 +2475,9 @@ export component AppWindow inherits Window {
                             Action { label: "重置"; enabled: !root.busy; clicked => { root.tool-action("network", "pac-script-reset", "", "", ""); } }
                             Action { label: "保存"; primary: true; enabled: !root.busy; clicked => { root.tool-action("network", "pac-script", root.net-pac-script, "", ""); } }
                         }
+                    }
+                        // network.dart LoopbackItem (Windows): a plain list item.
+                        MenuRow { label: "UWP 回环解锁"; clicked => { root.tool-action("loopback", "", "", "", ""); } }
                     } }
                     Heading { text: "选项"; }
                     Card { height: net-card-2.preferred-height; net-card-2 := VerticalLayout { padding: 18px; spacing: 10px;

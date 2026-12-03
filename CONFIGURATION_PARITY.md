@@ -86,7 +86,7 @@
 
 按 `views/config/network.dart` 的 NetworkListView（Windows 桌面行）移植为 `src/network.rs` 与“进阶配置 → 网络”标签：系统（系统代理、排除域名，默认值同 defaultBypassDomain，由原版 `plugins/rust_api/rust/src/proxy` 写入（见 `src/system_proxy/UPSTREAM.md`）：WinINet 按局域网与每个拨号 / VPN 连接写入，排除列表去尾部斜杠、裸 IPv6 加方括号、去重，`<local>` 仅在列出时写入；PAC 模式指向本机回环服务的脚本；关闭时设为直连，不恢复开启前的设置，Windows 注销 / 关机时自动关闭）；选项（虚拟网卡、栈模式 gvisor / system / mixed / mips，默认 mips；出站网卡 清空 / 跟随配置 / 自定义与网卡名称）；虚拟网卡（绕过私有路由地址，默认开启，以及进入覆写项）；出站（禁用 TCP 保持活动、空闲时间 15 秒、间隔 30 秒，范围 0–4294967295）。运行配置按 `common/task.dart`：覆写前把 TUN 的 dns-hijack 设为 any:53，覆写后写入 interface-name、keep-alive 三项，以及 TUN 的 device（FlClash）、stack、auto-route、auto-detect-interface，开启绕过时追加 privateRouteAddress 到 route-exclude-address。改动经真实内核校验并重新加载，失败恢复旧设置；排除域名只影响系统代理，启用时即时重新应用。网络设置随 ZIP 备份恢复。
 
-适配差异：系统代理和虚拟网卡开关沿用本程序的即时开关（原版持久保存并在启动时应用）；原版 Windows 的“UWP 回环解锁”依赖随包的 EnableLoopback.exe，这里未提供；Linux 的路由标记与 macOS 的自动设置系统 DNS 不适用。
+适配差异：系统代理和虚拟网卡开关沿用本程序的即时开关（原版持久保存并在启动时应用）；Windows 的“UWP 回环解锁”同原版以管理员身份启动程序目录中的 EnableLoopback.exe（构建脚本从原版 windows/ 目录复制）；Linux 的路由标记与 macOS 的自动设置系统 DNS 不适用。
 
 ## 子规则：与原版一致
 
