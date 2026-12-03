@@ -121,13 +121,21 @@ fn listen_port(listen: &str) -> Option<u16> {
     listen.rsplit_once(':').and_then(|(_, p)| p.parse().ok()).filter(|p| *p > 0)
 }
 
-/// A port free for both of the DNS listener's protocols.
+/// A port free for both of the DNS listener's protocols, chosen once per
+/// process: the runtime config must come out the same each time it is built
+/// (a subscription update compares the one built while downloading with the
+/// one built on commit), and the running core holds the port afterwards.
 fn free_dns_port() -> Option<u16> {
-    (0..16).find_map(|_| {
-        let tcp = TcpListener::bind(("127.0.0.1", 0)).ok()?;
-        let port = tcp.local_addr().ok()?.port();
-        std::net::UdpSocket::bind(("127.0.0.1", port)).ok().map(|_| port)
-    })
+    static CHOSEN: std::sync::Mutex<Option<u16>> = std::sync::Mutex::new(None);
+    let mut chosen = CHOSEN.lock().unwrap_or_else(|e| e.into_inner());
+    if chosen.is_none() {
+        *chosen = (0..16).find_map(|_| {
+            let tcp = TcpListener::bind(("127.0.0.1", 0)).ok()?;
+            let port = tcp.local_addr().ok()?.port();
+            std::net::UdpSocket::bind(("127.0.0.1", port)).ok().map(|_| port)
+        });
+    }
+    *chosen
 }
 
 /// The profile's DNS listener could take a port another core holds, so it
@@ -460,6 +468,14 @@ mod tests {
         assert_eq!(servers, [format!("udp://{listen}"), format!("tcp://{listen}#DIRECT"), "1.1.1.1".into()]);
         assert_eq!(config["dns"]["nameserver-policy"]["+.lan"].as_str(), Some(listen.as_str()));
         assert_eq!(config["dns"]["nameserver"][0].as_str(), Some("https://doh.example/dns-query"));
+        // The same profile builds the same runtime: a subscription update
+        // refuses to commit when the two builds differ.
+        let mut again: Value = serde_yaml::from_str(
+            "proxies: []\ndns:\n  listen: 0.0.0.0:7874\n  nameserver: [https://doh.example/dns-query]\n  proxy-server-nameserver: ['udp://127.0.0.1:7874', 'tcp://localhost:7874#DIRECT', '1.1.1.1']\n  nameserver-policy: {'+.lan': '127.0.0.1:7874', other: ['8.8.8.8']}\n",
+        )
+        .unwrap();
+        isolate_network(&mut again, 17890);
+        assert_eq!(again, config);
         // Nothing resolves through it: dropped as before.
         let mut plain: Value = serde_yaml::from_str("proxies: []\ndns: {listen: '0.0.0.0:7874', nameserver: ['127.0.0.1:53']}").unwrap();
         isolate_network(&mut plain, 17890);
