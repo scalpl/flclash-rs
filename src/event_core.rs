@@ -75,9 +75,77 @@ impl LogInbox {
     }
 }
 pub struct Host {
-    pub child: Child,
+    pub child: CoreChild,
     pub client: Client,
     pub events: Receiver<Event>,
+}
+
+/// launcher.dart's two leases: a core this client spawned, or one the helper
+/// service spawned with system rights (for TUN) under a session id.
+pub enum CoreChild {
+    Direct(Child),
+    Helper { pid: u32, session: String, exited: bool },
+}
+
+/// How a core ended, for status text.
+pub struct Exit(String);
+
+impl std::fmt::Display for Exit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl CoreChild {
+    pub fn through_helper(&self) -> bool {
+        matches!(self, Self::Helper { .. })
+    }
+
+    pub fn try_wait(&mut self) -> std::io::Result<Option<Exit>> {
+        match self {
+            Self::Direct(child) => Ok(child.try_wait()?.map(|status| Exit(status.to_string()))),
+            Self::Helper { exited: true, .. } => Ok(Some(Exit("已停止".into()))),
+            Self::Helper { pid, .. } => {
+                Ok((!crate::helper_client::process_alive(*pid)).then(|| Exit("助手启动的内核已退出".into())))
+            }
+        }
+    }
+
+    /// HelperCoreLease.stop: a dead helper takes its core with it, so an
+    /// unreachable helper with no live core still counts as stopped.
+    pub fn kill(&mut self) -> std::io::Result<()> {
+        match self {
+            Self::Direct(child) => child.kill(),
+            Self::Helper { exited: true, .. } => Ok(()),
+            Self::Helper { pid, session, exited } => match crate::helper_client::stop(session) {
+                Ok(_) => {
+                    *exited = true;
+                    Ok(())
+                }
+                Err(error) if error.code == "transportError" && !crate::helper_client::process_alive(*pid) => {
+                    *exited = true;
+                    Ok(())
+                }
+                Err(error) => Err(std::io::Error::other(error.to_string())),
+            },
+        }
+    }
+
+    pub fn wait(&mut self) -> std::io::Result<()> {
+        match self {
+            Self::Direct(child) => child.wait().map(|_| ()),
+            Self::Helper { pid, .. } => {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
+                while crate::helper_client::process_alive(*pid) {
+                    if std::time::Instant::now() >= deadline {
+                        return Err(std::io::Error::other("助手启动的内核未在 6 秒内退出"));
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Ok(())
+            }
+        }
+    }
 }
 pub fn bundled() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
@@ -406,8 +474,9 @@ mod windows {
         secret: &str,
         selected: Value,
         probe_timeout: u64,
+        through_helper: bool,
     ) -> Result<Host> {
-        let (mut child, client, events) = spawn(executable, home, endpoint, secret, probe_timeout)?;
+        let (mut child, client, events) = spawn(executable, home, endpoint, secret, probe_timeout, through_helper)?;
         let initialize = (|| -> Result<()> {
             client.call("core.init", json!({"home-dir":home,"version":0}))?;
             client.apply(&fs::read_to_string(runtime)?, selected)?;
@@ -436,7 +505,7 @@ mod windows {
         method: &str,
         arguments: Value,
     ) -> std::result::Result<Value, CallError> {
-        let (mut child, client, _events) = spawn(executable, home, "", "", 0)
+        let (mut child, client, _events) = spawn(executable, home, "", "", 0, false)
             .map_err(|error| CallError::ipc(error.to_string()))?;
         let result = client
             .call_checked("core.init", json!({"home-dir":home,"version":0}))
@@ -451,12 +520,12 @@ mod windows {
     /// them. No config is applied and no listener starts; dropping it ends
     /// the child process. `home` is a scratch directory the caller owns.
     pub struct Helper {
-        child: Child,
+        child: CoreChild,
         client: Option<Client>,
     }
     impl Helper {
         pub fn start(executable: &Path, home: &Path) -> std::result::Result<Self, CallError> {
-            let (child, client, _events) = spawn(executable, home, "", "", 0)
+            let (child, client, _events) = spawn(executable, home, "", "", 0, false)
                 .map_err(|error| CallError::ipc(error.to_string()))?;
             let mut helper = Self { child, client: Some(client) };
             helper.call("core.init", json!({"home-dir":home,"version":0}))?;
@@ -526,11 +595,11 @@ mod windows {
         endpoint: &str,
         secret: &str,
         probe_timeout: u64,
-    ) -> Result<(Child, Client, Receiver<Event>)> {
-        let name = format!(
-            r"\\.\pipe\FlClashRS-{}",
-            crate::credentials::random_secret()?
-        );
+        through_helper: bool,
+    ) -> Result<(CoreChild, Client, Receiver<Event>)> {
+        // The pipe's 128-bit suffix doubles as the helper's session id.
+        let session = crate::credentials::random_secret()?[..32].to_string();
+        let name = format!(r"\\.\pipe\FlClashRS-{session}");
         let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
         let sddl: Vec<u16> = "D:P(A;;GA;;;SY)(A;;GA;;;OW)"
             .encode_utf16()
@@ -572,18 +641,39 @@ mod windows {
             return Err(std::io::Error::last_os_error().into());
         }
         let pipe = unsafe { OwnedHandle::from_raw_handle(raw) };
-        let log = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(home.join("core.log"))?;
-        let mut child = Command::new(executable)
-            .arg(&name)
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(log.try_clone()?))
-            .stderr(Stdio::from(log))
-            .creation_flags(0x08000000)
-            .spawn()
-            .context("无法启动原版事件内核")?;
+        let direct = || -> Result<CoreChild> {
+            let log = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(home.join("core.log"))?;
+            Ok(CoreChild::Direct(
+                Command::new(executable)
+                    .arg(&name)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::from(log.try_clone()?))
+                    .stderr(Stdio::from(log))
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .context("无法启动原版事件内核")?,
+            ))
+        };
+        // HelperLauncher / FallbackCoreLauncher: a refusal before the helper
+        // spawned anything falls back to a direct launch; any other failure
+        // releases the session and is reported.
+        let mut child = if through_helper {
+            match crate::helper_client::start(&name, &session) {
+                Ok(pid) => CoreChild::Helper { pid, session: session.clone(), exited: false },
+                Err(error) => {
+                    let _ = crate::helper_client::stop(&session);
+                    if !error.before_spawn() {
+                        return Err(error.into());
+                    }
+                    direct()?
+                }
+            }
+        } else {
+            direct()?
+        };
         let initialize = (|| -> Result<(Client, Receiver<Event>)> {
             let started = Instant::now();
             loop {
@@ -672,7 +762,7 @@ impl Client {
     }
 }
 #[cfg(not(windows))]
-pub fn start(_: &Path, _: &Path, _: &Path, _: &str, _: &str, _: Value, _: u64) -> Result<Host> {
+pub fn start(_: &Path, _: &Path, _: &Path, _: &str, _: &str, _: Value, _: u64, _: bool) -> Result<Host> {
     bail!("当前事件内核适配仅支持 Windows")
 }
 #[cfg(not(windows))]
@@ -818,9 +908,10 @@ mod tests {
             "fixture-secret",
             json!({}),
             crate::delay::TIMEOUT,
+            false,
         )
         .unwrap();
-        struct Guard(Child);
+        struct Guard(CoreChild);
         impl Drop for Guard {
             fn drop(&mut self) {
                 let _ = self.0.kill();

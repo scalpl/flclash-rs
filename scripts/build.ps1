@@ -30,6 +30,11 @@ try {
             Copy-Item -LiteralPath $coreFile.FullName -Destination $targetCoreFile -Force
         }
     }
+    # The TUN helper service (helper/): its install copies it from here into
+    # Program Files, so the copy in dist is never the running one.
+    New-Item -ItemType Directory -Path "$projectRoot\dist\core" -Force | Out-Null
+    Copy-Item -LiteralPath "$projectRoot\target\$profileName\FlClashRSHelper.exe" -Destination "$projectRoot\dist\core\FlClashRSHelper.exe" -Force
+    Copy-Item -LiteralPath "$projectRoot\scripts\uninstall-helper.ps1" -Destination "$projectRoot\dist\uninstall-helper.ps1" -Force
     Copy-Item -LiteralPath "$projectRoot\README.md" -Destination "$projectRoot\dist\README.md" -Force
     Copy-Item -LiteralPath "$projectRoot\ui\flags\NOTICE.md" -Destination "$projectRoot\dist\TWEMOJI-NOTICE.md" -Force
     Copy-Item -LiteralPath "$projectRoot\LICENSE" -Destination "$projectRoot\dist\LICENSE" -Force

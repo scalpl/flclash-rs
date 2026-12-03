@@ -27,6 +27,7 @@ mod connection_filter;
 mod connection_log;
 mod history;
 mod ports;
+mod helper_client;
 mod hosts_ui;
 mod http_prefs;
 mod hotkeys;

@@ -310,3 +310,10 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 ## 主题表面色（2026-12-03）
 
 prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / _paperChroma、tinted 的 _tintDivisor / _maxTintChroma、深色 15 / 21 / 27 色调）、`ColorSchemeExtension.toPureBlack`、`lib/surface.dart:SurfaceLevel` → `src/theme_color.rs:surfaces`，经 `ui/appearance.slint` 的 page / card / side / border / text / muted 驱动 Theme 与各页 Colors。DynamicScheme 中性色板：content 为种子色度 / 8（变体 +4），tonalSpot 为 6 / 8，monochrome 为 0。
+
+## 虚拟网卡助手服务（2026-12-03）
+
+- `services/helper/src/service/hub.rs` → `helper/hub.rs`：`/ping`、`/start`、`/stop`、`/logs`，协议 8，状态码与错误码相同（invalidRequest、coreSha256Mismatch、coreVerificationFailed、processLaunchFailed、coreStopFailed、sessionMismatch / notRunning），Origin / Host 拒绝、4096 字节请求体上限、核验后保持内核文件句柄、作业对象随助手结束内核。warp 换成 std 上的 HTTP/1.1 小读写器（离线构建缓存没有 warp / windows-service / sha2），摘要用 ring。
+- `owner.rs`、`peer.rs`、`windows.rs` → `helper/owner.rs`、`helper/service.rs`：所有者 SID、TCP 表定位客户端进程、易失注册表发布端口、失败自动重启，均在 windows-sys 上实现。
+- `lib/core/desktop/helper_client.dart`、`launcher.dart`、`process_probe.dart`，`lib/common/system.dart` registerHelperService / Windows.runas，`setup.dart` requestAdmin → `src/helper_client.rs`、`src/event_core.rs:CoreChild`、`src/worker.rs` 的 `tun` / `start`。
+- 适配：服务名 `FlClashRSHelperService`、管道前缀 `\\.\pipe\FlClashRS-`；安装把助手与内核复制到 `%ProgramFiles%\FlClash-RS\Helper` 并以服务参数 `--core-sha256` 登记摘要（原版 CORE_SHA256 编译时写入）；ping 比对的助手路径为该安装路径；额外 `serve` 控制台模式供测试；连接套接字设为不可继承（std 套接字会被内核继承，导致客户端等不到响应结束）。跟进上游时比对上述文件的协议字段与错误码。

@@ -5,6 +5,16 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 description = "A Rust and Slint desktop client for mihomo"
 build = "build.rs"
+default-run = "flclash-rs"
+
+[[bin]]
+name = "flclash-rs"
+path = "src/main.rs"
+
+# Upstream services/helper: the privileged service that starts the core for TUN.
+[[bin]]
+name = "FlClashRSHelper"
+path = "helper/main.rs"
 
 [dependencies]
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
@@ -44,7 +54,7 @@ windows = { version = "0.62", features = ["Devices_WiFi", "Foundation", "Securit
 global-hotkey = "=0.8.0"
 winreg = "0.55"
 clipboard-win = "=5.4.3"
-windows-sys = { version = "0.59", features = ["Win32_Networking_WinInet", "Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Authorization", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls_Dialogs", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_Com"] }
+windows-sys = { version = "0.59", features = ["Win32_Networking_WinInet", "Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Authorization", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls_Dialogs", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_Com", "Win32_System_Services", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_NetworkManagement_IpHelper", "Win32_UI_Shell"] }
 
 [build-dependencies]
 slint-build = "=1.18.1"

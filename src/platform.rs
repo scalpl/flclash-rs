@@ -35,6 +35,80 @@ pub fn is_elevated() -> bool {
 pub fn is_elevated() -> bool {
     true
 }
+/// `%ProgramFiles%` from the known folder, not the environment.
+#[cfg(windows)]
+pub fn program_files() -> Result<std::path::PathBuf> {
+    use windows_sys::{core::GUID, Win32::{System::Com::CoTaskMemFree, UI::Shell::SHGetKnownFolderPath}};
+    const PROGRAM_FILES: GUID = GUID {
+        data1: 0x905e63b6,
+        data2: 0xc1bf,
+        data3: 0x494e,
+        data4: [0xb2, 0x9c, 0x65, 0xb7, 0x32, 0xd3, 0xd2, 0x1a],
+    };
+    let mut path = std::ptr::null_mut();
+    // SAFETY: the returned buffer is freed with CoTaskMemFree.
+    let status = unsafe { SHGetKnownFolderPath(&PROGRAM_FILES, 0, std::ptr::null_mut(), &mut path) };
+    if status < 0 || path.is_null() {
+        bail!("无法定位 Program Files（{status:#x}）");
+    }
+    let value = unsafe {
+        let length = (0..).take_while(|i| *path.add(*i) != 0).count();
+        let value = String::from_utf16_lossy(std::slice::from_raw_parts(path, length));
+        CoTaskMemFree(path as *const std::ffi::c_void);
+        value
+    };
+    Ok(value.into())
+}
+#[cfg(not(windows))]
+pub fn program_files() -> Result<std::path::PathBuf> {
+    bail!("此平台没有 Program Files")
+}
+/// system.dart Windows.runas: ShellExecute's "runas" verb shows one UAC
+/// prompt; this waits for the elevated process and returns its exit code.
+#[cfg(windows)]
+pub fn run_elevated(program: &std::path::Path, arguments: &str, timeout: std::time::Duration) -> Result<u32> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, WAIT_OBJECT_0},
+        System::Threading::{GetExitCodeProcess, WaitForSingleObject},
+        UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW},
+    };
+    let verb: Vec<u16> = "runas".encode_utf16().chain(Some(0)).collect();
+    let file: Vec<u16> = program.as_os_str().encode_wide().chain(Some(0)).collect();
+    let parameters: Vec<u16> = arguments.encode_utf16().chain(Some(0)).collect();
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = parameters.as_ptr();
+    info.nShow = 0;
+    // SAFETY: every string outlives the call; the process handle is closed.
+    unsafe {
+        if ShellExecuteExW(&mut info) == 0 {
+            let error = std::io::Error::last_os_error();
+            if error.raw_os_error() == Some(1223) {
+                bail!("已取消管理员授权");
+            }
+            return Err(error).context("无法请求管理员授权");
+        }
+        if info.hProcess.is_null() {
+            bail!("无法跟踪管理员进程");
+        }
+        let waited = WaitForSingleObject(info.hProcess, timeout.as_millis().min(u32::MAX as u128) as u32);
+        let mut code = 1u32;
+        let finished = waited == WAIT_OBJECT_0 && GetExitCodeProcess(info.hProcess, &mut code) != 0;
+        CloseHandle(info.hProcess);
+        if !finished {
+            bail!("管理员进程未在 {} 秒内结束", timeout.as_secs());
+        }
+        Ok(code)
+    }
+}
+#[cfg(not(windows))]
+pub fn run_elevated(_: &std::path::Path, _: &str, _: std::time::Duration) -> Result<u32> {
+    bail!("此平台不支持管理员授权")
+}
 #[cfg(windows)]
 pub fn choose_mitm_file(attachment:bool)->Result<Option<String>>{
     choose_file(false,"所有文件 (*.*)\0*.*\0\0","",if attachment{"选择模块附件"}else{"导入 MITM 模块"},"")

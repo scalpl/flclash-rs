@@ -35,7 +35,7 @@
 
 - 覆写不写回订阅原文件。`overrides.yaml` 独立存放，更新订阅后继续应用；“配置文件”编辑由用户明确保存到原始 YAML，后续订阅更新仍会替换这些手工修改。
 - 从订阅继承的监听器先做隔离，用户明确保存的 LAN、TUN 或 DNS 覆写随后生效。自定义配置按原版不应用应用级 DNS，自身已设的 TUN / NTP / 嗅探键优先。运行配置按原版写入网络页的出站网卡、TCP 保持活动和 TUN 栈 / 设备 / 自动路由，默认绕过私有路由地址。控制器仍限定本地，独立代理端口仍由程序管理。
-- 缺口：虚拟网卡授权。原版 Windows 首次开启时经 UAC 安装特权助手服务（`services/helper`，`lib/core/desktop/helper_client.dart`），由它以系统权限启动内核；本程序尚未迁移该服务，只能以管理员身份运行本程序才能开启。未提权时按原版 requestAdmin 关回开关并提示“虚拟网卡授权失败，已关闭”。
+- 虚拟网卡授权：已迁移原版助手服务（`services/helper` → `helper/`，`lib/core/desktop/helper_client.dart`、`launcher.dart` → `src/helper_client.rs`）。首次开启时按 requestAdmin 弹一次 UAC 安装服务，之后内核经它以系统权限启动；助手就绪时每次启动都经它启动（HelperLauncherResolver），启动前被拒则回退直接启动。授权失败关回开关并提示“虚拟网卡授权失败，已关闭”。差异：服务名为 `FlClashRSHelperService`，不覆盖原版的 `FlClashHelperService`；安装时把助手和内核复制到 Program Files 并在服务参数中登记内核摘要（原版在编译时写入）；卸载用 `uninstall-helper.ps1`（原版由安装器卸载）。经助手启动的内核输出进入助手日志，不写 `core.log`。自定义 mihomo 内核仍需以管理员身份运行本程序。已用控制台模式的真实助手和真实内核测试启动 / 停止；服务注册与 UAC 安装需在用户桌面上确认，未自动验证。
 - 独立内核之前保存的端口若被 Windows 系统保留，会重新选择可用端口；已有监听服务与外部控制器设置不会因此被改写。
 - 保存内核设置前运行随包内核 `-t`；验证失败恢复旧覆写并重新生成运行配置。
 - 本地 ZIP 使用 `flclash-rs-config`、版本 1 的清单，包含配置 YAML、订阅来源、选择状态、主题、关闭行为、策略组 / 请求页显示偏好和覆写。包含配置扩展、全局规则、脚本和共享节点池；控制器密钥不导出。

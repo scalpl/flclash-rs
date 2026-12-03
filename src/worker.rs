@@ -11,7 +11,6 @@ use std::{
     collections::VecDeque,
     io::{BufRead, BufReader},
     net::SocketAddr,
-    process::Child,
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, SyncSender},
@@ -284,7 +283,7 @@ struct Worker {
     store: Store,
     settings: Settings,
     api: Option<Api>,
-    child: Option<Child>,
+    child: Option<crate::event_core::CoreChild>,
     page: i32,
     proxy_picker: bool,
     group: String,
@@ -1797,6 +1796,9 @@ impl Worker {
                 if self.settings.event_core {
                     let executable = crate::event_core::bundled()
                         .context("缺少 core/FlClashCore.exe 事件内核，请检查程序包")?;
+                    // HelperLauncherResolver: a ready helper starts the core.
+                    let through_helper = crate::helper_client::readiness(&executable)
+                        == crate::helper_client::Readiness::Ready;
                     let host = crate::event_core::start(
                         &executable,
                         &self.store.dir,
@@ -1805,17 +1807,18 @@ impl Worker {
                         &self.settings.secret,
                         json!(self.selected_for(&self.settings.active_profile)?),
                         self.settings.proxy_behavior.delay_timeout,
+                        through_helper,
                     )?;
                     api = api.with_events(host.client.clone());
                     self.native = Some(host.client);
                     self.event_rx = Some(host.events);
                     self.child = Some(host.child);
                 } else {
-                    self.child = Some(platform::start_core(
+                    self.child = Some(crate::event_core::CoreChild::Direct(platform::start_core(
                         &self.settings.core_path,
                         &self.store.dir,
                         &runtime,
-                    )?);
+                    )?));
                 }
                 self.api = Some(api);
                 self.previous = None;
@@ -1877,20 +1880,50 @@ impl Worker {
             }
             "tun" => {
                 let enabled = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
+                // setup.dart requestAdmin: a core of ours without system
+                // rights is first moved onto the helper service, installing
+                // it with one UAC prompt (system.dart registerService), then
+                // restarted through it. A refusal leaves TUN off with
+                // tunAuthorizationFailed.
+                let direct = self.child.as_ref().is_some_and(|child| !child.through_helper());
+                let mut restarted = false;
+                if !enabled && direct && self.settings.event_core && !crate::platform::is_elevated() {
+                    let core = crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包")?;
+                    if let Err(error) = crate::helper_client::authorize(&core) {
+                        bail!("虚拟网卡授权失败，已关闭。{error:#}");
+                    }
+                    let system_proxy = self.proxy_enabled;
+                    self.action("restart-core")?;
+                    if system_proxy && !self.proxy_enabled {
+                        self.action("system-proxy")?;
+                    }
+                    if !self.child.as_ref().is_some_and(|child| child.through_helper()) {
+                        bail!("虚拟网卡授权失败，已关闭。助手服务未能启动内核");
+                    }
+                    restarted = true;
+                }
                 self.api()?.patch(json!({"tun":{"enable":!enabled}}))?;
                 self.poll()?;
-                // setup.dart requestAdmin: an unauthorised TUN is switched
-                // back off with tunAuthorizationFailed. A core started
-                // without elevation cannot create the adapter.
                 let now = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
-                if !enabled && (!now || (self.child.is_some() && !crate::platform::is_elevated())) {
+                let unauthorised = self.child.as_ref().is_some_and(|child| !child.through_helper())
+                    && !crate::platform::is_elevated();
+                if !enabled && (!now || unauthorised) {
                     if now {
                         let _ = self.api()?.patch(json!({"tun":{"enable":false}}));
                         self.poll()?;
                     }
-                    bail!("虚拟网卡授权失败，已关闭。请以管理员身份运行本程序后再开启");
+                    bail!(if self.settings.event_core {
+                        "虚拟网卡授权失败，已关闭。"
+                    } else {
+                        "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
+                    });
                 }
-                self.status = if now { "虚拟网卡已开启" } else { "虚拟网卡已关闭" }.into();
+                self.status = match (now, restarted) {
+                    (true, true) => "虚拟网卡已开启，内核已经由助手服务重启",
+                    (true, false) => "虚拟网卡已开启",
+                    _ => "虚拟网卡已关闭",
+                }
+                .into();
             }
             "system-proxy" => {
                 if self.proxy_enabled {
