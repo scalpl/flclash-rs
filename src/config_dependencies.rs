@@ -12,7 +12,7 @@ pub fn in_use(
     y: &Value,
     profile: &Profile,
     name: &str,
-    excluded_group: Option<usize>,
+    excluded_groups: &[usize],
 ) -> Result<bool> {
     for (i, group) in y["proxy-groups"]
         .as_sequence()
@@ -20,7 +20,7 @@ pub fn in_use(
         .flatten()
         .enumerate()
     {
-        if Some(i) == excluded_group {
+        if excluded_groups.contains(&i) {
             continue;
         }
         if group["default-selected"].as_str() == Some(name)
@@ -96,19 +96,32 @@ pub fn in_use(
     }
     Ok(false)
 }
+/// The confirmation for deleting `keys` (several only for proxies and
+/// groups): groups.dart / custom_proxies.dart _handleDelete with groupsInUse
+/// and proxyUsers.
 pub fn delete_message(
     store: &Store,
     current: &str,
     section: &str,
-    key: &str,
+    keys: &[&str],
     raw: &[u8],
 ) -> Result<String> {
     let y: Value = serde_yaml::from_slice(raw)?;
-    let item = crate::custom_profiles::items(raw, section)?
-        .into_iter()
-        .find(|(k, _, _)| k == key)
-        .context("项目已不存在，请重新打开")?;
-    let name = &item.1;
+    let items = crate::custom_profiles::items(raw, section)?;
+    let mut names = Vec::new();
+    for key in keys {
+        let item = items
+            .iter()
+            .find(|(k, _, _)| k == key)
+            .context("项目已不存在，请重新打开")?;
+        if !names.contains(&item.1) {
+            names.push(item.1.clone());
+        }
+    }
+    let [name, ..] = names.as_slice() else {
+        anyhow::bail!("项目已不存在，请重新打开");
+    };
+    let several = keys.len() > 1;
     let profiles = store.profiles()?;
     if matches!(section, "rule-providers" | "proxy-providers") && provider_in_use(&y, section, name)
     {
@@ -126,10 +139,26 @@ pub fn delete_message(
             .iter()
             .find(|p| p.id == current)
             .context("配置不存在")?;
-        if in_use(&y, profile, name, Some(key.parse()?))? {
-            return Ok(format!("{name} 仍被当前配置的规则、策略组、拨号代理、DNS 或 NTP 引用，删除后这些引用会失效。确定删除吗？"));
+        let excluded = keys
+            .iter()
+            .map(|k| k.parse::<usize>())
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut used = Vec::new();
+        for name in &names {
+            if in_use(&y, profile, name, &excluded)? {
+                used.push(name.as_str());
+            }
         }
-    } else if section == "proxies" {
+        // proxyGroupInUse / confirmDeleteProxyGroup / deleteMultipTip.
+        return Ok(if !used.is_empty() {
+            format!("{} 仍被当前配置的规则、策略组、拨号代理、DNS 或 NTP 引用，删除后这些引用会失效。确定删除吗？", used.join(", "))
+        } else if several {
+            "确定删除选中的策略组吗？".into()
+        } else {
+            "确定要删除当前策略组吗？".into()
+        });
+    }
+    if section == "proxies" {
         let mut users = Vec::new();
         for profile in profiles.iter().filter(|p| p.custom) {
             let source = if profile.id == current {
@@ -137,18 +166,27 @@ pub fn delete_message(
             } else {
                 serde_yaml::from_slice(&crate::profile_ops::raw(store, &profile.id)?)?
             };
-            if crate::config_proxy_references::can_rename_node(&source, name, name)
-                && in_use(&source, profile, name, None)?
-            {
-                users.push(profile.name.clone());
+            for name in &names {
+                if crate::config_proxy_references::can_rename_node(&source, name, name)
+                    && in_use(&source, profile, name, &[])?
+                {
+                    users.push(profile.name.clone());
+                    break;
+                }
             }
         }
-        if !users.is_empty() {
-            return Ok(format!(
-                "{name} 仍被 {} 使用，删除后这些配置会异常。确定删除吗？",
+        // providerInUse(names, profiles) / deleteMultipTip / deleteTip.
+        return Ok(if !users.is_empty() {
+            format!(
+                "{} 仍被 {} 使用，删除后这些配置会异常。确定删除吗？",
+                names.join(", "),
                 users.join(", ")
-            ));
-        }
+            )
+        } else if several {
+            "确定删除选中的代理吗？".into()
+        } else {
+            "确定删除当前代理吗？".into()
+        });
     }
     Ok(format!("确定删除 {name}？"))
 }
@@ -173,6 +211,16 @@ fn provider_in_use(y: &Value, section: &str, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn groups_deleted_together_do_not_hold_each_other() {
+        // groupsInUse skips every group being deleted.
+        let p = Profile::default();
+        let y: Value = serde_yaml::from_str("proxy-groups: [{name: A, proxies: [B]}, {name: B, proxies: [DIRECT]}, {name: C, proxies: [DIRECT]}]
+rules: ['MATCH,C']").unwrap();
+        assert!(in_use(&y, &p, "B", &[1]).unwrap());
+        assert!(!in_use(&y, &p, "B", &[0, 1]).unwrap());
+        assert!(in_use(&y, &p, "C", &[0, 1, 2]).unwrap());
+    }
     #[test]
     fn provider_users_do_not_confuse_group_members_or_policy_values() {
         let value: Value = serde_yaml::from_str("proxy-groups: [{name: G, use: [Pool], proxies: [Member]}]\nrules: ['NOT,((RULE-SET,Rules)),G']\ndns: {nameserver-policy: {'rule-set:DnsRules': 'rule-set:ServerValue'}}").unwrap();
@@ -200,9 +248,9 @@ mod tests {
         let own: Value =
             serde_yaml::from_str("proxy-groups: [{name: x, proxies: [x], default-selected: x}]")
                 .unwrap();
-        assert!(!in_use(&own, &p, "x", Some(0)).unwrap());
+        assert!(!in_use(&own, &p, "x", &[0]).unwrap());
         let no: Value = serde_yaml::from_str("proxy-groups: [{name: G, empty-fallback: x, use: [x]}]\nrules: ['SUB-RULE,(NETWORK,TCP),x']\ndns: {nameserver: ['https://x/path#x&last'], nameserver-policy: {x: '1'}}\nunknown: x").unwrap();
-        assert!(!in_use(&no, &p, "x", None).unwrap());
+        assert!(!in_use(&no, &p, "x", &[]).unwrap());
         for yaml in [
             "proxy-groups: [{name: G, proxies: [x]}]",
             "proxy-groups: [{name: G, default-selected: x}]",
@@ -213,7 +261,7 @@ mod tests {
             "dns: {proxy-server-nameserver-policy: {a: ['1', '2#x']}}",
         ] {
             assert!(
-                in_use(&serde_yaml::from_str(yaml).unwrap(), &p, "x", None).unwrap(),
+                in_use(&serde_yaml::from_str(yaml).unwrap(), &p, "x", &[]).unwrap(),
                 "{yaml}"
             );
         }
@@ -225,10 +273,10 @@ mod tests {
             "direct-nameserver",
         ] {
             let yaml = format!("dns: {{{key}: ['1#x']}}");
-            assert!(in_use(&serde_yaml::from_str(&yaml).unwrap(), &p, "x", None).unwrap());
+            assert!(in_use(&serde_yaml::from_str(&yaml).unwrap(), &p, "x", &[]).unwrap());
         }
         let mut p = p;
         p.proxy_dialers.insert("a".into(), "x".into());
-        assert!(in_use(&Value::Null, &p, "x", None).unwrap());
+        assert!(in_use(&Value::Null, &p, "x", &[]).unwrap());
     }
 }

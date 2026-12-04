@@ -73,6 +73,59 @@ fn dependency_delete_preview_is_fresh_read_only_and_keeps_validation() {
 }
 
 #[test]
+#[ignore = "owned event core; several groups deleted together and a copied group"]
+fn selected_groups_are_checked_and_deleted_together() {
+    let h = Harness::new();
+    h.open("2");
+    std::fs::write(
+        h.fixture.0.dir.join("profiles/2.yaml"),
+        "proxies: []
+proxy-groups: [{name: A, type: select, proxies: [B]}, {name: B, type: select, proxies: [DIRECT]}, {name: C, type: select, proxies: [DIRECT]}, {name: D, type: select, proxies: [DIRECT]}]
+rules: ['MATCH,A']
+",
+    )
+    .unwrap();
+    let s = h.section("proxy-groups");
+    let token = s.configuration_custom_rows[0].token.to_string();
+    let ask = |keys: &str, ticket: &str, after: u64| {
+        h.command("custom-delete-preview", &[keys, &token, ticket]);
+        let s = h.wait(|s| s.configuration_delete_revision > after || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{}", s.error_message);
+        assert_eq!(&s.configuration_delete[1..5], &["proxy-groups", keys, &token, ticket]);
+        (s.configuration_delete[5].clone(), s.configuration_delete_revision)
+    };
+    // groupsInUse names only the groups still held by one that stays.
+    let (message, r) = ask("0,1", "t1", s.configuration_delete_revision);
+    assert!(message.starts_with("A 仍被当前配置"), "{message}");
+    let (message, r) = ask("1,2", "t2", r);
+    assert!(message.starts_with("B 仍被当前配置") && !message.contains("C"), "{message}");
+    let (message, r) = ask("2,3", "t3", r);
+    assert_eq!(message, "确定删除选中的策略组吗？");
+    let (message, _) = ask("3", "t4", r);
+    assert_eq!(message, "确定要删除当前策略组吗？");
+    // B is still in A, so the core refuses and nothing changes.
+    let before = std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap();
+    h.fail("custom-delete", &["1,2", &token]);
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(), before);
+    let s = h.config("custom-delete", &["2,3", &token]);
+    let names: Vec<_> = s.configuration_custom_rows.iter().map(|r| r.name.to_string()).collect();
+    assert_eq!(names, ["A", "B"]);
+    let token = s.configuration_custom_rows[0].token.to_string();
+    let s = h.config("custom-duplicate", &["1", &token]);
+    let names: Vec<_> = s.configuration_custom_rows.iter().map(|r| r.name.to_string()).collect();
+    assert_eq!(names, ["A", "B", "B-01"]);
+    let saved: Value =
+        serde_yaml::from_slice(&std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap()).unwrap();
+    let groups: Vec<String> = saved["proxy-groups"]
+        .as_sequence()
+        .unwrap()
+        .iter()
+        .filter_map(|g| g["name"].as_str().map(String::from))
+        .collect();
+    assert_eq!(groups, ["A", "B", "B-01"]);
+}
+
+#[test]
 #[ignore = "owned event core; shared node/group rename, shadowing, selections and backup collisions"]
 fn proxy_renames_keep_dns_picks_shadowed_groups_and_rollback_consistent() {
     let h = Harness::new();

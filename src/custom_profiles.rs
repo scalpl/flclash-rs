@@ -218,6 +218,67 @@ pub fn duplicate_rule(raw: &[u8], index: usize) -> Result<Vec<u8>> {
     rules.insert(index + 1, rule);
     Ok(serde_yaml::to_string(&y)?.into_bytes())
 }
+/// delAll: removes the listed rows of a list section at once.
+pub fn delete_all(raw: &[u8], section: &str, keys: &[&str]) -> Result<Vec<u8>> {
+    if !matches!(section, "proxies" | "proxy-groups" | "rules") {
+        bail!("未知自定义配置分类");
+    }
+    let mut y = crate::store::validate_profile(raw)?;
+    let rows = y[section].as_sequence_mut().context("配置分类不是列表")?;
+    let mut indices = keys
+        .iter()
+        .map(|k| k.parse::<usize>().context("无效项目位置"))
+        .collect::<Result<Vec<_>>>()?;
+    indices.sort_unstable();
+    indices.dedup();
+    if indices.last().is_some_and(|&i| i >= rows.len()) {
+        bail!("项目已变化，请重新打开");
+    }
+    for i in indices.into_iter().rev() {
+        rows.remove(i);
+    }
+    Ok(serde_yaml::to_string(&y)?.into_bytes())
+}
+/// groups.dart _handleDuplicate: a copy named by copiedProxyName right after
+/// the group.
+pub fn duplicate_group(raw: &[u8], index: usize) -> Result<Vec<u8>> {
+    let mut y = crate::store::validate_profile(raw)?;
+    // reservedProxyNames, the proxies and the groups.
+    let mut taken: std::collections::HashSet<String> =
+        ["DIRECT", "REJECT", "REJECT-DROP", "COMPATIBLE", "PASS", "PASS-RULE"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+    for section in ["proxies", "proxy-groups"] {
+        for row in y[section].as_sequence().into_iter().flatten() {
+            if let Some(name) = row["name"].as_str() {
+                taken.insert(name.into());
+            }
+        }
+    }
+    let groups = y["proxy-groups"].as_sequence_mut().context("配置分类不是列表")?;
+    let mut copy = groups.get(index).cloned().context("项目已变化，请重新打开")?;
+    let name = copy["name"].as_str().unwrap_or_default().to_string();
+    copy["name"] = copied_proxy_name(&name, &mut taken).into();
+    groups.insert(index + 1, copy);
+    Ok(serde_yaml::to_string(&y)?.into_bytes())
+}
+/// providers/state/custom.dart copiedProxyName: `base-01`, `base-02`, ...
+/// after dropping a `-NN` suffix.
+fn copied_proxy_name(name: &str, taken: &mut std::collections::HashSet<String>) -> String {
+    let base = match name.rfind('-') {
+        Some(i) if name.len() - i > 2 && name[i + 1..].bytes().all(|b| b.is_ascii_digit()) => &name[..i],
+        _ => name,
+    };
+    let mut index = 1;
+    loop {
+        let candidate = format!("{base}-{index:02}");
+        if taken.insert(candidate.clone()) {
+            return candidate;
+        }
+        index += 1;
+    }
+}
 pub fn edit(raw: &[u8], section: &str, key: &str, text: Option<&str>) -> Result<Vec<u8>> {
     if !SECTIONS.contains(&section) {
         bail!("未知自定义配置分类");
@@ -461,6 +522,27 @@ pub fn rename_subscription(raw: &[u8], old: &str, new: &str) -> Result<Option<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn several_rows_go_at_once_and_a_group_copy_follows_it() {
+        let raw = b"proxies: [{name: N, type: direct}]
+proxy-groups: [{name: A, type: select, proxies: [N]}, {name: B-01, type: select, proxies: [N]}, {name: C, type: select, proxies: [N]}]
+rules: ['MATCH,A']
+";
+        let next = delete_all(raw, "proxy-groups", &["2", "0"]).unwrap();
+        let y: Value = serde_yaml::from_slice(&next).unwrap();
+        assert_eq!(y["proxy-groups"].as_sequence().unwrap().len(), 1);
+        assert_eq!(y["proxy-groups"][0]["name"], "B-01");
+        assert!(delete_all(raw, "proxy-groups", &["0", "3"]).is_err());
+        // copiedProxyName: B-01 becomes B-02, A becomes A-01, right after.
+        let y: Value = serde_yaml::from_slice(&duplicate_group(raw, 1).unwrap()).unwrap();
+        assert_eq!(y["proxy-groups"][2]["name"], "B-02");
+        assert_eq!(y["proxy-groups"][2]["proxies"][0], "N");
+        let y: Value = serde_yaml::from_slice(&duplicate_group(raw, 0).unwrap()).unwrap();
+        assert_eq!(y["proxy-groups"][1]["name"], "A-01");
+        let mut taken: std::collections::HashSet<String> = ["DIRECT-01".to_string()].into();
+        assert_eq!(copied_proxy_name("DIRECT", &mut taken), "DIRECT-02");
+        assert_eq!(copied_proxy_name("x-1", &mut taken), "x-1-01");
+    }
     #[test]
     fn provider_rows_mark_sources_and_options_save_by_name() {
         let raw = b"proxies: []\nproxy-groups: [{name: A, type: select, use: [Sub, Own, Gone]}, {name: B, type: select, use: [Sub]}]\nproxy-providers:\n  Sub: {health-check: {enable: true, url: 'https://a.invalid'}}\n  Own: {type: http, url: 'https://own.invalid/p.yaml'}\nrule-providers: {mine: {type: inline, behavior: domain, payload: []}}\nrules: ['RULE-SET,shared,DIRECT', 'RULE-SET,mine,DIRECT', 'RULE-SET,lost,DIRECT', 'MATCH,A']\n";

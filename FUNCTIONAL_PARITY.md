@@ -68,7 +68,7 @@
 
 0.31 开发分支续补：共享节点 / 策略组改名同步 DNS / NTP、默认节点 / 空组回退和每配置选择状态；保留原版同名策略组与 provider 选择语义，备份重名也复用引用映射。仍是自定义 YAML 存储适配，范围与剩余缺口见 docs/PROXY_REFERENCE_RENAMES.md。
 
-0.31 开发分支续补：节点 / 策略组逐项删除前由后台查询最新依赖并显示原版确认文案，防止迟到结果误弹；仍保留内核校验和回退，不自动改写引用。多选 / 批量与共享 provider 提示尚未完整迁移，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
+0.31 开发分支续补：节点 / 策略组逐项删除前由后台查询最新依赖并显示原版确认文案，防止迟到结果误弹；仍保留内核校验和回退，不自动改写引用。2026-12-04 补上节点 / 策略组多选删除（右键开始选择，代替长按）与策略组复制；共享 provider 提示仍未完整迁移，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
 
 0.31 开发分支续补：本地代理集合 / 规则集合删除前依赖提示，读取 use、直接 / 嵌套 RULE-SET、DNS / sniffer，区分 fake-IP 规则模式；集合仍按单配置存储，尚非共享 provider SQLite 资源模型，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
 

@@ -325,3 +325,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 程序图标（2026-12-03）
 
 `windows/runner/resources/app_icon.ico`（Runner.rc 的 IDI_APP_ICON 101）→ `ui/icons/app_icon.ico`，由根目录 `build.rs` 写成 .res 并链接进 flclash-rs.exe（GNU 工具链经 windres 转成 COFF 对象）；`assets/images/icon.png` → `ui/icons/app_icon.png`，作为 AppWindow 的窗口 / 任务栏图标。上游更换图标时替换这两个文件。
+
+## 自定义配置多选删除与复制策略组（2026-12-04）
+
+`lib/views/profiles/custom/groups.dart`（`_selected`、`_handleDelete`、`_handleDuplicate`、`_buildActions`）、`custom_proxies.dart`（`_handleDelete`、`_deleteMessage`）、`providers/actions/profiles.dart:groupsInUse / proxyUsers`、`providers/state/custom.dart:copiedProxyName / reservedProxyNames` → `ui/configuration.slint`（`CustomPick`、选择栏、行勾选）、`src/configuration_ui.rs`（选择集合）、`src/config_dependencies.rs:delete_message`（多项）、`src/custom_profiles.rs:delete_all / duplicate_group`、`src/worker.rs` 的 `custom-delete(-preview)` / `custom-duplicate`。文案取 `intl_zh.arb` 的 deleteMultipTip / deleteTip / confirmDeleteProxyGroup / proxyGroupInUse / providerInUse。

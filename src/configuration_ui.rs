@@ -109,6 +109,28 @@ pub fn install_rule_search(w: &AppWindow) {
         let text = text.to_lowercase();
         query.to_lowercase().split_whitespace().all(|term| text.contains(term))
     });
+    let picks = w.global::<crate::CustomPick>();
+    picks.on_has(|keys, key| pick_keys(&keys).contains(&key.as_str()));
+    picks.on_toggle(|keys, key| toggle_pick(&keys, &key).into());
+    picks.on_count(|keys| pick_keys(&keys).len() as i32);
+    picks.on_all(|n| (0..n.max(0)).map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
+}
+
+/// groups.dart / custom_proxies.dart _selected, kept by the page as the
+/// comma-joined keys of the selected rows.
+fn pick_keys(keys: &str) -> Vec<&str> {
+    keys.split(',').filter(|k| !k.is_empty()).collect()
+}
+/// addOrRemove, keeping the rows' order.
+fn toggle_pick(keys: &str, key: &str) -> String {
+    let mut picked = pick_keys(keys);
+    if let Some(i) = picked.iter().position(|k| *k == key) {
+        picked.remove(i);
+    } else {
+        picked.push(key);
+        picked.sort_by_key(|k| k.parse::<usize>().unwrap_or(usize::MAX));
+    }
+    picked.join(",")
 }
 
 /// added_rules.dart ExitsSection and RuleForm: the exits the profile's

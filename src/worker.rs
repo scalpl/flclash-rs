@@ -3564,15 +3564,23 @@ impl Worker {
             bail!("配置已变化，请关闭编辑器并重新打开此项目");
         }
         let section = &self.configuration_custom_section;
+        // groups.dart / custom_proxies.dart select several to delete at once.
+        let keys: Vec<&str> = if matches!(section.as_str(), "proxies" | "proxy-groups") {
+            arg(0).split(',').filter(|k| !k.is_empty()).collect()
+        } else {
+            vec![arg(0)]
+        };
         if action == "custom-delete-preview" {
-            let message = crate::config_dependencies::delete_message(&self.store, &self.configuration_profile_id, section, arg(0), &raw)?;
+            let message = crate::config_dependencies::delete_message(&self.store, &self.configuration_profile_id, section, &keys, &raw)?;
             self.configuration_delete = vec![self.configuration_profile_id.clone(), section.clone(), arg(0).into(), arg(1).into(), arg(2).into(), message];
             self.configuration_delete_revision = self.configuration_delete_revision.wrapping_add(1);
             return Ok(());
         }
         let next = match action {
+            "custom-delete" if keys.len() > 1 => crate::custom_profiles::delete_all(&raw, section, &keys)?,
             "custom-delete" => crate::custom_profiles::edit(&raw, section, arg(0), None)?,
             "custom-duplicate" if section == "rules" => crate::custom_profiles::duplicate_rule(&raw, arg(0).parse()?)?,
+            "custom-duplicate" if section == "proxy-groups" => crate::custom_profiles::duplicate_group(&raw, arg(0).parse()?)?,
             // RulePresetSheet: [comma-separated preset keys, token].
             "custom-rule-presets" if section == "rules" => {
                 let keys: Vec<&str> = arg(0).split(',').filter(|k| !k.is_empty()).collect();

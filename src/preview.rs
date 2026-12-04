@@ -1149,7 +1149,7 @@ fn configuration_examples(
     )?)));
     app.invoke_show_configuration();
     frame(app, surface, dir, "configuration-custom-groups")?;
-    click(970.0, 197.0);
+    click(926.0, 197.0); // edit, left of copy and delete
     frame(app, surface, dir, "configuration-custom-group-editor")?;
     // icon.dart IconPickerView from the form's icon row: recommended first.
     app.invoke_configuration_group_form("text".into(), "icon".into(), "https://icons.example.invalid/qure/Netflix.png".into());
@@ -1352,6 +1352,34 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     assert!(!app.get_configuration_delete_accepted());
     app.invoke_show_configuration();
     frame(app, surface, dir, "configuration-delete-view-reopened")?;
+    // custom_proxies.dart / groups.dart selection: right-click starts it,
+    // the bar offers delete and select all.
+    let right_click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Right });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Right });
+    };
+    app.set_configuration_custom_section("proxies".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxies")?)));
+    frame(app, surface, dir, "configuration-pick-none")?;
+    right_click(500.0, 197.0);
+    frame(app, surface, dir, "configuration-pick-one")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-pick-one-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-pick-restored")?;
+    let deletes = || calls.borrow().iter().filter(|c| c[0] == "custom-delete").count();
+    let deletes_before = deletes();
+    click(983.0, 119.0);
+    let request = calls.borrow().last().unwrap().clone();
+    assert_eq!(&request[..2], ["custom-delete-preview", "0"], "the bar deletes the selected keys");
+    app.invoke_configuration_delete_ready("2".into(), "proxies".into(), "0".into(), request[2].as_str().into(), request[3].as_str().into(), "确定删除选中的代理吗？".into());
+    frame(app, surface, dir, "configuration-pick-delete-confirm")?;
+    assert!(app.get_configuration_delete_accepted());
+    click(965.0, 294.0);
+    assert_eq!(deletes(), deletes_before, "cancel sends nothing");
+    click(1075.0, 119.0);
+    frame(app, surface, dir, "configuration-pick-cancelled")?;
     frame(app, surface, dir, "configuration-import-ready")?;
     // custom.dart import menu: URL / file, replace confirmation and notice.
     let calls_before = calls.borrow().len();
