@@ -69,7 +69,7 @@
 
 “快捷操作”按 `features/form/rule_preset.dart` 提供 7 个预设（屏蔽 QUIC / STUN / DNS over TLS、防止代理回环、局域网直连、Apple 与 Microsoft 直连、BT 下载直连），多选后按预设顺序插到列表最前（`putAll`）；“快速编辑”按 `encodeRuleList` / `decodeRuleList` 把整张规则表作为 YAML 列表编辑（跳过空行、注释与 `rules:` 标题，丢弃 SUB-RULE，任一行无效则整体不保存并提示“第 N 行：…”）。
 
-适配差异：原版的类型与策略是分页选择表，这里为下拉；多选删除 / 复制与搜索未迁移。
+适配差异：原版的类型与策略是分页选择表，这里为下拉。2026-12-04 按 ListEditorPage 补上搜索（规则类型与原文）与多选删除（右键开始选择代替长按，全选 / 删除只作用于搜索显示的行，确认文案 deleteMultipTip / deleteTip）；搜索时隐藏排序。差异：本程序按位置标识行，删除后清空选择，而不是像原版那样保留被搜索隐藏的已选项。本地节点同样按 custom_proxies.dart 加了搜索（名称、类型、服务器）。
 
 ## 自定义配置设置页（DNS、NTP、域名嗅探、虚拟网卡）
 

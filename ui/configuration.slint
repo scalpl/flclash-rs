@@ -7,11 +7,13 @@ export struct ConfigurationRuleRow {id:string, action:string, content:string, ta
 export struct ConfigurationExitRow {name:string, target:string, actual:string, default-target:string, invalid:bool}
 export struct ConfigurationExitOption {value:string, label:string, subtitle:string, header:string}
 export global RuleSearch {pure callback matches(string, string) -> bool;}
-// groups.dart / custom_proxies.dart _selected: row keys as "0,3".
-export global CustomPick {pure callback has(string, string) -> bool;pure callback toggle(string, string) -> string;pure callback count(string) -> int;pure callback all(int) -> string;pure callback ids([ConfigurationRuleRow]) -> string;pure callback select-all(string,[ConfigurationRuleRow],string) -> string;pure callback visible(string,[ConfigurationRuleRow],string) -> string;pure callback drop(string,string) -> string;pure callback matching([ConfigurationRuleRow],string) -> int;}
 export struct ConfigurationScriptRow {token:string, id:string, name:string, url:string, content:string, detail:string, updating:bool}
 export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],removable:bool,invalid:bool}
-export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string}
+// search: the row's searchFields (CustomProxy: name, type, server; Rule:
+// action, raw), lower-cased and joined by newlines.
+export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string,search:string}
+// groups.dart / custom_proxies.dart _selected: row keys as "0,3".
+export global CustomPick {pure callback has(string, string) -> bool;pure callback toggle(string, string) -> string;pure callback count(string) -> int;pure callback all(int) -> string;pure callback ids([ConfigurationRuleRow]) -> string;pure callback select-all(string,[ConfigurationRuleRow],string) -> string;pure callback visible(string,[ConfigurationRuleRow],string) -> string;pure callback drop(string,string) -> string;pure callback matching([ConfigurationRuleRow],string) -> int;pure callback rows-select-all(string,[ConfigurationCustomRow],string) -> string;pure callback rows-visible(string,[ConfigurationCustomRow],string) -> string;pure callback rows-matching([ConfigurationCustomRow],string) -> int;}
 // providers.dart ClashProvidersView row.
 // filters.dart FiltersView row.
 export struct ConfigurationFilterRow {label:string,regex:string}
@@ -246,7 +248,7 @@ export component ConfigurationView inherits Rectangle {
     property <string> is-mode;property <string> is-id;property <string> is-name;property <string> is-url;property <bool> is-remote;property <bool> is-visible;
     callback filter-open(string,string);filter-open(label,regex)=>{root.filter-except=label;root.filter-label=label;root.filter-regex=regex;root.filter-visible=true;filter-editor.show();}
     callback rs-close;rs-close=>{root.presets-visible=false;presets-popup.close();root.quick-visible=false;quick-popup.close();root.filter-visible=false;filter-editor.close();root.is-visible=false;is-dialog.close();is-add-menu.close();icon-preview.close();root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();rs-url-popup.close();rs-options.close();rs-add-menu.close();}
-    callback opened;opened=>{root.picks="";root.rule-picks="";root.rs-close();root.exit-visible=false;exit-picker.close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : "rules";}
+    callback opened;opened=>{root.picks="";root.custom-query="";root.rule-picks="";root.rs-close();root.exit-visible=false;exit-picker.close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom ? "custom" : root.profile-id=="" ? "global" : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     callback saved;saved=>{root.picks="";root.rs-close();root.editor-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;
@@ -256,7 +258,7 @@ export component ConfigurationView inherits Rectangle {
     property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
     callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;root.editor-visible=true;custom-editor.show();}
     property <bool> delete-visible;property <bool> delete-pending;property <int> delete-serial;property <string> delete-ticket;
-    changed custom-section=>{root.picks="";root.delete-visible=false;root.delete-pending=false;delete-popup.close();}
+    changed custom-section=>{root.picks="";root.custom-query="";root.delete-visible=false;root.delete-pending=false;delete-popup.close();}
     property <string> picks;
     // rules.dart / added_rules.dart: the selected rules of one list.
     property <string> rule-picks;property <string> rule-pick-scope;
@@ -265,7 +267,10 @@ export component ConfigurationView inherits Rectangle {
     // rules.dart AppBarSearchState: the global rules' editor's search.
     property <string> rules-query;
     property <bool> global-editor:((root.tab=="global" && root.profile-id=="") || root.tab=="global-edit") && !root.custom;
-    property <bool> pickable:root.custom-section=="proxies" || root.custom-section=="proxy-groups";
+    property <bool> pickable:root.custom-section=="proxies" || root.custom-section=="proxy-groups" || root.custom-section=="rules";
+    // custom_proxies.dart / ListEditorPage search; groups have none.
+    property <bool> searchable:root.custom-section=="proxies" || root.custom-section=="rules";
+    property <string> custom-query;
     in property <[string]> delete-response;
     in property <bool> importing;
     in property <[string]> import-response;
@@ -493,8 +498,8 @@ export component ConfigurationView inherits Rectangle {
         // The selection's actions in place of the bar: delete and select all.
         if root.custom && root.picks!="": HorizontalLayout {spacing:10px;height:32px;
             Label {text:"已选择 "+CustomPick.count(root.picks)+" 项";vertical-alignment:center;horizontal-stretch:1;}
-            IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="custom-delete";root.delete-a=root.picks;root.delete-b=root.custom-base-token;root.delete-name="";root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",root.picks,root.custom-base-token,root.delete-ticket,"");}}
-            IconButton {icon:@image-url("icons/check.svg");label:"全选";clicked=>{root.picks=CustomPick.count(root.picks)==root.custom-rows.length ? "" : CustomPick.all(root.custom-rows.length);}}
+            IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="custom-delete";root.delete-a=CustomPick.rows-visible(root.picks,root.custom-rows,root.custom-query);root.delete-b=root.custom-base-token;root.delete-name="";root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",root.delete-a,root.custom-base-token,root.delete-ticket,"");}}
+            IconButton {icon:@image-url("icons/check.svg");label:"全选";clicked=>{root.picks=CustomPick.rows-select-all(root.picks,root.custom-rows,root.custom-query);}}
             IconButton {icon:@image-url("icons/close.svg");label:"取消选择";clicked=>{root.picks="";}}
         }
         if root.custom && root.picks=="": HorizontalLayout {spacing:10px;
@@ -506,8 +511,10 @@ export component ConfigurationView inherits Rectangle {
             if root.custom-section!="providers" && !root.override-section: Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
         }
         if root.custom: Label {text:root.override-section ? "仅作用于当前配置，未添加的项使用默认值。" : root.custom-section=="providers" ? "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。" : "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        if root.custom && root.searchable && root.custom-rows.length>0: LineEdit {min-height:36px;max-height:36px;placeholder-text:"搜索";text<=>root.custom-query;}
+        if root.custom && root.searchable && root.custom-query!="" && CustomPick.rows-matching(root.custom-rows,root.custom-query)==0: Label {text:"没有匹配的结果";color:Colors.muted;horizontal-alignment:center;}
         if root.custom && root.custom-section=="providers" && root.custom-rows.length==0: Label {text:"暂无外部资源";color:Colors.muted;horizontal-alignment:center;}
-        if root.custom: ListView {vertical-stretch:1;for item[i] in root.custom-rows: Rectangle {height:item.providers=="header" ? 36px : 76px;background:item.providers=="header" ? transparent : root.pickable && CustomPick.has(root.picks,item.key) ? Colors.selected : Colors.side;border-radius:18px;
+        if root.custom: ListView {vertical-stretch:1;for item[i] in root.custom-rows: VerticalLayout {if !root.searchable || root.custom-query=="" || RuleSearch.matches(item.search,root.custom-query): Rectangle {height:item.providers=="header" ? 36px : 76px;background:item.providers=="header" ? transparent : root.pickable && CustomPick.has(root.picks,item.key) ? Colors.selected : Colors.side;border-radius:18px;
             // Right-click starts selecting (upstream long-presses); while
             // selecting a click toggles the row.
             if root.pickable: TouchArea {enabled:!root.busy;mouse-cursor:root.picks!="" ? pointer : default;
@@ -524,10 +531,10 @@ export component ConfigurationView inherits Rectangle {
                 IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.custom-key=item.key;root.custom-name=item.name;root.custom-token=item.token;root.custom-code=item.yaml;root.custom-kind=item.kind;root.custom-members=item.members;root.custom-providers=item.providers;root.custom-form=false;if root.custom-section=="proxy-groups" {let code=root.group-form("open",item.name,item.yaml);if code!="" {root.custom-code=code;root.custom-form=true;}}if root.custom-section=="rules" {root.custom-code=root.rule-form("open","",item.yaml);root.custom-form=true;}if root.override-section {root.custom-code=root.override-form("open",root.custom-section,item.yaml);root.custom-form=root.custom-code!="";}if root.custom-section=="proxies" {root.open-proxy-form();}root.open-custom-editor();}}
                 if root.custom-section=="rules" || root.custom-section=="proxy-groups": IconButton {icon:@image-url("icons/export.svg");label:"复制";enabled:!root.busy;clicked=>{root.request("custom-duplicate",item.key,item.token,"","");}}
                 if !root.override-section: IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="custom-delete";root.delete-a=item.key;root.delete-b=item.token;root.delete-name=item.name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",item.key,item.token,root.delete-ticket,"");}}
-                if root.custom-section=="proxies" || root.custom-section=="proxy-groups" || root.custom-section=="rules": Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("custom-move",i,max(0,min(root.custom-rows.length - 1,i+round((self.mouse-y - self.start)/76px))),item.token,"");}}}}
+                if (root.custom-section=="proxies" || root.custom-section=="proxy-groups" || root.custom-section=="rules") && root.custom-query=="": Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("custom-move",i,max(0,min(root.custom-rows.length - 1,i+round((self.mouse-y - self.start)/76px))),item.token,"");}}}}
                 }
             }
-        }}
+        }}}
         // custom.dart: ExitsSection(modulesOnly: true), the MITM modules' exits.
         if root.custom && root.exits.length>0: Label {text:"出口";font-weight:700;}
         for exit in root.custom ? root.exits : []: ExitRowView {exit:exit;busy:root.busy;pick=>{root.pick-exit(exit);}}

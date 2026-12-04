@@ -188,6 +188,10 @@ pub fn delete_message(
             "确定删除当前代理吗？".into()
         });
     }
+    // rules.dart _handleConfirmDelete / ListEditorPage._handleDelete.
+    if section == "rules" {
+        return Ok(if several { "确定删除选中的规则吗？" } else { "确定删除当前规则吗？" }.into());
+    }
     Ok(format!("确定删除 {name}？"))
 }
 fn provider_in_use(y: &Value, section: &str, name: &str) -> bool {

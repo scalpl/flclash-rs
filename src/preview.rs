@@ -1259,7 +1259,50 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     app.set_configuration_custom_section("rules".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(rule_rows)));
     frame(app, surface, dir, "configuration-custom-rules")?;
-    click(925.0, 213.0);
+    // ListEditorPage: right-click selects, select all takes the visible rows.
+    {
+        let right_click = |x: f32, y: f32| {
+            let position = slint::LogicalPosition::new(x, y);
+            app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Right });
+            app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Right });
+        };
+        let typed = |text: &str| {
+            for ch in text.chars() {
+                let text: slint::SharedString = ch.to_string().into();
+                app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+                app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+            }
+        };
+        right_click(500.0, 273.0);
+        right_click(500.0, 425.0);
+        frame(app, surface, dir, "configuration-custom-rules-picked")?;
+        click(1029.0, 119.0);
+        frame(app, surface, dir, "configuration-custom-rules-all")?;
+        click(1075.0, 119.0);
+        // Search: the action and the raw rule; drag handles hide meanwhile.
+        click(500.0, 204.0);
+        typed("match");
+        frame(app, surface, dir, "configuration-custom-rules-search")?;
+        right_click(500.0, 273.0);
+        click(983.0, 119.0);
+        let request = calls.borrow().last().unwrap().clone();
+        assert_eq!(&request[..2], ["custom-delete-preview", "3"], "only the visible selection is deleted");
+        app.invoke_configuration_saved();
+        let backspace: slint::SharedString = slint::platform::Key::Backspace.into();
+        click(500.0, 204.0);
+        for _ in 0..5 {
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: backspace.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: backspace.clone() });
+        }
+        typed("nomatch");
+        frame(app, surface, dir, "configuration-custom-rules-search-empty")?;
+        for _ in 0..7 {
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: backspace.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: backspace.clone() });
+        }
+        frame(app, surface, dir, "configuration-custom-rules-search-cleared")?;
+    }
+    click(925.0, 263.0);
     frame(app, surface, dir, "configuration-custom-rule-form")?;
     app.invoke_configuration_rule_form("choice".into(), "action".into(), "RULE-SET".into());
     app.invoke_configuration_rule_form("choice".into(), "rule-set".into(), "ads".into());
@@ -1343,7 +1386,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
         raw, "proxies",
     )?)));
     frame(app, surface, dir, "configuration-custom-nodes")?;
-    click(1006.0, 197.0);
+    click(1006.0, 247.0);
     frame(app, surface, dir, "configuration-delete-dependency-pending")?;
     let request = calls.borrow().last().unwrap().clone();
     assert_eq!(request[0], "custom-delete-preview");
@@ -1368,7 +1411,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     app.set_dark(false);
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-delete-ready-again")?;
-    click(1006.0, 197.0);
+    click(1006.0, 247.0);
     frame(app, surface, dir, "configuration-delete-second-pending")?;
     let request = calls.borrow().last().unwrap().clone();
     assert_eq!(request[0], "custom-delete-preview");
@@ -1380,7 +1423,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     assert!(calls.borrow().iter().any(|c| c[0] == "custom-delete" && c[1] == request[1] && c[2] == request[2]));
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-delete-saved")?;
-    click(1006.0, 197.0);
+    click(1006.0, 247.0);
     frame(app, surface, dir, "configuration-delete-before-close")?;
     let request = calls.borrow().last().unwrap().clone();
     assert_eq!(request[0], "custom-delete-preview");
@@ -1401,7 +1444,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxies")?)));
     frame(app, surface, dir, "configuration-pick-none")?;
-    right_click(500.0, 197.0);
+    right_click(500.0, 247.0);
     frame(app, surface, dir, "configuration-pick-one")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(app, surface, dir, "configuration-pick-one-narrow")?;
@@ -1509,7 +1552,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
         keys(&["a"]);
         app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
     };
-    click(970.0, 197.0);
+    click(970.0, 247.0);
     frame(app, surface, dir, "configuration-proxy-form")?;
     assert!(has("password") && has("cipher") && !has("uuid"), "an ss form shows its own fields");
     click(575.0, row_y("add"));
@@ -1581,7 +1624,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-proxy-saved")?;
     // _handleQuickEdit: the node's link, edited and read back through the core.
-    click(970.0, 197.0);
+    click(970.0, 247.0);
     click(972.0, 76.0);
     let encode = calls.borrow().last().unwrap().clone();
     assert_eq!(encode[0], "share-link-encode", "quick edit asks the core for the node's link");

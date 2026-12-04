@@ -134,6 +134,21 @@ pub fn install_rule_search(w: &AppWindow) {
         pick_keys(&keys).into_iter().filter(|k| !removed.contains(k)).collect::<Vec<_>>().join(",").into()
     });
     picks.on_matching(|rows, query| visible_rule_ids(&rows, &query).len() as i32);
+    // ListEditorPage / custom_proxies.dart: the same over the custom rows.
+    picks.on_rows_select_all(|keys, rows, query| {
+        let visible = visible_row_keys(&rows, &query);
+        let picked = pick_keys(&keys);
+        if visible.iter().all(|k| picked.contains(&k.as_str())) {
+            "".into()
+        } else {
+            visible.join(",").into()
+        }
+    });
+    picks.on_rows_visible(|keys, rows, query| {
+        let picked = pick_keys(&keys);
+        visible_row_keys(&rows, &query).into_iter().filter(|k| picked.contains(&k.as_str())).collect::<Vec<_>>().join(",").into()
+    });
+    picks.on_rows_matching(|rows, query| visible_row_keys(&rows, &query).len() as i32);
     picks.on_all(|n| (0..n.max(0)).map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
 }
 
@@ -145,6 +160,10 @@ fn rule_matches(raw: &str, query: &str) -> bool {
 fn visible_rule_ids(rows: &slint::ModelRc<crate::ConfigurationRuleRow>, query: &str) -> Vec<String> {
     use slint::Model;
     rows.iter().filter(|r| rule_matches(&r.raw, query)).map(|r| r.id.to_string()).collect()
+}
+fn visible_row_keys(rows: &slint::ModelRc<crate::ConfigurationCustomRow>, query: &str) -> Vec<String> {
+    use slint::Model;
+    rows.iter().filter(|r| rule_matches(&r.search, query)).map(|r| r.key.to_string()).collect()
 }
 /// groups.dart / custom_proxies.dart _selected, kept by the page as the
 /// comma-joined keys of the selected rows.

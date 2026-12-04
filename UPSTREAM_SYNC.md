@@ -333,3 +333,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 规则多选删除（2026-12-04）
 
 `lib/views/config/rules.dart`、`lib/views/profiles/extend/added_rules.dart`（`_handleSelected`、`_handleSelectAll`、`_handleDelete`、选择时的 ListHeader / selectionActions）→ `ui/configuration.slint`（`rule-picks` / `rule-pick-scope`，复用 `CustomPick`）、`src/configuration.rs` 的 `rule-delete`（逗号分隔的多个规则 ID）。文案取 deleteMultipTip(rule)。全局规则编辑页的搜索（`_visibleRules`、`Rule.searchFields`、`common/search.dart:SearchQuery`）→ `rules-query` 与 `configuration_ui.rs:rule_matches / visible_rule_ids`。
+
+## 自定义规则与节点的搜索（2026-12-04）
+
+`lib/features/form/list_editor_page.dart`（`_visibleItems`、`_liveSelection`、`_handleSelectAll`、`_handleDelete`）、`views/profiles/custom/rules.dart`、`custom_proxies.dart` 的搜索、`models/clash_config.dart` 中 `CustomProxy.searchFields` / `Rule.searchFields` → `custom_profiles.rs:view` 的 `search` 字段、`configuration_ui.rs:visible_row_keys`、`ui/configuration.slint` 的 `custom-query`。

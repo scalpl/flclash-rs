@@ -28,11 +28,19 @@ pub fn view(raw: &[u8], section: &str) -> Result<Vec<crate::ConfigurationCustomR
             item.key = key.into();
             item.name = name.into();
             item.token = token.as_str().into();
+            let y: Value = serde_yaml::from_str(&code)?;
             if section == "rules" {
-                let y: Value = serde_yaml::from_str(&code)?;
                 if let Some(s) = y.as_str() {
                     item.yaml = s.into();
+                    let action = s.split(',').next().unwrap_or_default();
+                    item.search = format!("{action}
+{s}").to_lowercase().into();
                 }
+            } else if section == "proxies" {
+                let server = y["server"].as_str().map(str::to_owned).or_else(|| y["server"].as_u64().map(|n| n.to_string()));
+                let fields = [Some(item.name.to_string()), Some(item.kind.to_string()), server];
+                item.search = fields.into_iter().flatten().collect::<Vec<_>>().join("
+").to_lowercase().into();
             }
             Ok(item)
         })
@@ -116,6 +124,7 @@ pub fn provider_rows(
         kind: kind.into(),
         members: if invalid { "invalid" } else { "" }.into(),
         providers: providers.into(),
+        search: Default::default(),
     };
     let mut rows = Vec::new();
     if !proxy.is_empty() {
@@ -522,6 +531,20 @@ pub fn rename_subscription(raw: &[u8], old: &str, new: &str) -> Result<Option<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rows_carry_upstream_search_fields() {
+        // CustomProxy.searchFields: name, type, server; Rule: action, raw.
+        let raw = b"proxies: [{name: Tokyo, type: vmess, server: JP.example, port: 1}]
+rules: ['DOMAIN-SUFFIX,a.invalid,DIRECT']
+";
+        let nodes = view(raw, "proxies").unwrap();
+        assert_eq!(nodes[0].search, "tokyo
+vmess
+jp.example");
+        let rules = view(raw, "rules").unwrap();
+        assert_eq!(rules[0].search, "domain-suffix
+domain-suffix,a.invalid,direct");
+    }
     #[test]
     fn several_rows_go_at_once_and_a_group_copy_follows_it() {
         let raw = b"proxies: [{name: N, type: direct}]

@@ -3565,7 +3565,7 @@ impl Worker {
         }
         let section = &self.configuration_custom_section;
         // groups.dart / custom_proxies.dart select several to delete at once.
-        let keys: Vec<&str> = if matches!(section.as_str(), "proxies" | "proxy-groups") {
+        let keys: Vec<&str> = if matches!(section.as_str(), "proxies" | "proxy-groups" | "rules") {
             arg(0).split(',').filter(|k| !k.is_empty()).collect()
         } else {
             vec![arg(0)]
