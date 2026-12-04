@@ -1132,10 +1132,23 @@ fn configuration_examples(
     click(500.0, 226.0);
     frame(app, surface, dir, "configuration-global-edit")?;
     // rules.dart selection on the global rules: select all, then cancel.
-    right_click(500.0, 190.0);
+    right_click(500.0, 236.0);
     frame(app, surface, dir, "configuration-global-picked")?;
     click(1075.0, 172.0);
     frame(app, surface, dir, "configuration-global-pick-cancelled")?;
+    // rules.dart search: the action and the raw rule; nothing else matches.
+    click(500.0, 166.0);
+    for text in ["suffix", " ", "nomatch"] {
+        for ch in text.chars() {
+            let text: slint::SharedString = ch.to_string().into();
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+        }
+        if text == "suffix" {
+            frame(app, surface, dir, "configuration-global-search")?;
+        }
+    }
+    frame(app, surface, dir, "configuration-global-search-empty")?;
     click(119.0, 120.0);
     click(119.0, 120.0);
     click(1007.0, 265.0);

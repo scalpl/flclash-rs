@@ -105,10 +105,7 @@ pub fn accept(
 /// term, case-insensitively.
 pub fn install_rule_search(w: &AppWindow) {
     use slint::ComponentHandle;
-    w.global::<crate::RuleSearch>().on_matches(|text, query| {
-        let text = text.to_lowercase();
-        query.to_lowercase().split_whitespace().all(|term| text.contains(term))
-    });
+    w.global::<crate::RuleSearch>().on_matches(|text, query| rule_matches(&text, &query));
     let picks = w.global::<crate::CustomPick>();
     picks.on_has(|keys, key| pick_keys(&keys).contains(&key.as_str()));
     picks.on_toggle(|keys, key| toggle_pick(&keys, &key).into());
@@ -117,9 +114,38 @@ pub fn install_rule_search(w: &AppWindow) {
         use slint::Model;
         rows.iter().map(|r| r.id.to_string()).collect::<Vec<_>>().join(",").into()
     });
+    // rules.dart _visibleRules: select all and delete act on what the
+    // search shows; whatever it hides stays selected.
+    picks.on_select_all(|keys, rows, query| {
+        let visible = visible_rule_ids(&rows, &query);
+        let picked = pick_keys(&keys);
+        if visible.iter().all(|id| picked.contains(&id.as_str())) {
+            "".into()
+        } else {
+            visible.join(",").into()
+        }
+    });
+    picks.on_visible(|keys, rows, query| {
+        let picked = pick_keys(&keys);
+        visible_rule_ids(&rows, &query).into_iter().filter(|id| picked.contains(&id.as_str())).collect::<Vec<_>>().join(",").into()
+    });
+    picks.on_drop(|keys, removed| {
+        let removed = pick_keys(&removed);
+        pick_keys(&keys).into_iter().filter(|k| !removed.contains(k)).collect::<Vec<_>>().join(",").into()
+    });
+    picks.on_matching(|rows, query| visible_rule_ids(&rows, &query).len() as i32);
     picks.on_all(|n| (0..n.max(0)).map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
 }
 
+/// SearchQuery over Rule.searchFields (the action and the raw rule).
+fn rule_matches(raw: &str, query: &str) -> bool {
+    let text = raw.to_lowercase();
+    query.to_lowercase().split_whitespace().all(|term| text.contains(term))
+}
+fn visible_rule_ids(rows: &slint::ModelRc<crate::ConfigurationRuleRow>, query: &str) -> Vec<String> {
+    use slint::Model;
+    rows.iter().filter(|r| rule_matches(&r.raw, query)).map(|r| r.id.to_string()).collect()
+}
 /// groups.dart / custom_proxies.dart _selected, kept by the page as the
 /// comma-joined keys of the selected rows.
 fn pick_keys(keys: &str) -> Vec<&str> {
@@ -697,4 +723,20 @@ pub fn install_proxy_form(
         code.into()
     });
     ProxyFormHandle { taken: taken_names, ticket }
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use super::*;
+    #[test]
+    fn picks_toggle_in_row_order_and_rules_match_every_term() {
+        assert_eq!(toggle_pick("", "3"), "3");
+        assert_eq!(toggle_pick("3", "1"), "1,3");
+        assert_eq!(toggle_pick("1,3", "3"), "1");
+        assert_eq!(toggle_pick("a-1", "b-2"), "a-1,b-2");
+        // SearchQuery: every term, case-insensitively, over the raw rule.
+        assert!(rule_matches("DOMAIN-SUFFIX,example.invalid,MATCH", "suffix EXAMPLE"));
+        assert!(!rule_matches("DOMAIN-SUFFIX,example.invalid,MATCH", "suffix nomatch"));
+        assert!(rule_matches("anything", "  "));
+    }
 }
