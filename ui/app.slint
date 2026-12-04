@@ -5,7 +5,7 @@ import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow } from "connections.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
-import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, FieldList, FieldListRow, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
+import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
 global Theme {
@@ -2507,7 +2507,7 @@ export component AppWindow inherits Window {
                 // dns.dart / tun.dart notesOf: what an enabled module goes over.
                 if (root.app-override-page == "dns" || root.app-override-page == "tun") && root.app-override-notes != "": Caption { text: root.app-override-notes; wrap: word-wrap; }
                 if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
-                    for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
+                    for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; subpages: true; open-field(r) => { root.app-field-kind = r.kind; root.app-field-key = r.key; root.app-field-title = r.title; root.app-field-text = r.value; root.app-field-initial = r.value; root.app-field-description = r.hint; root.app-field-query = ""; root.app-field-picks = ""; root.app-field-dialog = ""; root.app-field-error = ""; app-field-popup.show(); } edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
                 } }
                 if root.app-override-page != "network" && root.app-override-page != "mitm": HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: "验证、保存并应用"; primary: true; enabled: !root.busy; clicked => {
                     if root.app-override-page == "yaml" { root.tool-action("save-overrides", root.override-text, "", "", ""); }
@@ -2921,6 +2921,16 @@ export component AppWindow inherits Window {
     }
     mitm-enable-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:220px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:"HTTPS 解密";}Caption {text:"开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。";wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:"取消";clicked=>{mitm-enable-confirm.close();}}Action {label:"确定";primary:true;clicked=>{mitm-enable-confirm.close();root.tool-action("mitm-enable","true","","","");}}}}}
+    }
+    // list_edit_view.dart ListEditView / MapEditView for the app-wide
+    // override pages' list and map fields: a copy saved into the form.
+    property <string> app-field-kind;property <string> app-field-key;property <string> app-field-title;property <string> app-field-text;property <string> app-field-initial;property <string> app-field-description;
+    property <string> app-field-query;property <string> app-field-picks;property <string> app-field-dialog;property <string> app-field-error;
+    app-field-popup:=PopupWindow {x:(root.width - self.width)/2;y:20px;width:min(root.width - 40px,960px);height:root.height - 40px;close-policy:no-auto-close;
+        FieldPage {busy:root.busy;form:"override";kind<=>root.app-field-kind;key<=>root.app-field-key;title<=>root.app-field-title;text<=>root.app-field-text;initial<=>root.app-field-initial;description<=>root.app-field-description;query<=>root.app-field-query;picks<=>root.app-field-picks;dialog<=>root.app-field-dialog;error<=>root.app-field-error;
+            save(k,key,t)=>{root.app-override-blocked=false;root.app-override-code=root.app-override-form(k,key,t);}
+            leave=>{app-field-popup.close();}
+        }
     }
     // list_edit_view.dart showListEntryDialog, quick_edit.dart showListQuickEdit
     // and ListEditorPage._handleDelete for the hostnames.

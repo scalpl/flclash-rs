@@ -190,6 +190,82 @@ component IconPickerPanel inherits Rectangle {
         if IconPicker.rows.length==0: Label {text:IconPicker.empty;color:Colors.muted;horizontal-alignment:center;wrap:word-wrap;}
     }
 }
+// custom_proxies.dart _ProxyValuesView / _ProxyEntriesView and
+// list_edit_view.dart ListEditView / MapEditView: a list or map field as a
+// page of its own. form "proxy" writes each change at once (write);
+// "override" edits a copy that save stores and leaving may discard.
+export component FieldPage inherits Rectangle {
+    in property <bool> busy;
+    in-out property <string> form;in-out property <string> kind;in-out property <string> key;in-out property <string> title;in-out property <string> text;in-out property <string> initial;in-out property <string> description;
+    in-out property <string> query;in-out property <string> picks;in-out property <string> dialog;in-out property <string> error;
+    property <int> index;property <string> entry-key;property <string> entry-value;property <string> quick-text;
+    property <bool> changed:root.form=="override" && root.text!=root.initial;
+    callback write(string,string,string);callback save(string,string,string);callback leave;
+    function apply(text:string) {root.text=text;if root.form=="proxy" {root.write(root.kind,root.key,text);}}
+    function save-now() {root.save(root.kind,root.key,root.text);root.initial=root.text;}
+    function open-entry(index:int,key:string,value:string) {root.index=index;root.entry-key=key;root.entry-value=value;root.error="";root.dialog="entry";}
+    function submit() {
+        if root.dialog=="reset" {root.text=root.initial;root.picks="";root.dialog="";}
+        else if root.dialog=="save" {root.save-now();root.dialog="";root.leave();}
+        else if root.dialog=="delete" {root.apply(FieldList.remove(root.kind,root.text,root.picks,root.query));root.picks="";root.dialog="";}
+        else if root.dialog=="quick" {root.error=FieldList.quick-error(root.kind,root.form+"|"+root.key,root.quick-text);if root.error=="" {root.apply(FieldList.quick(root.kind,root.form+"|"+root.key,root.quick-text));root.picks="";root.dialog="";}}
+        else {root.error=FieldList.issue(root.kind,root.form+"|"+root.key,root.text,root.index,root.entry-key,root.entry-value);if root.error=="" {root.apply(FieldList.put(root.kind,root.text,root.index,root.entry-key,root.entry-value));root.dialog="";}}
+    }
+    Rectangle {width:100%;height:100%;background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;
+        VerticalLayout {padding:16px;spacing:10px;
+            if root.picks=="": HorizontalLayout {spacing:8px;height:36px;
+                IconButton {icon:@image-url("icons/chevron-left.svg");label:"返回";clicked=>{if root.changed {root.dialog="save";}else{root.dialog="";root.leave();}}}
+                Label {text:root.title;font-size: 20px * Appearance.text-scale;font-weight:700;vertical-alignment:center;horizontal-stretch:1;}
+                if root.changed: IconButton {icon:@image-url("icons/reset.svg");label:"重置";clicked=>{root.dialog="reset";}}
+                if root.changed: IconButton {icon:@image-url("icons/check.svg");label:"保存";enabled:!root.busy;clicked=>{root.save-now();}}
+                Button {label:"快速编辑";enabled:!root.busy;clicked=>{root.quick-text=root.text;root.error="";root.dialog="quick";}}
+                IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{root.open-entry(-1,"","");}}
+            }
+            if root.picks!="": HorizontalLayout {spacing:8px;height:36px;
+                Label {text:"已选择 "+CustomPick.count(root.picks)+" 项";vertical-alignment:center;horizontal-stretch:1;}
+                IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.dialog="delete";}}
+                IconButton {icon:@image-url("icons/check.svg");label:"全选";clicked=>{root.picks=FieldList.select-all(root.kind,root.text,root.picks,root.query);}}
+                IconButton {icon:@image-url("icons/close.svg");label:"取消选择";clicked=>{root.picks="";}}
+            }
+            if root.form=="proxy" && root.text!="": LineEdit {min-height:36px;max-height:36px;placeholder-text:"搜索";text<=>root.query;}
+            if root.text=="": Label {text:root.form=="proxy" ? "暂无"+root.title : "暂无数据";color:Colors.muted;horizontal-alignment:center;}
+            if root.text!="" && FieldList.rows(root.kind,root.text,root.query).length==0: Label {text:"没有匹配的结果";color:Colors.muted;horizontal-alignment:center;}
+            ListView {vertical-stretch:1;for item in FieldList.rows(root.kind,root.text,root.query): Rectangle {height:root.kind=="map" ? 66px : 52px;border-radius:18px;background:CustomPick.has(root.picks,item.index) ? Colors.selected : Colors.side;
+                HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
+                    Rectangle {horizontal-stretch:1;
+                        VerticalLayout {spacing:4px;alignment:center;Label {text:item.key;font-weight:root.kind=="map" ? 600 : 400;}if root.kind=="map": Label {text:item.value;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}
+                        TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{if root.picks!="" {root.picks=CustomPick.toggle(root.picks,item.index);} else {root.open-entry(item.index,item.key,item.value);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.picks=CustomPick.toggle(root.picks,item.index);}}}
+                    }
+                    if root.picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.picks,item.index) ? Colors.accent : Colors.muted;background:CustomPick.has(root.picks,item.index) ? Colors.accent : transparent;}}
+                    if root.picks=="" && root.query=="" && FieldList.count(root.kind,root.text)>1: Rectangle {width:32px;Image {x:6px;y:(parent.height - 20px)/2;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.apply(FieldList.shift(root.kind,root.text,item.index,max(0,min(FieldList.count(root.kind,root.text) - 1,item.index+round((self.mouse-y - self.start)/(root.kind=="map" ? 66px : 52px))))));}}}}
+                }
+            }}
+            if root.description!="": Label {text:root.description;font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        }
+        // The entry dialog, quick edit and delete confirmation, over the page.
+        if root.dialog!="": Rectangle {background:#00000040;border-radius:20px;TouchArea {clicked=>{if root.dialog=="save" || root.dialog=="reset" {root.dialog="";}}}
+            Rectangle {x:(parent.width - self.width)/2;y:40px;width:min(parent.width - 40px,520px);height:root.dialog=="quick" ? parent.height - 80px : root.dialog=="delete" || root.dialog=="save" || root.dialog=="reset" ? 160px : root.kind=="map" ? 290px : 220px;background:Colors.card;border-radius:20px;drop-shadow-blur:16px;drop-shadow-color:#00000030;
+                VerticalLayout {padding:20px;spacing:10px;
+                    Label {text:root.dialog=="quick" ? "快速编辑 · "+root.title : root.dialog=="delete" ? "确定删除？" : root.dialog=="save" || root.dialog=="reset" ? "提示" : root.index<0 ? "添加" : "编辑";font-size: 20px * Appearance.text-scale;font-weight:700;}
+                    if root.dialog=="delete": Label {text:"确定删除选中的"+root.title+"吗？";wrap:word-wrap;vertical-stretch:1;}
+                    if root.dialog=="save": Label {text:"是否保存更改？";wrap:word-wrap;vertical-stretch:1;}
+                    if root.dialog=="reset": Label {text:"当前页面存在更改，确定重置吗？";wrap:word-wrap;vertical-stretch:1;}
+                    if root.dialog=="entry" && root.kind=="map": Label {text:"键";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
+                    if root.dialog=="entry" && root.kind=="map": LineEdit {min-height:36px;max-height:36px;text<=>root.entry-key;placeholder-text:"必填";init=>{self.focus();}}
+                    if root.dialog=="entry": Label {text:"值";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
+                    if root.dialog=="entry": LineEdit {min-height:36px;max-height:36px;text<=>root.entry-value;placeholder-text:"必填";accepted=>{root.submit();}init=>{if root.kind!="map" {self.focus();}}}
+                    if root.dialog=="quick": TextEdit {vertical-stretch:1;text<=>root.quick-text;init=>{self.focus();}font-family:"Consolas";font-size: 13px * Appearance.text-scale;placeholder-text:root.kind=="map" ? "每行一项：键: 值" : "每行一项";}
+                    if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+                    if root.dialog=="entry": Rectangle {vertical-stretch:1;}
+                    HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
+                        Button {label:"取消";clicked=>{if root.dialog=="save" {root.text=root.initial;root.leave();}root.dialog="";root.error="";}}
+                        Button {label:root.dialog=="delete" ? "删除" : root.dialog=="reset" ? "重置" : "确定";primary:true;enabled:!root.busy;clicked=>{root.submit();}}
+                    }
+                }
+            }
+        }
+    }
+}
 export component ConfigurationView inherits Rectangle {
     in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
     property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="ntp" ? "NTP" : root.custom-section=="sniffer" ? "域名嗅探" : root.custom-section=="dns" ? "DNS" : root.custom-section=="tun" ? "虚拟网卡" : "外部资源";
@@ -278,21 +354,11 @@ export component ConfigurationView inherits Rectangle {
     property <string> picks;
     // The open list / map field page (field-page) of the node form.
     property <string> field-kind;property <string> field-key;property <string> field-title;property <string> field-text;property <string> field-query;property <string> field-picks;
-    property <bool> field-visible;property <bool> field-show;property <bool> field-close;
+    property <bool> field-visible;property <bool> field-show;
     // "proxy" writes each change into the node form (_ProxyValuesView);
     // "override" edits a copy saved or discarded on leaving (ListEditView).
-    property <string> field-form;property <string> field-initial;property <string> field-description;property <bool> field-changed:root.field-form=="override" && root.field-text!=root.field-initial;
-    property <string> field-dialog;property <string> field-error;property <int> field-index;property <string> field-entry-key;property <string> field-entry-value;property <string> field-quick-text;
-    callback field-apply(string);field-apply(text)=>{root.field-text=text;if root.field-form=="proxy" {root.save-blocked=false;root.custom-code=root.proxy-form(root.field-kind,root.field-key,text);}}
-    callback field-save;field-save=>{root.save-blocked=false;root.custom-code=root.override-form(root.field-kind,root.field-key,root.field-text);root.field-initial=root.field-text;}
-    callback field-open-entry(int,string,string);field-open-entry(index,key,value)=>{root.field-index=index;root.field-entry-key=key;root.field-entry-value=value;root.field-error="";root.field-dialog="entry";}
-    callback field-submit;field-submit=>{
-        if root.field-dialog=="reset" {root.field-text=root.field-initial;root.field-picks="";root.field-dialog="";}
-        else if root.field-dialog=="save" {root.field-save();root.field-dialog="";root.field-visible=false;root.field-close=true;}
-        else if root.field-dialog=="delete" {root.field-apply(FieldList.remove(root.field-kind,root.field-text,root.field-picks,root.field-query));root.field-picks="";root.field-dialog="";}
-        else if root.field-dialog=="quick" {root.field-error=FieldList.quick-error(root.field-kind,root.field-form+"|"+root.field-key,root.field-quick-text);if root.field-error=="" {root.field-apply(FieldList.quick(root.field-kind,root.field-form+"|"+root.field-key,root.field-quick-text));root.field-picks="";root.field-dialog="";}}
-        else {root.field-error=FieldList.issue(root.field-kind,root.field-form+"|"+root.field-key,root.field-text,root.field-index,root.field-entry-key,root.field-entry-value);if root.field-error=="" {root.field-apply(FieldList.put(root.field-kind,root.field-text,root.field-index,root.field-entry-key,root.field-entry-value));root.field-dialog="";}}
-    }
+    property <string> field-form;property <string> field-initial;property <string> field-description;
+    property <string> field-dialog;property <string> field-error;
     // rules.dart / added_rules.dart: the selected rules of one list.
     property <string> rule-picks;property <string> rule-pick-scope;
     callback rule-pick(string,string);rule-pick(scope,id)=>{if scope!=root.rule-pick-scope {root.rule-picks="";root.rule-pick-scope=scope;}root.rule-picks=CustomPick.toggle(root.rule-picks,id);}
@@ -624,7 +690,7 @@ export component ConfigurationView inherits Rectangle {
         }}
         // The quick-edit dialog nests in the editor so showing it keeps the
         // editor open; outside code asks through link-show / link-hide.
-        Timer {interval:1ms;running:root.link-show || root.link-hide || root.editor-delete-show || root.field-show || root.field-close;triggered=>{if root.field-close {root.field-close=false;field-page.close();}if root.field-show {root.field-show=false;field-page.show();}if root.link-hide {root.link-hide=false;root.link-show=false;link-popup.close();}if root.link-show {root.link-show=false;link-popup.show();}if root.editor-delete-show {root.editor-delete-show=false;root.editor-delete-visible=true;editor-delete-popup.show();}}}
+        Timer {interval:1ms;running:root.link-show || root.link-hide || root.editor-delete-show || root.field-show;triggered=>{if root.field-show {root.field-show=false;field-page.show();}if root.link-hide {root.link-hide=false;root.link-show=false;link-popup.close();}if root.link-show {root.link-show=false;link-popup.show();}if root.editor-delete-show {root.editor-delete-show=false;root.editor-delete-visible=true;editor-delete-popup.show();}}}
         icon-picker:=PopupWindow {x:20px;y:20px;width:root.width - 60px;height:root.height - 60px;close-policy:no-auto-close;
             IconPickerPanel {busy:root.busy;
                 chosen(url)=>{root.save-blocked=false;root.custom-code=root.group-form("text","icon",url);icon-picker.close();}
@@ -651,59 +717,10 @@ export component ConfigurationView inherits Rectangle {
         // or map field as a page of its own over the node form. Each change
         // goes straight into the form, as upstream writes the provider.
         field-page:=PopupWindow {x:20px;y:20px;width:root.width - 60px;height:root.height - 60px;close-policy:no-auto-close;
-            Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;
-                VerticalLayout {padding:16px;spacing:10px;
-                    if root.field-picks=="": HorizontalLayout {spacing:8px;height:36px;
-                        IconButton {icon:@image-url("icons/chevron-left.svg");label:"返回";clicked=>{if root.field-changed {root.field-dialog="save";}else{root.field-dialog="";root.field-visible=false;field-page.close();}}}
-                        Label {text:root.field-title;font-size: 20px * Appearance.text-scale;font-weight:700;vertical-alignment:center;horizontal-stretch:1;}
-                        if root.field-changed: IconButton {icon:@image-url("icons/reset.svg");label:"重置";clicked=>{root.field-dialog="reset";}}
-                        if root.field-changed: IconButton {icon:@image-url("icons/check.svg");label:"保存";enabled:!root.busy;clicked=>{root.field-save();}}
-                        Button {label:"快速编辑";enabled:!root.busy;clicked=>{root.field-quick-text=root.field-text;root.field-error="";root.field-dialog="quick";}}
-                        IconButton {icon:@image-url("icons/add.svg");label:"添加";enabled:!root.busy;clicked=>{root.field-open-entry(-1,"","");}}
-                    }
-                    if root.field-picks!="": HorizontalLayout {spacing:8px;height:36px;
-                        Label {text:"已选择 "+CustomPick.count(root.field-picks)+" 项";vertical-alignment:center;horizontal-stretch:1;}
-                        IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.field-dialog="delete";}}
-                        IconButton {icon:@image-url("icons/check.svg");label:"全选";clicked=>{root.field-picks=FieldList.select-all(root.field-kind,root.field-text,root.field-picks,root.field-query);}}
-                        IconButton {icon:@image-url("icons/close.svg");label:"取消选择";clicked=>{root.field-picks="";}}
-                    }
-                    if root.field-form=="proxy" && root.field-text!="": LineEdit {min-height:36px;max-height:36px;placeholder-text:"搜索";text<=>root.field-query;}
-                    if root.field-text=="": Label {text:root.field-form=="proxy" ? "暂无"+root.field-title : "暂无数据";color:Colors.muted;horizontal-alignment:center;}
-                    if root.field-text!="" && FieldList.rows(root.field-kind,root.field-text,root.field-query).length==0: Label {text:"没有匹配的结果";color:Colors.muted;horizontal-alignment:center;}
-                    ListView {vertical-stretch:1;for item in FieldList.rows(root.field-kind,root.field-text,root.field-query): Rectangle {height:root.field-kind=="map" ? 66px : 52px;border-radius:18px;background:CustomPick.has(root.field-picks,item.index) ? Colors.selected : Colors.side;
-                        HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
-                            Rectangle {horizontal-stretch:1;
-                                VerticalLayout {spacing:4px;alignment:center;Label {text:item.key;font-weight:root.field-kind=="map" ? 600 : 400;}if root.field-kind=="map": Label {text:item.value;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}
-                                TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{if root.field-picks!="" {root.field-picks=CustomPick.toggle(root.field-picks,item.index);} else {root.field-open-entry(item.index,item.key,item.value);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.field-picks=CustomPick.toggle(root.field-picks,item.index);}}}
-                            }
-                            if root.field-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.field-picks,item.index) ? Colors.accent : Colors.muted;background:CustomPick.has(root.field-picks,item.index) ? Colors.accent : transparent;}}
-                            if root.field-picks=="" && root.field-query=="" && FieldList.count(root.field-kind,root.field-text)>1: Rectangle {width:32px;Image {x:6px;y:(parent.height - 20px)/2;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.field-apply(FieldList.shift(root.field-kind,root.field-text,item.index,max(0,min(FieldList.count(root.field-kind,root.field-text) - 1,item.index+round((self.mouse-y - self.start)/(root.field-kind=="map" ? 66px : 52px))))));}}}}
-                        }
-                    }}
-                    if root.field-description!="": Label {text:root.field-description;font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
-                }
-                // The entry dialog, quick edit and delete confirmation, over the page.
-                if root.field-dialog!="": Rectangle {background:#00000040;border-radius:20px;TouchArea {clicked=>{if root.field-dialog=="save" || root.field-dialog=="reset" {root.field-dialog="";}}}
-                    Rectangle {x:(parent.width - self.width)/2;y:40px;width:min(parent.width - 40px,520px);height:root.field-dialog=="quick" ? parent.height - 80px : root.field-dialog=="delete" || root.field-dialog=="save" || root.field-dialog=="reset" ? 160px : root.field-kind=="map" ? 290px : 220px;background:Colors.card;border-radius:20px;drop-shadow-blur:16px;drop-shadow-color:#00000030;
-                        VerticalLayout {padding:20px;spacing:10px;
-                            Label {text:root.field-dialog=="quick" ? "快速编辑 · "+root.field-title : root.field-dialog=="delete" ? "确定删除？" : root.field-dialog=="save" || root.field-dialog=="reset" ? "提示" : root.field-index<0 ? "添加" : "编辑";font-size: 20px * Appearance.text-scale;font-weight:700;}
-                            if root.field-dialog=="delete": Label {text:"确定删除选中的"+root.field-title+"吗？";wrap:word-wrap;vertical-stretch:1;}
-                            if root.field-dialog=="save": Label {text:"是否保存更改？";wrap:word-wrap;vertical-stretch:1;}
-                            if root.field-dialog=="reset": Label {text:"当前页面存在更改，确定重置吗？";wrap:word-wrap;vertical-stretch:1;}
-                            if root.field-dialog=="entry" && root.field-kind=="map": Label {text:"键";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
-                            if root.field-dialog=="entry" && root.field-kind=="map": LineEdit {min-height:36px;max-height:36px;text<=>root.field-entry-key;placeholder-text:"必填";init=>{self.focus();}}
-                            if root.field-dialog=="entry": Label {text:"值";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
-                            if root.field-dialog=="entry": LineEdit {min-height:36px;max-height:36px;text<=>root.field-entry-value;placeholder-text:"必填";accepted=>{root.field-submit();}init=>{if root.field-kind!="map" {self.focus();}}}
-                            if root.field-dialog=="quick": TextEdit {vertical-stretch:1;text<=>root.field-quick-text;init=>{self.focus();}font-family:"Consolas";font-size: 13px * Appearance.text-scale;placeholder-text:root.field-kind=="map" ? "每行一项：键: 值" : "每行一项";}
-                            if root.field-error!="": Label {text:root.field-error;color:#c85858;wrap:word-wrap;}
-                            if root.field-dialog=="entry": Rectangle {vertical-stretch:1;}
-                            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
-                                Button {label:"取消";clicked=>{if root.field-dialog=="save" {root.field-text=root.field-initial;root.field-visible=false;root.field-close=true;}root.field-dialog="";root.field-error="";}}
-                                Button {label:root.field-dialog=="delete" ? "删除" : root.field-dialog=="reset" ? "重置" : "确定";primary:true;enabled:!root.busy;clicked=>{root.field-submit();}}
-                            }
-                        }
-                    }
-                }
+            FieldPage {busy:root.busy;form<=>root.field-form;kind<=>root.field-kind;key<=>root.field-key;title<=>root.field-title;text<=>root.field-text;initial<=>root.field-initial;description<=>root.field-description;query<=>root.field-query;picks<=>root.field-picks;dialog<=>root.field-dialog;error<=>root.field-error;
+                write(k,key,t)=>{root.save-blocked=false;root.custom-code=root.proxy-form(k,key,t);}
+                save(k,key,t)=>{root.save-blocked=false;root.custom-code=root.override-form(k,key,t);}
+                leave=>{root.field-visible=false;field-page.close();}
             }
         }
     }

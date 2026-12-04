@@ -1863,6 +1863,32 @@ ipv6: true
     surface.set_size(PhysicalSize::new(1176, 816));
     app.invoke_app_override_form("text".into(), "listen".into(), "0.0.0.0:1053".into());
     frame(app, surface, dir, "advanced-override-dns-fixed")?;
+    // The app-wide pages open list fields on the same ListEditView page.
+    click(1000.0, 379.0);
+    frame(app, surface, dir, "advanced-override-field-page")?;
+    click(1034.0, 54.0);
+    for ch in "9.9.9.9".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    let text: slint::SharedString = slint::platform::Key::Return.into();
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    frame(app, surface, dir, "advanced-override-field-added")?;
+    assert!(!app.get_app_override_code().contains("9.9.9.9"), "the page keeps a copy until saved");
+    click(142.0, 54.0);
+    frame(app, surface, dir, "advanced-override-field-save")?;
+    click(792.0, 182.0);
+    frame(app, surface, dir, "advanced-override-field-saved")?;
+    assert!(app.get_app_override_code().contains("9.9.9.9"), "{}", app.get_app_override_code());
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "advanced-override-field-narrow-probe")?;
+    click(560.0, 379.0);
+    frame(app, surface, dir, "advanced-override-field-narrow")?;
+    click(54.0, 54.0);
+    frame(app, surface, dir, "advanced-override-field-left")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     click(680.0, 454.0);
     frame(app, surface, dir, "advanced-override-dns-add-open")?;
     click(680.0, 760.0);
