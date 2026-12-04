@@ -1386,6 +1386,66 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     frame(app, surface, dir, "configuration-custom-dns-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-dns-form-restored")?;
+    // ListEditView / MapEditView: a copy saved, reset or discarded on leaving.
+    let override_value = |key: &str| app.get_configuration_override_rows().iter().find(|r| r.key == key).map(|r| r.value.to_string()).unwrap_or_default();
+    let tab = || {
+        let text: slint::SharedString = slint::platform::Key::Tab.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    };
+    let type_text = |s: &str| {
+        for ch in s.chars() {
+            let text: slint::SharedString = ch.to_string().into();
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+        }
+    };
+    let enter = || {
+        let text: slint::SharedString = slint::platform::Key::Return.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    };
+    click(900.0, 291.0);
+    frame(app, surface, dir, "configuration-override-policy-page")?;
+    click(1048.0, 96.0);
+    type_text("geosite:cn");
+    tab();
+    type_text("1.1.1.1");
+    enter();
+    frame(app, surface, dir, "configuration-override-policy-exists")?;
+    let replace = |x: f32, y: f32, value: &str| {
+        click(x, y);
+        let control: slint::SharedString = slint::platform::Key::Control.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: control.clone() });
+        type_text("a");
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
+        type_text(value);
+    };
+    replace(560.0, 205.0, "+.example.invalid");
+    replace(560.0, 279.0, "1.1.1.1");
+    enter();
+    frame(app, surface, dir, "configuration-override-policy-added")?;
+    assert_eq!(override_value("nameserver-policy"), "geosite:cn: 223.5.5.5", "the form waits for the page's save");
+    click(126.0, 96.0);
+    frame(app, surface, dir, "configuration-override-policy-save")?;
+    click(FIELD_CONFIRM.0, FIELD_CONFIRM.1);
+    frame(app, surface, dir, "configuration-override-policy-saved")?;
+    assert!(override_value("nameserver-policy").contains("+.example.invalid: 1.1.1.1"), "{}", override_value("nameserver-policy"));
+    // _handleReset, then back with nothing changed leaves at once.
+    click(900.0, 337.0);
+    click(1048.0, 96.0);
+    type_text("1.1.1.1");
+    enter();
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-override-list-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-override-list-changed")?;
+    click(873.0, 96.0);
+    frame(app, surface, dir, "configuration-override-list-reset")?;
+    click(FIELD_CONFIRM.0, FIELD_CONFIRM.1);
+    click(126.0, 96.0);
+    frame(app, surface, dir, "configuration-override-list-left")?;
+    assert_eq!(override_value("nameserver"), "223.5.5.5");
     app.invoke_configuration_saved();
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(
