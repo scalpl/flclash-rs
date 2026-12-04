@@ -183,6 +183,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（ProxyFieldLabel / isCredential / _OptionSection / hintText、_EditCustomProxyView 的 _shown / _untouched / _syncShown / _updateOption / _handleAddedOption / _handleRemoveOption / build）、`lib/providers/state/custom.dart:customProxyIssues`、中文文案 `lib/l10n/intl/messages_zh_CN.dart` → `src/proxy_form.rs`（模型）、`src/configuration_ui.rs:install_proxy_form`（UI 线程适配）、`ui/configuration.slint:ProxyFormRowView`。
 
 
+节点表单列表 / 键值字段子页（2026-12-04）：`custom_proxies.dart` _buildListItem / _buildMapItem、_ProxyValuesView、_ProxyEntriesView、ProxyField.maxLength，`features/form/list_edit_view.dart:showListEntryDialog`、`map_edit_view.dart:_MapEntryForm`、`quick_edit.dart:showListQuickEdit / showMapQuickEdit`、`list_editor_page.dart` → `src/field_list.rs`（FieldList 全局）、`ui/configuration.slint` field-page、ProxyFormRowView `subpages`。其它表单（集合、覆写、规则、策略组）的列表字段仍为行内编辑。
+
 ## 0.31 开发分支：节点表单内核校验与快速编辑
 
 固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（_validate / _scheduleValidate 400 ms、_handleQuickEdit、_ShareLinkDialog、_fillFromLink、_handleSaveCustomProxy 的阻止保存）、`lib/providers/state/custom.dart:withUnlinkedFields / importedCustomProxies`、`lib/core/interface.dart:validateProxies / encodeShareLinks / decodeShareLinks / _issues`、`core` 方法 `proxy.validate` / `shareLink.encode` / `shareLink.decode` → `src/proxy_link.rs`、`src/event_core.rs:Helper`、worker `helper_call / proxy_core_command`、`src/configuration_ui.rs:ProxyFormHandle`、`ui/configuration.slint` 快速编辑对话框。

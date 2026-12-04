@@ -168,6 +168,29 @@ pub fn install_rule_search(w: &AppWindow) {
             .into()
     });
     picks.on_all(|n| (0..n.max(0)).map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
+    use crate::field_list;
+    let fields = w.global::<crate::FieldList>();
+    fields.on_rows(|kind, text, query| {
+        let rows: Vec<crate::FieldListRow> = field_list::visible(&kind, &text, &query)
+            .into_iter()
+            .map(|(i, (key, value))| crate::FieldListRow { index: i as i32, key: key.into(), value: value.into() })
+            .collect();
+        ModelRc::new(VecModel::from(rows))
+    });
+    fields.on_count(|kind, text| field_list::rows(&kind, &text).len() as i32);
+    fields.on_issue(|kind, key, text, index, k, v| field_list::issue(&kind, &key, &text, index, &k, &v).into());
+    fields.on_put(|kind, text, index, k, v| field_list::put(&kind, &text, index, &k, &v).into());
+    fields.on_remove(|kind, text, picks, query| field_list::remove(&kind, &text, &picks, &query).into());
+    fields.on_select_all(|kind, text, picks, query| field_list::select_all(&kind, &text, &picks, &query).into());
+    fields.on_shift(|kind, text, from, to| field_list::shift(&kind, &text, from, to).into());
+    fields.on_quick(|kind, key, input| {
+        let text = field_list::quick(&kind, &key, &input);
+        if text.starts_with('!') { SharedString::new() } else { text.into() }
+    });
+    fields.on_quick_error(|kind, key, input| {
+        let text = field_list::quick(&kind, &key, &input);
+        text.strip_prefix('!').unwrap_or_default().into()
+    });
 }
 
 /// SearchQuery over Rule.searchFields (the action and the raw rule).

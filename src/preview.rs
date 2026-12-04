@@ -911,6 +911,12 @@ fn configuration_examples(
     dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     crate::configuration_ui::install_rule_search(app);
+    // The node form's field page (field-page) and its dialogs.
+    const FIELD_OK: (f32, f32) = (792.0, 674.0);
+    const FIELD_CANCEL: (f32, f32) = (712.0, 285.0);
+    const FIELD_ROW: f32 = 197.0;
+    const FIELD_DELETE: (f32, f32) = (960.0, 97.0);
+    const FIELD_CONFIRM: (f32, f32) = (792.0, 225.0);
     use crate::configuration::{Extension, Resources, Rule, Script};
     // The node form handler and its core validation requests (no core here).
     let validations = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
@@ -1528,7 +1534,6 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
         for row in app.get_configuration_proxy_rows().iter() {
             let height = match row.kind.as_str() {
                 "header" => 34.0,
-                "list" | "map" => 112.0,
                 _ => 44.0,
             };
             if row.key == key {
@@ -1571,6 +1576,61 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     click(280.0, 435.0);
     frame(app, surface, dir, "configuration-proxy-vmess")?;
     assert!(has("uuid") && has("alterId") && !has("password"), "vmess reads uuid and alterId, not a password");
+    // _ProxyValuesView: a list field opens a page of its own.
+    app.invoke_configuration_proxy_form("add".into(), "".into(), "alpn".into());
+    frame(app, surface, dir, "configuration-proxy-alpn-row")?;
+    click(900.0, row_y("alpn"));
+    frame(app, surface, dir, "configuration-proxy-field-page")?;
+    let value_of = |key: &str| app.get_configuration_proxy_rows().iter().find(|r| r.key == key).map(|r| r.value.to_string()).unwrap_or_default();
+    let enter = || {
+        let text: slint::SharedString = slint::platform::Key::Return.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    };
+    // showListEntryDialog: one value, not one already listed.
+    click(1048.0, 96.0);
+    frame(app, surface, dir, "configuration-proxy-field-add")?;
+    keys(&["h", "2"]);
+    enter();
+    frame(app, surface, dir, "configuration-proxy-field-added")?;
+    assert_eq!(value_of("alpn"), "h2", "the entry goes straight into the form");
+    click(1048.0, 96.0);
+    keys(&["h", "2"]);
+    enter();
+    frame(app, surface, dir, "configuration-proxy-field-exists")?;
+    assert_eq!(value_of("alpn"), "h2");
+    click(FIELD_CANCEL.0, FIELD_CANCEL.1);
+    // showListQuickEdit: one value a line.
+    click(982.0, 96.0);
+    frame(app, surface, dir, "configuration-proxy-field-quick")?;
+    select_all();
+    keys(&["h", "3"]);
+    enter();
+    keys(&["h", "t", "t", "p", "/", "1", ".", "1"]);
+    click(FIELD_OK.0, FIELD_OK.1);
+    frame(app, surface, dir, "configuration-proxy-field-quick-applied")?;
+    assert_eq!(value_of("alpn"), "h3
+http/1.1");
+    // ListEditorPage selection and delete.
+    let right_click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Right });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Right });
+    };
+    right_click(400.0, FIELD_ROW);
+    frame(app, surface, dir, "configuration-proxy-field-picked")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-proxy-field-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-proxy-field-restored")?;
+    click(FIELD_DELETE.0, FIELD_DELETE.1);
+    frame(app, surface, dir, "configuration-proxy-field-delete")?;
+    click(FIELD_CONFIRM.0, FIELD_CONFIRM.1);
+    frame(app, surface, dir, "configuration-proxy-field-deleted")?;
+    assert_eq!(value_of("alpn"), "http/1.1");
+    click(126.0, 96.0);
+    frame(app, surface, dir, "configuration-proxy-field-closed")?;
+    assert!(app.get_configuration_proxy_rows().iter().any(|r| r.key == "alpn" && r.value == "http/1.1"));
     click(900.0, row_y("name"));
     select_all();
     keys(&["M", "a", "i", "n"]);
