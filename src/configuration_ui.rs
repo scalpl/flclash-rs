@@ -149,6 +149,24 @@ pub fn install_rule_search(w: &AppWindow) {
         visible_row_keys(&rows, &query).into_iter().filter(|k| picked.contains(&k.as_str())).collect::<Vec<_>>().join(",").into()
     });
     picks.on_rows_matching(|rows, query| visible_row_keys(&rows, &query).len() as i32);
+    let filters = w.global::<crate::FilterPick>();
+    filters.on_matches(|f, query| filter_matches(&f, &query));
+    filters.on_matching(|rows, query| visible_filters(&rows, &query).len() as i32);
+    filters.on_select_all(|keys, rows, query| {
+        let visible: Vec<String> = visible_filters(&rows, &query).into_iter().map(|(i, _)| i.to_string()).collect();
+        let picked = pick_keys(&keys);
+        if visible.iter().all(|k| picked.contains(&k.as_str())) { "".into() } else { visible.join(",").into() }
+    });
+    filters.on_labels(|keys, rows, query| {
+        let picked = pick_keys(&keys);
+        visible_filters(&rows, &query)
+            .into_iter()
+            .filter(|(i, _)| picked.contains(&i.to_string().as_str()))
+            .map(|(_, label)| label)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .into()
+    });
     picks.on_all(|n| (0..n.max(0)).map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
 }
 
@@ -156,6 +174,14 @@ pub fn install_rule_search(w: &AppWindow) {
 fn rule_matches(raw: &str, query: &str) -> bool {
     let text = raw.to_lowercase();
     query.to_lowercase().split_whitespace().all(|term| text.contains(term))
+}
+/// FiltersView searchFields: the label and the regex.
+fn filter_matches(f: &crate::ConfigurationFilterRow, query: &str) -> bool {
+    rule_matches(&format!("{}\n{}", f.label, f.regex), query)
+}
+fn visible_filters(rows: &slint::ModelRc<crate::ConfigurationFilterRow>, query: &str) -> Vec<(usize, String)> {
+    use slint::Model;
+    rows.iter().enumerate().filter(|(_, f)| filter_matches(f, query)).map(|(i, f)| (i, f.label.to_string())).collect()
 }
 fn visible_rule_ids(rows: &slint::ModelRc<crate::ConfigurationRuleRow>, query: &str) -> Vec<String> {
     use slint::Model;
@@ -757,5 +783,9 @@ mod pick_tests {
         assert!(rule_matches("DOMAIN-SUFFIX,example.invalid,MATCH", "suffix EXAMPLE"));
         assert!(!rule_matches("DOMAIN-SUFFIX,example.invalid,MATCH", "suffix nomatch"));
         assert!(rule_matches("anything", "  "));
+        let filter = |label: &str, regex: &str| crate::ConfigurationFilterRow { label: label.into(), regex: regex.into() };
+        assert!(filter_matches(&filter("香港", "(?i)HK|hong"), "hk"));
+        assert!(filter_matches(&filter("香港", "(?i)HK|hong"), "香港 hong"));
+        assert!(!filter_matches(&filter("香港", "(?i)HK|hong"), "jp"));
     }
 }

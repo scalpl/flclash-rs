@@ -4533,7 +4533,11 @@ impl Worker {
                 let filters = &mut next.config_resources.filters;
                 crate::filters::put(filters, arg(0), filter);
             }
-            "filter-delete" => filters.retain(|f| f.label != arg(0)),
+            // filters.dart _handleDelete: one label, or the selected labels one per line.
+            "filter-delete" => {
+                let labels: Vec<&str> = arg(0).split('\n').collect();
+                filters.retain(|f| !labels.contains(&f.label.as_str()))
+            }
             "filter-move" => {
                 let (from, to): (usize, usize) = (arg(0).parse()?, arg(1).parse()?);
                 if from >= filters.len() || to >= filters.len() || from == to {

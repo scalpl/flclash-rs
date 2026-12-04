@@ -206,6 +206,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 固定 FlClash `lib/views/config/filters.dart`、`lib/models/config.dart:Filter`、`lib/features/form/filter.dart`（filterParts / joinFilterParts / isAppliedTo / checkFilters）、`core/filter.go:handleValidateFilters`（`filter.validate`）→ `src/filters.rs`、worker `filter_command`、`Resources.filters`、`tools.rs` 恢复合并、“筛选”标签；`lib/views/profiles/custom/providers.dart`（CustomProvidersView、_ProviderOption、_ProxyProviderOptionsView）、`members.dart:_ProviderFilters`、`models/clash_config.dart:ProxyProviderOptions.definition`、`providers/state/custom.dart:customReferencedProviders` → `src/provider_form.rs`、`custom_profiles::provider_rows / save_provider_options`、`configuration_ui::install_provider_form`、自定义配置“外部资源”分类。
 
+筛选页搜索与多选（2026-12-04）：`filters.dart` FiltersView / ListEditorPage（searchFields 为 label、regex；_handleDelete、deleteMultipTip）→ `ui/configuration.slint` 筛选标签（FilterPick 全局、`filter-picks` / `filter-query`）、`configuration_ui.rs` 的 `filter_matches / visible_filters`、worker `filter-delete` 按行接收多个标签。
+
 ## 0.31 开发分支：策略组表单
 
 固定 FlClash `lib/views/profiles/custom/groups.dart`（EditProxyGroupView、_GroupOption）、`members.dart`（_GroupMembers、_MemberPicker、_MemberRow）、`providers/state/custom.dart:proxyGroupIssues / proxyGroupLoop / reservedProxyNames`、`enum.dart:GroupType / LoadBalanceStrategy / RuleTarget` → `src/group_form.rs`、`configuration_ui::install_group_form`、worker 策略组上下文（`configuration_group_context`）、表单行 `member` 类型。

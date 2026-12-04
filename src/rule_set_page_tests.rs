@@ -209,6 +209,11 @@ fn filters_page_validates_with_the_core_and_merges_on_restore() {
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     let s = h.config("filter-delete", &["JP"]);
     assert_eq!(labels(&s), ["香港"]);
+    // The selected filters go as one label per line; a label may hold a comma.
+    h.config("filter-save", &["", "US, CA", "us|ca"]);
+    h.config("filter-save", &["", "SG", "sg"]);
+    let s = h.config("filter-delete", &["US, CA\nSG"]);
+    assert_eq!(labels(&s), ["香港"]);
 
     // Restore: an identical filter is kept once, a label held by another
     // regex moves aside.

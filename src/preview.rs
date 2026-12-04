@@ -2901,18 +2901,75 @@ fn rule_set_examples(
     let save = last("filter-save").expect("filter save dispatches");
     assert_eq!(&save[1..4], ["", "", ""]);
     app.invoke_configuration_saved();
-    click(300.0, 219.0);
+    click(300.0, 269.0);
     frame(app, surface, dir, "filters-edit")?;
     click(1037.0, 354.0);
     let save = last("filter-save").unwrap();
     assert_eq!(&save[1..4], ["香港", "香港", r"(?i)hk|hong\s*kong"]);
     app.invoke_configuration_saved();
-    click(1013.0, 219.0);
+    click(1013.0, 269.0);
     frame(app, surface, dir, "filters-delete")?;
     app.invoke_configuration_saved();
+    // FiltersView selection: right-click starts it, a click toggles.
+    let right_click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Right });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Right });
+    };
+    right_click(300.0, 269.0);
+    frame(app, surface, dir, "filters-picked")?;
+    click(300.0, 335.0);
+    frame(app, surface, dir, "filters-picked-two")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "filters-narrow-picked")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "filters-picked-restored")?;
+    // The bar's delete sends both labels, one per line.
+    click(987.0, 170.0);
+    frame(app, surface, dir, "filters-picked-delete")?;
+    click(1037.0, 294.0);
+    let delete = last("filter-delete").expect("bulk filter delete dispatches");
+    assert_eq!(delete[1], "香港\n排除高倍率");
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "filters-picked-cleared")?;
+    // ListEditorPage search over label and regex; select all takes only the
+    // rows it shows, and sorting hides while searching.
+    right_click(300.0, 335.0);
+    click(500.0, 220.0);
+    for ch in "hong".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    frame(app, surface, dir, "filters-search")?;
+    click(1031.0, 170.0);
+    frame(app, surface, dir, "filters-search-all")?;
+    click(987.0, 170.0);
+    click(1037.0, 294.0);
+    let delete = last("filter-delete").unwrap();
+    assert_eq!(delete[1], "香港", "select all keeps to the search");
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "filters-search-deleted")?;
+    for _ in 0..4 {
+        let text: slint::SharedString = slint::platform::Key::Backspace.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    for ch in "nomatch".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    frame(app, surface, dir, "filters-search-empty")?;
+    for _ in 0..7 {
+        let text: slint::SharedString = slint::platform::Key::Backspace.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    frame(app, surface, dir, "filters-search-cleared")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(app, surface, dir, "filters-narrow")?;
-    click(300.0, 219.0);
+    click(300.0, 269.0);
     frame(app, surface, dir, "filters-narrow-edit")?;
     app.invoke_configuration_saved();
     surface.set_size(PhysicalSize::new(1176, 816));
