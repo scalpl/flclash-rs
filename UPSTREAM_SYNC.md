@@ -329,3 +329,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 自定义配置多选删除与复制策略组（2026-12-04）
 
 `lib/views/profiles/custom/groups.dart`（`_selected`、`_handleDelete`、`_handleDuplicate`、`_buildActions`）、`custom_proxies.dart`（`_handleDelete`、`_deleteMessage`）、`providers/actions/profiles.dart:groupsInUse / proxyUsers`、`providers/state/custom.dart:copiedProxyName / reservedProxyNames` → `ui/configuration.slint`（`CustomPick`、选择栏、行勾选）、`src/configuration_ui.rs`（选择集合）、`src/config_dependencies.rs:delete_message`（多项）、`src/custom_profiles.rs:delete_all / duplicate_group`、`src/worker.rs` 的 `custom-delete(-preview)` / `custom-duplicate`。文案取 `intl_zh.arb` 的 deleteMultipTip / deleteTip / confirmDeleteProxyGroup / proxyGroupInUse / providerInUse。
+
+## 规则多选删除（2026-12-04）
+
+`lib/views/config/rules.dart`、`lib/views/profiles/extend/added_rules.dart`（`_handleSelected`、`_handleSelectAll`、`_handleDelete`、选择时的 ListHeader / selectionActions）→ `ui/configuration.slint`（`rule-picks` / `rule-pick-scope`，复用 `CustomPick`）、`src/configuration.rs` 的 `rule-delete`（逗号分隔的多个规则 ID）。文案取 deleteMultipTip(rule)。

@@ -491,7 +491,11 @@ pub fn mutate(
                 }
                 list.splice(0..0, added);
             }
-            "rule-delete" => list.retain(|r| r.id != arg(1)),
+            // rules.dart / added_rules.dart delAll: [scope, ids joined by ","].
+            "rule-delete" => {
+                let ids: Vec<&str> = arg(1).split(',').filter(|id| !id.is_empty()).collect();
+                list.retain(|r| !ids.contains(&r.id.as_str()));
+            }
             "rule-move" => move_item(list, arg(1), arg(2))?,
             _ => bail!("未知规则操作"),
         }
@@ -912,6 +916,14 @@ mod tests {
         run("rule-presets", &["global", "lan-direct"], &mut profiles, &mut resources).unwrap();
         assert_eq!(resources.rules.len(), 2);
         assert!(run("rule-presets", &["profile", ""], &mut profiles, &mut resources).is_err());
+        // added_rules.dart delAll: the selected rules go at once.
+        let ids: Vec<String> = profiles[0].extension.rules.iter().map(|r| r.id.clone()).collect();
+        run("rule-delete", &["profile", &format!("{},{}", ids[0], ids[2])], &mut profiles, &mut resources).unwrap();
+        let raws: Vec<String> = profiles[0].extension.rules.iter().map(Rule::raw).collect();
+        assert_eq!(raws, ["DST-PORT,853,REJECT", "DOMAIN,first.invalid,DIRECT"]);
+        let ids: Vec<String> = resources.rules.iter().map(|r| r.id.clone()).collect();
+        run("rule-delete", &["global", &ids.join(",")], &mut profiles, &mut resources).unwrap();
+        assert!(resources.rules.is_empty());
     }
     #[test]
     fn nested_and_regex_rules_preserve_commas_and_parameters() {

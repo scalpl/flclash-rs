@@ -1106,10 +1106,36 @@ fn configuration_examples(
     // their editor, and the added rules' quick actions.
     click(119.0, 120.0);
     frame(app, surface, dir, "configuration-extend-back")?;
+    // added_rules.dart selection: right-click two rules, delete them at once.
+    let right_click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Right });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Right });
+    };
+    let ids: Vec<String> = app.get_configuration_rules().iter().map(|r| r.id.to_string()).collect();
+    right_click(500.0, 333.0);
+    right_click(500.0, 509.0);
+    frame(app, surface, dir, "configuration-rules-picked")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-rules-picked-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-rules-picked-restored")?;
+    click(963.0, 265.0);
+    frame(app, surface, dir, "configuration-rules-delete-confirm")?;
+    click(1037.0, 294.0);
+    let last = calls.borrow().last().unwrap().clone();
+    assert_eq!(&last[..3], ["rule-delete", "profile", &format!("{},{}", ids[0], ids[2])], "both selected rules go");
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-rules-deleted")?;
     click(500.0, 585.0);
     frame(app, surface, dir, "configuration-global-switches")?;
     click(500.0, 226.0);
     frame(app, surface, dir, "configuration-global-edit")?;
+    // rules.dart selection on the global rules: select all, then cancel.
+    right_click(500.0, 190.0);
+    frame(app, surface, dir, "configuration-global-picked")?;
+    click(1075.0, 172.0);
+    frame(app, surface, dir, "configuration-global-pick-cancelled")?;
     click(119.0, 120.0);
     click(119.0, 120.0);
     click(1007.0, 265.0);

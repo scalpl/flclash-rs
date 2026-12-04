@@ -113,6 +113,10 @@ pub fn install_rule_search(w: &AppWindow) {
     picks.on_has(|keys, key| pick_keys(&keys).contains(&key.as_str()));
     picks.on_toggle(|keys, key| toggle_pick(&keys, &key).into());
     picks.on_count(|keys| pick_keys(&keys).len() as i32);
+    picks.on_ids(|rows| {
+        use slint::Model;
+        rows.iter().map(|r| r.id.to_string()).collect::<Vec<_>>().join(",").into()
+    });
     picks.on_all(|n| (0..n.max(0)).map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
 }
 
