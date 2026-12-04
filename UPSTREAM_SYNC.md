@@ -341,3 +341,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 自定义规则与节点的搜索（2026-12-04）
 
 `lib/features/form/list_editor_page.dart`（`_visibleItems`、`_liveSelection`、`_handleSelectAll`、`_handleDelete`）、`views/profiles/custom/rules.dart`、`custom_proxies.dart` 的搜索、`models/clash_config.dart` 中 `CustomProxy.searchFields` / `Rule.searchFields` → `custom_profiles.rs:view` 的 `search` 字段、`configuration_ui.rs:visible_row_keys`、`ui/configuration.slint` 的 `custom-query`。
+
+## 拨号代理（2026-12-05）
+
+`lib/views/profiles/custom/dialers.dart`（CustomProxyDialersView、_ProxyDialerItem、_handleSelect 的 SelectionSheet）、`lib/views/profiles/custom/custom.dart`（_dialerCount、“更多”入口）、`lib/providers/state/custom.dart`（_DialerGraph.loopsOf、_takesInEveryProxy、proxyDialerIssues、appProxiesPayload）、`models/clash_config.dart:CustomProfileData.namedProxies / isRuleTarget`、`arb/intl_zh.arb` 的 dialerProxy / customIssueMissingDialer / customIssueDialerLoop → `src/proxy_dialers.rs`（图与问题、选项打包）、worker `custom-dialer` 与“dialers”分类、`store.rs` 运行配置的 `drop_loops`、`ui/configuration.slint`（`DialerOptions`、`dialer-popup`）。原版 _DialLoops 的位集批量计算换成逐项可达性搜索，结果相同；跟进时比较 loopsOf 的规则（自身拨号不算回路、include-all 组收进本节点）。

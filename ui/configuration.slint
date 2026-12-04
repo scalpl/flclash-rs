@@ -14,6 +14,8 @@ export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hin
 export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string,search:string}
 // groups.dart / custom_proxies.dart _selected: row keys as "0,3".
 export global CustomPick {pure callback has(string, string) -> bool;pure callback toggle(string, string) -> string;pure callback count(string) -> int;pure callback all(int) -> string;pure callback ids([ConfigurationRuleRow]) -> string;pure callback select-all(string,[ConfigurationRuleRow],string) -> string;pure callback visible(string,[ConfigurationRuleRow],string) -> string;pure callback drop(string,string) -> string;pure callback matching([ConfigurationRuleRow],string) -> int;pure callback rows-select-all(string,[ConfigurationCustomRow],string) -> string;pure callback rows-visible(string,[ConfigurationCustomRow],string) -> string;pure callback rows-matching([ConfigurationCustomRow],string) -> int;}
+// dialers.dart: a proxy's dialer choices, unpacked from its row's yaml.
+export global DialerOptions {pure callback of(string) -> [ConfigurationCustomRow];}
 // providers.dart ClashProvidersView row.
 // filters.dart FiltersView row.
 export struct ConfigurationFilterRow {label:string,regex:string}
@@ -268,7 +270,7 @@ export component FieldPage inherits Rectangle {
 }
 export component ConfigurationView inherits Rectangle {
     in property <bool> custom;in property <string> custom-section;in property <[ConfigurationCustomRow]> custom-rows;
-    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="ntp" ? "NTP" : root.custom-section=="sniffer" ? "域名嗅探" : root.custom-section=="dns" ? "DNS" : root.custom-section=="tun" ? "虚拟网卡" : "外部资源";
+    property <string> section-label:root.custom-section=="proxy-groups" ? "策略组" : root.custom-section=="proxies" ? "本地节点" : root.custom-section=="rules" ? "规则" : root.custom-section=="dialers" ? "拨号代理" : root.custom-section=="ntp" ? "NTP" : root.custom-section=="sniffer" ? "域名嗅探" : root.custom-section=="dns" ? "DNS" : root.custom-section=="tun" ? "虚拟网卡" : "外部资源";
     in property <string> custom-base-token;
     in property <[ProxyFormRow]> proxy-rows;in property <string> proxy-issues;in property <string> proxy-core-issue;
     property <bool> save-blocked;
@@ -371,6 +373,8 @@ export component ConfigurationView inherits Rectangle {
     // custom_proxies.dart / ListEditorPage search; groups have none.
     property <bool> searchable:root.custom-section=="proxies" || root.custom-section=="rules";
     property <string> custom-query;
+    // dialers.dart: the proxy whose dialer the sheet picks.
+    property <string> dialer-proxy;property <string> dialer-current;property <string> dialer-token;property <[ConfigurationCustomRow]> dialer-options;
     in property <[string]> delete-response;
     in property <bool> importing;
     in property <[string]> import-response;
@@ -612,17 +616,18 @@ export component ConfigurationView inherits Rectangle {
             IconButton {icon:@image-url("icons/close.svg");label:"取消选择";clicked=>{root.picks="";}}
         }
         if root.custom && root.picks=="": HorizontalLayout {spacing:10px;
-            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","外部资源","DNS","NTP","域名嗅探","虚拟网卡"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="dns" ? 4 : root.custom-section=="ntp" ? 5 : root.custom-section=="sniffer" ? 6 : root.custom-section=="tun" ? 7 : 3;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="DNS" ? "dns" : value=="NTP" ? "ntp" : value=="域名嗅探" ? "sniffer" : value=="虚拟网卡" ? "tun" : "providers","","","");}}
+            ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:["策略组","本地节点","规则","外部资源","DNS","拨号代理","NTP","域名嗅探","虚拟网卡"];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="dns" ? 4 : root.custom-section=="dialers" ? 5 : root.custom-section=="ntp" ? 6 : root.custom-section=="sniffer" ? 7 : root.custom-section=="tun" ? 8 : 3;selected(value)=>{root.request("custom-section",value=="策略组" ? "proxy-groups" : value=="本地节点" ? "proxies" : value=="规则" ? "rules" : value=="DNS" ? "dns" : value=="拨号代理" ? "dialers" : value=="NTP" ? "ntp" : value=="域名嗅探" ? "sniffer" : value=="虚拟网卡" ? "tun" : "providers","","","");}}
             Rectangle {horizontal-stretch:1;}
             if root.custom-section=="rules": Button {label:"快捷操作";enabled:!root.busy;clicked=>{root.presets-scope="custom";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
             if root.custom-section=="rules": Button {label:"快速编辑";enabled:!root.busy;clicked=>{root.quick-text=root.rules-text();root.quick-visible=true;quick-popup.show();}}
             import-button:=Button {label:root.importing ? "正在导入…" : "导入";enabled:!root.busy && !root.importing;clicked=>{import-menu.show();}}
-            if root.custom-section!="providers" && !root.override-section: Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
+            if root.custom-section!="providers" && root.custom-section!="dialers" && !root.override-section: Button {label:"添加";enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name="新集合";root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
         }
-        if root.custom: Label {text:root.override-section ? "仅作用于当前配置，未添加的项使用默认值。" : root.custom-section=="providers" ? "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。" : "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+        if root.custom: Label {text:root.override-section ? "仅作用于当前配置，未添加的项使用默认值。" : root.custom-section=="dialers" ? "策略组引用的本地节点经所选节点或策略组拨号，仅作用于当前配置。" : root.custom-section=="providers" ? "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。" : "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。";font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.custom && root.searchable && root.custom-rows.length>0: LineEdit {min-height:36px;max-height:36px;placeholder-text:"搜索";text<=>root.custom-query;}
         if root.custom && root.searchable && root.custom-query!="" && CustomPick.rows-matching(root.custom-rows,root.custom-query)==0: Label {text:"没有匹配的结果";color:Colors.muted;horizontal-alignment:center;}
         if root.custom && root.custom-section=="providers" && root.custom-rows.length==0: Label {text:"暂无外部资源";color:Colors.muted;horizontal-alignment:center;}
+        if root.custom && root.custom-section=="dialers" && root.custom-rows.length==0: Label {text:"暂无本地代理";color:Colors.muted;horizontal-alignment:center;}
         if root.custom: ListView {vertical-stretch:1;for item[i] in root.custom-rows: VerticalLayout {if !root.searchable || root.custom-query=="" || RuleSearch.matches(item.search,root.custom-query): Rectangle {height:item.providers=="header" ? 36px : 76px;background:item.providers=="header" ? transparent : root.pickable && CustomPick.has(root.picks,item.key) ? Colors.selected : Colors.side;border-radius:18px;
             // Right-click starts selecting (upstream long-presses); while
             // selecting a click toggles the row.
@@ -630,13 +635,15 @@ export component ConfigurationView inherits Rectangle {
                 clicked=>{if root.picks!="" {root.picks=CustomPick.toggle(root.picks,item.key);}}
                 pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.picks=CustomPick.toggle(root.picks,item.key);}}
             }
+            // dialers.dart: a click opens the proxy's selection sheet.
+            if root.custom-section=="dialers": TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.dialer-proxy=item.key;root.dialer-current=item.providers;root.dialer-token=item.token;root.dialer-options=DialerOptions.of(item.yaml);dialer-popup.show();}}
             if item.providers=="header": Text {x:6px;y:14px;text:item.name;color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
             if item.providers!="header": HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
                 if root.pickable && root.picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.picks,item.key) ? Colors.accent : Colors.muted;background:CustomPick.has(root.picks,item.key) ? Colors.accent : transparent;}}
                 VerticalLayout {alignment:center;Label {text:item.name;font-weight:600;}Label {text:item.kind;font-size: 12px * Appearance.text-scale;color:item.members=="invalid" ? #c85858 : Colors.muted;}}
                 if root.custom-section=="providers": Rectangle {horizontal-stretch:1;}
                 if root.custom-section=="providers" && item.providers=="proxy" && item.members!="invalid": VerticalLayout {alignment:center;horizontal-stretch:0;IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.custom-key=item.name;root.custom-name=item.name;root.custom-token=item.token;root.custom-kind="";root.custom-members="";root.custom-providers="";root.custom-code=root.provider-form("open",item.name,item.yaml);if root.custom-code!="" || item.yaml=="" {root.custom-form=true;root.save-blocked=false;root.open-custom-editor();}}}}
-                if root.custom-section!="providers" && root.picks=="": HorizontalLayout {spacing:8px;
+                if root.custom-section!="providers" && root.custom-section!="dialers" && root.picks=="": HorizontalLayout {spacing:8px;
                 IconButton {icon:@image-url("icons/edit.svg");label:"编辑";enabled:!root.busy;clicked=>{root.custom-key=item.key;root.custom-name=item.name;root.custom-token=item.token;root.custom-code=item.yaml;root.custom-kind=item.kind;root.custom-members=item.members;root.custom-providers=item.providers;root.custom-form=false;if root.custom-section=="proxy-groups" {let code=root.group-form("open",item.name,item.yaml);if code!="" {root.custom-code=code;root.custom-form=true;}}if root.custom-section=="rules" {root.custom-code=root.rule-form("open","",item.yaml);root.custom-form=true;}if root.override-section {root.custom-code=root.override-form("open",root.custom-section,item.yaml);root.custom-form=root.custom-code!="";}if root.custom-section=="proxies" {root.open-proxy-form();}root.open-custom-editor();}}
                 if root.custom-section=="rules" || root.custom-section=="proxy-groups": IconButton {icon:@image-url("icons/export.svg");label:"复制";enabled:!root.busy;clicked=>{root.request("custom-duplicate",item.key,item.token,"","");}}
                 if !root.override-section: IconButton {icon:@image-url("icons/delete.svg");label:"删除";enabled:!root.busy;clicked=>{root.delete-action="custom-delete";root.delete-a=item.key;root.delete-b=item.token;root.delete-name=item.name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",item.key,item.token,root.delete-ticket,"");}}
@@ -880,6 +887,21 @@ export component ConfigurationView inherits Rectangle {
             if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:"取消";enabled:!root.busy;clicked=>{root.rs-options-visible=false;rs-options.close();}}Button {label:"保存";primary:true;enabled:!root.busy;clicked=>{root.request("rule-set-options",root.rs-id,root.rs-option-label,root.rs-option-url,root.rs-token);}}}
+        }}
+    }
+    // dialers.dart _handleSelect: SelectionSheet of 无, 本地代理 and 策略组.
+    dialer-popup:=PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(root.width - 40px,480px);height:min(root.height - 80px,560px);
+        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:8px;
+            Label {text:"拨号代理";font-size: 20px * Appearance.text-scale;font-weight:700;}
+            Label {text:root.dialer-proxy;color:Colors.muted;overflow:elide;}
+            ListView {vertical-stretch:1;for o in root.dialer-options: Rectangle {height:o.providers=="header" ? 32px : 48px;border-radius:14px;background:o.providers!="header" && o.key==root.dialer-current ? Colors.selected : o.providers!="header" && dialer-touch.has-hover ? Colors.side : transparent;
+                if o.providers=="header": Text {x:12px;y:12px;text:o.name;color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+                if o.providers!="header": HorizontalLayout {padding-left:12px;padding-right:12px;spacing:10px;
+                    VerticalLayout {alignment:center;horizontal-stretch:1;Text {text:o.name;color:Colors.text;font-size: 14px * Appearance.text-scale;overflow:elide;}if o.kind!="": Text {text:o.kind;color:Colors.muted;font-size: 12px * Appearance.text-scale;}}
+                    if o.key==root.dialer-current: VerticalLayout {alignment:center;horizontal-stretch:0;Image {width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}}
+                }
+                dialer-touch:=TouchArea {enabled:o.providers!="header" && !root.busy;mouse-cursor:pointer;clicked=>{if o.key!=root.dialer-current {root.request("custom-dialer",root.dialer-proxy,o.key,root.dialer-token,"");}dialer-popup.close();}}
+            }}
         }}
     }
     presets-popup:=PopupWindow {x:20px;y:60px;width:root.width - 40px;height:min(root.height - 80px,560px);close-policy:no-auto-close;

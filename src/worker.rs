@@ -3130,6 +3130,9 @@ impl Worker {
                     &self.settings.config_resources.rule_providers,
                     &self.store.dir,
                 )?
+            } else if self.configuration_custom_section == "dialers" {
+                let profile = self.store.profiles()?.into_iter().find(|p| p.id == self.configuration_profile_id).context("配置不存在")?;
+                crate::proxy_dialers::rows(&crate::store::validate_profile(&raw)?, &self.local_proxy_kinds(), &profile.proxy_dialers, &crate::custom_profiles::token(&raw))
             } else if crate::override_form::spec(&self.configuration_custom_section).is_some() {
                 crate::custom_profiles::override_rows(&raw, &self.configuration_custom_section)?
             } else {
@@ -3493,6 +3496,15 @@ impl Worker {
         }
         Ok(())
     }
+    /// The shared local proxies as (name, type).
+    fn local_proxy_kinds(&self) -> Vec<(String, String)> {
+        self.settings
+            .config_resources
+            .local_proxies
+            .iter()
+            .filter_map(|p| Some((p["name"].as_str()?.to_string(), p["type"].as_str().unwrap_or("").to_string())))
+            .collect()
+    }
     fn custom_virtual_raw(&self) -> Result<Vec<u8>> {
         let raw = crate::profile_ops::raw(&self.store, &self.configuration_profile_id)?;
         let profile = self
@@ -3562,6 +3574,28 @@ impl Worker {
         };
         if supplied != crate::custom_profiles::token(&raw) {
             bail!("配置已变化，请关闭编辑器并重新打开此项目");
+        }
+        // dialers.dart _handleSelect: [proxy, target ("" for none), token].
+        if action == "custom-dialer" {
+            let y = crate::store::validate_profile(&raw)?;
+            let mut profiles = self.store.profiles()?;
+            let profile = profiles.iter_mut().find(|p| p.id == self.configuration_profile_id).context("配置不存在")?;
+            let local = self.local_proxy_kinds();
+            if !crate::proxy_dialers::rows(&y, &local, &profile.proxy_dialers, "").iter().any(|r| r.key == arg(0)) {
+                bail!("该节点未被策略组引用");
+            }
+            if arg(1).is_empty() {
+                profile.proxy_dialers.remove(arg(0));
+            } else {
+                if !crate::proxy_dialers::options(&y, &local, &profile.proxy_dialers, arg(0)).iter().any(|r| r.providers != "header" && r.key == arg(1)) {
+                    bail!("{} 会回到 {}，不能作为它的拨号代理", arg(1), arg(0));
+                }
+                profile.proxy_dialers.insert(arg(0).into(), arg(1).into());
+            }
+            self.commit_configuration_files(self.settings.clone(), profiles, Vec::new())?;
+            self.refresh_custom_view()?;
+            self.configuration_saved = self.configuration_saved.wrapping_add(1);
+            return Ok(());
         }
         let section = &self.configuration_custom_section;
         // groups.dart / custom_proxies.dart select several to delete at once.

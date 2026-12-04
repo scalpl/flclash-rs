@@ -91,6 +91,12 @@
 
 适配差异：系统代理和虚拟网卡开关沿用本程序的即时开关（原版持久保存并在启动时应用）；Windows 的“UWP 回环解锁”同原版以管理员身份启动程序目录中的 EnableLoopback.exe（构建脚本从原版 windows/ 目录复制）；Linux 的路由标记与 macOS 的自动设置系统 DNS 不适用。
 
+## 拨号代理（2026-12-05）
+
+按 `views/profiles/custom/dialers.dart` CustomProxyDialersView 与 `providers/state/custom.dart`（_DialerGraph、dialerLoop、proxyDialerIssues、appProxiesPayload）移植为自定义配置的“拨号代理”分类（`src/proxy_dialers.rs`）：列出本配置策略组引用的本地节点（namedProxies），副标题为其拨号代理；点击打开选择面板（无 / 本地代理 / 策略组，附类型，当前项打勾），不会绕回该节点的目标不列出（经组成员、不带筛选的 include-all 组和其它节点的拨号代理判断）。问题按原版显示：拨号代理不存在（customIssueMissingDialer）与形成环路（customIssueDialerLoop）。选择按配置保存在 `proxy_dialers`（原版 per-profile dialers 表），经原有事务校验与重新加载；生成运行配置时按 appProxiesPayload 丢弃会回到自身的拨号代理。没有可选节点时显示“暂无本地代理”。
+
+适配差异：原版把它放在自定义配置“更多”页（与 NTP、嗅探、虚拟网卡同列），这里沿用分类下拉，放在 DNS 与 NTP 之间；问题以红色副标题代替问题按钮；运行配置丢弃环路拨号时不写日志（本程序无应用日志通道）。
+
 ## 子规则：与原版一致
 
 原版 be847366 自定义配置没有 sub-rules。本项目早期版本曾提供“子规则”分类，2026-11-19 用户先授权保留、随后要求整体对齐上游，现已移除该分类、编辑入口及配套引用代码（`custom_sub_rules.rs`）。已有配置文件里的 sub-rules 段不做改写，只是不再提供编辑入口；整份导入按原版丢弃 SUB-RULE 并计数。

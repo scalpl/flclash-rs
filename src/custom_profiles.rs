@@ -54,6 +54,7 @@ pub const SECTIONS: &[&str] = &[
     "proxies",
     "rules",
     "providers",
+    "dialers",
     "ntp",
     "sniffer",
     "dns",

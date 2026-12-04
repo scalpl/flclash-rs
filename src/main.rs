@@ -49,6 +49,7 @@ mod platform;
 mod preview;
 mod profile_ops;
 mod proxies;
+mod proxy_dialers;
 mod proxy_form;
 mod provider_form;
 mod group_form;

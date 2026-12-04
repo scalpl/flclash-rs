@@ -911,6 +911,9 @@ fn configuration_examples(
     dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     crate::configuration_ui::install_rule_search(app);
+    // dialers.dart: the first proxy row and the sheet's 无.
+    const DIALER_ROW: f32 = 212.0;
+    const DIALER_OPTION: (f32, f32) = (588.0, 185.0);
     // The node form's field page (field-page) and its dialogs.
     const FIELD_OK: (f32, f32) = (792.0, 674.0);
     const FIELD_CANCEL: (f32, f32) = (712.0, 285.0);
@@ -1369,6 +1372,29 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     app.invoke_configuration_override_form("text".into(), "port".into(), "70000".into());
     frame(app, surface, dir, "configuration-custom-ntp-form-issue")?;
     app.invoke_configuration_saved();
+    // dialers.dart: the named local proxies and each one's dialer sheet.
+    let dialer_raw: serde_yaml::Value = serde_yaml::from_str("proxy-groups: [{name: Main, type: select, proxies: [HK-01, JP-02]}, {name: Chain, type: fallback, proxies: [JP-02]}]")?;
+    let dialer_local: Vec<(String, String)> = [("HK-01", "ss"), ("JP-02", "vmess"), ("SG-03", "trojan")].iter().map(|(n, k)| (n.to_string(), k.to_string())).collect();
+    let dialer_map = std::collections::HashMap::from([("HK-01".to_string(), "Chain".to_string()), ("JP-02".to_string(), "Gone".to_string())]);
+    app.set_configuration_custom_section("dialers".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::proxy_dialers::rows(&dialer_raw, &dialer_local, &dialer_map, "t"))));
+    frame(app, surface, dir, "configuration-custom-dialers")?;
+    click(400.0, DIALER_ROW);
+    frame(app, surface, dir, "configuration-custom-dialers-sheet")?;
+    click(DIALER_OPTION.0, DIALER_OPTION.1);
+    let pick = calls.borrow().iter().rev().find(|v| v[0] == "custom-dialer").cloned().unwrap();
+    assert_eq!(&pick[1..4], ["HK-01", "", "t"]);
+    frame(app, surface, dir, "configuration-custom-dialers-picked")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "configuration-custom-dialers-narrow")?;
+    click(300.0, DIALER_ROW);
+    frame(app, surface, dir, "configuration-custom-dialers-sheet-narrow")?;
+    // Picking the current dialer only closes the sheet.
+    let sent = calls.borrow().len();
+    click(300.0, 338.0);
+    assert_eq!(calls.borrow().len(), sent);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-custom-dialers-restored")?;
     let dns_raw = b"proxies: []
 rules: ['MATCH,DIRECT']
 dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserver-policy: {'geosite:cn': '223.5.5.5'}, fallback-filter: {geoip: false}}

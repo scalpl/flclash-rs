@@ -149,6 +149,7 @@ pub fn install_rule_search(w: &AppWindow) {
         visible_row_keys(&rows, &query).into_iter().filter(|k| picked.contains(&k.as_str())).collect::<Vec<_>>().join(",").into()
     });
     picks.on_rows_matching(|rows, query| visible_row_keys(&rows, &query).len() as i32);
+    w.global::<crate::DialerOptions>().on_of(|text| std::rc::Rc::new(slint::VecModel::from(crate::proxy_dialers::unpack(&text))).into());
     let filters = w.global::<crate::FilterPick>();
     filters.on_matches(|f, query| filter_matches(&f, &query));
     filters.on_matching(|rows, query| visible_filters(&rows, &query).len() as i32);

@@ -272,6 +272,31 @@ fn complete_configuration_pipeline_applies_and_rolls_back_across_features() {
     assert!(h.api.get(&["proxies"]).unwrap()["proxies"]
         .get("renamed")
         .is_some());
+    // dialers.dart: a named proxy's dialer reaches the core; one leading
+    // back through its own group is refused.
+    let s = h.section("dialers");
+    let row = s.configuration_custom_rows.iter().find(|r| r.name == "renamed").unwrap().clone();
+    assert!(crate::proxy_dialers::unpack(&row.yaml).iter().all(|o| o.key != "CustomMain"));
+    h.fail("custom-dialer", &["renamed", "CustomMain", &row.token]);
+    h.fail("custom-dialer", &["renamed", "DIRECT", &row.token]);
+    let s = h.section("proxy-groups");
+    h.config("custom-save", &["", "name: Via
+type: select
+proxies: [DIRECT]
+", &s.configuration_custom_token, ""]);
+    let s = h.section("dialers");
+    let row = s.configuration_custom_rows.iter().find(|r| r.name == "renamed").unwrap().clone();
+    h.config("custom-dialer", &["renamed", "Via", &row.token]);
+    let dialed = |h: &Harness| h.runtime()["proxies"].as_sequence().unwrap().iter().find(|p| p["name"] == "renamed").unwrap()["dialer-proxy"].clone();
+    assert_eq!(dialed(&h), "Via");
+    let s = h.section("dialers");
+    let row = s.configuration_custom_rows.iter().find(|r| r.name == "renamed").unwrap().clone();
+    assert_eq!((row.kind.as_str(), row.members.as_str()), ("Via", ""));
+    h.config("custom-dialer", &["renamed", "", &row.token]);
+    assert!(dialed(&h).is_null());
+    let s = h.section("proxy-groups");
+    let via = s.configuration_custom_rows.iter().find(|r| r.name == "Via").unwrap().clone();
+    h.config("custom-delete", &[&via.key, &via.token]);
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
