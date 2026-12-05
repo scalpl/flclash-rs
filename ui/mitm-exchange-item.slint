@@ -1,3 +1,4 @@
+import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 // Upstream _MitmExchangeItem: two-line title/outcome and a separate trailing time.
 export component MitmExchangeItem inherits Rectangle {
@@ -24,7 +25,7 @@ export component MitmExchangeItem inherits Rectangle {
     }
     subtitle:=Text {x:12px;y:title.y+title.height+3px;width:title.width;
         height:root.subtitle!="" ? min(36px,self.preferred-height) : 0px;
-        visible:root.subtitle!="";text:root.subtitle;color:root.failed ? root.error : root.muted;
+        visible:root.subtitle!="";text:I18n.t(root.subtitle);color:root.failed ? root.error : root.muted;
         font-size: 12px * Appearance.text-scale;wrap:word-wrap;max-lines:2;overflow:elide;
     }
     tail:=Text {x:parent.width - 12px - root.tail-width;width:root.tail-width;height:parent.height;

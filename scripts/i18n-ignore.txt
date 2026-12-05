@@ -1,0 +1,25 @@
+# Chinese string literals in src/ that are data, not interface text, so
+# scripts/i18n-extract.py leaves them out of the catalogs. A trailing *
+# matches every literal that begins with the line; \# starts one with #.
+# Script, module and configuration documents Rust writes.
+(() => {*
+\#!name=MITM 模块*
+proxies: []*
+\# 用户覆写：*
+# Values compared with what the core or a fixture returns.
+原版内核：unknown method: mitm.body
+中
+香港
+香港 hong
+D:\应用 程序\FlClash RS.exe
+https://example.invalid/订阅?token=示例
+# File dialog filters: src/platform.rs translates each description, listed
+# in i18n-runtime.txt, and keeps the patterns.
+所有文件 (*.*)\0*
+ZIP 备份 (*.zip)\0*
+YAML 配置 (*.yaml;*.yml)\0*
+图标集 (*.json)\0*
+规则集合 (*.yaml;*.yml;*.txt;*.list;*.mrs)\0*
+日志文件 (*.log)\0*
+证书 (*.crt)\0*
+HTTP Archive (*.har)\0*

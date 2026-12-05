@@ -31,7 +31,7 @@ export global Colors {in-out property <bool> dark;out property <color> card:dark
 component Button inherits Rectangle {
     in property <string> label;in property <bool> primary;in property <bool> enabled:true;callback clicked;
     min-width:72px;min-height:36px;max-height:36px;border-radius:18px;background:primary ? Colors.accent : Colors.side;opacity:enabled ? 1 : 0.4;
-    HorizontalLayout {padding-left:14px;padding-right:14px;Text {text:root.label;vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
+    HorizontalLayout {padding-left:14px;padding-right:14px;Text {text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
     TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 component IconButton inherits Rectangle {
@@ -51,19 +51,19 @@ export component ProxyFormRowView inherits Rectangle {
     property <string> pending-add;
     Timer {interval:1ms;running:root.pending-add!="";triggered=>{let key=root.pending-add;root.pending-add="";root.edit("add","",key);}}
     height:root.entry.kind=="header" ? 34px : (root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages ? 112px : 44px;
-    if root.entry.kind=="header": Text {x:4px;y:12px;text:root.entry.title;color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+    if root.entry.kind=="header": Text {x:4px;y:12px;text:I18n.t(root.entry.title);color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
     if root.entry.kind!="header": HorizontalLayout {spacing:8px;alignment:stretch;
         if root.entry.removable: IconButton {icon:@image-url("icons/delete.svg");label:@tr("移除 {}", root.entry.title);enabled:!root.busy;clicked=>{root.edit("remove",root.entry.key,"");}}
         // members.dart _MemberRow: the member, its run as a chip, and (for a
         // group's proxies) moves within the run.
         if root.entry.kind=="member": HorizontalLayout {horizontal-stretch:1;spacing:8px;
-            Text {text:root.entry.title;color:root.entry.invalid ? #c85858 : Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;overflow:elide;horizontal-stretch:0;}
+            Text {text:I18n.t(root.entry.title);color:root.entry.invalid ? #c85858 : Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;overflow:elide;horizontal-stretch:0;}
             if root.entry.value!="": VerticalLayout {alignment:center;Rectangle {width:member-chip.preferred-width + 14px;height:20px;border-radius:10px;background:Colors.side;member-chip:=Text {x:7px;height:parent.height;text:root.entry.value;font-size: 11px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}}}
             Rectangle {horizontal-stretch:1;}
             if root.entry.hint=="move": IconButton {icon:@image-url("icons/chevron-up.svg");label:@tr("上移 {}", root.entry.title);enabled:!root.busy;clicked=>{root.edit("up",root.entry.key,"");}}
             if root.entry.hint=="move": IconButton {icon:@image-url("icons/chevron-down.svg");label:@tr("下移 {}", root.entry.title);enabled:!root.busy;clicked=>{root.edit("down",root.entry.key,"");}}
         }
-        if root.entry.kind!="add" && root.entry.kind!="delete" && root.entry.kind!="member": Text {width:150px;text:root.entry.title;color:root.entry.invalid ? #c85858 : Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;overflow:elide;}
+        if root.entry.kind!="add" && root.entry.kind!="delete" && root.entry.kind!="member": Text {width:150px;text:I18n.t(root.entry.title);color:root.entry.invalid ? #c85858 : Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;overflow:elide;}
         if root.entry.kind=="text" || root.entry.kind=="number": LineEdit {min-height:36px;max-height:36px;horizontal-stretch:1;enabled:!root.busy;text:root.entry.value;placeholder-text:root.entry.hint;input-type:root.entry.kind=="number" ? InputType.number : InputType.text;edited(t)=>{root.edit("text",root.entry.key,t);}}
         if root.entry.kind=="secret": LineEdit {min-height:36px;max-height:36px;horizontal-stretch:1;enabled:!root.busy;text:root.entry.value;placeholder-text:root.entry.hint;input-type:InputType.password;edited(t)=>{root.edit("text",root.entry.key,t);}}
         if root.entry.kind=="toggle": HorizontalLayout {horizontal-stretch:1;alignment:end;CheckBox {enabled:!root.busy;checked:root.entry.value=="true";toggled=>{root.edit("toggle",root.entry.key,self.checked ? "true" : "false");}}}
@@ -86,7 +86,7 @@ export component ProxyFormRowView inherits Rectangle {
         }
         if (root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages: TextEdit {horizontal-stretch:1;height:104px;read-only:root.busy;text:root.entry.value;placeholder-text:root.entry.kind=="map" ? @tr("每行一项：名称: 值") : @tr("每行一项");edited(t)=>{root.edit(root.entry.kind,root.entry.key,t);}}
         if root.entry.kind=="delete": Rectangle {horizontal-stretch:1;height:40px;border-radius:12px;background:delete-touch.has-hover ? Colors.side : transparent;
-            Text {x:12px;height:parent.height;text:root.entry.title;color:#c85858;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
+            Text {x:12px;height:parent.height;text:I18n.t(root.entry.title);color:#c85858;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
             delete-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.edit("delete",root.entry.key,"");}}
         }
         // The edit rebuilds the rows, this one too, so it waits a tick for the
@@ -125,7 +125,7 @@ component IconPickerPanel inherits Rectangle {
     background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;
     VerticalLayout {padding:16px;spacing:10px;
         HorizontalLayout {spacing:6px;
-            Label {text:IconPicker.title;font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;vertical-alignment:center;}
+            Label {text:I18n.t(IconPicker.title);font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;vertical-alignment:center;}
             if !IconPicker.preview: IconButton {icon:@image-url("icons/link.svg");label:@tr("图标链接");enabled:!root.busy;clicked=>{root.link-text=IconPicker.value;root.link-error="";root.forget-url="";root.link-open=true;}}
             IconButton {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{root.link-open=false;root.forget-url="";root.closed();}}
         }
@@ -133,7 +133,7 @@ component IconPickerPanel inherits Rectangle {
             link-col:=VerticalLayout {padding:12px;spacing:8px;
                 Label {text:@tr("图标链接");font-weight:600;}
                 LineEdit {min-height:36px;max-height:36px;text<=>root.link-text;placeholder-text:"https://";}
-                if root.link-error!="": Label {text:root.link-error;color:#c85858;wrap:word-wrap;}
+                if root.link-error!="": Label {text:I18n.t(root.link-error);color:#c85858;wrap:word-wrap;}
                 HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
                     Button {label:@tr("取消");clicked=>{root.link-open=false;}}
                     Button {label:@tr("确定");primary:true;enabled:!root.busy;clicked=>{root.link-error=IconPicker.url-issue(root.link-text);if root.link-error=="" {root.link-open=false;root.chosen(root.link-text);}}}
@@ -155,8 +155,8 @@ component IconPickerPanel inherits Rectangle {
             HorizontalLayout {padding:12px;spacing:12px;
                 Rectangle {width:40px;if current-card.has-icon: Image {width:40px;height:40px;source:GroupIcons.resolve(IconPicker.value,GroupIcons.revision);image-fit:contain;}}
                 VerticalLayout {alignment:center;spacing:2px;horizontal-stretch:1;
-                    Label {text:IconPicker.current-title;}
-                    if IconPicker.current-subtitle!="": Label {text:IconPicker.current-subtitle;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+                    Label {text:I18n.t(IconPicker.current-title);}
+                    if IconPicker.current-subtitle!="": Label {text:I18n.t(IconPicker.current-subtitle);font-size: 12px * Appearance.text-scale;color:Colors.muted;}
                 }
                 VerticalLayout {alignment:center;Button {label:@tr("移除");enabled:!root.busy;clicked=>{root.chosen("");}}}
             }
@@ -172,7 +172,7 @@ component IconPickerPanel inherits Rectangle {
             changed columns=>{IconPicker.layout(self.columns);}
             init=>{IconPicker.layout(self.columns);}
             for row in IconPicker.rows: Rectangle {height:row.header!="" ? 32px : 68px + 18px * Appearance.text-scale;
-                if row.header!="": Text {x:4px;y:10px;text:row.header;font-size: 13px * Appearance.text-scale;font-weight:600;color:Colors.muted;}
+                if row.header!="": Text {x:4px;y:10px;text:I18n.t(row.header);font-size: 13px * Appearance.text-scale;font-weight:600;color:Colors.muted;}
                 if row.header=="": HorizontalLayout {y:4px;height:parent.height - 8px;spacing:8px;alignment:start;
                     for tile in row.tiles: Rectangle {width:grid.tile-width;
                         plate:=Rectangle {x:(parent.width - 56px) / 2;y:0;width:56px;height:56px;border-radius:14px;background:tile-touch.has-hover && !IconPicker.preview ? Colors.selected : Colors.side;
@@ -190,7 +190,7 @@ component IconPickerPanel inherits Rectangle {
                 }
             }
         }
-        if IconPicker.rows.length==0: Label {text:IconPicker.empty;color:Colors.muted;horizontal-alignment:center;wrap:word-wrap;}
+        if IconPicker.rows.length==0: Label {text:I18n.t(IconPicker.empty);color:Colors.muted;horizontal-alignment:center;wrap:word-wrap;}
     }
 }
 // custom_proxies.dart _ProxyValuesView / _ProxyEntriesView and
@@ -218,7 +218,7 @@ export component FieldPage inherits Rectangle {
         VerticalLayout {padding:16px;spacing:10px;
             if root.picks=="": HorizontalLayout {spacing:8px;height:36px;
                 IconButton {icon:@image-url("icons/chevron-left.svg");label:@tr("返回");clicked=>{if root.changed {root.dialog="save";}else{root.dialog="";root.leave();}}}
-                Label {text:root.title;font-size: 20px * Appearance.text-scale;font-weight:700;vertical-alignment:center;horizontal-stretch:1;}
+                Label {text:I18n.t(root.title);font-size: 20px * Appearance.text-scale;font-weight:700;vertical-alignment:center;horizontal-stretch:1;}
                 if root.changed: IconButton {icon:@image-url("icons/reset.svg");label:@tr("重置");clicked=>{root.dialog="reset";}}
                 if root.changed: IconButton {icon:@image-url("icons/check.svg");label:@tr("保存");enabled:!root.busy;clicked=>{root.save-now();}}
                 Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.quick-text=root.text;root.error="";root.dialog="quick";}}
@@ -243,7 +243,7 @@ export component FieldPage inherits Rectangle {
                     if root.picks=="" && root.query=="" && FieldList.count(root.kind,root.text)>1: Rectangle {width:32px;Image {x:6px;y:(parent.height - 20px)/2;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.apply(FieldList.shift(root.kind,root.text,item.index,max(0,min(FieldList.count(root.kind,root.text) - 1,item.index+round((self.mouse-y - self.start)/(root.kind=="map" ? 66px : 52px))))));}}}}
                 }
             }}
-            if root.description!="": Label {text:root.description;font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
+            if root.description!="": Label {text:I18n.t(root.description);font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         }
         // The entry dialog, quick edit and delete confirmation, over the page.
         if root.dialog!="": Rectangle {background:#00000040;border-radius:20px;TouchArea {clicked=>{if root.dialog=="save" || root.dialog=="reset" {root.dialog="";}}}
@@ -258,7 +258,7 @@ export component FieldPage inherits Rectangle {
                     if root.dialog=="entry": Label {text:@tr("值");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
                     if root.dialog=="entry": LineEdit {min-height:36px;max-height:36px;text<=>root.entry-value;placeholder-text:@tr("必填");accepted=>{root.submit();}init=>{if root.kind!="map" {self.focus();}}}
                     if root.dialog=="quick": TextEdit {vertical-stretch:1;text<=>root.quick-text;init=>{self.focus();}font-family:"Consolas";font-size: 13px * Appearance.text-scale;placeholder-text:root.kind=="map" ? @tr("每行一项：键: 值") : @tr("每行一项");}
-                    if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+                    if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
                     if root.dialog=="entry": Rectangle {vertical-stretch:1;}
                     HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
                         Button {label:@tr("取消");clicked=>{if root.dialog=="save" {root.text=root.initial;root.leave();}root.dialog="";root.error="";}}
@@ -440,7 +440,7 @@ export component ConfigurationView inherits Rectangle {
             HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
                 Rectangle {horizontal-stretch:1;
                     VerticalLayout {spacing:4px;alignment:center;
-                        HorizontalLayout {spacing:8px;Label {text:set.label;font-weight:600;horizontal-stretch:0;}
+                        HorizontalLayout {spacing:8px;Label {text:I18n.t(set.label);font-weight:600;horizontal-stretch:0;}
                             Rectangle {width:chip.preferred-width + 14px;height:20px;border-radius:10px;background:Colors.card;chip:=Text {x:7px;height:parent.height;text:set.behavior;font-size: 11px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}}
                             Rectangle {horizontal-stretch:1;}
                         }
@@ -449,7 +449,7 @@ export component ConfigurationView inherits Rectangle {
                     TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.rs-request("rule-set-open",set.id);}}
                 }
                 VerticalLayout {alignment:center;horizontal-stretch:0;HorizontalLayout {spacing:8px;
-                Text {text:set.updated;font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
+                Text {text:I18n.t(set.updated);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
                 if set.editable: IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑");enabled:!root.busy;clicked=>{root.rs-request("rule-set-open",set.id);}}
                 if !set.text: IconButton {icon:@image-url("icons/search.svg");label:@tr("预览");enabled:!root.busy;clicked=>{root.rs-request("rule-set-open",set.id);}}
                 if set.remote: IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步");enabled:!root.busy && !set.updating;clicked=>{root.request("rule-set-sync",set.id,"","","");}}
@@ -602,7 +602,7 @@ export component ConfigurationView inherits Rectangle {
         if root.tab=="scripts": Label {text:root.profile-id=="" ? @tr("共享脚本资源。可新建、编辑、同步、排序和删除。") : @tr("共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。");font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
         if root.tab=="scripts": ListView {vertical-stretch:1;for script[i] in root.scripts: Rectangle {height:86px;border-radius:18px;background:root.script-id==script.id ? Colors.selected : Colors.side;
             HorizontalLayout {padding:10px;spacing:8px;
-                Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:script.detail;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}}
+                Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:I18n.t(script.detail);font-size: 12px * Appearance.text-scale;color:Colors.muted;}}}
                 if script.url!="": IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步脚本");enabled:!root.busy && !script.updating;clicked=>{root.request("script-update",script.id,"","","");}}
                 IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑脚本");enabled:!root.busy;clicked=>{root.draft-script-token=script.token;root.draft-script-id=script.id;root.draft-name=script.name;root.draft-url=script.url;root.draft-code=script.content;root.original-name=script.name;root.original-url=script.url;root.original-code=script.content;root.discard-code=false;script-editor.show();}}
                 IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除脚本");enabled:!root.busy;clicked=>{root.delete-action="script-delete";root.delete-a=script.id;root.delete-b="";root.delete-name=script.name;delete-popup.show();}}
@@ -641,7 +641,7 @@ export component ConfigurationView inherits Rectangle {
             if item.providers=="header": Text {x:6px;y:14px;text:item.name;color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
             if item.providers!="header": HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
                 if root.pickable && root.picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.picks,item.key) ? Colors.accent : Colors.muted;background:CustomPick.has(root.picks,item.key) ? Colors.accent : transparent;}}
-                VerticalLayout {alignment:center;Label {text:item.name;font-weight:600;}Label {text:item.kind;font-size: 12px * Appearance.text-scale;color:item.members=="invalid" ? #c85858 : Colors.muted;}}
+                VerticalLayout {alignment:center;Label {text:item.name;font-weight:600;}Label {text:I18n.t(item.kind);font-size: 12px * Appearance.text-scale;color:item.members=="invalid" ? #c85858 : Colors.muted;}}
                 if root.custom-section=="providers": Rectangle {horizontal-stretch:1;}
                 if root.custom-section=="providers" && item.providers=="proxy" && item.members!="invalid": VerticalLayout {alignment:center;horizontal-stretch:0;IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑");enabled:!root.busy;clicked=>{root.custom-key=item.name;root.custom-name=item.name;root.custom-token=item.token;root.custom-kind="";root.custom-members="";root.custom-providers="";root.custom-code=root.provider-form("open",item.name,item.yaml);if root.custom-code!="" || item.yaml=="" {root.custom-form=true;root.save-blocked=false;root.open-custom-editor();}}}}
                 if root.custom-section!="providers" && root.custom-section!="dialers" && root.picks=="": HorizontalLayout {spacing:8px;
@@ -655,7 +655,7 @@ export component ConfigurationView inherits Rectangle {
         // custom.dart: ExitsSection(modulesOnly: true), the MITM modules' exits.
         if root.custom && root.exits.length>0: Label {text:@tr("出口");font-weight:700;}
         for exit in root.custom ? root.exits : []: ExitRowView {exit:exit;busy:root.busy;pick=>{root.pick-exit(exit);}}
-        if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+        if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
         if root.busy: Label {text:@tr("正在验证并保存…");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
     }
     custom-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
@@ -671,7 +671,7 @@ export component ConfigurationView inherits Rectangle {
                 for row in root.proxy-rows: ProxyFormRowView {entry:row;busy:root.busy;subpages:true;open-field(r)=>{root.field-form="proxy";root.field-initial=r.value;root.field-description="";root.field-kind=r.kind;root.field-key=r.key;root.field-title=r.title;root.field-text=r.value;root.field-query="";root.field-picks="";root.field-dialog="";root.field-error="";root.field-visible=true;field-page.show();}edit(a,k,v)=>{if a=="delete" {root.delete-action="custom-delete";root.delete-a=root.custom-key;root.delete-b=root.custom-token;root.delete-name=root.custom-name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",root.custom-key,root.custom-token,root.delete-ticket,"");}else{root.save-blocked=false;root.custom-code=root.proxy-form(a,k,v);}}}
             }}
             if root.custom-form && root.override-section && root.override-issues!="": Label {text:(root.save-blocked ? @tr("无法保存：") : "")+root.override-issues;color:#c85858;wrap:word-wrap;}
-            if root.custom-form && root.override-section && root.override-notes!="": Label {text:root.override-notes;wrap:word-wrap;}
+            if root.custom-form && root.override-section && root.override-notes!="": Label {text:I18n.t(root.override-notes);wrap:word-wrap;}
             if root.custom-form && root.override-section: ScrollView {vertical-stretch:1;VerticalLayout {spacing:2px;padding-right:12px;
                 for row in root.override-rows: ProxyFormRowView {entry:row;busy:root.busy;subpages:true;open-field(r)=>{root.field-form="override";root.field-initial=r.value;root.field-description=r.hint;root.field-kind=r.kind;root.field-key=r.key;root.field-title=r.title;root.field-text=r.value;root.field-query="";root.field-picks="";root.field-dialog="";root.field-error="";root.field-visible=true;field-page.show();}edit(a,k,v)=>{root.save-blocked=false;root.custom-code=root.override-form(a,k,v);}}
             }}
@@ -686,7 +686,7 @@ export component ConfigurationView inherits Rectangle {
             if !root.custom-form: VerticalLayout {spacing:8px;
                 TextEdit {vertical-stretch:1;text<=>root.custom-code;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
             }
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.custom-discard: Button {label:@tr("继续编辑");clicked=>{root.custom-discard=false;}}Button {label:root.custom-discard ? @tr("放弃修改") : @tr("取消");enabled:!root.busy;clicked=>{if root.custom-discard || !root.custom-dirty {root.editor-visible=false;root.field-visible=false;root.proxy-form("close","","");custom-editor.close();}else{root.custom-discard=true;}}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{
                 if root.custom-form && root.custom-section=="proxies" && (root.proxy-issues!="" || root.proxy-core-issue!="") {root.save-blocked=true;}
                 else if root.custom-form && root.custom-section=="providers" && root.provider-issues!="" {root.save-blocked=true;}
@@ -714,7 +714,7 @@ export component ConfigurationView inherits Rectangle {
         link-popup:=PopupWindow {x:20px;y:64px;width:root.width - 60px;height:240px;close-policy:close-on-click-outside;
             Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:12px;Label {text:@tr("快速编辑");font-size: 20px * Appearance.text-scale;font-weight:700;}
                 TextEdit {vertical-stretch:1;min-height:72px;read-only:root.link-reading;text<=>root.link-text;placeholder-text:"vless://…";font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
-                if root.link-error!="": Label {text:root.link-error;color:#c85858;wrap:word-wrap;}
+                if root.link-error!="": Label {text:I18n.t(root.link-error);color:#c85858;wrap:word-wrap;}
                 HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:@tr("确定");primary:true;enabled:!root.link-reading;clicked=>{
                     if root.link-text==root.link-initial {link-popup.close();}
                     else {root.link-reading=true;root.link-error="";root.link-serial+=1;root.link-ticket="link-"+root.link-serial;root.request("share-link-decode",root.link-ticket,root.link-text,root.custom-code,root.custom-key=="" ? "" : root.custom-name);}
@@ -740,12 +740,12 @@ export component ConfigurationView inherits Rectangle {
             }
             if root.exit-error!="": Label {text:@tr("脚本运行失败：{}", root.exit-error);font-size: 12px * Appearance.text-scale;color:#c85858;wrap:word-wrap;}
             ListView {vertical-stretch:1;for option in root.exit-options: Rectangle {height:option.header!="" ? 80px : 50px;
-                if option.header!="": Text {x:12px;y:4px;height:26px;text:option.header;font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
+                if option.header!="": Text {x:12px;y:4px;height:26px;text:I18n.t(option.header);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
                 Rectangle {y:parent.height - 50px;height:48px;border-radius:12px;background:option.value==root.exit-current ? Colors.selected : option-touch.has-hover ? Colors.side : transparent;
                     HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
                         VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
                             Label {text:option.value=="" ? @tr("默认") : option.label;}
-                            if (option.value=="" ? root.exit-default : option.subtitle)!="": Label {text:option.value=="" ? root.exit-default : option.subtitle;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+                            if (option.value=="" ? root.exit-default : option.subtitle)!="": Label {text:I18n.t(option.value=="" ? root.exit-default : option.subtitle);font-size: 12px * Appearance.text-scale;color:Colors.muted;}
                         }
                         if option.value==root.exit-current: Image {y:(parent.height - 20px) / 2;width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}
                     }
@@ -769,7 +769,7 @@ export component ConfigurationView inherits Rectangle {
                 if root.draft-new-exit: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;placeholder-text:@tr("输入出口名称");text<=>root.draft-exit-name;}
                 CheckBox {min-height:28px;max-height:28px;text:@tr("不解析 IP（no-resolve）");enabled:!root.busy && root.rule-params;checked<=>root.draft-no-resolve;}
                 CheckBox {min-height:28px;max-height:28px;text:@tr("匹配来源（src）");enabled:!root.busy && root.rule-params;checked<=>root.draft-src;}
-                if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+                if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
                 Rectangle {vertical-stretch:1;}
             }}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{rule-editor.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-save",root.draft-scope,root.draft-rule-id,root.draft-action+(root.draft-action=="MATCH" ? "" : ","+root.draft-content)+","+(root.draft-new-exit ? "MATCH" : root.draft-target)+(root.rule-params && root.draft-no-resolve ? ",no-resolve" : "")+(root.rule-params && root.draft-src ? ",src" : ""),root.draft-new-exit ? "new:"+root.draft-exit-name : root.draft-exit ? "exit" : "");}}}
@@ -781,7 +781,7 @@ export component ConfigurationView inherits Rectangle {
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-name;placeholder-text:@tr("脚本名称");}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-url;placeholder-text:@tr("远程脚本 URL（可留空）");}
             TextEdit {vertical-stretch:1;text<=>root.draft-code;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             if root.discard-code: Label {text:@tr("有未保存的修改，确定放弃？");}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.discard-code: Button {label:@tr("继续编辑");clicked=>{root.discard-code=false;}}
                 Button {label:root.discard-code ? @tr("放弃修改") : @tr("取消");enabled:!root.busy;clicked=>{if root.discard-code || !root.script-dirty {script-editor.close();}else{root.discard-code=true;}}}
@@ -806,7 +806,7 @@ export component ConfigurationView inherits Rectangle {
     }
     import-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:200px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;Label {text:@tr("导入");font-size: 20px * Appearance.text-scale;font-weight:700;}
-            Text {x:4px;width:max(1px,root.width - 88px);text:root.import-message;wrap:word-wrap;color:Colors.text;font-size: 15px * Appearance.text-scale;vertical-stretch:1;}
+            Text {x:4px;width:max(1px,root.width - 88px);text:I18n.t(root.import-message);wrap:word-wrap;color:Colors.text;font-size: 15px * Appearance.text-scale;vertical-stretch:1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
                 if root.import-kind=="confirm": Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.request("custom-import-cancel",root.import-nonce,"","","");root.import-visible=false;import-popup.close();}}
                 if root.import-kind=="confirm": Button {label:@tr("替换");primary:true;enabled:!root.busy;clicked=>{root.request("custom-import-confirm",root.import-nonce,"","","");root.import-visible=false;import-popup.close();}}
@@ -829,7 +829,7 @@ export component ConfigurationView inherits Rectangle {
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.is-name;placeholder-text:root.is-remote ? @tr("可选") : @tr("必填");}
             if root.is-remote: Label {text:"URL";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if root.is-remote: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.is-url;placeholder-text:"https://";}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.is-visible=false;is-dialog.close();}}Button {label:@tr("确定");primary:true;enabled:!root.busy;clicked=>{if root.is-mode=="import" {root.request("icon-set-import-url",root.is-url,root.is-name,"","");}else{root.request("icon-set-options",root.is-id,root.is-name,root.is-url,"");}}}}
         }}
@@ -853,7 +853,7 @@ export component ConfigurationView inherits Rectangle {
             Label {text:!root.rs-editable ? @tr("预览 · {}", root.rs-label) : root.rs-id=="" ? @tr("新建规则集") : @tr("编辑规则集");font-size: 20px * Appearance.text-scale;font-weight:700;}
             if root.rs-editable: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-label;placeholder-text:@tr("名称");}
             TextEdit {vertical-stretch:1;text<=>root.rs-text;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy || !root.rs-editable;placeholder-text:"payload:\n  - '+.example.com'";}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             if root.rs-discard: Label {text:@tr("是否保存更改？");}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
                 if root.rs-discard: Button {label:@tr("继续编辑");clicked=>{root.rs-discard=false;}}
@@ -872,7 +872,7 @@ export component ConfigurationView inherits Rectangle {
             if !root.rs-url-batch: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-url;placeholder-text:"https://";}
             if root.rs-url-batch: Label {text:@tr("每行一个URL，已存在的会跳过");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if root.rs-url-batch: TextEdit {vertical-stretch:1;min-height:120px;read-only:root.busy;text<=>root.rs-urls;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:root.rs-url-batch ? 0 : 1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-url-visible=false;rs-url-popup.close();}}Button {label:@tr("导入");primary:true;enabled:!root.busy && (root.rs-url-batch ? root.rs-urls!="" : root.rs-url!="");clicked=>{root.request("rule-set-import-url",root.rs-url-batch ? "" : root.rs-url-label,root.rs-url-batch ? "" : root.rs-url,root.rs-url-batch ? root.rs-urls : "","");}}}
         }}
@@ -885,7 +885,7 @@ export component ConfigurationView inherits Rectangle {
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-option-label;placeholder-text:@tr("必填");}
             if root.rs-option-remote: Label {text:"URL";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if root.rs-option-remote: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-option-url;placeholder-text:@tr("必填");}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-options-visible=false;rs-options.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-set-options",root.rs-id,root.rs-option-label,root.rs-option-url,root.rs-token);}}}
         }}
@@ -898,7 +898,7 @@ export component ConfigurationView inherits Rectangle {
             ListView {vertical-stretch:1;for o in root.dialer-options: Rectangle {height:o.providers=="header" ? 32px : 48px;border-radius:14px;background:o.providers!="header" && o.key==root.dialer-current ? Colors.selected : o.providers!="header" && dialer-touch.has-hover ? Colors.side : transparent;
                 if o.providers=="header": Text {x:12px;y:12px;text:o.name;color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
                 if o.providers!="header": HorizontalLayout {padding-left:12px;padding-right:12px;spacing:10px;
-                    VerticalLayout {alignment:center;horizontal-stretch:1;Text {text:o.name;color:Colors.text;font-size: 14px * Appearance.text-scale;overflow:elide;}if o.kind!="": Text {text:o.kind;color:Colors.muted;font-size: 12px * Appearance.text-scale;}}
+                    VerticalLayout {alignment:center;horizontal-stretch:1;Text {text:o.name;color:Colors.text;font-size: 14px * Appearance.text-scale;overflow:elide;}if o.kind!="": Text {text:I18n.t(o.kind);color:Colors.muted;font-size: 12px * Appearance.text-scale;}}
                     if o.key==root.dialer-current: VerticalLayout {alignment:center;horizontal-stretch:0;Image {width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}}
                 }
                 dialer-touch:=TouchArea {enabled:o.providers!="header" && !root.busy;mouse-cursor:pointer;clicked=>{if o.key!=root.dialer-current {root.request("custom-dialer",root.dialer-proxy,o.key,root.dialer-token,"");}dialer-popup.close();}}
@@ -917,7 +917,7 @@ export component ConfigurationView inherits Rectangle {
                     preset-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.preset-flags[i]=!root.preset-flags[i];}}
                 }
             }}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.presets-visible=false;presets-popup.close();}}Button {label:@tr("确定");primary:true;enabled:!root.busy && root.preset-any;clicked=>{if root.presets-scope=="profile" {root.request("rule-presets","profile",root.preset-chosen,"","");}else{root.request("custom-rule-presets",root.preset-chosen,root.custom-base-token,"","");}}}}
         }}
     }
@@ -926,7 +926,7 @@ export component ConfigurationView inherits Rectangle {
             Label {text:@tr("快速编辑 · 规则");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
             TextEdit {vertical-stretch:1;text<=>root.quick-text;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.quick-visible=false;quick-popup.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("custom-rules-quick",root.quick-text,root.custom-base-token,"","");}}}
         }}
     }
@@ -937,7 +937,7 @@ export component ConfigurationView inherits Rectangle {
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-label;placeholder-text:@tr("必填");}
             Label {text:@tr("正则");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-regex;placeholder-text:"(?i)hk|hong\\s*kong";font-family:"Consolas";}
-            if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
+            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.filter-visible=false;filter-editor.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("filter-save",root.filter-except,root.filter-label,root.filter-regex,"");}}}
         }}

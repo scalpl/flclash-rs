@@ -1,8 +1,10 @@
 """Refresh ui/translations/*/LC_MESSAGES/flclash-ui.po from the sources.
 
-Collects the msgids Slint compiles (every @tr("...") in ui/*.slint) and the
-ones looked up at run time (scripts/i18n-runtime.txt: keys passed to I18n.t
-and src/i18n.rs), keeps existing translations, fills new entries from
+Collects the msgids Slint compiles (every @tr("...") in ui/*.slint), the
+Chinese string literals in src/ (what Rust shows; formats become `{}`
+templates that src/i18n.rs matches at display time) and the keys listed in
+scripts/i18n-runtime.txt, minus scripts/i18n-ignore.txt (literals that are
+data, not interface text). It keeps existing translations, fills new entries from
 upstream's arb files where the Chinese text matches exactly, and leaves the
 rest empty (shown in Chinese) for a translator.
 
@@ -87,12 +89,117 @@ def collect():
         for no, line in enumerate(open(f, encoding='utf-8'), 1):
             for m in TR.finditer(line):
                 ids.setdefault(slint_unescape(m.group(1)), f'{name}:{no}')
-    runtime = os.path.join(ROOT, 'scripts', 'i18n-runtime.txt')
-    for line in open(runtime, encoding='utf-8'):
+    for f in sorted(glob.glob(os.path.join(ROOT, 'src', '**', '*.rs'), recursive=True)):
+        name = os.path.relpath(f, os.path.join(ROOT, 'src')).replace('\\', '/')
+        base = os.path.basename(f)
+        if base.endswith('_tests.rs') or base in ('tests.rs', 'preview.rs'):
+            continue
+        src = open(f, encoding='utf-8').read().replace('\r\n', '\n')
+        cut = re.search(r'#\[cfg\(test\)\]\s*mod tests', src)
+        body = src[:cut.start()] if cut else src
+        for offset, text in rust_literals(body):
+            if CJK.search(text):
+                ids.setdefault(rust_template(text), f'{name}:{body.count(chr(10), 0, offset) + 1}')
+    for line in listed('i18n-runtime.txt'):
+        ids.setdefault(line, 'runtime')
+    for line in listed('i18n-ignore.txt'):
+        if line.endswith('*'):
+            for key in [k for k in ids if k.startswith(line[:-1])]:
+                del ids[key]
+        else:
+            ids.pop(line, None)
+    return ids
+
+
+def listed(file):
+    """One string per line: '#' starts a comment (\\# a string), \\n and \\0
+    are escapes, and in i18n-ignore.txt a trailing * matches every string it
+    begins."""
+    for line in open(os.path.join(ROOT, 'scripts', file), encoding='utf-8'):
         line = line.rstrip('\n')
         if line and not line.startswith('#'):
-            ids.setdefault(line.replace('\\n', '\n'), 'runtime')
-    return ids
+            if line.startswith('\\#'):
+                line = line[1:]
+            yield line.replace('\\n', '\n').replace('\\0', '\0')
+
+
+CJK = re.compile('[㐀-鿿]')
+PLACEHOLDER = re.compile(r'\{\{|\}\}|\{[^{}]*\}')
+
+
+def rust_template(text):
+    """A format string's placeholders ({name}, {:?}, {0}) as `{}`."""
+    return PLACEHOLDER.sub(lambda m: m.group(0) if m.group(0) in ('{{', '}}') else '{}', text)
+
+
+def rust_literals(src):
+    """(offset, value) of each string literal outside comments."""
+    i, n = 0, len(src)
+    escapes = {'n': '\n', 't': '\t', 'r': '\r', '0': '\0'}
+    while i < n:
+        c = src[i]
+        if src.startswith('//', i):
+            i = src.find('\n', i)
+            if i < 0:
+                return
+            continue
+        if src.startswith('/*', i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if src.startswith('/*', i):
+                    depth, i = depth + 1, i + 2
+                elif src.startswith('*/', i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            continue
+        if c == "'":
+            # A char literal ('"' included) or a lifetime.
+            m = re.match(r"'(?:\\u\{[0-9a-fA-F]+\}|\\.|[^\\'])'", src[i:i + 12])
+            i += m.end() if m else 1
+            continue
+        word_start = i == 0 or not (src[i - 1].isalnum() or src[i - 1] == '_')
+        if c == 'r' and word_start:
+            m = re.match(r'r(#*)"', src[i:i + 8])
+            if m:
+                close = '"' + m.group(1)
+                end = src.find(close, i + m.end())
+                yield i, src[i + m.end():end]
+                i = end + len(close)
+                continue
+        if c == 'b' and word_start and src.startswith('b"', i):
+            i += 1
+            c = '"'
+        if c == '"':
+            j, out = i + 1, []
+            while j < n and src[j] != '"':
+                if src[j] != '\\':
+                    out.append(src[j])
+                    j += 1
+                    continue
+                e = src[j + 1]
+                if e in escapes:
+                    out.append(escapes[e])
+                    j += 2
+                elif e == 'u':
+                    k = src.find('}', j)
+                    out.append(chr(int(src[j + 3:k], 16)))
+                    j = k + 1
+                elif e == 'x':
+                    out.append(chr(int(src[j + 2:j + 4], 16)))
+                    j += 4
+                elif e == '\n':
+                    # A continued line drops the break and the next indent.
+                    j += 2
+                    while j < n and src[j] in ' \t\n':
+                        j += 1
+                else:
+                    out.append(e)
+                    j += 2
+            yield i, ''.join(out)
+            i = j + 1
+            continue
+        i += 1
 
 
 def arb_pairs(lang):
@@ -121,7 +228,7 @@ def main():
         lines = ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"',
                  f'"Language: {lang}\\n"', '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"', '']
         missing = 0
-        for msgid in sorted(ids, key=lambda k: (ids[k] == 'runtime', ids[k].split(':')[0], int(ids[k].split(':')[1]) if ':' in ids[k] else 0)):
+        for msgid in sorted(ids, key=lambda k: (ids[k] == 'runtime', ids[k].split(':')[0].endswith('.rs'), ids[k].split(':')[0], int(ids[k].split(':')[1]) if ':' in ids[k] else 0)):
             text = old.get(msgid) or arb.get(msgid, '')
             if not text:
                 missing += 1

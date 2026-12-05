@@ -363,3 +363,5 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 语言（2026-12-06，第一阶段）
 
 `lib/views/tools.dart:_LocaleItem`、`lib/common/l10n_labels.dart:LocaleL10n`、`lib/common/app_localizations.dart:getLocaleForString`、`lib/l10n/l10n.dart:supportedLocales`、`arb/intl_*.arb`、`lib/models/config.dart:AppSettingProps.locale`、`lib/providers/actions/backup.dart:applyRestore`（writeConfig 整体替换 appSetting） → `src/i18n.rs`、`ui/i18n.slint`、`ui/translations/<lang>/LC_MESSAGES/flclash-ui.po`、`src/store.rs:Settings.locale`、worker `locale`、工具页“语言”项与 locale-popup、备份两种格式。适配：中文为源语言，Slint `@tr` 按中文原文查表（关闭默认翻译上下文），运行时才知道的文字（以中文作键的选项、Rust 设置的状态）经 `I18n.t` 走同一份 .po；`scripts/i18n-extract.py` 汇总 `@tr` 与 `scripts/i18n-runtime.txt`，保留已有译文，并以原版 arb 中文逐字相同的条目补入原版译文。跟进原版时：arb 新增或改动的中文若与界面一致，重跑脚本即可带入；`I18n.t` 的键须登记在 runtime 列表。
+
+第二阶段（2026-12-06）：Rust 源码中的中文字面量（测试与预览除外，`scripts/i18n-ignore.txt` 排除数据性文本）一并收入目录，格式串的占位符统一为 `{}`。Rust 内部始终保存中文原文，翻译只在显示处进行：`I18n.t` 先查整句，再按 `{}` 模板匹配（值递归翻译，译文可用 `{0}` 调序），最后按换行、`: `、`；`、` · `、`，` 拆分逐段翻译；结果有界缓存。显示 Rust 文字的 Slint 绑定（错误、提示、表单标题、列表说明等）包上 `I18n.t`，名称、主机、日志与正文等数据不包。托盘菜单与文件对话框在 Rust 侧调用 `i18n::t`。

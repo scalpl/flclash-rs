@@ -66,6 +66,18 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         app.set_page(page);
         frame(&app, &surface, dir, &format!("language-{name}-en"))?;
     }
+    // Text Rust formats: a status with a name and a joined cause, and an
+    // alert whose count and note are values of the template.
+    app.set_page(10);
+    app.set_status("已删除配置：工作；关闭系统代理失败".into());
+    app.set_backup_alert_title("恢复".into());
+    app.set_backup_alert_message("恢复成功
+
+已恢复 3 个配置，并替换了原有内容".into());
+    app.invoke_show_backup_popup("alert".into());
+    frame(&app, &surface, dir, "language-messages-en")?;
+    app.invoke_show_backup_popup("close".into());
+    app.set_status("已停止".into());
     surface.set_size(PhysicalSize::new(620, 740));
     app.set_dark(true);
     for (page, name) in [(6, "tools"), (9, "general"), (0, "dashboard")] {

@@ -274,9 +274,17 @@ fn choose_file(
     let mut path = vec![0u16; 32768];
     let initial: Vec<u16> = initial.encode_utf16().take(path.len() - 1).collect();
     path[..initial.len()].copy_from_slice(&initial);
+    // Descriptions and the title in the interface language; the patterns
+    // between them stay as they are.
+    let filter: String = filter
+        .split(' ')
+        .enumerate()
+        .map(|(i, part)| if i % 2 == 0 { crate::i18n::t(part) } else { part.into() })
+        .collect::<Vec<_>>()
+        .join(" ");
     let filter: Vec<u16> = filter.encode_utf16().collect();
     let extension: Vec<u16> = extension.encode_utf16().chain(Some(0)).collect();
-    let title: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+    let title: Vec<u16> = crate::i18n::t(title).encode_utf16().chain(Some(0)).collect();
     let mut dialog: OPENFILENAMEW = unsafe { std::mem::zeroed() };
     dialog.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
     dialog.lpstrFilter = filter.as_ptr();

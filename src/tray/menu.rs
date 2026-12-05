@@ -19,6 +19,8 @@ pub struct State {
     pub mode: String,
     pub auto_launch: bool,
     pub hotkeys: Vec<Binding>,
+    /// The interface language, so switching it rebuilds the menu.
+    pub locale: &'static str,
 }
 
 /// What a picked item asks for.
@@ -104,7 +106,7 @@ pub fn content(state: &State, icons: &Path) -> TrayContent {
 }
 
 fn item(id: u32, kind: TrayItemKind, label: &str, detail: Option<String>, checked: bool) -> TrayItem {
-    TrayItem { id, kind, label: label.into(), detail, enabled: true, checked, items: Vec::new() }
+    TrayItem { id, kind, label: crate::i18n::t(label).into_owned(), detail, enabled: true, checked, items: Vec::new() }
 }
 
 fn separator() -> TrayItem {

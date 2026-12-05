@@ -91,3 +91,11 @@ Stash 模块不支持直接追加 INI 规则，规则已复制
 尚未连接内核，请在设置中填写控制器地址
 未检测
 连接失败
+# File dialog filter descriptions (src/platform.rs choose_file).
+所有文件 (*.*)
+ZIP 备份 (*.zip)
+YAML 配置 (*.yaml;*.yml)
+图标集 (*.json)
+规则集合 (*.yaml;*.yml;*.txt;*.list;*.mrs)
+日志文件 (*.log)
+证书 (*.crt)

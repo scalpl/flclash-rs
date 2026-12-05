@@ -1820,23 +1820,23 @@ msgstr "Profile file"
 msgid "自动更新间隔（分钟）"
 msgstr "Auto update interval (minutes)"
 
-#. body-text.slint:66
+#. body-text.slint:67
 msgid "区分大小写"
 msgstr "Match case"
 
-#. body-text.slint:67
+#. body-text.slint:68
 msgid "正则表达式"
 msgstr "Regular expression"
 
-#. body-text.slint:69
+#. body-text.slint:70
 msgid "上一个匹配"
 msgstr "Previous match"
 
-#. body-text.slint:70
+#. body-text.slint:71
 msgid "下一个匹配"
 msgstr "Next match"
 
-#. body-text.slint:71
+#. body-text.slint:72
 msgid "关闭查找"
 msgstr "Close find"
 
@@ -2468,73 +2468,5213 @@ msgstr "Delete \"{}\"?"
 msgid "立即运行"
 msgstr "Run now"
 
-#. runtime
-msgid "风格"
-msgstr "Style"
+#. api.rs:20
+msgid "读取完整节点定义需要原版事件内核"
+msgstr "Reading the full proxy definition needs the upstream event core"
 
-#. runtime
-msgid "布局"
-msgstr "Layout"
+#. api.rs:23
+msgid "该节点没有可导入的定义"
+msgstr "This proxy has no definition to import"
 
-#. runtime
-msgid "尺寸"
-msgstr "Size"
+#. api.rs:28
+msgid "控制器地址格式错误"
+msgstr "Invalid controller address"
 
-#. runtime
-msgid "标签页"
-msgstr "Tab"
+#. api.rs:37
+msgid "请输入 http://主机:端口 格式的控制器地址"
+msgstr "Enter the controller address as http://host:port"
 
-#. runtime
-msgid "折叠分组"
-msgstr "Collapsed groups"
+#. api.rs:72
+msgid "缺少配置"
+msgstr "Missing profile"
 
-#. runtime
-msgid "延迟"
-msgstr "Delay"
+#. api.rs:73
+msgid "缺少配置内容"
+msgstr "Missing profile content"
 
-#. runtime
-msgid "色块"
-msgstr "Filled"
+#. api.rs:123
+msgid "无法连接控制器 {}。该地址没有可用的管理接口；代理端口不能用作控制器。请点击“一键初始化并连接”，或在原版客户端开启外部控制后填写其地址。"
+msgstr "Cannot connect to controller {}. That address has no management API; a proxy port cannot be used as the controller. Click \"Initialize and connect\", or turn on external control in the upstream client and enter its address."
 
-#. runtime
-msgid "纯图标"
-msgstr "Plain"
+#. api.rs:125
+msgid "控制器 {} 响应超时，请检查内核状态和地址。"
+msgstr "Controller {} timed out; check the core's state and the address."
 
-#. runtime
-msgid "隐藏"
-msgstr "Hidden"
+#. api.rs:127
+msgid "控制器请求失败，请检查地址、证书和连接设置。"
+msgstr "Controller request failed; check the address, certificate and connection settings."
 
-#. runtime
-msgid "宽松"
-msgstr "Loose"
+#. api.rs:140
+msgid "内核响应超过 4 MiB，请减少记录或规则数量"
+msgstr "The core's response exceeds 4 MiB; reduce the number of records or rules"
 
-#. runtime
-msgid "紧凑"
-msgstr "Compact"
+#. api.rs:144
+msgid "控制器认证失败，请检查 Secret"
+msgstr "Controller authentication failed; check the Secret"
 
-#. runtime
-msgid "未测速"
-msgstr "Not tested"
+#. api.rs:146
+msgid "内核请求失败：HTTP {}"
+msgstr "Core request failed: HTTP {}"
 
-#. runtime
+#. api.rs:151
+msgid "内核返回了无效 JSON"
+msgstr "The core returned invalid JSON"
+
+#. api.rs:251
+msgid "内核未返回有效测速结果"
+msgstr "The core returned no valid delay result"
+
+#. api.rs:254
+msgid "原版内核测速调用失败"
+msgstr "The upstream core's delay test call failed"
+
+#. api.rs:270
+msgid "控制器测速接口无法连接"
+msgstr "Cannot reach the controller's delay test API"
+
+#. api.rs:283
+msgid "测速响应超过 16 KiB"
+msgstr "The delay test response exceeds 16 KiB"
+
+#. api.rs:284
+msgid "测速返回无效 JSON"
+msgstr "The delay test returned invalid JSON"
+
+#. api.rs:285
+msgid "测速未返回有效延迟"
+msgstr "The delay test returned no valid delay"
+
+#. api.rs:292
+msgid "清除 DNS 缓存需要原版事件内核"
+msgstr "Clearing the DNS cache needs the upstream event core"
+
+#. api.rs:308
+msgid "内核流量计数无效"
+msgstr "Invalid traffic counters from the core"
+
+#. api.rs:337
+msgid "内核未提供内存数据"
+msgstr "The core did not report memory data"
+
+#. app_update.rs:194
+msgid "重大变更"
+msgstr "Breaking changes"
+
+#. app_update.rs:195
+msgid "新功能"
+msgstr "New features"
+
+#. app_update.rs:196
+msgid "问题修复"
+msgstr "Bug fixes"
+
+#. app_update.rs:197
+msgid "性能优化"
+msgstr "Performance"
+
+#. app_update.rs:198
+msgid "已回滚"
+msgstr "Reverts"
+
+#. app_update.rs:274
+msgid "发布信息没有版本标签"
+msgstr "The release has no version tag"
+
+#. app_update.rs:283
+msgid "还没有发布版本"
+msgstr "There are no releases yet"
+
+#. app_update.rs:286
+msgid "无法读取最新发布：HTTP {}"
+msgstr "Cannot read the latest release: HTTP {}"
+
+#. app_update.rs:292
+msgid "最新发布没有跳转地址"
+msgstr "The latest release has no redirect address"
+
+#. app_update.rs:294
+msgid "跳转地址中没有版本标签"
+msgstr "The redirect address has no version tag"
+
+#. app_update.rs:310
+msgid "发布列表格式无效"
+msgstr "Invalid release list"
+
+#. app_update.rs:349
+msgid "只能打开网页地址"
+msgstr "Only web addresses can be opened"
+
+#. app_update.rs:354
+msgid "无法打开浏览器"
+msgstr "Cannot open the browser"
+
+#. appearance.rs:70
+msgid "文字缩放必须在 80% 到 140% 之间"
+msgstr "Text scale must be between 80% and 140%"
+
+#. appearance.rs:73
+msgid "无效的字体"
+msgstr "Invalid font"
+
+#. appearance.rs:76
+msgid "颜色过多"
+msgstr "Too many colors"
+
+#. appearance.rs:110
+msgid "无效的文字缩放"
+msgstr "Invalid text scale"
+
+#. appearance.rs:130
+msgid "无效的颜色"
+msgstr "Invalid color"
+
+#. appearance.rs:151
+msgid "无效的配色风格"
+msgstr "Invalid color scheme"
+
+#. appearance.rs:159
+msgid "未知的主题设置"
+msgstr "Unknown theme setting"
+
+#. bootstrap.rs:68
+msgid "控制器端口无效"
+msgstr "Invalid controller port"
+
+#. bootstrap.rs:235
+msgid "未找到内核，请保留程序同目录的 core/mihomo.exe"
+msgstr "Core not found; keep core/mihomo.exe next to the program"
+
+#. bootstrap.rs:238
+msgid "未找到 Windows 应用数据目录"
+msgstr "Windows application data folder not found"
+
+#. bootstrap.rs:243
+msgid "未找到原版 FlClash 配置，请先在配置页导入 YAML 或订阅"
+msgstr "Upstream FlClash profile not found; import YAML or a subscription on the Profiles page first"
+
+#. bootstrap.rs:251
+msgid "从 FlClash 导入"
+msgstr "Import from FlClash"
+
+#. bootstrap.rs:256
+msgid "无效配置 ID"
+msgstr "Invalid profile ID"
+
+#. bootstrap.rs:301
+msgid "文件类型的 provider 不在原版配置目录内，请手动导入对应资源"
+msgstr "A file provider is outside the upstream profile folder; import that resource manually"
+
+#. bootstrap.rs:373
+msgid "无法运行内核配置检查"
+msgstr "Cannot run the core's profile check"
+
+#. bootstrap.rs:377
+msgid "更新已取消"
+msgstr "Update cancelled"
+
+#. bootstrap.rs:381
+msgid "内核配置校验失败，详情见 {}"
+msgstr "The core rejected the profile; see {} for details"
+
+#. bootstrap.rs:388
+msgid "内核配置检查超时，详情见 {}"
+msgstr "The core's profile check timed out; see {} for details"
+
+#. bootstrap.rs:420
+msgid "独立内核未就绪，请检查 core.log"
+msgstr "The standalone core is not ready; check core.log"
+
+#. bootstrap.rs:433
+msgid "独立内核隔离检查失败"
+msgstr "The standalone core's isolation check failed"
+
+#. config_dependencies.rs:116
+msgid "项目已不存在，请重新打开"
+msgstr "The item no longer exists; open it again"
+
+#. config_dependencies.rs:131
+msgid "配置不存在"
+msgstr "The profile does not exist"
+
+#. config_dependencies.rs:133
+msgid "{} 仍被 {} 使用，删除后这些配置会异常。确定删除吗？"
+msgstr "{} is still used by {}; those profiles will break if it is deleted. Delete it?"
+
+#. config_dependencies.rs:154
+msgid "{} 仍被当前配置的规则、策略组、拨号代理、DNS 或 NTP 引用，删除后这些引用会失效。确定删除吗？"
+msgstr "{} is still referenced by this profile's rules, proxy groups, dialer proxies, DNS or NTP; those references will stop working if it is deleted. Delete it?"
+
+#. config_dependencies.rs:156
+msgid "确定删除选中的策略组吗？"
+msgstr "Delete the selected proxy groups?"
+
+#. config_dependencies.rs:158
+msgid "确定要删除当前策略组吗？"
+msgstr "Are you sure you want to delete this proxy group?"
+
+#. config_dependencies.rs:186
+msgid "确定删除选中的代理吗？"
+msgstr "Delete the selected proxies?"
+
+#. config_dependencies.rs:188
+msgid "确定删除当前代理吗？"
+msgstr "Delete this proxy?"
+
+#. config_dependencies.rs:193
+msgid "确定删除当前规则吗？"
+msgstr "Delete this rule?"
+
+#. config_dependencies.rs:195
+msgid "确定删除 {}？"
+msgstr "Delete {}?"
+
+#. configuration.rs:22
+msgid "节点定义不是对象"
+msgstr "The proxy definition is not an object"
+
+#. configuration.rs:31
+msgid "节点定义没有名称"
+msgstr "The proxy definition has no name"
+
+#. configuration.rs:151
+msgid "未知规则类型：{}"
+msgstr "Unknown rule type: {}"
+
+#. configuration.rs:202
+msgid "规则类型、内容和目标不能为空"
+msgstr "Rule type, content and target cannot be empty"
+
+#. configuration.rs:205
+msgid "规则目标不能包含逗号或换行"
+msgstr "The rule target cannot contain commas or line breaks"
+
+#. configuration.rs:309
+msgid "本地节点名称不能为空"
+msgstr "The local proxy name cannot be empty"
+
+#. configuration.rs:311
+msgid "本地节点名称重复或保留名称"
+msgstr "The local proxy name is a duplicate or reserved"
+
+#. configuration.rs:318
+msgid "重复或空规则 ID"
+msgstr "Duplicate or empty rule ID"
+
+#. configuration.rs:325
+msgid "规则集合名称为空或重复"
+msgstr "The rule set name is empty or a duplicate"
+
+#. configuration.rs:328
+msgid "重复或空规则集合 ID"
+msgstr "Duplicate or empty rule set ID"
+
+#. configuration.rs:334
+msgid "筛选标签或正则为空，或标签重复"
+msgstr "A filter tag or regex is empty, or a tag is a duplicate"
+
+#. configuration.rs:340
+msgid "脚本 ID 无效或内容超过 4 MiB"
+msgstr "Invalid script ID, or the script exceeds 4 MiB"
+
+#. configuration.rs:349
+msgid "资源 URL 无效"
+msgstr "Invalid resource URL"
+
+#. configuration.rs:351
+msgid "资源 URL 需要 http 或 https"
+msgstr "The resource URL needs http or https"
+
+#. configuration.rs:377
+msgid "脚本名称不能为空"
+msgstr "The script name cannot be empty"
+
+#. configuration.rs:384
+msgid "脚本已删除"
+msgstr "Script deleted"
+
+#. configuration.rs:399
+msgid "脚本不存在"
+msgstr "The script does not exist"
+
+#. configuration.rs:411
+msgid "未知脚本操作"
+msgstr "Unknown script action"
+
+#. configuration.rs:456
+msgid "名称不能为空"
+msgstr "The name cannot be empty"
+
+#. configuration.rs:459
+msgid "名称不能包含逗号或换行"
+msgstr "The name cannot contain commas or line breaks"
+
+#. configuration.rs:465
+msgid "名称当前已存在"
+msgstr "The name already exists"
+
+#. configuration.rs:474
+msgid "规则已删除"
+msgstr "Rule deleted"
+
+#. configuration.rs:490
+msgid "请选择快捷操作"
+msgstr "Choose a quick action"
+
+#. configuration.rs:500
+msgid "未知规则操作"
+msgstr "Unknown rule action"
+
+#. configuration.rs:503
+msgid "未知配置操作"
+msgstr "Unknown profile action"
+
+#. configuration.rs:509
+msgid "无效排序位置"
+msgstr "Invalid sort position"
+
+#. configuration.rs:512
+msgid "排序位置越界"
+msgstr "Sort position out of range"
+
+#. configuration.rs:608
+msgid "未知扩展模式"
+msgstr "Unknown extension mode"
+
+#. configuration.rs:615
+msgid "出口目标无效"
+msgstr "Invalid exit target"
+
+#. configuration.rs:643
+msgid "脚本执行失败：{}"
+msgstr "Script failed: {}"
+
+#. configuration.rs:646
+msgid "脚本没有返回配置对象"
+msgstr "The script returned no profile object"
+
+#. configuration.rs:683
+msgid "rules 必须是规则列表"
+msgstr "rules must be a list of rules"
+
+#. configuration_ui.rs:75
+msgid "本地脚本"
+msgstr "Local script"
+
+#. configuration_ui.rs:77
+msgid "远程 · {}"
+msgstr "Remote · {}"
+
+#. configuration_ui.rs:265
+msgid "来自模块：{}"
+msgstr "From module: {}"
+
+#. configuration_ui.rs:283
+msgid "基础策略"
+msgstr "Basic strategies"
+
+#. configuration_ui.rs:284
+msgid "规则目标"
+msgstr "Rule target"
+
+#. configuration_ui.rs:293
+msgid "自定义出口"
+msgstr "Custom exit"
+
+#. configuration_ui.rs:319
+msgid "内核无法解析该代理：{}"
+msgstr "The core cannot parse this proxy: {}"
+
+#. connection_detail.rs:39
+msgid "fake-ip 映射"
+msgstr "fake-ip mapping"
+
+#. connection_detail.rs:41
+msgid "来自 hosts"
+msgstr "From hosts"
+
+#. connection_detail.rs:64
+msgid "下载 {}"
+msgstr "Download {}"
+
+#. connection_detail.rs:64
+msgid "上传 {}"
+msgstr "Upload {}"
+
+#. connection_detail.rs:72
+msgid "缓存"
+msgstr "Cache"
+
+#. connection_detail.rs:85
+msgid "第 {} 条"
+msgstr "No. {}"
+
+#. connection_detail.rs:93
+msgid "延迟 {} ms"
+msgstr "Delay {} ms"
+
+#. connection_detail.rs:94
+msgid "节点"
+msgstr "Node"
+
+#. connection_detail.rs:114
+msgid "活动 {}"
+msgstr "Active {}"
+
+#. connection_detail.rs:114
+msgid "现在"
+msgstr "Now"
+
+#. connection_detail.rs:118
+msgid "已关闭 {}"
+msgstr "Closed {}"
+
+#. connection_detail.rs:135
+msgid "进程"
+msgstr "Process"
+
+#. connection_detail.rs:165
+msgid "目标地址"
+msgstr "Destination"
+
+#. connection_detail.rs:166
+msgid "远程目标"
+msgstr "Remote destination"
+
+#. connection_detail.rs:168
+msgid "目标地理定位"
+msgstr "Destination GeoIP"
+
+#. connection_detail.rs:169
+msgid "目标IP ASN"
+msgstr "Destination IP ASN"
+
+#. connection_detail.rs:170
+msgid "网络类型"
+msgstr "Network type"
+
+#. connection_detail.rs:171
+msgid "DNS模式"
+msgstr "DNS mode"
+
+#. connection_detail.rs:172
+msgid "特殊代理"
+msgstr "Special proxy"
+
+#. connection_detail.rs:173
+msgid "特殊规则"
+msgstr "Special rules"
+
+#. connection_detail.rs:174
+msgid "创建时间"
+msgstr "Creation time"
+
+#. connection_detail.rs:175
+msgid "关闭时间"
+msgstr "Closed at"
+
+#. connection_filter.rs:31
+msgid "全部"
+msgstr "All"
+
+#. connection_filter.rs:32
+msgid "活动"
+msgstr "Active"
+
+#. connection_filter.rs:40
+msgid "暂无连接"
+msgstr "No connections"
+
+#. connection_filter.rs:41
+msgid "暂无活动连接"
+msgstr "No active connections"
+
+#. connection_filter.rs:42
+msgid "暂无失败的连接"
+msgstr "No failed connections"
+
+#. connection_filter.rs:95
+msgid "全局模式"
+msgstr "Global mode"
+
+#. connection_filter.rs:95
+msgid "未经规则"
+msgstr "No rule"
+
+#. connections_ui.rs:39
 msgid "超时"
 msgstr "Timeout"
 
-#. runtime
+#. connections_ui.rs:40
+msgid "连接被拒绝"
+msgstr "Refused"
+
+#. connections_ui.rs:41
+msgid "不可达"
+msgstr "Unreachable"
+
+#. connections_ui.rs:42
+msgid "DNS 解析失败"
+msgstr "DNS failed"
+
+#. connections_ui.rs:43
+msgid "握手失败"
+msgstr "Handshake failed"
+
+#. connections_ui.rs:44
+msgid "其他错误"
+msgstr "Other error"
+
+#. connections_ui.rs:116
+msgid "开始时间"
+msgstr "Start time"
+
+#. connections_ui.rs:121
+msgid "进程路径"
+msgstr "Process path"
+
+#. connections_ui.rs:424
+msgid "当前连接里的{}"
+msgstr "{} in current connections"
+
+#. connections_ui.rs:425
+msgid "将筛出 {} 条连接"
+msgstr "Will show {} connections"
+
+#. credentials.rs:18
+msgid "无法生成控制器密钥"
+msgstr "Cannot generate the controller secret"
+
+#. credentials.rs:34
+msgid "无法生成随机文本"
+msgstr "Cannot generate random text"
+
+#. credentials.rs:90
+msgid "Windows 密钥保护失败，请重新输入 Secret"
+msgstr "Windows data protection failed; enter the Secret again"
+
+#. credentials.rs:105
+msgid "已保存的密钥格式错误"
+msgstr "The saved secret is malformed"
+
+#. credentials.rs:110
+msgid "此版本初始化仅支持 Windows"
+msgstr "Initialization in this version supports only Windows"
+
+#. credentials.rs:114
+msgid "此版本仅支持 Windows"
+msgstr "This version supports only Windows"
+
+#. credentials.rs:118
+msgid "此版本密钥保存仅支持 Windows"
+msgstr "Saving secrets in this version supports only Windows"
+
+#. credentials.rs:122
+msgid "此版本密钥读取仅支持 Windows"
+msgstr "Reading secrets in this version supports only Windows"
+
+#. custom_import.rs:27
+msgid "此文件不是可导入的配置"
+msgstr "This file is not a config that can be imported"
+
+#. custom_import.rs:29
+msgid "{}：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT"
+msgstr "{}: a rule must start with a supported type, such as DOMAIN,example.com,DIRECT"
+
+#. custom_import.rs:457
+msgid "{} 应为文本"
+msgstr "{} should be text"
+
+#. custom_import.rs:464
+msgid "{} 应为布尔值"
+msgstr "{} should be a boolean"
+
+#. custom_import.rs:471
+msgid "{} 应为数字"
+msgstr "{} should be a number"
+
+#. custom_import.rs:478
+msgid "{} 不支持 {}"
+msgstr "{} does not support {}"
+
+#. custom_import.rs:486
+msgid "{} 应为文本列表"
+msgstr "{} should be a list of text"
+
+#. custom_import.rs:489
+msgid "{} 应为列表"
+msgstr "{} should be a list"
+
+#. custom_import.rs:568
+msgid "缺少名称"
+msgstr "Missing name"
+
+#. custom_import.rs:570
+msgid "缺少策略组类型"
+msgstr "Missing proxy group type"
+
+#. custom_profiles.rs:66
+msgid "未知设置分类"
+msgstr "Unknown settings section"
+
+#. custom_profiles.rs:85
+msgid "配置不是 YAML 对象"
+msgstr "The profile is not a YAML object"
+
+#. custom_profiles.rs:93
+msgid "设置需要 YAML 对象"
+msgstr "The setting needs a YAML object"
+
+#. custom_profiles.rs:140
+msgid "订阅 · {}"
+msgstr "Subscription · {}"
+
+#. custom_profiles.rs:140
+msgid "未更新"
+msgstr "Not updated"
+
+#. custom_profiles.rs:141
+msgid "配置内定义"
+msgstr "Defined in profile"
+
+#. custom_profiles.rs:142
+msgid "{} 是一个无效的代理集"
+msgstr "{} is an invalid proxy provider"
+
+#. custom_profiles.rs:153
+msgid "规则集合 · {}"
+msgstr "Rule set · {}"
+
+#. custom_profiles.rs:153
+msgid "未下载"
+msgstr "Not downloaded"
+
+#. custom_profiles.rs:157
+msgid "{} 不是有效的规则集"
+msgstr "{} is not a valid rule set"
+
+#. custom_profiles.rs:171
+msgid "代理集合选项需要 YAML 对象"
+msgstr "Proxy provider options need a YAML object"
+
+#. custom_profiles.rs:199
+msgid "未命名"
+msgstr "Unnamed"
+
+#. custom_profiles.rs:207
+msgid "资源名称必须为文本"
+msgstr "The resource name must be text"
+
+#. custom_profiles.rs:226
+msgid "配置分类不是列表"
+msgstr "The profile section is not a list"
+
+#. custom_profiles.rs:227
+msgid "项目已变化，请重新打开"
+msgstr "The item changed; open it again"
+
+#. custom_profiles.rs:234
+msgid "未知自定义配置分类"
+msgstr "Unknown custom profile section"
+
+#. custom_profiles.rs:240
+msgid "无效项目位置"
+msgstr "Invalid item position"
+
+#. custom_profiles.rs:325
+msgid "名称重复"
+msgstr "Duplicate name"
+
+#. custom_profiles.rs:342
+msgid "项目不存在"
+msgstr "The item does not exist"
+
+#. custom_profiles.rs:351
+msgid "资源名称不能为空"
+msgstr "The resource name cannot be empty"
+
+#. custom_profiles.rs:356
+msgid "配置分类不是对象"
+msgstr "The profile section is not an object"
+
+#. custom_profiles.rs:360
+msgid "集合定义必须为 YAML 对象"
+msgstr "A provider definition must be a YAML object"
+
+#. custom_profiles.rs:444
+msgid "此分类不支持列表排序"
+msgstr "This section cannot be reordered"
+
+#. custom_profiles.rs:447
+msgid "分类不是列表"
+msgstr "The section is not a list"
+
+#. custom_profiles.rs:520
+msgid "新名称与自定义配置中的代理集合重名，请先重命名该集合"
+msgstr "The new name matches a proxy provider in the custom profile; rename that provider first"
+
+#. dashboard_ui.rs:27
+msgid "无效仪表盘列宽"
+msgstr "Invalid dashboard column width"
+
+#. dashboard_ui.rs:43
+msgid "目标"
+msgstr "Target"
+
+#. dashboard_ui.rs:64
+msgid "时长"
+msgstr "Duration"
+
+#. dashboard_ui.rs:78
+msgid "时间"
+msgstr "Time"
+
+#. dashboard_ui.rs:89
+msgid "发起者"
+msgstr "Initiator"
+
+#. dashboard_ui.rs:90
+msgid "结果"
+msgstr "Result"
+
+#. dashboard_ui.rs:91
+msgid "耗时"
+msgstr "Took"
+
+#. delay.rs:296
+msgid "未测速"
+msgstr "Not tested"
+
+#. dns_ui.rs:62
+msgid "被规则拦截"
+msgstr "Blocked by a rule"
+
+#. dns_ui.rs:65
+msgid "查询超时"
+msgstr "Query timed out"
+
+#. dns_ui.rs:68
+msgid "域名不存在"
+msgstr "No such domain"
+
+#. dns_ui.rs:69
+msgid "上游出错"
+msgstr "The upstream failed"
+
+#. dns_ui.rs:70
+msgid "上游拒绝了查询"
+msgstr "Refused by the upstream"
+
+#. dns_ui.rs:109
+msgid "暂无DNS查询"
+msgstr "No DNS queries"
+
+#. dns_ui.rs:110
+msgid "暂无失败的DNS查询"
+msgstr "No failed DNS queries"
+
+#. dns_ui.rs:111
+msgid "暂无命中缓存的DNS查询"
+msgstr "No DNS queries answered from cache"
+
+#. dns_ui.rs:388
+msgid "{}发起"
+msgstr "From {}"
+
+#. dns_ui.rs:428
+msgid "是"
+msgstr "Yes"
+
+#. dns_ui.rs:428
+msgid "否"
+msgstr "No"
+
+#. dns_ui.rs:430
+msgid "响应码"
+msgstr "Response code"
+
+#. dns_ui.rs:516
+msgid "当前查询里的{}"
+msgstr "{} in current queries"
+
+#. dns_ui.rs:517
+msgid "将筛出 {} 次查询"
+msgstr "Will show {} queries"
+
+#. event_core.rs:47
+msgid "原版内核：{}"
+msgstr "Upstream core: {}"
+
+#. event_core.rs:107
+msgid "已停止"
+msgstr "Stopped"
+
+#. event_core.rs:109
+msgid "助手启动的内核已退出"
+msgstr "The core started by the helper exited"
+
+#. event_core.rs:145
+msgid "助手启动的内核未在 6 秒内退出"
+msgstr "The core started by the helper did not exit within 6 seconds"
+
+#. event_core.rs:275
+msgid "原版事件内核已断开"
+msgstr "The upstream event core disconnected"
+
+#. event_core.rs:286
+msgid "内核调用超过 4 MiB"
+msgstr "The core call exceeds 4 MiB"
+
+#. event_core.rs:293
+msgid "IPC 锁异常"
+msgstr "IPC lock error"
+
+#. event_core.rs:301
+msgid "IPC 写锁异常"
+msgstr "IPC write lock error"
+
+#. event_core.rs:325
+msgid "IPC 写入超时"
+msgstr "IPC write timed out"
+
+#. event_core.rs:340
+msgid "原版事件内核调用超时或连接中断"
+msgstr "The upstream event core call timed out or the connection dropped"
+
+#. event_core.rs:344
+msgid "调用失败"
+msgstr "Call failed"
+
+#. event_core.rs:348
+msgid "当前调用返回了不支持的文件响应"
+msgstr "This call returned an unsupported file response"
+
+#. event_core.rs:381
+msgid "{}；原版内核配置恢复失败：{}"
+msgstr "{}; restoring the upstream core's profile failed: {}"
+
+#. event_core.rs:541
+msgid "辅助内核已结束"
+msgstr "The helper core has ended"
+
+#. event_core.rs:569
+msgid "内核返回了非文本解密结果：{}"
+msgstr "The core returned a non-text decryption result: {}"
+
+#. event_core.rs:593
+msgid "内核返回了非列表转换结果：{}"
+msgstr "The core returned a non-list conversion result: {}"
+
+#. event_core.rs:661
+msgid "无法启动原版事件内核"
+msgstr "Cannot start the upstream event core"
+
+#. event_core.rs:695
+msgid "事件内核在建立管道前退出，请检查 core.log"
+msgstr "The event core exited before opening its pipe; check core.log"
+
+#. event_core.rs:698
+msgid "事件内核连接管道超时"
+msgstr "Timed out connecting to the event core's pipe"
+
+#. event_core.rs:744
+msgid "当前事件内核适配仅支持 Windows"
+msgstr "The event core adapter in this version supports only Windows"
+
+#. field_list.rs:46
+msgid "请输入 CIDR 格式的 IP 段，如 192.168.0.0/16"
+msgstr "Enter an IP range in CIDR form such as 192.168.0.0/16"
+
+#. field_list.rs:67
+msgid "请输入端口或范围，如 443 或 8000-9000"
+msgstr "Enter a port or a range such as 443 or 8000-9000"
+
+#. field_list.rs:148
+msgid "{}最多{}个字符"
+msgstr "{} can be at most {} characters"
+
+#. field_list.rs:162
+msgid "键不能为空"
+msgstr "The key cannot be empty"
+
+#. field_list.rs:166
+msgid "键当前已存在"
+msgstr "The key already exists"
+
+#. field_list.rs:172
+msgid "值不能为空"
+msgstr "The value cannot be empty"
+
+#. field_list.rs:187
+msgid "值当前已存在"
+msgstr "The value already exists"
+
+#. field_list.rs:189
+msgid "值只能是一项"
+msgstr "The value can only be one item"
+
+#. field_list.rs:285
+msgid "!{}当前已存在"
+msgstr "!{} already exists"
+
+#. field_list.rs:297
+msgid "第 {} 行：{}"
+msgstr "Line {}: {}"
+
+#. filters.rs:45
+msgid "标签不能为空"
+msgstr "The tag cannot be empty"
+
+#. filters.rs:48
+msgid "标签长度不能超过 {}"
+msgstr "The tag cannot be longer than {}"
+
+#. filters.rs:51
+msgid "标签当前已存在"
+msgstr "The tag already exists"
+
+#. filters.rs:55
+msgid "正则不能为空"
+msgstr "The regex cannot be empty"
+
+#. filters.rs:58
+msgid "正则长度不能超过 {}"
+msgstr "The regex cannot be longer than {}"
+
+#. group_form.rs:27
+msgid "空组兜底"
+msgstr "Empty fallback"
+
+#. group_form.rs:28
+msgid "测速链接"
+msgstr "Test URL"
+
+#. group_form.rs:28
+msgid "健康检查"
+msgstr "Health check"
+
+#. group_form.rs:29
+msgid "测试间隔"
+msgstr "Test interval"
+
+#. group_form.rs:31
+msgid "最大失败次数"
+msgstr "Max failures"
+
+#. group_form.rs:32
+msgid "使用时测试"
+msgstr "Test when used"
+
+#. group_form.rs:33
+msgid "预期状态"
+msgstr "Expected status"
+
+#. group_form.rs:34
+msgid "容差"
+msgstr "Tolerance"
+
+#. group_form.rs:35
+msgid "默认选中"
+msgstr "Default selection"
+
+#. group_form.rs:36
+msgid "策略"
+msgstr "Strategy"
+
+#. group_form.rs:37
+msgid "按入站用户哈希"
+msgstr "Hash by inbound user"
+
+#. group_form.rs:38
+msgid "从列表中隐藏"
+msgstr "Hide from list"
+
+#. group_form.rs:39
+msgid "禁用UDP"
+msgstr "Disable UDP"
+
+#. group_form.rs:103
+msgid "策略组代码需要 YAML 对象"
+msgstr "The proxy group code needs a YAML object"
+
+#. group_form.rs:261
+msgid "名称为空"
+msgstr "The name is empty"
+
+#. group_form.rs:264
+msgid "{} 是内置策略名，不能在此使用"
+msgstr "{} is a built-in policy name and cannot be used here"
+
+#. group_form.rs:266
+msgid "名称 {} 已被其他代理或策略组使用"
+msgstr "The name {} is already used by another proxy or proxy group"
+
+#. group_form.rs:272
+msgid "未选择任何代理或代理集，内核会拒绝该策略组"
+msgstr "No proxies or proxy providers are selected, so the core rejects this group"
+
+#. group_form.rs:285
+msgid "以下代理或策略不存在：{}"
+msgstr "These proxies or policies do not exist: {}"
+
+#. group_form.rs:289
+msgid "以下代理集不存在：{}"
+msgstr "These proxy providers do not exist: {}"
+
+#. group_form.rs:292
+msgid "策略组之间存在循环引用：{}"
+msgstr "Proxy groups reference each other in a loop: {}"
+
+#. group_form.rs:299
+msgid "空组兜底只能是代理，{} 不存在或是策略组"
+msgstr "The empty-group fallback must be a proxy; {} does not exist or is a proxy group"
+
+#. group_form.rs:353
+msgid "代理类型"
+msgstr "Proxy type"
+
+#. group_form.rs:355
+msgid "本地图片"
+msgstr "Local image"
+
+#. group_form.rs:356
+msgid "图标"
+msgstr "Icon"
+
+#. group_form.rs:366
+msgid "代理集"
+msgstr "Proxy providers"
+
+#. group_form.rs:371
+msgid "全部被引用的代理"
+msgstr "All referenced proxies"
+
+#. group_form.rs:371
+msgid "自动包含"
+msgstr "Auto-include"
+
+#. group_form.rs:374
+msgid "全部被引用的代理集"
+msgstr "All referenced proxy providers"
+
+#. group_form.rs:376
+msgid "排除筛选"
+msgstr "Exclude filter"
+
+#. group_form.rs:383
+msgid "添加节点"
+msgstr "Add nodes"
+
+#. group_form.rs:390
+msgid "基础策略 · {}"
+msgstr "Built-in policy · {}"
+
+#. group_form.rs:393
+msgid "自动包含 · 全部被引用的代理"
+msgstr "Include all · every referenced proxy"
+
+#. group_form.rs:396
+msgid "自动包含 · 全部被引用的代理集"
+msgstr "Include all · every referenced proxy provider"
+
+#. group_form.rs:399
+msgid "本地代理 · {}"
+msgstr "Local proxy · {}"
+
+#. group_form.rs:403
+msgid "策略组 · {}"
+msgstr "Proxy group · {}"
+
+#. group_form.rs:407
+msgid "代理集 · {}"
+msgstr "Proxy provider · {}"
+
+#. group_form.rs:435
+msgid "测试间隔 (s)"
+msgstr "Test interval (s)"
+
+#. group_form.rs:436
+msgid "超时 (ms)"
+msgstr "Timeout (ms)"
+
+#. group_form.rs:437
+msgid "容差 (ms)"
+msgstr "Tolerance (ms)"
+
+#. group_form.rs:456
+msgid "添加设置项"
+msgstr "Add setting"
+
+#. group_form.rs:515
+msgid "未知项目"
+msgstr "Unknown item"
+
+#. group_form.rs:566
+msgid "未知选项"
+msgstr "Unknown option"
+
+#. group_form.rs:600
+msgid "未知操作"
+msgstr "Unknown action"
+
+#. group_icons.rs:102
+msgid "图标地址无效"
+msgstr "Invalid icon address"
+
+#. group_icons.rs:112
+msgid "图标下载失败"
+msgstr "Icon download failed"
+
+#. group_icons.rs:114
+msgid "图标下载失败：HTTP {}"
+msgstr "Icon download failed: HTTP {}"
+
+#. group_icons.rs:117
+msgid "读取图标失败"
+msgstr "Could not read the icon"
+
+#. group_icons.rs:119
+msgid "图标为空或过大"
+msgstr "The icon is empty or too large"
+
+#. group_icons.rs:122
+msgid "图标格式无法识别"
+msgstr "Unrecognized icon format"
+
+#. helper_client.rs:54
+msgid "虚拟网卡助手：{}（{}）"
+msgstr "TUN helper: {} ({})"
+
+#. helper_client.rs:126
+msgid "助手服务未运行"
+msgstr "The helper service is not running"
+
+#. helper_client.rs:155
+msgid "助手返回了无法解析的响应"
+msgstr "The helper returned a response that cannot be parsed"
+
+#. helper_client.rs:190
+msgid "{} 返回 HTTP {}"
+msgstr "{} returned HTTP {}"
+
+#. helper_client.rs:203
+msgid "无法读取内核：{}"
+msgstr "Cannot read the core: {}"
+
+#. helper_client.rs:214
+msgid "助手协议不匹配：{}"
+msgstr "Helper protocol mismatch: {}"
+
+#. helper_client.rs:219
+msgid "助手登记的内核与当前内核不同"
+msgstr "The core registered with the helper differs from the current core"
+
+#. helper_client.rs:220
+msgid "助手无法访问内核：{}"
+msgstr "The helper cannot access the core: {}"
+
+#. helper_client.rs:225
+msgid "助手程序路径不符"
+msgstr "The helper program path does not match"
+
+#. helper_client.rs:238
+msgid "助手返回了无效的启动结果"
+msgstr "The helper returned an invalid start result"
+
+#. helper_client.rs:249
+msgid "助手拒绝停止其他会话的内核"
+msgstr "The helper refused to stop another session's core"
+
+#. helper_client.rs:258
+msgid "助手返回了无效的停止结果"
+msgstr "The helper returned an invalid stop result"
+
+#. helper_client.rs:297
+msgid "缺少 core/FlClashRSHelper.exe，请检查程序包"
+msgstr "core/FlClashRSHelper.exe is missing; check the program package"
+
+#. helper_client.rs:301
+msgid "安装助手服务失败（退出码 {}）"
+msgstr "Installing the helper service failed (exit code {})"
+
+#. helper_client.rs:308
+msgid "助手服务安装后未就绪：{}"
+msgstr "The helper service is not ready after installation: {}"
+
+#. history.rs:198
+msgid "（缓存）"
+msgstr "(cached)"
+
+#. history.rs:242
+msgid "域名：{}\n类型：{}\n时间：{}\n发起者：{}\n上游：{}\n缓存：{}\n耗时：{} ms\n响应码：{}\n结果：{}\n错误：{}"
+msgstr "Domain: {}\nType: {}\nTime: {}\nInitiator: {}\nUpstream: {}\nCached: {}\nDuration: {} ms\nResponse code: {}\nResult: {}\nError: {}"
+
+#. history.rs:244
+msgid "目标：{}\n目标 IP：{}\n来源：{}\n进程：{}\n协议：{}\n时间：{}\n规则：{}\n代理链：{}\n下载：{}；上传：{}"
+msgstr "Destination: {}\nDestination IP: {}\nSource: {}\nProcess: {}\nProtocol: {}\nTime: {}\nRule: {}\nProxy chain: {}\nDownload: {}; Upload: {}"
+
+#. hosts_ui.rs:92
+msgid "键最多{}个字符"
+msgstr "Keys can be at most {} characters"
+
+#. hosts_ui.rs:93
+msgid "值最多{}个字符"
+msgstr "Values can be at most {} characters"
+
+#. hosts_ui.rs:170
+msgid "Hosts 无效：{}"
+msgstr "Invalid hosts: {}"
+
+#. hosts_ui.rs:261
+msgid "\n已被模块 {} 覆盖"
+msgstr "\nOverridden by module {}"
+
+#. hotkeys/mod.rs:69
+msgid "启动/停止"
+msgstr "Start/Stop"
+
+#. hotkeys/mod.rs:70
+msgid "显示/隐藏"
+msgstr "Show/Hide"
+
+#. hotkeys/mod.rs:71
+msgid "切换模式"
+msgstr "Switch mode"
+
+#. hotkeys/mod.rs:74
+msgid "规则模式"
+msgstr "Rule mode"
+
+#. hotkeys/mod.rs:76
+msgid "直连模式"
+msgstr "Direct mode"
+
+#. hotkeys/mod.rs:77
+msgid "测试全部延迟"
+msgstr "Test all delays"
+
+#. hotkeys/mod.rs:78
+msgid "更新全部配置"
+msgstr "Update profiles"
+
+#. hotkeys/mod.rs:79
+msgid "复制环境变量"
+msgstr "Copy environment variables"
+
+#. hotkeys/mod.rs:80
+msgid "退出"
+msgstr "Exit"
+
+#. hotkeys/mod.rs:139
+msgid "快捷键必须包含 Ctrl、Alt、Shift 或 Win"
+msgstr "A hotkey must include Ctrl, Alt, Shift or Win"
+
+#. hotkeys/mod.rs:140
+msgid "快捷键动作重复"
+msgstr "Duplicate hotkey action"
+
+#. hotkeys/mod.rs:143
+msgid "快捷键组合重复"
+msgstr "Duplicate key combination"
+
+#. hotkeys/mod.rs:217
+msgid "当前全局快捷键适配仅支持 Windows"
+msgstr "Global hotkeys in this version support only Windows"
+
+#. hotkeys/ui.rs:73
+msgid "未设置"
+msgstr "Not set"
+
+#. hotkeys/ui.rs:116
+msgid "请按下组合键"
+msgstr "Press a key combination"
+
+#. hotkeys/ui.rs:120
+msgid "此按键不能注册为全局快捷键"
+msgstr "This key cannot be registered as a global hotkey"
+
+#. hotkeys/ui.rs:129
+msgid "此组合已用于“{}”，保存后将转移到当前操作。"
+msgstr "This combination is used by \"{}\"; saving moves it to the current action."
+
+#. http_prefs.rs:60
+msgid "用户代理不能为空"
+msgstr "The user agent cannot be empty"
+
+#. http_prefs.rs:63
+msgid "用户代理须为一行，最多 {} 个字符"
+msgstr "The user agent must be one line of at most {} characters"
+
+#. http_prefs.rs:66
+msgid "用户代理当前已存在"
+msgstr "The user agent already exists"
+
+#. http_prefs.rs:80
+msgid "用户代理不存在"
+msgstr "The user agent does not exist"
+
+#. http_prefs.rs:113
+msgid "无效的位置"
+msgstr "Invalid position"
+
+#. http_prefs.rs:123
+msgid "无效的证书校验设置"
+msgstr "Invalid certificate verification setting"
+
+#. http_prefs.rs:126
+msgid "未知的请求设置"
+msgstr "Unknown request setting"
+
+#. http_prefs.rs:134
+msgid "用户代理无效"
+msgstr "Invalid user agent"
+
+#. http_ui.rs:44
+msgid "URL 重写"
+msgstr "URL rewrite"
+
+#. http_ui.rs:45
+msgid "Header 重写"
+msgstr "Header rewrite"
+
+#. http_ui.rs:46
+msgid "Body 重写"
+msgstr "Body rewrite"
+
+#. http_ui.rs:47
+msgid "请求体替换"
+msgstr "Request body mock"
+
+#. http_ui.rs:48
+msgid "本地映射"
+msgstr "Map local"
+
+#. http_ui.rs:60
+msgid "拒绝"
+msgstr "Rejected"
+
+#. http_ui.rs:61
+msgid "重定向"
+msgstr "Redirected"
+
+#. http_ui.rs:63
+msgid "脚本响应"
+msgstr "Script response"
+
+#. http_ui.rs:112
+msgid "已改写"
+msgstr "Rewritten"
+
+#. http_ui.rs:117
+msgid "暂无HTTP 请求"
+msgstr "No HTTP requests"
+
+#. http_ui.rs:118
+msgid "暂无失败的 HTTP 请求"
+msgstr "No failed HTTP requests"
+
+#. http_ui.rs:119
+msgid "暂无改写过的 HTTP 请求"
+msgstr "No rewritten HTTP requests"
+
+#. http_ui.rs:279
+msgid "进行中"
+msgstr "In progress"
+
+#. http_ui.rs:425
+msgid "当前请求里的{}"
+msgstr "{} in current requests"
+
+#. http_ui.rs:426
+msgid "将筛出 {} 个请求"
+msgstr "Will show {} requests"
+
+#. icon_picker.rs:46
+msgid "暂无图标"
+msgstr "No icons"
+
+#. icon_picker.rs:67
+msgid "暂无搜索结果"
+msgstr "No search results"
+
+#. icon_picker.rs:86
+msgid "暂无图标集，可在「规则与脚本 → 图标集」中添加"
+msgstr "No icon sets; add one under Rules and scripts → Icon sets"
+
+#. icon_picker.rs:174
+msgid "URL不能为空"
+msgstr "The URL cannot be empty"
+
+#. icon_picker.rs:177
+msgid "URL长度不能超过 4096"
+msgstr "The URL cannot be longer than 4096"
+
+#. icon_picker.rs:182
+msgid "URL格式不正确"
+msgstr "Invalid URL format"
+
+#. icon_sets.rs:92
+msgid "不是有效的图标集"
+msgstr "Not a valid icon set"
+
+#. icon_sets.rs:208
+msgid "图标集已不存在"
+msgstr "The icon set no longer exists"
+
+#. icon_sets.rs:266
+msgid "推荐"
+msgstr "Suggested"
+
+#. icon_sets.rs:314
+msgid "名称长度不能超过 {}"
+msgstr "The name cannot be longer than {}"
+
+#. icon_sets.rs:330
+msgid "图标集下载失败"
+msgstr "Icon set download failed"
+
+#. icon_sets.rs:332
+msgid "图标集下载失败：HTTP {}"
+msgstr "Icon set download failed: HTTP {}"
+
+#. icon_sets.rs:335
+msgid "读取图标集失败"
+msgstr "Could not read the icon set"
+
+#. icon_sets.rs:337
+msgid "图标集超过 8 MiB"
+msgstr "The icon set exceeds 8 MiB"
+
+#. icon_sets.rs:391
+msgid "图标集下载中断"
+msgstr "Icon set download interrupted"
+
+#. log_ui.rs:85
+msgid "导出暂不可用，请稍后重试：{}"
+msgstr "Export is unavailable right now; try again later: {}"
+
+#. log_ui.rs:321
+msgid "{} / {} 条"
+msgstr "{} / {} entries"
+
+#. log_ui.rs:324
+msgid "暂无日志"
+msgstr "No logs"
+
+#. log_ui.rs:326
+msgid "没有匹配的日志"
+msgstr "No matching logs"
+
+#. main.rs:132
+msgid "标签页"
+msgstr "Tab"
+
+#. main.rs:187
+msgid "操作队列忙，请稍后重试：{}"
+msgstr "The action queue is busy; try again later: {}"
+
+#. main.rs:215
+msgid "外部控制器密钥最多 {} 个字符"
+msgstr "The external controller secret can be at most {} characters"
+
+#. main.rs:376
+msgid "恢复旧版系统代理记录失败：{}"
+msgstr "Restoring the old system proxy record failed: {}"
+
+#. main.rs:408
+msgid "已有客户端在运行，请先退出后执行后台自检"
+msgstr "A client is already running; quit it before running the background self-check"
+
+#. main.rs:433
+msgid "正在连接内核…"
+msgstr "Connecting to the core…"
+
+#. main.rs:819
+msgid "链接已复制"
+msgstr "Link copied"
+
+#. main.rs:822
+msgid "复制链接失败，请稍后重试"
+msgstr "Could not copy the link; try again later"
+
+#. main.rs:1163
+msgid "复制环境变量失败：{}"
+msgstr "Copying the environment variables failed: {}"
+
+#. main.rs:1452
+msgid "已被模块 {} 覆盖"
+msgstr "Overridden by module {}"
+
+#. main.rs:1663
+msgid "后台会话没有成功连接内核"
+msgstr "The background session did not connect to the core"
+
+#. main.rs:1666
+msgid "后台会话未连接原版事件内核"
+msgstr "The background session is not connected to the upstream event core"
+
+#. mitm.rs:490
+msgid "MITM {} 响应格式不符：{}"
+msgstr "MITM {} response has an unexpected format: {}"
+
+#. mitm.rs:498
+msgid "证书"
+msgstr "Certificate"
+
+#. mitm.rs:502
+msgid "交换列表"
+msgstr "Exchange list"
+
+#. mitm.rs:510
+msgid "交换详情"
+msgstr "Exchange details"
+
+#. mitm.rs:521
+msgid "脚本结果"
+msgstr "Script result"
+
+#. mitm.rs:542
+msgid "无效"
+msgstr "Invalid"
+
+#. mitm/backup.rs:34
+msgid "模块文件目录无效"
+msgstr "Invalid module file folder"
+
+#. mitm/backup.rs:39
+msgid "MITM 备份文件越界"
+msgstr "MITM backup file out of bounds"
+
+#. mitm/backup.rs:46
+msgid "MITM 备份内容超过大小限制"
+msgstr "MITM backup content exceeds the size limit"
+
+#. mitm/backup.rs:72
+msgid "本地模块不是 UTF-8"
+msgstr "The local module is not UTF-8"
+
+#. mitm/backup.rs:85
+msgid "MITM 附件内容与哈希不符"
+msgstr "MITM attachment content does not match its hash"
+
+#. mitm/backup.rs:90
+msgid "MITM 备份大小溢出"
+msgstr "MITM backup size overflow"
+
+#. mitm/backup.rs:105
+msgid "MITM 备份模块数量超过 1000"
+msgstr "The MITM backup has more than 1000 modules"
+
+#. mitm/backup.rs:113
+msgid "MITM 备份模块 ID 重复"
+msgstr "Duplicate module ID in the MITM backup"
+
+#. mitm/backup.rs:122
+msgid "MITM 备份正文无效"
+msgstr "Invalid MITM backup content"
+
+#. mitm/backup.rs:127
+msgid "MITM 备份附件无效"
+msgstr "Invalid MITM backup attachment"
+
+#. mitm/backup.rs:134
+msgid "MITM 备份附件编码或哈希无效"
+msgstr "Invalid encoding or hash of a MITM backup attachment"
+
+#. mitm/backup.rs:179
+msgid "MITM 模块 ID 已耗尽"
+msgstr "MITM module IDs are used up"
+
+#. mitm/backup.rs:198
+msgid "MITM 模块顺序溢出"
+msgstr "MITM module order overflow"
+
+#. mitm/backup.rs:207
+msgid "本机 MITM 附件内容与备份不符"
+msgstr "A local MITM attachment differs from the backup"
+
+#. mitm/backup.rs:265
+msgid "MITM 备份索引回滚失败；保留模块文件供恢复"
+msgstr "Rolling back the MITM backup index failed; module files are kept for recovery"
+
+#. mitm/ca.rs:57
+msgid "无法创建 MITM 数据目录"
+msgstr "Cannot create the MITM data folder"
+
+#. mitm/ca.rs:63
+msgid "MITM 证书文件不完整，请先删除 {} 后重新生成"
+msgstr "The MITM certificate files are incomplete; delete {} and generate again"
+
+#. mitm/ca.rs:84
+msgid "无法读取 MITM CA 证书"
+msgstr "Cannot read the MITM CA certificate"
+
+#. mitm/ca.rs:86
+msgid "MITM CA 信息损坏"
+msgstr "MITM CA information is corrupted"
+
+#. mitm/ca.rs:88
+msgid "MITM CA 私钥损坏"
+msgstr "MITM CA private key is corrupted"
+
+#. mitm/ca.rs:90
+msgid "MITM CA 证书无法解析"
+msgstr "The MITM CA certificate cannot be parsed"
+
+#. mitm/ca.rs:93
+msgid "MITM CA 证书与保存的指纹不一致"
+msgstr "The MITM CA certificate does not match the saved fingerprint"
+
+#. mitm/ca.rs:171
+msgid "MITM 主机名为空"
+msgstr "The MITM hostname is empty"
+
+#. mitm/ca.rs:199
+msgid "无效的 MITM 主机名：{}"
+msgstr "Invalid MITM hostname: {}"
+
+#. mitm/ca.rs:230
+msgid "无法写入 {}"
+msgstr "Cannot write {}"
+
+#. mitm/ca.rs:231
+msgid "无法保存 {}"
+msgstr "Cannot save {}"
+
+#. mitm/ca.rs:265
+msgid "无法删除 {}"
+msgstr "Cannot delete {}"
+
+#. mitm/ca.rs:299
+msgid "无法打开当前用户的根证书库"
+msgstr "Cannot open the current user's root certificate store"
+
+#. mitm/ca.rs:342
+msgid "无法运行 certutil，请确认系统已安装证书工具"
+msgstr "Cannot run certutil; make sure the system's certificate tools are installed"
+
+#. mitm/ca.rs:344
+msgid "安装 CA 失败：{}"
+msgstr "Installing the CA failed: {}"
+
+#. mitm/ca.rs:351
+msgid "仅支持在 Windows 当前用户证书库安装 CA"
+msgstr "Installing the CA is supported only in the Windows current-user certificate store"
+
+#. mitm/ca.rs:365
+msgid "移除 CA 失败：{}"
+msgstr "Removing the CA failed: {}"
+
+#. mitm/ca.rs:372
+msgid "仅支持在 Windows 当前用户证书库移除 CA"
+msgstr "Removing the CA is supported only in the Windows current-user certificate store"
+
+#. mitm/ca.rs:389
+msgid "certutil 退出码 {}"
+msgstr "certutil exit code {}"
+
+#. mitm/detail.rs:6
+msgid "这条请求的记录已清除"
+msgstr "This request is no longer kept"
+
+#. mitm/detail.rs:23
+msgid "基本信息\n"
+msgstr "Basic information\n"
+
+#. mitm/detail.rs:30
+msgid "原始 URL"
+msgstr "Original URL"
+
+#. mitm/detail.rs:46
+msgid "首字节耗时"
+msgstr "Time to first byte"
+
+#. mitm/detail.rs:52
+msgid "请求正文"
+msgstr "Request body"
+
+#. mitm/detail.rs:54
+msgid "响应正文"
+msgstr "Response body"
+
+#. mitm/detail.rs:55
+msgid "\n匹配规则\n"
+msgstr "\nMatched rules\n"
+
+#. mitm/detail.rs:57
+msgid "（无）\n"
+msgstr "(none)\n"
+
+#. mitm/detail.rs:62
+msgid "头重写"
+msgstr "Header rewrite"
+
+#. mitm/detail.rs:63
+msgid "正文重写"
+msgstr "Body rewrite"
+
+#. mitm/detail.rs:71
+msgid "应答"
+msgstr "Answers"
+
+#. mitm/detail.rs:96
+msgid "\n（预览已截断；可通过复制 / 导出获取已捕获内容）"
+msgstr "\n(Preview truncated; copy or export to get the captured content)"
+
+#. mitm/detail.rs:108
+msgid "{}头\n"
+msgstr "{} headers\n"
+
+#. mitm/detail.rs:112
+msgid "\n{}正文\n"
+msgstr "\n{} body\n"
+
+#. mitm/detail.rs:114
+msgid "进行中\n"
+msgstr "In progress\n"
+
+#. mitm/exchange_rule.rs:55
+msgid "未知的交换记录规则类型"
+msgstr "Unknown exchange rule type"
+
+#. mitm/exchange_rule.rs:58
+msgid "响应尚未完成，不能添加 map-local 规则"
+msgstr "The response is not complete; a map-local rule cannot be added"
+
+#. mitm/exchange_rule.rs:65
+msgid "响应附件超过 16 MiB"
+msgstr "The response attachment exceeds 16 MiB"
+
+#. mitm/hex.rs:72
+msgid "交换仍在进行中，请结束后查看正文"
+msgstr "The exchange is still in progress; view the body when it ends"
+
+#. mitm/hex.rs:79
+msgid "正文未被保留或为空"
+msgstr "The body was not kept or is empty"
+
+#. mitm/hex.rs:82
+msgid "正文尚未解码：{}"
+msgstr "The body is not decoded yet: {}"
+
+#. mitm/hex.rs:84
+msgid "正文已截断；这里只能查看和复制已捕获的字节。"
+msgstr "The body is truncated; only the captured bytes can be viewed and copied here."
+
+#. mitm/hex.rs:87
+msgid "Protobuf 结构为无 schema 推测，十六进制保留实际字节。"
+msgstr "The Protobuf structure is inferred without a schema; the hex view keeps the actual bytes."
+
+#. mitm/hex.rs:129
+msgid "正文已切换，请重新确认复制"
+msgstr "The body changed; confirm the copy again"
+
+#. mitm/manager.rs:59
+msgid "无法读取模块文件，不清楚它会改动什么。只在信任其来源时开启。"
+msgstr "The module file could not be read, so what it changes is unknown. Turn it on only if you trust where it comes from."
+
+#. mitm/manager.rs:62
+msgid "它的脚本能读取并修改所匹配主机的流量，包括 Cookie 和令牌，还能自行发送请求。只在信任其来源时开启。开启后，它之后的更新会直接生效。"
+msgstr "Its scripts read and change the traffic of the hosts they match, cookies and tokens included, and can send requests of their own. Turn it on only if you trust where it comes from. Once on, its updates take effect without asking again."
+
+#. mitm/manager.rs:67
+msgid "它只为这些客户端解密：{}。开启 TUN 时，本机应用经 TUN 地址连入 FlClash，可能因此不再解密。"
+msgstr "It decrypts only for these clients: {}. With TUN on, local apps reach FlClash through the TUN address and may no longer be decrypted."
+
+#. mitm/manager.rs:77
+msgid "  会盖过你的设置"
+msgstr "  overrides your settings"
+
+#. mitm/manager.rs:85
+msgid "开启后，将不再校验下列主机的服务器证书，冒充这些服务器的连接不会被发现：{}"
+msgstr "Once on, server certificates of these hosts are no longer verified, and connections impersonating them will go unnoticed: {}"
+
+#. mitm/manager.rs:93
+msgid "启用此模块？"
+msgstr "Turn on this module?"
+
+#. mitm/manager.rs:93
+msgid "运行此模块的脚本？"
+msgstr "Run this module's scripts?"
+
+#. mitm/manager.rs:202
+msgid "脚本 {} 仍在运行"
+msgstr "Script {} is still running"
+
+#. mitm/manager.rs:229
+msgid "脚本运行中断"
+msgstr "The script run was interrupted"
+
+#. mitm/manager.rs:258
+msgid "MITM 模块正在下载，请完成后再恢复备份"
+msgstr "A MITM module is downloading; restore the backup after it finishes"
+
+#. mitm/manager.rs:261
+msgid "请先完成或取消 MITM 模块编辑和脚本确认，再恢复备份"
+msgstr "Finish or cancel MITM module editing and script confirmation before restoring a backup"
+
+#. mitm/manager.rs:273
+msgid "请先保存或取消当前模块草稿"
+msgstr "Save or cancel the current module draft first"
+
+#. mitm/manager.rs:277
+msgid "只能向本地模块添加规则"
+msgstr "Rules can be added only to local modules"
+
+#. mitm/manager.rs:301
+msgid "模块编辑器未打开"
+msgstr "The module editor is not open"
+
+#. mitm/manager.rs:322
+msgid "MITM 模块不存在"
+msgstr "The MITM module does not exist"
+
+#. mitm/manager.rs:377
+msgid "会盖过你的设置"
+msgstr "Goes over your setting"
+
+#. mitm/manager.rs:392
+msgid "模块正文缺失；远程模块可以通过更新恢复"
+msgstr "The module content is missing; a remote module can be restored by updating it"
+
+#. mitm/manager.rs:454
+msgid "无效的 MITM 模块 ID"
+msgstr "Invalid MITM module ID"
+
+#. mitm/manager.rs:475
+msgid "远程模块不能直接编辑，请使用更新"
+msgstr "Remote modules cannot be edited directly; update them instead"
+
+#. mitm/manager.rs:486
+msgid "新建 MITM 模块"
+msgstr "New MITM module"
+
+#. mitm/manager.rs:503
+msgid "模块编辑器已关闭"
+msgstr "The module editor is closed"
+
+#. mitm/manager.rs:506
+msgid "模块编辑上下文已变化"
+msgstr "The module editing context changed"
+
+#. mitm/manager.rs:514
+msgid "模块正在保存"
+msgstr "The module is being saved"
+
+#. mitm/manager.rs:529
+msgid "该模块正在更新，请稍后保存；草稿已保留"
+msgstr "The module is updating; save later. The draft is kept"
+
+#. mitm/manager.rs:546
+msgid "请输入有效的模块 URL 或安装链接"
+msgstr "Enter a valid module URL or install link"
+
+#. mitm/manager.rs:585
+msgid "模块已存在或正在导入"
+msgstr "The module already exists or is being imported"
+
+#. mitm/manager.rs:625
+msgid "无效的模块排序方向"
+msgstr "Invalid module sort direction"
+
+#. mitm/manager.rs:634
+msgid "无效的模块开关"
+msgstr "Invalid module switch"
+
+#. mitm/manager.rs:659
+msgid "脚本确认已失效"
+msgstr "The script confirmation expired"
+
+#. mitm/manager.rs:662
+msgid "脚本确认上下文已变化"
+msgstr "The script confirmation context changed"
+
+#. mitm/manager.rs:669
+msgid "模块内容已变化，请重新确认"
+msgstr "The module content changed; confirm again"
+
+#. mitm/manager.rs:679
+msgid "模块参数已变化，请重新打开"
+msgstr "The module arguments changed; open it again"
+
+#. mitm/manager.rs:697
+msgid "附件文件名无效"
+msgstr "Invalid attachment file name"
+
+#. mitm/manager.rs:703
+msgid "未知的 MITM 模块操作"
+msgstr "Unknown MITM module action"
+
+#. mitm/manager.rs:785
+msgid "MITM 模块下载任务中断"
+msgstr "The MITM module download task was interrupted"
+
+#. mitm/manager.rs:833
+msgid "附件已变化，未应用旧草稿；请重新选择附件名称"
+msgstr "The attachment changed and the old draft was not applied; choose the attachment name again"
+
+#. mitm/manager.rs:838
+msgid "模块正文已变化，未应用旧下载结果"
+msgstr "The module content changed; the old download result was not applied"
+
+#. mitm/manager.rs:867
+msgid "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入"
+msgstr "Module saved; plain rules apply to this program's core, rewrites and scripts do not run yet"
+
+#. mitm/manager.rs:870
+msgid "模块已保存；{} 项资源下载失败，保留可用的旧缓存"
+msgstr "Module saved; {} resources failed to download, usable old caches are kept"
+
+#. mitm/manager.rs:880
+msgid "模块不是 UTF-8 文本"
+msgstr "The module is not UTF-8 text"
+
+#. mitm/manager.rs:889
+msgid "附件名称已存在，请重新打开规则草稿"
+msgstr "The attachment name already exists; open the rule draft again"
+
+#. mitm/manager.rs:922
+msgid "MITM 文件超过 16 MiB"
+msgstr "The MITM file exceeds 16 MiB"
+
+#. mitm/modules.rs:115
+msgid "MITM 目录越界"
+msgstr "MITM folder out of bounds"
+
+#. mitm/modules.rs:121
+msgid "MITM 子目录越界"
+msgstr "MITM subfolder out of bounds"
+
+#. mitm/modules.rs:129
+msgid "MITM 模块索引损坏"
+msgstr "The MITM module index is corrupted"
+
+#. mitm/modules.rs:137
+msgid "MITM 模块 ID 重复"
+msgstr "Duplicate MITM module ID"
+
+#. mitm/modules.rs:148
+msgid "无法读取 MITM 模块正文"
+msgstr "Cannot read the MITM module content"
+
+#. mitm/modules.rs:166
+msgid "旧模块不是 UTF-8"
+msgstr "The old module is not UTF-8"
+
+#. mitm/modules.rs:171
+msgid "模块索引保存失败且正文回滚失败：{}"
+msgstr "Saving the module index failed and rolling back the content failed: {}"
+
+#. mitm/modules.rs:189
+msgid "MITM 模块 ID 已存在"
+msgstr "The MITM module ID already exists"
+
+#. mitm/modules.rs:193
+msgid "无效的 MITM 模块"
+msgstr "Invalid MITM module"
+
+#. mitm/modules.rs:228
+msgid "MITM 模块已被删除"
+msgstr "The MITM module was deleted"
+
+#. mitm/modules.rs:230
+msgid "MITM 模块同步地址已变化，丢弃旧下载结果"
+msgstr "The MITM module's sync address changed; the old download result is discarded"
+
+#. mitm/modules.rs:352
+msgid "MITM 模块顺序与当前列表不一致"
+msgstr "The MITM module order does not match the current list"
+
+#. mitm/modules.rs:361
+msgid "MITM 资源超过 16 MiB"
+msgstr "The MITM resource exceeds 16 MiB"
+
+#. mitm/modules.rs:367
+msgid "MITM 资源缓存内容与哈希不符"
+msgstr "The cached MITM resource does not match its hash"
+
+#. mitm/modules.rs:408
+msgid "MITM 资源地址不是 HTTP/HTTPS"
+msgstr "The MITM resource address is not HTTP/HTTPS"
+
+#. mitm/modules.rs:434
+msgid "远程模块不保存本地附件"
+msgstr "Remote modules do not keep local attachments"
+
+#. mitm/modules.rs:451
+msgid "MITM 模块同步地址已变化"
+msgstr "The MITM module's sync address changed"
+
+#. mitm/modules.rs:572
+msgid "MITM 清理路径越界"
+msgstr "MITM cleanup path out of bounds"
+
+#. mitm/modules.rs:621
+msgid "MITM 资源缓存文件名无效"
+msgstr "Invalid MITM resource cache file name"
+
+#. mitm/modules.rs:680
+msgid "MITM 资源下载失败，请检查网络或证书"
+msgstr "MITM resource download failed; check the network or certificate"
+
+#. mitm/modules.rs:682
+msgid "MITM 资源下载失败：HTTP {}"
+msgstr "MITM resource download failed: HTTP {}"
+
+#. mitm/modules.rs:701
+msgid "MITM 资源使用不支持的响应压缩"
+msgstr "The MITM resource uses an unsupported response compression"
+
+#. mitm/modules.rs:710
+msgid "读取 MITM 资源失败"
+msgstr "Reading the MITM resource failed"
+
+#. mitm/network.rs:40
+msgid "Fake-IP 过滤"
+msgstr "Fake-IP filter"
+
+#. mitm/network.rs:43
+msgid "路由地址"
+msgstr "Route addresses"
+
+#. mitm/network.rs:44
+msgid "排除路由地址"
+msgstr "Route exclude addresses"
+
+#. mitm/network.rs:107
+msgid "添加 {}"
+msgstr "Add {}"
+
+#. mitm/network.rs:110
+msgid "替换为 {}"
+msgstr "Replace with {}"
+
+#. mitm/network.rs:114
+msgid "在前面添加 {}"
+msgstr "Prepend {}"
+
+#. mitm/network.rs:206
+msgid "{}: 已被模块 {} 覆盖"
+msgstr "{}: overridden by module {}"
+
+#. mitm/protobuf.rs:154
+msgid "解压后超过 {} MB，显示压缩数据"
+msgstr "Over {} MB when decompressed; showing the compressed data"
+
+#. mitm/proxy.rs:81
+msgid "无法监听 MITM 端口 {}"
+msgstr "Cannot listen on MITM port {}"
+
+#. mitm/proxy.rs:130
+msgid "无法启动 MITM 线程"
+msgstr "Cannot start the MITM thread"
+
+#. mitm/proxy.rs:188
+msgid "MITM 主机列表状态不可用"
+msgstr "The MITM host list state is unavailable"
+
+#. mitm/proxy.rs:194
+msgid "MITM 模块设置状态不可用"
+msgstr "The MITM module settings state is unavailable"
+
+#. mitm/proxy.rs:321
+msgid "没有可用的上游根证书，无法验证目标服务器"
+msgstr "No upstream root certificates are available to verify the server"
+
+#. mitm/proxy.rs:330
+msgid "客户端未发送请求"
+msgstr "The client sent no request"
+
+#. mitm/proxy.rs:372
+msgid "TLS 内没有请求"
+msgstr "No request inside TLS"
+
+#. mitm/proxy.rs:420
+msgid "MITM 转发失败：{}"
+msgstr "MITM forwarding failed: {}"
+
+#. mitm/proxy.rs:474
+msgid "HTTP 代理请求目标无效：{}"
+msgstr "Invalid HTTP proxy request target: {}"
+
+#. mitm/proxy.rs:479
+msgid "非 CONNECT 的 HTTPS 请求不受支持"
+msgstr "HTTPS requests other than CONNECT are not supported"
+
+#. mitm/proxy.rs:516
+msgid "改写后的 URL 不是 HTTP，无法在明文连接上转发"
+msgstr "The rewritten URL is not HTTP and cannot be forwarded on a plain connection"
+
+#. mitm/proxy.rs:550
+msgid "无法连接上游代理 {}"
+msgstr "Cannot connect to the upstream proxy {}"
+
+#. mitm/proxy.rs:555
+msgid "无法解析上游主机"
+msgstr "Cannot resolve the upstream host"
+
+#. mitm/proxy.rs:598
+msgid "上游转发失败"
+msgstr "Upstream forwarding failed"
+
+#. mitm/proxy.rs:689
+msgid "无效的上游主机名"
+msgstr "Invalid upstream hostname"
+
+#. mitm/proxy.rs:696
+msgid "上游 TLS 握手失败"
+msgstr "Upstream TLS handshake failed"
+
+#. mitm/proxy.rs:714
+msgid "上游未返回响应"
+msgstr "The upstream returned no response"
+
+#. mitm/proxy.rs:735
+msgid "改写后的 URL 不是 HTTPS，无法在解密的连接上转发"
+msgstr "The rewritten URL is not HTTPS and cannot be forwarded on a decrypted connection"
+
+#. mitm/proxy.rs:831
+msgid "{}：无法读取脚本文件"
+msgstr "{}: cannot read the script file"
+
+#. mitm/proxy.rs:1121
+msgid "读取响应 body 失败"
+msgstr "Reading the response body failed"
+
+#. mitm/proxy.rs:1123
+msgid "上游响应 body 提前结束"
+msgstr "The upstream response body ended early"
+
+#. mitm/proxy.rs:1185
+msgid "chunk 长度行提前结束"
+msgstr "A chunk length line ended early"
+
+#. mitm/proxy.rs:1188
+msgid "无效的 chunk 长度"
+msgstr "Invalid chunk length"
+
+#. mitm/proxy.rs:1206
+msgid "chunk body 提前结束"
+msgstr "A chunk body ended early"
+
+#. mitm/proxy.rs:1213
+msgid "chunk 结束符无效"
+msgstr "Invalid chunk terminator"
+
+#. mitm/proxy.rs:1250
+msgid "请求传输编码冲突或不受支持"
+msgstr "The request's transfer encoding conflicts or is not supported"
+
+#. mitm/proxy.rs:1255
+msgid "重复的 Content-Length"
+msgstr "Duplicate Content-Length"
+
+#. mitm/proxy.rs:1259
+msgid "无效的 Content-Length"
+msgstr "Invalid Content-Length"
+
+#. mitm/proxy.rs:1315
+msgid "上传 chunk 长度行提前结束"
+msgstr "An upload chunk length line ended early"
+
+#. mitm/proxy.rs:1326
+msgid "上传 trailers 无效"
+msgstr "Invalid upload trailers"
+
+#. mitm/proxy.rs:1339
+msgid "上传大小溢出"
+msgstr "Upload size overflow"
+
+#. mitm/proxy.rs:1343
+msgid "上传 chunk 结束符无效"
+msgstr "Invalid upload chunk terminator"
+
+#. mitm/proxy.rs:1403
+msgid "trailers 过长"
+msgstr "Trailers are too long"
+
+#. mitm/proxy.rs:1406
+msgid "trailers 提前结束"
+msgstr "Trailers ended early"
+
+#. mitm/proxy.rs:1429
+msgid "响应长度溢出"
+msgstr "Response length overflow"
+
+#. mitm/proxy.rs:1448
+msgid "响应转发中断：{}"
+msgstr "Response forwarding interrupted: {}"
+
+#. mitm/proxy.rs:1587
+msgid "上游代理没有响应"
+msgstr "The upstream proxy did not respond"
+
+#. mitm/proxy.rs:1596
+msgid "上游代理拒绝 CONNECT {}:{}：{}"
+msgstr "The upstream proxy refused CONNECT {}:{}: {}"
+
+#. mitm/proxy.rs:1621
+msgid "上游没有最终响应"
+msgstr "The upstream sent no final response"
+
+#. mitm/proxy.rs:1627
+msgid "上游状态行无效"
+msgstr "Invalid upstream status line"
+
+#. mitm/proxy.rs:1629
+msgid "当前 MITM 不支持连接升级"
+msgstr "MITM does not support connection upgrades yet"
+
+#. mitm/proxy.rs:1635
+msgid "上游状态码无效"
+msgstr "Invalid upstream status code"
+
+#. mitm/proxy.rs:1638
+msgid "上游中间响应过多"
+msgstr "Too many interim upstream responses"
+
+#. mitm/proxy.rs:1651
+msgid "请求头超过 64 KiB"
+msgstr "The request headers exceed 64 KiB"
+
+#. mitm/proxy.rs:1662
+msgid "请求头意外结束"
+msgstr "The request headers ended unexpectedly"
+
+#. mitm/proxy.rs:1697
+msgid "body 超过 {} 字节上限"
+msgstr "The body exceeds the {}-byte limit"
+
+#. mitm/proxy.rs:1729
+msgid "chunk 长度行过长"
+msgstr "A chunk length line is too long"
+
+#. mitm/proxy.rs:1768
+msgid "行超过 64 KiB"
+msgstr "A line exceeds 64 KiB"
+
+#. mitm/proxy.rs:2113
+msgid "交换中断（客户端或上游连接未正常完成）"
+msgstr "Exchange interrupted (the client or upstream connection did not finish normally)"
+
+#. mitm/proxy.rs:2282
+msgid "记录已不在缓存中（可能已被数量或字节上限清理）。"
+msgstr "The record is no longer cached (it may have been cleared by the count or byte limit)."
+
+#. mitm/proxy.rs:2287
+msgid "状态 {} · 耗时 {} ms · 请求 {} B · 响应 {} B\n"
+msgstr "Status {} · {} ms · request {} B · response {} B\n"
+
+#. mitm/proxy.rs:2291
+msgid "错误 {}\n"
+msgstr "Error {}\n"
+
+#. mitm/proxy.rs:2294
+msgid "连接 {}\n"
+msgstr "Connection {}\n"
+
+#. mitm/proxy.rs:2298
+msgid "动作 {}{}{}\n"
+msgstr "Action {}{}{}\n"
+
+#. mitm/proxy.rs:2312
+msgid "\n请求头\n"
+msgstr "\nRequest headers\n"
+
+#. mitm/proxy.rs:2314
+msgid "\n请求 body\n"
+msgstr "\nRequest body\n"
+
+#. mitm/proxy.rs:2316
+msgid "\n响应头\n"
+msgstr "\nResponse headers\n"
+
+#. mitm/proxy.rs:2318
+msgid "\n响应 body\n"
+msgstr "\nResponse body\n"
+
+#. mitm/proxy.rs:2344
+msgid "（空）\n"
+msgstr "(empty)\n"
+
+#. mitm/proxy.rs:2357
+msgid "（图片，{} 字节）\n"
+msgstr "(image, {} bytes)\n"
+
+#. mitm/proxy.rs:2362
+msgid "（未解码的 {}，{} 字节）\n"
+msgstr "(undecoded {}, {} bytes)\n"
+
+#. mitm/proxy.rs:2368
+msgid "（二进制，{} 字节）\n"
+msgstr "(binary, {} bytes)\n"
+
+#. mitm/proxy.rs:2379
+msgid "（body 已截断）\n"
+msgstr "(body truncated)\n"
+
+#. mitm/rewrite.rs:129
+msgid "无法读取脚本行"
+msgstr "Cannot read the script line"
+
+#. mitm/rewrite.rs:136
+msgid "缺少 pattern"
+msgstr "Missing pattern"
+
+#. mitm/rewrite.rs:143
+msgid "缺少 script-path"
+msgstr "Missing script-path"
+
+#. mitm/rewrite.rs:145
+msgid "脚本文件无效"
+msgstr "Invalid script file"
+
+#. mitm/rewrite.rs:194
+msgid "正则无效：{}"
+msgstr "Invalid regex: {}"
+
+#. mitm/rewrite.rs:219
+msgid "引号不完整"
+msgstr "Unclosed quote"
+
+#. mitm/rewrite.rs:220
+msgid "空行"
+msgstr "Empty line"
+
+#. mitm/rewrite.rs:243
+msgid "无法识别的 URL 重写类型"
+msgstr "Unrecognized URL rewrite type"
+
+#. mitm/rewrite.rs:251
+msgid "缺少 http-request / http-response"
+msgstr "Missing http-request / http-response"
+
+#. mitm/rewrite.rs:253
+msgid "缺少 URL 模式"
+msgstr "Missing URL pattern"
+
+#. mitm/rewrite.rs:255
+msgid "缺少操作"
+msgstr "Missing action"
+
+#. mitm/rewrite.rs:263
+msgid "无法识别的头部重写"
+msgstr "Unrecognized header rewrite"
+
+#. mitm/rewrite.rs:293
+msgid "正文重写需要成对的正则与替换"
+msgstr "A body rewrite needs regex and replacement pairs"
+
+#. mitm/rewrite.rs:323
+msgid "本地映射文件无效"
+msgstr "Invalid local mapping file"
+
+#. mitm/rewrite.rs:330
+msgid "无法识别的 data-type"
+msgstr "Unrecognized data-type"
+
+#. mitm/rewrite.rs:341
+msgid "状态码无效"
+msgstr "Invalid status code"
+
+#. mitm/rewrite.rs:444
+msgid "jq 程序"
+msgstr "jq program"
+
+#. mitm/rewrite.rs:454
+msgid "jq 程序无法解析"
+msgstr "The jq program cannot be parsed"
+
+#. mitm/rewrite.rs:455
+msgid "jq 程序无法编译"
+msgstr "The jq program cannot be compiled"
+
+#. mitm/rewrite.rs:456
+msgid "正文不是 JSON：{}"
+msgstr "The body is not JSON: {}"
+
+#. mitm/rewrite.rs:458
+msgid "jq 没有输出"
+msgstr "jq produced no output"
+
+#. mitm/rewrite.rs:459
+msgid "jq 运行失败：{}"
+msgstr "jq failed: {}"
+
+#. mitm/runtime.rs:79
+msgid "配置 rules 必须是列表，无法加入模块规则"
+msgstr "The profile's rules must be a list to add module rules"
+
+#. mitm/script.rs:482
+msgid "脚本超过 {} 秒未完成"
+msgstr "The script did not finish within {} seconds"
+
+#. mitm/tasks.rs:65
+msgid "缺少 cronexp"
+msgstr "Missing cronexp"
+
+#. mitm/tasks.rs:66
+msgid "缺少 event-name"
+msgstr "Missing event-name"
+
+#. mitm/tasks.rs:70
+msgid "缺少脚本名称"
+msgstr "Missing script name"
+
+#. mitm/tasks.rs:111
+msgid "无法读取定时字段 {}"
+msgstr "Cannot read schedule field {}"
+
+#. mitm/tasks.rs:134
+msgid "定时字段超出范围：{}"
+msgstr "Schedule field out of range: {}"
+
+#. mitm/tasks.rs:149
+msgid "定时表达式需要 5 或 6 个字段：{}"
+msgstr "A schedule expression needs 5 or 6 fields: {}"
+
+#. mitm/tasks.rs:188
+msgid "无法读取脚本文件"
+msgstr "Cannot read the script file"
+
+#. mitm/tasks.rs:222
+msgid "脚本已运行完毕，没有输出"
+msgstr "The script finished without output"
+
+#. mitm_find_ui.rs:28
+msgid "查找中…"
+msgstr "Searching…"
+
+#. mitm_find_ui.rs:30
+msgid "查找失败或超时"
+msgstr "Search failed or timed out"
+
+#. mitm_find_ui.rs:34
+msgid "无结果"
+msgstr "No results"
+
+#. mitm_hosts_ui.rs:59
+msgid "{}不能为空"
+msgstr "{} cannot be empty"
+
+#. mitm_hosts_ui.rs:60
+msgid "{}当前已存在"
+msgstr "{} already exists"
+
+#. mitm_hosts_ui.rs:62
+msgid "{}只能是一项"
+msgstr "{} can only be one item"
+
+#. mitm_ui.rs:74
+msgid "正文已清理"
+msgstr "Body cleared"
+
+#. mitm_ui.rs:95
+msgid "普通文本"
+msgstr "Plain text"
+
+#. mitm_ui.rs:232
+msgid "此模块面向 {} 编写，仍可尝试应用。"
+msgstr "This module is written for {}; you can still try applying it."
+
+#. mitm_ui.rs:240
+msgid "模块要求 {}，本设备不满足，可能无法按预期工作。"
+msgstr "The module requires {}, which this device does not meet; it may not work as expected."
+
+#. mitm_ui.rs:316
+msgid "客户端地址"
+msgstr "Client addresses"
+
+#. mitm_ui.rs:316
+msgid "开启 TUN 时，本机应用的来源是 TUN 地址；列表不包含它时，本机应用的流量不会被解密。"
+msgstr "With TUN on, local apps come from the TUN address; if the list does not include it, their traffic is not decrypted."
+
+#. mitm_ui.rs:317
+msgid "不校验证书的主机"
+msgstr "Hosts without certificate checks"
+
+#. mitm_ui.rs:336
+msgid "分流规则"
+msgstr "Routing rules"
+
+#. mitm_ui.rs:340
+msgid "忽略的行"
+msgstr "Ignored lines"
+
+#. mitm_ui.rs:366
+msgid "分流规则排在配置自身的规则之前。"
+msgstr "Routing rules come before the profile's own rules."
+
+#. mitm_ui.rs:368
+msgid " 模块里的 URL-REGEX 和 USER-AGENT 规则已改成 URL 重写，逐个请求判断：明文 HTTP 请求都会判断，HTTPS 只在 MITM 主机名里的连接上判断。"
+msgstr " The module's URL-REGEX and USER-AGENT rules became URL rewrites, checked per request: every plain HTTP request is checked, HTTPS only on connections to MITM hostnames."
+
+#. mitm_ui.rs:419
+msgid "未使用的节：{}"
+msgstr "Unused sections: {}"
+
+#. mitm_ui.rs:420
+msgid "不会对全部主机关闭证书校验"
+msgstr "Certificate checks are not turned off for every host"
+
+#. mitm_ui.rs:421
+msgid "模块的规则排在最前面，兜底规则会盖住后面的所有规则"
+msgstr "Module rules go first, so a final rule would hide every rule after it"
+
+#. mitm_ui.rs:422
+msgid "这类规则依赖 FlClash 读不到的设备或网络信息"
+msgstr "This rule needs device or network details FlClash cannot read"
+
+#. mitm_ui.rs:423
+msgid "这一行的使用条件在本设备上不满足"
+msgstr "This line’s requirement is not met on this device"
+
+#. mitm_ui.rs:424
+msgid "未使用的设置"
+msgstr "Unused setting"
+
+#. mitm_ui.rs:425
+msgid "不支持此脚本类型"
+msgstr "This script type is not supported"
+
+#. mitm_ui.rs:426
+msgid "不支持此事件"
+msgstr "This event is not supported"
+
+#. mitm_ui.rs:427
+msgid "已被参数关闭"
+msgstr "Turned off by an argument"
+
+#. mitm_ui.rs:428
+msgid "无法转换为内核规则"
+msgstr "Cannot convert to a core rule"
+
+#. mitm_ui.rs:429
+msgid "URL-REGEX 和 USER-AGENT 规则只能用 REJECT 类策略"
+msgstr "URL-REGEX and USER-AGENT rules only take a REJECT policy"
+
+#. mitm_ui.rs:430
+msgid "不支持条件重写"
+msgstr "Conditional rewrites are not supported"
+
+#. mitm_ui.rs:431
+msgid "缺少本地附件"
+msgstr "Missing local attachment"
+
+#. mitm_ui.rs:432
+msgid "资源尚未下载"
+msgstr "The resource is not downloaded yet"
+
+#. mitm_ui.rs:433
+msgid "无法解析此行"
+msgstr "Cannot parse this line"
+
+#. network.rs:137
+msgid "未知的栈模式"
+msgstr "Unknown stack mode"
+
+#. network.rs:140
+msgid "未知的网卡名称模式"
+msgstr "Unknown interface name mode"
+
+#. network.rs:143
+msgid "网卡名称过长"
+msgstr "The interface name is too long"
+
+#. network.rs:145
+msgid "TCP 保持活动空闲时间"
+msgstr "TCP keep-alive idle"
+
+#. network.rs:145
+msgid "TCP保持活动间隔"
+msgstr "TCP keep-alive interval"
+
+#. network.rs:147
+msgid "{}必须在 0 到 {} 之间"
+msgstr "{} must be between 0 and {}"
+
+#. network.rs:151
+msgid "绕过域名过多或过长"
+msgstr "Too many or too long bypass domains"
+
+#. network.rs:154
+msgid "PAC 脚本过长"
+msgstr "The PAC script is too long"
+
+#. network.rs:158
+msgid "认证账号或密码无效"
+msgstr "Invalid authentication account or password"
+
+#. network.rs:170
+msgid "{}必须是数字"
+msgstr "{} must be a number"
+
+#. network.rs:210
+msgid "账号不能为空"
+msgstr "The account cannot be empty"
+
+#. network.rs:213
+msgid "账号最多{}个字符"
+msgstr "The account can be at most {} characters"
+
+#. network.rs:220
+msgid "密码不能为空"
+msgstr "The password cannot be empty"
+
+#. network.rs:223
+msgid "密码最多{}个字符"
+msgstr "The password can be at most {} characters"
+
+#. network.rs:227
+msgid "未知的网络设置"
+msgstr "Unknown network setting"
+
+#. on_demand.rs:14
+msgid "SSID不能为空"
+msgstr "The SSID cannot be empty"
+
+#. on_demand.rs:17
+msgid "SSID最多{}个字符"
+msgstr "The SSID can be at most {} characters"
+
+#. on_demand.rs:20
+msgid "SSID当前已存在"
+msgstr "The SSID already exists"
+
+#. on_demand.rs:33
+msgid "SSID不存在"
+msgstr "The SSID does not exist"
+
+#. on_demand.rs:54
+msgid "未知的按需运行设置"
+msgstr "Unknown on-demand setting"
+
+#. override_form.rs:76
+msgid "设置项"
+msgstr "settings"
+
+#. override_form.rs:94
+msgid "服务器"
+msgstr "Server"
+
+#. override_form.rs:96
+msgid "同步间隔（分钟）"
+msgstr "Sync interval (minutes)"
+
+#. override_form.rs:98
+msgid "写入系统"
+msgstr "Write to system"
+
+#. override_form.rs:98
+msgid "写入系统会同时设置系统时钟，Android 上不生效。"
+msgstr "Writing to the system also sets the system clock; it has no effect on Android."
+
+#. override_form.rs:110
+msgid "覆盖目标地址"
+msgstr "Override destination"
+
+#. override_form.rs:111
+msgid "强制DNS映射"
+msgstr "Force DNS mapping"
+
+#. override_form.rs:111
+msgid "强制 DNS 映射对通过 DNS 映射得到域名的连接也进行嗅探。"
+msgstr "Force DNS mapping also sniffs connections whose domain came from DNS mapping."
+
+#. override_form.rs:112
+msgid "解析纯IP"
+msgstr "Parse pure IP"
+
+#. override_form.rs:113
+msgid "强制嗅探域名"
+msgstr "Force domains"
+
+#. override_form.rs:113
+msgid "强制嗅探域名中的域名同样会被嗅探，其余已有域名的连接不嗅探。"
+msgstr "Force domains are sniffed too; other connections that already have a domain are left alone."
+
+#. override_form.rs:114
+msgid "跳过域名"
+msgstr "Skip domains"
+
+#. override_form.rs:115
+msgid "跳过来源地址"
+msgstr "Skip source addresses"
+
+#. override_form.rs:116
+msgid "跳过目标地址"
+msgstr "Skip destination addresses"
+
+#. override_form.rs:134
+msgid "关闭 DNS 后将使用系统 DNS。"
+msgstr "With DNS off, the system DNS is used."
+
+#. override_form.rs:135
+msgid "监听"
+msgstr "Listen"
+
+#. override_form.rs:136
+msgid "监听路由标记"
+msgstr "Listen routing mark"
+
+#. override_form.rs:136
+msgid "监听路由标记仅在 Linux 生效。"
+msgstr "Listen routing mark works only on Linux."
+
+#. override_form.rs:137
+msgid "使用Hosts"
+msgstr "Use hosts"
+
+#. override_form.rs:138
+msgid "使用系统Hosts"
+msgstr "Use system hosts"
+
+#. override_form.rs:140
+msgid "IPv6超时（毫秒）"
+msgstr "IPv6 timeout (ms)"
+
+#. override_form.rs:141
+msgid "遵守规则"
+msgstr "Respect rules"
+
+#. override_form.rs:141
+msgid "遵守规则使 DNS 连接遵守规则，需配置 Proxy Server Nameserver。"
+msgstr "Respect rules makes DNS connections follow the rules; it needs Proxy Server Nameserver."
+
+#. override_form.rs:143
+msgid "缓存算法"
+msgstr "Cache algorithm"
+
+#. override_form.rs:144
+msgid "缓存大小"
+msgstr "Cache size"
+
+#. override_form.rs:148
+msgid "Fake-IP范围"
+msgstr "Fake-IP range"
+
+#. override_form.rs:149
+msgid "Fake-IP范围（IPv6）"
+msgstr "Fake-IP range (IPv6)"
+
+#. override_form.rs:150
+msgid "Fake-IP过滤"
+msgstr "Fake-IP filter"
+
+#. override_form.rs:150
+msgid "这些域名不使用 Fake-IP，返回真实 IP；过滤模式为 whitelist 时则只有它们使用 Fake-IP。"
+msgstr "These domains get real IPs instead of Fake-IPs. In whitelist mode, only they get Fake-IPs."
+
+#. override_form.rs:151
+msgid "Fake-IP过滤模式"
+msgstr "Fake-IP filter mode"
+
+#. override_form.rs:153
+msgid "用于解析其他 DNS 服务器的域名，只能填写 IP 地址。"
+msgstr "Resolves the hostnames of the other DNS servers. Use IP addresses only."
+
+#. override_form.rs:154
+msgid "匹配的域名改用此处指定的 DNS 服务器，优先于 Nameserver 和 Fallback。"
+msgstr "Matching domains use the DNS server given here instead of Nameserver and Fallback."
+
+#. override_form.rs:155
+msgid "默认使用的 DNS 服务器，如 223.5.5.5、tls://1.1.1.1、https://dns.google/dns-query。"
+msgstr "The default DNS servers, such as 223.5.5.5, tls://1.1.1.1 or https://dns.google/dns-query."
+
+#. override_form.rs:156
+msgid "Nameserver 的结果被 Fallback 过滤判定为污染时，改用这些服务器的结果。"
+msgstr "Used instead of Nameserver when the fallback filter treats its answer as polluted."
+
+#. override_form.rs:158
+msgid "仅用于解析代理服务器的域名。"
+msgstr "Resolves proxy server hostnames only."
+
+#. override_form.rs:159
+msgid "匹配的代理服务器域名改用此处指定的 DNS 服务器，优先于 Proxy Server Nameserver。"
+msgstr "Matching proxy server hostnames use the DNS server given here instead of Proxy Server Nameserver."
+
+#. override_form.rs:160
+msgid "用于解析直连连接的域名。"
+msgstr "Resolves domains for connections that go direct."
+
+#. override_form.rs:162
+msgid "Fallback过滤"
+msgstr "Fallback filter"
+
+#. override_form.rs:164
+msgid "属于这些 GeoSite 分类的域名直接使用 Fallback 解析。"
+msgstr "Domains in these GeoSite categories are resolved by Fallback directly."
+
+#. override_form.rs:165
+msgid "Nameserver 返回这些网段内的 IP 时，改用 Fallback 的结果。"
+msgstr "When Nameserver returns an IP in these ranges, the Fallback answer is used."
+
+#. override_form.rs:166
+msgid "这些域名直接使用 Fallback 解析。"
+msgstr "These domains are resolved by Fallback directly."
+
+#. override_form.rs:178
+msgid "TCP 拥塞控制"
+msgstr "TCP congestion control"
+
+#. override_form.rs:178
+msgid "TCP 拥塞控制仅在 mips 栈生效。"
+msgstr "TCP congestion control works only with the mips stack."
+
+#. override_form.rs:179
+msgid "严格路由"
+msgstr "Strict route"
+
+#. override_form.rs:179
+msgid "严格路由防止 DNS 等流量绕过虚拟网卡，关闭 IPv6 时会阻断本机的 IPv6 连接。"
+msgstr "Strict route keeps DNS and other traffic from bypassing TUN; with IPv6 off it blocks this device's IPv6 connections."
+
+#. override_form.rs:182
+msgid "DNS劫持"
+msgstr "DNS hijacking"
+
+#. override_form.rs:182
+msgid "未添加时劫持所有发往 53 端口的 DNS 请求（any:53）。"
+msgstr "Without this entry, TUN hijacks every DNS query to port 53 (any:53)."
+
+#. override_form.rs:183
+msgid "UDP 超时"
+msgstr "UDP timeout"
+
+#. override_form.rs:183
+msgid "UDP 超时以秒为单位，仅在 gvisor、system 和 mixed 栈生效。"
+msgstr "The UDP timeout is in seconds and works only with the gvisor, system and mixed stacks."
+
+#. override_form.rs:184
+msgid "禁用ICMP转发"
+msgstr "Disable ICMP forwarding"
+
+#. override_form.rs:184
+msgid "禁用 ICMP 转发后由虚拟网卡直接应答 ping，ping 将不再显示真实延迟。"
+msgstr "With ICMP forwarding off, TUN answers ping itself, so ping no longer shows the real delay."
+
+#. override_form.rs:233
+msgid "统一延迟"
+msgstr "Unified delay"
+
+#. override_form.rs:234
+msgid "TCP并发"
+msgstr "TCP concurrent"
+
+#. override_form.rs:235
+msgid "开启 IPv6 后才会接收 IPv6 流量。"
+msgstr "IPv6 traffic is received only while IPv6 is on."
+
+#. override_form.rs:236
+msgid "Geo低内存模式"
+msgstr "Geo low-memory mode"
+
+#. override_form.rs:273
+msgid "{}覆写需要 YAML 对象"
+msgstr "{} override needs a YAML object"
+
+#. override_form.rs:381
+msgid "{}设置需要 YAML 对象"
+msgstr "{} settings need a YAML object"
+
+#. override_form.rs:409
+msgid "已开启 · {} 项设置"
+msgstr "On · {} settings"
+
+#. override_form.rs:410
+msgid "{} 项设置"
+msgstr "{} settings"
+
+#. override_form.rs:423
+msgid "{}不能小于 {}"
+msgstr "{} cannot be less than {}"
+
+#. override_form.rs:425
+msgid "{}必须在 {} 到 {} 之间"
+msgstr "{} must be between {} and {}"
+
+#. override_form.rs:432
+msgid "请输入域名或 IP 地址"
+msgstr "Enter a domain or an IP address"
+
+#. override_form.rs:438
+msgid "{}不是有效的链接"
+msgstr "{} is not a valid link"
+
+#. override_form.rs:443
+msgid "请输入地址和端口，如 0.0.0.0:1053"
+msgstr "Enter an address and port such as 0.0.0.0:1053"
+
+#. override_form.rs:446
+msgid "{}不是有效的网段，如 198.18.0.1/16"
+msgstr "{} is not a valid subnet, such as 198.18.0.1/16"
+
+#. override_form.rs:450
+msgid "{}：{} 不是有效的网段"
+msgstr "{}: {} is not a valid subnet"
+
+#. override_form.rs:499
+msgid "{} · 端口"
+msgstr "{} · port"
+
+#. override_form.rs:508
+msgid "{} · 覆盖目标地址"
+msgstr "{} · override destination"
+
+#. override_form.rs:518
+msgid "添加{}"
+msgstr "Add {}"
+
+#. override_form.rs:535
+msgid "未知设置项"
+msgstr "Unknown setting"
+
+#. platform.rs:52
+msgid "无法定位 Program Files（{}）"
+msgstr "Cannot locate Program Files ({})"
+
+#. platform.rs:64
+msgid "此平台没有 Program Files"
+msgstr "This platform has no Program Files"
+
+#. platform.rs:91
+msgid "已取消管理员授权"
+msgstr "Administrator authorization cancelled"
+
+#. platform.rs:93
+msgid "无法请求管理员授权"
+msgstr "Cannot request administrator authorization"
+
+#. platform.rs:96
+msgid "无法跟踪管理员进程"
+msgstr "Cannot track the administrator process"
+
+#. platform.rs:103
+msgid "管理员进程未在 {} 秒内结束"
+msgstr "The administrator process did not finish within {} seconds"
+
+#. platform.rs:110
+msgid "此平台不支持管理员授权"
+msgstr "This platform does not support administrator authorization"
+
+#. platform.rs:130
+msgid "无法以管理员身份启动"
+msgstr "Cannot start as administrator"
+
+#. platform.rs:140
+msgid "选择模块附件"
+msgstr "Choose module attachment"
+
+#. platform.rs:140
+msgid "导入 MITM 模块"
+msgstr "Import MITM module"
+
+#. platform.rs:143
+msgid "此平台尚未接入模块文件选择器"
+msgstr "This platform has no module file picker yet"
+
+#. platform.rs:162
+msgid "选择替换配置文件"
+msgstr "Choose replacement profile file"
+
+#. platform.rs:179
+msgid "此平台尚未接入文件选择器"
+msgstr "This platform has no file picker yet"
+
+#. platform.rs:213
+msgid "此平台尚未接入配置文件选择器"
+msgstr "This platform has no profile file picker yet"
+
+#. platform.rs:221
+msgid "导出配置"
+msgstr "Export profile"
+
+#. platform.rs:237
+msgid "此平台尚未接入日志导出文件选择器"
+msgstr "This platform has no log export file picker yet"
+
+#. platform.rs:246
+msgid "此平台尚未接入证书保存选择器"
+msgstr "This platform has no certificate save picker yet"
+
+#. platform.rs:254
+msgid "导出交换记录"
+msgstr "Export exchanges"
+
+#. platform.rs:260
+msgid "此平台尚未接入 HAR 保存选择器"
+msgstr "This platform has no HAR save picker yet"
+
+#. platform.rs:313
+msgid "打开文件选择器失败：{}"
+msgstr "Opening the file picker failed: {}"
+
+#. platform.rs:322
+msgid "此平台请直接输入 ZIP 路径"
+msgstr "On this platform, enter the ZIP path directly"
+
+#. platform.rs:338
+msgid "请先在设置中填写 mihomo.exe 的完整路径"
+msgstr "Enter the full path of mihomo.exe in settings first"
+
+#. platform.rs:342
+msgid "内核路径必须是已存在的可执行文件绝对路径"
+msgstr "The core path must be the absolute path of an existing executable"
+
+#. platform.rs:365
+msgid "无法启动内核，请检查程序路径和权限"
+msgstr "Cannot start the core; check the program path and permissions"
+
+#. platform.rs:404
+msgid "无法创建单实例锁"
+msgstr "Cannot create the single-instance lock"
+
+#. platform.rs:410
+msgid "无法创建窗口唤醒事件"
+msgstr "Cannot create the window wake-up event"
+
+#. platform.rs:573
+msgid "不可用"
+msgstr "Unavailable"
+
+#. platform.rs:617
+msgid "此平台尚未接入剪贴板"
+msgstr "This platform has no clipboard support yet"
+
+#. platform.rs:621
+msgid "此平台尚未接入配置导出文件选择器"
+msgstr "This platform has no profile export file picker yet"
+
+#. platform.rs:743
+msgid "当前平台未实现开机启动"
+msgstr "Launch at startup is not implemented on this platform"
+
+#. ports.rs:11
 msgid "混合端口"
 msgstr "Mixed port"
 
-#. runtime
+#. ports.rs:11
 msgid "Socks端口"
 msgstr "SOCKS port"
 
-#. runtime
+#. ports.rs:11
 msgid "Redir端口"
 msgstr "Redir port"
 
-#. runtime
+#. ports.rs:11
 msgid "Tproxy端口"
 msgstr "TProxy port"
+
+#. ports.rs:40
+msgid "{}必须为数字"
+msgstr "{} must be a number"
+
+#. ports.rs:46
+msgid "{} 必须在 {} 到 {} 之间"
+msgstr "{} must be between {} and {}"
+
+#. ports.rs:50
+msgid "请输入不同的端口"
+msgstr "Please enter a different port"
+
+#. ports.rs:69
+msgid "{} {} 已被占用"
+msgstr "{} {} is in use"
+
+#. profile_ops.rs:46
+msgid "配置文件超过 4 MiB"
+msgstr "The profile file exceeds 4 MiB"
+
+#. profile_ops.rs:48
+msgid "读取配置文件失败"
+msgstr "Reading the profile file failed"
+
+#. profile_ops.rs:54
+msgid "配置编码无效"
+msgstr "Invalid profile encoding"
+
+#. profile_ops.rs:65
+msgid "无法读取选择的配置文件"
+msgstr "Cannot read the chosen profile file"
+
+#. profile_ops.rs:67
+msgid "请选择普通配置文件"
+msgstr "Choose a regular profile file"
+
+#. profile_ops.rs:74
+msgid "配置不是 UTF-8 文本"
+msgstr "The profile is not UTF-8 text"
+
+#. profile_ops.rs:83
+msgid "缺少配置校验内核"
+msgstr "Missing the core that checks profiles"
+
+#. profile_ops.rs:108
+msgid "配置文件已被订阅更新或其它操作修改，请重新打开后编辑"
+msgstr "The profile file was changed by a subscription update or another action; open it again to edit"
+
+#. profile_ops.rs:126
+msgid "请选择导出文件"
+msgstr "Choose an export file"
+
+#. profile_ops.rs:140
+msgid "导出不能覆盖本程序的配置存储文件，请另选位置"
+msgstr "The export cannot overwrite this program's profile storage; choose another location"
+
+#. profile_ops.rs:163
+msgid "导出配置失败，原目标文件已保留"
+msgstr "Exporting the profile failed; the existing target file is kept"
+
+#. profile_ops.rs:168
+msgid "链接太长，无法生成二维码，请使用复制链接"
+msgstr "The link is too long for a QR code; copy the link instead"
+
+#. profile_ops.rs:195
+msgid "二维码显示失败"
+msgstr "The QR code cannot be shown"
+
+#. profile_ops.rs:273
+msgid "重新打开"
+msgstr "Reopen"
+
+#. provider_form.rs:27
+msgid "名称前缀"
+msgstr "Name prefix"
+
+#. provider_form.rs:28
+msgid "名称后缀"
+msgstr "Name suffix"
+
+#. provider_form.rs:30
+msgid "跳过证书验证"
+msgstr "Skip certificate verification"
+
+#. provider_form.rs:31
+msgid "IP 版本"
+msgstr "IP version"
+
+#. provider_form.rs:243
+msgid "添加筛选"
+msgstr "Add filters"
+
+#. proxies.rs:28
+msgid "折叠分组"
+msgstr "Collapsed groups"
+
+#. proxies.rs:29
+msgid "延迟"
+msgstr "Delay"
+
+#. proxies.rs:30
+msgid "宽松"
+msgstr "Loose"
+
+#. proxies.rs:30
+msgid "紧凑"
+msgstr "Compact"
+
+#. proxies.rs:32
+msgid "色块"
+msgstr "Filled"
+
+#. proxies.rs:32
+msgid "纯图标"
+msgstr "Plain"
+
+#. proxies.rs:32
+msgid "隐藏"
+msgstr "Hidden"
+
+#. proxies.rs:34
+msgid "备份的代理显示设置无效"
+msgstr "Invalid proxy display settings in the backup"
+
+#. proxy_dialers.rs:90
+msgid "拨号代理 {} 不存在"
+msgstr "Dialer proxy {} does not exist"
+
+#. proxy_dialers.rs:93
+msgid "{} 经 {} 拨号，而 {} 又会回到 {}，形成环路"
+msgstr "{} dials through {}, and {} leads back to {}, forming a loop"
+
+#. proxy_dialers.rs:139
+msgid "本地代理"
+msgstr "Local proxies"
+
+#. proxy_form.rs:22
+msgid "用户名"
+msgstr "Username"
+
+#. proxy_form.rs:25
+msgid "预共享密钥"
+msgstr "Pre-shared key"
+
+#. proxy_form.rs:26
+msgid "密钥"
+msgstr "Key"
+
+#. proxy_form.rs:27
+msgid "私钥"
+msgstr "Private key"
+
+#. proxy_form.rs:28
+msgid "公钥"
+msgstr "Public key"
+
+#. proxy_form.rs:29
+msgid "私钥密码"
+msgstr "Private key passphrase"
+
+#. proxy_form.rs:30
+msgid "加密方式"
+msgstr "Cipher"
+
+#. proxy_form.rs:33
+msgid "混淆"
+msgstr "Obfuscation"
+
+#. proxy_form.rs:34
+msgid "传输协议"
+msgstr "Transport"
+
+#. proxy_form.rs:36
+msgid "上行带宽"
+msgstr "Upload bandwidth"
+
+#. proxy_form.rs:37
+msgid "下行带宽"
+msgstr "Download bandwidth"
+
+#. proxy_form.rs:41
+msgid "WebSocket 请求头"
+msgstr "WebSocket headers"
+
+#. proxy_form.rs:49
+msgid "HTTP 请求头"
+msgstr "HTTP headers"
+
+#. proxy_form.rs:58
+msgid "请求头"
+msgstr "Request headers"
+
+#. proxy_form.rs:63
+msgid "客户端指纹"
+msgstr "Client fingerprint"
+
+#. proxy_form.rs:66
+msgid "插件"
+msgstr "Plugin"
+
+#. proxy_form.rs:67
+msgid "插件模式"
+msgstr "Plugin mode"
+
+#. proxy_form.rs:68
+msgid "插件主机"
+msgstr "Plugin host"
+
+#. proxy_form.rs:69
+msgid "插件路径"
+msgstr "Plugin path"
+
+#. proxy_form.rs:70
+msgid "插件用户名"
+msgstr "Plugin username"
+
+#. proxy_form.rs:71
+msgid "插件密码"
+msgstr "Plugin password"
+
+#. proxy_form.rs:72
+msgid "协议版本"
+msgstr "Protocol version"
+
+#. proxy_form.rs:75
+msgid "插件加密方式"
+msgstr "Plugin cipher"
+
+#. proxy_form.rs:78
+msgid "协议参数"
+msgstr "Protocol parameter"
+
+#. proxy_form.rs:79
+msgid "混淆参数"
+msgstr "Obfuscation parameter"
+
+#. proxy_form.rs:80
+msgid "混淆密码"
+msgstr "Obfuscation password"
+
+#. proxy_form.rs:81
+msgid "混淆模式"
+msgstr "Obfuscation mode"
+
+#. proxy_form.rs:82
+msgid "混淆主机"
+msgstr "Obfuscation host"
+
+#. proxy_form.rs:83
+msgid "端口跳跃"
+msgstr "Port hopping"
+
+#. proxy_form.rs:84
+msgid "跳跃间隔"
+msgstr "Hop interval"
+
+#. proxy_form.rs:85
+msgid "拥塞控制"
+msgstr "Congestion control"
+
+#. proxy_form.rs:86
+msgid "UDP 中继模式"
+msgstr "UDP relay mode"
+
+#. proxy_form.rs:90
+msgid "允许的 IP"
+msgstr "Allowed IPs"
+
+#. proxy_form.rs:92
+msgid "远程 DNS 解析"
+msgstr "Remote DNS resolution"
+
+#. proxy_form.rs:97
+msgid "路由标记"
+msgstr "Routing mark"
+
+#. proxy_form.rs:208
+msgid "节点代码不是 YAML"
+msgstr "The proxy code is not YAML"
+
+#. proxy_form.rs:210
+msgid "节点代码需要 YAML 对象"
+msgstr "The proxy code needs a YAML object"
+
+#. proxy_form.rs:313
+msgid "基础信息"
+msgstr "Basic info"
+
+#. proxy_form.rs:337
+msgid "网络名称"
+msgstr "Network name"
+
+#. proxy_form.rs:338
+msgid "网络密码"
+msgstr "Network secret"
+
+#. proxy_form.rs:339
+msgid "初始节点"
+msgstr "Peers"
+
+#. proxy_form.rs:342
+msgid "虚拟 IPv4"
+msgstr "Virtual IPv4"
+
+#. proxy_form.rs:344
+msgid "出口节点"
+msgstr "Exit nodes"
+
+#. proxy_form.rs:365
+msgid "添加设置项…"
+msgstr "Add setting…"
+
+#. proxy_form.rs:379
+msgid "操作"
+msgstr "Action"
+
+#. proxy_form.rs:429
+msgid "未知字段"
+msgstr "Unknown field"
+
+#. proxy_form.rs:479
+msgid "未知表单操作"
+msgstr "Unknown form action"
+
+#. proxy_link.rs:74
+msgid "无法从链接中读取代理"
+msgstr "No proxy could be read from the links"
+
+#. proxy_link.rs:77
+msgid "这里只能填写一条链接，多条请在列表的快速编辑中填写"
+msgstr "Enter one link here; edit several from the quick edit of the list"
+
+#. request_ui.rs:374
+msgid "未知"
+msgstr "Unknown"
+
+#. request_ui.rs:557
+msgid "目标地区"
+msgstr "Destination region"
+
+#. request_ui.rs:558
+msgid "目标 ASN"
+msgstr "Destination ASN"
+
+#. request_ui.rs:560
+msgid "指定代理"
+msgstr "Specified proxy"
+
+#. request_ui.rs:561
+msgid "指定规则"
+msgstr "Specified rule"
+
+#. request_ui.rs:562
+msgid "DNS 模式"
+msgstr "DNS mode"
+
+#. request_ui.rs:583
+msgid "代理链"
+msgstr "Proxy chain"
+
+#. request_view.rs:24
+msgid "无效请求样式"
+msgstr "Invalid request style"
+
+#. request_view.rs:27
+msgid "无效请求分组"
+msgstr "Invalid request grouping"
+
+#. request_view.rs:37
+msgid "无效列宽设置"
+msgstr "Invalid column width setting"
+
+#. request_view.rs:112
+msgid "累计下载"
+msgstr "Total download"
+
+#. request_view.rs:118
+msgid "累计上传"
+msgstr "Total upload"
+
+#. request_view.rs:405
+msgid "刚刚"
+msgstr "Just now"
+
+#. request_view.rs:407
+msgid "{} 分钟前"
+msgstr "{} minutes ago"
+
+#. request_view.rs:409
+msgid "{} 小时前"
+msgstr "{} hours ago"
+
+#. request_view.rs:411
+msgid "{} 天前"
+msgstr "{} days ago"
+
+#. requests.rs:159
+msgid "未知进程"
+msgstr "Unknown process"
+
+#. resource_downloads.rs:47
+msgid "本地脚本没有同步地址"
+msgstr "A local script has no sync address"
+
+#. resource_downloads.rs:62
+msgid "脚本下载任务中断"
+msgstr "The script download task was interrupted"
+
+#. resource_downloads.rs:104
+msgid "脚本下载失败，请检查网络、证书或地址"
+msgstr "Script download failed; check the network, certificate or address"
+
+#. resource_downloads.rs:107
+msgid "脚本下载失败：HTTP {}"
+msgstr "Script download failed: HTTP {}"
+
+#. resource_downloads.rs:113
+msgid "脚本超过 4 MiB"
+msgstr "The script exceeds 4 MiB"
+
+#. resource_downloads.rs:119
+msgid "读取脚本响应失败"
+msgstr "Reading the script response failed"
+
+#. resource_downloads.rs:123
+msgid "脚本不是 UTF-8 文本"
+msgstr "The script is not UTF-8 text"
+
+#. rule_form.rs:72
+msgid "仅支持 tcp 或 udp"
+msgstr "Only tcp or udp is supported"
+
+#. rule_form.rs:73
+msgid "请输入数字或范围，如 80 或 8000-9000，多个用 / 分隔"
+msgstr "Enter numbers or ranges such as 80 or 8000-9000, separated by /"
+
+#. rule_form.rs:76
+msgid "DSCP 标记不能超过 63"
+msgstr "A DSCP mark cannot exceed 63"
+
+#. rule_form.rs:86
+msgid "{} 是一个无效的SUB_RULE"
+msgstr "{} is an invalid SUB_RULE"
+
+#. rule_form.rs:92
+msgid "规则集不能为空"
+msgstr "The rule set cannot be empty"
+
+#. rule_form.rs:92
+msgid "内容不能为空"
+msgstr "Content cannot be empty"
+
+#. rule_form.rs:95
+msgid "分流策略不能为空"
+msgstr "Split strategy cannot be empty"
+
+#. rule_form.rs:181
+msgid "第 {} 行：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT"
+msgstr "Line {}: a rule must start with a supported type, such as DOMAIN,example.com,DIRECT"
+
+#. rule_form.rs:236
+msgid "{} 是一个无效的策略"
+msgstr "{} is an invalid policy"
+
+#. rule_form.rs:277
+msgid "请选择规则集"
+msgstr "Please select a rule set"
+
+#. rule_form.rs:284
+msgid "规则集"
+msgstr "Rule providers"
+
+#. rule_form.rs:286
+msgid "输入规则内容"
+msgstr "Enter the rule content"
+
+#. rule_form.rs:289
+msgid "请选择分流策略"
+msgstr "Please select a split strategy"
+
+#. rule_form.rs:301
+msgid "附加参数"
+msgstr "Additional parameters"
+
+#. rule_form.rs:303
+msgid "不解析主机名"
+msgstr "Don't resolve hostname"
+
+#. rule_form.rs:304
+msgid "匹配来源IP"
+msgstr "Match source IP"
+
+#. rule_form.rs:318
+msgid "未知规则类型"
+msgstr "Unknown rule type"
+
+#. rule_sets.rs:158
+msgid "自定义配置不是 YAML"
+msgstr "The custom profile is not YAML"
+
+#. rule_sets.rs:257
+msgid "URL长度不能超过 {}"
+msgstr "The URL cannot be longer than {}"
+
+#. rule_sets.rs:261
+msgid "仅支持远程资源"
+msgstr "Only remote providers are supported"
+
+#. rule_sets.rs:473
+msgid "{} 个月前"
+msgstr "{} months ago"
+
+#. rule_sets.rs:474
+msgid "{} 年前"
+msgstr "{} years ago"
+
+#. rule_sets.rs:527
+msgid "规则集合更新异常结束"
+msgstr "The rule set update ended abnormally"
+
+#. rule_sets.rs:552
+msgid "缺少原版事件内核"
+msgstr "Missing the upstream event core"
+
+#. rule_sets.rs:556
+msgid "规则集合更新失败：{}"
+msgstr "Rule set update failed: {}"
+
+#. selection.rs:27
+msgid "无效的延迟测试超时选项"
+msgstr "Invalid delay test timeout option"
+
+#. store.rs:254
+msgid "无法确定程序目录"
+msgstr "Cannot determine the program folder"
+
+#. store.rs:270
+msgid "设置文件损坏，请检查 settings.json"
+msgstr "The settings file is corrupted; check settings.json"
+
+#. store.rs:315
+msgid "配置列表损坏"
+msgstr "The profile list is corrupted"
+
+#. store.rs:392
+msgid "配置保存失败，已恢复旧设置"
+msgstr "Saving the profile failed; the old settings were restored"
+
+#. store.rs:400
+msgid "请输入订阅 URL 或本地 YAML 文件路径"
+msgstr "Enter a subscription URL or a local YAML file path"
+
+#. store.rs:422
+msgid "无法读取配置文件"
+msgstr "Cannot read the profile file"
+
+#. store.rs:425
+msgid "订阅内容超过 4 MiB"
+msgstr "The subscription content exceeds 4 MiB"
+
+#. store.rs:446
+msgid "未命名配置"
+msgstr "Unnamed profile"
+
+#. store.rs:508
+msgid "配置保存失败且部分文件恢复失败：{}"
+msgstr "Saving the profile failed and some files could not be restored: {}"
+
+#. store.rs:510
+msgid "配置保存失败，已保留旧文件"
+msgstr "Saving the profile failed; the old files are kept"
+
+#. store.rs:584
+msgid "删除失败且部分文件恢复失败，请检查数据目录：{}"
+msgstr "Deleting failed and some files could not be restored; check the data folder: {}"
+
+#. store.rs:586
+msgid "删除失败，已保留原配置"
+msgstr "Deleting failed; the profile is kept"
+
+#. store.rs:619
+msgid "请输入有效的 HTTP(S) 订阅 URL"
+msgstr "Enter a valid HTTP(S) subscription URL"
+
+#. store.rs:622
+msgid "本地配置来源不能改为订阅地址，请另行导入"
+msgstr "A local profile's source cannot become a subscription address; import it separately"
+
+#. store.rs:630
+msgid "自动更新间隔必须为正整数分钟"
+msgstr "The auto-update interval must be a positive whole number of minutes"
+
+#. store.rs:656
+msgid "配置排序包含重复项目"
+msgstr "The profile order contains duplicate items"
+
+#. store.rs:668
+msgid "请先导入并选择配置"
+msgstr "Import and select a profile first"
+
+#. store.rs:715
+msgid "启动本地内核时控制器必须使用 127.0.0.1 或 localhost"
+msgstr "When starting a local core, the controller must use 127.0.0.1 or localhost"
+
+#. store.rs:821
+msgid "需要 Clash/mihomo YAML 配置；订阅下载也接受分享链接列表"
+msgstr "A Clash/mihomo YAML profile is required; subscription downloads also accept a list of share links"
+
+#. store.rs:825
+msgid "配置需要包含 proxies 或 proxy-providers"
+msgstr "The profile needs proxies or proxy-providers"
+
+#. subscriptions.rs:134
+msgid "订阅下载超时"
+msgstr "The subscription download timed out"
+
+#. subscriptions.rs:136
+msgid "订阅连接失败，请检查网络"
+msgstr "Cannot connect for the subscription; check the network"
+
+#. subscriptions.rs:138
+msgid "订阅下载失败，请检查网络、证书或服务器响应"
+msgstr "Subscription download failed; check the network, certificate or server response"
+
+#. subscriptions.rs:175
+msgid "压缩订阅内容无效"
+msgstr "Invalid compressed subscription content"
+
+#. subscriptions.rs:177
+msgid "解压后的订阅内容超过 4 MiB"
+msgstr "The decompressed subscription content exceeds 4 MiB"
+
+#. subscriptions.rs:255
+msgid "等待更新的配置过多，请稍后重试"
+msgstr "Too many profiles are waiting to update; try again later"
+
+#. subscriptions.rs:266
+msgid "更新中"
+msgstr "Updating"
+
+#. subscriptions.rs:268
+msgid "等待更新"
+msgstr "Waiting to update"
+
+#. subscriptions.rs:285
+msgid "后台更新任务异常结束"
+msgstr "The background update task ended abnormally"
+
+#. subscriptions.rs:368
+msgid "URL 无效"
+msgstr "Invalid URL"
+
+#. subscriptions.rs:370
+msgid "请输入 http 或 https 地址"
+msgstr "Enter an http or https address"
+
+#. subscriptions.rs:386
+msgid "下载失败，请检查网络、证书或地址"
+msgstr "Download failed; check the network, certificate or address"
+
+#. subscriptions.rs:388
+msgid "服务器返回 HTTP {}"
+msgstr "The server returned HTTP {}"
+
+#. subscriptions.rs:394
+msgid "读取响应失败"
+msgstr "Reading the response failed"
+
+#. subscriptions.rs:396
+msgid "内容超过 4 MiB"
+msgstr "The content exceeds 4 MiB"
+
+#. subscriptions.rs:408
+msgid "该配置已用 age 加密，需要填写 age 私钥"
+msgstr "This profile is encrypted with age; enter the age private key"
+
+#. subscriptions.rs:419
+msgid "缺少用于解密的原版事件内核"
+msgstr "Missing the upstream event core for decryption"
+
+#. subscriptions.rs:432
+msgid "age 解密失败：{}"
+msgstr "age decryption failed: {}"
+
+#. subscriptions.rs:434
+msgid "解密后的订阅内容超过 4 MiB"
+msgstr "The decrypted subscription content exceeds 4 MiB"
+
+#. subscriptions.rs:479
+msgid "转换后的订阅内容超过 4 MiB"
+msgstr "The converted subscription content exceeds 4 MiB"
+
+#. subscriptions.rs:527
+msgid "订阅服务器返回 HTTP {}"
+msgstr "The subscription server returned HTTP {}"
+
+#. subscriptions.rs:553
+msgid "无法读取本地配置文件"
+msgstr "Cannot read the local profile file"
+
+#. subscriptions.rs:577
+msgid "缺少用于校验订阅的 mihomo 内核"
+msgstr "Missing the mihomo core that checks subscriptions"
+
+#. tools.rs:99
+msgid "覆写配置超过 1 MiB"
+msgstr "The override exceeds 1 MiB"
+
+#. tools.rs:101
+msgid "覆写 YAML 格式错误"
+msgstr "Invalid override YAML"
+
+#. tools.rs:103
+msgid "覆写配置必须是 YAML 对象"
+msgstr "The override must be a YAML object"
+
+#. tools.rs:113
+msgid "{} 请通过内核连接设置管理"
+msgstr "{}: manage it in the core connection settings"
+
+#. tools.rs:138
+msgid "备份文件已存在，请选择新文件名，避免覆盖已有备份"
+msgstr "The backup file already exists; choose a new file name so an existing backup is not overwritten"
+
+#. tools.rs:147
+msgid "配置内容总计超过 32 MiB"
+msgstr "Profile content exceeds 32 MiB in total"
+
+#. tools.rs:151
+msgid "单个配置超过 4 MiB"
+msgstr "A profile exceeds 4 MiB"
+
+#. tools.rs:169
+msgid "配置数量超过 1000"
+msgstr "More than 1000 profiles"
+
+#. tools.rs:176
+msgid "当前选中的配置不存在，无法创建完整备份"
+msgstr "The selected profile does not exist, so a full backup cannot be made"
+
+#. tools.rs:220
+msgid "备份超过 64 MiB"
+msgstr "The backup exceeds 64 MiB"
+
+#. tools.rs:247
+msgid "无法读取 ZIP 备份"
+msgstr "Cannot read the ZIP backup"
+
+#. tools.rs:253
+msgid "这不是 FlClash RS 或原版 FlClash 的备份"
+msgstr "This is not a FlClash RS or upstream FlClash backup"
+
+#. tools.rs:258
+msgid "缺少备份清单"
+msgstr "Missing backup manifest"
+
+#. tools.rs:262
+msgid "解压内容超过 64 MiB"
+msgstr "The extracted content exceeds 64 MiB"
+
+#. tools.rs:264
+msgid "备份清单损坏"
+msgstr "The backup manifest is corrupted"
+
+#. tools.rs:319
+msgid "不支持的备份格式或版本"
+msgstr "Unsupported backup format or version"
+
+#. tools.rs:326
+msgid "备份配置数量超过 1000"
+msgstr "The backup has more than 1000 profiles"
+
+#. tools.rs:333
+msgid "备份中存在重复配置 ID"
+msgstr "Duplicate profile ID in the backup"
+
+#. tools.rs:341
+msgid "备份选中的配置不存在"
+msgstr "The backup's selected profile does not exist"
+
+#. tools.rs:394
+msgid "备份节点名称无效"
+msgstr "Invalid proxy name in the backup"
+
+#. tools.rs:636
+msgid "非法配置 ID"
+msgstr "Invalid profile ID"
+
+#. tray/menu.rs:121
+msgid "显示"
+msgstr "Show"
+
+#. tray/menu.rs:122
+msgid "暂停"
+msgstr "Stop"
+
+#. tray/menu.rs:122
+msgid "启动"
+msgstr "Start"
+
+#. upstream_backup.rs:38
+msgid "备份中的 {} 超过 16 MiB"
+msgstr "{} in the backup exceeds 16 MiB"
+
+#. upstream_backup.rs:239
+msgid "缺少 config.json"
+msgstr "Missing config.json"
+
+#. upstream_backup.rs:240
+msgid "原版备份的 config.json 损坏"
+msgstr "The upstream backup's config.json is corrupted"
+
+#. upstream_backup.rs:245
+msgid "这是原版旧版本（数据库之前）的备份，请先在原版中恢复并重新备份"
+msgstr "This backup is from an old upstream version (before the database); restore it in upstream and back up again"
+
+#. upstream_backup.rs:247
+msgid "备份来自更新版本的原版 FlClash，暂不支持"
+msgstr "The backup is from a newer upstream FlClash and is not supported yet"
+
+#. upstream_backup.rs:253
+msgid "原版备份缺少 database.sqlite"
+msgstr "The upstream backup is missing database.sqlite"
+
+#. upstream_backup.rs:255
+msgid "原版备份的数据库损坏"
+msgstr "The upstream backup's database is corrupted"
+
+#. upstream_backup.rs:260
+msgid "备份来自更新版本的原版 FlClash（数据库版本 {}），暂不支持"
+msgstr "The backup is from a newer upstream FlClash (database version {}) and is not supported yet"
+
+#. upstream_backup.rs:263
+msgid "备份来自较旧的原版 FlClash（数据库版本 {}），请先在原版 v0.9.5 中恢复并重新备份"
+msgstr "The backup is from an older upstream FlClash (database version {}); restore it in upstream v0.9.5 and back up again"
+
+#. upstream_backup.rs:272
+msgid "无法打开原版备份数据库"
+msgstr "Cannot open the upstream backup database"
+
+#. upstream_backup.rs:334
+msgid "本地 mrs 规则集合“{}”没有源文本，未恢复"
+msgstr "The local mrs rule set \"{}\" has no source text and was not restored"
+
+#. upstream_backup.rs:497
+msgid "原版备份中的配置不是 UTF-8"
+msgstr "A profile in the upstream backup is not UTF-8"
+
+#. upstream_backup.rs:499
+msgid "配置“{}”的文件不在备份中，未恢复"
+msgstr "The file of profile \"{}\" is not in the backup and was not restored"
+
+#. upstream_backup.rs:528
+msgid "{} 条全局规则无法识别，未恢复"
+msgstr "{} global rules were not recognized and not restored"
+
+#. upstream_backup.rs:531
+msgid "{} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"
+msgstr "DNS and other overrides of {} subscription / file profiles were not restored"
+
+#. upstream_backup.rs:597
+msgid "原版的{}设置无效，沿用本程序当前设置"
+msgstr "Upstream's {} settings are invalid; keeping this program's current settings"
+
+#. upstream_backup.rs:643
+msgid "原版的语言（{}）尚未移植，沿用本程序当前语言"
+msgstr "Upstream's language ({}) is not ported yet; keeping this program's current language"
+
+#. upstream_backup.rs:652
+msgid "原版的 WebDAV 账号无效，沿用本程序当前账号"
+msgstr "Upstream's WebDAV account is invalid; keeping this program's current account"
+
+#. upstream_backup.rs:664
+msgid "延迟测试"
+msgstr "Delay test"
+
+#. upstream_backup.rs:820
+msgid "按需连接"
+msgstr "On-demand connection"
+
+#. upstream_backup.rs:827
+msgid "快捷键"
+msgstr "Hotkeys"
+
+#. upstream_backup.rs:973
+msgid "原版 MITM 模块不是 UTF-8"
+msgstr "An upstream MITM module is not UTF-8"
+
+#. upstream_export.rs:407
+msgid "{} 条自定义配置规则无法识别，未导出"
+msgstr "{} custom profile rules were not recognized and not exported"
+
+#. upstream_export.rs:410
+msgid "自定义配置中 {} 项原版没有对应的设置，未导出"
+msgstr "{} custom profile items have no matching upstream setting and were not exported"
+
+#. upstream_export.rs:467
+msgid "全局覆写中 {} 项原版没有对应的设置，未导出"
+msgstr "{} global override items have no matching upstream setting and were not exported"
+
+#. upstream_export.rs:470
+msgid "图标集不随原版备份导出"
+msgstr "Icon sets are not exported in upstream backups"
+
+#. upstream_export.rs:483
+msgid "无法读取导出的数据库"
+msgstr "Cannot read the exported database"
+
+#. webdav.rs:96
+msgid "请输入有效的WebDAV地址"
+msgstr "Please enter a valid WebDAV address"
+
+#. webdav.rs:109
+msgid "文件不能为空"
+msgstr "The file cannot be empty"
+
+#. webdav.rs:112
+msgid "文件名无效"
+msgstr "Invalid file name"
+
+#. webdav.rs:152
+msgid "远程备份超过 64 MiB"
+msgstr "The remote backup exceeds 64 MiB"
+
+#. worker.rs:482
+msgid "请导入配置并启动内核，或在设置中连接已有内核"
+msgstr "Import a profile and start the core, or connect to an existing core in settings"
+
+#. worker.rs:491
+msgid "未检测"
+msgstr "Not checked"
+
+#. worker.rs:505
+msgid "未启动"
+msgstr "Not started"
+
+#. worker.rs:527
+msgid "自动运行已关闭，内核未启动"
+msgstr "Auto run is off; the core was not started"
+
+#. worker.rs:560
+msgid "更新开机启动路径失败：{}"
+msgstr "Updating the launch-at-startup path failed: {}"
+
+#. worker.rs:698
+msgid "[客户端] {}"
+msgstr "[Client] {}"
+
+#. worker.rs:753
+msgid "本客户端启动的内核已退出 ({})，请检查 data/core.log"
+msgstr "The core started by this client exited ({}); check data/core.log"
+
+#. worker.rs:755
+msgid "内核已退出 ({})"
+msgstr "The core exited ({})"
+
+#. worker.rs:770
+msgid "{}；关闭系统代理失败"
+msgstr "{}; turning off the system proxy failed"
+
+#. worker.rs:814
+msgid "提交待选代理失败：{}"
+msgstr "Submitting the pending proxy selection failed: {}"
+
+#. worker.rs:825
+msgid "关闭系统代理失败"
+msgstr "Turning off the system proxy failed"
+
+#. worker.rs:841
+msgid "等待更新配置：{}"
+msgstr "Waiting to update profile: {}"
+
+#. worker.rs:843
+msgid "配置正在更新：{}"
+msgstr "Profile updating: {}"
+
+#. worker.rs:963
+msgid "来源已修改，已跳过旧下载"
+msgstr "The source changed; the old download was skipped"
+
+#. worker.rs:980
+msgid "下载期间配置设置发生变化，已保留旧配置，请重新更新"
+msgstr "The profile settings changed during the download; the old profile is kept, update again"
+
+#. worker.rs:996
+msgid "更新内核失败且恢复失败，请重新应用旧配置"
+msgstr "Updating the core failed and so did restoring it; apply the old profile again"
+
+#. worker.rs:999
+msgid "更新未生效，已保留旧配置"
+msgstr "The update did not take effect; the old profile is kept"
+
+#. worker.rs:1011
+msgid "保存更新失败且恢复内核失败，请重新应用旧配置"
+msgstr "Saving the update failed and so did restoring the core; apply the old profile again"
+
+#. worker.rs:1020
+msgid "已更新并应用配置：{}"
+msgstr "Updated and applied profile: {}"
+
+#. worker.rs:1022
+msgid "配置已更新；外部内核需手动点击应用"
+msgstr "Profile updated; an external core needs Apply clicked manually"
+
+#. worker.rs:1024
+msgid "已更新配置：{}"
+msgstr "Updated profile: {}"
+
+#. worker.rs:1029
+msgid "配置已更新，内核状态暂未刷新"
+msgstr "Profile updated; core state not refreshed yet"
+
+#. worker.rs:1058
+msgid "缺少校验内核"
+msgstr "Missing the checking core"
+
+#. worker.rs:1078
+msgid "切换失败，恢复旧内核配置也失败"
+msgstr "Switching failed, and restoring the old core profile failed too"
+
+#. worker.rs:1080
+msgid "切换配置失败，未删除原配置"
+msgstr "Switching profiles failed; the profile was not deleted"
+
+#. worker.rs:1098
+msgid "删除失败，恢复旧内核也失败"
+msgstr "Deleting failed, and restoring the old core failed too"
+
+#. worker.rs:1100
+msgid "删除失败，重启旧内核也失败"
+msgstr "Deleting failed, and restarting the old core failed too"
+
+#. worker.rs:1117
+msgid "[客户端] 配置已删除，内核关联缓存清理失败：{}"
+msgstr "[Client] Profile deleted, but clearing the core's related cache failed: {}"
+
+#. worker.rs:1124
+msgid "已删除配置；外部内核保持运行，切换需手动应用"
+msgstr "Profile deleted; the external core keeps running, apply a switch manually"
+
+#. worker.rs:1127
+msgid "已删除最后一份配置并停止自有内核"
+msgstr "Deleted the last profile and stopped this program's core"
+
+#. worker.rs:1129
+msgid "已删除最后一份配置"
+msgstr "Deleted the last profile"
+
+#. worker.rs:1132
+msgid "已删除配置：{}"
+msgstr "Deleted profile: {}"
+
+#. worker.rs:1142
+msgid "请先连接内核"
+msgstr "Connect to the core first"
+
+#. worker.rs:1190
+msgid "当前策略组不支持手动选择"
+msgstr "This proxy group does not support manual selection"
+
+#. worker.rs:1196
+msgid "节点已不存在，请刷新策略组"
+msgstr "The proxy no longer exists; refresh the proxy group"
+
+#. worker.rs:1264
+msgid "保存选择失败，恢复内核选择也失败"
+msgstr "Saving the selection failed, and restoring the core's selection failed too"
+
+#. worker.rs:1265
+msgid "保存选择失败，已恢复旧选择"
+msgstr "Saving the selection failed; the old selection was restored"
+
+#. worker.rs:1275
+msgid "[客户端] 节点选择已生效，连接处理失败：{}"
+msgstr "[Client] The proxy selection took effect, but handling connections failed: {}"
+
+#. worker.rs:1344
+msgid "编辑会话已失效，请重新打开配置文件"
+msgstr "The editing session expired; open the profile file again"
+
+#. worker.rs:1389
+msgid "配置名称与已有订阅重复，请使用不同名称"
+msgstr "The profile name matches an existing subscription; use a different name"
+
+#. worker.rs:1407
+msgid "已保存配置设置"
+msgstr "Profile settings saved"
+
+#. worker.rs:1414
+msgid "更改控制器地址或密钥前，请先停止本客户端的内核"
+msgstr "Stop this client's core before changing the controller address or secret"
+
+#. worker.rs:1438
+msgid "已连接 mihomo 内核"
+msgstr "Connected to the mihomo core"
+
+#. worker.rs:1520
+msgid "无效出站模式"
+msgstr "Invalid outbound mode"
+
+#. worker.rs:1524
+msgid "出站模式已更新"
+msgstr "Outbound mode updated"
+
+#. worker.rs:1537
+msgid "已选择 {}"
+msgstr "Selected {}"
+
+#. worker.rs:1541
+msgid "该导入已结束，请重新添加配置"
+msgstr "This import has ended; add the profile again"
+
+#. worker.rs:1544
+msgid "已取消导入加密配置"
+msgstr "Encrypted profile import cancelled"
+
+#. worker.rs:1606
+msgid "本地配置不能应用到远程内核"
+msgstr "A local profile cannot be applied to a remote core"
+
+#. worker.rs:1623
+msgid "应用失败，恢复旧内核配置也失败"
+msgstr "Applying failed, and restoring the old core profile failed too"
+
+#. worker.rs:1631
+msgid "已应用配置：{}"
+msgstr "Applied profile: {}"
+
+#. worker.rs:1669
+msgid "内核未启用本地代理端口"
+msgstr "The core has no local proxy port enabled"
+
+#. worker.rs:1672
+msgid "代理环境变量已复制"
+msgstr "Proxy environment variables copied"
+
+#. worker.rs:1698
+msgid "已安排全部策略组测速"
+msgstr "Delay tests scheduled for all groups"
+
+#. worker.rs:1710
+msgid "DNS 缓存已清除"
+msgstr "DNS cache cleared"
+
+#. worker.rs:1720
+msgid "请先断开外部控制器；事件内核需要由本客户端独立启动"
+msgstr "Disconnect the external controller first; the event core must be started by this client on its own"
+
+#. worker.rs:1729
+msgid "请先停止本程序已经启动的内核"
+msgstr "Stop the core this program started first"
+
+#. worker.rs:1737
+msgid "独立内核已启动；系统代理和虚拟网卡需手动开启"
+msgstr "Standalone core started; turn on the system proxy and TUN yourself"
+
+#. worker.rs:1748
+msgid "出口检测未返回 IP"
+msgstr "The exit check returned no IP"
+
+#. worker.rs:1751
+msgid "已通过当前代理检测出口 IP"
+msgstr "Exit IP checked through the current proxy"
+
+#. worker.rs:1762
+msgid "连接失败"
+msgstr "Connection failed"
+
+#. worker.rs:1770
+msgid "服务连通性检测完成"
+msgstr "Connectivity check finished"
+
+#. worker.rs:1792
+msgid "界面已断开连接，内核继续运行"
+msgstr "The interface disconnected; the core keeps running"
+
+#. worker.rs:1797
+msgid "已刷新"
+msgstr "Refreshed"
+
+#. worker.rs:1799
+msgid "配置列表已刷新，内核尚未连接"
+msgstr "Profile list refreshed; the core is not connected yet"
+
+#. worker.rs:1808
+msgid "本客户端已经启动过内核，请先连接或检查 core.log"
+msgstr "This client already started a core; connect to it or check core.log"
+
+#. worker.rs:1813
+msgid "此地址已有内核运行，请直接点击连接内核"
+msgstr "A core is already running at this address; click Connect to core"
+
+#. worker.rs:1830
+msgid "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
+msgstr "The controller port is in use. For an existing core, use \"Connect\" and check the Secret, or change the controller address."
+
+#. worker.rs:1835
+msgid "缺少 core/FlClashCore.exe 事件内核，请检查程序包"
+msgstr "The core/FlClashCore.exe event core is missing; check the program package"
+
+#. worker.rs:1870
+msgid "内核启动后退出，请检查数据目录 core.log"
+msgstr "The core exited after starting; check core.log in the data folder"
+
+#. worker.rs:1874
+msgid "内核未在 15 秒内就绪，请检查 core.log"
+msgstr "The core was not ready within 15 seconds; check core.log"
+
+#. worker.rs:1883
+msgid "独立内核已连接，系统代理和虚拟网卡需手动开启"
+msgstr "Standalone core connected; turn on the system proxy and TUN yourself"
+
+#. worker.rs:1896
+msgid "只能重启本客户端启动的内核"
+msgstr "Only a core started by this client can be restarted"
+
+#. worker.rs:1907
+msgid "只能停止本客户端启动的内核"
+msgstr "Only a core started by this client can be stopped"
+
+#. worker.rs:1908
+msgid "停止内核失败"
+msgstr "Stopping the core failed"
+
+#. worker.rs:1916
+msgid "已停止本客户端启动的内核"
+msgstr "Stopped the core this client started"
+
+#. worker.rs:1930
+msgid "虚拟网卡授权失败，已关闭。{}"
+msgstr "TUN authorization failed and TUN is off. {}"
+
+#. worker.rs:1938
+msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
+msgstr "TUN authorization failed and TUN is off. The helper service could not start the core"
+
+#. worker.rs:1953
+msgid "虚拟网卡授权失败，已关闭。"
+msgstr "TUN could not be authorized, so it was turned off."
+
+#. worker.rs:1955
+msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
+msgstr "TUN authorization failed and TUN is off. A custom mihomo core needs this program run as administrator"
+
+#. worker.rs:1959
+msgid "虚拟网卡已开启，内核已经由助手服务重启"
+msgstr "TUN is on; the helper service restarted the core"
+
+#. worker.rs:1960
+msgid "虚拟网卡已开启"
+msgstr "TUN is on"
+
+#. worker.rs:1961
+msgid "虚拟网卡已关闭"
+msgstr "TUN is off"
+
+#. worker.rs:1968
+msgid "系统代理已关闭"
+msgstr "System proxy turned off"
+
+#. worker.rs:1971
+msgid "请先连接正在运行的内核"
+msgstr "Connect to the running core first"
+
+#. worker.rs:1975
+msgid "当前版本仅为本地内核设置系统代理"
+msgstr "This version sets the system proxy only for a local core"
+
+#. worker.rs:1979
+msgid "内核没有启用 HTTP 或 mixed 代理端口"
+msgstr "The core has no HTTP or mixed proxy port enabled"
+
+#. worker.rs:1981
+msgid "系统代理已开启，退出时关闭"
+msgstr "System proxy on; turned off on exit"
+
+#. worker.rs:1988
+msgid "已关闭全部连接"
+msgstr "All connections closed"
+
+#. worker.rs:2000
+msgid "已安排更新全部订阅"
+msgstr "Update of all subscriptions scheduled"
+
+#. worker.rs:2007
+msgid "请先选择策略组"
+msgstr "Choose a proxy group first"
+
+#. worker.rs:2026
+msgid "已安排策略组测速"
+msgstr "Group delay test scheduled"
+
+#. worker.rs:2081
+msgid "设置系统代理失败"
+msgstr "Setting the system proxy failed"
+
+#. worker.rs:2182
+msgid "未启用"
+msgstr "Not enabled"
+
+#. worker.rs:2191
+msgid "未启动：{}"
+msgstr "Not started: {}"
+
+#. worker.rs:2217
+msgid "已启动 · 127.0.0.1:{}"
+msgstr "Started · 127.0.0.1:{}"
+
+#. worker.rs:2319
+msgid "已连接到排除的 Wi-Fi，挂起中…"
+msgstr "On an excluded Wi-Fi; suspended…"
+
+#. worker.rs:2346
+msgid "已离开排除的 Wi-Fi，恢复运行"
+msgstr "Left the excluded Wi-Fi; running again"
+
+#. worker.rs:2355
+msgid "HTTPS 解密未开启"
+msgstr "HTTPS decryption is off"
+
+#. worker.rs:2356
+msgid "没有找到这个脚本；模块可能已关闭"
+msgstr "This script was not found; the module may be off"
+
+#. worker.rs:2363
+msgid "MITM 模块已保存"
+msgstr "MITM module saved"
+
+#. worker.rs:2373
+msgid "无效的 MITM 开关"
+msgstr "Invalid MITM switch"
+
+#. worker.rs:2397
+msgid "无效的最多记录条数"
+msgstr "Invalid maximum record count"
+
+#. worker.rs:2406
+msgid "未知的 MITM 选项"
+msgstr "Unknown MITM option"
+
+#. worker.rs:2412
+msgid "MITM 抓包已开启"
+msgstr "MITM capture is on"
+
+#. worker.rs:2412
+msgid "MITM 抓包已关闭；已有记录保留"
+msgstr "MITM capture is off; existing records are kept"
+
+#. worker.rs:2423
+msgid "证书已生成"
+msgstr "Certificate generated"
+
+#. worker.rs:2427
+msgid "尚未生成证书"
+msgstr "No certificate generated yet"
+
+#. worker.rs:2429
+msgid "证书已导出"
+msgstr "Certificate exported"
+
+#. worker.rs:2455
+msgid "无法移除旧证书 {}，请自行从信任的根证书中移除。"
+msgstr "Cannot remove the old certificate {}; remove it from the trusted root certificates yourself."
+
+#. worker.rs:2457
+msgid "已重新生成证书"
+msgstr "Certificate regenerated"
+
+#. worker.rs:2472
+msgid "CA 已安装到当前用户的根证书库"
+msgstr "CA installed in the current user's root certificate store"
+
+#. worker.rs:2474
+msgid "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认"
+msgstr "certutil returned, but the CA is still not in the current user's root store; the system prompt may have been cancelled"
+
+#. worker.rs:2488
+msgid "根证书库中仍存在该 CA，请检查 certutil 输出"
+msgstr "The CA is still in the root certificate store; check certutil's output"
+
+#. worker.rs:2490
+msgid "已从当前用户的根证书库移除 CA"
+msgstr "CA removed from the current user's root certificate store"
+
+#. worker.rs:2501
+msgid "无效的交换记录 ID"
+msgstr "Invalid exchange ID"
+
+#. worker.rs:2505
+msgid "无效的正文方向"
+msgstr "Invalid body direction"
+
+#. worker.rs:2507
+msgid "MITM 代理未启动"
+msgstr "The MITM proxy is not running"
+
+#. worker.rs:2508
+msgid "交换记录已被清理，请重新选择"
+msgstr "The exchange was cleared; choose again"
+
+#. worker.rs:2514
+msgid "无效的正文显示方式"
+msgstr "Invalid body display mode"
+
+#. worker.rs:2526
+msgid "正文已清理，请重新打开"
+msgstr "The body was cleared; open it again"
+
+#. worker.rs:2529
+msgid "正文已复制为 Base64"
+msgstr "Body copied as Base64"
+
+#. worker.rs:2535
+msgid "无效的模块 ID"
+msgstr "Invalid module ID"
+
+#. worker.rs:2541
+msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
+msgstr "Stash modules cannot take INI rules directly; the rule was copied"
+
+#. worker.rs:2543
+msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
+msgstr "Rule draft opened; it joins the module when saved. Rewrites do not run yet"
+
+#. worker.rs:2559
+msgid "当前交换记录没有可复制的响应内容"
+msgstr "This exchange has no response content to copy"
+
+#. worker.rs:2563
+msgid "请选择 HAR 文件保存位置"
+msgstr "Choose where to save the HAR file"
+
+#. worker.rs:2572
+msgid "HAR 已导出"
+msgstr "HAR exported"
+
+#. worker.rs:2583
+msgid "未知的交换记录复制格式"
+msgstr "Unknown exchange copy format"
+
+#. worker.rs:2589
+msgid "已复制；抓包正文存在截断"
+msgstr "Copied; the captured body is truncated"
+
+#. worker.rs:2591
+msgid "已复制"
+msgstr "Copied"
+
+#. worker.rs:2599
+msgid "MITM 交换记录 {} 条"
+msgstr "{} MITM exchanges"
+
+#. worker.rs:2615
+msgid "未知的快捷键动作"
+msgstr "Unknown hotkey action"
+
+#. worker.rs:2624
+msgid "快捷键设置已保存"
+msgstr "Hotkey settings saved"
+
+#. worker.rs:2632
+msgid "无效的开机启动选项"
+msgstr "Invalid launch-at-startup option"
+
+#. worker.rs:2637
+msgid "设置开机启动失败"
+msgstr "Setting launch at startup failed"
+
+#. worker.rs:2643
+msgid "保存失败，恢复启动项也失败：{}"
+msgstr "Saving failed, and restoring the startup entry failed too: {}"
+
+#. worker.rs:2656
+msgid "无效的启动选项"
+msgstr "Invalid startup option"
+
+#. worker.rs:2661
+msgid "缺少静默启动选项"
+msgstr "Missing silent start option"
+
+#. worker.rs:2672
+msgid "无效的统计范围"
+msgstr "Invalid statistics range"
+
+#. worker.rs:2692
+msgid "端口只适用于本程序启动的内核"
+msgstr "Ports apply only to a core this program starts"
+
+#. worker.rs:2735
+msgid "无效的 Hosts"
+msgstr "Invalid hosts"
+
+#. worker.rs:2740
+msgid "无效的追加系统DNS设置"
+msgstr "Invalid append-system-DNS setting"
+
+#. worker.rs:2770
+msgid "无法打开位置设置"
+msgstr "Cannot open location settings"
+
+#. worker.rs:2775
+msgid "无法定位程序目录"
+msgstr "Cannot locate the program folder"
+
+#. worker.rs:2777
+msgid "未找到 EnableLoopback.exe，请将其放在程序目录"
+msgstr "EnableLoopback.exe not found; put it in the program folder"
+
+#. worker.rs:2804
+msgid "无效的主题模式"
+msgstr "Invalid theme mode"
+
+#. worker.rs:2822
+msgid "无效的日志输出设置"
+msgstr "Invalid log output setting"
+
+#. worker.rs:2856
+msgid "无效的关闭连接选项"
+msgstr "Invalid close-connections option"
+
+#. worker.rs:2860
+msgid "缺少测速超时"
+msgstr "Missing delay test timeout"
+
+#. worker.rs:2863
+msgid "无效的测速超时"
+msgstr "Invalid delay test timeout"
+
+#. worker.rs:2872
+msgid "保存失败，恢复测速超时也失败"
+msgstr "Saving failed, and restoring the delay test timeout failed too"
+
+#. worker.rs:2877
+msgid "连接与测速偏好已保存"
+msgstr "Connection and delay test preferences saved"
+
+#. worker.rs:2885
+msgid "缺少配置 ID"
+msgstr "Missing profile ID"
+
+#. worker.rs:2886
+msgid "请选择导出位置"
+msgstr "Choose an export location"
+
+#. worker.rs:2888
+msgid "配置已导出"
+msgstr "Profile exported"
+
+#. worker.rs:2900
+msgid "已保存配置顺序"
+msgstr "Profile order saved"
+
+#. worker.rs:2908
+msgid "切换内核前请先停止内核并断开连接"
+msgstr "Stop the core and disconnect before switching cores"
+
+#. worker.rs:2913
+msgid "已保存内核选择，下次启动生效"
+msgstr "Core choice saved; takes effect at the next start"
+
+#. worker.rs:2916
+msgid "缺少选项值"
+msgstr "Missing option value"
+
+#. worker.rs:2919
+msgid "风格"
+msgstr "Style"
+
+#. worker.rs:2925
+msgid "布局"
+msgstr "Layout"
+
+#. worker.rs:2928
+msgid "尺寸"
+msgstr "Size"
+
+#. worker.rs:2935
+msgid "无效的代理显示选项"
+msgstr "Invalid proxy display option"
+
+#. worker.rs:2958
+msgid "缺少节点名称"
+msgstr "Missing proxy name"
+
+#. worker.rs:2981
+msgid "缺少节点名"
+msgstr "Missing proxy name"
+
+#. worker.rs:3035
+msgid "已备份到 WebDAV"
+msgstr "Backed up to WebDAV"
+
+#. worker.rs:3035
+msgid "已备份到 {}"
+msgstr "Backed up to {}"
+
+#. worker.rs:3038
+msgid "备份成功"
+msgstr "Backup successful"
+
+#. worker.rs:3038
+msgid "备份成功\n\n{}"
+msgstr "Backup succeeded\n\n{}"
+
+#. worker.rs:3045
+msgid "恢复前请停止本程序的内核并断开连接，恢复后再启动"
+msgstr "Stop this program's core and disconnect before restoring, and start it again afterwards"
+
+#. worker.rs:3076
+msgid "已恢复 {} 个配置{}{}"
+msgstr "Restored {} profiles{}{}"
+
+#. worker.rs:3077
+msgid "，并替换了原有内容"
+msgstr ", replacing the existing content"
+
+#. worker.rs:3080
+msgid "恢复成功"
+msgstr "Restore successful"
+
+#. worker.rs:3080
+msgid "恢复成功\n\n{}"
+msgstr "Restore succeeded\n\n{}"
+
+#. worker.rs:3128
+msgid "未知更新渠道"
+msgstr "Unknown update channel"
+
+#. worker.rs:3138
+msgid "未知语言"
+msgstr "Unknown language"
+
+#. worker.rs:3149
+msgid "未知链接"
+msgstr "Unknown link"
+
+#. worker.rs:3154
+msgid "未知恢复策略"
+msgstr "Unknown restore strategy"
+
+#. worker.rs:3165
+msgid "未知覆写页"
+msgstr "Unknown override page"
+
+#. worker.rs:3170
+msgid "{}覆写已验证、保存并重新加载"
+msgstr "{} override verified, saved and reloaded"
+
+#. worker.rs:3172
+msgid "{}覆写已验证并保存，下次启动内核时生效"
+msgstr "{} override verified and saved; takes effect the next time the core starts"
+
+#. worker.rs:3178
+msgid "覆写配置已验证、保存并重新加载"
+msgstr "Override verified, saved and reloaded"
+
+#. worker.rs:3180
+msgid "覆写配置已验证并保存，下次启动内核时生效"
+msgstr "Override verified and saved; takes effect the next time the core starts"
+
+#. worker.rs:3189
+msgid "日志已导出（全部已收集记录）"
+msgstr "Logs exported (all collected records)"
+
+#. worker.rs:3203
+msgid "常规设置已验证并保存"
+msgstr "General settings verified and saved"
+
+#. worker.rs:3207
+msgid "自动更新间隔必须是数字"
+msgstr "The auto-update interval must be a number"
+
+#. worker.rs:3209
+msgid "自动更新间隔必须大于0"
+msgstr "The auto-update interval must be greater than 0"
+
+#. worker.rs:3218
+msgid "自动更新设置已保存"
+msgstr "Auto-update settings saved"
+
+#. worker.rs:3222
+msgid "资源列表已刷新"
+msgstr "Resource list refreshed"
+
+#. worker.rs:3225
+msgid "无效资源"
+msgstr "Invalid resource"
+
+#. worker.rs:3229
+msgid "正在同步图标集：{}"
+msgstr "Syncing icon set: {}"
+
+#. worker.rs:3243
+msgid "规则集合已删除"
+msgstr "Rule set deleted"
+
+#. worker.rs:3245
+msgid "正在同步规则集合：{}"
+msgstr "Syncing rule set: {}"
+
+#. worker.rs:3251
+msgid "该资源不能通过控制接口更新"
+msgstr "This resource cannot be updated through the controller"
+
+#. worker.rs:3256
+msgid "资源已更新：{}"
+msgstr "Resource updated: {}"
+
+#. worker.rs:3262
+msgid "地理数据库已更新"
+msgstr "Geo databases updated"
+
+#. worker.rs:3264
+msgid "未知工具操作"
+msgstr "Unknown tools action"
+
+#. worker.rs:3367
+msgid "无法读取所选文件"
+msgstr "Cannot read the chosen file"
+
+#. worker.rs:3368
+msgid "文件超过 4 MiB"
+msgstr "The file exceeds 4 MiB"
+
+#. worker.rs:3375
+msgid "正在导入，请稍候"
+msgstr "Importing; please wait"
+
+#. worker.rs:3395
+msgid "正在下载导入配置…"
+msgstr "Downloading the profile to import…"
+
+#. worker.rs:3404
+msgid "该导入已失效，请重新导入"
+msgstr "This import expired; import again"
+
+#. worker.rs:3407
+msgid "已取消导入"
+msgstr "Import cancelled"
+
+#. worker.rs:3412
+msgid "未知导入操作"
+msgstr "Unknown import action"
+
+#. worker.rs:3419
+msgid "配置已变化，请重新打开此配置后导入"
+msgstr "The profile changed; open it again before importing"
+
+#. worker.rs:3430
+msgid "导入下载异常结束"
+msgstr "The import download ended abnormally"
+
+#. worker.rs:3441
+msgid "导入：{}"
+msgstr "Import: {}"
+
+#. worker.rs:3513
+msgid "导入会替换此配置现有的策略组、规则和设置"
+msgstr "Importing replaces the proxy groups, rules and settings this profile has now"
+
+#. worker.rs:3565
+msgid "无法添加代理集合 {}"
+msgstr "Cannot add proxy provider {}"
+
+#. worker.rs:3633
+msgid "已导入 {} 个策略组、{} 条规则"
+msgstr "Imported {} proxy groups and {} rules"
+
+#. worker.rs:3641
+msgid "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则"
+msgstr "Custom profiles do not support sub-rules; {} SUB-RULE rules were dropped"
+
+#. worker.rs:3707
+msgid "请先打开自定义配置"
+msgstr "Open a custom profile first"
+
+#. worker.rs:3714
+msgid "未知分类"
+msgstr "Unknown section"
+
+#. worker.rs:3727
+msgid "配置已变化，请关闭编辑器并重新打开此项目"
+msgstr "The profile changed; close the editor and open this item again"
+
+#. worker.rs:3736
+msgid "该节点未被策略组引用"
+msgstr "This proxy is not referenced by any proxy group"
+
+#. worker.rs:3742
+msgid "{} 会回到 {}，不能作为它的拨号代理"
+msgstr "{} leads back to {} and cannot be its dialer proxy"
+
+#. worker.rs:3790
+msgid "未知自定义配置操作"
+msgstr "Unknown custom profile action"
+
+#. worker.rs:3920
+msgid "图标集已更新：{}"
+msgstr "Icon set updated: {}"
+
+#. worker.rs:3948
+msgid "正在导入图标集…"
+msgstr "Importing icon set…"
+
+#. worker.rs:3953
+msgid "无法读取文件"
+msgstr "Cannot read the file"
+
+#. worker.rs:3960
+msgid "已导入图标集：{}"
+msgstr "Imported icon set: {}"
+
+#. worker.rs:4004
+msgid "已删除图标集：{}"
+msgstr "Deleted icon set: {}"
+
+#. worker.rs:4017
+msgid "未知图标集操作"
+msgstr "Unknown icon set action"
+
+#. worker.rs:4140
+msgid "当前应用已经是最新版了"
+msgstr "The app is already up to date"
+
+#. worker.rs:4141
+msgid "检查更新失败：{}"
+msgstr "Checking for updates failed: {}"
+
+#. worker.rs:4214
+msgid "模块已保存，但规则校验失败；旧内核配置保留"
+msgstr "Module saved, but the rule check failed; the old core profile is kept"
+
+#. worker.rs:4227
+msgid "模块规则应用失败，恢复旧内核配置也失败"
+msgstr "Applying the module rules failed, and restoring the old core profile failed too"
+
+#. worker.rs:4228
+msgid "模块已保存，但规则应用失败；旧内核配置已恢复"
+msgstr "Module saved, but applying the rules failed; the old core profile was restored"
+
+#. worker.rs:4296
+msgid "配置已保存，关联代理集合刷新失败：{}"
+msgstr "Profile saved, but refreshing the related proxy providers failed: {}"
+
+#. worker.rs:4329
+msgid "节点代码不是 YAML 对象"
+msgstr "The proxy code is not a YAML object"
+
+#. worker.rs:4368
+msgid "未知节点操作"
+msgstr "Unknown proxy action"
+
+#. worker.rs:4394
+msgid "脚本已被同步或其它操作修改，请保留草稿并重新打开脚本"
+msgstr "The script was changed by a sync or another action; keep your draft and open the script again"
+
+#. worker.rs:4421
+msgid "已加入本地节点：{}"
+msgstr "Added to local proxies: {}"
+
+#. worker.rs:4423
+msgid "本地节点已包含：{}"
+msgstr "Already in local proxies: {}"
+
+#. worker.rs:4538
+msgid "规则集合无效：{}"
+msgstr "Invalid rule set: {}"
+
+#. worker.rs:4573
+msgid "规则集合已被同步或其它操作修改，请重新打开"
+msgstr "The rule set was changed by a sync or another action; open it again"
+
+#. worker.rs:4585
+msgid "规则集合尚未下载，请先同步"
+msgstr "The rule set is not downloaded yet; sync it first"
+
+#. worker.rs:4586
+msgid "无法读取规则集合"
+msgstr "Cannot read the rule set"
+
+#. worker.rs:4592
+msgid "内核返回了非文本规则集合：{}"
+msgstr "The core returned a non-text rule set: {}"
+
+#. worker.rs:4623
+msgid "已保存规则集合：{}"
+msgstr "Saved rule set: {}"
+
+#. worker.rs:4638
+msgid "已导入规则集合：{}"
+msgstr "Imported rule set: {}"
+
+#. worker.rs:4670
+msgid "第 {} 行：{}（{}）"
+msgstr "Line {}: {} ({})"
+
+#. worker.rs:4674
+msgid "这些 URL 均已存在"
+msgstr "All these URLs already exist"
+
+#. worker.rs:4694
+msgid "正在下载 {} 个规则集合，已跳过 {} 个已存在的 URL"
+msgstr "Downloading {} rule sets; skipped {} URLs that already exist"
+
+#. worker.rs:4696
+msgid "正在下载 {} 个规则集合"
+msgstr "Downloading {} rule sets"
+
+#. worker.rs:4749
+msgid "已删除规则集合：{}"
+msgstr "Deleted rule set: {}"
+
+#. worker.rs:4763
+msgid "未知规则集合操作"
+msgstr "Unknown rule set action"
+
+#. worker.rs:4801
+msgid "未知筛选操作"
+msgstr "Unknown filter action"
+
+#. worker.rs:4829
+msgid "集合定义已变化"
+msgstr "The provider definition changed"
+
+#. worker.rs:4835
+msgid "[客户端] 重新加载规则集合 {} 失败：{}"
+msgstr "[Client] Reloading rule set {} failed: {}"
+
+#. worker.rs:4842
+msgid "[客户端] 重新应用配置失败：{}"
+msgstr "[Client] Reapplying the profile failed: {}"
+
+#. worker.rs:4935
+msgid "已更新规则集合：{}"
+msgstr "Updated rule set: {}"
+
+#. worker.rs:5028
+msgid "应用失败且恢复旧配置失败"
+msgstr "Applying failed, and restoring the old profile failed too"
+
+#. worker.rs:5040
+msgid "保存失败且恢复旧内核失败"
+msgstr "Saving failed, and restoring the old core failed too"
+
+#. worker.rs:5058
+msgid "配置扩展已保存并应用"
+msgstr "Profile extension saved and applied"
+
+#. worker.rs:5060
+msgid "配置扩展已保存；应用配置后生效"
+msgstr "Profile extension saved; takes effect when the profile is applied"
+
+#. worker.rs:5067
+msgid "订阅正在更新，请等待完成后重新打开配置文件"
+msgstr "The subscription is updating; open the profile file again when it finishes"
+
+#. worker.rs:5096
+msgid "保存未生效，恢复旧内核配置也失败"
+msgstr "The save did not take effect, and restoring the old core profile failed too"
+
+#. worker.rs:5097
+msgid "内核拒绝配置，已保留旧文件"
+msgstr "The core rejected the profile; the old file is kept"
+
+#. worker.rs:5107
+msgid "文件保存失败，恢复旧内核配置也失败"
+msgstr "Saving the file failed, and restoring the old core profile failed too"
+
+#. worker.rs:5115
+msgid "配置文件已保存并应用到自有内核"
+msgstr "Profile file saved and applied to this program's core"
+
+#. worker.rs:5117
+msgid "配置文件已保存；外部内核需手动应用"
+msgstr "Profile file saved; an external core needs it applied manually"
+
+#. worker.rs:5119
+msgid "配置文件已保存"
+msgstr "Profile file saved"
+
+#. worker.rs:5134
+msgid "已连接外部内核，外部控制器由该内核自身配置决定"
+msgstr "Connected to an external core; its own profile decides the external controller"
+
+#. worker.rs:5141
+msgid "无效的外部控制器设置"
+msgstr "Invalid external controller setting"
+
+#. worker.rs:5153
+msgid "未知外部控制器设置"
+msgstr "Unknown external controller setting"
+
+#. worker.rs:5160
+msgid "{} 端口已被占用，无法开启外部控制器"
+msgstr "Port {} is in use; the external controller cannot be turned on"
+
+#. worker.rs:5189
+msgid "外部控制器设置未生效，已恢复"
+msgstr "The external controller setting did not take effect and was restored"
+
+#. worker.rs:5242
+msgid "保存网络设置失败，恢复旧内核也失败"
+msgstr "Saving the network settings failed, and restoring the old core failed too"
+
+#. worker.rs:5256
+msgid "网络设置已验证、保存并重新加载"
+msgstr "Network settings verified, saved and reloaded"
+
+#. worker.rs:5258
+msgid "网络设置已保存"
+msgstr "Network settings saved"
+
+#. worker.rs:5294
+msgid "保存{}失败，恢复旧内核也失败"
+msgstr "Saving {} failed, and restoring the old core failed too"
+
+#. worker.rs:5302
+msgid "{}已验证、保存并重新加载"
+msgstr "{} verified, saved and reloaded"
+
+#. worker.rs:5302
+msgid "{}已保存"
+msgstr "{} saved"
+
+#. worker.rs:5311
+msgid "覆写配置仅能应用到本地内核"
+msgstr "The override can be applied only to a local core"
+
+#. worker.rs:5317
+msgid "请先导入并选择配置，再保存内核设置"
+msgstr "Import and select a profile before saving core settings"
+
+#. worker.rs:5346
+msgid "保存覆写失败，恢复旧内核也失败"
+msgstr "Saving the override failed, and restoring the old core failed too"
+
+#. worker.rs:5374
+msgid "代理集合"
+msgstr "Proxy providers"
+
+#. worker.rs:5386
+msgid " · 正在更新"
+msgstr " · updating"
+
+#. worker.rs:5391
+msgid "{} · 应用{} · {} 项{}"
+msgstr "{} · applies to {} · {} items{}"
+
+#. worker.rs:5404
+msgid "{} · {} · {} 项"
+msgstr "{} · {} · {} items"
+
+#. worker.rs:5423
+msgid "地理数据库 · {}"
+msgstr "Geo database · {}"
+
+#. worker.rs:5434
+msgid "图标集 · {} 项 · {}{}"
+msgstr "Icon set · {} items · {}{}"
+
+#. worker.rs:5522
+msgid "[客户端] 流量统计不可用：{}"
+msgstr "[Client] Traffic statistics unavailable: {}"
+
+#. worker.rs:5600
+msgid "当前检测仅支持本地内核"
+msgstr "This check supports only a local core"
+
+#. worker.rs:5606
+msgid "内核未启用 HTTP 代理端口"
+msgstr "The core has no HTTP proxy port enabled"
+
+#. worker.rs:5764
+msgid "[客户端] 启动日志订阅失败：{}"
+msgstr "[Client] Starting the log subscription failed: {}"
+
+#. worker.rs:5850
+msgid "未选择配置"
+msgstr "No profile selected"
+
+#. worker.rs:5859
+msgid "订阅配置"
+msgstr "Subscription profile"
+
+#. worker.rs:5896
+msgid "已到期"
+msgstr "Expired"
+
+#. worker.rs:5899
+msgid "剩余 {} 天"
+msgstr "{} days left"
+
+#. worker.rs:6042
+msgid "统计不可用"
+msgstr "Statistics unavailable"
+
+#. worker.rs:6111
+msgid "新配置"
+msgstr "New profile"
+
+#. worker.rs:6278
+msgid "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。"
+msgstr "No hosts are listed, so nothing is recorded. Add them under MITM \"Hostnames\"."
+
+#. worker.rs:6280
+msgid "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。"
+msgstr "Records requests to the hosts listed in \"Hostnames\"; view them in Exchanges. Records are kept only in memory."
+
+#. worker.rs:6283
+msgid "达到此条数或占满 {} 内存后，先丢弃最早的记录。每段内容只保留前 {}。"
+msgstr "At this count or once {} of memory is used, the oldest records are dropped first. Only the first {} of each body is kept."
 
 #. runtime
 msgid "仅恢复配置文件"
@@ -2553,201 +7693,33 @@ msgid "信息"
 msgstr "Info"
 
 #. runtime
-msgid "复制链接失败，请稍后重试"
-msgstr "Could not copy the link; try again later"
-
-#. runtime
-msgid "配置不存在"
-msgstr "The profile does not exist"
-
-#. runtime
-msgid "全部"
-msgstr "All"
-
-#. runtime
-msgid "正在连接内核…"
-msgstr "Connecting to the core…"
-
-#. runtime
-msgid "链接已复制"
-msgstr "Link copied"
-
-#. runtime
-msgid "DNS 缓存已清除"
-msgstr "DNS cache cleared"
-
-#. runtime
-msgid "HAR 已导出"
-msgstr "HAR exported"
-
-#. runtime
-msgid "MITM 模块已保存"
-msgstr "MITM module saved"
-
-#. runtime
-msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
-msgstr "Stash modules cannot take INI rules directly; the rule was copied"
-
-#. runtime
-msgid "代理环境变量已复制"
-msgstr "Proxy environment variables copied"
-
-#. runtime
-msgid "出站模式已更新"
-msgstr "Outbound mode updated"
-
-#. runtime
-msgid "已保存配置设置"
-msgstr "Profile settings saved"
-
-#. runtime
-msgid "已保存配置顺序"
-msgstr "Profile order saved"
-
-#. runtime
-msgid "已停止"
-msgstr "Stopped"
-
-#. runtime
-msgid "已停止本客户端启动的内核"
-msgstr "Stopped the core this client started"
-
-#. runtime
-msgid "已关闭全部连接"
-msgstr "All connections closed"
-
-#. runtime
-msgid "已刷新"
-msgstr "Refreshed"
-
-#. runtime
-msgid "已取消导入"
-msgstr "Import cancelled"
-
-#. runtime
-msgid "已取消导入加密配置"
-msgstr "Encrypted profile import cancelled"
-
-#. runtime
-msgid "已安排全部策略组测速"
-msgstr "Delay tests scheduled for all groups"
-
-#. runtime
-msgid "已安排更新全部订阅"
-msgstr "Update of all subscriptions scheduled"
-
-#. runtime
-msgid "已安排策略组测速"
-msgstr "Group delay test scheduled"
-
-#. runtime
-msgid "已离开排除的 Wi-Fi，恢复运行"
-msgstr "Left the excluded Wi-Fi; running again"
-
-#. runtime
-msgid "已连接 mihomo 内核"
-msgstr "Connected to the mihomo core"
-
-#. runtime
-msgid "已连接到排除的 Wi-Fi，挂起中…"
-msgstr "On an excluded Wi-Fi; suspended…"
-
-#. runtime
-msgid "已通过当前代理检测出口 IP"
-msgstr "Exit IP checked through the current proxy"
-
-#. runtime
-msgid "快捷键设置已保存"
-msgstr "Hotkey settings saved"
-
-#. runtime
-msgid "服务连通性检测完成"
-msgstr "Connectivity check finished"
-
-#. runtime
-msgid "未启用"
-msgstr "Not enabled"
-
-#. runtime
-msgid "来源已修改，已跳过旧下载"
-msgstr "The source changed; the old download was skipped"
-
-#. runtime
-msgid "正在下载导入配置…"
-msgstr "Downloading the profile to import…"
-
-#. runtime
-msgid "正在导入图标集…"
-msgstr "Importing icon set…"
-
-#. runtime
-msgid "正文已复制为 Base64"
-msgstr "Body copied as Base64"
-
-#. runtime
-msgid "独立内核已启动；系统代理和虚拟网卡需手动开启"
-msgstr "Standalone core started; turn on the system proxy and TUN yourself"
-
-#. runtime
-msgid "独立内核已连接，系统代理和虚拟网卡需手动开启"
-msgstr "Standalone core connected; turn on the system proxy and TUN yourself"
-
-#. runtime
-msgid "界面已断开连接，内核继续运行"
-msgstr "The interface disconnected; the core keeps running"
-
-#. runtime
-msgid "系统代理已关闭"
-msgstr "System proxy turned off"
-
-#. runtime
-msgid "系统代理已开启，退出时关闭"
-msgstr "System proxy on; turned off on exit"
-
-#. runtime
-msgid "自动运行已关闭，内核未启动"
-msgstr "Auto run is off; the core was not started"
-
-#. runtime
-msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
-msgstr "Rule draft opened; it joins the module when saved. Rewrites do not run yet"
-
-#. runtime
-msgid "证书已导出"
-msgstr "Certificate exported"
-
-#. runtime
-msgid "证书已生成"
-msgstr "Certificate generated"
-
-#. runtime
-msgid "连接与测速偏好已保存"
-msgstr "Connection and delay test preferences saved"
-
-#. runtime
-msgid "配置列表已刷新，内核尚未连接"
-msgstr "Profile list refreshed; the core is not connected yet"
-
-#. runtime
-msgid "配置已导出"
-msgstr "Profile exported"
-
-#. runtime
-msgid "配置已更新，内核状态暂未刷新"
-msgstr "Profile updated; core state not refreshed yet"
-
-#. runtime
-msgid "未选择配置"
-msgstr "No profile selected"
-
-#. runtime
 msgid "尚未连接内核，请在设置中填写控制器地址"
 msgstr "Not connected to a core; enter the controller address in settings"
 
 #. runtime
-msgid "未检测"
-msgstr "Not checked"
+msgid "所有文件 (*.*)"
+msgstr "All files (*.*)"
 
 #. runtime
-msgid "连接失败"
-msgstr "Connection failed"
+msgid "ZIP 备份 (*.zip)"
+msgstr "ZIP backup (*.zip)"
+
+#. runtime
+msgid "YAML 配置 (*.yaml;*.yml)"
+msgstr "YAML profile (*.yaml;*.yml)"
+
+#. runtime
+msgid "图标集 (*.json)"
+msgstr "Icon set (*.json)"
+
+#. runtime
+msgid "规则集合 (*.yaml;*.yml;*.txt;*.list;*.mrs)"
+msgstr "Rule set (*.yaml;*.yml;*.txt;*.list;*.mrs)"
+
+#. runtime
+msgid "日志文件 (*.log)"
+msgstr "Log file (*.log)"
+
+#. runtime
+msgid "证书 (*.crt)"
+msgstr "Certificate (*.crt)"

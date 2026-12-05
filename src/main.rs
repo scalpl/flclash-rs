@@ -1183,8 +1183,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     mode: s.mode.clone(),
                     auto_launch: s.settings.auto_launch,
                     hotkeys: s.settings.hotkeys.clone(),
+                    locale: i18n::resolve(s.settings.locale.as_deref()),
                 };
                 if shared.state.as_ref() != Some(&state) {
+                    i18n::select(state.locale);
                     if let Some(icons) = shared.icons.clone() {
                         tray::show(tray::menu::content(&state, &icons));
                     }

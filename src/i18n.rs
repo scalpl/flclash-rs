@@ -44,11 +44,6 @@ pub fn stored(locale: &str) -> Option<Option<String>> {
 /// 0 is Chinese (the source text); n is CATALOGS[n - 1].
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 
-fn tables() -> &'static Vec<HashMap<String, String>> {
-    static TABLES: OnceLock<Vec<HashMap<String, String>>> = OnceLock::new();
-    TABLES.get_or_init(|| CATALOGS.iter().map(|c| parse_po(c.source)).collect())
-}
-
 /// appSetting.locale → the language to show: a stored code, or for 默认
 /// (None) the system's, falling back to English as upstream's
 /// basicLocaleListResolution falls back to its first supported locale.
@@ -75,19 +70,21 @@ pub fn select(code: &str) {
 }
 
 /// The current language's text for a Chinese source string, or the string
-/// itself when there is no translation.
+/// itself when there is no translation. Text Rust formats at run time (a
+/// message with a name or a number in it, an error with its cause) is matched
+/// against the catalog's `{}` templates, so it is translated where it is shown
+/// and the value Rust keeps stays the Chinese source.
 pub fn t(text: &str) -> Cow<'_, str> {
     match ACTIVE.load(Ordering::Relaxed) {
         0 => Cow::Borrowed(text),
-        n => match tables()[n - 1].get(text) {
-            Some(found) if !found.is_empty() => Cow::Owned(found.clone()),
-            _ => Cow::Borrowed(text),
+        n => match lookup(&tables()[n - 1], text) {
+            Some(found) => Cow::Owned(found),
+            None => Cow::Borrowed(text),
         },
     }
 }
 
-/// [`t`] with `{}` placeholders filled in order, as Slint's `@tr` does; for
-/// Rust's formatted messages, which are translated in a later stage.
+/// [`t`] with `{}` placeholders filled in order, as Slint's `@tr` does.
 #[allow(dead_code)]
 pub fn tf(text: &str, args: &[&dyn std::fmt::Display]) -> String {
     let template = t(text);
@@ -103,6 +100,223 @@ pub fn tf(text: &str, args: &[&dyn std::fmt::Display]) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// One language's catalog: whole strings, and the entries with `{}`
+/// placeholders as templates, the most specific (longest fixed text) first.
+struct Table {
+    exact: HashMap<String, String>,
+    templates: Vec<Template>,
+    /// Formatted strings already looked up; cleared when it grows large, so
+    /// a long session with ever-new values stays bounded.
+    seen: std::sync::Mutex<HashMap<String, Option<String>>>,
+}
+
+/// A msgid split at its placeholders and its translation as fixed text and
+/// value references. Placeholders with nothing between them ("{}{}", an
+/// optional note after a count) are one value, shown where the first of them
+/// is; `parts` has one more entry than there are such values.
+struct Template {
+    parts: Vec<String>,
+    /// Values that stand for a run of placeholders may be empty.
+    optional: Vec<bool>,
+    target: Vec<Piece>,
+}
+
+enum Piece {
+    Text(String),
+    Value(usize),
+}
+
+const SEEN_LIMIT: usize = 2048;
+/// Longer text (a log line, a document) is only looked up whole.
+const MATCH_LIMIT: usize = 4096;
+
+fn tables() -> &'static Vec<Table> {
+    static TABLES: OnceLock<Vec<Table>> = OnceLock::new();
+    TABLES.get_or_init(|| CATALOGS.iter().map(|c| Table::new(parse_po(c.source))).collect())
+}
+
+impl Table {
+    fn new(exact: HashMap<String, String>) -> Self {
+        let mut templates: Vec<Template> = exact
+            .iter()
+            .filter(|(id, text)| !text.is_empty() && id.contains("{}"))
+            .filter_map(|(id, text)| Template::new(id, text))
+            .collect();
+        templates.sort_by_key(|t| std::cmp::Reverse(t.parts.iter().map(|p| p.chars().count()).sum::<usize>()));
+        let exact = exact.into_iter().filter(|(_, text)| !text.is_empty()).map(|(id, text)| (unbrace(&id), unbrace(&text))).collect();
+        Self { exact, templates, seen: std::sync::Mutex::new(HashMap::new()) }
+    }
+}
+
+impl Template {
+    fn new(id: &str, text: &str) -> Option<Self> {
+        let raw = split_placeholders(id).0;
+        // "{{}}" is a literal brace pair, not a value, and a template that
+        // is all placeholders would match anything.
+        if raw.len() < 2 || !raw.iter().any(|p| has_cjk(p)) {
+            return None;
+        }
+        // Each placeholder's value, or None for the later ones of a run.
+        let (mut parts, mut group, mut optional) = (vec![raw[0].clone()], Vec::new(), Vec::new());
+        for (i, part) in raw[1..].iter().enumerate() {
+            if i > 0 && raw[i].is_empty() {
+                // This placeholder follows the previous one directly.
+                group.push(None);
+                *optional.last_mut().unwrap() = true;
+                parts.pop();
+            } else {
+                group.push(Some(optional.len()));
+                optional.push(false);
+            }
+            parts.push(part.clone());
+        }
+        let (fixed, refs) = split_placeholders(text);
+        let mut target = Vec::new();
+        let mut next = 0;
+        for (i, part) in fixed.into_iter().enumerate() {
+            if !part.is_empty() {
+                target.push(Piece::Text(part));
+            }
+            if let Some(index) = refs.get(i) {
+                let index = index.unwrap_or_else(|| {
+                    next += 1;
+                    next - 1
+                });
+                if let Some(Some(value)) = group.get(index) {
+                    target.push(Piece::Value(*value));
+                }
+            }
+        }
+        Some(Self { parts, optional, target })
+    }
+
+    /// The values `text` fills this template with, if it fits.
+    fn captures<'a>(&self, text: &'a str) -> Option<Vec<&'a str>> {
+        let (first, last) = (&self.parts[0], &self.parts[self.parts.len() - 1]);
+        if text.len() < first.len() + last.len() || !text.starts_with(first.as_str()) || !text.ends_with(last.as_str()) {
+            return None;
+        }
+        let end = text.len() - last.len();
+        let mut at = first.len();
+        let mut values = Vec::with_capacity(self.parts.len() - 1);
+        for part in &self.parts[1..self.parts.len() - 1] {
+            let found = text[at..end].find(part.as_str())? + at;
+            values.push(&text[at..found]);
+            at = found + part.len();
+        }
+        values.push(&text[at..end]);
+        values.iter().zip(&self.optional).all(|(v, optional)| *optional || !v.is_empty()).then_some(values)
+    }
+}
+
+/// `{{`/`}}` are a literal brace in a msgid, as in Rust and Slint formats.
+fn unbrace(text: &str) -> String {
+    text.replace("{{", "{").replace("}}", "}")
+}
+
+/// Fixed text between placeholders, and each placeholder's explicit index
+/// (`{0}`, `{1}` reorder values in a translation; `{}` takes the next one).
+fn split_placeholders(text: &str) -> (Vec<String>, Vec<Option<usize>>) {
+    let (mut parts, mut refs, mut current) = (Vec::new(), Vec::new(), String::new());
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if rest.starts_with("{{") || rest.starts_with("}}") {
+            current.push(c);
+            rest = &rest[2..];
+        } else if c == '{' {
+            if let Some(close) = rest.find('}') {
+                parts.push(std::mem::take(&mut current));
+                refs.push(rest[1..close].parse().ok());
+                rest = &rest[close + 1..];
+            } else {
+                current.push(c);
+                rest = &rest[1..];
+            }
+        } else {
+            current.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    parts.push(current);
+    (parts, refs)
+}
+
+fn has_cjk(text: &str) -> bool {
+    text.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))
+}
+
+/// The translation of `text`: the catalog entry itself, the same with its
+/// surrounding blanks kept, a template filled with the (also translated)
+/// values, or line by line and part by part for joined messages.
+fn lookup(table: &Table, text: &str) -> Option<String> {
+    if let Some(found) = table.exact.get(text) {
+        return Some(found.clone());
+    }
+    if !has_cjk(text) || text.len() > MATCH_LIMIT {
+        return None;
+    }
+    if let Some(found) = table.seen.lock().ok().and_then(|seen| seen.get(text).cloned()) {
+        return found;
+    }
+    let found = translate(table, text, 0);
+    if let Ok(mut seen) = table.seen.lock() {
+        if seen.len() >= SEEN_LIMIT {
+            seen.clear();
+        }
+        seen.insert(text.to_string(), found.clone());
+    }
+    found
+}
+
+fn translate(table: &Table, text: &str, depth: usize) -> Option<String> {
+    if let Some(found) = table.exact.get(text) {
+        return Some(found.clone());
+    }
+    if depth > 4 || !has_cjk(text) {
+        return None;
+    }
+    let trimmed = text.trim();
+    if trimmed.len() != text.len() && !trimmed.is_empty() {
+        let start = text.len() - text.trim_start().len();
+        let inner = translate(table, trimmed, depth + 1)?;
+        return Some(format!("{}{inner}{}", &text[..start], &text[start + trimmed.len()..]));
+    }
+    for template in &table.templates {
+        let Some(values) = template.captures(text) else { continue };
+        let mut out = String::with_capacity(text.len() * 2);
+        for piece in &template.target {
+            match piece {
+                Piece::Text(fixed) => out.push_str(fixed),
+                Piece::Value(i) => {
+                    let value = values.get(*i).copied().unwrap_or("");
+                    match translate(table, value, depth + 1) {
+                        Some(done) => out.push_str(&done),
+                        None => out.push_str(value),
+                    }
+                }
+            }
+        }
+        return Some(out);
+    }
+    // Messages joined by Rust: lines, an error and its causes ("a: b"), and
+    // "a；b" / "a · b" pairs.
+    for separator in ["\n", ": ", "；", " · ", "，"] {
+        if text.contains(separator) {
+            let parts: Vec<_> = text.split(separator).map(|part| (part, translate(table, part, depth + 1))).collect();
+            if parts.iter().any(|(_, done)| done.is_some()) {
+                let english_separator = match separator {
+                    "；" => "; ",
+                    "，" => ", ",
+                    other => other,
+                };
+                let joined: Vec<_> = parts.iter().map(|(part, done)| done.clone().unwrap_or_else(|| part.to_string())).collect();
+                return Some(joined.join(english_separator));
+            }
+        }
+    }
+    None
 }
 
 #[cfg(windows)]
@@ -221,14 +435,65 @@ mod tests {
         select("zh");
     }
 
+    #[test]
+    fn translates_formatted_text_through_templates() {
+        let table = Table::new(parse_po(
+            "msgid \"已删除配置：{}\"
+msgstr \"Deleted profile: {}\"
+
+msgid \"未连接\"
+msgstr \"Not connected\"
+
+             msgid \"{} 仍被 {} 使用\"
+msgstr \"{1} still uses {0}\"
+
+msgid \"保存失败\"
+msgstr \"Save failed\"
+
+             msgid \"{}：{}\"
+msgstr \"{}: {}\"
+
+msgid \"花括号 {{}}\"
+msgstr \"Braces {{}}\"
+",
+        ));
+        let go = |text| translate(&table, text, 0);
+        assert_eq!(go("已删除配置：工作").as_deref(), Some("Deleted profile: 工作"));
+        assert_eq!(go("已删除配置：未连接").as_deref(), Some("Deleted profile: Not connected"));
+        assert_eq!(go("A 仍被 B 使用").as_deref(), Some("B still uses A"));
+        assert_eq!(go("保存失败: 未连接").as_deref(), Some("Save failed: Not connected"));
+        assert_eq!(go("保存失败；未连接").as_deref(), Some("Save failed; Not connected"));
+        assert_eq!(go("  未连接
+").as_deref(), Some("  Not connected
+"));
+        assert_eq!(go("花括号 {}").as_deref(), Some("Braces {}"));
+        // Adjacent placeholders are one value, which may be empty.
+        let table = Table::new(parse_po(
+            "msgid \"已恢复 {} 个配置{}{}\"
+msgstr \"Restored {} profiles{}{}\"
+
+msgid \"，并替换了原有内容\"
+msgstr \", replacing the existing content\"
+",
+        ));
+        let go = |text| translate(&table, text, 0);
+        assert_eq!(go("已恢复 3 个配置，并替换了原有内容").as_deref(), Some("Restored 3 profiles, replacing the existing content"));
+        assert_eq!(go("已恢复 3 个配置").as_deref(), Some("Restored 3 profiles"));
+        // A placeholder-only template ("{}：{}") never matches on its own.
+        assert_eq!(go("香港：01"), None);
+        assert_eq!(go("香港 01"), None);
+    }
+
     /// Every catalog entry keeps the source's `{}` count, so a formatted
     /// string never drops or invents a value.
     #[test]
     fn catalogs_keep_placeholders() {
-        for (catalog, table) in CATALOGS.iter().zip(tables()) {
-            for (id, text) in table {
+        for catalog in CATALOGS {
+            for (id, text) in parse_po(catalog.source) {
                 if !text.is_empty() {
-                    assert_eq!(id.matches("{}").count(), text.matches("{}").count(), "{}: {id}", catalog.code);
+                    let (source, target) = (split_placeholders(&id).1.len(), split_placeholders(&text).1);
+                    assert_eq!(source, target.len(), "{}: {id}", catalog.code);
+                    assert!(target.iter().flatten().all(|i| *i < source), "{}: {id}", catalog.code);
                 }
             }
         }
