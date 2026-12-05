@@ -8,8 +8,9 @@
 //! Covered: profiles (subscription / file YAML, custom profiles rebuilt from
 //! proxy_groups / rules / proxy_dialers / overrides), shared nodes
 //! (custom_proxies), global and added rules with the disabled ones, scripts
-//! and app-level rule sets. Left out and reported: config.json app settings,
-//! MITM modules, a local mrs rule set (binary, no source) and a subscription
+//! and app-level rule sets, MITM modules with their local text and
+//! attachments, and config.json's app settings ([apply_config]). Left out and
+//! reported: a local mrs rule set (binary, no source) and a subscription
 //! profile's own DNS overrides.
 use super::{Backup, SavedProfile};
 use anyhow::{bail, Context, Result};
@@ -528,11 +529,11 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
     if own_overrides > 0 {
         notes.push(format!("{own_overrides} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"));
     }
-    let modules: i64 = db.query_row("SELECT COUNT(*) FROM mitm_modules", [], |r| r.get(0)).unwrap_or(0);
-    if modules > 0 {
-        notes.push(format!("{modules} 个 MITM 模块暂不随原版备份恢复"));
-    }
-    notes.push("原版的应用设置（config.json）未恢复，沿用本程序当前设置".into());
+    let mitm = mitm_modules(db, archive)?;
+    let mut restored = settings.clone();
+    let mut app_overrides = crate::tools::parse_overrides(&overrides)?;
+    apply_config(&config, &mut restored, &mut app_overrides, &mut notes);
+    let overrides = serde_yaml::to_string(&app_overrides)?;
     let active = config
         .get("currentProfileId")
         .and_then(Json::as_i64)
@@ -547,24 +548,409 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
             rule_providers,
             // These are shared sets already, nothing in-profile to migrate.
             rule_sets_migrated: true,
-            filters: Vec::new(),
+            filters: restored.config_resources.filters.clone(),
         }),
+        mitm_modules: mitm,
         rule_set_contents,
         format: "flclash-rs-config".into(),
         version: 1,
         active,
-        dark: settings.dark,
-        only_statistics_proxy: settings.only_statistics_proxy,
-        open_logs: Some(settings.open_logs),
-        theme_mode: settings.theme_mode.clone(),
-        close_to_tray: settings.close_to_tray,
-        auto_run: settings.auto_run,
-        silent_launch: settings.silent_launch,
+        dark: restored.dark,
+        only_statistics_proxy: restored.only_statistics_proxy,
+        open_logs: Some(restored.open_logs),
+        theme_mode: restored.theme_mode.clone(),
+        close_to_tray: restored.close_to_tray,
+        auto_run: restored.auto_run,
+        silent_launch: restored.silent_launch,
+        proxy_view: Some(crate::proxies::Preferences::from_settings(&restored)),
+        proxy_behavior: Some(restored.proxy_behavior.clone()),
+        network: Some(restored.network.clone()),
+        appearance: Some(restored.appearance.clone()),
+        requests: Some(restored.requests.clone()),
+        hosts: Some(restored.hosts.clone()),
+        append_system_dns: Some(restored.append_system_dns),
+        exclude_ssids: Some(restored.exclude_ssids.clone()),
+        hotkeys: Some(restored.hotkeys.clone()),
         overrides,
         profiles,
         ..Default::default()
     };
     Ok((backup, notes))
+}
+
+/// The value at `key` read as `T`, or None when it is missing or another
+/// shape (decodeSalvaging keeps the rest of a section).
+fn field<T: serde::de::DeserializeOwned>(section: &Json, key: &str) -> Option<T> {
+    section.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
+}
+
+/// A section's own check failing keeps what this program had.
+fn checked<T>(next: T, current: &mut T, check: impl FnOnce(&T) -> Result<()>, label: &str, notes: &mut Vec<String>) {
+    match check(&next) {
+        Ok(()) => *current = next,
+        Err(_) => notes.push(format!("原版的{label}设置无效，沿用本程序当前设置")),
+    }
+}
+
+/// applyRestore's writeConfig: config.json's settings over this program's,
+/// each section salvaged on its own. The app overrides (`overrides.yaml`)
+/// take patchClashConfig's always-written keys and its DNS / 虚拟网卡 /
+/// 内核 override pages; other content there is kept.
+///
+/// Left as they are here: the language, window, DAV account (as upstream
+/// keeps the current one when the backup has none), Android-only VPN and
+/// access-control props, auto launch, the outbound mode, ports, the
+/// external controller and MITM switches, which are machine-local or live
+/// state in this program.
+fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides: &mut Value, notes: &mut Vec<String>) {
+    let empty = Json::Object(Default::default());
+    let app = config.get("appSettingProps").filter(|v| v.is_object()).unwrap_or(&empty);
+    if let Some(v) = field(app, "onlyStatisticsProxy") {
+        settings.only_statistics_proxy = v;
+    }
+    if let Some(v) = field(app, "silentLaunch") {
+        settings.silent_launch = v;
+    }
+    if let Some(v) = field::<bool>(app, "autoRun") {
+        settings.auto_run = Some(v);
+    }
+    if let Some(v) = field(app, "openLogs") {
+        settings.open_logs = v;
+    }
+    if let Some(v) = field(app, "minimizeOnExit") {
+        settings.close_to_tray = v;
+    }
+    let mut behavior = settings.proxy_behavior.clone();
+    if let Some(v) = field(app, "closeConnections") {
+        behavior.close_connections = v;
+    }
+    if let Some(v) = field(app, "delayTestTimeout") {
+        behavior.delay_timeout = v;
+    }
+    checked(behavior, &mut settings.proxy_behavior, |b| b.validate(), "延迟测试", notes);
+    let mut requests = settings.requests.clone();
+    if let Some(v) = field(app, "checkCertificate") {
+        requests.check_certificate = v;
+    }
+    // _readUserAgents: an older single custom agent joins the defaults.
+    if let Some(v) = field::<Vec<String>>(app, "userAgents") {
+        requests.user_agents = v;
+    } else if let Some(custom) = app.get("customUserAgent").and_then(Json::as_str).map(str::trim) {
+        let defaults = crate::store::Settings::default().requests.user_agents;
+        if !custom.is_empty() && !defaults.iter().any(|ua| ua == custom) {
+            requests.user_agents = defaults.into_iter().chain([custom.to_string()]).collect();
+        }
+    }
+    let patch = config.get("patchClashConfig").filter(|v| v.is_object()).unwrap_or(&empty);
+    if let Some(v) = patch.get("global-ua") {
+        requests.global_ua = v.as_str().map(String::from);
+    }
+    checked(requests, &mut settings.requests, |r| r.validate(), "请求", notes);
+    if let Some(filters) = field::<Vec<crate::filters::Filter>>(app, "filters") {
+        settings.config_resources.filters = filters;
+    }
+
+    let theme = config.get("themeProps").filter(|v| v.is_object()).unwrap_or(&empty);
+    if let Some(mode) = theme.get("themeMode").and_then(Json::as_str).filter(|m| ["system", "light", "dark"].contains(m)) {
+        settings.theme_mode = Some(mode.into());
+        settings.dark = mode == "dark";
+    }
+    let mut appearance = settings.appearance.clone();
+    if let Some(color) = theme.get("primaryColor") {
+        // Dart ints are signed; the ARGB value is the low 32 bits.
+        appearance.primary_color = color.as_i64().map(|c| c as u32);
+    }
+    if let Some(colors) = field::<Vec<i64>>(theme, "primaryColors") {
+        appearance.primary_colors = colors.into_iter().map(|c| c as u32).collect();
+    }
+    if let Some(style) = theme.get("colorStyle").or_else(|| theme.get("schemeVariant")).and_then(Json::as_str) {
+        appearance.color_style = crate::theme_color::ColorStyle::read(style);
+    }
+    if let Some(v) = field(theme, "pureBlack") {
+        appearance.pure_black = v;
+    }
+    if let Some(scale) = theme.get("textScale") {
+        if let Some(v) = field(scale, "enable") {
+            appearance.text_scale_enable = v;
+        }
+        if let Some(v) = field(scale, "scale") {
+            appearance.text_scale = v;
+        }
+    }
+    if let Some(font) = theme.get("systemFontFamily") {
+        appearance.font_family = font.as_str().map(String::from);
+    }
+    checked(appearance, &mut settings.appearance, |a| a.validate(), "主题", notes);
+
+    // ProxiesStyleProps, with proxiesIconStyleSafeFromJson / proxyCardTypeSafeFromJson.
+    let style = config.get("proxiesStyleProps").filter(|v| v.is_object()).unwrap_or(&empty);
+    let text = |key: &str| style.get(key).and_then(Json::as_str);
+    if let Some(v) = text("type").and_then(|t| match t {
+        "tab" => Some("标签页"),
+        "list" => Some("列表"),
+        _ => None,
+    }) {
+        settings.proxy_layout = v.into();
+    }
+    if let Some(v) = text("sortType").and_then(|t| match t {
+        "none" => Some("默认"),
+        "delay" => Some("延迟"),
+        "name" => Some("名称"),
+        _ => None,
+    }) {
+        settings.proxy_sort = v.into();
+    }
+    if let Some(v) = text("layout").and_then(|t| match t {
+        "loose" => Some("宽松"),
+        "standard" => Some("标准"),
+        "tight" => Some("紧凑"),
+        _ => None,
+    }) {
+        settings.proxy_density = v.into();
+    }
+    if let Some(t) = text("iconStyle") {
+        settings.proxy_icon = match t {
+            "plain" | "icon" => "纯图标",
+            "hidden" | "none" => "隐藏",
+            _ => "色块",
+        }
+        .into();
+    }
+    if let Some(t) = text("cardType") {
+        settings.proxy_card = match t {
+            "loose" | "expand" => "宽松",
+            "compact" | "min" => "紧凑",
+            _ => "标准",
+        }
+        .into();
+    }
+    if let Some(v) = field(style, "hideTimeoutProxies") {
+        settings.hide_timeouts = v;
+    }
+
+    let props = config.get("networkProps").filter(|v| v.is_object()).unwrap_or(&empty);
+    let mut network = settings.network.clone();
+    if let Some(v) = field(props, "bypassDomain") {
+        network.bypass_domain = v;
+    }
+    if let Some(v) = field(props, "pacMode") {
+        network.pac_mode = v;
+    }
+    if let Some(v) = field(props, "pacScript") {
+        network.pac_script = v;
+    }
+    if let Some(v) = field(props, "bypassPrivateRoute") {
+        network.bypass_private_route = v;
+    }
+    if let Some(auth) = props.get("authentication") {
+        if let Some(v) = field(auth, "enable") {
+            network.authentication.enable = v;
+        }
+        if let Some(v) = field(auth, "username") {
+            network.authentication.username = v;
+        }
+        if let Some(v) = field(auth, "password") {
+            network.authentication.password = v;
+        }
+    }
+    if let Some(v) = patch.get("tun").and_then(|t| field(t, "stack")) {
+        network.stack = v;
+    }
+    if let Some(v) = field(patch, "interface-name-mode") {
+        network.interface_name_mode = v;
+    }
+    if let Some(v) = field(patch, "interface-name") {
+        network.interface_name = v;
+    }
+    if let Some(v) = field(patch, "keep-alive-interval") {
+        network.keep_alive_interval = v;
+    }
+    if let Some(v) = field(patch, "keep-alive-idle") {
+        network.keep_alive_idle = v;
+    }
+    if let Some(v) = field(patch, "disable-keep-alive") {
+        network.disable_keep_alive = v;
+    }
+    checked(network, &mut settings.network, |n| n.validate(), "网络", notes);
+    if let Some(v) = field(props, "appendSystemDns") {
+        settings.append_system_dns = v;
+    }
+    if let Some(hosts) = field::<serde_json::Map<String, Json>>(patch, "hosts") {
+        let hosts: Vec<(String, String)> = hosts.into_iter().filter_map(|(k, v)| Some((k, v.as_str()?.to_string()))).collect();
+        let mut current = std::mem::take(&mut settings.hosts);
+        checked(hosts, &mut current, |h| crate::hosts_ui::validate(h), "Hosts", notes);
+        settings.hosts = current;
+    }
+    if let Some(ssids) = field::<Vec<String>>(config, "excludeSSIDs") {
+        let mut current = std::mem::take(&mut settings.exclude_ssids);
+        checked(ssids, &mut current, |s| crate::on_demand::validate(s), "按需连接", notes);
+        settings.exclude_ssids = current;
+    }
+    if let Some(list) = config.get("hotKeyActions").and_then(Json::as_array) {
+        let bindings: Vec<crate::hotkeys::Binding> =
+            list.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).filter(crate::hotkeys::Binding::valid).collect();
+        let mut current = std::mem::take(&mut settings.hotkeys);
+        checked(bindings, &mut current, |b| crate::hotkeys::validate(b), "快捷键", notes);
+        settings.hotkeys = current;
+    }
+
+    // The app overrides.
+    if !overrides.is_mapping() {
+        *overrides = serde_yaml::Mapping::new().into();
+    }
+    let map = overrides.as_mapping_mut().unwrap();
+    for key in ["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval"] {
+        if let Some(value) = patch.get(key) {
+            map.insert(key.into(), to_yaml(value));
+        }
+    }
+    // _withLegacyGeneralOverrideKeys.
+    let general_keys: Vec<String> = match field::<Vec<String>>(patch, "general-override-keys") {
+        Some(keys) => keys,
+        None => {
+            let mut keys: Vec<String> = ["unified-delay", "tcp-concurrent", "ipv6", "geodata-loader"].map(String::from).to_vec();
+            if patch.get("test-url").and_then(Json::as_str).is_some_and(|u| u != crate::provider_form::DEFAULT_TEST_URL) {
+                keys.push("test-url".into());
+            }
+            keys
+        }
+    };
+    for key in crate::override_form::GENERAL.keys {
+        map.shift_remove(key.path);
+        if general_keys.iter().any(|k| k == key.path) {
+            if let Some(value) = patch.get(key.path) {
+                map.insert(key.path.into(), to_yaml(value));
+            }
+        }
+    }
+    // _withLegacyDnsOverrideKeys: a DNS saved before the key list overrode
+    // what the model held then.
+    let dns_keys = match patch.get("dns-override-keys") {
+        Some(keys) => keys.clone(),
+        None if patch.get("dns").is_some() => Json::Array(
+            [
+                "enable", "listen", "use-hosts", "use-system-hosts", "ipv6", "respect-rules", "prefer-h3", "enhanced-mode", "fake-ip-range",
+                "fake-ip-filter", "default-nameserver", "nameserver-policy", "nameserver", "fallback", "proxy-server-nameserver",
+            ]
+            .map(|k| Json::String(k.into()))
+            .to_vec(),
+        ),
+        None => Json::Array(Vec::new()),
+    };
+    // DnsOverrideKey.normalProfileKeys: the app page writes only these.
+    let dns_keys = Json::Array(
+        dns_keys
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|k| k.as_str().is_some_and(|k| crate::override_form::APP_DNS.only.contains(&k)))
+            .cloned()
+            .collect(),
+    );
+    let dns = patch.get("dns").map(|d| overridden(d, &dns_keys)).unwrap_or_default();
+    // _withLegacyTunOverride: the network TUN values that differ from the defaults.
+    let (tun, tun_keys) = match (patch.get("tun-override"), patch.get("tun-override-keys")) {
+        (Some(tun), Some(keys)) => (tun.clone(), keys.clone()),
+        _ => match patch.get("tun").filter(|t| t.is_object()) {
+            Some(tun) => {
+                let mut keys = Vec::new();
+                if tun.get("mtu").and_then(Json::as_i64).is_some_and(|m| m != 9000) {
+                    keys.push("mtu");
+                }
+                if tun.get("congestion-controller").and_then(Json::as_str).is_some_and(|c| c != "cubic") {
+                    keys.push("congestion-controller");
+                }
+                if tun.get("strict-route") == Some(&Json::Bool(true)) {
+                    keys.push("strict-route");
+                }
+                for key in ["route-address", "route-exclude-address"] {
+                    if tun.get(key).and_then(Json::as_array).is_some_and(|a| !a.is_empty()) {
+                        keys.push(key);
+                    }
+                }
+                (tun.clone(), Json::Array(keys.into_iter().map(|k| Json::String(k.into())).collect()))
+            }
+            None => (Json::Null, Json::Array(Vec::new())),
+        },
+    };
+    let tun_keys = Json::Array(
+        tun_keys
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|k| k.as_str().is_some_and(|k| crate::override_form::APP_TUN.keys.iter().any(|key| key.path == k)))
+            .cloned()
+            .collect(),
+    );
+    let tun = overridden(&tun, &tun_keys);
+    for (section, value) in [("dns", dns), ("tun", tun)] {
+        match value {
+            Some(value) => {
+                map.insert(section.into(), value);
+            }
+            None => {
+                map.shift_remove(section);
+            }
+        }
+    }
+}
+
+/// mitm_modules rows with their files (BackupEntries.mitmModule /
+/// mitmResource): only a local module's text and attachments travel, a
+/// remote one downloads again.
+fn mitm_modules<R: std::io::Read + std::io::Seek>(db: &Connection, archive: &mut zip::ZipArchive<R>) -> Result<Option<crate::mitm::backup::Saved>> {
+    let mut stmt = db.prepare(&ordered(
+        "mitm_modules",
+        "id, name, description, url, enabled, arguments, resources, system, scripts, asks_consent, accepted, last_update_time",
+        "",
+    ))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(crate::mitm::modules::Module {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                description: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                url: r.get::<_, Option<String>>(3)?.filter(|u| !u.is_empty()),
+                enabled: r.get(4)?,
+                order: None,
+                arguments: json_or(r.get(5)?),
+                resources: json_or(r.get(6)?),
+                system: r.get(7)?,
+                scripts: r.get::<_, Option<i64>>(8)?.unwrap_or(0).max(0) as usize,
+                asks_consent: r.get::<_, Option<bool>>(9)?.unwrap_or(false),
+                accepted: r.get(10)?,
+                last_update_time: r
+                    .get::<_, Option<i64>>(11)?
+                    .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
+                    .map(|t| t.to_rfc3339())
+                    .unwrap_or_default(),
+                consent_settled: true,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let mut saved = crate::mitm::backup::Saved::default();
+    for (position, mut row) in rows.into_iter().enumerate() {
+        row.order = Some(position as i64);
+        if row.url.is_none() {
+            if let Some(bytes) = entry(archive, &format!("mitm/modules/{}.txt", row.id))? {
+                saved.bodies.insert(row.id.to_string(), String::from_utf8(bytes).context("原版 MITM 模块不是 UTF-8")?);
+            }
+            // mitmAttachments leaves out an inline resource, which has no file.
+            for (key, name) in row.attachments() {
+                if key.starts_with("inline:") || saved.attachments.contains_key(&name) || name.contains(['/', '\\']) {
+                    continue;
+                }
+                if let Some(bytes) = entry(archive, &format!("mitm/resources/{name}"))? {
+                    saved.attachments.insert(name, crate::mitm::base64::encode(&bytes));
+                }
+            }
+        }
+        saved.modules.push(row);
+    }
+    Ok(Some(saved))
 }
 
 /// RFC 1321, for ClashProvider.fileName (`'$id@$url'.toMd5()`).
@@ -649,6 +1035,20 @@ mod tests {
         assert!(overridden(&dns, &serde_json::json!([])).is_none());
     }
 
+    const UPSTREAM_CONFIG: &str = r#"{"version":1,"currentProfileId":2,
+        "appSettingProps":{"onlyStatisticsProxy":true,"minimizeOnExit":false,"delayTestTimeout":2000,"userAgents":["ua-a"],
+          "filters":[{"label":"HK only","regex":"港"}],"locale":"en"},
+        "themeProps":{"themeMode":"dark","primaryColor":4278190335,"colorStyle":"monochrome","textScale":{"enable":true,"scale":1.2}},
+        "proxiesStyleProps":{"type":"tab","sortType":"delay","iconStyle":"icon","cardType":"min"},
+        "networkProps":{"bypassDomain":["a.invalid"],"appendSystemDns":true},
+        "hotKeyActions":[{"action":"mode","key":458768,"modifiers":["control","alt"]}],
+        "excludeSSIDs":["Home"],
+        "patchClashConfig":{"allow-lan":true,"log-level":"debug","hosts":{"a.invalid":"1.2.3.4"},"global-ua":"ua-b",
+          "tun":{"stack":"gvisor"},"keep-alive-idle":30,
+          "general-override-keys":["ipv6"],"ipv6":true,"unified-delay":false,
+          "dns":{"enable":true,"nameserver":["1.1.1.1"],"nameserver-policy":{"x":"y"}},"dns-override-keys":["nameserver","nameserver-policy"],
+          "tun-override":{"mtu":1500},"tun-override-keys":["mtu"]}}"#;
+
     /// A v26 snapshot with the tables and columns readBackupArchive reads.
     fn upstream_archive(dir: &std::path::Path) -> std::path::PathBuf {
         let db_path = dir.join("database.sqlite");
@@ -663,7 +1063,8 @@ mod tests {
             CREATE TABLE proxy_dialers (profile_id INTEGER NOT NULL, proxy_id INTEGER NOT NULL, target TEXT NOT NULL, PRIMARY KEY (profile_id, proxy_id));
             CREATE TABLE scripts (id INTEGER PRIMARY KEY, label TEXT NOT NULL, last_update_time INTEGER NOT NULL, url TEXT, "order" INTEGER);
             CREATE TABLE clash_providers (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, url TEXT NOT NULL, behavior TEXT, format TEXT, "order" INTEGER);
-            CREATE TABLE mitm_modules (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+            CREATE TABLE mitm_modules (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', url TEXT, enabled INTEGER NOT NULL DEFAULT 1, "order" INTEGER, arguments TEXT NOT NULL DEFAULT '{}', resources TEXT NOT NULL DEFAULT '{}', system TEXT, scripts INTEGER NOT NULL DEFAULT 0, asks_consent INTEGER NOT NULL DEFAULT 0, accepted INTEGER, last_update_time INTEGER NOT NULL);
+            INSERT INTO mitm_modules VALUES (31, 'Remote', '', 'https://module.invalid/a.sgmodule', 1, 2, '{}', '{}', NULL, 0, 0, 1, 1700000000);
             INSERT INTO profiles VALUES (1, 'url', 'Sub', 'Proxy', 'https://sub.invalid/a', NULL, 1700000000, 'script', 5, NULL, '{"AI":"Proxy"}', 86400000, '{"upload":1,"download":2,"total":3,"expire":4}', 1, '{"Proxy":"HK"}', '[]', 1, NULL);
             INSERT INTO profiles VALUES (2, 'custom', 'Mine', NULL, '', NULL, NULL, 'standard', NULL, NULL, NULL, 86400000, NULL, 0, '{}', '[]', 2,
               '{"dns":{"enable":true,"ipv6":true,"nameserver":["223.5.5.5"]},"dns-override-keys":["nameserver"],"proxy-providers":{"Sub":{"filter":"HK","memberLayout":["x"],"exclude-filter":""}}}');
@@ -683,6 +1084,14 @@ mod tests {
             "#,
         )
         .unwrap();
+        let attachment = b"console.log(1)".to_vec();
+        let attachment_name = crate::mitm::modules::resource_name("a.js", &attachment);
+        db.execute(
+            "INSERT INTO mitm_modules VALUES (30, 'Local', 'kept', NULL, 0, 1, '{}', ?1, NULL, 0, 0, NULL, 1700000000)",
+            // An inline script's file is written from the module text, not backed up.
+            [serde_json::json!({ "a.js": attachment_name, "inline:0123.js": crate::mitm::modules::resource_name("x.js", b"x") }).to_string()],
+        )
+        .unwrap();
         drop(db);
         let path = dir.join("upstream.zip");
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
@@ -692,7 +1101,12 @@ mod tests {
             zip.start_file(name, options).unwrap();
             zip.write_all(bytes).unwrap();
         };
-        put("config.json", br#"{"version":1,"currentProfileId":2}"#);
+        put("config.json", UPSTREAM_CONFIG.as_bytes());
+        put("mitm/modules/30.txt", b"#!name=Local
+[MITM]
+hostname = %APPEND% a.invalid
+");
+        put(&format!("mitm/resources/{attachment_name}"), &attachment);
         put("database.sqlite", &std::fs::read(&db_path).unwrap());
         put("profiles/1.yaml", b"proxies: [{name: HK, type: direct}]\nproxy-groups: [{name: Proxy, type: select, proxies: [HK]}]\nrules: ['MATCH,Proxy']\n");
         put("scripts/5.js", b"function main(config) { return config }");
@@ -709,7 +1123,7 @@ mod tests {
         let mut settings = crate::store::Settings::default();
         let (count, notes) = crate::tools::restore_backup_with_notes(store, &mut settings, &archive).unwrap();
         assert_eq!(count, 2);
-        assert!(notes.iter().any(|n| n.contains("config.json")), "{notes:?}");
+        assert!(notes.is_empty(), "{notes:?}");
         let profiles = store.profiles().unwrap();
         let sub = profiles.iter().find(|p| p.name == "Sub").unwrap();
         let mine = profiles.iter().find(|p| p.name == "Mine").unwrap();
@@ -746,6 +1160,45 @@ mod tests {
         assert_eq!(y["proxy-providers"]["Sub"]["filter"], "HK");
         assert!(y["proxy-providers"]["Sub"].get("memberLayout").is_none());
         assert!(!store.dir.join("tmp").read_dir().unwrap().any(|_| true), "the snapshot copy is removed");
+
+        // config.json's app settings.
+        assert!(settings.only_statistics_proxy && !settings.close_to_tray);
+        assert_eq!(settings.proxy_behavior.delay_timeout, 2000);
+        assert_eq!(settings.requests.user_agents, ["ua-a"]);
+        assert_eq!(settings.requests.global_ua.as_deref(), Some("ua-b"));
+        assert!(resources.filters.iter().any(|f| f.label == "HK only"));
+        assert_eq!(settings.theme_mode.as_deref(), Some("dark"));
+        assert!(settings.dark);
+        assert_eq!(settings.appearance.primary_color, Some(0xFF00_00FF));
+        assert!(settings.appearance.color_style == crate::theme_color::ColorStyle::Monochrome);
+        assert!(settings.appearance.text_scale_enable && (settings.appearance.text_scale - 1.2).abs() < 1e-9);
+        assert_eq!((settings.proxy_layout.as_str(), settings.proxy_sort.as_str()), ("标签页", "延迟"));
+        assert_eq!((settings.proxy_icon.as_str(), settings.proxy_card.as_str()), ("纯图标", "紧凑"));
+        assert_eq!(settings.network.bypass_domain, ["a.invalid"]);
+        assert_eq!((settings.network.stack.as_str(), settings.network.keep_alive_idle), ("gvisor", 30));
+        assert!(settings.append_system_dns);
+        assert_eq!(settings.hotkeys.len(), 1);
+        assert_eq!(settings.exclude_ssids, ["Home"]);
+        assert_eq!(settings.hosts, [("a.invalid".to_string(), "1.2.3.4".to_string())]);
+        let overrides: Value = serde_yaml::from_str(&crate::tools::overrides(store).unwrap()).unwrap();
+        assert_eq!(overrides["allow-lan"], true);
+        assert_eq!(overrides["log-level"], "debug");
+        assert_eq!(overrides["ipv6"], true);
+        assert!(overrides.get("unified-delay").is_none(), "only the general keys it names");
+        assert_eq!(overrides["dns"]["nameserver"][0], "1.1.1.1");
+        assert!(overrides["dns"].get("nameserver-policy").is_none(), "the app DNS page writes normal keys only");
+        assert_eq!(overrides["tun"]["mtu"], 1500);
+
+        // mitm_modules with the local module's text and attachment.
+        let modules = crate::mitm::modules::Repository::new(&store.dir).unwrap().list().unwrap();
+        assert_eq!(modules.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["Local", "Remote"]);
+        let local = &modules[0];
+        assert!(!local.enabled && local.description == "kept");
+        let text = std::fs::read_to_string(store.dir.join("mitm/modules").join(local.filename())).unwrap();
+        assert!(text.contains("a.invalid"));
+        let attachment = &local.resources["a.js"];
+        assert_eq!(std::fs::read(store.dir.join("mitm/resources").join(attachment)).unwrap(), b"console.log(1)");
+        assert!(modules[1].asks_consent, "a remote module not yet downloaded asks, as recheckConsent does");
     }
 
     #[test]

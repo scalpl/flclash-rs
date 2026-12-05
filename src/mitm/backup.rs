@@ -176,9 +176,13 @@ impl Saved {
                     &root.join("modules").join(format!("{id}.txt")),
                     text.as_bytes(),
                 )?;
-                row.scripts = super::module::parse(text, &row.arguments, &row.resources)
-                    .declared_script_lines
-                    .len();
+                let content = super::module::parse(text, &row.arguments, &row.resources);
+                row.scripts = content.declared_script_lines.len();
+                // applyRestore's recheckConsent judges the module by its text.
+                row.asks_consent = content.asks_consent();
+            } else {
+                // recheckConsent: a module whose file cannot be read asks.
+                row.asks_consent = true;
             }
             row.id = id;
             row.order = Some(
