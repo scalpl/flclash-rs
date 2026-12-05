@@ -290,7 +290,8 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         }
     }
 
-    // scripts and their files.
+    // scripts and their files. Ids are per table upstream, and the restore
+    // maps scripts and rules through one table, so each kind has its prefix.
     let mut scripts = Vec::new();
     {
         let mut stmt = db.prepare(&ordered("scripts", "id, label, last_update_time, url", ""))?;
@@ -299,7 +300,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         for (id, label, updated, url) in rows {
             let content = entry(archive, &format!("scripts/{id}.js"))?.map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
             scripts.push(crate::configuration::Script {
-                id: format!("u{id}"),
+                id: format!("us{id}"),
                 name: label,
                 url: url.unwrap_or_default(),
                 content: std::sync::Arc::new(content),
@@ -318,7 +319,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
             stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.collect::<rusqlite::Result<_>>()?;
         for (id, label, url, behavior, format) in rows {
             let set = crate::rule_sets::RuleProvider {
-                id: format!("u{id}"),
+                id: format!("up{id}"),
                 label,
                 url: url.clone(),
                 behavior: behavior.unwrap_or_else(|| "classical".into()),
@@ -457,7 +458,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
             let custom = kind == "custom";
             let overrides: Json = profile_overrides.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Json::Null);
             let mut extension = crate::configuration::Extension {
-                script_id: script.map(|s| format!("u{s}")).unwrap_or_default(),
+                script_id: script.map(|s| format!("us{s}")).unwrap_or_default(),
                 exit_targets: json_or::<BTreeMap<String, String>>(exits),
                 disabled_global: disabled.remove(&id).unwrap_or_default(),
                 merged: true,
@@ -1065,7 +1066,7 @@ mod tests {
             CREATE TABLE clash_providers (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, url TEXT NOT NULL, behavior TEXT, format TEXT, "order" INTEGER);
             CREATE TABLE mitm_modules (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', url TEXT, enabled INTEGER NOT NULL DEFAULT 1, "order" INTEGER, arguments TEXT NOT NULL DEFAULT '{}', resources TEXT NOT NULL DEFAULT '{}', system TEXT, scripts INTEGER NOT NULL DEFAULT 0, asks_consent INTEGER NOT NULL DEFAULT 0, accepted INTEGER, last_update_time INTEGER NOT NULL);
             INSERT INTO mitm_modules VALUES (31, 'Remote', '', 'https://module.invalid/a.sgmodule', 1, 2, '{}', '{}', NULL, 0, 0, 1, 1700000000);
-            INSERT INTO profiles VALUES (1, 'url', 'Sub', 'Proxy', 'https://sub.invalid/a', NULL, 1700000000, 'script', 5, NULL, '{"AI":"Proxy"}', 86400000, '{"upload":1,"download":2,"total":3,"expire":4}', 1, '{"Proxy":"HK"}', '[]', 1, NULL);
+            INSERT INTO profiles VALUES (1, 'url', 'Sub', 'Proxy', 'https://sub.invalid/a', NULL, 1700000000, 'script', 20, NULL, '{"AI":"Proxy"}', 86400000, '{"upload":1,"download":2,"total":3,"expire":4}', 1, '{"Proxy":"HK"}', '[]', 1, NULL);
             INSERT INTO profiles VALUES (2, 'custom', 'Mine', NULL, '', NULL, NULL, 'standard', NULL, NULL, NULL, 86400000, NULL, 0, '{}', '[]', 2,
               '{"dns":{"enable":true,"ipv6":true,"nameserver":["223.5.5.5"]},"dns-override-keys":["nameserver"],"proxy-providers":{"Sub":{"filter":"HK","memberLayout":["x"],"exclude-filter":""}}}');
             INSERT INTO custom_proxies VALUES (3, '{"name":"node-a","type":"ss","server":"a.invalid","port":443,"cipher":"aes-128-gcm","password":"fixture"}', 'a', NULL);
@@ -1077,7 +1078,7 @@ mod tests {
             INSERT INTO rules VALUES (22, 2, 'RULE_SET', NULL, 'Main', 'ads', NULL, 0, 0, 'a', 0);
             INSERT INTO rules VALUES (23, 2, 'MATCH', NULL, 'Main', NULL, NULL, 0, 0, 'b', 0);
             INSERT INTO disabled_rules VALUES (1, 20);
-            INSERT INTO scripts VALUES (5, 'tweak', 1700000000, NULL, 1);
+            INSERT INTO scripts VALUES (20, 'tweak', 1700000000, NULL, 1);
             INSERT INTO clash_providers VALUES (7, 'rule', 'ads', '', 'domain', 'text', 1);
             INSERT INTO clash_providers VALUES (8, 'proxy', 'legacy', 'https://x.invalid', NULL, NULL, 2);
             PRAGMA user_version = 26;
@@ -1109,7 +1110,7 @@ hostname = %APPEND% a.invalid
         put(&format!("mitm/resources/{attachment_name}"), &attachment);
         put("database.sqlite", &std::fs::read(&db_path).unwrap());
         put("profiles/1.yaml", b"proxies: [{name: HK, type: direct}]\nproxy-groups: [{name: Proxy, type: select, proxies: [HK]}]\nrules: ['MATCH,Proxy']\n");
-        put("scripts/5.js", b"function main(config) { return config }");
+        put("scripts/20.js", b"function main(config) { return config }");
         put(&format!("providers/rules/{}", md5_hex(b"7@")), b"example.invalid\n");
         zip.finish().unwrap();
         path

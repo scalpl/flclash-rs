@@ -1289,8 +1289,10 @@ impl Worker {
                     | "save-app-override"
                     | "save-general"
                     | "backup"
+                    | "backup-upstream"
                     | "restore"
                     | "dav-backup"
+                    | "dav-backup-upstream"
                     | "dav-restore"
                     | "node-test"
                     | "group-test"
@@ -2965,20 +2967,26 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
             }
-            "backup" | "dav-backup" => {
+            "backup" | "dav-backup" | "backup-upstream" | "dav-backup-upstream" => {
                 let path = std::path::Path::new(a.trim().trim_matches('"'));
-                crate::tools::create_backup(&self.store, &self.settings, path)?;
-                if action == "dav-backup" {
+                let upstream = action.ends_with("-upstream");
+                let dav = action.starts_with("dav-");
+                // backup.dart _createArchive: the format upstream FlClash restores.
+                let notes = if upstream {
+                    crate::tools::upstream_export::export(&self.store, &self.settings, path)?
+                } else {
+                    crate::tools::create_backup(&self.store, &self.settings, path)?;
+                    Vec::new()
+                };
+                if dav {
                     crate::tools::webdav_upload(path, &args[1], &args[2], &args[3])?;
                 }
                 self.tool_info = format!(
-                    "配置备份已保存：{}{}",
+                    "{}已保存：{}{}{}",
+                    if upstream { "原版 FlClash 格式备份" } else { "配置备份" },
                     path.display(),
-                    if action == "dav-backup" {
-                        "；已上传 WebDAV"
-                    } else {
-                        ""
-                    }
+                    if dav { "；已上传 WebDAV" } else { "" },
+                    if notes.is_empty() { String::new() } else { format!("。{}", notes.join("；")) }
                 );
             }
             "restore" | "dav-restore" => {

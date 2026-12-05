@@ -106,7 +106,7 @@
 - 代理集合选项表单已按原版迁移（见“外部资源与筛选”）；批量操作仍未迁移；节点 / 策略组 / 本地 provider 定义的逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。当前 YAML 编辑保留字段，但不等于原表单完整移植。
 - 已补直接与嵌套 RULE-SET、DNS / sniffer 的规则集合改名引用（详见 docs/CONFIGURATION_REFERENCES.md）；共享 provider 数据库已对齐（2026-12-05 核对 v0.9.5：原版 clash_providers 表只存应用级规则集合，改名经 renameRuleProvider 只改写自定义配置的规则与覆写，本程序见“全局共享规则集合”三批）；节点 DNS / NTP / 默认选项及选择状态已有引用适配，见 docs/PROXY_REFERENCE_RENAMES.md。
 - 完整代码编辑器的语法高亮、行号、查找替换和原版“编辑页统一暂存再提交”生命周期。
-- 原版 SQLite 备份已能读入配置、共享资源、MITM 模块与应用设置（导出原版格式未做），语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
+- 原版 SQLite 备份已能读入，也可导出原版格式（配置、共享资源、MITM 模块与应用设置），语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
 - MITM 已按用户后续授权恢复开发，当前范围与缺口见 FUNCTIONAL_PARITY.md 和 docs/MITM_PLAN.md；本文件 0.30.0 的历史范围不代表其最新状态。
 
 跟进上游时先比较表中原始路径和 `config_script/UPSTREAM.md`。引擎文件与桥接适配分开，规则 / 节点业务与 Slint 模型分开，三个代理布局共用同一行为。不要为降低内存另写 JS 子集解释器，或以轮询连接代替原事件历史。

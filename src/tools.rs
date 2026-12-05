@@ -10,16 +10,18 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const MAX_ARCHIVE: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_ARCHIVE: u64 = 64 * 1024 * 1024;
 #[path = "upstream_backup.rs"]
 pub mod upstream_backup;
+#[path = "upstream_export.rs"]
+pub mod upstream_export;
 #[derive(Serialize, Deserialize)]
 struct SavedProfile {
     profile: Profile,
     yaml: String,
 }
 #[derive(Serialize, Deserialize, Default)]
-struct Backup {
+pub(crate) struct Backup {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mitm_modules: Option<crate::mitm::backup::Saved>,
     #[serde(default)]

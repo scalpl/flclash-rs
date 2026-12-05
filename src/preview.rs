@@ -42,6 +42,10 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "backup-narrow-dark")?;
     app.set_dark(false);
     frame(&app, &surface, dir, "backup-narrow-light")?;
+    app.set_backup_upstream(true);
+    frame(&app, &surface, dir, "backup-narrow-upstream")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(&app, &surface, dir, "backup-upstream")?;
     app.hide()?;
     Ok(())
 }
