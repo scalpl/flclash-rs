@@ -74,6 +74,11 @@ pub(crate) struct Backup {
     /// account (its password is DPAPI-bound to this machine) out.
     #[serde(skip)]
     pub(crate) dav: Option<crate::webdav::Dav>,
+    /// appSetting.autoCheckUpdate / updateChannel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    auto_check_update: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    update_channel: Option<String>,
     overrides: String,
     profiles: Vec<SavedProfile>,
 }
@@ -201,6 +206,8 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         icon_sets: Some(crate::icon_sets::IconSets::load(&store.dir)),
         restore_strategy: Some(settings.restore_strategy.clone()),
         dav: None,
+        auto_check_update: Some(settings.auto_check_update),
+        update_channel: Some(settings.update_channel.clone()),
         overrides: overrides(store)?,
         profiles,
     };
@@ -488,6 +495,12 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup, mode: Re
         if let Some(strategy) = backup.restore_strategy.filter(|s| ["compatible", "override"].contains(&s.as_str())) {
             restored_settings.restore_strategy = strategy;
         }
+        if let Some(auto) = backup.auto_check_update {
+            restored_settings.auto_check_update = auto;
+        }
+        if let Some(channel) = backup.update_channel.filter(|c| ["stable", "pre"].contains(&c.as_str())) {
+            restored_settings.update_channel = channel;
+        }
         // applyRestore: config.davProps ?? the current account.
         if let Some(dav) = backup.dav {
             restored_settings.dav = Some(dav);
@@ -640,6 +653,8 @@ mod tests {
             mitm_modules: None,
             restore_strategy: None,
             dav: None,
+            auto_check_update: None,
+            update_channel: None,
             rule_set_contents: Vec::new(),
             format: "flclash-rs-config".into(),
             version: 1,
@@ -826,6 +841,8 @@ mod tests {
             mitm_modules: None,
             restore_strategy: None,
             dav: None,
+            auto_check_update: None,
+            update_channel: None,
             rule_set_contents: Vec::new(),
             config_resources: None,
             format: "flclash-rs-config".into(),

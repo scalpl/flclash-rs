@@ -56,6 +56,18 @@ struct PendingCustomImport {
     nonce: String,
     plan: crate::custom_import::CustomProfileImport,
 }
+/// common.dart checkUpdateResultHandle's outcome for the window: a new
+/// release (its tag and notes), "current" or "error", once per revision.
+#[derive(Clone, Debug, Default)]
+pub struct UpdateState {
+    pub checking: bool,
+    pub revision: u64,
+    pub kind: String,
+    pub user: bool,
+    pub tag: String,
+    pub text: String,
+}
+
 #[derive(Default)]
 pub struct Snapshot {
     /// on_demand.dart / system.dart suspend.
@@ -129,6 +141,7 @@ pub struct Snapshot {
     pub dav_connected: i32,
     /// _run's success alert: (title, message), shown once per revision.
     pub backup_alert: (u64, String, String),
+    pub update: UpdateState,
     pub resources: Vec<ItemRow>,
     pub general: Value,
     pub error_message: String,
@@ -284,6 +297,7 @@ struct Worker {
     dav_ping: std::sync::Arc<std::sync::Mutex<(u64, Option<bool>)>>,
     dav_request: u64,
     backup_alert: (u64, String, String),
+    update: std::sync::Arc<std::sync::Mutex<UpdateState>>,
     resources: Vec<ItemRow>,
     error_message: String,
     settings_revision: u64,
@@ -438,6 +452,7 @@ pub fn run(
         dav_ping: Default::default(),
         dav_request: 0,
         backup_alert: (0, String::new(), String::new()),
+        update: Default::default(),
         resources: Vec::new(),
         error_message: String::new(),
         settings_revision: 1,
@@ -1308,6 +1323,8 @@ impl Worker {
                     | "dav-delete"
                     | "dav-file"
                     | "restore-strategy"
+                    | "update-auto"
+                    | "update-channel"
                     | "dav-restore"
                     | "node-test"
                     | "group-test"
@@ -3096,6 +3113,31 @@ impl Worker {
                 self.settings_revision += 1;
             }
             "dav-ping" => self.ping_dav(),
+            // about.dart _checkUpdate ("user") and bootstrap.dart autoCheckUpdate ("auto").
+            "update-check" => self.check_update(a == "user"),
+            "update-auto" => {
+                let mut next = self.settings.clone();
+                next.auto_check_update = a == "true";
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+            }
+            "update-channel" => {
+                if !["stable", "pre"].contains(&a) {
+                    bail!("未知更新渠道");
+                }
+                let mut next = self.settings.clone();
+                next.update_channel = a.into();
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+            }
+            "open-link" => crate::app_update::open(match a {
+                "project" => "https://git.eula.uk/scalp/flclash-rs",
+                "upstream" => "https://github.com/chen08209/FlClash",
+                _ => bail!("未知链接"),
+            })?,
+            "update-open" => crate::app_update::open(&crate::app_update::release_page(crate::app_update::SITE, a))?,
             "restore-strategy" => {
                 if !["compatible", "override"].contains(&a) {
                     bail!("未知恢复策略");
@@ -4063,6 +4105,48 @@ impl Worker {
             Ok(self.settings.mitm.hostname.clone())
         }
     }
+    /// request.dart checkForUpdate on a short-lived thread. An automatic check
+    /// is silent unless it finds a release; a failed one is only logged.
+    fn check_update(&mut self, user: bool) {
+        if !user && !self.settings.auto_check_update {
+            return;
+        }
+        {
+            let Ok(mut state) = self.update.lock() else { return };
+            if state.checking {
+                return;
+            }
+            state.checking = true;
+        }
+        let shared = self.update.clone();
+        let channel = self.settings.update_channel.clone();
+        let spawned = std::thread::Builder::new().name("update-check".into()).spawn(move || {
+            let result = crate::app_update::check(crate::app_update::SITE, &channel, &crate::app_update::installed());
+            let Ok(mut state) = shared.lock() else { return };
+            state.checking = false;
+            let (kind, tag, text) = match result {
+                Ok(Some(release)) => ("new", release.tag.clone(), crate::app_update::release_text(&release)),
+                Ok(None) if user => ("current", String::new(), "当前应用已经是最新版了".into()),
+                Err(error) if user => ("error", String::new(), format!("检查更新失败：{error:#}")),
+                Err(error) => {
+                    eprintln!("checkForUpdate failed: {error:#}");
+                    return;
+                }
+                Ok(None) => return,
+            };
+            state.revision += 1;
+            state.kind = kind.into();
+            state.user = user;
+            state.tag = tag;
+            state.text = text;
+        });
+        if spawned.is_err() {
+            if let Ok(mut state) = self.update.lock() {
+                state.checking = false;
+            }
+        }
+    }
+
     /// DAVConnectionController: checks the bound account on a short-lived
     /// thread; a newer request supersedes the older result.
     fn ping_dav(&mut self) {
@@ -6162,6 +6246,7 @@ impl Worker {
                 Some(true) => 1,
             },
             backup_alert: self.backup_alert.clone(),
+            update: self.update.lock().map(|u| u.clone()).unwrap_or_default(),
             resources: self.resources.clone(),
             error_message: self.error_message.clone(),
             settings_revision: self.settings_revision,

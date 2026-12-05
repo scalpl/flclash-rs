@@ -574,6 +574,8 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         hotkeys: Some(restored.hotkeys.clone()),
         restore_strategy: Some(restored.restore_strategy.clone()),
         dav: config.get("davProps").and(restored.dav.clone()),
+        auto_check_update: Some(restored.auto_check_update),
+        update_channel: Some(restored.update_channel.clone()),
         overrides,
         profiles,
         ..Default::default()
@@ -625,6 +627,12 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     }
     if let Some(v) = app.get("restoreStrategy").and_then(Json::as_str).filter(|s| ["compatible", "override"].contains(s)) {
         settings.restore_strategy = v.into();
+    }
+    if let Some(v) = field(app, "autoCheckUpdate") {
+        settings.auto_check_update = v;
+    }
+    if let Some(v) = app.get("updateChannel").and_then(Json::as_str).filter(|s| ["stable", "pre"].contains(s)) {
+        settings.update_channel = v.into();
     }
     // Config.davProps with common.dart's masked password.
     if let Some(dav) = config.get("davProps").filter(|v| v.is_object()) {
@@ -1053,7 +1061,7 @@ mod tests {
     }
 
     const UPSTREAM_CONFIG: &str = r#"{"version":1,"currentProfileId":2,
-        "appSettingProps":{"onlyStatisticsProxy":true,"minimizeOnExit":false,"delayTestTimeout":2000,"userAgents":["ua-a"],
+        "appSettingProps":{"onlyStatisticsProxy":true,"minimizeOnExit":false,"autoCheckUpdate":false,"updateChannel":"pre","delayTestTimeout":2000,"userAgents":["ua-a"],
           "filters":[{"label":"HK only","regex":"港"}],"locale":"en"},
         "themeProps":{"themeMode":"dark","primaryColor":4278190335,"colorStyle":"monochrome","textScale":{"enable":true,"scale":1.2}},
         "proxiesStyleProps":{"type":"tab","sortType":"delay","iconStyle":"icon","cardType":"min"},
@@ -1197,6 +1205,7 @@ hostname = %APPEND% a.invalid
         assert!(settings.append_system_dns);
         assert_eq!(settings.hotkeys.len(), 1);
         assert_eq!(settings.exclude_ssids, ["Home"]);
+        assert!(!settings.auto_check_update && settings.update_channel == "pre");
         let dav = settings.dav.as_ref().unwrap();
         assert_eq!((dav.uri.as_str(), dav.user.as_str(), dav.password.as_str(), dav.file_name.as_str()), ("https://dav.invalid/dav", "me", "pässwörd-0123456789", "mine.zip"));
         assert_eq!(settings.hosts, [("a.invalid".to_string(), "1.2.3.4".to_string())]);

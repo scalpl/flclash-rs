@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod app_update;
 mod app_icon;
 mod theme_color;
 mod bootstrap;
@@ -512,6 +513,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let join = std::thread::Builder::new()
         .name("mihomo-controller".into())
         .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
+    // bootstrap.dart autoCheckUpdate: once at startup, when the switch is on.
+    if !smoke {
+        let _ = command_tx.try_send(Command::Tool("update-check".into(), vec!["auto".into()]));
+    }
     // v0.9.4 tray (rust_api tray/windows.rs + common/tray.dart): the menu
     // is rebuilt from each snapshot; signals come back on the tray thread
     // and are taken here on the UI thread.
@@ -1098,6 +1103,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut document_revision = 0;
     let mut age_request_revision = 0;
     let mut backup_alert_seen = 0u64;
+    let mut update_seen = 0u64;
     let mut clipboard_revision = 0;
     let mut mitm_revision = u64::MAX;
     let mut mitm_module_revision = u64::MAX;
@@ -1457,6 +1463,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_dav_saved_password(dav.map_or("", |d| d.password.as_str()).into());
             window.set_dav_file(dav.map_or("", |d| d.file_name.as_str()).into());
             window.set_restore_strategy(s.settings.restore_strategy.as_str().into());
+            window.set_auto_check_update(s.settings.auto_check_update);
+            window.set_update_channel(s.settings.update_channel.as_str().into());
             window.set_auth_password(auth.password.as_str().into());
             configuration_ui::set_takeover(&window, takeover);
             window.set_status(s.status.into());
@@ -1502,6 +1510,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_history_detail(s.history_detail.into());
             window.set_tool_info(s.tool_info.into());
             window.set_dav_connected(s.dav_connected);
+            window.set_update_checking(s.update.checking);
+            if s.update.revision != update_seen {
+                update_seen = s.update.revision;
+                window.set_update_kind(s.update.kind.into());
+                window.set_update_user(s.update.user);
+                window.set_update_tag(s.update.tag.into());
+                window.set_update_text(s.update.text.into());
+                window.invoke_show_update_dialog("result".into());
+            }
             if s.backup_alert.0 != backup_alert_seen {
                 backup_alert_seen = s.backup_alert.0;
                 window.set_backup_alert_title(s.backup_alert.1.into());

@@ -161,6 +161,8 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "openLogs": s.open_logs,
             "minimizeOnExit": s.close_to_tray,
             "restoreStrategy": s.restore_strategy,
+            "autoCheckUpdate": s.auto_check_update,
+            "updateChannel": s.update_channel,
             "closeConnections": s.proxy_behavior.close_connections,
             "delayTestTimeout": s.proxy_behavior.delay_timeout,
             "checkCertificate": s.requests.check_certificate,

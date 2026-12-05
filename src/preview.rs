@@ -78,6 +78,38 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 原版备份没有图标集，已保留本机设置".into());
     app.invoke_show_backup_popup("alert".into());
     frame(&app, &surface, dir, "backup-narrow-alert")?;
+    app.invoke_show_backup_popup("close".into());
+    // about.dart: the hero, 更新 and 更多, then checkUpdateResultHandle.
+    app.set_page(13);
+    app.set_app_version("0.33.0".into());
+    frame(&app, &surface, dir, "about-narrow")?;
+    app.invoke_show_update_dialog("channel".into());
+    frame(&app, &surface, dir, "about-narrow-channel")?;
+    app.invoke_show_update_dialog("close".into());
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_update_checking(true);
+    frame(&app, &surface, dir, "about-checking")?;
+    app.set_update_checking(false);
+    app.set_update_kind("new".into());
+    app.set_update_user(false);
+    app.set_update_tag("v0.34.0".into());
+    app.set_update_text(crate::app_update::release_text(&crate::app_update::Release {
+        tag: "v0.34.0".into(),
+        body: Some(r#"<!-- flclash:changelog:json {"schemaVersion":2,"versions":[{"version":"0.34.0","tag":"v0.34.0","groups":[{"type":"feat","entries":[{"id":"1","text":"检查更新与更新渠道"},{"id":"2","text":"备份页按原版重排，WebDAV 账号随设置保存"}]},{"type":"fix","entries":[{"id":"3","text":"恢复按原 ID 更新，不再重复追加"}]}]}]} -->"#.into()),
+    }).into());
+    app.invoke_show_update_dialog("result".into());
+    frame(&app, &surface, dir, "about-new")?;
+    app.invoke_show_update_dialog("close".into());
+    app.set_dark(true);
+    app.set_update_kind("current".into());
+    app.set_update_user(true);
+    app.set_update_text("当前应用已经是最新版了".into());
+    app.invoke_show_update_dialog("result".into());
+    frame(&app, &surface, dir, "about-current-dark")?;
+    app.invoke_show_update_dialog("close".into());
+    app.set_update_channel("pre".into());
+    app.set_auto_check_update(false);
+    frame(&app, &surface, dir, "about-dark")?;
     app.hide()?;
     Ok(())
 }

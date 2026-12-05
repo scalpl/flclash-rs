@@ -1633,6 +1633,16 @@ export component AppWindow inherits Window {
     pure callback dav-check(string, string, string) -> string;
     // The backup page's dialogs by name (the success alert from the worker;
     // the others for the offscreen preview).
+    // about.dart: 自动检查更新, 更新渠道 and the check's outcome.
+    in property <bool> auto-check-update: true;
+    in property <string> update-channel: "stable";
+    in property <bool> update-checking;
+    in property <string> update-kind;
+    in property <bool> update-user;
+    in property <string> update-tag;
+    in property <string> update-text;
+    callback show-update-dialog(string);
+    show-update-dialog(name) => { if name == "close" { update-dialog.close(); update-channel-popup.close(); } else if name == "channel" { update-channel-popup.show(); } else { update-dialog.show(); } }
     callback show-backup-popup(string);
     show-backup-popup(name) => { if name == "close" { backup-alert.close(); dav-form.close(); restore-option-popup.close(); restore-strategy-popup.close(); general-input.close(); } else if name == "alert" { backup-alert.show(); } else if name == "form" { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; dav-form.show(); } else if name == "option" { restore-option-popup.show(); } else if name == "strategy" { restore-strategy-popup.show(); } else if name == "file" { root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
     in-out property <string> override-text;
@@ -2573,14 +2583,40 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            if root.page == 13: VerticalLayout {
-                Card { height: 250px; VerticalLayout { padding: 26px; spacing: 16px;
-                    Heading { text: "FlClash RS  ·  " + root.app-version; }
-                    Caption { text: "Rust + Slint 原生桌面客户端，使用软件渲染与独立 mihomo 内核。"; wrap: word-wrap; }
-                    Caption { text: "依据 chen08209/FlClash 开源实现迁移功能，GPL-3.0-or-later。"; wrap: word-wrap; }
-                    Caption { text: "本版本尚未达到原版功能完整度。语言、完整主题和原版数据库备份兼容性仍待迁移。"; wrap: word-wrap; }
-                } }
-                Rectangle { vertical-stretch: 1; }
+            // views/about.dart (v0.9.5): _AboutHero, 更新 and 更多.
+            if root.page == 13: about-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+                VerticalLayout { width: about-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                    VerticalLayout { padding-top: 12px; padding-bottom: 8px; spacing: 0px; alignment: start;
+                        HorizontalLayout { alignment: center; Rectangle { width: 96px; height: 96px; border-radius: 28px; background: Theme.card; border-width: 1px; border-color: Theme.border;
+                            Image { x: 14px; y: 14px; width: 68px; height: 68px; source: @image-url("icons/app_icon.png"); }
+                        } }
+                        Rectangle { height: 20px; }
+                        Text { text: "FlClash RS"; color: Theme.text; font-size: 22px * Appearance.text-scale; font-weight: 650; horizontal-alignment: center; }
+                        Rectangle { height: 10px; }
+                        HorizontalLayout { alignment: center; spacing: 8px;
+                            Rectangle { width: version-pill.preferred-width + 24px; height: 26px; border-radius: 13px; background: Theme.accent;
+                                version-pill := Text { text: "v" + root.app-version; color: Theme.on-accent; font-size: 12px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle { width: license-pill.preferred-width + 24px; height: 26px; border-radius: 13px; background: Theme.card; border-width: 1px; border-color: Theme.border;
+                                license-pill := Text { text: "GPL-3.0"; color: Theme.muted; font-size: 12px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                        Rectangle { height: 16px; }
+                        HorizontalLayout { alignment: center; Caption { width: min(420px, about-scroll.visible-width - 40px); text: "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"; wrap: word-wrap; horizontal-alignment: center; } }
+                        Rectangle { height: 20px; }
+                        HorizontalLayout { alignment: center; Action { width: min(320px, about-scroll.visible-width - 40px); label: root.update-checking ? "正在检查更新…" : "检查更新"; enabled: !root.update-checking; clicked => { root.tool-action("update-check", "user", "", "", ""); } } }
+                    }
+                    Heading { text: "更新"; }
+                    Card { height: update-rows.preferred-height; update-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        SwitchRow { label: "自动检查更新"; checked: root.auto-check-update; toggled => { root.tool-action("update-auto", root.auto-check-update ? "false" : "true", "", "", ""); } }
+                        MenuRow { label: "更新渠道"; detail: root.update-channel == "pre" ? "预览版" : "正式版"; has-submenu: false; clicked => { update-channel-popup.show(); } }
+                    } }
+                    Heading { text: "更多"; }
+                    Card { height: more-rows.preferred-height; more-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        MenuRow { label: "项目"; detail: "git.eula.uk/scalp/flclash-rs"; has-submenu: false; clicked => { root.tool-action("open-link", "project", "", "", ""); } }
+                        MenuRow { label: "原版"; detail: "github.com/chen08209/FlClash"; has-submenu: false; clicked => { root.tool-action("open-link", "upstream", "", "", ""); } }
+                    } }
+                }
             }
             if root.page == 14: VerticalLayout {
                 Card { height: 210px; VerticalLayout { padding: 26px; spacing: 16px;
@@ -3000,6 +3036,32 @@ export component AppWindow inherits Window {
                 }
             }
         }
+    }
+    // ConfigOptionsItem<UpdateChannel>: 正式版 and 预览版.
+    update-channel-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 2 * 48px + 40px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        VerticalLayout { padding: 8px;
+            HorizontalLayout { height: 40px; padding-left: 14px; Text { text: "更新渠道"; color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
+            for option[i] in ["正式版", "预览版"]: MenuRow { height: 48px; label: option; has-submenu: false; detail: (i == 1) == (root.update-channel == "pre") ? "✓" : "";
+                clicked => { root.tool-action("update-channel", i == 1 ? "pre" : "stable", "", "", ""); update-channel-popup.close(); }
+            }
+        }
+    }
+    // common.dart checkUpdateResultHandle: 发现新版本 with the notes, 前往下载
+    // and, for an automatic check, 不再提示; else the 检查更新 alert.
+    update-dialog := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(460px, root.width - 40px); height: min(update-dialog-body.preferred-height, root.height - 80px); close-policy: close-on-click-outside;
+        Card { update-dialog-body := VerticalLayout { padding: 24px; spacing: 14px;
+            Heading { text: root.update-kind == "new" ? "发现新版本" : "检查更新"; }
+            if root.update-kind == "new": update-scroll := ScrollView { min-height: max(40px, min(update-notes.preferred-height + 12px, root.height - 240px)); max-height: self.min-height; horizontal-scrollbar-policy: always-off;
+                update-notes := Text { width: update-scroll.visible-width; text: root.update-text; color: Theme.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; }
+            }
+            if root.update-kind != "new": Text { text: root.update-text; color: root.update-kind == "error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; }
+            HorizontalLayout { spacing: 8px; alignment: end;
+                if root.update-kind == "new": Action { label: root.update-user ? "取消" : "不再提示"; least: 72px; clicked => { update-dialog.close(); if !root.update-user { root.tool-action("update-auto", "false", "", "", ""); } } }
+                if root.update-kind == "new": Action { label: "前往下载"; primary: true; least: 72px; clicked => { update-dialog.close(); root.tool-action("update-open", root.update-tag, "", "", ""); } }
+                if root.update-kind != "new": Action { label: "确定"; primary: true; least: 72px; clicked => { update-dialog.close(); } }
+            }
+        } }
     }
     // backup_and_restore.dart RestoreOptionsDialog: 仅恢复配置文件 or 恢复所有数据.
     restore-option-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(360px, root.width - 32px); height: 16px + 2 * 52px + 56px; close-policy: close-on-click-outside;

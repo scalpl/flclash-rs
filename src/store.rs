@@ -62,6 +62,12 @@ pub struct Settings {
     /// appSetting.restoreStrategy: "compatible" or "override".
     #[serde(default = "default_restore_strategy")]
     pub restore_strategy: String,
+    /// appSetting.autoCheckUpdate (on by default) and updateChannel
+    /// ("stable" or "pre").
+    #[serde(default = "default_auto_update")]
+    pub auto_check_update: bool,
+    #[serde(default = "default_update_channel")]
+    pub update_channel: String,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -106,6 +112,8 @@ impl Default for Settings {
             external_controller: false,
             dav: None,
             restore_strategy: default_restore_strategy(),
+            auto_check_update: true,
+            update_channel: default_update_channel(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -122,6 +130,9 @@ pub struct SubscriptionInfo {
     pub download: u64,
     pub total: u64,
     pub expire: u64,
+}
+fn default_update_channel() -> String {
+    "stable".into()
 }
 fn default_restore_strategy() -> String {
     "compatible".into()
