@@ -11,12 +11,14 @@ use std::{
 };
 
 const MAX_ARCHIVE: u64 = 64 * 1024 * 1024;
+#[path = "upstream_backup.rs"]
+pub mod upstream_backup;
 #[derive(Serialize, Deserialize)]
 struct SavedProfile {
     profile: Profile,
     yaml: String,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Default)]
 struct Backup {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mitm_modules: Option<crate::mitm::backup::Saved>,
@@ -215,12 +217,20 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
 }
 
 pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> Result<usize> {
+    restore_backup_with_notes(store, settings, source).map(|(count, _)| count)
+}
+/// The restore and, for an upstream FlClash backup, what it left out.
+pub fn restore_backup_with_notes(store: &Store, settings: &mut Settings, source: &Path) -> Result<(usize, Vec<String>)> {
     if fs::metadata(source)?.len() > MAX_ARCHIVE {
         bail!("备份超过 64 MiB");
     }
     let mut archive = zip::ZipArchive::new(fs::File::open(source)?).context("无法读取 ZIP 备份")?;
+    if upstream_backup::is_upstream(&mut archive) {
+        let (backup, notes) = upstream_backup::convert(&mut archive, settings, overrides(store)?, &store.dir.join("tmp"))?;
+        return apply_backup(store, settings, backup).map(|count| (count, notes));
+    }
     if archive.len() != 1 {
-        bail!("这不是 FlClash RS 配置备份；原版 SQLite 备份尚不支持直接恢复");
+        bail!("这不是 FlClash RS 或原版 FlClash 的备份");
     }
     let mut bytes = Vec::new();
     archive
@@ -232,6 +242,9 @@ pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> 
         bail!("解压内容超过 64 MiB");
     }
     let backup: Backup = serde_json::from_slice(&bytes).context("备份清单损坏")?;
+    apply_backup(store, settings, backup).map(|count| (count, Vec::new()))
+}
+fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Result<usize> {
     if backup.format != "flclash-rs-config" || backup.version != 1 {
         bail!("不支持的备份格式或版本");
     }

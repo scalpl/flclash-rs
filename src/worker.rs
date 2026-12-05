@@ -2993,27 +2993,31 @@ impl Worker {
                         .duration_since(std::time::UNIX_EPOCH)?
                         .as_nanos()
                 ));
-                let result = (|| -> Result<usize> {
+                let result = (|| -> Result<(usize, Vec<String>)> {
                     let source = if action == "dav-restore" {
                         crate::tools::webdav_download(&temporary, &args[1], &args[2], &args[3])?;
                         temporary.as_path()
                     } else {
                         path
                     };
-                    crate::tools::restore_backup(&self.store, &mut self.settings, source)
+                    crate::tools::restore_backup_with_notes(&self.store, &mut self.settings, source)
                 })();
                 if temporary.exists() {
                     let _ = std::fs::remove_file(temporary);
                 }
-                let count = result?;
+                let (count, notes) = result?;
                 self.icon_sets = std::sync::Arc::new(crate::icon_sets::IconSets::load(&self.store.dir));
                 self.icon_sets_revision = self.icon_sets_revision.wrapping_add(1);
                 self.mitm_modules.command("module-list", &[])?;
                 self.mitm_modules.request_scan();
                 self.apply_module_changes()?;
                 self.settings_revision += 1;
-                self.tool_info =
-                    format!("已恢复 {count} 个配置及备份中的 MITM 模块，现有内容保留；远程模块启用 MITM 后重新下载");
+                self.tool_info = if notes.is_empty() {
+                    format!("已恢复 {count} 个配置及备份中的 MITM 模块，现有内容保留；远程模块启用 MITM 后重新下载")
+                } else {
+                    // backup.dart: an upstream FlClash backup, with what it left out.
+                    format!("已从原版 FlClash 备份恢复 {count} 个配置，现有内容保留。{}", notes.join("；"))
+                };
             }
             "save-app-override" => {
                 // A DNS / 虚拟网卡 / 内核 page (PatchOverrideTarget) written

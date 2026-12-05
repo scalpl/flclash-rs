@@ -349,3 +349,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 外部控制器（2026-12-05）
 
 `lib/views/config/general.dart`（_inboundItems 的 externalController 开关、ExternalControllerSecretItem、externalControllerDesc 脚注）、`lib/models/clash_config.dart:PatchClashConfig.ensureControllerSecret`、`lib/enum/enum.dart:ExternalControllerStatus`、`lib/common/task.dart`（secret 为空时 external-controller 置空，tls / unix / pipe 一律置空）、`lib/common/string.dart:generateRandomSecret`、`lib/common/input_limits.dart:password` → `store.rs:Settings.external_controller`、worker `controller` 工具操作（`external_controller`）、`network.rs:EXTERNAL_CONTROLLER_PORT`、`ui/app.slint` 入站分区与 general-input 对话框。tls / unix / pipe 控制器早已在运行配置中移除。
+
+## 原版备份读入（2026-12-05）
+
+`lib/common/backup.dart`（readBackupArchive、BackupEntries、_readSchemaVersion）、`lib/providers/actions/backup.dart:applyRestore`、`lib/database/database.dart`（schemaVersion 26 与各表列名）、`lib/database/rules.dart`（停用规则）、`lib/models/clash_config.dart:Rule.rawValue`、`lib/database/profiles.dart`（overrides 及 *-override-keys）、`lib/models/clash_config.dart:ProxyGroupExt.definition`、`lib/common/path.dart`（profiles / scripts / providers/rules 的 md5 路径） → `src/upstream_backup.rs`（rusqlite 只读临时副本）、`src/tools.rs:restore_backup_with_notes / apply_backup`、worker `restore` / `dav-restore` 的提示文字。适配：原版恢复是覆盖 / 合并本机数据库，这里转换为本程序的 Backup 后照常追加，ID 重映射；数据库版本只接受 26，更旧或更新的版本拒绝并提示。第二期待做：config.json 应用设置、MITM 模块、导出原版格式。
