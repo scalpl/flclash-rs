@@ -160,6 +160,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "autoRun": s.auto_run_enabled(),
             "openLogs": s.open_logs,
             "minimizeOnExit": s.close_to_tray,
+            "restoreStrategy": s.restore_strategy,
             "closeConnections": s.proxy_behavior.close_connections,
             "delayTestTimeout": s.proxy_behavior.delay_timeout,
             "checkCertificate": s.requests.check_certificate,
@@ -439,7 +440,16 @@ pub fn export(store: &Store, settings: &Settings, destination: &Path) -> Result<
         }
         tx.commit()?;
     }
-    let config = config_json(settings, &overrides, current);
+    let mut config = config_json(settings, &overrides, current);
+    // Config.davProps, its password masked as common.dart does.
+    if let Some(dav) = &settings.dav {
+        config["davProps"] = json!({
+            "uri": dav.uri,
+            "user": dav.user,
+            "password": crate::webdav::encode_password(&dav.password),
+            "fileName": dav.file_name,
+        });
+    }
     let leftover = overrides
         .as_mapping()
         .into_iter()
@@ -504,6 +514,7 @@ mod tests {
         let source = crate::profile_ops::tests::Fixture::new();
         let store = &source.0;
         let mut settings = Settings::default();
+        settings.dav = Some(crate::webdav::Dav { uri: "https://dav.invalid/x".into(), user: "me".into(), password: "fixture-pass".into(), file_name: "b.zip".into() });
         let resources = &mut settings.config_resources;
         resources.local_proxies.push(std::sync::Arc::new(
             serde_yaml::from_str("{name: node-a, type: ss, server: a.invalid, port: 443, cipher: aes-128-gcm, password: fixture}").unwrap(),
@@ -571,7 +582,7 @@ mod tests {
             bodies: [("7".to_string(), "#!name=Local\n[MITM]\nhostname = %APPEND% a.invalid\n".to_string())].into(),
             attachments: [(attachment_name.clone(), crate::mitm::base64::encode(&attachment))].into(),
         };
-        saved.install(&store.dir).unwrap().commit();
+        saved.install(&store.dir, false).unwrap().commit();
 
         let archive = store.dir.join("upstream-export.zip");
         let notes = export(store, &settings, &archive).unwrap();
@@ -605,9 +616,10 @@ mod tests {
 
         let target = crate::profile_ops::tests::Fixture::new();
         let mut restored = Settings::default();
-        let (count, notes) = crate::tools::restore_backup_with_notes(&target.0, &mut restored, &archive).unwrap();
+        let (count, notes) = crate::tools::restore_backup_with_notes(&target.0, &mut restored, &archive, Default::default()).unwrap();
         assert_eq!(count, 2);
         assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(restored.dav, settings.dav, "davProps travel with the masked password");
         let profiles = target.0.profiles().unwrap();
         let sub = profiles.iter().find(|p| p.name == "Sub").unwrap();
         let mine = profiles.iter().find(|p| p.name == "Mine").unwrap();

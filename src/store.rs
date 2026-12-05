@@ -55,6 +55,13 @@ pub struct Settings {
     /// 127.0.0.1:9090 with the secret shown in 常规; off, a private port
     /// with a hidden random secret. Machine-local, not backed up.
     pub external_controller: bool,
+    /// backup_and_restore.dart: the bound WebDAV account (DAVProps).
+    /// Machine-local, not backed up.
+    #[serde(default)]
+    pub dav: Option<crate::webdav::Dav>,
+    /// appSetting.restoreStrategy: "compatible" or "override".
+    #[serde(default = "default_restore_strategy")]
+    pub restore_strategy: String,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -97,6 +104,8 @@ impl Default for Settings {
             inbound_ports: Default::default(),
             exclude_ssids: Vec::new(),
             external_controller: false,
+            dav: None,
+            restore_strategy: default_restore_strategy(),
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }
@@ -114,6 +123,9 @@ pub struct SubscriptionInfo {
     pub total: u64,
     pub expire: u64,
 }
+fn default_restore_strategy() -> String {
+    "compatible".into()
+}
 fn default_auto_update() -> bool {
     true
 }
@@ -124,7 +136,7 @@ fn default_update_minutes() -> u64 {
 /// DPAPI blob for this user and machine. A blob another machine wrote (for
 /// example from a restored backup) reads as no key, so the next update asks
 /// for it again instead of failing to load every profile.
-mod protected_key {
+pub(crate) mod protected_key {
     use serde::{Deserialize, Deserializer, Serializer};
     pub fn serialize<S: Serializer>(key: &str, serializer: S) -> Result<S::Ok, S::Error> {
         let blob = crate::credentials::protect(key).map_err(serde::ser::Error::custom)?;

@@ -35,17 +35,49 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_page(10);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
+    frame(&app, &surface, dir, "backup-unbound")?;
+    app.invoke_show_backup_popup("form".into());
+    app.set_dav_error("请输入有效的WebDAV地址".into());
+    frame(&app, &surface, dir, "backup-form-new")?;
+    app.invoke_show_backup_popup("close".into());
+    app.set_dav_error("".into());
+    // A bound account: checking, then connected and failed.
+    app.set_dav_bound(true);
+    app.set_dav_saved_url("https://dav.example.invalid/remote.php/dav/files/me".into());
+    app.set_dav_saved_user("a.rather.long.account.name@example.invalid".into());
+    app.set_dav_saved_password("not-a-real-password".into());
+    app.set_dav_file("backup.zip".into());
+    app.set_dav_connected(-1);
+    frame(&app, &surface, dir, "backup-checking")?;
+    app.set_dav_connected(1);
+    app.set_backup_upstream(true);
     frame(&app, &surface, dir, "backup-light")?;
+    app.invoke_show_backup_popup("form".into());
+    frame(&app, &surface, dir, "backup-form-bound")?;
+    app.invoke_show_backup_popup("close".into());
     app.set_dark(true);
+    app.set_dav_connected(0);
     frame(&app, &surface, dir, "backup-dark")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "backup-narrow-dark")?;
     app.set_dark(false);
+    app.set_restore_strategy("override".into());
     frame(&app, &surface, dir, "backup-narrow-light")?;
-    app.set_backup_upstream(true);
-    frame(&app, &surface, dir, "backup-narrow-upstream")?;
-    surface.set_size(PhysicalSize::new(1176, 816));
-    frame(&app, &surface, dir, "backup-upstream")?;
+    app.invoke_show_backup_popup("option".into());
+    frame(&app, &surface, dir, "backup-narrow-option")?;
+    app.invoke_show_backup_popup("close".into());
+    app.invoke_show_backup_popup("strategy".into());
+    frame(&app, &surface, dir, "backup-narrow-strategy")?;
+    app.invoke_show_backup_popup("close".into());
+    app.invoke_show_backup_popup("file".into());
+    frame(&app, &surface, dir, "backup-narrow-file")?;
+    app.invoke_show_backup_popup("close".into());
+    app.set_backup_alert_title("恢复".into());
+    app.set_backup_alert_message("恢复成功
+
+原版备份没有图标集，已保留本机设置".into());
+    app.invoke_show_backup_popup("alert".into());
+    frame(&app, &surface, dir, "backup-narrow-alert")?;
     app.hide()?;
     Ok(())
 }

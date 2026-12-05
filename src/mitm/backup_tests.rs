@@ -217,7 +217,7 @@ fn restore_rejects_bad_hash_paths_duplicates_and_remote_bodies_before_install() 
             }
         }
         let target = Fixture::new();
-        assert!(bad.install(&target.0.dir).is_err());
+        assert!(bad.install(&target.0.dir, false).is_err());
         assert!(!target.0.dir.join("mitm").exists());
     }
 }
@@ -247,7 +247,7 @@ fn uncommitted_restore_removes_new_index_and_preserves_identical_existing_attach
         .store_resource("response.bin", &[0, 255, 17])
         .unwrap();
     {
-        let _guard = saved.install(&target.0.dir).unwrap();
+        let _guard = saved.install(&target.0.dir, false).unwrap();
         assert_eq!(target.repo().list().unwrap().len(), 2);
     }
     assert!(!target.0.dir.join("mitm/modules.json").exists());
@@ -259,7 +259,7 @@ fn uncommitted_restore_removes_new_index_and_preserves_identical_existing_attach
     // Index creation may itself fail before a new index exists. File rollback
     // must still run when there is no previous index to restore.
     let missing_index = Fixture::new();
-    let guard = saved.install(&missing_index.0.dir).unwrap();
+    let guard = saved.install(&missing_index.0.dir, false).unwrap();
     fs::remove_file(missing_index.0.dir.join("mitm/modules.json")).unwrap();
     drop(guard);
     assert!(names(&missing_index.0.dir.join("mitm/modules")).is_empty());
@@ -292,7 +292,7 @@ fn restored_remote_source_downloads_after_mitm_enabled_with_auto_update_off() {
         )
         .unwrap();
     let saved = capture(&source.0.dir, 32 << 20).unwrap().unwrap();
-    saved.install(&target.0.dir).unwrap().commit();
+    saved.install(&target.0.dir, false).unwrap().commit();
     let server = std::thread::spawn(move || {
         let (socket, _) = listener.accept().unwrap();
         socket

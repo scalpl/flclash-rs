@@ -73,6 +73,7 @@ mod selection;
 mod store;
 mod subscriptions;
 mod tools;
+mod webdav;
 mod ui_models;
 mod worker;
 
@@ -203,7 +204,10 @@ pub(crate) fn install_ua_check(window: &AppWindow) {
 
 /// ConfigTextItem's validator: the field's own edit on a scratch copy.
 pub(crate) fn install_general_input_check(window: &AppWindow) {
+    // WebDAVForm's validators: the first field at fault.
+    window.on_dav_check(|uri, user, password| webdav::Dav::issue(&uri, &user, &password).map(|i| i.1).unwrap_or_default().into());
     window.on_general_input_check(|key, value| match network::Network::default().edit(&key, &value) {
+        _ if key == "dav-file" => webdav::Dav::file_name_issue(&value).unwrap_or_default().into(),
         _ if key == "controller-secret" => {
             if value.trim().chars().count() > network::PASSWORD_MAX {
                 format!("外部控制器密钥最多 {} 个字符", network::PASSWORD_MAX).into()
@@ -432,21 +436,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.set_close_to_tray(settings.close_to_tray);
     window.set_local_ip(platform::local_ip().into());
     window.set_override_text(tools::overrides(&store)?.into());
-    window.set_backup_path(
-        store
-            .dir
-            .join("backups")
-            .join(format!(
-                "config-{}.zip",
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)?
-                    .as_secs()
-            ))
-            .to_string_lossy()
-            .into_owned()
-            .into(),
-    );
-
     let (command_tx, command_rx) = mpsc::sync_channel(32);
     let (snapshot_tx, snapshot_rx) = mpsc::sync_channel(4);
     let hotkey_tx = command_tx.clone();
@@ -997,10 +986,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             return;
         }
+        // _backupOnLocal: the save dialog, then the backup; _restoreOnLocal:
+        // the picked RestoreOption, then the open dialog.
         if action == "choose-backup" {
             if let Some(window) = weak.upgrade() {
-                match platform::choose_backup(a == "save") {
-                    Ok(Some(path)) => window.set_backup_path(path.into()),
+                let save = a == "save";
+                match platform::choose_backup(save) {
+                    Ok(Some(path)) => {
+                        let command = if save {
+                            Command::Tool(b.into(), vec![path, String::new(), String::new(), String::new()])
+                        } else {
+                            Command::Tool("restore".into(), vec![path, b.into(), String::new(), String::new()])
+                        };
+                        send(&tx, command, &weak);
+                    }
                     Ok(None) => {}
                     Err(error) => window.set_error_message(error.to_string().into()),
                 }
@@ -1098,6 +1097,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut rule_set_reply_revision = 0;
     let mut document_revision = 0;
     let mut age_request_revision = 0;
+    let mut backup_alert_seen = 0u64;
     let mut clipboard_revision = 0;
     let mut mitm_revision = u64::MAX;
     let mut mitm_module_revision = u64::MAX;
@@ -1450,6 +1450,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_external_controller(s.settings.external_controller);
             window.set_controller_secret(if s.settings.external_controller { s.settings.secret.as_str().into() } else { SharedString::new() });
             window.set_auth_username(auth.username.as_str().into());
+            let dav = s.settings.dav.as_ref();
+            window.set_dav_bound(dav.is_some());
+            window.set_dav_saved_url(dav.map_or("", |d| d.uri.as_str()).into());
+            window.set_dav_saved_user(dav.map_or("", |d| d.user.as_str()).into());
+            window.set_dav_saved_password(dav.map_or("", |d| d.password.as_str()).into());
+            window.set_dav_file(dav.map_or("", |d| d.file_name.as_str()).into());
+            window.set_restore_strategy(s.settings.restore_strategy.as_str().into());
             window.set_auth_password(auth.password.as_str().into());
             configuration_ui::set_takeover(&window, takeover);
             window.set_status(s.status.into());
@@ -1494,6 +1501,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             window.set_history_detail(s.history_detail.into());
             window.set_tool_info(s.tool_info.into());
+            window.set_dav_connected(s.dav_connected);
+            if s.backup_alert.0 != backup_alert_seen {
+                backup_alert_seen = s.backup_alert.0;
+                window.set_backup_alert_title(s.backup_alert.1.into());
+                window.set_backup_alert_message(s.backup_alert.2.into());
+                window.invoke_show_backup_popup("alert".into());
+            }
             window.set_mitm_status(s.mitm_status.into());
             window.set_mitm_address(s.mitm_address.into());
             window.set_mitm_fingerprint(s.mitm_fingerprint.into());

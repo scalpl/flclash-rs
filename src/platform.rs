@@ -148,12 +148,9 @@ pub fn choose_backup(save: bool) -> Result<Option<String>> {
         save,
         "ZIP 备份 (*.zip)\0*.zip\0所有文件 (*.*)\0*.*\0\0",
         "zip",
-        if save {
-            "选择新备份文件"
-        } else {
-            "选择要恢复的备份"
-        },
-        "",
+        if save { "备份" } else { "恢复" },
+        // path.dart getBackupFileName.
+        &if save { format!("FlClash_backup_{}.zip", chrono::Local::now().format("%Y-%m-%d")) } else { String::new() },
     )
 }
 #[cfg(windows)]

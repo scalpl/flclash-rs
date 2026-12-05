@@ -139,10 +139,16 @@ impl Saved {
 
     /// Install before the global manifest commit, retaining a rollback guard.
     /// Restore appends under fresh IDs, matching RS profile restore semantics.
-    pub fn install(&self, data: &Path) -> Result<Installed> {
+    /// `replace` (覆盖): the existing modules go once the restore commits.
+    pub fn install(&self, data: &Path, replace: bool) -> Result<Installed> {
         self.validate()?;
         let repo = Repository::new(data)?;
         let mut rows = repo.list()?;
+        let replaced: Vec<PathBuf> = if replace {
+            rows.drain(..).filter(|r| r.url.is_none()).map(|r| data.join("mitm/modules").join(r.filename())).collect()
+        } else {
+            Vec::new()
+        };
         let root = data.join("mitm").canonicalize()?;
         let index = root.join("modules.json");
         let old_index = if index.try_exists()? {
@@ -153,6 +159,7 @@ impl Saved {
         let mut guard = Installed {
             index,
             old_index,
+            replaced,
             paths: Vec::new(),
             index_changed: false,
             committed: false,
@@ -211,6 +218,8 @@ impl Saved {
 pub struct Installed {
     index: PathBuf,
     old_index: Option<Vec<u8>>,
+    /// Module files of the rows a replacing restore dropped.
+    replaced: Vec<PathBuf>,
     paths: Vec<PathBuf>,
     index_changed: bool,
     committed: bool,
@@ -228,6 +237,11 @@ impl Installed {
     }
     pub fn commit(&mut self) {
         self.committed = true;
+        for path in self.replaced.drain(..) {
+            if !self.paths.contains(&path) {
+                let _ = fs::remove_file(path);
+            }
+        }
     }
 }
 impl Drop for Installed {

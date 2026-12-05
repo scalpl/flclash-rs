@@ -480,11 +480,12 @@ fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_f
         2
     );
     assert_eq!(target.secret, "target-only");
-    assert_eq!(target.config_resources.scripts.len(), 2);
+    // RestoreStrategy.compatible: a script with the same id is replaced.
+    assert_eq!(target.config_resources.scripts.len(), 1);
     let sets: Vec<_> = target.config_resources.rule_providers.iter().map(|p| p.label.as_str()).collect();
     assert_eq!(sets, ["ads", "remote", "ads(1)"], "a held url is reused, a taken label moves");
     let restored_ads = &target.config_resources.rule_providers[2];
-    assert_ne!(restored_ads.id, "ads-id");
+    assert_eq!(restored_ads.id, "ads-id");
     assert!(std::fs::read_to_string(restored_ads.path(&destination.0.dir)).unwrap().contains("source.invalid"));
     let custom = destination.0.profiles().unwrap().into_iter().find(|p| p.name == "custom").unwrap();
     let custom_yaml: serde_yaml::Value = serde_yaml::from_slice(&crate::profile_ops::raw(&destination.0, &custom.id).unwrap()).unwrap();
@@ -492,14 +493,14 @@ fn backup_remaps_resources_shared_node_collisions_and_discards_partial_restore_f
     assert_eq!(custom_yaml["rules"][1], "RULE-SET,remote,Select");
     let profiles = destination.0.profiles().unwrap();
     let regular = profiles.iter().find(|p| p.name == "regular").unwrap();
-    assert_ne!(regular.extension.script_id, "script");
+    assert_eq!(regular.extension.script_id, "script");
     assert!(target
         .config_resources
         .scripts
         .iter()
         .any(|s| s.id == regular.extension.script_id && s.name == "shared"));
     let rule = &target.config_resources.rules[0];
-    assert_ne!(rule.id, global.id);
+    assert_eq!(rule.id, global.id);
     assert!(regular.extension.disabled_global.contains(&rule.id));
     assert_eq!(target.config_resources.local_proxies.len(), 2);
     assert_eq!(target.config_resources.local_proxies[1]["name"], "A-02");

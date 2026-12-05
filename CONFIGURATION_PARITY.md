@@ -11,7 +11,7 @@
 | `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组与规则的原版表单（见“策略组表单”“规则表单”）、共享本地节点编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组按原版 EditProxyGroupView 表单（见“策略组表单”），与代码切换并保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
 | `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
 | `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
-| 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复重映射 ID、禁用引用和节点重名，失败清理新增文件；保留目标机器密钥 |
+| 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复按备份 ID 更新（兼容）或替换（覆盖），节点重名改名，失败清理新增文件；保留目标机器密钥 |
 
 运行配置保持本程序的监听隔离和本地控制器约束，不把订阅携带的监听或控制器直接启用。外部内核不随资源编辑自动热加载。
 
@@ -51,7 +51,7 @@
 
 ## 外部资源与筛选
 
-按 `views/config/filters.dart`：“规则与脚本 · 筛选”管理应用级命名筛选（标签 + 正则），新增 / 编辑 / 删除 / 排序；标签非空且不重复，正则由事件内核 `filter.validate`（mihomo regexp2，按反引号分段）检查，内核不可用时不阻止保存（同 `checkFilters` 返回 null）。筛选存于共享资源并随备份，恢复时按正则去重、标签冲突改名。
+按 `views/config/filters.dart`：“规则与脚本 · 筛选”管理应用级命名筛选（标签 + 正则），新增 / 编辑 / 删除 / 排序；标签非空且不重复，正则由事件内核 `filter.validate`（mihomo regexp2，按反引号分段）检查，内核不可用时不阻止保存（同 `checkFilters` 返回 null）。筛选存于共享资源并随备份；“恢复所有数据”时以备份中的筛选替换，“仅恢复配置文件”时保留。
 
 按 `views/profiles/custom/providers.dart` CustomProvidersView：自定义配置的“外部资源”分类列出策略组 `use` 引用的代理集合（订阅显示最后更新时间）和规则引用的规则集合（显示缓存更新时间），没有来源的标为“X 是一个无效的代理集 / X 不是有效的规则集”。代理集合的选项表单按 `_ProviderOption`：筛选（包含 / 排除，按原版只从“筛选”预设中选用，已有分段按预设标签显示、可移除）与添加设置项（健康检查：测速链接 / 测试间隔 / 超时 / 使用时测试 / 预期状态；名称前缀 / 后缀；UDP / 跳过证书验证 / IP 版本），新增项从原版默认值开始，删除项移除；保存为配置内 `proxy-providers.<名称>`（`ProxyProviderOptions.definition`），运行时并入注入的订阅集合，并由真实内核校验（无效正则被拒绝）。
 

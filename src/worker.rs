@@ -125,6 +125,10 @@ pub struct Snapshot {
     pub events_dropped: u64,
     pub override_text: String,
     pub tool_info: String,
+    /// backup_and_restore.dart _DavConnectionIndicator: -1 checking, 0 failed, 1 connected.
+    pub dav_connected: i32,
+    /// _run's success alert: (title, message), shown once per revision.
+    pub backup_alert: (u64, String, String),
     pub resources: Vec<ItemRow>,
     pub general: Value,
     pub error_message: String,
@@ -276,6 +280,10 @@ struct Worker {
     history_filter: String,
     last_poll: Instant,
     tool_info: String,
+    /// DAVConnectionController: (request id, result) of the latest ping.
+    dav_ping: std::sync::Arc<std::sync::Mutex<(u64, Option<bool>)>>,
+    dav_request: u64,
+    backup_alert: (u64, String, String),
     resources: Vec<ItemRow>,
     error_message: String,
     settings_revision: u64,
@@ -427,6 +435,9 @@ pub fn run(
         history_filter: "全部".into(),
         last_poll: Instant::now(),
         tool_info: String::new(),
+        dav_ping: Default::default(),
+        dav_request: 0,
+        backup_alert: (0, String::new(), String::new()),
         resources: Vec::new(),
         error_message: String::new(),
         settings_revision: 1,
@@ -1293,6 +1304,10 @@ impl Worker {
                     | "restore"
                     | "dav-backup"
                     | "dav-backup-upstream"
+                    | "dav-save"
+                    | "dav-delete"
+                    | "dav-file"
+                    | "restore-strategy"
                     | "dav-restore"
                     | "node-test"
                     | "group-test"
@@ -2967,34 +2982,52 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
             }
+            // backup_and_restore.dart _backupOnLocal / _backupOnWebDAV.
             "backup" | "dav-backup" | "backup-upstream" | "dav-backup-upstream" => {
-                let path = std::path::Path::new(a.trim().trim_matches('"'));
                 let upstream = action.ends_with("-upstream");
                 let dav = action.starts_with("dav-");
-                // backup.dart _createArchive: the format upstream FlClash restores.
-                let notes = if upstream {
-                    crate::tools::upstream_export::export(&self.store, &self.settings, path)?
+                let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos();
+                // The save dialog already asked before replacing a file, so
+                // the archive is written beside it and moved over it.
+                let target = if dav {
+                    self.store.dir.join(format!("upload-{stamp}.zip"))
                 } else {
-                    crate::tools::create_backup(&self.store, &self.settings, path)?;
-                    Vec::new()
+                    std::path::PathBuf::from(a.trim().trim_matches('"'))
                 };
-                if dav {
-                    crate::tools::webdav_upload(path, &args[1], &args[2], &args[3])?;
-                }
+                let staging = target.with_file_name(format!(".flclash-backup-{stamp}.zip"));
+                let result = (|| -> Result<Vec<String>> {
+                    let notes = if upstream {
+                        crate::tools::upstream_export::export(&self.store, &self.settings, &staging)?
+                    } else {
+                        crate::tools::create_backup(&self.store, &self.settings, &staging)?;
+                        Vec::new()
+                    };
+                    if dav {
+                        let account = self.settings.dav.clone().context("请绑定WebDAV")?;
+                        account.client()?.upload(&staging)?;
+                    } else {
+                        std::fs::rename(&staging, &target)?;
+                    }
+                    Ok(notes)
+                })();
+                let _ = std::fs::remove_file(&staging);
+                let notes = result?;
                 self.tool_info = format!(
-                    "{}已保存：{}{}{}",
-                    if upstream { "原版 FlClash 格式备份" } else { "配置备份" },
-                    path.display(),
-                    if dav { "；已上传 WebDAV" } else { "" },
+                    "{}{}",
+                    if dav { "已备份到 WebDAV".to_string() } else { format!("已备份到 {}", target.display()) },
                     if notes.is_empty() { String::new() } else { format!("。{}", notes.join("；")) }
                 );
+                let message = if notes.is_empty() { "备份成功".to_string() } else { format!("备份成功\n\n{}", notes.join("\n")) };
+                self.backup_alert = (self.backup_alert.0 + 1, "备份".into(), message);
             }
+            // _restoreOnLocal / _restoreOnWebDAV with the picked RestoreOption.
             "restore" | "dav-restore" => {
                 self.mitm_modules.ensure_restore_idle()?;
                 if self.api.is_some() || self.child.is_some() {
                     bail!("恢复前请停止本程序的内核并断开连接，恢复后再启动");
                 }
-                let path = std::path::Path::new(a.trim().trim_matches('"'));
+                let (path, option) = if action == "dav-restore" { ("", a) } else { (a.trim().trim_matches('"'), args.get(1).map(String::as_str).unwrap_or("all")) };
+                let mode = crate::tools::RestoreMode::new(option, &self.settings.restore_strategy);
                 let temporary = self.store.dir.join(format!(
                     "download-{}.zip",
                     std::time::SystemTime::now()
@@ -3003,12 +3036,13 @@ impl Worker {
                 ));
                 let result = (|| -> Result<(usize, Vec<String>)> {
                     let source = if action == "dav-restore" {
-                        crate::tools::webdav_download(&temporary, &args[1], &args[2], &args[3])?;
+                        let account = self.settings.dav.clone().context("请绑定WebDAV")?;
+                        account.client()?.download(&temporary)?;
                         temporary.as_path()
                     } else {
-                        path
+                        std::path::Path::new(path)
                     };
-                    crate::tools::restore_backup_with_notes(&self.store, &mut self.settings, source)
+                    crate::tools::restore_backup_with_notes(&self.store, &mut self.settings, source, mode)
                 })();
                 if temporary.exists() {
                     let _ = std::fs::remove_file(temporary);
@@ -3020,12 +3054,57 @@ impl Worker {
                 self.mitm_modules.request_scan();
                 self.apply_module_changes()?;
                 self.settings_revision += 1;
-                self.tool_info = if notes.is_empty() {
-                    format!("已恢复 {count} 个配置及备份中的 MITM 模块，现有内容保留；远程模块启用 MITM 后重新下载")
-                } else {
-                    // backup.dart: an upstream FlClash backup, with what it left out.
-                    format!("已从原版 FlClash 备份恢复 {count} 个配置，现有内容保留。{}", notes.join("；"))
-                };
+                self.tool_info = format!(
+                    "已恢复 {count} 个配置{}{}",
+                    if mode.overwrite { "，并替换了原有内容" } else { "" },
+                    if notes.is_empty() { String::new() } else { format!("。{}", notes.join("；")) }
+                );
+                let message = if notes.is_empty() { "恢复成功".to_string() } else { format!("恢复成功\n\n{}", notes.join("\n")) };
+                self.backup_alert = (self.backup_alert.0 + 1, "恢复".into(), message);
+            }
+            // WebDAVForm._submit / _delete and the 文件 item.
+            "dav-save" => {
+                let (uri, user, password) = (a, args.get(1).map(String::as_str).unwrap_or(""), args.get(2).map(String::as_str).unwrap_or(""));
+                if let Some((_, message)) = crate::webdav::Dav::issue(uri, user, password) {
+                    bail!("{message}");
+                }
+                let file_name = self.settings.dav.as_ref().map(|d| d.file_name.clone()).filter(|f| !f.is_empty()).unwrap_or_else(|| crate::webdav::DEFAULT_FILE_NAME.into());
+                let mut next = self.settings.clone();
+                next.dav = Some(crate::webdav::Dav { uri: uri.into(), user: user.into(), password: password.into(), file_name });
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.ping_dav();
+            }
+            "dav-delete" => {
+                let mut next = self.settings.clone();
+                next.dav = None;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.ping_dav();
+            }
+            "dav-file" => {
+                if let Some(message) = crate::webdav::Dav::file_name_issue(a) {
+                    bail!("{message}");
+                }
+                let mut next = self.settings.clone();
+                let account = next.dav.as_mut().context("请绑定WebDAV")?;
+                account.file_name = a.trim().into();
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+            }
+            "dav-ping" => self.ping_dav(),
+            "restore-strategy" => {
+                if !["compatible", "override"].contains(&a) {
+                    bail!("未知恢复策略");
+                }
+                let mut next = self.settings.clone();
+                next.restore_strategy = a.into();
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
             }
             "save-app-override" => {
                 // A DNS / 虚拟网卡 / 内核 page (PatchOverrideTarget) written
@@ -3984,6 +4063,31 @@ impl Worker {
             Ok(self.settings.mitm.hostname.clone())
         }
     }
+    /// DAVConnectionController: checks the bound account on a short-lived
+    /// thread; a newer request supersedes the older result.
+    fn ping_dav(&mut self) {
+        self.dav_request += 1;
+        let request = self.dav_request;
+        if let Ok(mut state) = self.dav_ping.lock() {
+            *state = (request, None);
+        }
+        let Some(account) = self.settings.dav.clone() else {
+            if let Ok(mut state) = self.dav_ping.lock() {
+                *state = (request, Some(false));
+            }
+            return;
+        };
+        let shared = self.dav_ping.clone();
+        let _ = std::thread::Builder::new().name("dav-ping".into()).spawn(move || {
+            let ok = account.client().map(|mut c| c.ping()).unwrap_or(false);
+            if let Ok(mut state) = shared.lock() {
+                if state.0 == request {
+                    state.1 = Some(ok);
+                }
+            }
+        });
+    }
+
     fn apply_module_changes(&mut self) -> Result<()> {
         self.apply_module_rules()?;
         let settings = self.mitm_module_settings()?;
@@ -6052,6 +6156,12 @@ impl Worker {
             },
             override_text: crate::tools::overrides(&self.store).unwrap_or_default(),
             tool_info: self.tool_info.clone(),
+            dav_connected: match self.dav_ping.lock().map(|p| p.1).unwrap_or(None) {
+                None => -1,
+                Some(false) => 0,
+                Some(true) => 1,
+            },
+            backup_alert: self.backup_alert.clone(),
             resources: self.resources.clone(),
             error_message: self.error_message.clone(),
             settings_revision: self.settings_revision,

@@ -191,7 +191,7 @@ fn shared_sets_sync_from_resources_and_reload_in_place() {
 
 #[test]
 #[ignore = "owned event core; filters page with core regex validation and backup merge"]
-fn filters_page_validates_with_the_core_and_merges_on_restore() {
+fn filters_page_validates_with_the_core_and_restore_replaces_them() {
     let h = Harness::new();
     h.open("");
     let labels = |s: &Snapshot| s.settings.config_resources.filters.iter().map(|f| f.label.clone()).collect::<Vec<_>>();
@@ -215,8 +215,7 @@ fn filters_page_validates_with_the_core_and_merges_on_restore() {
     let s = h.config("filter-delete", &["US, CA\nSG"]);
     assert_eq!(labels(&s), ["香港"]);
 
-    // Restore: an identical filter is kept once, a label held by another
-    // regex moves aside.
+    // Restore (RestoreOption.all): the backup's filters replace the list.
     let archive = h.fixture.0.dir.join("filters-backup.zip");
     crate::tools::create_backup(&h.fixture.0, &s.settings, &archive).unwrap();
     let destination = Fixture::new();
@@ -228,9 +227,11 @@ fn filters_page_validates_with_the_core_and_merges_on_restore() {
     destination.0.save_settings(&target).unwrap();
     crate::tools::restore_backup(&destination.0, &mut target, &archive).unwrap();
     let restored: Vec<_> = target.config_resources.filters.iter().map(|f| (f.label.as_str(), f.regex.as_str())).collect();
-    assert_eq!(restored, [("香港", "other"), ("same", "same"), ("香港(1)", "(?i)hk")]);
-    crate::tools::restore_backup(&destination.0, &mut target, &archive).unwrap();
-    assert_eq!(target.config_resources.filters.len(), 3, "a filter already held is not added again");
+    assert_eq!(restored, [("香港", "(?i)hk")]);
+    // RestoreOption.onlyProfiles leaves them alone.
+    target.config_resources.filters.push(crate::filters::Filter { label: "same".into(), regex: "same".into() });
+    crate::tools::restore_backup_with_notes(&destination.0, &mut target, &archive, crate::tools::RestoreMode::new("profiles", "compatible")).unwrap();
+    assert_eq!(target.config_resources.filters.len(), 2);
 }
 
 #[test]

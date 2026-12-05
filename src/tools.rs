@@ -7,7 +7,6 @@ use std::{
     fs,
     io::{Read, Write},
     path::Path,
-    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 pub(crate) const MAX_ARCHIVE: u64 = 64 * 1024 * 1024;
@@ -69,6 +68,12 @@ pub(crate) struct Backup {
     /// icon_sets.dart: the sets and recent icons (icon-sets.json).
     #[serde(default)]
     icon_sets: Option<crate::icon_sets::IconSets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    restore_strategy: Option<String>,
+    /// An upstream backup's davProps; this program's own archives leave the
+    /// account (its password is DPAPI-bound to this machine) out.
+    #[serde(skip)]
+    pub(crate) dav: Option<crate::webdav::Dav>,
     overrides: String,
     profiles: Vec<SavedProfile>,
 }
@@ -194,6 +199,8 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         exclude_ssids: Some(settings.exclude_ssids.clone()),
         hotkeys: Some(settings.hotkeys.clone()),
         icon_sets: Some(crate::icon_sets::IconSets::load(&store.dir)),
+        restore_strategy: Some(settings.restore_strategy.clone()),
+        dav: None,
         overrides: overrides(store)?,
         profiles,
     };
@@ -219,17 +226,17 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
 }
 
 pub fn restore_backup(store: &Store, settings: &mut Settings, source: &Path) -> Result<usize> {
-    restore_backup_with_notes(store, settings, source).map(|(count, _)| count)
+    restore_backup_with_notes(store, settings, source, RestoreMode::default()).map(|(count, _)| count)
 }
 /// The restore and, for an upstream FlClash backup, what it left out.
-pub fn restore_backup_with_notes(store: &Store, settings: &mut Settings, source: &Path) -> Result<(usize, Vec<String>)> {
+pub fn restore_backup_with_notes(store: &Store, settings: &mut Settings, source: &Path, mode: RestoreMode) -> Result<(usize, Vec<String>)> {
     if fs::metadata(source)?.len() > MAX_ARCHIVE {
         bail!("备份超过 64 MiB");
     }
     let mut archive = zip::ZipArchive::new(fs::File::open(source)?).context("无法读取 ZIP 备份")?;
     if upstream_backup::is_upstream(&mut archive) {
         let (backup, notes) = upstream_backup::convert(&mut archive, settings, overrides(store)?, &store.dir.join("tmp"))?;
-        return apply_backup(store, settings, backup).map(|count| (count, notes));
+        return apply_backup(store, settings, backup, mode).map(|count| (count, notes));
     }
     if archive.len() != 1 {
         bail!("这不是 FlClash RS 或原版 FlClash 的备份");
@@ -244,9 +251,59 @@ pub fn restore_backup_with_notes(store: &Store, settings: &mut Settings, source:
         bail!("解压内容超过 64 MiB");
     }
     let backup: Backup = serde_json::from_slice(&bytes).context("备份清单损坏")?;
-    apply_backup(store, settings, backup).map(|count| (count, Vec::new()))
+    apply_backup(store, settings, backup, mode).map(|count| (count, Vec::new()))
 }
-fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Result<usize> {
+/// backup_and_restore.dart's two choices: RestoreOption (仅恢复配置文件
+/// leaves the app settings, config.json's part, as they are) and
+/// appSetting.restoreStrategy (兼容 puts each item over the one with its id
+/// and keeps the rest; 覆盖 replaces profiles, shared resources and MITM
+/// modules with the backup's, database.restore isOverride).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RestoreMode {
+    pub only_profiles: bool,
+    pub overwrite: bool,
+}
+impl RestoreMode {
+    pub fn new(option: &str, strategy: &str) -> Self {
+        Self { only_profiles: option == "profiles", overwrite: strategy == "override" }
+    }
+}
+
+/// Files a restore writes, with what was there before, so a failed restore
+/// puts them back and a finished one may drop what it replaced.
+#[derive(Default)]
+struct Writes {
+    done: Vec<(std::path::PathBuf, Option<Vec<u8>>)>,
+    committed: bool,
+}
+impl Writes {
+    fn put(&mut self, path: std::path::PathBuf, bytes: &[u8]) -> Result<()> {
+        if !self.done.iter().any(|(p, _)| *p == path) {
+            let old = if path.exists() { Some(fs::read(&path)?) } else { None };
+            self.done.push((path.clone(), old));
+        }
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&path, bytes)?;
+        Ok(())
+    }
+}
+impl Drop for Writes {
+    fn drop(&mut self) {
+        if self.committed {
+            return;
+        }
+        for (path, old) in self.done.iter().rev() {
+            let _ = match old {
+                Some(bytes) => fs::write(path, bytes),
+                None => fs::remove_file(path),
+            };
+        }
+    }
+}
+
+fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup, mode: RestoreMode) -> Result<usize> {
     if backup.format != "flclash-rs-config" || backup.version != 1 {
         bail!("不支持的备份格式或版本");
     }
@@ -272,15 +329,25 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Resul
     if !backup.active.is_empty() && !seen.contains(&backup.active) {
         bail!("备份选中的配置不存在");
     }
-    // Validate the complete archive first. Import under fresh IDs and retain existing profiles.
+    // Validate the complete archive first; items keep their ids, as the
+    // database rows do upstream.
     let old_list = fs::read(store.dir.join("profiles.json")).ok();
     let old_overrides = overrides(store)?;
     let old_settings = settings.clone();
     let mut restored_settings = settings.clone();
-    let mut resource_ids = std::collections::HashMap::new();
+    let existing_profiles = store.profiles()?;
+    let mut list = if mode.overwrite { Vec::new() } else { existing_profiles.clone() };
+    let mut replaced_sets = Vec::new();
+    if mode.overwrite {
+        let r = &mut restored_settings.config_resources;
+        replaced_sets = std::mem::take(&mut r.rule_providers);
+        r.local_proxies.clear();
+        r.rules.clear();
+        r.scripts.clear();
+    }
+    let mut writes = Writes::default();
     let mut local_names = std::collections::HashMap::new();
     let mut set_labels = std::collections::HashMap::new();
-    let mut set_writes: Vec<(std::path::PathBuf, Vec<u8>)> = Vec::new();
     // The backup's global rules, for profiles an older build saved.
     let backup_rule_ids: Vec<String> = backup
         .config_resources
@@ -291,7 +358,7 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Resul
         resources.validate()?;
         crate::configuration::migrate_global_exits(&mut resources);
         let mut group_names = std::collections::HashSet::new();
-        for profile in store.profiles()?.iter().filter(|p| p.custom) {
+        for profile in list.iter().filter(|p| p.custom && !seen.contains(&p.id)) {
             let raw = crate::profile_ops::raw(store, &profile.id)?;
             let y = validate_profile(&raw)?;
             for g in y["proxy-groups"].as_sequence().into_iter().flatten() {
@@ -308,6 +375,8 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Resul
                 }
             }
         }
+        // Shared nodes have no id here: one with the same definition is
+        // reused, one whose name is taken comes in renamed.
         for node in resources.local_proxies {
             let old = node["name"]
                 .as_str()
@@ -320,134 +389,114 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Resul
             )?;
             local_names.insert(old, name);
         }
-        for script in &mut resources.scripts {
-            let old = script.id.clone();
-            script.id = crate::configuration::fresh_id();
-            resource_ids.insert(old, script.id.clone());
-        }
-        for rule in &mut resources.rules {
-            let old = rule.id.clone();
-            rule.id = crate::configuration::fresh_id();
-            resource_ids.insert(old, rule.id.clone());
-        }
-        // Shared rule sets: a remote one already held under its url is
-        // reused; any other takes a fresh id and a free label.
-        for set in resources.rule_providers {
-            let existing = restored_settings
-                .config_resources
-                .rule_providers
-                .iter()
-                .find(|p| set.is_remote() && p.url == set.url)
-                .map(|p| p.label.clone());
-            if let Some(label) = existing {
-                set_labels.insert(set.label.clone(), label);
-                continue;
+        // putAllWithBatch: the row with the same id is replaced.
+        let held = &mut restored_settings.config_resources;
+        for script in resources.scripts {
+            match held.scripts.iter_mut().find(|s| s.id == script.id) {
+                Some(slot) => *slot = script,
+                None => held.scripts.push(script),
             }
-            let mut next = set.clone();
-            next.id = crate::rule_sets::fresh_id();
-            next.label = crate::rule_sets::free_label(&set.label, &restored_settings.config_resources.rule_providers);
-            if !next.is_remote() {
-                let content = backup
+        }
+        for rule in resources.rules {
+            match held.rules.iter_mut().find(|r| r.id == rule.id) {
+                Some(slot) => *slot = rule,
+                None => held.rules.push(rule),
+            }
+        }
+        // Shared rule sets: the one with the same id is replaced; a remote
+        // one already held under its url is reused; any other keeps its id
+        // and takes a free label.
+        for set in resources.rule_providers {
+            let content = (!set.is_remote()).then(|| {
+                backup
                     .rule_set_contents
                     .iter()
                     .find(|(id, _)| *id == set.id)
                     .map(|(_, c)| c.clone().into_bytes())
-                    .unwrap_or_else(|| b"payload: []\n".to_vec());
-                set_writes.push((next.path(&store.dir), content));
-            } else {
+                    .unwrap_or_else(|| b"payload: []\n".to_vec())
+            });
+            let held = &mut restored_settings.config_resources.rule_providers;
+            let mut next = set.clone();
+            if set.is_remote() {
                 next.last_update = 0;
             }
-            set_labels.insert(set.label.clone(), next.label.clone());
-            restored_settings.config_resources.rule_providers.push(next);
-        }
-        for filter in resources.filters {
-            let held = &restored_settings.config_resources.filters;
-            // The same regex is already held (perhaps renamed by an earlier restore).
-            if held.iter().any(|f| f.regex == filter.regex) {
+            if let Some(index) = held.iter().position(|p| p.id == set.id) {
+                let others: Vec<_> = held.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, p)| p.clone()).collect();
+                next.label = crate::rule_sets::free_label(&set.label, &others);
+                held[index] = next.clone();
+            } else if let Some(label) = held.iter().find(|p| set.is_remote() && p.url == set.url).map(|p| p.label.clone()) {
+                set_labels.insert(set.label.clone(), label);
                 continue;
+            } else {
+                next.label = crate::rule_sets::free_label(&set.label, held);
+                held.push(next.clone());
             }
-            let label = crate::custom_import::unique_label(&filter.label, &filter.label, |l| held.iter().any(|f| f.label == l));
-            restored_settings.config_resources.filters.push(crate::filters::Filter { label, ..filter });
+            if let Some(content) = content {
+                writes.put(next.path(&store.dir), &content)?;
+            }
+            set_labels.insert(set.label.clone(), next.label.clone());
         }
-        restored_settings
-            .config_resources
-            .scripts
-            .extend(resources.scripts);
-        restored_settings
-            .config_resources
-            .rules
-            .extend(resources.rules);
+        // Filters are app settings (config.json's part upstream), restored
+        // with them as a whole.
+        if !mode.only_profiles {
+            restored_settings.config_resources.filters = resources.filters;
+        }
     }
-    if let Some(view) = backup.proxy_view {
-        view.restore(&mut restored_settings)?;
+    if !mode.only_profiles {
+        if let Some(view) = backup.proxy_view {
+            view.restore(&mut restored_settings)?;
+        }
+        if let Some(view) = backup.request_view {
+            view.validate()?;
+            restored_settings.request_view = view;
+        }
+        if let Some(view) = backup.dashboard_view {
+            view.validate()?;
+            restored_settings.dashboard_view = view;
+        }
+        if let Some(behavior) = backup.proxy_behavior {
+            behavior.validate()?;
+            restored_settings.proxy_behavior = behavior;
+        }
+        if let Some(network) = backup.network {
+            network.validate()?;
+            restored_settings.network = network;
+        }
+        if let Some(appearance) = backup.appearance {
+            appearance.validate()?;
+            restored_settings.appearance = appearance;
+        }
+        if let Some(requests) = backup.requests {
+            requests.validate()?;
+            restored_settings.requests = requests;
+        }
+        if let Some(hosts) = backup.hosts {
+            crate::hosts_ui::validate(&hosts)?;
+            restored_settings.hosts = hosts;
+        }
+        if let Some(append) = backup.append_system_dns {
+            restored_settings.append_system_dns = append;
+        }
+        if let Some(ssids) = backup.exclude_ssids {
+            crate::on_demand::validate(&ssids)?;
+            restored_settings.exclude_ssids = ssids;
+        }
+        if let Some(bindings) = backup.hotkeys {
+            crate::hotkeys::validate(&bindings)?;
+            restored_settings.hotkeys = bindings;
+        }
+        if let Some(strategy) = backup.restore_strategy.filter(|s| ["compatible", "override"].contains(&s.as_str())) {
+            restored_settings.restore_strategy = strategy;
+        }
+        // applyRestore: config.davProps ?? the current account.
+        if let Some(dav) = backup.dav {
+            restored_settings.dav = Some(dav);
+        }
     }
-    if let Some(view) = backup.request_view {
-        view.validate()?;
-        restored_settings.request_view = view;
-    }
-    if let Some(view) = backup.dashboard_view {
-        view.validate()?;
-        restored_settings.dashboard_view = view;
-    }
-    if let Some(behavior) = backup.proxy_behavior {
-        behavior.validate()?;
-        restored_settings.proxy_behavior = behavior;
-    }
-    if let Some(network) = backup.network {
-        network.validate()?;
-        restored_settings.network = network;
-    }
-    if let Some(appearance) = backup.appearance {
-        appearance.validate()?;
-        restored_settings.appearance = appearance;
-    }
-    if let Some(requests) = backup.requests {
-        requests.validate()?;
-        restored_settings.requests = requests;
-    }
-    if let Some(hosts) = backup.hosts {
-        crate::hosts_ui::validate(&hosts)?;
-        restored_settings.hosts = hosts;
-    }
-    if let Some(append) = backup.append_system_dns {
-        restored_settings.append_system_dns = append;
-    }
-    if let Some(ssids) = backup.exclude_ssids {
-        crate::on_demand::validate(&ssids)?;
-        restored_settings.exclude_ssids = ssids;
-    }
-    if let Some(bindings) = backup.hotkeys {
-        crate::hotkeys::validate(&bindings)?;
-        restored_settings.hotkeys = bindings;
-    }
-    let mut list = store.profiles()?;
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let count = backup.profiles.len();
-    struct CreatedFiles {
-        paths: Vec<std::path::PathBuf>,
-        committed: bool,
-    }
-    impl Drop for CreatedFiles {
-        fn drop(&mut self) {
-            if !self.committed {
-                for path in &self.paths {
-                    let _ = fs::remove_file(path);
-                }
-            }
-        }
-    }
-    let mut created = CreatedFiles {
-        paths: Vec::new(),
-        committed: false,
-    };
-    for (path, content) in &set_writes {
-        fs::create_dir_all(path.parent().unwrap())?;
-        fs::write(path, content)?;
-        created.paths.push(path.clone());
-    }
     let changed_sets: std::collections::HashMap<String, String> =
         set_labels.into_iter().filter(|(old, new)| old != new).collect();
-    for (index, mut item) in backup.profiles.into_iter().enumerate() {
+    for mut item in backup.profiles.into_iter() {
         item.profile.extension.validate()?;
         if item.profile.custom {
             let mut y = validate_profile(item.yaml.as_bytes())?;
@@ -472,49 +521,50 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Resul
             .extension
             .merge_modes(backup_rule_ids.iter().map(String::as_str));
         item.profile.extension.migrate_exits();
-        if let Some(id) = resource_ids.get(&item.profile.extension.script_id) {
-            item.profile.extension.script_id = id.clone();
-        } else {
+        let scripts = &restored_settings.config_resources.scripts;
+        if !scripts.iter().any(|s| s.id == item.profile.extension.script_id) {
             item.profile.extension.script_id.clear();
         }
         item.profile.extension.sync_mode();
-        item.profile.extension.disabled_global = item
-            .profile
-            .extension
-            .disabled_global
-            .into_iter()
-            .map(|id| resource_ids.get(&id).cloned().unwrap_or(id))
-            .collect();
-        let id = (stamp + index as u128).to_string();
-        let path = store.dir.join(format!("profiles/{id}.yaml"));
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)?;
-        created.paths.push(path);
-        file.write_all(item.yaml.as_bytes())?;
-        if item.profile.id == backup.active {
-            restored_settings.active_profile = id.clone();
+        writes.put(store.dir.join(format!("profiles/{}.yaml", item.profile.id)), item.yaml.as_bytes())?;
+        if item.profile.id == backup.active && !mode.only_profiles {
+            restored_settings.active_profile = item.profile.id.clone();
         }
-        list.push(Profile { id, ..item.profile });
+        match list.iter_mut().find(|p| p.id == item.profile.id) {
+            Some(slot) => *slot = item.profile,
+            None => list.push(item.profile),
+        }
     }
-    restored_settings.dark = backup.dark;
-    restored_settings.only_statistics_proxy = backup.only_statistics_proxy;
-    if let Some(open_logs) = backup.open_logs {
-        restored_settings.open_logs = open_logs;
+    // A selection that went with the replaced profiles moves to the
+    // backup's, or the first one.
+    if !list.iter().any(|p| p.id == restored_settings.active_profile) {
+        restored_settings.active_profile = if list.iter().any(|p| p.id == backup.active) {
+            backup.active.clone()
+        } else {
+            list.first().map(|p| p.id.clone()).unwrap_or_default()
+        };
     }
-    restored_settings.theme_mode = backup.theme_mode;
-    restored_settings.close_to_tray = backup.close_to_tray;
-    restored_settings.auto_run = backup.auto_run;
-    restored_settings.silent_launch = backup.silent_launch;
-    let mut module_restore = backup
-        .mitm_modules
-        .as_ref()
-        .map(|modules| modules.install(&store.dir))
-        .transpose()?;
+    if !mode.only_profiles {
+        restored_settings.dark = backup.dark;
+        restored_settings.only_statistics_proxy = backup.only_statistics_proxy;
+        if let Some(open_logs) = backup.open_logs {
+            restored_settings.open_logs = open_logs;
+        }
+        restored_settings.theme_mode = backup.theme_mode;
+        restored_settings.close_to_tray = backup.close_to_tray;
+        restored_settings.auto_run = backup.auto_run;
+        restored_settings.silent_launch = backup.silent_launch;
+    }
+    let mut module_restore = match &backup.mitm_modules {
+        Some(modules) => Some(modules.install(&store.dir, mode.overwrite)?),
+        None if mode.overwrite => Some(crate::mitm::backup::Saved::default().install(&store.dir, true)?),
+        None => None,
+    };
     let old_icon_sets = fs::read(store.dir.join(crate::icon_sets::FILE)).ok();
     let result = (|| -> Result<()> {
-        save_overrides(store, &backup.overrides)?;
+        if !mode.only_profiles {
+            save_overrides(store, &backup.overrides)?;
+        }
         store.write("profiles.json", &serde_json::to_vec_pretty(&list)?)?;
         if let Some(restored) = backup.icon_sets {
             let mut sets = crate::icon_sets::IconSets::load(&store.dir);
@@ -542,7 +592,20 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup) -> Resul
     if let Some(restored) = &mut module_restore {
         restored.commit();
     }
-    created.committed = true;
+    writes.committed = true;
+    // 覆盖: what the backup did not bring back goes.
+    if mode.overwrite {
+        for profile in existing_profiles.iter().filter(|p| !list.iter().any(|kept| kept.id == p.id)) {
+            let _ = fs::remove_file(store.dir.join(format!("profiles/{}.yaml", profile.id)));
+        }
+        let kept: Vec<_> = settings.config_resources.rule_providers.iter().map(|p| p.path(&store.dir)).collect();
+        for set in replaced_sets.iter().filter(|p| !p.is_remote()) {
+            let path = set.path(&store.dir);
+            if !kept.contains(&path) {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
     // A backup made before the shared sets still carries in-profile ones.
     settings.config_resources.rule_sets_migrated = false;
     crate::rule_sets::migrate(store, settings)?;
@@ -555,64 +618,10 @@ fn check_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn webdav_upload(file: &Path, url: &str, user: &str, password: &str) -> Result<()> {
-    let file = fs::File::open(file)?;
-    let length = file.metadata()?.len();
-    dav_client()?
-        .put(dav_url(url)?)
-        .basic_auth(user, Some(password))
-        .header(reqwest::header::CONTENT_TYPE, "application/zip")
-        .body(reqwest::blocking::Body::sized(file, length))
-        .send()?
-        .error_for_status()?;
-    Ok(())
-}
-pub fn webdav_download(file: &Path, url: &str, user: &str, password: &str) -> Result<()> {
-    let response = dav_client()?
-        .get(dav_url(url)?)
-        .basic_auth(user, Some(password))
-        .send()?
-        .error_for_status()?;
-    if response
-        .content_length()
-        .is_some_and(|len| len > MAX_ARCHIVE)
-    {
-        bail!("远程备份超过 64 MiB");
-    }
-    let mut output = fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(file)?;
-    let length = std::io::copy(&mut response.take(MAX_ARCHIVE + 1), &mut output)?;
-    if length > MAX_ARCHIVE {
-        bail!("远程备份超过 64 MiB");
-    }
-    Ok(())
-}
-fn dav_client() -> Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(60))
-        .redirect(reqwest::redirect::Policy::none())
-        .danger_accept_invalid_certs(crate::http_prefs::accept_invalid_certs())
-        .build()?)
-}
-fn dav_url(text: &str) -> Result<url::Url> {
-    let url = url::Url::parse(text.trim())?;
-    if !matches!(url.scheme(), "http" | "https")
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.fragment().is_some()
-    {
-        bail!("请输入完整的 HTTP(S) WebDAV 备份文件 URL");
-    }
-    Ok(url)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
     fn temp() -> Store {
         let dir = std::env::temp_dir().join(format!(
             "flclash-tools-{}",
@@ -629,6 +638,8 @@ mod tests {
         let target = temp();
         let mut manifest = serde_json::to_value(Backup {
             mitm_modules: None,
+            restore_strategy: None,
+            dav: None,
             rule_set_contents: Vec::new(),
             format: "flclash-rs-config".into(),
             version: 1,
@@ -772,9 +783,28 @@ mod tests {
         assert_eq!(restored.current_group_name, "media");
         assert!(restored.unfold_set.contains("media"));
         assert_eq!(restored.selected_map["media"], "DIRECT");
+        // backup_and_restore.dart RestoreStrategy.compatible: the same id is
+        // updated in place, a profile the backup lacks stays.
+        let yaml = target.dir.join("local.yaml");
+        fs::write(&yaml, "proxies: []\nrules:\n  - MATCH,DIRECT\n").unwrap();
+        let own = target.import("local", yaml.to_str().unwrap(), None).unwrap();
         restore_backup(&target, &mut local, &archive).unwrap();
         assert_eq!(target.profiles().unwrap().len(), 2);
         assert_eq!(overrides(&target).unwrap(), "dns:\n  enable: true\n");
+        // RestoreOption.onlyProfiles leaves the app's settings alone.
+        let mut fresh = Settings::default();
+        restore_backup_with_notes(&target, &mut fresh, &archive, RestoreMode::new("profiles", "compatible")).unwrap();
+        assert!(!fresh.dark && !fresh.silent_launch && fresh.proxy_layout != "标签页");
+        assert_eq!(target.profiles().unwrap().len(), 2);
+        // RestoreStrategy.override replaces the profiles and drops their files.
+        let own_file = target.dir.join("profiles").join(format!("{}.yaml", own.id));
+        assert!(own_file.exists());
+        restore_backup_with_notes(&target, &mut local, &archive, RestoreMode::new("all", "override")).unwrap();
+        let ids: Vec<_> = target.profiles().unwrap().into_iter().map(|p| p.id).collect();
+        assert_eq!(ids.len(), 1);
+        assert_ne!(ids[0], own.id);
+        assert!(!own_file.exists());
+        assert!(local.dark);
     }
     #[test]
     fn overrides_merge_nested_and_cannot_change_controller() {
@@ -794,6 +824,8 @@ mod tests {
         save_overrides(&target, "ipv6: false").unwrap();
         let backup = Backup {
             mitm_modules: None,
+            restore_strategy: None,
+            dav: None,
             rule_set_contents: Vec::new(),
             config_resources: None,
             format: "flclash-rs-config".into(),
@@ -841,71 +873,6 @@ mod tests {
         assert!(!settings.dark);
         assert_eq!(overrides(&target).unwrap(), "ipv6: false");
         assert!(target.profiles().unwrap().is_empty());
-    }
-    #[test]
-    fn webdav_upload_download_authentication_and_file_bytes() {
-        use std::net::TcpListener;
-        let store = temp();
-        let upload = store.dir.join("upload.zip");
-        let download = store.dir.join("download.zip");
-        let payload = b"mock zip payload";
-        fs::write(&upload, payload).unwrap();
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/backup.zip", listener.local_addr().unwrap());
-        let server = std::thread::spawn(move || {
-            for method in ["PUT", "GET"] {
-                let (mut stream, _) = listener.accept().unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(5)))
-                    .unwrap();
-                let mut raw = Vec::new();
-                let body_start;
-                loop {
-                    let mut buf = [0; 1024];
-                    let n = stream.read(&mut buf).unwrap();
-                    assert!(n > 0);
-                    raw.extend_from_slice(&buf[..n]);
-                    if let Some(end) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
-                        let header = String::from_utf8_lossy(&raw[..end]).to_lowercase();
-                        let len = header
-                            .lines()
-                            .find_map(|l| l.strip_prefix("content-length: "))
-                            .unwrap_or("0")
-                            .parse::<usize>()
-                            .unwrap();
-                        if raw.len() >= end + 4 + len {
-                            body_start = end + 4;
-                            break;
-                        }
-                    }
-                }
-                let header = String::from_utf8_lossy(&raw[..body_start]);
-                assert!(header.starts_with(&format!("{method} /backup.zip HTTP/1.1")));
-                assert!(header
-                    .to_lowercase()
-                    .contains("authorization: basic dxnlcjpwyxnz")); // user:pass
-                if method == "PUT" {
-                    assert_eq!(&raw[body_start..], payload);
-                    stream.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
-                } else {
-                    write!(
-                        stream,
-                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                        payload.len()
-                    )
-                    .unwrap();
-                    stream.write_all(payload).unwrap();
-                }
-                stream.flush().unwrap();
-                // The length-delimited response is complete; drain until the
-                // client closes instead of racing it with a server half-close.
-                let _ = stream.read_to_end(&mut Vec::new());
-            }
-        });
-        webdav_upload(&upload, &url, "user", "pass").unwrap();
-        webdav_download(&download, &url, "user", "pass").unwrap();
-        assert_eq!(fs::read(download).unwrap(), payload);
-        server.join().unwrap();
     }
 }
 

@@ -572,6 +572,8 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         append_system_dns: Some(restored.append_system_dns),
         exclude_ssids: Some(restored.exclude_ssids.clone()),
         hotkeys: Some(restored.hotkeys.clone()),
+        restore_strategy: Some(restored.restore_strategy.clone()),
+        dav: config.get("davProps").and(restored.dav.clone()),
         overrides,
         profiles,
         ..Default::default()
@@ -620,6 +622,20 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     }
     if let Some(v) = field(app, "minimizeOnExit") {
         settings.close_to_tray = v;
+    }
+    if let Some(v) = app.get("restoreStrategy").and_then(Json::as_str).filter(|s| ["compatible", "override"].contains(s)) {
+        settings.restore_strategy = v.into();
+    }
+    // Config.davProps with common.dart's masked password.
+    if let Some(dav) = config.get("davProps").filter(|v| v.is_object()) {
+        let text = |key: &str| dav.get(key).and_then(Json::as_str).unwrap_or_default();
+        let password = crate::webdav::decode_password(text("password"));
+        let file_name = Some(text("fileName").trim()).filter(|f| !f.is_empty()).unwrap_or(crate::webdav::DEFAULT_FILE_NAME);
+        if crate::webdav::Dav::issue(text("uri"), text("user"), &password).is_some() || crate::webdav::Dav::file_name_issue(file_name).is_some() {
+            notes.push("原版的 WebDAV 账号无效，沿用本程序当前账号".into());
+        } else {
+            settings.dav = Some(crate::webdav::Dav { uri: text("uri").trim().into(), user: text("user").into(), password, file_name: file_name.into() });
+        }
     }
     let mut behavior = settings.proxy_behavior.clone();
     if let Some(v) = field(app, "closeConnections") {
@@ -1044,6 +1060,7 @@ mod tests {
         "networkProps":{"bypassDomain":["a.invalid"],"appendSystemDns":true},
         "hotKeyActions":[{"action":"mode","key":458768,"modifiers":["control","alt"]}],
         "excludeSSIDs":["Home"],
+        "davProps":{"uri":"https://dav.invalid/dav","user":"me","password":"v1.AAECAwQFBgcICQoLDA0ODw==.7YBBax_G8HsFTfZtvsUxkqh10iBV","fileName":"mine.zip"},
         "patchClashConfig":{"allow-lan":true,"log-level":"debug","hosts":{"a.invalid":"1.2.3.4"},"global-ua":"ua-b",
           "tun":{"stack":"gvisor"},"keep-alive-idle":30,
           "general-override-keys":["ipv6"],"ipv6":true,"unified-delay":false,
@@ -1122,7 +1139,7 @@ hostname = %APPEND% a.invalid
         let store = &fixture.0;
         let archive = upstream_archive(&store.dir);
         let mut settings = crate::store::Settings::default();
-        let (count, notes) = crate::tools::restore_backup_with_notes(store, &mut settings, &archive).unwrap();
+        let (count, notes) = crate::tools::restore_backup_with_notes(store, &mut settings, &archive, Default::default()).unwrap();
         assert_eq!(count, 2);
         assert!(notes.is_empty(), "{notes:?}");
         let profiles = store.profiles().unwrap();
@@ -1180,6 +1197,8 @@ hostname = %APPEND% a.invalid
         assert!(settings.append_system_dns);
         assert_eq!(settings.hotkeys.len(), 1);
         assert_eq!(settings.exclude_ssids, ["Home"]);
+        let dav = settings.dav.as_ref().unwrap();
+        assert_eq!((dav.uri.as_str(), dav.user.as_str(), dav.password.as_str(), dav.file_name.as_str()), ("https://dav.invalid/dav", "me", "pässwörd-0123456789", "mine.zip"));
         assert_eq!(settings.hosts, [("a.invalid".to_string(), "1.2.3.4".to_string())]);
         let overrides: Value = serde_yaml::from_str(&crate::tools::overrides(store).unwrap()).unwrap();
         assert_eq!(overrides["allow-lan"], true);
