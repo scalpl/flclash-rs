@@ -17,7 +17,7 @@
 
 ## 存储适配边界与未完成项
 
-当前规则集合定义仍在单个自定义配置内，改名只更新该配置；原版的共享 provider 数据库及对全部关联配置的事务尚未完整迁移。相同名称出现在其它配置或全局覆写中，不代表引用同一个资源，不能盲目跨文件替换。
+2026-12-05 更新：规则集合已迁为应用级共享集合（见 CONFIGURATION_PARITY.md “全局共享规则集合”），改名按 v0.9.5 `ClashProviders.put` / `renameRuleProvider` 改写全部自定义配置的直接 / 嵌套规则、DNS 与 sniffer 引用；原版同样不改全局规则与订阅配置。本节以下为当时（be84736，单配置存储）的历史记录：规则集合定义曾在单个自定义配置内，改名只更新该配置。
 
 后续已补节点 DNS 参数、NTP dialer、group default-selected / empty-fallback 与 renamedPicks，含同名策略组保护和备份冲突改名，详见 PROXY_REFERENCE_RENAMES.md；仍不能视为全局资源模型全部对齐。子规则自身名称及目标重命名也未完整迁移；原版 references 测试明确注明自定义表单不写 sub-rules，本版原始 YAML 入口不能据此声称已有同等上游流程。SUB-RULE 条件内部的 RULE-SET 则属于本次已覆盖范围。
 
