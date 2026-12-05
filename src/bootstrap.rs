@@ -26,7 +26,7 @@ pub fn bundled_core() -> Option<PathBuf> {
     ];
     candidates.into_iter().find(|path| path.is_file())
 }
-fn free_port(preferred: u16) -> Result<u16> {
+pub fn free_port(preferred: u16) -> Result<u16> {
     TcpListener::bind(("127.0.0.1", preferred))
         .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))?
         .local_addr()

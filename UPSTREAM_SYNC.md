@@ -345,3 +345,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 拨号代理（2026-12-05）
 
 `lib/views/profiles/custom/dialers.dart`（CustomProxyDialersView、_ProxyDialerItem、_handleSelect 的 SelectionSheet）、`lib/views/profiles/custom/custom.dart`（_dialerCount、“更多”入口）、`lib/providers/state/custom.dart`（_DialerGraph.loopsOf、_takesInEveryProxy、proxyDialerIssues、appProxiesPayload）、`models/clash_config.dart:CustomProfileData.namedProxies / isRuleTarget`、`arb/intl_zh.arb` 的 dialerProxy / customIssueMissingDialer / customIssueDialerLoop → `src/proxy_dialers.rs`（图与问题、选项打包）、worker `custom-dialer` 与“dialers”分类、`store.rs` 运行配置的 `drop_loops`、`ui/configuration.slint`（`DialerOptions`、`dialer-popup`）。原版 _DialLoops 的位集批量计算换成逐项可达性搜索，结果相同；跟进时比较 loopsOf 的规则（自身拨号不算回路、include-all 组收进本节点）。
+
+## 外部控制器（2026-12-05）
+
+`lib/views/config/general.dart`（_inboundItems 的 externalController 开关、ExternalControllerSecretItem、externalControllerDesc 脚注）、`lib/models/clash_config.dart:PatchClashConfig.ensureControllerSecret`、`lib/enum/enum.dart:ExternalControllerStatus`、`lib/common/task.dart`（secret 为空时 external-controller 置空，tls / unix / pipe 一律置空）、`lib/common/string.dart:generateRandomSecret`、`lib/common/input_limits.dart:password` → `store.rs:Settings.external_controller`、worker `controller` 工具操作（`external_controller`）、`network.rs:EXTERNAL_CONTROLLER_PORT`、`ui/app.slint` 入站分区与 general-input 对话框。tls / unix / pipe 控制器早已在运行配置中移除。

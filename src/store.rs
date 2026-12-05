@@ -51,6 +51,10 @@ pub struct Settings {
     pub inbound_ports: crate::ports::InboundPorts,
     /// on_demand.dart excludeSSIDs.
     pub exclude_ssids: Vec<String>,
+    /// general.dart externalController: the owned core's controller on
+    /// 127.0.0.1:9090 with the secret shown in 常规; off, a private port
+    /// with a hidden random secret. Machine-local, not backed up.
+    pub external_controller: bool,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -92,6 +96,7 @@ impl Default for Settings {
             append_system_dns: false,
             inbound_ports: Default::default(),
             exclude_ssids: Vec::new(),
+            external_controller: false,
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }

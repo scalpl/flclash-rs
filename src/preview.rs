@@ -3426,6 +3426,20 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "general-auth-input-empty")?;
     app.set_general_input_value("alice".into());
     click(AUTH_OK_X, AUTH_OK_Y + AUTH_ERROR_SHIFT);
+    // general.dart externalController and its secret item.
+    app.set_external_controller(true);
+    app.set_controller_secret("Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z".into());
+    frame(&app, &surface, dir, "general-inbound-controller")?;
+    click(680.0, AUTH_ACCOUNT_Y - 56.0);
+    assert_eq!(app.get_general_input_key(), "controller-secret");
+    frame(&app, &surface, dir, "general-controller-secret")?;
+    app.set_general_input_value("x".repeat(513).into());
+    click(AUTH_OK_X, AUTH_OK_Y);
+    assert_eq!(app.get_general_input_error(), "外部控制器密钥最多 512 个字符");
+    app.set_general_input_value(" chosen ".into());
+    click(AUTH_OK_X, AUTH_OK_Y + AUTH_ERROR_SHIFT);
+    assert_eq!(calls.borrow().last().unwrap(), "controller secret  chosen ");
+    app.set_external_controller(false);
     scroll(300.0);
     // HostsItem: the list, an entry, the quick edit and selection.
     app.set_page(9);
@@ -3537,7 +3551,7 @@ const LOG_LEVEL_Y: f32 = 160.0;
 const LOG_ERROR_Y: f32 = 261.0;
 const HOSTS_ROW_Y: f32 = 524.0;
 const HOSTS_FIRST_Y: f32 = 170.0;
-const AUTH_ACCOUNT_Y: f32 = 567.0;
+const AUTH_ACCOUNT_Y: f32 = 623.0;
 const PORT_ROW_Y: f32 = 399.0;
 const ON_DEMAND_ROW_Y: f32 = 318.0;
 const ON_DEMAND_FIRST_Y: f32 = 300.0;

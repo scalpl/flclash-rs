@@ -204,6 +204,13 @@ pub(crate) fn install_ua_check(window: &AppWindow) {
 /// ConfigTextItem's validator: the field's own edit on a scratch copy.
 pub(crate) fn install_general_input_check(window: &AppWindow) {
     window.on_general_input_check(|key, value| match network::Network::default().edit(&key, &value) {
+        _ if key == "controller-secret" => {
+            if value.trim().chars().count() > network::PASSWORD_MAX {
+                format!("外部控制器密钥最多 {} 个字符", network::PASSWORD_MAX).into()
+            } else {
+                SharedString::new()
+            }
+        }
         Ok(_) => SharedString::new(),
         Err(error) => error.to_string().into(),
     });
@@ -1182,7 +1189,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .borrow_mut()
                     .preferences(&window, s.settings.dashboard_view.clone());
                 window.set_endpoint(s.settings.endpoint.as_str().into());
-                window.set_secret(s.settings.secret.into());
+                window.set_secret(s.settings.secret.as_str().into());
                 window.set_core_path(s.settings.core_path.into());
                 window.set_close_to_tray(s.settings.close_to_tray);
                 window.set_auto_run(s.settings.auto_run.unwrap_or(true));
@@ -1440,6 +1447,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_port_controller(url::Url::parse(&s.settings.endpoint).ok().and_then(|u| u.port_or_known_default()).map_or(0, i32::from));
             let auth = &s.settings.network.authentication;
             window.set_auth_enabled(auth.enable);
+            window.set_external_controller(s.settings.external_controller);
+            window.set_controller_secret(if s.settings.external_controller { s.settings.secret.as_str().into() } else { SharedString::new() });
             window.set_auth_username(auth.username.as_str().into());
             window.set_auth_password(auth.password.as_str().into());
             configuration_ui::set_takeover(&window, takeover);

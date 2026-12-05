@@ -81,6 +81,8 @@ pub struct Authentication {
 /// input_limits.dart: TextInputLimits.userName and password.
 pub const USERNAME_MAX: usize = 128;
 pub const PASSWORD_MAX: usize = 512;
+/// enum.dart ExternalControllerStatus.open: 127.0.0.1:9090.
+pub const EXTERNAL_CONTROLLER_PORT: u16 = 9090;
 
 impl Authentication {
     /// AuthenticationPropsExt.credentials.

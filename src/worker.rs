@@ -1285,6 +1285,7 @@ impl Worker {
                 action.as_str(),
                 "save-overrides"
                     | "network"
+                    | "controller"
                     | "save-app-override"
                     | "save-general"
                     | "backup"
@@ -2803,6 +2804,12 @@ impl Worker {
                     self.repoint_proxy()?;
                 }
                 return Ok(());
+            }
+            // general.dart externalController / ExternalControllerSecretItem:
+            // ["enable", "true"|"false"] or ["secret", text]; an empty
+            // secret closes the controller as upstream's effective config does.
+            "controller" => {
+                return self.external_controller(a, args.get(1).map(String::as_str).unwrap_or(""));
             }
             "proxy-behavior" => {
                 self.settings_revision = self.settings_revision.wrapping_add(1);
@@ -4911,6 +4918,70 @@ impl Worker {
     /// network.dart's rows: saved with the settings; a change that reaches
     /// the runtime is checked by the core and reloaded like the overrides,
     /// and the system proxy takes a new bypass list at once.
+    fn external_controller(&mut self, key: &str, value: &str) -> Result<()> {
+        if self.connected && self.child.is_none() {
+            bail!("已连接外部内核，外部控制器由该内核自身配置决定");
+        }
+        let mut next = self.settings.clone();
+        let open = match key {
+            "enable" => match value {
+                "true" => true,
+                "false" => false,
+                _ => bail!("无效的外部控制器设置"),
+            },
+            "secret" => {
+                let secret = value.trim();
+                if secret.chars().count() > crate::network::PASSWORD_MAX {
+                    bail!("外部控制器密钥最多 {} 个字符", crate::network::PASSWORD_MAX);
+                }
+                if !secret.is_empty() {
+                    next.secret = secret.into();
+                }
+                !secret.is_empty() && next.external_controller
+            }
+            _ => bail!("未知外部控制器设置"),
+        };
+        if open && !self.settings.external_controller {
+            // ensureControllerSecret: a fresh 32-character secret.
+            next.secret = crate::credentials::random_text(32)?;
+            next.endpoint = format!("http://127.0.0.1:{}", crate::network::EXTERNAL_CONTROLLER_PORT);
+            if !crate::bootstrap::controller_port_free(&next.endpoint) {
+                bail!("{} 端口已被占用，无法开启外部控制器", crate::network::EXTERNAL_CONTROLLER_PORT);
+            }
+        } else if !open && self.settings.external_controller {
+            next.secret = crate::credentials::random_secret()?;
+            next.endpoint = format!("http://127.0.0.1:{}", crate::bootstrap::free_port(19090)?);
+        }
+        next.external_controller = open;
+        if next.endpoint == self.settings.endpoint && next.secret == self.settings.secret {
+            return Ok(());
+        }
+        let old = std::mem::replace(&mut self.settings, next);
+        self.store.save_settings(&self.settings)?;
+        self.settings_revision = self.settings_revision.wrapping_add(1);
+        if self.child.is_none() {
+            return Ok(());
+        }
+        // The core serves one controller, so it restarts on the new address.
+        let system_proxy = self.proxy_enabled;
+        let restarted = self.action("restart-core");
+        if let Err(error) = restarted {
+            self.settings = old;
+            self.store.save_settings(&self.settings)?;
+            self.settings_revision = self.settings_revision.wrapping_add(1);
+            if self.child.is_none() {
+                let _ = self.action("start");
+            }
+            if system_proxy && !self.proxy_enabled {
+                let _ = self.action("system-proxy");
+            }
+            return Err(error.context("外部控制器设置未生效，已恢复"));
+        }
+        if system_proxy && !self.proxy_enabled {
+            self.action("system-proxy")?;
+        }
+        Ok(())
+    }
     fn save_network(&mut self, next: crate::network::Network) -> Result<()> {
         if next == self.settings.network {
             return Ok(());
@@ -6729,6 +6800,34 @@ mod tests {
             crate::profile_ops::raw(&fixture.0, "1").unwrap(),
             original.as_bytes()
         );
+        // general.dart externalController: the core's controller moves to
+        // 127.0.0.1:9090 with a fresh 32-character secret, then back.
+        session.commands.send(Command::ClearError).unwrap();
+        wait(&|s| s.error_message.is_empty());
+        if crate::bootstrap::controller_port_free("http://127.0.0.1:9090") {
+            let before = fixture.0.settings().unwrap();
+            session.commands.send(Command::Tool("controller".into(), vec!["enable".into(), "true".into()])).unwrap();
+            let opened = wait(&|s| s.settings.external_controller || !s.error_message.is_empty());
+            assert!(opened.error_message.is_empty(), "{}", opened.error_message);
+            let opened = wait(&|s| s.connected && !s.core_starting);
+            assert_eq!(opened.settings.endpoint, "http://127.0.0.1:9090");
+            assert_eq!(opened.settings.secret.len(), 32);
+            let external = Api::new("http://127.0.0.1:9090", &opened.settings.secret).unwrap();
+            assert!(external.get(&["version"]).is_ok());
+            assert!(Api::new("http://127.0.0.1:9090", "wrong").unwrap().get(&["version"]).is_err());
+            session.commands.send(Command::Tool("controller".into(), vec!["secret".into(), " chosen-secret ".into()])).unwrap();
+            wait(&|s| s.settings.secret == "chosen-secret" && s.connected && !s.core_starting);
+            assert!(Api::new("http://127.0.0.1:9090", "chosen-secret").unwrap().get(&["version"]).is_ok());
+            // An empty secret closes it, as upstream's effective config does.
+            session.commands.send(Command::Tool("controller".into(), vec!["secret".into(), "  ".into()])).unwrap();
+            let closed = wait(&|s| !s.settings.external_controller && s.connected && !s.core_starting);
+            assert_ne!(closed.settings.endpoint, "http://127.0.0.1:9090");
+            assert_ne!(closed.settings.secret, "chosen-secret");
+            assert!(Api::new("http://127.0.0.1:9090", "chosen-secret").unwrap().get(&["version"]).is_err());
+            assert!(Api::new(&closed.settings.endpoint, &closed.settings.secret).unwrap().get(&["version"]).is_ok());
+            assert_eq!(fixture.0.settings().unwrap().endpoint, closed.settings.endpoint);
+            assert_ne!(before.endpoint, "http://127.0.0.1:9090");
+        }
         drop(session);
         assert!(api.get(&["version"]).is_err());
     }
