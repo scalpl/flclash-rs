@@ -24,6 +24,56 @@ impl Platform for Offscreen {
 pub fn render(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     render_inner(dir, None)
 }
+
+/// tools.dart _LocaleItem: the 语言 row and its options, then the same pages
+/// in English, at the common and narrow sizes.
+pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen {
+        window: surface.clone(),
+        started: Instant::now(),
+    }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    let language = |code: &str| {
+        crate::i18n::select(code);
+        slint::select_bundled_translation(if code == "zh" { "" } else { code }).unwrap();
+        let global = app.global::<crate::I18n>();
+        global.set_revision(global.get_revision() + 1);
+    };
+    language("zh");
+    app.set_page(6);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    frame(&app, &surface, dir, "language-tools-zh")?;
+    app.invoke_show_update_dialog("locale".into());
+    frame(&app, &surface, dir, "language-popup-zh")?;
+    app.invoke_show_update_dialog("close".into());
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.set_page(0);
+    frame(&app, &surface, dir, "language-dashboard-narrow-zh")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_page(6);
+    app.set_locale("en".into());
+    language("en");
+    frame(&app, &surface, dir, "language-tools-en")?;
+    app.invoke_show_update_dialog("locale".into());
+    frame(&app, &surface, dir, "language-popup-en")?;
+    app.invoke_show_update_dialog("close".into());
+    app.set_status("已停止".into());
+    for (page, name) in [(0, "dashboard"), (1, "proxies"), (2, "profiles"), (3, "requests"), (8, "theme"), (9, "general"), (10, "backup"), (11, "advanced"), (13, "about")] {
+        app.set_page(page);
+        frame(&app, &surface, dir, &format!("language-{name}-en"))?;
+    }
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.set_dark(true);
+    for (page, name) in [(6, "tools"), (9, "general"), (0, "dashboard")] {
+        app.set_page(page);
+        frame(&app, &surface, dir, &format!("language-{name}-narrow-en"))?;
+    }
+    Ok(())
+}
 pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
@@ -32,6 +82,7 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     app.set_page(10);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -126,6 +177,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -420,6 +472,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     let find_controller=crate::mitm_find_ui::Controller::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -968,6 +1021,7 @@ pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -2200,6 +2254,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     let _dashboard = crate::dashboard_ui::install(&app, Default::default(), |_| {});
     let (log_commands, _log_receive) = std::sync::mpsc::sync_channel(8);
@@ -3305,6 +3360,7 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -3377,6 +3433,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -3651,6 +3708,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_connected(true);
@@ -3901,6 +3959,7 @@ pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Err
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::i18n::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_connected(true);

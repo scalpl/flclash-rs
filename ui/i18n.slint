@@ -1,0 +1,13 @@
+// lib/l10n and _LocaleItem. Literal text uses @tr with the bundled .po files
+// under translations/; this global covers text known only at run time, such
+// as an option kept as its Chinese key or a message from Rust. Both read the
+// same .po (src/i18n.rs), so a string is translated in one place.
+export global I18n {
+    // Bumped by Rust when the language changes, so bindings that call t()
+    // evaluate again.
+    in property <int> revision;
+    pure callback lookup(string) -> string;
+    public pure function t(text: string) -> string {
+        return self.revision >= 0 ? self.lookup(text) : text;
+    }
+}

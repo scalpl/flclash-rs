@@ -3,6 +3,7 @@
 // requests_detail_pane.dart): a filter row, the conditions block, the
 // connections under the minute they opened, and the detail beside the list
 // from 392 + 496 px or in a side sheet below that.
+import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
@@ -78,7 +79,7 @@ export component ConnDetail inherits Rectangle {
         Rectangle {height:32px;border-radius:16px;background:root.raised;
             HorizontalLayout {padding:2px;spacing:2px;
                 for label[i] in ["时间线","信息"]: Rectangle {border-radius:14px;background:root.tab == i ? root.chosen : transparent;
-                    Text {text:label;color:root.tab == i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.tab == i ? 600 : 400;}
+                    Text {text:I18n.t(label);color:root.tab == i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.tab == i ? 600 : 400;}
                     TouchArea {mouse-cursor:pointer;clicked=>{root.tab=i;}}
                     accessible-role:AccessibleRole.tab;accessible-label:label;}
             }
@@ -89,17 +90,17 @@ export component ConnDetail inherits Rectangle {
             }
         }}
         if root.tab == 1: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
-            if root.failure-title != "": Section {title:"失败";muted:root.muted;fill:root.raised;
+            if root.failure-title != "": Section {title:@tr("失败");muted:root.muted;fill:root.raised;
                 VerticalLayout {padding:12px;spacing:4px;
                     Text {text:root.failure-title;color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
                     Text {text:root.failure;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
             }
-            Section {title:"链路";muted:root.muted;fill:root.raised;
+            Section {title:@tr("链路");muted:root.muted;fill:root.raised;
                 for r in root.path: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
             }
-            Text {text:"流量";color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+            Text {text:@tr("流量");color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
             HorizontalLayout {spacing:8px;
-                for cell in [{label:"下载",figure:root.down,speed:root.down-speed,arrow:"↓"},{label:"上传",figure:root.up,speed:root.up-speed,arrow:"↑"}]: Rectangle {border-radius:14px;background:root.raised;height:cell-body.preferred-height;
+                for cell in [{label:@tr("下载"),figure:root.down,speed:root.down-speed,arrow:"↓"},{label:@tr("上传"),figure:root.up,speed:root.up-speed,arrow:"↑"}]: Rectangle {border-radius:14px;background:root.raised;height:cell-body.preferred-height;
                     cell-body := VerticalLayout {padding:12px;spacing:2px;
                         Text {text:cell.arrow + " " + cell.label;color:root.muted;font-size: 12px * Appearance.text-scale;}
                         Text {text:cell.figure;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
@@ -107,7 +108,7 @@ export component ConnDetail inherits Rectangle {
                     }
                 }
             }
-            Section {title:"地址";muted:root.muted;fill:root.raised;
+            Section {title:@tr("地址");muted:root.muted;fill:root.raised;
                 for a in root.addresses: HorizontalLayout {padding-left:12px;padding-right:12px;padding-top:7px;padding-bottom:7px;spacing:12px;
                     Text {text:a.title;color:root.muted;width:96px;font-size: 13px * Appearance.text-scale;}
                     Text {text:a.value;color:root.ink;wrap:word-wrap;horizontal-stretch:1;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
@@ -135,19 +136,19 @@ export component DnsDetail inherits Rectangle {
                     for c in root.chips: Chip {label:c.text;fill:root.raised;ink:root.muted;}}
             }
         }
-        if root.error-title != "": Section {title:"错误";muted:root.muted;fill:root.raised;
+        if root.error-title != "": Section {title:@tr("错误");muted:root.muted;fill:root.raised;
             VerticalLayout {padding:12px;spacing:4px;
                 Text {text:root.error-title;color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
                 Text {text:root.error;color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
         }
-        if root.answers.length == 0: Text {text:"应答 0";color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
-        if root.answers.length > 0: Section {title:"应答 " + root.answers.length;muted:root.muted;fill:root.raised;
+        if root.answers.length == 0: Text {text:@tr("应答 0");color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
+        if root.answers.length > 0: Section {title:@tr("应答 {}", root.answers.length);muted:root.muted;fill:root.raised;
             for a in root.answers: Rectangle {height:40px;border-radius:10px;background:answer-touch.has-hover ? root.hover : transparent;
                 Text {x:12px;width:parent.width - 24px;text:a;color:root.ink;vertical-alignment:center;overflow:elide;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
                 answer-touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event("copy-answer",a);}}
-                accessible-role:button;accessible-label:"复制 " + a;}
+                accessible-role:button;accessible-label:@tr("复制 {}", a);}
         }
-        if root.related.length > 0: Section {title:"相关的连接 " + root.related.length;muted:root.muted;fill:root.raised;
+        if root.related.length > 0: Section {title:@tr("相关的连接 {}", root.related.length);muted:root.muted;fill:root.raised;
             for r in root.related: Rectangle {height:52px;border-radius:10px;background:related-touch.has-hover ? root.hover : transparent;
                 VerticalLayout {x:12px;width:parent.width - 24px;alignment:center;spacing:2px;
                     Text {text:r.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
@@ -155,7 +156,7 @@ export component DnsDetail inherits Rectangle {
                 related-touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event("open-connection",r.id);}}
                 accessible-role:button;accessible-label:r.title;}
         }
-        Section {title:"查询";muted:root.muted;fill:root.raised;
+        Section {title:@tr("查询");muted:root.muted;fill:root.raised;
             for a in root.fields: HorizontalLayout {padding-left:12px;padding-right:12px;padding-top:7px;padding-bottom:7px;spacing:12px;
                 Text {text:a.title;color:root.muted;width:96px;font-size: 13px * Appearance.text-scale;}
                 Text {text:a.value;color:root.ink;wrap:word-wrap;horizontal-stretch:1;font-size: 13px * Appearance.text-scale;}
@@ -180,11 +181,11 @@ export component ConnectionsView inherits Rectangle {
     /// HttpRequestRow has no menu.
     in property <bool> menu:true;
     in property <[ConnStatus]> suggestions; in property <string> values-in; in property <string> shows;
-    in property <string> condition-tip:"同一字段的条件满足其一即可，不同字段的都要满足。";
+    in property <string> condition-tip:@tr("同一字段的条件满足其一即可，不同字段的都要满足。");
     /// Whether a selection shows beside the list or in a sheet here; the HTTP
     /// segment opens the MITM detail sheet instead.
     in property <bool> detail:true;
-    in property <[ConnSegment]> fields:[{key:"host",label:"主机"},{key:"app",label:"应用"},{key:"exit",label:"出口"},{key:"rule",label:"规则"},{key:"net",label:"协议"},{key:"ip",label:"IP"}];
+    in property <[ConnSegment]> fields:[{key:"host",label:@tr("主机")},{key:"app",label:@tr("应用")},{key:"exit",label:@tr("出口")},{key:"rule",label:@tr("规则")},{key:"net",label:@tr("协议")},{key:"ip",label:"IP"}];
     in property <string> dns-domain; in property <string> dns-kind; in property <[ConnLabel]> dns-chips;
     in property <string> dns-error-title; in property <string> dns-error; in property <[string]> dns-answers;
     in property <[ConnRow]> dns-related; in property <[ConnInfoRow]> dns-fields;
@@ -227,13 +228,13 @@ export component ConnectionsView inherits Rectangle {
                     VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:root.muted;}}
                 }
                 TouchArea {mouse-cursor:pointer;clicked=>{status-menu.show();}}
-                accessible-role:combobox;accessible-label:"状态 " + root.status-label;
+                accessible-role:combobox;accessible-label:@tr("状态 {}", root.status-label);
             }
             Rectangle {horizontal-stretch:1;}
             Rectangle {width:36px;border-radius:18px;background:root.card;
                 Image {source:@image-url("icons/add.svg");width:20px;height:20px;colorize:root.ink;}
                 TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";root.event("draft",root.form-field + ":" + root.form-operator,"");form.show();}}
-                accessible-role:button;accessible-label:"添加条件";
+                accessible-role:button;accessible-label:@tr("添加条件");
             }
         }
         // ConditionBlock: one row a field, any chip in a row, every row.
@@ -243,28 +244,28 @@ export component ConnectionsView inherits Rectangle {
                     Text {text:row.title;color:root.muted;width:48px;vertical-alignment:center;font-size: 12px * Appearance.text-scale;}
                     HorizontalLayout {spacing:6px;alignment:start;
                         for chip[i] in row.chips: HorizontalLayout {spacing:6px;
-                            if i > 0: Text {text:"或";color:root.muted;vertical-alignment:center;font-size: 11px * Appearance.text-scale;}
+                            if i > 0: Text {text:@tr("或");color:root.muted;vertical-alignment:center;font-size: 11px * Appearance.text-scale;}
                             Rectangle {height:30px;width:chip-text.preferred-width + 44px;border-radius:15px;background:root.raised;
                                 chip-text := Text {x:12px;width:parent.width - 40px;height:parent.height;vertical-alignment:center;overflow:elide;font-size: 12px * Appearance.text-scale;
                                     text:(chip.operator != "" ? chip.operator + " " : "") + chip.value;color:root.ink;}
                                 Rectangle {x:parent.width - 28px;width:28px;
                                     Image {source:@image-url("icons/close.svg");width:14px;height:14px;colorize:root.muted;}
                                     TouchArea {mouse-cursor:pointer;clicked=>{root.event("condition-remove",chip.key,"");}}
-                                    accessible-role:button;accessible-label:"移除 " + chip.value;
+                                    accessible-role:button;accessible-label:@tr("移除 {}", chip.value);
                                 }
                             }
                         }
                     }
                 }
                 HorizontalLayout {height:40px;
-                    Text {text:"同一行满足其一，各行都要满足";color:root.muted;vertical-alignment:center;horizontal-stretch:1;overflow:elide;font-size: 11px * Appearance.text-scale;}
-                    Text {text:"清除全部";color:root.accent;vertical-alignment:center;font-size: 12px * Appearance.text-scale;
+                    Text {text:@tr("同一行满足其一，各行都要满足");color:root.muted;vertical-alignment:center;horizontal-stretch:1;overflow:elide;font-size: 11px * Appearance.text-scale;}
+                    Text {text:@tr("清除全部");color:root.accent;vertical-alignment:center;font-size: 12px * Appearance.text-scale;
                         TouchArea {mouse-cursor:pointer;clicked=>{root.event("conditions-clear","","");}}}
                 }
             }
         }
         if !root.following && root.rows.length > 0: Rectangle {height:32px;border-radius:16px;background:root.chosen;
-            Text {text:"回到最新";color:root.accent;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+            Text {text:@tr("回到最新");color:root.accent;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
             TouchArea {mouse-cursor:pointer;clicked=>{list.viewport-y=0px;root.event("follow","","");}}
         }
         if root.rows.length == 0: Rectangle {vertical-stretch:1;
@@ -309,7 +310,7 @@ export component ConnectionsView inherits Rectangle {
     }
     // RequestsDetailPane beside the list, or the selection's side sheet.
     if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.card;
-        if root.selected-id == "": Text {text:root.dns ? "选择一条 DNS 查询查看详情" : "选择一条连接查看详情";color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
+        if root.selected-id == "": Text {text:root.dns ? @tr("选择一条 DNS 查询查看详情") : @tr("选择一条连接查看详情");color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             Text {text:root.detail-title;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}
             if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
@@ -328,7 +329,7 @@ export component ConnectionsView inherits Rectangle {
                     Rectangle {width:36px;height:36px;border-radius:18px;
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.event("select","","");}}
-                        accessible-role:button;accessible-label:"关闭";}}
+                        accessible-role:button;accessible-label:@tr("关闭");}}
                 if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
@@ -348,13 +349,13 @@ export component ConnectionsView inherits Rectangle {
     row-menu := PopupWindow {x:root.menu-x;y:root.menu-y;width:210px;height:menu-items.preferred-height;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             menu-items := VerticalLayout {padding:8px;
-                if root.dns: MenuItem {label:"复制域名";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
-                if root.dns && root.menu-app: MenuItem {label:"复制应答";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy-answers",root.menu-id,"");}}
-                if root.dns: MenuItem {label:"只看此域名";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-domain",root.menu-id,"");}}
-                if !root.dns && root.menu-active: MenuItem {label:"关闭连接";danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("close",root.menu-id,"");}}
-                if !root.dns: MenuItem {label:root.menu-host ? "复制主机" : "复制目标地址";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
-                if !root.dns && root.menu-app: MenuItem {label:"只看此应用";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-app",root.menu-id,"");}}
-                if !root.dns: MenuItem {label:"隐藏此主机";ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("hide-host",root.menu-id,"");}}
+                if root.dns: MenuItem {label:@tr("复制域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
+                if root.dns && root.menu-app: MenuItem {label:@tr("复制应答");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy-answers",root.menu-id,"");}}
+                if root.dns: MenuItem {label:@tr("只看此域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-domain",root.menu-id,"");}}
+                if !root.dns && root.menu-active: MenuItem {label:@tr("关闭连接");danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("close",root.menu-id,"");}}
+                if !root.dns: MenuItem {label:root.menu-host ? @tr("复制主机") : @tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
+                if !root.dns && root.menu-app: MenuItem {label:@tr("只看此应用");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-app",root.menu-id,"");}}
+                if !root.dns: MenuItem {label:@tr("隐藏此主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("hide-host",root.menu-id,"");}}
             }
         }
     }
@@ -363,7 +364,7 @@ export component ConnectionsView inherits Rectangle {
         Rectangle {background:root.card;border-radius:22px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:16px;drop-shadow-color:#0003;
             FocusScope {key-pressed(e)=>{if e.text == Key.Escape {form.close();return accept;}return reject;}
             form-body := VerticalLayout {padding:20px;spacing:12px;
-                Text {text:"添加条件";color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
+                Text {text:@tr("添加条件");color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
                 HorizontalLayout {spacing:6px;
                     for f in root.fields: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
                         Text {text:f.label;color:f.key == root.form-field ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
@@ -371,12 +372,12 @@ export component ConnectionsView inherits Rectangle {
                         accessible-role:radio-button;accessible-label:f.label;accessible-checked:f.key == root.form-field;}
                 }
                 HorizontalLayout {spacing:6px;
-                    for o in [{key:"contains",label:"包含"},{key:"not-contains",label:"不包含"},{key:"equals",label:"等于"},{key:"not-equals",label:"不等于"}]: Rectangle {height:32px;border-radius:16px;background:o.key == root.form-operator ? root.chosen : root.raised;
+                    for o in [{key:"contains",label:@tr("包含")},{key:"not-contains",label:@tr("不包含")},{key:"equals",label:@tr("等于")},{key:"not-equals",label:@tr("不等于")}]: Rectangle {height:32px;border-radius:16px;background:o.key == root.form-operator ? root.chosen : root.raised;
                         Text {text:o.label;color:o.key == root.form-operator ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.form-operator=o.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
                         accessible-role:radio-button;accessible-label:o.label;accessible-checked:o.key == root.form-operator;}
                 }
-                LineEdit {text <=> root.form-value;placeholder-text:"值";edited(v)=>{root.event("draft",root.form-field + ":" + root.form-operator,v);}accepted=>{if root.form-value != "" {root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
+                LineEdit {text <=> root.form-value;placeholder-text:@tr("值");edited(v)=>{root.event("draft",root.form-field + ":" + root.form-operator,v);}accepted=>{if root.form-value != "" {root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
                 if root.suggestions.length > 0: Text {text:root.values-in;color:root.muted;font-size: 12px * Appearance.text-scale;}
                 if root.suggestions.length > 0: HorizontalLayout {spacing:6px;alignment:start;
                     for s in root.suggestions: Rectangle {height:30px;width:min(180px,sug-text.preferred-width + sug-count.preferred-width + 30px);border-radius:15px;background:root.raised;
@@ -390,10 +391,10 @@ export component ConnectionsView inherits Rectangle {
                 Text {text:root.condition-tip;color:root.muted;wrap:word-wrap;font-size: 12px * Appearance.text-scale;}
                 HorizontalLayout {spacing:8px;alignment:end;
                     Rectangle {width:80px;height:36px;border-radius:18px;background:root.raised;
-                        Text {text:"取消";color:root.accent;horizontal-alignment:center;vertical-alignment:center;}
+                        Text {text:@tr("取消");color:root.accent;horizontal-alignment:center;vertical-alignment:center;}
                         TouchArea {mouse-cursor:pointer;clicked=>{form.close();}}}
                     Rectangle {width:80px;height:36px;border-radius:18px;background:root.form-value != "" ? root.accent : root.raised;
-                        Text {text:"添加";color:root.form-value != "" ? (root.dark ? Appearance.on-accent-dark : Appearance.on-accent-light) : root.muted;horizontal-alignment:center;vertical-alignment:center;}
+                        Text {text:@tr("添加");color:root.form-value != "" ? (root.dark ? Appearance.on-accent-dark : Appearance.on-accent-light) : root.muted;horizontal-alignment:center;vertical-alignment:center;}
                         TouchArea {enabled:root.form-value != "";mouse-cursor:pointer;clicked=>{root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
                 }
             }

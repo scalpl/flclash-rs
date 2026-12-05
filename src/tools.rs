@@ -79,6 +79,9 @@ pub(crate) struct Backup {
     auto_check_update: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     update_channel: Option<String>,
+    /// appSetting.locale: "" for 默认; absent in backups made before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    locale: Option<String>,
     overrides: String,
     profiles: Vec<SavedProfile>,
 }
@@ -208,6 +211,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         dav: None,
         auto_check_update: Some(settings.auto_check_update),
         update_channel: Some(settings.update_channel.clone()),
+        locale: Some(settings.locale.clone().unwrap_or_default()),
         overrides: overrides(store)?,
         profiles,
     };
@@ -501,6 +505,9 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup, mode: Re
         if let Some(channel) = backup.update_channel.filter(|c| ["stable", "pre"].contains(&c.as_str())) {
             restored_settings.update_channel = channel;
         }
+        if let Some(locale) = backup.locale {
+            restored_settings.locale = crate::i18n::stored(&locale).unwrap_or(None);
+        }
         // applyRestore: config.davProps ?? the current account.
         if let Some(dav) = backup.dav {
             restored_settings.dav = Some(dav);
@@ -655,6 +662,7 @@ mod tests {
             dav: None,
             auto_check_update: None,
             update_channel: None,
+            locale: None,
             rule_set_contents: Vec::new(),
             format: "flclash-rs-config".into(),
             version: 1,
@@ -843,6 +851,7 @@ mod tests {
             dav: None,
             auto_check_update: None,
             update_channel: None,
+            locale: None,
             rule_set_contents: Vec::new(),
             config_resources: None,
             format: "flclash-rs-config".into(),

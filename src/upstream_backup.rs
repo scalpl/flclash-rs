@@ -576,6 +576,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         dav: config.get("davProps").and(restored.dav.clone()),
         auto_check_update: Some(restored.auto_check_update),
         update_channel: Some(restored.update_channel.clone()),
+        locale: Some(restored.locale.clone().unwrap_or_default()),
         overrides,
         profiles,
         ..Default::default()
@@ -602,7 +603,7 @@ fn checked<T>(next: T, current: &mut T, check: impl FnOnce(&T) -> Result<()>, la
 /// take patchClashConfig's always-written keys and its DNS / 虚拟网卡 /
 /// 内核 override pages; other content there is kept.
 ///
-/// Left as they are here: the language, window, DAV account (as upstream
+/// Left as they are here: the window, DAV account (as upstream
 /// keeps the current one when the backup has none), Android-only VPN and
 /// access-control props, auto launch, the outbound mode, ports, the
 /// external controller and MITM switches, which are machine-local or live
@@ -633,6 +634,14 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     }
     if let Some(v) = app.get("updateChannel").and_then(Json::as_str).filter(|s| ["stable", "pre"].contains(s)) {
         settings.update_channel = v.into();
+    }
+    // writeConfig replaces appSetting, locale with it; a language this build
+    // does not ship yet keeps the current one.
+    if let Some(v) = app.get("locale") {
+        match v.as_str().map(crate::i18n::stored).unwrap_or(Some(None)) {
+            Some(locale) => settings.locale = locale,
+            None => notes.push(format!("原版的语言（{}）尚未移植，沿用本程序当前语言", v.as_str().unwrap_or_default())),
+        }
     }
     // Config.davProps with common.dart's masked password.
     if let Some(dav) = config.get("davProps").filter(|v| v.is_object()) {
@@ -1206,6 +1215,7 @@ hostname = %APPEND% a.invalid
         assert_eq!(settings.hotkeys.len(), 1);
         assert_eq!(settings.exclude_ssids, ["Home"]);
         assert!(!settings.auto_check_update && settings.update_channel == "pre");
+        assert_eq!(settings.locale.as_deref(), Some("en"));
         let dav = settings.dav.as_ref().unwrap();
         assert_eq!((dav.uri.as_str(), dav.user.as_str(), dav.password.as_str(), dav.file_name.as_str()), ("https://dav.invalid/dav", "me", "pässwörd-0123456789", "mine.zip"));
         assert_eq!(settings.hosts, [("a.invalid".to_string(), "1.2.3.4".to_string())]);

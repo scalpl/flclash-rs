@@ -1,0 +1,93 @@
+# Text translated at run time (I18n.t in ui/*.slint, i18n::t in src/), one
+# Chinese source string per line; scripts/i18n-extract.py adds them to the
+# catalogs. "\n" stands for a line break.
+# Proxies page menu (proxy-layout / sort / density / card / icon values).
+风格
+排序
+布局
+尺寸
+列表
+标签页
+折叠分组
+默认
+延迟
+名称
+图标样式
+色块
+纯图标
+隐藏
+宽松
+标准
+紧凑
+# Delay labels from src/delay.rs.
+未测速
+超时
+失败
+# Ports page, update channel, restore option and strategy popups.
+混合端口
+端口
+Socks端口
+Redir端口
+Tproxy端口
+正式版
+预览版
+仅恢复配置文件
+恢复所有数据
+兼容
+覆盖
+# Request detail tabs.
+时间线
+信息
+# Status, error and label text set from Rust (src/worker.rs, src/main.rs).
+复制链接失败，请稍后重试
+配置不存在
+全部
+正在连接内核…
+链接已复制
+DNS 缓存已清除
+HAR 已导出
+MITM 模块已保存
+Stash 模块不支持直接追加 INI 规则，规则已复制
+代理环境变量已复制
+内核已连接
+出站模式已更新
+已保存配置设置
+已保存配置顺序
+已停止
+已停止本客户端启动的内核
+已关闭全部连接
+已刷新
+已取消导入
+已取消导入加密配置
+已安排全部策略组测速
+已安排更新全部订阅
+已安排策略组测速
+已离开排除的 Wi-Fi，恢复运行
+已连接 mihomo 内核
+已连接到排除的 Wi-Fi，挂起中…
+已通过当前代理检测出口 IP
+快捷键设置已保存
+服务连通性检测完成
+未启用
+来源已修改，已跳过旧下载
+正在下载导入配置…
+正在导入图标集…
+正文已复制为 Base64
+独立内核已启动；系统代理和虚拟网卡需手动开启
+独立内核已连接，系统代理和虚拟网卡需手动开启
+界面已断开连接，内核继续运行
+系统代理已关闭
+系统代理已开启，退出时关闭
+自动运行已关闭，内核未启动
+规则草稿已打开，保存后加入模块；重写执行尚未接入
+证书已导出
+证书已生成
+连接与测速偏好已保存
+配置列表已刷新，内核尚未连接
+配置已导出
+配置已更新，内核状态暂未刷新
+未连接
+未选择配置
+尚未连接内核，请在设置中填写控制器地址
+未检测
+连接失败

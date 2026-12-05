@@ -1325,6 +1325,7 @@ impl Worker {
                     | "restore-strategy"
                     | "update-auto"
                     | "update-channel"
+                    | "locale"
                     | "dav-restore"
                     | "node-test"
                     | "group-test"
@@ -3128,6 +3129,16 @@ impl Worker {
                 }
                 let mut next = self.settings.clone();
                 next.update_channel = a.into();
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+            }
+            "locale" => {
+                if !a.is_empty() && !crate::i18n::supported().contains(&a) {
+                    bail!("未知语言");
+                }
+                let mut next = self.settings.clone();
+                next.locale = (!a.is_empty()).then(|| a.to_string());
                 self.store.save_settings(&next)?;
                 self.settings = next;
                 self.settings_revision += 1;

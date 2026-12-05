@@ -68,6 +68,10 @@ pub struct Settings {
     pub auto_check_update: bool,
     #[serde(default = "default_update_channel")]
     pub update_channel: String,
+    /// appSetting.locale: a supported locale code, or None for 默认 (the
+    /// system language).
+    #[serde(default)]
+    pub locale: Option<String>,
     // Authentication stays in memory. Supply MIHOMO_SECRET or enter it in Settings.
     #[serde(skip)]
     pub secret: String,
@@ -114,6 +118,7 @@ impl Default for Settings {
             restore_strategy: default_restore_strategy(),
             auto_check_update: true,
             update_channel: default_update_channel(),
+            locale: None,
             secret: std::env::var("MIHOMO_SECRET").unwrap_or_default(),
         }
     }

@@ -59,16 +59,16 @@ export component BodyTextView inherits Rectangle {
     // back into the containing window's layout. The editor owns scrolling.
     Rectangle {visible:root.search-open;x:0px;y:0px;width:parent.width;height:root.bar-height;
         field:=LineEdit {x:0px;y:0px;width:max(0px,parent.width - (root.wide ? 260px : 72px));height:36px;
-            text<=>root.query;placeholder-text:"查找正文";
+            text<=>root.query;placeholder-text:@tr("查找正文");
             edited=>{root.request("query");}
             key-pressed(event)=>{if event.text==Key.Return {root.request(event.modifiers.shift ? "previous" : "next");return accept;}return root.keys(event.text,event.modifiers.control,event.modifiers.shift);}
         }
-        FindButton {x:parent.width - (root.wide ? 256px : 68px);y:2px;caption:"Aa";label:"区分大小写";selected:root.case-sensitive;foreground:root.foreground;surface:root.surface;accent:root.accent;on-accent:root.on-accent;clicked=>{root.case-sensitive=!root.case-sensitive;root.request("query");}}
-        FindButton {x:parent.width - (root.wide ? 220px : 32px);y:2px;caption:".*";label:"正则表达式";selected:root.regex;foreground:root.foreground;surface:root.surface;accent:root.accent;on-accent:root.on-accent;clicked=>{root.regex=!root.regex;root.request("query");}}
+        FindButton {x:parent.width - (root.wide ? 256px : 68px);y:2px;caption:"Aa";label:@tr("区分大小写");selected:root.case-sensitive;foreground:root.foreground;surface:root.surface;accent:root.accent;on-accent:root.on-accent;clicked=>{root.case-sensitive=!root.case-sensitive;root.request("query");}}
+        FindButton {x:parent.width - (root.wide ? 220px : 32px);y:2px;caption:".*";label:@tr("正则表达式");selected:root.regex;foreground:root.foreground;surface:root.surface;accent:root.accent;on-accent:root.on-accent;clicked=>{root.regex=!root.regex;root.request("query");}}
         Text {x:root.wide ? parent.width - 184px : 0px;y:root.navigation-y;width:root.wide ? 76px : max(0px,parent.width - 108px);height:32px;text:root.summary;color:root.foreground;font-size: 12px * Appearance.text-scale;vertical-alignment:center;}
-        FindButton {x:parent.width - 104px;y:root.navigation-y;icon:@image-url("icons/chevron-up.svg");label:"上一个匹配";enabled:root.count>0;foreground:root.foreground;surface:root.surface;clicked=>{root.request("previous");}}
-        FindButton {x:parent.width - 68px;y:root.navigation-y;icon:@image-url("icons/chevron-down.svg");label:"下一个匹配";enabled:root.count>0;foreground:root.foreground;surface:root.surface;clicked=>{root.request("next");}}
-        FindButton {x:parent.width - 32px;y:root.navigation-y;icon:@image-url("icons/close.svg");label:"关闭查找";foreground:root.foreground;surface:root.surface;clicked=>{root.close-find();}}
+        FindButton {x:parent.width - 104px;y:root.navigation-y;icon:@image-url("icons/chevron-up.svg");label:@tr("上一个匹配");enabled:root.count>0;foreground:root.foreground;surface:root.surface;clicked=>{root.request("previous");}}
+        FindButton {x:parent.width - 68px;y:root.navigation-y;icon:@image-url("icons/chevron-down.svg");label:@tr("下一个匹配");enabled:root.count>0;foreground:root.foreground;surface:root.surface;clicked=>{root.request("next");}}
+        FindButton {x:parent.width - 32px;y:root.navigation-y;icon:@image-url("icons/close.svg");label:@tr("关闭查找");foreground:root.foreground;surface:root.surface;clicked=>{root.close-find();}}
     }
     editor:=TextEdit {x:0px;y:root.bar-height;width:parent.width;height:max(0px,parent.height - root.bar-height);
         text:root.text;read-only:true;font-family:"Consolas";font-size: 12px * Appearance.text-scale;

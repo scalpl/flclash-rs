@@ -2,6 +2,7 @@
 
 mod api;
 mod app_update;
+mod i18n;
 mod app_icon;
 mod theme_color;
 mod bootstrap;
@@ -293,6 +294,11 @@ fn main() {
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().collect();
+    if args.get(1).is_some_and(|a| a == "--render-language-preview") {
+        return preview::render_language(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-backup-preview") {
         return preview::render_backup(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -411,6 +417,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let saw_events = Rc::new(Cell::new(false));
     let expect_events = settings.event_core;
     let window = AppWindow::new()?;
+    let mut shown_locale = apply_locale(&window, settings.locale.as_deref());
+    i18n::install(&window);
     let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
@@ -1465,6 +1473,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_restore_strategy(s.settings.restore_strategy.as_str().into());
             window.set_auto_check_update(s.settings.auto_check_update);
             window.set_update_channel(s.settings.update_channel.as_str().into());
+            window.set_locale(s.settings.locale.as_deref().unwrap_or("").into());
+            if shown_locale != i18n::resolve(s.settings.locale.as_deref()) {
+                shown_locale = apply_locale(&window, s.settings.locale.as_deref());
+            }
             window.set_auth_password(auth.password.as_str().into());
             configuration_ui::set_takeover(&window, takeover);
             window.set_status(s.status.into());
@@ -1698,6 +1710,20 @@ fn install_theme_picker(window: &AppWindow) {
 }
 
 /// theme.dart's pure black, font and text scale on the window.
+/// _LocaleItem: show `locale` (None is 默认, the system language) in both
+/// the bundled @tr text and the text Rust supplies; returns the code shown.
+fn apply_locale(window: &AppWindow, locale: Option<&str>) -> &'static str {
+    let code = i18n::resolve(locale);
+    i18n::select(code);
+    // The bundles hold only the translations; Chinese is the source text.
+    if let Err(error) = slint::select_bundled_translation(if code == "zh" { "" } else { code }) {
+        eprintln!("language {code}: {error}");
+    }
+    let global = window.global::<I18n>();
+    global.set_revision(global.get_revision() + 1);
+    code
+}
+
 fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let global = window.global::<Appearance>();
     global.set_pure_black(appearance.pure_black);
