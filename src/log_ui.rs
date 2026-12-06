@@ -1,4 +1,9 @@
 //! Native list adapter; parsing/search rules live in logs.rs, I/O in worker.rs.
+//!
+//! logs.dart lays the feed on a reversed axis: the newest record is on top
+//! and following keeps the list at the top. While the reader is away from the
+//! top the shown rows stay put (as the requests page does), so records
+//! arriving above never move what is being read.
 use crate::{
     logs::{self, Entry, View},
     worker::Command,
@@ -39,7 +44,7 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
             ctl.start_scroll(&w, scrub_owner.clone());
         } else if kind == "move" {
             let target = (w.get_log_scroll_y() + delta).clamp(w.get_log_end_y(), 0.0);
-            w.set_log_seek_end(target <= w.get_log_end_y() + 1.0);
+            w.set_log_seek_end(at_end(target));
             w.set_log_scroll_y(target);
             ctl.start_scroll(&w, scrub_owner.clone());
         } else if kind == "end" {
@@ -70,7 +75,7 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
         };
         let target = (w.get_log_scroll_y() + delta).clamp(w.get_log_end_y(), 0.0);
         let mut ctl = wheel_controller.borrow_mut();
-        w.set_log_seek_end(delta < 0.0 && target <= w.get_log_end_y() + 1.0);
+        w.set_log_seek_end(delta > 0.0 && at_end(target));
         ctl.start_scroll(&w, wheel_owner.clone());
         w.set_log_scroll_y(target);
     });
@@ -112,7 +117,7 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
             }
             "user-scroll" | "scroll-position" => {
                 if kind == "user-scroll" {
-                    w.set_log_seek_end(w.get_log_scroll_y() <= w.get_log_end_y() + 1.0);
+                    w.set_log_seek_end(at_end(w.get_log_scroll_y()));
                 }
                 ctl.start_scroll(&w, timer_controller.clone());
                 return;
@@ -147,6 +152,10 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
         ctl.render(&w);
     });
     controller
+}
+/// The newest record's end of the reversed list: its top.
+fn at_end(scroll_y: f32) -> bool {
+    scroll_y >= -1.0
 }
 impl Controller {
     fn refresh_hint(&self, w: &AppWindow) {
@@ -213,7 +222,7 @@ impl Controller {
                 };
                 w.set_log_scroll_active(false);
                 w.set_log_seek_end(false);
-                if w.get_page() == 5 && w.get_log_scroll_y() <= w.get_log_end_y() + 1.0 {
+                if w.get_page() == 5 && at_end(w.get_log_scroll_y()) {
                     let mut ctl = owner.borrow_mut();
                     if !ctl.state.following {
                         ctl.state.resume();
@@ -247,7 +256,12 @@ impl Controller {
             return;
         }
         if self.state.accept(entries) {
-            self.render(w);
+            // Paused: only the counts change until the reader returns.
+            if self.state.following || w.get_log_rows().row_count() == 0 {
+                self.render(w);
+            } else {
+                self.render_counts(w);
+            }
         }
     }
     pub fn accept_snapshot(&mut self, w: &AppWindow, reset: u64, entries: Vec<Entry>) {
@@ -274,6 +288,7 @@ impl Controller {
         let visible = self.state.visible();
         let rows = visible
             .iter()
+            .rev()
             .map(|e| {
                 let p = &e.parsed;
                 let (title, message, route, source) = if let Some(r) = &p.route {
@@ -318,6 +333,10 @@ impl Controller {
             self.dismiss_bar(w);
         }
         self.refresh_hint(w);
+        self.render_counts(w);
+    }
+    fn render_counts(&self, w: &AppWindow) {
+        let visible = self.state.visible();
         w.set_log_count(format!("{} / {} 条", visible.len(), self.state.entries.len()).into());
         w.set_log_empty(
             if self.state.query.trim().is_empty() && self.state.levels.is_empty() {

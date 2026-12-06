@@ -208,1667 +208,1667 @@ msgstr "Насыщенность"
 msgid "亮度"
 msgstr "Яркость"
 
-#. app.slint:1673
+#. app.slint:1674
 msgid "英语"
 msgstr "Английский"
 
-#. app.slint:1674
+#. app.slint:1675
 msgid "西班牙语"
 msgstr "Испанский"
 
-#. app.slint:1675
+#. app.slint:1676
 msgid "法语"
 msgstr "Французский"
 
-#. app.slint:1676
+#. app.slint:1677
 msgid "日语"
 msgstr "Японский"
 
-#. app.slint:1677
+#. app.slint:1678
 msgid "韩语"
 msgstr "Корейский"
 
-#. app.slint:1678
+#. app.slint:1679
 msgid "俄语"
 msgstr "Русский"
 
-#. app.slint:1679
+#. app.slint:1680
 msgid "中文简体"
 msgstr "Упрощённый китайский"
 
-#. app.slint:1752
+#. app.slint:1753
 msgid "仪表盘"
 msgstr "Панель"
 
-#. app.slint:1752
+#. app.slint:1753
 msgid "代理"
 msgstr "Прокси"
 
-#. app.slint:1752
+#. app.slint:1753
 msgid "配置"
 msgstr "Профиль"
 
-#. app.slint:1752
+#. app.slint:1753
 msgid "请求"
 msgstr "Запросы"
 
-#. app.slint:1752
+#. app.slint:1753
 msgid "日志"
 msgstr "Логи"
 
-#. app.slint:1752
+#. app.slint:1753
 msgid "工具"
 msgstr "Инструменты"
 
-#. app.slint:1763
+#. app.slint:1764
 msgid "内核已连接"
 msgstr "Ядро подключено"
 
-#. app.slint:1763
+#. app.slint:1764
 msgid "内核未连接"
 msgstr "Ядро не подключено"
 
-#. app.slint:1772
+#. app.slint:1773
 msgid "返回进阶配置"
 msgstr "Назад к расширенной настройке"
 
-#. app.slint:1773
+#. app.slint:1774
 msgid "返回常规"
 msgstr "Назад к общим"
 
-#. app.slint:1774
+#. app.slint:1775
 msgid "返回选项"
 msgstr "Назад к параметрам"
 
-#. app.slint:1775
+#. app.slint:1776
 msgid "返回抓包"
 msgstr "Назад к захвату HTTP"
 
-#. app.slint:1776
+#. app.slint:1777
 msgid "返回交换记录"
 msgstr "Назад к обменам"
 
-#. app.slint:1777
+#. app.slint:1778
 msgid "返回请求"
 msgstr "Назад к запросам"
 
-#. app.slint:1777
+#. app.slint:1778
 msgid "返回工具"
 msgstr "Назад к инструментам"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "运行中"
 msgstr "Работает"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "规则"
 msgstr "Правило"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "内核连接"
 msgstr "Подключение к ядру"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "主题"
 msgstr "Тема"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "常规"
 msgstr "Общие"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "备份与恢复"
 msgstr "Резервное копирование и восстановление"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "进阶配置"
 msgstr "Расширенная конфигурация"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "资源"
 msgstr "Ресурсы"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "关于"
 msgstr "О программе"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "免责声明"
 msgstr "Отказ от ответственности"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "最近请求"
 msgstr "Последние запросы"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "DNS 查询"
 msgstr "DNS-запросы"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "快捷键管理"
 msgstr "Горячие клавиши"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "选项"
 msgstr "Опции"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "MITM 交换"
 msgstr "Обмен MITM"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "MITM 模块"
 msgstr "Модули MITM"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "查看正文"
 msgstr "Показать тело"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "抓包"
 msgstr "Захват HTTP"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "主机名"
 msgstr "Имя хоста"
 
-#. app.slint:1778
+#. app.slint:1779
 msgid "按需运行"
 msgstr "По условию"
 
-#. app.slint:1780
+#. app.slint:1781
 msgid "搜索进程、目标、规则或出口"
 msgstr "Поиск по процессу, назначению, правилу или выходу"
 
-#. app.slint:1780
+#. app.slint:1781
 msgid "搜索，或 host: path: method: status:"
 msgstr "Поиск или host: path: method: status:"
 
-#. app.slint:1780
+#. app.slint:1781
 msgid "搜索，或 domain: type: initiator: upstream:"
 msgstr "Поиск или domain: type: initiator: upstream:"
 
-#. app.slint:1780
+#. app.slint:1781
 msgid "搜索，或 host: app: exit: rule: net: ip:"
 msgstr "Поиск или host: app: exit: rule: net: ip:"
 
-#. app.slint:1783
+#. app.slint:1784
 msgid "搜索请求"
 msgstr "Поиск запросов"
 
-#. app.slint:1793
+#. app.slint:1794
 msgid "开启"
 msgstr "Включить"
 
-#. app.slint:1793
+#. app.slint:1794
 msgid "仅保存在内存中"
 msgstr "Хранится только в памяти"
 
-#. app.slint:1795
+#. app.slint:1796
 msgid "关闭"
 msgstr "Выключить"
 
-#. app.slint:1797
+#. app.slint:1798
 msgid "最多记录条数"
 msgstr "Максимум записей"
 
-#. app.slint:1800
+#. app.slint:1801
 msgid "关闭全部活动连接"
 msgstr "Закрыть все активные соединения"
 
-#. app.slint:1802
+#. app.slint:1803
 msgid "清除DNS缓存"
 msgstr "Очистить кэш DNS"
 
-#. app.slint:1805
+#. app.slint:1806
 msgid "分类"
 msgstr "Группировать по"
 
-#. app.slint:1805
+#. app.slint:1806
 msgid "无"
 msgstr "Нет"
 
-#. app.slint:1805
+#. app.slint:1806
 msgid "应用"
 msgstr "Приложение"
 
-#. app.slint:1805
+#. app.slint:1806
 msgid "主机"
 msgstr "Хост"
 
-#. app.slint:1805
+#. app.slint:1806
 msgid "出口"
 msgstr "Выход"
 
-#. app.slint:1808
+#. app.slint:1809
 msgid "样式"
 msgstr "Стиль"
 
-#. app.slint:1809
+#. app.slint:1810
 msgid "列表"
 msgstr "Список"
 
-#. app.slint:1811
+#. app.slint:1812
 msgid "表格"
 msgstr "Таблица"
 
-#. app.slint:1819
+#. app.slint:1820
 msgid "‹ 分类"
 msgstr "‹ Группировать по"
 
-#. app.slint:1829
+#. app.slint:1830
 msgid "‹ 最多记录条数"
 msgstr "‹ Максимум записей"
 
-#. app.slint:1839
+#. app.slint:1840
 msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
 msgstr "Закрыть все активные соединения ({})? Приложения переподключатся сами; текущие загрузки или звонки могут прерваться."
 
-#. app.slint:1850
+#. app.slint:1851
 msgid "搜索日志消息或级别"
 msgstr "Поиск по сообщениям или уровням журнала"
 
-#. app.slint:1851
+#. app.slint:1852
 msgid "搜索日志"
 msgstr "Поиск в журнале"
 
-#. app.slint:1853
+#. app.slint:1854
 msgid "更多"
 msgstr "Ещё"
 
-#. app.slint:1857
+#. app.slint:1858
 msgid "导出日志"
 msgstr "Экспорт логов"
 
-#. app.slint:1858
+#. app.slint:1859
 msgid "日志级别"
 msgstr "Уровень логов"
 
-#. app.slint:1865
+#. app.slint:1866
 msgid "‹ 日志级别"
 msgstr "‹ Уровень журнала"
 
-#. app.slint:1872
+#. app.slint:1873
 msgid "清空日志"
 msgstr "Очистить журнал"
 
-#. app.slint:1879
+#. app.slint:1880
 msgid "正在测试本组延迟"
 msgstr "Проверка задержки этой группы"
 
-#. app.slint:1879
+#. app.slint:1880
 msgid "测试本组延迟"
 msgstr "Проверить задержку этой группы"
 
-#. app.slint:1890
+#. app.slint:1891
 msgid "滚动到已选"
 msgstr "Прокрутить к выбранному"
 
-#. app.slint:1892
+#. app.slint:1893
 msgid "图标样式"
 msgstr "Стиль значков"
 
-#. app.slint:1894
+#. app.slint:1895
 msgid "隐藏超时代理"
 msgstr "Скрывать прокси с таймаутом"
 
-#. app.slint:1909
+#. app.slint:1910
 msgid "更新全部订阅"
 msgstr "Обновить все подписки"
 
-#. app.slint:1910
+#. app.slint:1911
 msgid "配置排序"
 msgstr "Сортировка профилей"
 
-#. app.slint:1912
+#. app.slint:1913
 msgid "添加配置"
 msgstr "Добавить профиль"
 
-#. app.slint:1914
+#. app.slint:1915
 msgid "处理中…"
 msgstr "Выполняется…"
 
-#. app.slint:1917
+#. app.slint:1918
 msgid "实时状态"
 msgstr "Текущее состояние"
 
-#. app.slint:1932
+#. app.slint:1933
 msgid "一键初始化并连接"
 msgstr "Настроить и подключить"
 
-#. app.slint:1933
+#. app.slint:1934
 msgid "连接设置"
 msgstr "Параметры подключения"
 
-#. app.slint:1935
+#. app.slint:1936
 msgid "关闭提示"
 msgstr "Скрыть"
 
-#. app.slint:1941
+#. app.slint:1942
 msgid "实时连接"
 msgstr "Активные соединения"
 
-#. app.slint:1957
+#. app.slint:1958
 msgid "状态"
 msgstr "Статус"
 
-#. app.slint:1957
+#. app.slint:1958
 msgid "挂起中…"
 msgstr "Приостановлено…"
 
-#. app.slint:1957
+#. app.slint:1958
 msgid "未连接"
 msgstr "Не подключено"
 
-#. app.slint:1961
+#. app.slint:1962
 msgid "连接时长"
 msgstr "Подключено"
 
-#. app.slint:1961
+#. app.slint:1962
 msgid "一键初始化"
 msgstr "Настроить"
 
-#. app.slint:1961
+#. app.slint:1962
 msgid "检测出口"
 msgstr "Проверить внешний IP"
 
-#. app.slint:1974
+#. app.slint:1975
 msgid "↑  上传"
 msgstr "↑  Отдача"
 
-#. app.slint:1975
+#. app.slint:1976
 msgid "↓  下载"
 msgstr "↓  Загрузка"
 
-#. app.slint:1983
+#. app.slint:1984
 msgid "出站模式"
 msgstr "Режим исходящего трафика"
 
-#. app.slint:1984
+#. app.slint:1985
 msgid "全局"
 msgstr "Глобальный"
 
-#. app.slint:1984
+#. app.slint:1985
 msgid "直连"
 msgstr "Прямой"
 
-#. app.slint:1989
+#. app.slint:1990
 msgid "系统代理"
 msgstr "Системный прокси"
 
-#. app.slint:1993
+#. app.slint:1994
 msgid "虚拟网卡"
 msgstr "TUN"
 
-#. app.slint:2000
+#. app.slint:2001
 msgid "内网 IP"
 msgstr "Внутренний IP"
 
-#. app.slint:2000
+#. app.slint:2001
 msgid "本地代理端口"
 msgstr "Локальный порт прокси"
 
-#. app.slint:2004
+#. app.slint:2005
 msgid "{} 个配置"
 msgstr "Профилей: {}"
 
-#. app.slint:2004
+#. app.slint:2005
 msgid "管理配置"
 msgstr "Управление профилями"
 
-#. app.slint:2008
+#. app.slint:2009
 msgid "服务状态"
 msgstr "Состояние сервисов"
 
-#. app.slint:2008
+#. app.slint:2009
 msgid "点击检测服务连通性"
 msgstr "Нажмите, чтобы проверить связь"
 
-#. app.slint:2012
+#. app.slint:2013
 msgid "内存信息"
 msgstr "Память"
 
-#. app.slint:2012
+#. app.slint:2013
 msgid "应用 GUI 工作集"
 msgstr "Рабочий набор интерфейса"
 
-#. app.slint:2012
+#. app.slint:2013
 msgid "内核堆 {}"
 msgstr "Куча ядра {}"
 
-#. app.slint:2022
+#. app.slint:2023
 msgid "{} 实时连接"
 msgstr "Активных соединений: {}"
 
-#. app.slint:2023
+#. app.slint:2024
 msgid "{} 最近请求"
 msgstr "Недавних запросов: {}"
 
-#. app.slint:2024
+#. app.slint:2025
 msgid "{} DNS查询"
 msgstr "DNS-запросов: {}"
 
-#. app.slint:2039
+#. app.slint:2040
 msgid "策略组  {}"
 msgstr "Группы прокси  {}"
 
-#. app.slint:2039
+#. app.slint:2040
 msgid "{} 超时"
 msgstr "Таймаут: {}"
 
-#. app.slint:2079
+#. app.slint:2080
 msgid "暂无配置"
 msgstr "Профилей пока нет"
 
-#. app.slint:2079
+#. app.slint:2080
 msgid "添加订阅 URL 或本地 YAML 配置"
 msgstr "Добавьте URL подписки или локальный профиль YAML"
 
-#. app.slint:2096
+#. app.slint:2097
 msgid "更新中…"
 msgstr "Обновление…"
 
-#. app.slint:2098
+#. app.slint:2099
 msgid "配置操作（也可右键）"
 msgstr "Действия с профилем (или правый клик)"
 
-#. app.slint:2103
+#. app.slint:2104
 msgid "重命名"
 msgstr "Переименовать"
 
-#. app.slint:2103
+#. app.slint:2104
 msgid "扩展"
 msgstr "Расширение"
 
-#. app.slint:2104
+#. app.slint:2105
 msgid "同步"
 msgstr "Синхронизация"
 
-#. app.slint:2106
+#. app.slint:2107
 msgid "运行配置"
 msgstr "Текущая конфигурация"
 
-#. app.slint:2110
+#. app.slint:2111
 msgid "‹ 更多"
 msgstr "‹ Ещё"
 
-#. app.slint:2112
+#. app.slint:2113
 msgid "复制链接"
 msgstr "Копировать ссылку"
 
-#. app.slint:2113
+#. app.slint:2114
 msgid "二维码"
 msgstr "QR-код"
 
-#. app.slint:2114
+#. app.slint:2115
 msgid "导出文件"
 msgstr "Экспорт файла"
 
-#. app.slint:2126
+#. app.slint:2127
 msgid "搜索主机、进程或规则"
 msgstr "Поиск по хосту, процессу или правилу"
 
-#. app.slint:2126
+#. app.slint:2127
 msgid "搜索规则"
 msgstr "Поиск правил"
 
-#. app.slint:2127
+#. app.slint:2128
 msgid "关闭全部连接"
 msgstr "Закрыть все соединения"
 
-#. app.slint:2129
+#. app.slint:2130
 msgid "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条"
 msgstr "Хост / процесс / цепочка / трафик · показано до 300"
 
-#. app.slint:2129
+#. app.slint:2130
 msgid "类型 / 匹配内容 / 策略 · 最多显示 1000 条"
 msgstr "Тип / содержимое / политика · показано до 1000"
 
-#. app.slint:2130
+#. app.slint:2131
 msgid "没有匹配记录"
 msgstr "Нет подходящих записей"
 
-#. app.slint:2130
+#. app.slint:2131
 msgid "连接内核后显示数据"
 msgstr "Данные появятся после подключения ядра"
 
-#. app.slint:2185
+#. app.slint:2186
 msgid "最近请求需要原版事件内核；通用控制器仅提供活动连接。"
 msgstr "Для недавних запросов нужно событийное ядро оригинала; обычный контроллер сообщает только активные соединения."
 
-#. app.slint:2186
+#. app.slint:2187
 msgid "本地事件队列已丢弃 {} 项，记录可能不完整。"
 msgstr "Локальная очередь событий отбросила элементов: {}; записи могут быть неполными."
 
-#. app.slint:2190
+#. app.slint:2191
 msgid "跟随最新记录"
 msgstr "Следить за новыми записями"
 
-#. app.slint:2193
+#. app.slint:2194
 msgid "同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack"
 msgstr "Условия по одному полю объединяются через «или», по разным полям — через «и». Поиск понимает ту же запись, например host:github.com -app:chrome."
 
-#. app.slint:2204
+#. app.slint:2205
 msgid "域名"
 msgstr "Домен"
 
-#. app.slint:2204
+#. app.slint:2205
 msgid "记录类型"
 msgstr "Тип записи"
 
-#. app.slint:2204
+#. app.slint:2205
 msgid "发起方"
 msgstr "Инициатор"
 
-#. app.slint:2204
+#. app.slint:2205
 msgid "上游"
 msgstr "Вышестоящий сервер"
 
-#. app.slint:2206
+#. app.slint:2207
 msgid "DNS详情"
 msgstr "Сведения DNS"
 
-#. app.slint:2214
+#. app.slint:2215
 msgid "路径"
 msgstr "Путь"
 
-#. app.slint:2214
+#. app.slint:2215
 msgid "方法"
 msgstr "Метод"
 
-#. app.slint:2214
+#. app.slint:2215
 msgid "状态码"
 msgstr "Код ответа"
 
-#. app.slint:2228
+#. app.slint:2229
 msgid " · 保留最近 5,000 条"
 msgstr " · хранятся последние 5000"
 
-#. app.slint:2228
-msgid " · 已暂停跟随，滚动到底部继续"
-msgstr " · слежение приостановлено, прокрутите вниз, чтобы продолжить"
+#. app.slint:2229
+msgid " · 已暂停跟随，滚动到顶部继续"
+msgstr " · Слежение приостановлено; прокрутите вверх, чтобы продолжить"
 
-#. app.slint:2228
+#. app.slint:2229
 msgid "重置筛选"
 msgstr "Сбросить фильтры"
 
-#. app.slint:2229
+#. app.slint:2230
 msgid "开启日志输出"
 msgstr "Включить вывод журнала"
 
-#. app.slint:2261
+#. app.slint:2262
 msgid "规则集合、代理集合与地理数据库"
 msgstr "Провайдеры правил, прокси и гео-базы"
 
-#. app.slint:2262
+#. app.slint:2263
 msgid "设置"
 msgstr "Настройки"
 
-#. app.slint:2265
+#. app.slint:2266
 msgid "语言"
 msgstr "Язык"
 
-#. app.slint:2266
+#. app.slint:2267
 msgid "深色"
 msgstr "Тёмная"
 
-#. app.slint:2266
+#. app.slint:2267
 msgid "浅色"
 msgstr "Светлая"
 
-#. app.slint:2268
+#. app.slint:2269
 msgid "本地 / WebDAV"
 msgstr "Локально / WebDAV"
 
-#. app.slint:2269
+#. app.slint:2270
 msgid "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"
 msgstr "Сеть, DNS, TUN, ядро, переопределения YAML и MITM"
 
-#. app.slint:2274
+#. app.slint:2275
 msgid "其他"
 msgstr "Другое"
 
-#. app.slint:2279
+#. app.slint:2280
 msgid "功能迁移中：完整主题与部分高级交互仍待移植。"
 msgstr "Перенос продолжается: полная тема и часть расширенных взаимодействий ещё не готовы."
 
-#. app.slint:2286
+#. app.slint:2287
 msgid "控制器地址"
 msgstr "Адрес контроллера"
 
-#. app.slint:2288
+#. app.slint:2289
 msgid "Secret（使用 Windows 当前用户加密保存）"
 msgstr "Секрет (зашифрован для текущего пользователя Windows)"
 
-#. app.slint:2290
+#. app.slint:2291
 msgid "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"
 msgstr "Использовать событийное ядро оригинала (недавние запросы / записи DNS; перед переключением остановите и отключите)"
 
-#. app.slint:2291
+#. app.slint:2292
 msgid "mihomo 可执行文件路径（通用模式与配置校验）"
 msgstr "Путь к mihomo (обычный режим и проверка конфигурации)"
 
-#. app.slint:2293
+#. app.slint:2294
 msgid "导入 FlClash 配置副本并启动"
 msgstr "Импортировать копию профиля FlClash и запустить"
 
-#. app.slint:2295
+#. app.slint:2296
 msgid "停止内核"
 msgstr "Остановить ядро"
 
-#. app.slint:2295
+#. app.slint:2296
 msgid "启动内核"
 msgstr "Запустить ядро"
 
-#. app.slint:2296
+#. app.slint:2297
 msgid "断开连接"
 msgstr "Отключить"
 
-#. app.slint:2298
+#. app.slint:2299
 msgid "保存并连接"
 msgstr "Сохранить и подключить"
 
-#. app.slint:2305
+#. app.slint:2306
 msgid "主题模式"
 msgstr "Режим темы"
 
-#. app.slint:2308
+#. app.slint:2309
 msgid "立即应用并保存，重启后保持所选主题。"
 msgstr "Применяется и сохраняется сразу; тема сохранится после перезапуска."
 
-#. app.slint:2310
+#. app.slint:2311
 msgid "纯黑模式"
 msgstr "Чисто чёрный режим"
 
-#. app.slint:2313
+#. app.slint:2314
 msgid "标准"
 msgstr "Стандартный"
 
-#. app.slint:2314
+#. app.slint:2315
 msgid "纯黑"
 msgstr "Чисто чёрный"
 
-#. app.slint:2316
+#. app.slint:2317
 msgid "纯黑模式用于深色主题，页面背景为纯黑。"
 msgstr "Чистый чёрный применяется к тёмной теме и делает фон страницы чёрным."
 
-#. app.slint:2319
+#. app.slint:2320
 msgid "主题色彩"
 msgstr "Цвет темы"
 
-#. app.slint:2368
+#. app.slint:2369
 msgid "文本缩放"
 msgstr "Масштаб текста"
 
-#. app.slint:2373
+#. app.slint:2374
 msgid "自定义"
 msgstr "Вручную"
 
-#. app.slint:2379
+#. app.slint:2380
 msgid "应用内的文字将以这个大小显示"
 msgstr "Так будет выглядеть текст в приложении"
 
-#. app.slint:2396
+#. app.slint:2397
 msgid "启动与后台"
 msgstr "Запуск и фоновая работа"
 
-#. app.slint:2398
+#. app.slint:2399
 msgid "自启动"
 msgstr "Автозапуск"
 
-#. app.slint:2399
+#. app.slint:2400
 msgid "静默启动"
 msgstr "Тихий запуск"
 
-#. app.slint:2400
+#. app.slint:2401
 msgid "自动运行"
 msgstr "Автовключение"
 
-#. app.slint:2402
+#. app.slint:2403
 msgid "退出时最小化"
 msgstr "Сворачивать при выходе"
 
-#. app.slint:2404
+#. app.slint:2405
 msgid "自动运行会在打开应用时启动代理。"
 msgstr "Автовключение запускает прокси при открытии приложения."
 
-#. app.slint:2408
+#. app.slint:2409
 msgid "校验 TLS 证书"
 msgstr "Проверять TLS-сертификаты"
 
-#. app.slint:2410
+#. app.slint:2411
 msgid "关闭证书校验后，订阅和备份可能遭中间人攻击。"
 msgstr "Без проверки TLS-сертификатов подписки и резервные копии уязвимы для атаки «человек посередине»."
 
-#. app.slint:2411
+#. app.slint:2412
 msgid "入站"
 msgstr "Входящие"
 
-#. app.slint:2413
+#. app.slint:2414
 msgid "端口"
 msgstr "Порт"
 
-#. app.slint:2413
+#. app.slint:2414
 msgid "由外部内核决定"
 msgstr "Определяется внешним ядром"
 
-#. app.slint:2415
+#. app.slint:2416
 msgid "局域网代理"
 msgstr "Разрешить LAN"
 
-#. app.slint:2416
+#. app.slint:2417
 msgid "外部控制器"
 msgstr "Внешний контроллер"
 
-#. app.slint:2417
+#. app.slint:2418
 msgid "外部控制器密钥"
 msgstr "Секрет внешнего контроллера"
 
-#. app.slint:2418
+#. app.slint:2419
 msgid "认证"
 msgstr "Аутентификация"
 
-#. app.slint:2419
+#. app.slint:2420
 msgid "账号"
 msgstr "Аккаунт"
 
-#. app.slint:2420
+#. app.slint:2421
 msgid "密码"
 msgstr "Пароль"
 
-#. app.slint:2422
+#. app.slint:2423
 msgid "外部控制器监听 9090 端口。"
 msgstr "Внешний контроллер слушает порт 9090."
 
-#. app.slint:2427
+#. app.slint:2428
 msgid "始终查找进程"
 msgstr "Всегда искать процесс"
 
-#. app.slint:2428
+#. app.slint:2429
 msgid "自动关闭连接"
 msgstr "Автозакрытие соединений"
 
-#. app.slint:2429
+#. app.slint:2430
 msgid "仅统计代理流量"
 msgstr "Учитывать только трафик прокси"
 
-#. app.slint:2431
+#. app.slint:2432
 msgid "内核"
 msgstr "Ядро"
 
-#. app.slint:2433
+#. app.slint:2434
 msgid "覆写项"
 msgstr "Переопределяемые параметры"
 
-#. app.slint:2433
+#. app.slint:2434
 msgid "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"
 msgstr "URL проверки, единая задержка, параллелизм TCP, IPv6, экономный гео-режим"
 
-#. app.slint:2434
+#. app.slint:2435
 msgid "{} 项"
 msgstr "Элементов: {}"
 
-#. app.slint:2435
+#. app.slint:2436
 msgid "追加系统DNS"
 msgstr "Добавлять системный DNS"
 
-#. app.slint:2437
+#. app.slint:2438
 msgid "日志与诊断"
 msgstr "Логи и диагностика"
 
-#. app.slint:2439
+#. app.slint:2440
 msgid "日志捕获"
 msgstr "Захват логов"
 
-#. app.slint:2441
+#. app.slint:2442
 msgid "关闭日志捕获会隐藏日志入口。"
 msgstr "При отключении захвата логов раздел логов скрывается."
 
-#. app.slint:2443
+#. app.slint:2444
 msgid "编辑器"
 msgstr "Редактор"
 
-#. app.slint:2445
+#. app.slint:2446
 msgid "外部编辑器"
 msgstr "Внешний редактор"
 
-#. app.slint:2445
+#. app.slint:2446
 msgid "系统默认程序"
 msgstr "По умолчанию в системе"
 
-#. app.slint:2446
+#. app.slint:2447
 msgid "改用系统默认程序"
 msgstr "Использовать по умолчанию"
 
-#. app.slint:2448
+#. app.slint:2449
 msgid "配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"
 msgstr "Редакторы профилей, переопределений, скриптов и модулей можно открыть во внешнем редакторе. Сохранение там возвращает текст в редактор; чтобы применить, сохраните его здесь."
 
-#. app.slint:2456
+#. app.slint:2457
 msgid "排序"
 msgstr "Сортировка"
 
-#. app.slint:2474
+#. app.slint:2475
 msgid "上移"
 msgstr "Вверх"
 
-#. app.slint:2475
+#. app.slint:2476
 msgid "下移"
 msgstr "Вниз"
 
-#. app.slint:2489
+#. app.slint:2490
 msgid "远程"
 msgstr "Удалённо"
 
-#. app.slint:2495
+#. app.slint:2496
 msgid "暂无信息"
 msgstr "Нет информации"
 
-#. app.slint:2496
+#. app.slint:2497
 msgid "请绑定WebDAV"
 msgstr "Привяжите WebDAV"
 
-#. app.slint:2498
+#. app.slint:2499
 msgid "连通性："
 msgstr "Подключение: "
 
-#. app.slint:2510
+#. app.slint:2511
 msgid "绑定"
 msgstr "Привязать"
 
-#. app.slint:2513
+#. app.slint:2514
 msgid "文件"
 msgstr "Файл"
 
-#. app.slint:2514
+#. app.slint:2515
 msgid "备份"
 msgstr "Резервное копирование"
 
-#. app.slint:2515
+#. app.slint:2516
 msgid "恢复"
 msgstr "Восстановить"
 
-#. app.slint:2517
+#. app.slint:2518
 msgid "本地"
 msgstr "Локально"
 
-#. app.slint:2524
+#. app.slint:2525
 msgid "恢复策略"
 msgstr "Стратегия восстановления"
 
-#. app.slint:2524
+#. app.slint:2525
 msgid "覆盖"
 msgstr "Перезапись"
 
-#. app.slint:2524
+#. app.slint:2525
 msgid "兼容"
 msgstr "Совместимость"
 
-#. app.slint:2526
+#. app.slint:2527
 msgid "使用原版 FlClash 格式"
 msgstr "Использовать формат оригинального FlClash"
 
-#. app.slint:2528
+#. app.slint:2529
 msgid "原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"
 msgstr "Формат оригинала восстанавливается в оригинальном FlClash и не включает отсутствующие там настройки, например наборы значков. Восстановление читает оба формата и сохраняет контроллер и секрет этого компьютера; сначала остановите ядро и отключитесь."
 
-#. app.slint:2533
+#. app.slint:2534
 msgid "网络"
 msgstr "Сеть"
 
-#. app.slint:2536
+#. app.slint:2537
 msgid "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"
 msgstr "Ваши переопределения хранятся отдельно и принимают поля YAML mihomo: DNS, сеть, правила, прокси. Объекты сливаются рекурсивно, списки заменяются целиком. Порт прокси и контроллер управляются этой программой; добавленные правила и скрипты настраиваются в «Расширениях» каждого профиля."
 
-#. app.slint:2537
+#. app.slint:2538
 msgid "用外部编辑器打开"
 msgstr "Открыть во внешнем редакторе"
 
-#. app.slint:2541
+#. app.slint:2542
 msgid "HTTPS 解密"
 msgstr "Расшифровка HTTPS"
 
-#. app.slint:2542
+#. app.slint:2543
 msgid "模块"
 msgstr "Модули"
 
-#. app.slint:2547
+#. app.slint:2548
 msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
 msgstr "Состояние: {}. Пока он включён, системный прокси указывает сюда и восстанавливается при остановке ядра или отключении расшифровки HTTPS; трафик TUN через него не идёт."
 
-#. app.slint:2550
+#. app.slint:2551
 msgid "系统"
 msgstr "Система"
 
-#. app.slint:2555
+#. app.slint:2556
 msgid "PAC 模式"
 msgstr "Режим PAC"
 
-#. app.slint:2556
+#. app.slint:2557
 msgid "排除域名"
 msgstr "Исключённые домены"
 
-#. app.slint:2560
+#. app.slint:2561
 msgid "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"
 msgstr "Домены-исключения действуют только при включённом системном прокси. По одному в строке; <local> (только Windows) — имена хостов интрасети без точки."
 
-#. app.slint:2564
+#. app.slint:2565
 msgid "保存"
 msgstr "Сохранить"
 
-#. app.slint:2566
+#. app.slint:2567
 msgid "PAC 脚本"
 msgstr "Скрипт PAC"
 
-#. app.slint:2568
+#. app.slint:2569
 msgid "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"
 msgstr "Системный прокси указывает на PAC-скрипт, который программа отдаёт локально; %mixed-port% заменяется портом прокси. Сохраните пустым, чтобы вернуть скрипт по умолчанию."
 
-#. app.slint:2576
+#. app.slint:2577
 msgid "UWP 回环解锁"
 msgstr "Снятие ограничения loopback для UWP"
 
-#. app.slint:2581
+#. app.slint:2582
 msgid "栈模式"
 msgstr "Режим стека"
 
-#. app.slint:2582
+#. app.slint:2583
 msgid "出站网卡"
 msgstr "Исходящий интерфейс"
 
-#. app.slint:2582
+#. app.slint:2583
 msgid "清空"
 msgstr "Очистить"
 
-#. app.slint:2582
+#. app.slint:2583
 msgid "跟随配置"
 msgstr "Как в конфигурации"
 
-#. app.slint:2583
+#. app.slint:2584
 msgid "网卡名称"
 msgstr "Имя интерфейса"
 
-#. app.slint:2584
+#. app.slint:2585
 msgid "虚拟网卡仅在管理员模式生效。"
 msgstr "TUN работает только в режиме администратора."
 
-#. app.slint:2588
+#. app.slint:2589
 msgid "绕过私有路由地址"
 msgstr "Обходить частные адреса"
 
-#. app.slint:2589
+#. app.slint:2590
 msgid "MTU、严格路由、路由地址等"
 msgstr "MTU, строгая маршрутизация, адреса маршрутов и другое"
 
-#. app.slint:2591
+#. app.slint:2592
 msgid "出站"
 msgstr "Исходящие"
 
-#. app.slint:2593
+#. app.slint:2594
 msgid "禁用 TCP 保持活动"
 msgstr "Отключить TCP keep-alive"
 
-#. app.slint:2594
+#. app.slint:2595
 msgid "TCP 保持活动空闲时间（秒）"
 msgstr "Простой TCP keep-alive (секунды)"
 
-#. app.slint:2595
+#. app.slint:2596
 msgid "TCP保持活动间隔（秒）"
 msgstr "Интервал TCP keep-alive (секунды)"
 
-#. app.slint:2597
+#. app.slint:2598
 msgid "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"
 msgstr "Нажмите Enter, чтобы сохранить числа и имена интерфейсов. Настройки перезагружаются после проверки ядром; переключатели системного прокси и TUN действуют сразу."
 
-#. app.slint:2599
+#. app.slint:2600
 msgid "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。"
 msgstr "Добавленные пункты переопределяют DNS всех профилей по URL и из файлов; остальные сохраняют настройку профиля. Пользовательский профиль задаёт DNS в своём содержимом."
 
-#. app.slint:2599
+#. app.slint:2600
 msgid "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。"
 msgstr "Добавленные пункты переопределяют настройки TUN всех профилей; остальные сохраняют настройку профиля. Пункты, добавленные самим пользовательским профилем, имеют приоритет."
 
-#. app.slint:2599
+#. app.slint:2600
 msgid "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"
 msgstr "Добавленные пункты переопределяют эту настройку во всех профилях; остальные берут значение профиля, а при его отсутствии — значение ядра по умолчанию."
 
-#. app.slint:2600
+#. app.slint:2601
 msgid "无法保存："
 msgstr "Не удалось сохранить:"
 
-#. app.slint:2606
+#. app.slint:2607
 msgid "验证、保存并应用"
 msgstr "Проверить, сохранить и применить"
 
-#. app.slint:2613
+#. app.slint:2614
 msgid "刷新"
 msgstr "Обновить"
 
-#. app.slint:2614
+#. app.slint:2615
 msgid "规则与脚本"
 msgstr "Правила и скрипты"
 
-#. app.slint:2615
+#. app.slint:2616
 msgid "更新地理数据库"
 msgstr "Обновить гео-базы"
 
-#. app.slint:2618
+#. app.slint:2619
 msgid "显示当前内核的代理集合、规则集合、本机地理数据库与远程图标集。共享规则、脚本、规则集合与图标集在“规则与脚本”中管理。"
 msgstr "Показывает провайдеры прокси и правил текущего ядра, локальные гео-базы и удалённые наборы значков. Общие правила, скрипты, провайдеры правил и наборы значков настраиваются в разделе «Правила и скрипты»."
 
-#. app.slint:2620
+#. app.slint:2621
 msgid "自动更新"
 msgstr "Автообновление"
 
-#. app.slint:2622
+#. app.slint:2623
 msgid "自动更新间隔"
 msgstr "Интервал автообновления"
 
-#. app.slint:2624
+#. app.slint:2625
 msgid "小时"
 msgstr "часов"
 
-#. app.slint:2628
+#. app.slint:2629
 msgid "当前没有资源，请刷新"
 msgstr "Ресурсов пока нет; обновите"
 
-#. app.slint:2628
+#. app.slint:2629
 msgid "连接内核后加载资源"
 msgstr "Ресурсы загрузятся после подключения ядра"
 
-#. app.slint:2633
+#. app.slint:2634
 msgid "更新"
 msgstr "Обновить"
 
-#. app.slint:2633
+#. app.slint:2634
 msgid "正在更新"
 msgstr "Обновление"
 
-#. app.slint:2657
+#. app.slint:2658
 msgid "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"
 msgstr "Нативный настольный клиент на Rust + Slint, перенесённый из chen08209/FlClash, со своим ядром mihomo. Перенос ещё не завершён; пробелы описаны в FUNCTIONAL_PARITY.md."
 
-#. app.slint:2659
+#. app.slint:2660
 msgid "正在检查更新…"
 msgstr "Проверка обновлений…"
 
-#. app.slint:2659
+#. app.slint:2660
 msgid "检查更新"
 msgstr "Проверить обновления"
 
-#. app.slint:2663
+#. app.slint:2664
 msgid "自动检查更新"
 msgstr "Автопроверка обновлений"
 
-#. app.slint:2664
+#. app.slint:2665
 msgid "更新渠道"
 msgstr "Канал обновлений"
 
-#. app.slint:2664
+#. app.slint:2665
 msgid "预览版"
 msgstr "Предварительный"
 
-#. app.slint:2664
+#. app.slint:2665
 msgid "正式版"
 msgstr "Стабильный"
 
-#. app.slint:2668
+#. app.slint:2669
 msgid "项目"
 msgstr "Проект"
 
-#. app.slint:2669
+#. app.slint:2670
 msgid "原版"
 msgstr "Вышестоящий сервер"
 
-#. app.slint:2676
+#. app.slint:2677
 msgid "本软件依照 GNU GPL v3 或更新版本分发。软件按现状提供，不附带适销性或特定用途适用性保证。完整许可条款见随附 LICENSE。"
 msgstr "Это ПО распространяется по лицензии GNU GPL v3 или новее. Оно предоставляется «как есть», без гарантий товарной пригодности или пригодности для определённой цели. Полные условия — в прилагаемом файле LICENSE."
 
-#. app.slint:2677
+#. app.slint:2678
 msgid "备份文件包含订阅与代理配置，请自行妥善保存。"
 msgstr "Резервные копии содержат ваши подписки и настройки прокси; храните их надёжно."
 
-#. app.slint:2682
+#. app.slint:2683
 msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
 msgstr "Глобальные горячие клавиши работают, даже когда окно скрыто. Нажмите на действие, чтобы записать сочетание клавиш."
 
-#. app.slint:2686
+#. app.slint:2687
 msgid "未能注册，可能已被其他应用占用\n{}"
 msgstr "Не удалось зарегистрировать; возможно, его использует другое приложение\n{}"
 
-#. app.slint:2688
+#. app.slint:2689
 msgid "移除快捷键"
 msgstr "Удалить сочетание"
 
-#. app.slint:2695
+#. app.slint:2696
 msgid "生成证书"
 msgstr "Создать сертификат"
 
-#. app.slint:2700
+#. app.slint:2701
 msgid "已信任"
 msgstr "Доверенный"
 
-#. app.slint:2700
+#. app.slint:2701
 msgid "未安装"
 msgstr "Не установлен"
 
-#. app.slint:2702
+#. app.slint:2703
 msgid "导出证书"
 msgstr "Экспортировать сертификат"
 
-#. app.slint:2706
+#. app.slint:2707
 msgid "重新生成证书"
 msgstr "Пересоздать сертификат"
 
-#. app.slint:2708
+#. app.slint:2709
 msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
 msgstr "Нажмите, чтобы установить сертификат в корневое хранилище текущего пользователя; Windows запросит подтверждение, при отмене ничего не записывается."
 
-#. app.slint:2709
+#. app.slint:2710
 msgid "已开启"
 msgstr "Включено"
 
-#. app.slint:2709
+#. app.slint:2710
 msgid "已关闭"
 msgstr "Закрыто"
 
-#. app.slint:2711
+#. app.slint:2712
 msgid "跳过服务器证书验证"
 msgstr "Пропускать проверку сертификата сервера"
 
-#. app.slint:2712
+#. app.slint:2713
 msgid "阻止 QUIC"
 msgstr "Блокировать QUIC"
 
-#. app.slint:2714
+#. app.slint:2715
 msgid "本机未信任时也解密"
 msgstr "Расшифровывать без локального доверия"
 
-#. app.slint:2716
+#. app.slint:2717
 msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
 msgstr "MITM-прокси этой программы обрабатывает только трафик HTTP/1.1, приходящий через системный прокси; «Блокировать QUIC» и «HTTP/2» пока недоступны."
 
-#. app.slint:2725
+#. app.slint:2726
 msgid "交换记录"
 msgstr "Обмены"
 
-#. app.slint:2725
+#. app.slint:2726
 msgid "{} 条"
 msgstr "Записей: {}"
 
-#. app.slint:2732
+#. app.slint:2733
 msgid "搜索"
 msgstr "Поиск"
 
-#. app.slint:2740
+#. app.slint:2741
 msgid "快速编辑"
 msgstr "Быстрое редактирование"
 
-#. app.slint:2744
+#. app.slint:2745
 msgid "已选择 {} 项"
 msgstr "Выбрано: {}"
 
-#. app.slint:2746
+#. app.slint:2747
 msgid "全选"
 msgstr "Выбрать всё"
 
-#. app.slint:2747
+#. app.slint:2748
 msgid "取消选择"
 msgstr "Снять выделение"
 
-#. app.slint:2749
+#. app.slint:2750
 msgid "没有匹配的结果"
 msgstr "Ничего не найдено"
 
-#. app.slint:2749
+#. app.slint:2750
 msgid "暂无主机名"
 msgstr "Имён хостов пока нет"
 
-#. app.slint:2788
+#. app.slint:2789
 msgid "暂无 Hosts"
 msgstr "Хостов пока нет"
 
-#. app.slint:2814
+#. app.slint:2815
 msgid "前置条件"
 msgstr "Предварительные условия"
 
-#. app.slint:2816
+#. app.slint:2817
 msgid "位置权限"
 msgstr "Разрешение на геолокацию"
 
-#. app.slint:2820
+#. app.slint:2821
 msgid "已授权"
 msgstr "Разрешено"
 
-#. app.slint:2820
+#. app.slint:2821
 msgid "点击授权"
 msgstr "Нажмите, чтобы разрешить"
 
-#. app.slint:2824
+#. app.slint:2825
 msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
 msgstr "По требованию системы для получения имени сети Wi-Fi необходимо разрешение на геолокацию. На Android выберите «Разрешить всегда», иначе имя сети Wi-Fi нельзя получить, пока приложение в фоне."
 
-#. app.slint:2826
+#. app.slint:2827
 msgid "排除SSIDs"
 msgstr "Исключённые SSID"
 
-#. app.slint:2833
+#. app.slint:2834
 msgid "SSIDs为空"
 msgstr "Список SSID пуст"
 
-#. app.slint:2849
+#. app.slint:2850
 msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
 msgstr "При подключении к Wi-Fi с исключённым SSID состояние работы приложения переключается автоматически."
 
-#. app.slint:2871
+#. app.slint:2872
 msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
 msgstr "Обмены хранятся только в памяти этого компьютера; щёлкните для подробностей, правый клик — меню."
 
-#. app.slint:2872
+#. app.slint:2873
 msgid "暂无 HTTP 请求"
 msgstr "HTTP-запросов пока нет"
 
-#. app.slint:2872
+#. app.slint:2873
 msgid "抓包未开启"
 msgstr "Захват выключен"
 
-#. app.slint:2886
+#. app.slint:2887
 msgid "查找正文"
 msgstr "Найти в теле"
 
-#. app.slint:2887
+#. app.slint:2888
 msgid "复制 Base64"
 msgstr "Копировать Base64"
 
-#. app.slint:2890
+#. app.slint:2891
 msgid "完整文本"
 msgstr "Полный текст"
 
-#. app.slint:2891
+#. app.slint:2892
 msgid "图片"
 msgstr "Изображение"
 
-#. app.slint:2895
+#. app.slint:2896
 msgid "{} · {} 字节"
 msgstr "{} · {} байт"
 
-#. app.slint:2895
+#. app.slint:2896
 msgid " · 每行 {} 字节"
 msgstr " · {} байт в строке"
 
-#. app.slint:2897
+#. app.slint:2898
 msgid "正文已清理，请返回交换记录重新选择。"
 msgstr "Тело очищено; вернитесь к обменам и выберите его снова."
 
-#. app.slint:2911
+#. app.slint:2912
 msgid "无法预览图片，可切换十六进制查看原始字节。"
 msgstr "Не удалось показать изображение; переключитесь на hex, чтобы увидеть сырые байты."
 
-#. app.slint:2928
+#. app.slint:2929
 msgid "按下组合键，Esc 取消"
 msgstr "Нажмите сочетание клавиш, Esc — отмена"
 
-#. app.slint:2931
+#. app.slint:2932
 msgid "移除"
 msgstr "Убрать"
 
-#. app.slint:2944
+#. app.slint:2945
 msgid "请求详情"
 msgstr "Сведения о запросе"
 
-#. app.slint:2945
+#. app.slint:2946
 msgid "复制 / 导出"
 msgstr "Копировать / экспорт"
 
-#. app.slint:2947
+#. app.slint:2948
 msgid "关闭请求详情"
 msgstr "Закрыть сведения о запросе"
 
-#. app.slint:2950
+#. app.slint:2951
 msgid "概览"
 msgstr "Обзор"
 
-#. app.slint:2952
+#. app.slint:2953
 msgid "响应"
 msgstr "Ответ"
 
-#. app.slint:2957
+#. app.slint:2958
 msgid "正在加载…"
 msgstr "Загрузка…"
 
-#. app.slint:2978
+#. app.slint:2979
 msgid "关闭代理选择器"
 msgstr "Закрыть выбор прокси"
 
-#. app.slint:3014
+#. app.slint:3015
 msgid "删除配置"
 msgstr "Удалить профиль"
 
-#. app.slint:3015
+#. app.slint:3016
 msgid "确定删除配置“{}”吗？"
 msgstr "Удалить профиль «{}»?"
 
-#. app.slint:3016
+#. app.slint:3017
 msgid "删除后会选择第一份剩余配置。"
 msgstr "После этого выбирается первый оставшийся профиль."
 
-#. app.slint:3016
+#. app.slint:3017
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "Это последний профиль; его удаление остановит ядро, запущенное программой."
 
-#. app.slint:3025
+#. app.slint:3026
 msgid "复制为 cURL（POSIX）"
 msgstr "Копировать как cURL (POSIX)"
 
-#. app.slint:3026
+#. app.slint:3027
 msgid "复制请求"
 msgstr "Копировать запрос"
 
-#. app.slint:3027
+#. app.slint:3028
 msgid "复制响应"
 msgstr "Копировать ответ"
 
-#. app.slint:3028
+#. app.slint:3029
 msgid "复制响应正文"
 msgstr "Копировать тело ответа"
 
-#. app.slint:3029
+#. app.slint:3030
 msgid "导出 HAR"
 msgstr "Экспорт HAR"
 
-#. app.slint:3030
+#. app.slint:3031
 msgid "添加拒绝规则"
 msgstr "Добавить правило блокировки"
 
-#. app.slint:3031
+#. app.slint:3032
 msgid "添加 map-local 规则"
 msgstr "Добавить правило локальной подмены"
 
-#. app.slint:3036
+#. app.slint:3037
 msgid "新建模块"
 msgstr "Новый модуль"
 
-#. app.slint:3043
+#. app.slint:3044
 msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
 msgstr "FlClash сможет читать всё, что отправляется на расшифровываемые узлы, включая cookie и пароли. Включайте только для узлов, которые нужно перезаписывать."
 
-#. app.slint:3064
+#. app.slint:3065
 msgid "确定删除选中的主机名吗？"
 msgstr "Удалить выбранные имена хостов?"
 
-#. app.slint:3074
+#. app.slint:3075
 msgid "必填"
 msgstr "Обязательно"
 
-#. app.slint:3121
+#. app.slint:3122
 msgid "发现新版本"
 msgstr "Доступна новая версия"
 
-#. app.slint:3127
+#. app.slint:3128
 msgid "不再提示"
 msgstr "Больше не напоминать"
 
-#. app.slint:3128
+#. app.slint:3129
 msgid "前往下载"
 msgstr "Скачать"
 
-#. app.slint:3156
+#. app.slint:3157
 msgid "WebDAV配置"
 msgstr "Настройка WebDAV"
 
-#. app.slint:3157
+#. app.slint:3158
 msgid "地址"
 msgstr "Адрес"
 
-#. app.slint:3187
+#. app.slint:3188
 msgid "键"
 msgstr "Ключ"
 
-#. app.slint:3188
+#. app.slint:3189
 msgid "值"
 msgstr "Значение"
 
-#. app.slint:3199
+#. app.slint:3200
 msgid "确定删除选中的 Hosts 吗？"
 msgstr "Удалить выбранные хосты?"
 
-#. app.slint:3203
+#. app.slint:3204
 msgid "添加SSID"
 msgstr "Добавить SSID"
 
-#. app.slint:3203
+#. app.slint:3204
 msgid "编辑SSID"
 msgstr "Изменить SSID"
 
-#. app.slint:3210
+#. app.slint:3211
 msgid "需要位置权限"
 msgstr "Требуется разрешение на геолокацию"
 
-#. app.slint:3211
+#. app.slint:3212
 msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
 msgstr "Разрешение на геолокацию отклонено, поэтому невозможно получить имя текущей сети Wi-Fi. Включите разрешение на геолокацию вручную в системных настройках."
 
-#. app.slint:3212
+#. app.slint:3213
 msgid "前往"
 msgstr "Перейти"
 
-#. app.slint:3215
+#. app.slint:3216
 msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
 msgstr "Новый сертификат заменит текущий; FlClash по возможности удалит текущий из доверенных корневых сертификатов этого устройства. На каждое другое устройство, доверяющее текущему, нужно установить новый."
 
-#. app.slint:3218
+#. app.slint:3219
 msgid "有效期至 {}\n\nSHA-256\n{}"
 msgstr "Действителен до {}\n\nSHA-256\n{}"
 
-#. app.slint:3218
+#. app.slint:3219
 msgid "移除证书"
 msgstr "Удалить сертификат"
 
-#. app.slint:3221
+#. app.slint:3222
 msgid "导出请求数据"
 msgstr "Экспорт данных запросов"
 
-#. app.slint:3221
+#. app.slint:3222
 msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
 msgstr "Запросы и ответы могут содержать пароли, cookie, токены и другие личные данные. Храните скопированное или экспортированное надёжно."
 
-#. app.slint:3221
+#. app.slint:3222
 msgid "继续"
 msgstr "Продолжить"
 
-#. app.slint:3231
+#. app.slint:3232
 msgid "{} · 配置文件"
 msgstr "{} · файл профиля"
 
-#. app.slint:3233
+#. app.slint:3234
 msgid "上传：从文件替换当前草稿"
 msgstr "Загрузить: заменить черновик файлом"
 
-#. app.slint:3235
+#. app.slint:3236
 msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
 msgstr "Редактирование исходного YAML. Обновление подписки заменит этот файл; для постоянных изменений используйте переопределения."
 
-#. app.slint:3240
+#. app.slint:3241
 msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
 msgstr "Есть несохранённые изменения. Выбор файла заменит черновик; отмена его сохранит."
 
-#. app.slint:3240
+#. app.slint:3241
 msgid "是否缓存修改"
 msgstr "Кэшировать изменения?"
 
-#. app.slint:3242
+#. app.slint:3243
 msgid "未保存"
 msgstr "Не сохранено"
 
-#. app.slint:3242
+#. app.slint:3243
 msgid "未修改"
 msgstr "Без изменений"
 
-#. app.slint:3244
+#. app.slint:3245
 msgid "继续编辑"
 msgstr "Продолжить редактирование"
 
-#. app.slint:3245
+#. app.slint:3246
 msgid "选择文件"
 msgstr "Выбрать файл"
 
-#. app.slint:3249
+#. app.slint:3250
 msgid "正在处理…"
 msgstr "Выполняется…"
 
-#. app.slint:3256
+#. app.slint:3257
 msgid "{} · 运行配置"
 msgstr "{} · текущая конфигурация"
 
-#. app.slint:3265
+#. app.slint:3266
 msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
 msgstr "Отсканируйте в FlClash на другом устройстве, чтобы импортировать этот профиль."
 
-#. app.slint:3295
+#. app.slint:3296
 msgid "模块已关闭"
 msgstr "Модули отключены"
 
-#. app.slint:3296
+#. app.slint:3297
 msgid "{} 的更新带来了你未同意过的脚本或网络改动"
 msgstr "Обновление {} содержит изменения скриптов или сети, которые вы не одобрили"
 
-#. app.slint:3296
+#. app.slint:3297
 msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
 msgstr "Обновления модулей ({}) содержат изменения скриптов или сети, которые вы не одобрили"
 
-#. app.slint:3298
+#. app.slint:3299
 msgid "查看"
 msgstr "Просмотр"
 
-#. app.slint:3318
+#. app.slint:3319
 msgid "核心"
 msgstr "Ядро"
 
-#. app.slint:3323
+#. app.slint:3324
 msgid "强制重启核心？"
 msgstr "Принудительно перезапустить ядро?"
 
-#. app.slint:3323
+#. app.slint:3324
 msgid "核心已停止"
 msgstr "Ядро остановлено"
 
-#. app.slint:3323
+#. app.slint:3324
 msgid "正在启动核心"
 msgstr "Запуск ядра"
 
-#. app.slint:3323
+#. app.slint:3324
 msgid "核心运行中"
 msgstr "Ядро работает"
 
-#. app.slint:3324
+#. app.slint:3325
 msgid "进行中的连接会断开"
 msgstr "Текущие соединения будут разорваны"
 
-#. app.slint:3324
+#. app.slint:3325
 msgid "应用与核心的连接已断开"
 msgstr "Приложение потеряло связь с ядром"
 
-#. app.slint:3324
+#. app.slint:3325
 msgid "应用与核心的连接已断开：{}"
 msgstr "Приложение потеряло связь с ядром: {}"
 
-#. app.slint:3324
+#. app.slint:3325
 msgid "正在连接核心"
 msgstr "Подключение к ядру"
 
-#. app.slint:3324
+#. app.slint:3325
 msgid "应用已连接到核心"
 msgstr "Приложение подключено к ядру"
 
-#. app.slint:3324
+#. app.slint:3325
 msgid "应用已连接到核心（外部内核，由其自身管理）"
 msgstr "Приложение подключено к ядру (внешнее ядро, управляющее собой само)"
 
-#. app.slint:3327
+#. app.slint:3328
 msgid "重启核心"
 msgstr "Перезапустить ядро"
 
-#. app.slint:3330
+#. app.slint:3331
 msgid "强制重启"
 msgstr "Принудительный перезапуск"
 
-#. app.slint:3334
+#. app.slint:3335
 msgid "重启"
 msgstr "Перезапустить"
 
-#. app.slint:3343
+#. app.slint:3344
 msgid "名称"
 msgstr "Название"
 
-#. app.slint:3343
+#. app.slint:3344
 msgid "配置名称"
 msgstr "Имя профиля"
 
-#. app.slint:3344
+#. app.slint:3345
 msgid "订阅 URL 或本地 YAML 路径"
 msgstr "URL подписки или путь к локальному YAML"
 
-#. app.slint:3345
+#. app.slint:3346
 msgid "自定义配置"
 msgstr "Пользовательский профиль"
 
-#. app.slint:3345
+#. app.slint:3346
 msgid "正在导入…"
 msgstr "Импорт…"
 
-#. app.slint:3345
+#. app.slint:3346
 msgid "导入"
 msgstr "Импорт"
 
-#. app.slint:3350
+#. app.slint:3351
 msgid "配置已加密"
 msgstr "Зашифрованный профиль"
 
-#. app.slint:3351
+#. app.slint:3352
 msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
 msgstr "{}: профиль зашифрован age, для расшифровки нужен закрытый ключ age"
 
-#. app.slint:3352
+#. app.slint:3353
 msgid "age 私钥"
 msgstr "Секретный ключ age"
 
-#. app.slint:3363
+#. app.slint:3364
 msgid "拖动右侧手柄调整顺序，保存后生效"
 msgstr "Перетаскивайте маркеры справа, чтобы изменить порядок; применяется при сохранении"
 
-#. app.slint:3380
+#. app.slint:3381
 msgid "重命名配置"
 msgstr "Переименовать профиль"
 
-#. app.slint:3380
+#. app.slint:3381
 msgid "编辑配置"
 msgstr "Изменить профиль"
 
-#. app.slint:3388
+#. app.slint:3389
 msgid "可选"
 msgstr "Необязательно"
 
-#. app.slint:3389
+#. app.slint:3390
 msgid "本地配置"
 msgstr "Локальный профиль"
 
-#. app.slint:3390
+#. app.slint:3391
 msgid "配置文件（已修改）"
 msgstr "Файл профиля (изменён)"
 
-#. app.slint:3390
+#. app.slint:3391
 msgid "配置文件"
 msgstr "Файл профиля"
 
-#. app.slint:3392
+#. app.slint:3393
 msgid "自动更新间隔（分钟）"
 msgstr "Интервал автообновления (минуты)"
 
-#. app.slint:3398
+#. app.slint:3399
 msgid "配置文件已经修改，是否关闭自动更新？"
 msgstr "Профиль изменён. Отключить автообновление?"
 
-#. app.slint:3398
+#. app.slint:3399
 msgid "文件有修改，是否保存修改"
 msgstr "Файл изменён. Сохранить изменения?"
 
@@ -4028,19 +4028,19 @@ msgstr "Набор значков больше 8 МиБ"
 msgid "图标集下载中断"
 msgstr "Загрузка набора значков прервана"
 
-#. log_ui.rs:85
+#. log_ui.rs:90
 msgid "导出暂不可用，请稍后重试：{}"
 msgstr "Экспорт сейчас недоступен; попробуйте позже: {}"
 
-#. log_ui.rs:321
+#. log_ui.rs:340
 msgid "{} / {} 条"
 msgstr "{} / {} записей"
 
-#. log_ui.rs:324
+#. log_ui.rs:343
 msgid "暂无日志"
 msgstr "Журнал пуст"
 
-#. log_ui.rs:326
+#. log_ui.rs:345
 msgid "没有匹配的日志"
 msgstr "Нет подходящих записей журнала"
 

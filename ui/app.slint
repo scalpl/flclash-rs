@@ -1599,7 +1599,8 @@ export component AppWindow inherits Window {
     callback log-scrub(string,float);
     // A virtual ListView refines its height during layout. Finish positioning
     // after that frame, like upstream's post-frame jump to the newest record.
-    Timer {interval:16ms;running:root.page==5 && (root.log-following || (root.log-scroll-active && root.log-seek-end)) && root.log-rows.length>0 && (root.log-scroll-y > root.log-end-y + 1px || root.log-scroll-y < root.log-end-y - 1px);triggered=>{root.log-scroll-y=root.log-end-y;}}
+    // logs.dart reverse: true; the newest record, and following, are at the top.
+    Timer {interval:16ms;running:root.page==5 && (root.log-following || (root.log-scroll-active && root.log-seek-end)) && root.log-rows.length>0 && root.log-scroll-y < -1px;triggered=>{root.log-scroll-y=0px;}}
     callback log-event(string,string);
     callback log-wheel(float);
     in-out property <string> theme-mode: "跟随系统";
@@ -2225,7 +2226,7 @@ export component AppWindow inherits Window {
                         TouchArea {mouse-cursor:pointer;clicked=>{root.log-event("toggle-level",chip.value);}}
                     }
                 }
-                HorizontalLayout {Caption {text:root.log-count+(root.log-following ? @tr(" · 保留最近 5,000 条") : @tr(" · 已暂停跟随，滚动到底部继续"));vertical-alignment:center;wrap:word-wrap;}Rectangle {horizontal-stretch:1;}Action {label:@tr("重置筛选");clicked=>{root.log-event("reset","");}}}
+                HorizontalLayout {Caption {text:root.log-count+(root.log-following ? @tr(" · 保留最近 5,000 条") : @tr(" · 已暂停跟随，滚动到顶部继续"));vertical-alignment:center;wrap:word-wrap;}Rectangle {horizontal-stretch:1;}Action {label:@tr("重置筛选");clicked=>{root.log-event("reset","");}}}
                 if !root.open-logs: Action {label:@tr("开启日志输出");clicked=>{root.tool-action("log-output","true","","","");}}
                 if root.log-rows.length==0: Caption {text:I18n.t(root.log-empty);horizontal-alignment:center;vertical-alignment:center;vertical-stretch:1;}
                 if root.log-rows.length>0: log-body := Rectangle {vertical-stretch:1;
@@ -2236,9 +2237,9 @@ export component AppWindow inherits Window {
                     ListView {width:parent.width;height:parent.height;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;content-y <=> root.log-scroll-y;
                     property <bool> following:root.log-following;
                     property <length> end-y:min(0px,self.height - self.content-height);
-                    init=>{root.log-end-y=self.end-y;if self.following {self.content-y=self.end-y;}}
-                    changed end-y=>{root.log-end-y=self.end-y;if self.following || (root.log-scroll-active && root.log-seek-end) {self.content-y=self.end-y;}}
-                    changed following=>{if self.following {self.content-y=self.end-y;}}
+                    init=>{root.log-end-y=self.end-y;if self.following {self.content-y=0px;}}
+                    changed end-y=>{root.log-end-y=self.end-y;if self.following || (root.log-scroll-active && root.log-seek-end) {self.content-y=0px;}}
+                    changed following=>{if self.following {self.content-y=0px;}}
                     scrolled=>{root.log-event("user-scroll","");}
                     changed content-y=>{if root.log-scroll-active {root.log-event("scroll-position","");}}
                     for row[index] in root.log-rows: Rectangle {height:card.height + 8px + (index==root.log-rows.length - 1 ? 16px : 0px);

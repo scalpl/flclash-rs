@@ -379,3 +379,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 外部编辑器（2026-12-06，用户授权的新增功能）
 
 代替移植 `lib/pages/editor.dart`（code_forge + re_highlight）。原版没有对应功能，跟进上游编辑器改动时无需同步，只需确认各 EditorPage 入口仍有对应编辑页：配置文件（profiles/edit.dart）、覆写（config/override.dart）、脚本（config/scripts.dart）、MITM 模块（mitm/module_editor.dart）。实现：`ui/external-edit.slint`（ExternalEdit 全局）、`src/external_editor.rs`（写入 `editing/`、400ms 轮询修改时间、最多 8 个草稿、关闭编辑页停止监视、启动时清空）、`platform::open_with_default / choose_editor`、`Settings.external_editor`（常规页“编辑器”节）。其余 EditorPage 入口（provider、快速编辑、MITM 正文、预览）未加按钮。
+
+## 日志列表方向（2026-12-06）
+
+`lib/views/logs.dart:_buildList`（RecordFeedList `reverse: true`，FixedList 追加在尾部）、prism_ui `scroll.dart:ScrollToEndBox`（跟随即 maxScrollExtent，反向轴上是顶部）→ `src/log_ui.rs`（行按最新在前，`at_end` 判断顶部；暂停时 `render_counts` 只更新计数）、`ui/app.slint`（跟随定位到 content-y 0，提示“滚动到顶部继续”）。适配：Slint 的 content-y 从顶部计算，新行插在上方会推动正在阅读的位置，因此暂停期间不插入新行；原版在反向轴上可以直接向上滚到这些记录。

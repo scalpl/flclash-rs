@@ -2827,9 +2827,11 @@ fn log_follow_examples(
     settled_log_frame(app, surface, dir, "logs-follow-initial-tail")?;
     assert!(app.get_log_following());
     assert!(app.get_log_end_y() < -500.0);
+    // logs.dart reverse: true: the newest record is on top.
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "36");
     assert!(
-        (app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0,
-        "opening logs must show the tail: y={} end={}",
+        app.get_log_scroll_y().abs() <= 1.0,
+        "opening logs must show the newest: y={} end={}",
         app.get_log_scroll_y(),
         app.get_log_end_y()
     );
@@ -2837,26 +2839,30 @@ fn log_follow_examples(
     controller.borrow_mut().accept(app, latest.clone());
     settled_log_frame(app, surface, dir, "logs-follow-appended-tail")?;
     assert!(app.get_log_following());
-    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "40");
+    assert!(app.get_log_scroll_y().abs() <= 1.0);
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(700.0, 400.0),
             delta_x: 0.0,
-            delta_y: 250.0,
+            delta_y: -250.0,
         });
     settled_log_frame(app, surface, dir, "logs-follow-user-paused")?;
     assert!(
         !app.get_log_following(),
-        "real wheel up must pause following"
+        "real wheel down must pause following"
     );
     let anchor = app.get_log_scroll_y();
-    assert!(anchor > app.get_log_end_y() + 50.0);
+    assert!(anchor < -50.0);
     latest = latest.into_iter().skip(5).chain(make(41, 42)).collect();
     controller.borrow_mut().accept(app, latest.clone());
     settled_log_frame(app, surface, dir, "logs-follow-paused-trim-and-append")?;
     assert!(!app.get_log_following());
-    assert_eq!(app.get_log_rows().row_count(), 42);
-    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "1");
+    // Records arriving above the reader wait until it returns to the top.
+    assert_eq!(app.get_log_rows().row_count(), 40);
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "40");
+    assert_eq!(app.get_log_rows().row_data(39).unwrap().id, "1");
+    assert_eq!(app.get_log_count(), "42 / 42 条");
     assert!(
         (app.get_log_scroll_y() - anchor).abs() <= 1.0,
         "paused trim must retain reading offset: old={anchor} new={}",
@@ -2890,26 +2896,27 @@ fn log_follow_examples(
         .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(700.0, 400.0),
             delta_x: 0.0,
-            delta_y: -100000.0,
+            delta_y: 100000.0,
         });
     settled_log_frame(app, surface, dir, "logs-follow-user-resumed")?;
     assert!(
         app.get_log_following(),
-        "real wheel to bottom must resume following"
+        "real wheel to the top must resume following"
     );
     assert_eq!(app.get_log_rows().row_count(), latest.len());
-    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "6");
-    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "42");
+    assert_eq!(app.get_log_rows().row_data(latest.len() - 1).unwrap().id, "6");
+    assert!(app.get_log_scroll_y().abs() <= 1.0);
     latest.extend(make(43, 46));
     controller.borrow_mut().accept(app, latest.clone());
     settled_log_frame(app, surface, dir, "logs-follow-resumed-append")?;
     assert!(app.get_log_following());
-    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    assert!(app.get_log_scroll_y().abs() <= 1.0);
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(700.0, 400.0),
             delta_x: 0.0,
-            delta_y: 200.0,
+            delta_y: -200.0,
         });
     settled_log_frame(app, surface, dir, "logs-follow-before-clear")?;
     assert!(!app.get_log_following());
@@ -2931,7 +2938,7 @@ fn log_follow_examples(
         .accept_snapshot(app, 1, latest.clone());
     frame(app, surface, dir, "logs-follow-clear-new-snapshot")?;
     assert_eq!(app.get_log_rows().row_count(), 32);
-    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "47");
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "78");
     let cleared_model = app.get_log_rows();
     controller.borrow_mut().accept_snapshot(app, 0, make(1, 46));
     assert_eq!(
@@ -2940,13 +2947,13 @@ fn log_follow_examples(
         "a late older reset marker must be ignored"
     );
     assert_eq!(app.get_log_rows().row_count(), 32);
-    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "47");
+    assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "78");
     controller.borrow_mut().navigate(app, 0);
     controller.borrow_mut().navigate(app, 5);
     controller.borrow_mut().accept_snapshot(app, 1, latest);
     settled_log_frame(app, surface, dir, "logs-follow-reopened")?;
     assert!(app.get_log_following());
-    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    assert!(app.get_log_scroll_y().abs() <= 1.0);
     log_scrollbar_examples(app, surface, dir, controller)?;
     controller.borrow_mut().navigate(app, 0);
     Ok(())
@@ -2983,7 +2990,7 @@ fn log_scrollbar_examples(
     assert!(app.get_log_bar_top() + app.get_log_bar_size() <= app.get_log_viewport_height() + 1.0);
     let x = app.window().size().width as f32 - 23.0;
     let old_page_offset = app.get_log_scroll_y();
-    let track_y = app.get_log_viewport_top() + 4.0;
+    let track_y = app.get_log_viewport_top() + app.get_log_viewport_height() - 4.0;
     pointer("move", x, track_y);
     pointer("down", x, track_y);
     pointer("up", x, track_y);
@@ -2992,38 +2999,38 @@ fn log_scrollbar_examples(
     assert!(!app.get_log_hint_visible());
     assert!(!app.get_log_following());
     assert!(
-        app.get_log_scroll_y() > old_page_offset + 100.0,
+        app.get_log_scroll_y() < old_page_offset - 100.0,
         "track click must page toward the click"
     );
     let grab = app.get_log_viewport_top() + app.get_log_bar_top() + app.get_log_bar_size() / 2.0;
     pointer("move", x, grab);
     pointer("down", x, grab);
-    pointer("move", x, grab - 170.0);
+    pointer("move", x, grab + 170.0);
     settled_log_frame(app, surface, dir, "logs-scrollbar-drag-light")?;
     assert!(app.get_log_bar_held());
     assert!(!app.get_log_following());
     assert!(app.get_log_hint_visible());
     assert_eq!(app.get_log_hint(), expected_hint());
-    assert!(app.get_log_scroll_y() > app.get_log_end_y() + 100.0);
+    assert!(app.get_log_scroll_y() < -100.0);
     app.set_dark(true);
     settled_log_frame(app, surface, dir, "logs-scrollbar-drag-dark")?;
     app.set_dark(false);
     let old = app.get_log_scroll_y();
-    pointer("move", x - 120.0, grab - 200.0);
+    pointer("move", x - 120.0, grab + 200.0);
     settled_log_frame(app, surface, dir, "logs-scrollbar-desktop-sideways")?;
-    assert!(app.get_log_scroll_y() > old + 5.0);
+    assert!(app.get_log_scroll_y() < old - 5.0);
     assert_eq!(app.get_log_hint(), expected_hint());
-    let bottom = app.get_log_viewport_top() + app.get_log_viewport_height() - 2.0;
-    pointer("move", x, bottom);
+    let top = app.get_log_viewport_top() + 2.0;
+    pointer("move", x, top);
     settled_log_frame(app, surface, dir, "logs-scrollbar-held-at-end")?;
     assert!(app.get_log_bar_held());
     assert!(
         !app.get_log_following(),
         "holding the thumb at end must not resume early"
     );
-    assert!((app.get_log_scroll_y() - app.get_log_end_y()).abs() <= 1.0);
+    assert!(app.get_log_scroll_y().abs() <= 1.0);
     assert_eq!(app.get_log_hint(), expected_hint());
-    pointer("up", x, bottom);
+    pointer("up", x, top);
     assert!(!app.get_log_bar_held());
     assert!(
         app.get_log_hint_visible(),
@@ -3059,7 +3066,7 @@ fn log_scrollbar_examples(
     pointer(
         "move",
         nx,
-        app.get_log_viewport_top() + app.get_log_viewport_height() * 0.4,
+        app.get_log_viewport_top() + app.get_log_viewport_height() * 0.6,
     );
     settled_log_frame(app, surface, dir, "logs-scrollbar-narrow-drag")?;
     assert!(app.get_log_hint_visible());
@@ -3067,7 +3074,7 @@ fn log_scrollbar_examples(
     pointer(
         "up",
         nx,
-        app.get_log_viewport_top() + app.get_log_viewport_height() * 0.4,
+        app.get_log_viewport_top() + app.get_log_viewport_height() * 0.6,
     );
     controller.borrow_mut().accept_snapshot(
         app,
