@@ -935,6 +935,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
+    window.on_stage_profile_file(move |id, text| {
+        send(&tx, Command::StageProfileFile(id.into(), text.into()), &weak)
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
     window.on_choose_profile_file(move |id| {
         if let Some(w) = weak.upgrade() {
             match platform::choose_profile_file() {
@@ -1027,7 +1032,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
-    window.on_save_profile(move |id, name, source, auto, minutes, age_key| {
+    window.on_save_profile(move |id, name, source, auto, minutes, age_key, has_file, file| {
         send(
             &tx,
             Command::SaveProfile(
@@ -1037,6 +1042,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 auto,
                 minutes.into(),
                 age_key.into(),
+                has_file.then(|| file.into()),
             ),
             &weak,
         )
@@ -1099,6 +1105,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let mut profile_saved = 0;
     let mut file_saved = 0;
+    let mut file_staged = 0;
     let mut configuration_open = 0;
     let mut configuration_saved = 0;
     let mut configuration_revision = u64::MAX;
@@ -1419,9 +1426,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     if s.document_edit_id.is_empty() {
                         window.invoke_show_profile_document();
                     } else {
+                        // edit.dart _editProfileFile: reopening shows the staged text.
+                        let text = if window.get_file_staged_id().as_str() == s.document_edit_id {
+                            window.get_file_staged_text()
+                        } else {
+                            s.document.as_str().into()
+                        };
                         window.set_file_edit_id(s.document_edit_id.into());
-                        window.set_file_edit_text(s.document.as_str().into());
-                        window.set_file_edit_original(s.document.as_str().into());
+                        window.set_file_edit_text(text.clone());
+                        window.set_file_edit_original(text);
                         window.invoke_show_profile_file();
                     }
                 }
@@ -1429,6 +1442,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if s.file_saved != file_saved {
                 file_saved = s.file_saved;
                 window.invoke_profile_file_saved();
+            }
+            if s.file_staged != file_staged {
+                file_staged = s.file_staged;
+                window.invoke_profile_file_staged();
             }
             window.set_importing(s.importing);
             if s.profile_saved != profile_saved {

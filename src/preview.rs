@@ -4630,7 +4630,7 @@ fn layout_examples(
     frame(app, surface, dir, "profiles-populated-layout")?;
     let saved = Rc::new(std::cell::RefCell::new(None));
     let capture = saved.clone();
-    app.on_save_profile(move |id, name, source, auto, minutes, age_key| {
+    app.on_save_profile(move |id, name, source, auto, minutes, age_key, has_file, file| {
         *capture.borrow_mut() = Some((
             id.to_string(),
             name.to_string(),
@@ -4638,6 +4638,7 @@ fn layout_examples(
             auto,
             minutes.to_string(),
             age_key.to_string(),
+            has_file.then(|| file.to_string()),
         ));
     });
     // Right-click opens the real per-card context menu.
@@ -4657,7 +4658,9 @@ fn layout_examples(
     if saved
         .borrow()
         .as_ref()
-        .is_none_or(|v| v.0 != "1" || v.4 != "1440" || !v.3 || v.5 != "preview-age-key")
+        .is_none_or(|v| {
+            v.0 != "1" || v.4 != "1440" || !v.3 || v.5 != "preview-age-key" || v.6.is_some()
+        })
     {
         return Err("profile editor did not dispatch current settings".into());
     }
@@ -4914,7 +4917,7 @@ fn layout_examples(
     }
     let file_save = Rc::new(std::cell::RefCell::new(None));
     let capture = file_save.clone();
-    app.on_save_profile_file(move |id, text| {
+    app.on_stage_profile_file(move |id, text| {
         *capture.borrow_mut() = Some((id.to_string(), text.to_string()));
     });
     app.set_file_edit_text("# unsaved change\nproxies: []\nrules: ['MATCH,REJECT']\n".into());
@@ -4926,17 +4929,15 @@ fn layout_examples(
     app.set_dark(true);
     frame(app, surface, dir, "profile-file-dark")?;
     app.set_dark(false);
-    click(820.0, 746.0);
-    if app.get_file_discard_confirm() {
-        return Err("continue editing did not dismiss confirmation".into());
-    }
+    // hasCacheChange: Cancel leaves without the text, OK stages it.
+    app.set_file_discard_confirm(false);
     click(1015.0, 746.0);
     if file_save
         .borrow()
         .as_ref()
         .is_none_or(|(id, text)| id != "1" || !text.contains("MATCH,REJECT"))
     {
-        return Err("file editor save did not dispatch current document".into());
+        return Err("file editor save did not stage current document".into());
     }
     app.set_error_message("规则目标不存在，已保留旧文件".into());
     frame(app, surface, dir, "profile-file-validation")?;
@@ -4955,6 +4956,52 @@ fn layout_examples(
     }
     frame(app, surface, dir, "profile-file-saved")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    // edit.dart _handleSaveEdit pops the text back to the form, whose Save
+    // asks profileHasUpdate for a remote profile that updates itself.
+    let staged = "# staged
+proxies: []
+rules: ['MATCH,DIRECT']
+";
+    app.set_file_edit_id("1".into());
+    app.set_file_edit_text(staged.into());
+    app.invoke_profile_file_staged();
+    if app.get_file_staged_id() != "1" || app.get_file_staged_text() != staged {
+        return Err("staging did not hand the file back to the form".into());
+    }
+    frame(app, surface, dir, "profile-editor-staged")?;
+    *saved.borrow_mut() = None;
+    click(815.0, 637.0);
+    if app.get_profile_editor_confirm() != "auto" || saved.borrow().is_some() {
+        return Err("staged save of an auto-updating profile did not ask first".into());
+    }
+    frame(app, surface, dir, "profile-editor-auto-confirm")?;
+    click(815.0, 637.0);
+    if saved
+        .borrow()
+        .as_ref()
+        .is_none_or(|v| v.3 || v.6.as_deref() != Some(staged))
+    {
+        return Err("confirmed save did not turn off auto update with the staged file".into());
+    }
+    app.invoke_profile_editor_done();
+    if !app.get_file_staged_id().is_empty() {
+        return Err("saved form kept the staged file".into());
+    }
+    // fileIsUpdate: leaving with a staged file asks; Cancel drops it.
+    app.set_file_edit_id("1".into());
+    app.set_file_edit_text(staged.into());
+    app.invoke_profile_file_staged();
+    frame(app, surface, dir, "profile-editor-staged-again")?;
+    click(735.0, 637.0);
+    if app.get_profile_editor_confirm() != "leave" {
+        return Err("leaving with a staged file did not ask".into());
+    }
+    frame(app, surface, dir, "profile-editor-leave-confirm")?;
+    click(735.0, 637.0);
+    if !app.get_file_staged_id().is_empty() || !app.get_profile_editor_confirm().is_empty() {
+        return Err("declining to save kept the staged file".into());
+    }
+    frame(app, surface, dir, "profile-editor-left")?;
     app.invoke_profile_action("1".into(), "edit-file".into());
     frame(app, surface, dir, "profile-file-reopened")?;
     let picked = Rc::new(std::cell::Cell::new(0));
@@ -5003,6 +5050,9 @@ fn layout_examples(
     if !app.get_file_edit_text().is_empty() {
         return Err("discard failed to close dirty editor".into());
     }
+    // The editor pops back to the form (pushNestedPage); leave it too.
+    frame(app, surface, dir, "profile-file-discarded-form")?;
+    app.invoke_profile_editor_done();
     app.set_page(0);
     app.set_connection_count("2".into());
     app.set_recent_count("1".into());
@@ -5205,10 +5255,12 @@ fn layout_examples(
     app.set_dark(true);
     frame(app, surface, dir, "dashboard-overflow-fade-dark")?;
     app.set_dark(false);
+    // A row opens its record on the requests page; the fade must let both the
+    // click and the wheel reach the rows under it.
     let opened = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let captured = opened.clone();
-    app.on_request_event(move |kind, _, id, _| {
-        if kind == "open-feed" {
+    app.on_conn_event(move |kind, _, id| {
+        if kind == "open" {
             captured.borrow_mut().push(id.to_string());
         }
     });
@@ -5217,7 +5269,8 @@ fn layout_examples(
         .borrow()
         .last()
         .cloned()
-        .expect("fade must allow row click");
+        .ok_or("fade must allow row click")?;
+    app.set_page(0);
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(300.0, 945.0),
@@ -5226,11 +5279,10 @@ fn layout_examples(
         });
     frame(app, surface, dir, "dashboard-overflow-fade-scrolled")?;
     click(300.0, 945.0);
-    assert_ne!(
-        opened.borrow().last().unwrap(),
-        &first,
-        "fade must allow wheel scrolling"
-    );
+    app.set_page(0);
+    if opened.borrow().last() == Some(&first) {
+        return Err("fade must allow wheel scrolling".into());
+    }
     app.set_proxy_layout("标签页".into());
     app.set_proxy_page_query("sidebar-saved".into());
     app.set_proxy_search_open(true);

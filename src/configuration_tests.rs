@@ -372,6 +372,7 @@ proxies: [DIRECT]
         false,
         "1440".into(),
         String::new(),
+        None,
     ))
     .unwrap();
     h.wait(|s| s.profile_saved > 0 || !s.error_message.is_empty());

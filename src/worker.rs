@@ -23,7 +23,11 @@ pub enum Command {
     Configuration(String, Vec<String>),
     LoadProfileFile(String, String),
     SaveProfileFile(String, String),
-    SaveProfile(String, String, String, bool, String, String),
+    /// edit.dart _handleSaveEdit: validate the editor's text and hand it back
+    /// to the form, which commits it with its own Save.
+    StageProfileFile(String, String),
+    /// The form's fields plus the staged file (edit.dart _handleConfirm).
+    SaveProfile(String, String, String, bool, String, String, Option<String>),
     /// The age secret key for a new import the core found encrypted; empty cancels.
     AgeKey(String, String),
     Connect(Settings),
@@ -107,6 +111,7 @@ pub struct Snapshot {
     pub document_file_load: bool,
     pub document_edit_id: String,
     pub file_saved: u64,
+    pub file_staged: u64,
     pub clipboard_revision: u64,
     pub clipboard_text: String,
     pub proxy_groups: Vec<crate::proxies::Group>,
@@ -250,6 +255,7 @@ struct Worker {
     file_edit: Option<crate::profile_ops::FileEdit>,
     document_edit_id: String,
     file_saved: u64,
+    file_staged: u64,
     clipboard_revision: u64,
     clipboard_text: String,
     age_request: Option<crate::store::Profile>,
@@ -415,6 +421,7 @@ pub fn run(
         file_edit: None,
         document_edit_id: String::new(),
         file_saved: 0,
+        file_staged: 0,
         clipboard_revision: 0,
         clipboard_text: String::new(),
         age_request: None,
@@ -608,7 +615,7 @@ pub fn run(
                     | Command::ProxyPicker(_, _, _)
                     | Command::Import(_, _)
                     | Command::AgeKey(_, _)
-                    | Command::SaveProfile(_, _, _, _, _, _)
+                    | Command::SaveProfile(_, _, _, _, _, _, None)
                     | Command::ClearError => true,
                     Command::Profile(_, action) if action == "update" => true,
                     // Node form checks run while the form stays editable.
@@ -1292,7 +1299,11 @@ impl Worker {
     }
     fn command(&mut self, command: Command) -> Result<()> {
         let barrier = match &command {
-            Command::Connect(_) | Command::Profile(_, _) | Command::SaveProfileFile(_, _) => true,
+            Command::Connect(_)
+            | Command::Profile(_, _)
+            | Command::SaveProfileFile(_, _)
+            | Command::StageProfileFile(_, _)
+            | Command::SaveProfile(_, _, _, _, _, _, Some(_)) => true,
             Command::Configuration(action, _) => action == "custom-save",
             Command::Action(action) => matches!(
                 action.as_str(),
@@ -1363,7 +1374,11 @@ impl Worker {
                 self.document_revision = self.document_revision.wrapping_add(1);
             }
             Command::SaveProfileFile(id, text) => self.save_profile_file(&id, &text)?,
-            Command::SaveProfile(id, name, source, auto, minutes, age_key) => {
+            Command::StageProfileFile(id, text) => {
+                self.check_profile_file(&id, &text)?;
+                self.file_staged = self.file_staged.wrapping_add(1);
+            }
+            Command::SaveProfile(id, name, source, auto, minutes, age_key, file) => {
                 let old = self
                     .store
                     .profiles()?
@@ -1374,6 +1389,20 @@ impl Worker {
                 Store::configure_profile_value(&mut saved, &name, &source, auto, &minutes)?;
                 if !saved.custom {
                     saved.age_secret_key = age_key.trim().into();
+                }
+                if !old.custom
+                    && old.name != saved.name
+                    && self
+                        .store
+                        .profiles()?
+                        .iter()
+                        .any(|p| p.id != id && !p.custom && p.name == saved.name)
+                {
+                    bail!("配置名称与已有订阅重复，请使用不同名称");
+                }
+                // profile.saveFile first: a rejected file leaves the settings too.
+                if let Some(text) = &file {
+                    self.save_profile_file(&id, text)?;
                 }
                 let mut profiles = self.store.profiles()?;
                 *profiles
@@ -1400,7 +1429,9 @@ impl Worker {
                     }
                 }
                 self.commit_configuration_files(self.settings.clone(), profiles, edits)?;
-                if old.source != saved.source || old.age_secret_key != saved.age_secret_key {
+                if file.is_none()
+                    && (old.source != saved.source || old.age_secret_key != saved.age_secret_key)
+                {
                     self.queue_update(saved, false)?;
                 }
                 self.profile_saved = self.profile_saved.wrapping_add(1);
@@ -5062,7 +5093,8 @@ impl Worker {
         .into();
         Ok(())
     }
-    fn save_profile_file(&mut self, id: &str, text: &str) -> Result<()> {
+    /// validateConfigWithData: the text as a runtime the core accepts.
+    fn check_profile_file(&self, id: &str, text: &str) -> Result<Vec<u8>> {
         if !self.updates.state(id).is_empty() {
             bail!("订阅正在更新，请等待完成后重新打开配置文件");
         }
@@ -5073,6 +5105,10 @@ impl Worker {
             .context("编辑会话已失效，请重新打开配置文件")?;
         let runtime = edit.candidate(&self.store, &self.settings, text)?;
         crate::profile_ops::validate_runtime(&self.store, &runtime)?;
+        Ok(runtime)
+    }
+    fn save_profile_file(&mut self, id: &str, text: &str) -> Result<()> {
+        let runtime = self.check_profile_file(id, text)?;
         // Fetch current metadata: a name/URL/selection edit must not be overwritten.
         let profile = self
             .store
@@ -6091,6 +6127,7 @@ impl Worker {
             document_file_load: self.document_file_load,
             document_edit_id: self.document_edit_id.clone(),
             file_saved: self.file_saved,
+            file_staged: self.file_staged,
             clipboard_revision: self.clipboard_revision,
             clipboard_text: self.clipboard_text.clone(),
             importing: self.updates.importing(),
@@ -6464,6 +6501,7 @@ mod tests {
                 false,
                 "60".into(),
                 String::new(),
+                None,
             ))
             .unwrap();
         let mut acknowledged = false;
@@ -7018,6 +7056,56 @@ mod tests {
             crate::profile_ops::raw(&fixture.0, "1").unwrap(),
             original.as_bytes()
         );
+        // edit.dart: the editor's Save only validates and hands the text back;
+        // the form's Save writes it with the settings and applies it.
+        session.commands.send(Command::ClearError).unwrap();
+        wait(&|s| s.error_message.is_empty());
+        session
+            .commands
+            .send(Command::Profile("1".into(), "edit-file".into()))
+            .unwrap();
+        wait(&|s| s.document_revision == 6);
+        session
+            .commands
+            .send(Command::StageProfileFile("1".into(), "proxies: [".into()))
+            .unwrap();
+        assert_eq!(wait(&|s| !s.error_message.is_empty()).file_staged, 0);
+        session.commands.send(Command::ClearError).unwrap();
+        wait(&|s| s.error_message.is_empty());
+        let staged = original.replace("mode: rule", "mode: global");
+        session
+            .commands
+            .send(Command::StageProfileFile("1".into(), staged.clone()))
+            .unwrap();
+        let ready = wait(&|s| s.file_staged == 1);
+        assert!(ready.error_message.is_empty(), "{}", ready.error_message);
+        assert_eq!(ready.file_saved, 2);
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            original.as_bytes()
+        );
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "direct");
+        session
+            .commands
+            .send(Command::SaveProfile(
+                "1".into(),
+                "renamed with file".into(),
+                String::new(),
+                false,
+                "1440".into(),
+                String::new(),
+                Some(staged.clone()),
+            ))
+            .unwrap();
+        let saved = wait(&|s| s.profile_saved > ready.profile_saved || !s.error_message.is_empty());
+        assert!(saved.error_message.is_empty(), "{}", saved.error_message);
+        assert_eq!(saved.file_saved, 3);
+        assert_eq!(
+            crate::profile_ops::raw(&fixture.0, "1").unwrap(),
+            staged.as_bytes()
+        );
+        assert_eq!(fixture.0.profiles().unwrap()[0].name, "renamed with file");
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"], "global");
         // general.dart externalController: the core's controller moves to
         // 127.0.0.1:9090 with a fresh 32-character secret, then back.
         session.commands.send(Command::ClearError).unwrap();

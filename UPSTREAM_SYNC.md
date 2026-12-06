@@ -371,3 +371,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 请求页浮动滚动条（2026-12-06）
 
 `lib/features/connection/record_feed.dart:RecordFeedView`（FloatingScrollbar，hintBuilder 取 `timeAt(fraction)?.showFull`）、`lib/views/connection/requests.dart:_rows.atFraction`、`lib/common/datetime.dart:showFull` → `ui/connections.slint` 列表覆盖层复用 `ui/log-scrollbar.slint`，计时器（显示 1200ms、提示 500ms）放在 Slint `Timer` 中；`ConnRow.time` 由 `src/connections_ui.rs:full_time`、`src/dns_ui.rs`、`src/http_ui.rs` 填入（本地时间 `%Y-%m-%d %H:%M:%S`）。适配：原版按记录数组取比例位置，本程序的行模型含分钟标题行，标题行取该组第一条记录的时间。拖动或轨道翻页后按是否在顶部发送 follow / unfollow，与原生滚动一致。
+
+## 配置文件暂存后统一确认（2026-12-06）
+
+`lib/views/profiles/edit.dart`（`_handleSaveEdit`、`_editProfileFile`、`_handleConfirm`、`_handleBack`、PopGuard）→ `ui/app.slint`（`file-staged-id / text`、`profile-editor-confirm`、`submit-profile`、`confirm-profile`、`leave-profile`、`profile-file-staged / closed`）、`src/worker.rs`（`Command::StageProfileFile` 调 `check_profile_file`；`Command::SaveProfile` 带暂存文件时先 `save_profile_file` 再写设置，不再排队重新下载）、`src/main.rs`（重开编辑页显示暂存文本）。文案取原版 hasCacheChange / profileHasUpdate / fileIsUpdate。适配：编辑页是表单上方的弹窗，关闭后回到表单；表单改为不随外部点击关闭（对应 PopGuard）；上传仍在编辑页内替换草稿。
