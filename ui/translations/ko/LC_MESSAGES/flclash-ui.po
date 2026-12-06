@@ -4160,19 +4160,19 @@ msgstr "MITM 백업 첨부가 잘못되었습니다"
 msgid "MITM 备份附件编码或哈希无效"
 msgstr "MITM 백업 첨부의 인코딩 또는 해시가 잘못되었습니다"
 
-#. mitm/backup.rs:179
+#. mitm/backup.rs:209
 msgid "MITM 模块 ID 已耗尽"
 msgstr "MITM 모듈 ID를 모두 사용했습니다"
 
-#. mitm/backup.rs:198
+#. mitm/backup.rs:228
 msgid "MITM 模块顺序溢出"
 msgstr "MITM 모듈 순서 오버플로"
 
-#. mitm/backup.rs:207
+#. mitm/backup.rs:236
 msgid "本机 MITM 附件内容与备份不符"
 msgstr "로컬 MITM 첨부가 백업과 다릅니다"
 
-#. mitm/backup.rs:265
+#. mitm/backup.rs:306
 msgid "MITM 备份索引回滚失败；保留模块文件供恢复"
 msgstr "MITM 백업 색인 롤백 실패, 복구를 위해 모듈 파일은 보관됩니다"
 
@@ -6496,47 +6496,43 @@ msgstr "원본 백업 데이터베이스를 열 수 없습니다"
 msgid "本地 mrs 规则集合“{}”没有源文本，未恢复"
 msgstr "로컬 mrs 규칙 세트 \"{}\"에는 원본 텍스트가 없어 복원되지 않았습니다"
 
-#. upstream_backup.rs:497
+#. upstream_backup.rs:493
 msgid "原版备份中的配置不是 UTF-8"
 msgstr "원본 백업의 프로필이 UTF-8이 아닙니다"
 
-#. upstream_backup.rs:499
+#. upstream_backup.rs:495
 msgid "配置“{}”的文件不在备份中，未恢复"
 msgstr "프로필 \"{}\"의 파일이 백업에 없어 복원되지 않았습니다"
 
-#. upstream_backup.rs:528
+#. upstream_backup.rs:524
 msgid "{} 条全局规则无法识别，未恢复"
 msgstr "전역 규칙 {}개를 인식하지 못해 복원되지 않았습니다"
 
-#. upstream_backup.rs:531
-msgid "{} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"
-msgstr "구독 / 파일 프로필 {}개의 DNS 등 재정의는 복원되지 않았습니다"
-
-#. upstream_backup.rs:597
+#. upstream_backup.rs:590
 msgid "原版的{}设置无效，沿用本程序当前设置"
 msgstr "원본의 {} 설정이 잘못되어 이 프로그램의 현재 설정을 유지합니다"
 
-#. upstream_backup.rs:643
+#. upstream_backup.rs:636
 msgid "原版的语言（{}）尚未移植，沿用本程序当前语言"
 msgstr "원본의 언어({})는 아직 이식되지 않아 이 프로그램의 현재 언어를 유지합니다"
 
-#. upstream_backup.rs:652
+#. upstream_backup.rs:645
 msgid "原版的 WebDAV 账号无效，沿用本程序当前账号"
 msgstr "원본의 WebDAV 계정이 잘못되어 이 프로그램의 현재 계정을 유지합니다"
 
-#. upstream_backup.rs:664
+#. upstream_backup.rs:657
 msgid "延迟测试"
 msgstr "지연 테스트"
 
-#. upstream_backup.rs:820
+#. upstream_backup.rs:813
 msgid "按需连接"
 msgstr "주문형 연결"
 
-#. upstream_backup.rs:827
+#. upstream_backup.rs:820
 msgid "快捷键"
 msgstr "단축키"
 
-#. upstream_backup.rs:973
+#. upstream_backup.rs:966
 msgid "原版 MITM 模块不是 UTF-8"
 msgstr "원본 MITM 모듈이 UTF-8이 아닙니다"
 

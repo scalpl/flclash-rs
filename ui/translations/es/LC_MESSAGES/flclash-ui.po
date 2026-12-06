@@ -4160,19 +4160,19 @@ msgstr "Adjunto de la copia MITM no válido"
 msgid "MITM 备份附件编码或哈希无效"
 msgstr "Codificación o hash no válido en un adjunto de la copia MITM"
 
-#. mitm/backup.rs:179
+#. mitm/backup.rs:209
 msgid "MITM 模块 ID 已耗尽"
 msgstr "Se agotaron los ID de módulo MITM"
 
-#. mitm/backup.rs:198
+#. mitm/backup.rs:228
 msgid "MITM 模块顺序溢出"
 msgstr "Desbordamiento del orden de módulos MITM"
 
-#. mitm/backup.rs:207
+#. mitm/backup.rs:236
 msgid "本机 MITM 附件内容与备份不符"
 msgstr "Un adjunto MITM local difiere de la copia de seguridad"
 
-#. mitm/backup.rs:265
+#. mitm/backup.rs:306
 msgid "MITM 备份索引回滚失败；保留模块文件供恢复"
 msgstr "Falló la reversión del índice de la copia MITM; los archivos de módulo se conservan para recuperarlos"
 
@@ -6496,47 +6496,43 @@ msgstr "No se puede abrir la base de datos de la copia original"
 msgid "本地 mrs 规则集合“{}”没有源文本，未恢复"
 msgstr "El conjunto de reglas mrs local \"{}\" no tiene texto fuente y no se restauró"
 
-#. upstream_backup.rs:497
+#. upstream_backup.rs:493
 msgid "原版备份中的配置不是 UTF-8"
 msgstr "Un perfil de la copia original no es UTF-8"
 
-#. upstream_backup.rs:499
+#. upstream_backup.rs:495
 msgid "配置“{}”的文件不在备份中，未恢复"
 msgstr "El archivo del perfil \"{}\" no está en la copia y no se restauró"
 
-#. upstream_backup.rs:528
+#. upstream_backup.rs:524
 msgid "{} 条全局规则无法识别，未恢复"
 msgstr "{} reglas globales no se reconocieron y no se restauraron"
 
-#. upstream_backup.rs:531
-msgid "{} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"
-msgstr "No se restauraron el DNS y otras sobrescrituras de {} perfiles de suscripción / archivo"
-
-#. upstream_backup.rs:597
+#. upstream_backup.rs:590
 msgid "原版的{}设置无效，沿用本程序当前设置"
 msgstr "Los ajustes de {} del original no son válidos; se conservan los ajustes actuales de este programa"
 
-#. upstream_backup.rs:643
+#. upstream_backup.rs:636
 msgid "原版的语言（{}）尚未移植，沿用本程序当前语言"
 msgstr "El idioma del original ({}) aún no está portado; se conserva el idioma actual de este programa"
 
-#. upstream_backup.rs:652
+#. upstream_backup.rs:645
 msgid "原版的 WebDAV 账号无效，沿用本程序当前账号"
 msgstr "La cuenta WebDAV del original no es válida; se conserva la cuenta actual de este programa"
 
-#. upstream_backup.rs:664
+#. upstream_backup.rs:657
 msgid "延迟测试"
 msgstr "Prueba de latencia"
 
-#. upstream_backup.rs:820
+#. upstream_backup.rs:813
 msgid "按需连接"
 msgstr "Conexión a demanda"
 
-#. upstream_backup.rs:827
+#. upstream_backup.rs:820
 msgid "快捷键"
 msgstr "Atajos"
 
-#. upstream_backup.rs:973
+#. upstream_backup.rs:966
 msgid "原版 MITM 模块不是 UTF-8"
 msgstr "Un módulo MITM del original no es UTF-8"
 

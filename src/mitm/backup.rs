@@ -160,6 +160,7 @@ impl Saved {
             index,
             old_index,
             replaced,
+            overwritten: Vec::new(),
             paths: Vec::new(),
             index_changed: false,
             committed: false,
@@ -172,15 +173,46 @@ impl Saved {
         let mut id = chrono::Utc::now().timestamp_millis().max(1);
         let mut incoming = self.modules.clone();
         incoming.sort_by_key(|m| (m.order.is_none(), m.order.unwrap_or(0), m.id));
-        for (position, mut row) in incoming.into_iter().enumerate() {
-            while rows.iter().any(|r| r.id == id)
-                || root.join("modules").join(format!("{id}.txt")).exists()
-            {
-                id = id.checked_add(1).context("MITM 模块 ID 已耗尽")?;
+        let mut added = 0i64;
+        for mut row in incoming {
+            // RestoreStrategy.compatible writes with insertOnConflictUpdate:
+            // a module this device already has under the same id is updated
+            // in place, keeping its position.
+            if let Some(at) = rows.iter().position(|r| r.id == row.id) {
+                let path = root.join("modules").join(row.filename());
+                if let Some(text) = self.bodies.get(&row.id.to_string()) {
+                    guard.overwrite(&path, text.as_bytes())?;
+                    let content = super::module::parse(text, &row.arguments, &row.resources);
+                    row.scripts = content.declared_script_lines.len();
+                    row.asks_consent = content.asks_consent();
+                } else if row.url.is_some() && rows[at].url == row.url {
+                    // A remote module's cached text stays until it updates.
+                    row.scripts = rows[at].scripts;
+                    row.asks_consent = rows[at].asks_consent;
+                } else {
+                    row.asks_consent = true;
+                }
+                row.order = rows[at].order;
+                rows[at] = row;
+                continue;
             }
+            // The backup's own id when it is free, so restoring it again
+            // updates these rows instead of adding copies.
+            let taken = |id: i64| {
+                rows.iter().any(|r| r.id == id)
+                    || root.join("modules").join(format!("{id}.txt")).exists()
+            };
+            let slot = if row.id > 0 && !taken(row.id) {
+                row.id
+            } else {
+                while taken(id) {
+                    id = id.checked_add(1).context("MITM 模块 ID 已耗尽")?;
+                }
+                id
+            };
             if let Some(text) = self.bodies.get(&row.id.to_string()) {
                 guard.write_new(
-                    &root.join("modules").join(format!("{id}.txt")),
+                    &root.join("modules").join(format!("{slot}.txt")),
                     text.as_bytes(),
                 )?;
                 let content = super::module::parse(text, &row.arguments, &row.resources);
@@ -191,12 +223,9 @@ impl Saved {
                 // recheckConsent: a module whose file cannot be read asks.
                 row.asks_consent = true;
             }
-            row.id = id;
-            row.order = Some(
-                first_order
-                    .checked_add(position as i64 + 1)
-                    .context("MITM 模块顺序溢出")?,
-            );
+            row.id = slot;
+            added += 1;
+            row.order = Some(first_order.checked_add(added).context("MITM 模块顺序溢出")?);
             rows.push(row);
             id = id.checked_add(1).context("MITM 模块 ID 已耗尽")?;
         }
@@ -220,6 +249,8 @@ pub struct Installed {
     old_index: Option<Vec<u8>>,
     /// Module files of the rows a replacing restore dropped.
     replaced: Vec<PathBuf>,
+    /// Files a compatible restore updated in place, with their old bytes.
+    overwritten: Vec<(PathBuf, Option<Vec<u8>>)>,
     paths: Vec<PathBuf>,
     index_changed: bool,
     committed: bool,
@@ -233,6 +264,16 @@ impl Installed {
         self.paths.push(path.into());
         file.write_all(bytes)?;
         file.sync_all()?;
+        Ok(())
+    }
+    fn overwrite(&mut self, path: &Path, bytes: &[u8]) -> Result<()> {
+        let old = match fs::read(path) {
+            Ok(old) => Some(old),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error.into()),
+        };
+        self.overwritten.push((path.into(), old));
+        super::export::save(path, std::str::from_utf8(bytes)?)?;
         Ok(())
     }
     pub fn commit(&mut self) {
@@ -268,6 +309,12 @@ impl Drop for Installed {
         }
         for path in &self.paths {
             let _ = fs::remove_file(path);
+        }
+        for (path, old) in self.overwritten.iter().rev() {
+            let _ = match old {
+                Some(bytes) => fs::write(path, bytes),
+                None => fs::remove_file(path),
+            };
         }
     }
 }

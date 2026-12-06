@@ -78,7 +78,7 @@ fn names(path: &Path) -> BTreeSet<String> {
 }
 
 #[test]
-fn archive_roundtrip_keeps_local_attachments_excludes_downloads_and_ca_and_merges_ids() {
+fn archive_roundtrip_keeps_local_attachments_excludes_downloads_and_ca_and_updates_same_ids() {
     let source = Fixture::new();
     let target = Fixture::new();
     let attachment = fixture_modules(&source);
@@ -114,11 +114,14 @@ fn archive_roundtrip_keeps_local_attachments_excludes_downloads_and_ca_and_merge
     );
     let mut settings = Settings::default();
     tools::restore_backup(&target.0, &mut settings, &path).unwrap();
+    // RestoreStrategy.compatible (insertOnConflictUpdate): the backup's
+    // module 1 updates this device's module 1 in place.
     let rows = target.repo().list().unwrap();
-    assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].name, "Existing");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].name, "Local");
     let local = rows.iter().find(|r| r.name == "Local").unwrap();
-    assert_ne!(local.id, 1);
+    assert_eq!(local.id, 1);
+    assert!(!target.repo().read(1).unwrap().contains("existing.example"));
     assert!(!local.enabled);
     assert_eq!(local.arguments["Enabled"], "false");
     assert!(target
@@ -142,8 +145,10 @@ fn archive_roundtrip_keeps_local_attachments_excludes_downloads_and_ca_and_merge
         fs::read(target.0.dir.join("mitm/ca.key.dpapi")).unwrap(),
         b"LOCAL KEY"
     );
+    let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
     tools::restore_backup(&target.0, &mut settings, &path).unwrap();
-    assert_eq!(target.repo().list().unwrap().len(), 5);
+    let again: Vec<_> = target.repo().list().unwrap().iter().map(|r| r.id).collect();
+    assert_eq!(again, ids, "restoring the same backup again updates, not copies");
     assert_eq!(names(&target.0.dir.join("mitm/resources")).len(), 1);
 }
 

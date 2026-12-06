@@ -427,7 +427,6 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
 
     // profiles.
     let mut profiles = Vec::new();
-    let mut own_overrides = 0;
     {
         let mut stmt = db.prepare(&ordered(
             "profiles",
@@ -487,12 +486,9 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
                 serde_yaml::to_string(&Value::Mapping(y))?
             } else {
                 extension.rules = rules.iter().filter(|r| r.profile == Some(id)).filter_map(RuleRow::rule).collect();
-                if ["dns-override-keys", "ntp-override-keys", "sniffer-override-keys", "tun-override-keys"]
-                    .iter()
-                    .any(|k| overrides.get(*k).and_then(Json::as_array).is_some_and(|a| !a.is_empty()))
-                {
-                    own_overrides += 1;
-                }
+                // state/profile.dart profileOverrides: a subscription or file
+                // profile runs with the app's overrides, never its own row's,
+                // so those are left behind as upstream would ignore them.
                 match entry(archive, &format!("profiles/{id}.yaml"))? {
                     Some(bytes) => String::from_utf8(bytes).context("原版备份中的配置不是 UTF-8")?,
                     None => {
@@ -526,9 +522,6 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
     }
     if skipped_rules > 0 {
         notes.push(format!("{skipped_rules} 条全局规则无法识别，未恢复"));
-    }
-    if own_overrides > 0 {
-        notes.push(format!("{own_overrides} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"));
     }
     let mitm = mitm_modules(db, archive)?;
     let mut restored = settings.clone();

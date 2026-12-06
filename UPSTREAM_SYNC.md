@@ -383,3 +383,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 日志列表方向（2026-12-06）
 
 `lib/views/logs.dart:_buildList`（RecordFeedList `reverse: true`，FixedList 追加在尾部）、prism_ui `scroll.dart:ScrollToEndBox`（跟随即 maxScrollExtent，反向轴上是顶部）→ `src/log_ui.rs`（行按最新在前，`at_end` 判断顶部；暂停时 `render_counts` 只更新计数）、`ui/app.slint`（跟随定位到 content-y 0，提示“滚动到顶部继续”）。适配：Slint 的 content-y 从顶部计算，新行插在上方会推动正在阅读的位置，因此暂停期间不插入新行；原版在反向轴上可以直接向上滚到这些记录。
+
+## 备份“兼容”恢复的 MITM 模块（2026-12-06）
+
+`lib/providers/actions/backup.dart`（RestoreStrategy.compatible 以 insertOnConflictUpdate 写入）、`lib/providers/state/profile.dart:profileOverrides`（非自定义配置只用应用级覆写）→ `src/mitm/backup.rs:Saved::install`（同 ID 模块就地更新并保留位置，失败时还原被覆盖的文件；新模块在 ID 空闲时沿用备份 ID）、`src/upstream_backup.rs`（不再提示订阅 / 文件配置自带覆写未恢复）。共享节点因本程序无 ID 仍按定义 / 名称处理。

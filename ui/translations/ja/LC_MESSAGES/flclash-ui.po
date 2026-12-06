@@ -4160,19 +4160,19 @@ msgstr "MITM バックアップの添付ファイルが無効です"
 msgid "MITM 备份附件编码或哈希无效"
 msgstr "MITM バックアップの添付ファイルのエンコードまたはハッシュが無効です"
 
-#. mitm/backup.rs:179
+#. mitm/backup.rs:209
 msgid "MITM 模块 ID 已耗尽"
 msgstr "MITM モジュール ID を使い切りました"
 
-#. mitm/backup.rs:198
+#. mitm/backup.rs:228
 msgid "MITM 模块顺序溢出"
 msgstr "MITM モジュールの並び順がオーバーフローしました"
 
-#. mitm/backup.rs:207
+#. mitm/backup.rs:236
 msgid "本机 MITM 附件内容与备份不符"
 msgstr "ローカルの MITM 添付ファイルがバックアップと異なります"
 
-#. mitm/backup.rs:265
+#. mitm/backup.rs:306
 msgid "MITM 备份索引回滚失败；保留模块文件供恢复"
 msgstr "MITM バックアップのインデックスのロールバックに失敗しました。復旧のためモジュールファイルは保持されます"
 
@@ -6496,47 +6496,43 @@ msgstr "上流のバックアップのデータベースを開けません"
 msgid "本地 mrs 规则集合“{}”没有源文本，未恢复"
 msgstr "ローカルの mrs ルールセット「{}」にはソーステキストがないため、復元されませんでした"
 
-#. upstream_backup.rs:497
+#. upstream_backup.rs:493
 msgid "原版备份中的配置不是 UTF-8"
 msgstr "上流のバックアップ内のプロファイルが UTF-8 ではありません"
 
-#. upstream_backup.rs:499
+#. upstream_backup.rs:495
 msgid "配置“{}”的文件不在备份中，未恢复"
 msgstr "プロファイル「{}」のファイルがバックアップにないため、復元されませんでした"
 
-#. upstream_backup.rs:528
+#. upstream_backup.rs:524
 msgid "{} 条全局规则无法识别，未恢复"
 msgstr "{} 件のグローバルルールを認識できず、復元されませんでした"
 
-#. upstream_backup.rs:531
-msgid "{} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"
-msgstr "{} 件の購読 / ファイルプロファイルの DNS などの上書きは復元されませんでした"
-
-#. upstream_backup.rs:597
+#. upstream_backup.rs:590
 msgid "原版的{}设置无效，沿用本程序当前设置"
 msgstr "上流の {} 設定が無効なため、このプログラムの現在の設定を保持します"
 
-#. upstream_backup.rs:643
+#. upstream_backup.rs:636
 msgid "原版的语言（{}）尚未移植，沿用本程序当前语言"
 msgstr "上流の言語（{}）はまだ移植されていないため、このプログラムの現在の言語を保持します"
 
-#. upstream_backup.rs:652
+#. upstream_backup.rs:645
 msgid "原版的 WebDAV 账号无效，沿用本程序当前账号"
 msgstr "上流の WebDAV アカウントが無効なため、このプログラムの現在のアカウントを保持します"
 
-#. upstream_backup.rs:664
+#. upstream_backup.rs:657
 msgid "延迟测试"
 msgstr "遅延テスト"
 
-#. upstream_backup.rs:820
+#. upstream_backup.rs:813
 msgid "按需连接"
 msgstr "オンデマンド接続"
 
-#. upstream_backup.rs:827
+#. upstream_backup.rs:820
 msgid "快捷键"
 msgstr "ホットキー"
 
-#. upstream_backup.rs:973
+#. upstream_backup.rs:966
 msgid "原版 MITM 模块不是 UTF-8"
 msgstr "上流の MITM モジュールが UTF-8 ではありません"
 
