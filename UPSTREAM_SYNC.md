@@ -367,3 +367,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 第二阶段（2026-12-06）：Rust 源码中的中文字面量（测试与预览除外，`scripts/i18n-ignore.txt` 排除数据性文本）一并收入目录，格式串的占位符统一为 `{}`。Rust 内部始终保存中文原文，翻译只在显示处进行：`I18n.t` 先查整句，再按 `{}` 模板匹配（值递归翻译，译文可用 `{0}` 调序），最后按换行、`: `、`；`、` · `、`，` 拆分逐段翻译；结果有界缓存。显示 Rust 文字的 Slint 绑定（错误、提示、表单标题、列表说明等）包上 `I18n.t`，名称、主机、日志与正文等数据不包。托盘菜单与文件对话框在 Rust 侧调用 `i18n::t`。
 
 第三阶段（2026-12-06）：按 `lib/l10n/l10n.dart:supportedLocales` 加入 es / fr / ja / ko / ru，选项名取 `LocaleL10n.label` 对应的 arb 键（en、es、fr、ja、ko、ru、zhCN）。`i18n-extract.py` 对每种语言先用原版 arb 中文逐字匹配，再用本项目英文译文匹配原版 `intl_en.arb` 的值取同键译文（中文措辞与原版不同的条目），其余由本项目翻译。新增界面文字后须为全部六种语言补译，脚本会报告未译条数。
+
+## 请求页浮动滚动条（2026-12-06）
+
+`lib/features/connection/record_feed.dart:RecordFeedView`（FloatingScrollbar，hintBuilder 取 `timeAt(fraction)?.showFull`）、`lib/views/connection/requests.dart:_rows.atFraction`、`lib/common/datetime.dart:showFull` → `ui/connections.slint` 列表覆盖层复用 `ui/log-scrollbar.slint`，计时器（显示 1200ms、提示 500ms）放在 Slint `Timer` 中；`ConnRow.time` 由 `src/connections_ui.rs:full_time`、`src/dns_ui.rs`、`src/http_ui.rs` 填入（本地时间 `%Y-%m-%d %H:%M:%S`）。适配：原版按记录数组取比例位置，本程序的行模型含分钟标题行，标题行取该组第一条记录的时间。拖动或轨道翻页后按是否在顶部发送 follow / unfollow，与原生滚动一致。

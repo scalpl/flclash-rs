@@ -6,10 +6,11 @@
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
+import { LogScrollbar } from "log-scrollbar.slint";
 
 /// A row: a minute header when `minute` is set, else a connection.
 export struct ConnLabel { text:string, error:bool }
-export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool, tone:string, icon:image, has-icon:bool }
+export struct ConnRow { id:string, minute:string, title:string, letter:string, text:string, chips:[ConnLabel], primary:string, secondary:string, active:bool, has-host:bool, has-app:bool, tone:string, icon:image, has-icon:bool, time:string }
 export struct ConnStatus { key:string, label:string, count:string }
 export struct ConnChip { key:string, operator:string, value:string }
 export struct ConnConditionRow { title:string, chips:[ConnChip] }
@@ -266,13 +267,27 @@ export component ConnectionsView inherits Rectangle {
         }
         if !root.following && root.rows.length > 0: Rectangle {height:32px;border-radius:16px;background:root.chosen;
             Text {text:@tr("回到最新");color:root.accent;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-            TouchArea {mouse-cursor:pointer;clicked=>{list.viewport-y=0px;root.event("follow","","");}}
+            TouchArea {mouse-cursor:pointer;clicked=>{list.content-y=0px;root.event("follow","","");}}
         }
         if root.rows.length == 0: Rectangle {vertical-stretch:1;
             Text {text:I18n.t(root.empty-text);color:root.muted;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;font-size: 14px * Appearance.text-scale;}
         }
-        list := ListView {vertical-stretch:1;visible:root.rows.length > 0;
-            scrolled=>{root.event(self.viewport-y >= -1px ? "follow" : "unfollow","","");}
+        // RecordFeedView: FloatingScrollbar whose hint is the record's time.
+        list-box := Rectangle {vertical-stretch:1;visible:root.rows.length > 0;
+          property <length> extent:max(0px,list.content-height - list.visible-height);
+          property <bool> bar-shown; property <bool> hint-shown;
+          bar-idle := Timer {interval:1200ms;running:false;triggered=>{self.stop();if !bar.dragging && !bar.hovered {list-box.bar-shown=false;}}}
+          hint-idle := Timer {interval:500ms;running:false;triggered=>{self.stop();if !bar.dragging {list-box.hint-shown=false;}}}
+          function activity() {
+            if self.extent <= 0px {self.bar-shown=false;self.hint-shown=false;return;}
+            self.bar-shown=true;bar-idle.stop();bar-idle.start();
+          }
+          function seek(delta:float) {
+            list.content-y=clamp(list.content-y + delta * 1px,-self.extent,0px);
+            root.event(list.content-y >= -1px ? "follow" : "unfollow","","");
+          }
+          list := ListView {width:parent.width;height:parent.height;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
+            scrolled=>{root.event(self.content-y >= -1px ? "follow" : "unfollow","","");}
             for row in root.rows: Rectangle {height:row.minute != "" ? 32px : 60px;
                 if row.minute != "": Text {x:16px;text:row.minute;color:root.muted;vertical-alignment:bottom;height:parent.height - 6px;font-size: 12px * Appearance.text-scale;font-weight:600;}
                 if row.minute == "": Rectangle {x:4px;width:parent.width - 8px;border-radius:12px;
@@ -306,6 +321,21 @@ export component ConnectionsView inherits Rectangle {
                     accessible-role:list-item;accessible-label:row.title + " " + row.primary;accessible-action-default=>{root.event("select",row.id,"");}
                 }
             }
+          }
+          bar := LogScrollbar {width:parent.width;height:parent.height;extent:list-box.extent;offset:list.content-y;
+            present:list-box.bar-shown;hint-visible:list-box.hint-shown;
+            hint:list-box.extent > 0px ? root.rows[Math.round(clamp(-list.content-y / list-box.extent,0,1) * (root.rows.length - 1))].time : "";
+            ink:root.ink;surface:root.card;dark:root.dark;
+            activity=>{list-box.activity();}
+            hover(value)=>{list-box.activity();}
+            scrub(kind,delta)=>{
+              if kind == "start" {hint-idle.stop();list-box.hint-shown=true;}
+              if kind == "move" {list-box.seek(delta);}
+              if kind == "end" {hint-idle.stop();hint-idle.start();}
+              list-box.activity();
+            }
+            wheel(delta)=>{list-box.seek(delta);}
+          }
         }
     }
     // RequestsDetailPane beside the list, or the selection's side sheet.

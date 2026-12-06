@@ -3924,6 +3924,35 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_page(3);
     frame(&app, &surface, dir, "connections-three-segments")?;
+    // RecordFeedView's FloatingScrollbar: dragging shows the record's time.
+    let many: Vec<Tracker> = (0..150)
+        .map(|i| tracker(&format!("m{i}"), &format!("host{i}.example.invalid"), "app.exe", &["DIRECT"], 3600 - i * 20, Some(3590 - i * 20), None, 100, 200))
+        .collect();
+    controller.accept(&app, Some(std::sync::Arc::new(many)), None);
+    controller.event(&app, "select", "", "", &sink);
+    frame(&app, &surface, dir, "connections-scrollbar-top")?;
+    {
+        use slint::platform::WindowEvent;
+        let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+        let seen = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let log = seen.clone();
+        app.on_conn_event(move |kind, _, _| log.borrow_mut().push(kind.to_string()));
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(623.0, 205.0) });
+        app.window().dispatch_event(WindowEvent::PointerPressed { position: at(623.0, 205.0), button: Left });
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(623.0, 330.0) });
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(623.0, 455.0) });
+        frame(&app, &surface, dir, "connections-scrollbar-drag")?;
+        assert_eq!(seen.borrow().last().map(String::as_str), Some("unfollow"), "dragging the thumb leaves the newest rows");
+        app.set_dark(true);
+        frame(&app, &surface, dir, "connections-scrollbar-drag-dark")?;
+        app.set_dark(false);
+        app.window().dispatch_event(WindowEvent::PointerReleased { position: at(623.0, 455.0), button: Left });
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(900.0, 600.0) });
+        std::thread::sleep(std::time::Duration::from_millis(1400));
+        frame(&app, &surface, dir, "connections-scrollbar-idle")?;
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        frame(&app, &surface, dir, "connections-scrollbar-faded")?;
+    }
     // The page's style switch (user-authorised): v0.9.4's running / recent
     // table under the segment bar, then back to the list.
     let effects = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));

@@ -157,6 +157,11 @@ fn chips(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ModelRc<crate::Conn
     model(out)
 }
 
+/// DateTime.showFull: the scrollbar hint's local time.
+pub(crate) fn full_time(at: DateTime<Utc>) -> String {
+    at.with_timezone(&Local).format("%Y-%m-%d %H:%M:%S").to_string()
+}
+
 fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
     let host = meta(t, "host");
     let process = meta(t, "process");
@@ -175,7 +180,9 @@ fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
         active,
         has_host: !host.is_empty(),
         has_app: !process.is_empty(),
-        tone: "".into(), ..Default::default()
+        tone: "".into(),
+        time: full_time(t.start).into(),
+        ..Default::default()
     }
 }
 
@@ -229,7 +236,7 @@ impl Controller {
             while j < picked.len() && picked[j].0.start.with_timezone(&Local).format("%H:%M").to_string() == minute {
                 j += 1;
             }
-            rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), ..Default::default() });
+            rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), time: full_time(picked[i].0.start).into(), ..Default::default() });
             rows.extend(picked[i..j].iter().map(|(t, n)| {
                 let mut row = row_of(t, *n, now);
                 if let Some(image) = self.icon_of(t) {

@@ -285,7 +285,9 @@ fn row_of(q: &DnsQuery) -> ConnRow {
         active: false,
         has_host: true,
         has_app: !q.answers.is_empty(),
-        tone: "".into(), ..Default::default()
+        tone: "".into(),
+        time: local(q.time, "%Y-%m-%d %H:%M:%S").into(),
+        ..Default::default()
     }
 }
 
@@ -336,7 +338,7 @@ impl Controller {
             while j < shown.len() && local(shown[j].time, "%H:%M") == minute {
                 j += 1;
             }
-            rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), ..Default::default() });
+            rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), time: local(shown[i].time, "%Y-%m-%d %H:%M:%S").into(), ..Default::default() });
             rows.extend(shown[i..j].iter().map(|q| row_of(q)));
             i = j;
         }

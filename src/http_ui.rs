@@ -295,6 +295,7 @@ fn row_of(e: &MitmExchangeSummary) -> ConnRow {
         tone: tone.into(),
         has_host: true,
         has_app: false,
+        time: start_of(e).map(crate::connections_ui::full_time).unwrap_or_default().into(),
         ..Default::default()
     }
 }
@@ -329,7 +330,7 @@ impl Controller {
             while j < shown.len() && minute(shown[j]) == m {
                 j += 1;
             }
-            rows.push(ConnRow { minute: format!("{m}  {}", j - i).into(), ..Default::default() });
+            rows.push(ConnRow { minute: format!("{m}  {}", j - i).into(), time: start_of(shown[i]).map(crate::connections_ui::full_time).unwrap_or_default().into(), ..Default::default() });
             rows.extend(shown[i..j].iter().map(|e| row_of(e)));
             i = j;
         }
