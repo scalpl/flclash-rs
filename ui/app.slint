@@ -1639,6 +1639,17 @@ export component AppWindow inherits Window {
     in property <string> update-channel: "stable";
     // appSetting.locale: "" is 默认 (the system language).
     in property <string> locale: "";
+    // LocaleL10n.label: each supported locale's name in the current language.
+    pure function locale-label(code: string) -> string {
+        if code == "en" { return @tr("英语"); }
+        if code == "es" { return @tr("西班牙语"); }
+        if code == "fr" { return @tr("法语"); }
+        if code == "ja" { return @tr("日语"); }
+        if code == "ko" { return @tr("韩语"); }
+        if code == "ru" { return @tr("俄语"); }
+        if code == "zh" { return @tr("中文简体"); }
+        return @tr("默认");
+    }
     in property <bool> update-checking;
     in property <string> update-kind;
     in property <bool> update-user;
@@ -2222,7 +2233,7 @@ export component AppWindow inherits Window {
                     Heading { text: @tr("设置"); }
                     Card { height: 392px;
                         VerticalLayout { spacing: 0px;
-                            MenuRow { label: @tr("语言"); detail: root.locale == "" ? @tr("默认") : root.locale == "en" ? @tr("英语") : @tr("中文简体"); has-submenu: false; clicked => { locale-popup.show(); } }
+                            MenuRow { label: @tr("语言"); detail: root.locale-label(root.locale); has-submenu: false; clicked => { locale-popup.show(); } }
                             MenuRow { label: @tr("主题"); detail: root.dark ? @tr("深色") : @tr("浅色"); clicked => { root.page=8; root.navigate(8); } }
                             MenuRow { label: @tr("快捷键管理"); clicked => { root.page=17; root.navigate(17); } }
                             MenuRow { label: @tr("备份与恢复"); detail: @tr("本地 / WebDAV"); clicked => { root.page=10; root.navigate(10); root.tool-action("dav-ping","","","",""); } }
@@ -2236,7 +2247,7 @@ export component AppWindow inherits Window {
                         MenuRow { label: @tr("免责声明"); clicked => { root.page=14; root.navigate(14); } }
                         MenuRow { label: @tr("关于"); clicked => { root.page=13; root.navigate(13); } }
                     } }
-                    Caption { text: @tr("功能迁移中：其他语言、完整主题与部分高级交互仍待移植。"); wrap: word-wrap; }
+                    Caption { text: @tr("功能迁移中：完整主题与部分高级交互仍待移植。"); wrap: word-wrap; }
                 }
             }
             if root.page == 7: ScrollView {
@@ -3042,13 +3053,17 @@ export component AppWindow inherits Window {
         }
     }
     // _LocaleItem: ListItem.options over [null, ...supportedLocales], each
-    // shown by its l10n label; this build ships English and Chinese.
-    locale-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 3 * 48px + 40px; close-policy: close-on-click-outside;
+    // shown by its l10n label (LocaleL10n.label).
+    locale-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: min(16px + 8 * 48px + 40px, root.height - 32px); close-policy: close-on-click-outside;
         Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             HorizontalLayout { height: 40px; padding-left: 14px; Text { text: @tr("语言"); color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
-            for code in ["", "en", "zh"]: MenuRow { height: 48px; label: code == "" ? @tr("默认") : code == "en" ? @tr("英语") : @tr("中文简体"); has-submenu: false; detail: root.locale == code ? "✓" : "";
-                clicked => { root.tool-action("locale", code, "", "", ""); locale-popup.close(); }
+            Flickable { viewport-height: 8 * 48px;
+                VerticalLayout {
+                    for code in ["", "en", "es", "fr", "ja", "ko", "ru", "zh"]: MenuRow { height: 48px; label: root.locale-label(code); has-submenu: false; detail: root.locale == code ? "✓" : "";
+                        clicked => { root.tool-action("locale", code, "", "", ""); locale-popup.close(); }
+                    }
+                }
             }
         }
     }

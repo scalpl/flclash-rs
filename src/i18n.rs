@@ -10,20 +10,23 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
 /// A language shipped with this build: its locale code (upstream's
-/// `Locale.toString()`) and its catalog. Upstream's other languages are added
-/// as their catalogs are translated.
+/// `Locale.toString()`) and its catalog.
 struct Catalog {
     code: &'static str,
     source: &'static str,
 }
 
-const CATALOGS: &[Catalog] = &[Catalog {
-    code: "en",
-    source: include_str!("../ui/translations/en/LC_MESSAGES/flclash-ui.po"),
-}];
+const CATALOGS: &[Catalog] = &[
+    Catalog { code: "en", source: include_str!("../ui/translations/en/LC_MESSAGES/flclash-ui.po") },
+    Catalog { code: "es", source: include_str!("../ui/translations/es/LC_MESSAGES/flclash-ui.po") },
+    Catalog { code: "fr", source: include_str!("../ui/translations/fr/LC_MESSAGES/flclash-ui.po") },
+    Catalog { code: "ja", source: include_str!("../ui/translations/ja/LC_MESSAGES/flclash-ui.po") },
+    Catalog { code: "ko", source: include_str!("../ui/translations/ko/LC_MESSAGES/flclash-ui.po") },
+    Catalog { code: "ru", source: include_str!("../ui/translations/ru/LC_MESSAGES/flclash-ui.po") },
+];
 
 /// The locale codes the 语言 option offers after 默认, in upstream's
-/// supportedLocales order (en … zh) limited to what this build ships.
+/// supportedLocales order (en, es, fr, ja, ko, ru, zh).
 pub fn supported() -> Vec<&'static str> {
     let mut codes: Vec<_> = CATALOGS.iter().map(|c| c.code).collect();
     codes.push("zh");
@@ -426,7 +429,15 @@ mod tests {
     fn resolves_codes_and_formats_placeholders() {
         assert_eq!(resolve(Some("zh_CN")), "zh");
         assert_eq!(resolve(Some("en")), "en");
-        assert_eq!(resolve(Some("ko")), "en");
+        assert_eq!(resolve(Some("ko")), "ko");
+        assert_eq!(resolve(Some("ja_JP")), "ja");
+        assert_eq!(resolve(Some("de")), "en");
+        assert_eq!(stored("ru"), Some(Some("ru".to_string())));
+        assert_eq!(stored("de"), None);
+        for (code, text) in [("es", "Idioma"), ("fr", "Langue"), ("ja", "言語"), ("ko", "언어"), ("ru", "Язык")] {
+            select(code);
+            assert_eq!(t("语言"), text);
+        }
         select("zh");
         assert_eq!(tf("已选择 {} 项", &[&3]), "已选择 3 项");
         select("en");

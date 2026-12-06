@@ -1,0 +1,7745 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. app.slint:88
+msgid "搜索代理"
+msgstr "Поиск прокси"
+
+#. app.slint:101
+msgid "关闭搜索"
+msgstr "Закрыть поиск"
+
+#. app.slint:208
+msgid "跟随系统"
+msgstr "Как в системе"
+
+#. app.slint:310
+msgid "复制完整消息"
+msgstr "Копировать сообщение целиком"
+
+#. app.slint:322
+msgid "实时速率"
+msgstr "Текущая скорость"
+
+#. app.slint:336
+msgid "测试此节点延迟"
+msgstr "Проверить задержку этого прокси"
+
+#. app.slint:385
+msgid "首选"
+msgstr "Предпочтительный"
+
+#. app.slint:385
+msgid "选择"
+msgstr "Выбрать"
+
+#. app.slint:386
+msgid "添加到本地代理"
+msgstr "Добавить в локальные прокси"
+
+#. app.slint:450
+msgid "没有匹配节点"
+msgstr "Нет подходящих прокси"
+
+#. app.slint:531
+msgid "重置列宽"
+msgstr "Сбросить ширину столбцов"
+
+#. app.slint:583
+msgid "复制主机"
+msgstr "Копировать хост"
+
+#. app.slint:584
+msgid "复制目标地址"
+msgstr "Копировать адрес назначения"
+
+#. app.slint:585
+msgid "关闭连接"
+msgstr "Закрыть соединение"
+
+#. app.slint:699
+msgid "选择策略组"
+msgstr "Выбрать группу прокси"
+
+#. app.slint:704
+msgid "正在加载策略组…"
+msgstr "Загрузка групп прокси…"
+
+#. app.slint:704
+msgid "当前模式没有可显示策略组"
+msgstr "В этом режиме нет групп прокси для показа"
+
+#. app.slint:704
+msgid "连接内核后显示策略组"
+msgstr "Группы прокси появятся после подключения ядра"
+
+#. app.slint:710
+msgid "当前策略组没有匹配节点"
+msgstr "В этой группе нет подходящих прокси"
+
+#. app.slint:980
+msgid "连接"
+msgstr "Соединения"
+
+#. app.slint:990
+msgid "连接详情"
+msgstr "Сведения о соединении"
+
+#. app.slint:990
+msgid "关闭详情"
+msgstr "Закрыть сведения"
+
+#. app.slint:1262
+msgid "字体"
+msgstr "Шрифт"
+
+#. app.slint:1264
+msgid "默认"
+msgstr "По умолчанию"
+
+#. app.slint:1267
+msgid "未找到已安装字体"
+msgstr "Установленные шрифты не найдены"
+
+#. app.slint:1267
+msgid "已安装字体"
+msgstr "Установленные шрифты"
+
+#. app.slint:1280
+msgid "编辑"
+msgstr "Редактировать"
+
+#. app.slint:1281
+msgid "删除"
+msgstr "Удалить"
+
+#. app.slint:1298
+msgid "添加"
+msgstr "Добавить"
+
+#. app.slint:1299
+msgid "用户代理"
+msgstr "User-Agent"
+
+#. app.slint:1303
+msgid "取消"
+msgstr "Отмена"
+
+#. app.slint:1304
+msgid "确定"
+msgstr "Подтвердить"
+
+#. app.slint:1319
+msgid "提示"
+msgstr "Подсказка"
+
+#. app.slint:1320
+msgid "确定删除当前用户代理吗？"
+msgstr "Удалить этот User-Agent?"
+
+#. app.slint:1331
+msgid "确定要重置吗？"
+msgstr "Вы уверены, что хотите выполнить сброс?"
+
+#. app.slint:1331
+msgid "确定删除当前颜色吗？"
+msgstr "Удалить этот цвет?"
+
+#. app.slint:1334
+msgid "重置"
+msgstr "Сброс"
+
+#. app.slint:1346
+msgid "延迟测试超时"
+msgstr "Тайм-аут теста задержки"
+
+#. app.slint:1357
+msgid "配色风格"
+msgstr "Стиль палитры"
+
+#. app.slint:1358
+msgid "鲜明"
+msgstr "Яркий"
+
+#. app.slint:1358
+msgid "氛围"
+msgstr "Тонированный"
+
+#. app.slint:1358
+msgid "柔和"
+msgstr "Мягкий"
+
+#. app.slint:1358
+msgid "单色"
+msgstr "Монохром"
+
+#. app.slint:1369
+msgid "自定义颜色"
+msgstr "Свой цвет"
+
+#. app.slint:1384
+msgid "十六进制"
+msgstr "Hex"
+
+#. app.slint:1394
+msgid "网格"
+msgstr "Сетка"
+
+#. app.slint:1394
+msgid "光谱"
+msgstr "Спектр"
+
+#. app.slint:1394
+msgid "滑块"
+msgstr "Ползунки"
+
+#. app.slint:1436
+msgid "色相"
+msgstr "Оттенок"
+
+#. app.slint:1440
+msgid "饱和度"
+msgstr "Насыщенность"
+
+#. app.slint:1444
+msgid "亮度"
+msgstr "Яркость"
+
+#. app.slint:1644
+msgid "英语"
+msgstr "Английский"
+
+#. app.slint:1645
+msgid "西班牙语"
+msgstr "Испанский"
+
+#. app.slint:1646
+msgid "法语"
+msgstr "Французский"
+
+#. app.slint:1647
+msgid "日语"
+msgstr "Японский"
+
+#. app.slint:1648
+msgid "韩语"
+msgstr "Корейский"
+
+#. app.slint:1649
+msgid "俄语"
+msgstr "Русский"
+
+#. app.slint:1650
+msgid "中文简体"
+msgstr "Упрощённый китайский"
+
+#. app.slint:1723
+msgid "仪表盘"
+msgstr "Панель"
+
+#. app.slint:1723
+msgid "代理"
+msgstr "Прокси"
+
+#. app.slint:1723
+msgid "配置"
+msgstr "Профиль"
+
+#. app.slint:1723
+msgid "请求"
+msgstr "Запросы"
+
+#. app.slint:1723
+msgid "日志"
+msgstr "Логи"
+
+#. app.slint:1723
+msgid "工具"
+msgstr "Инструменты"
+
+#. app.slint:1734
+msgid "内核已连接"
+msgstr "Ядро подключено"
+
+#. app.slint:1734
+msgid "内核未连接"
+msgstr "Ядро не подключено"
+
+#. app.slint:1743
+msgid "返回进阶配置"
+msgstr "Назад к расширенной настройке"
+
+#. app.slint:1744
+msgid "返回常规"
+msgstr "Назад к общим"
+
+#. app.slint:1745
+msgid "返回选项"
+msgstr "Назад к параметрам"
+
+#. app.slint:1746
+msgid "返回抓包"
+msgstr "Назад к захвату HTTP"
+
+#. app.slint:1747
+msgid "返回交换记录"
+msgstr "Назад к обменам"
+
+#. app.slint:1748
+msgid "返回请求"
+msgstr "Назад к запросам"
+
+#. app.slint:1748
+msgid "返回工具"
+msgstr "Назад к инструментам"
+
+#. app.slint:1749
+msgid "运行中"
+msgstr "Работает"
+
+#. app.slint:1749
+msgid "规则"
+msgstr "Правило"
+
+#. app.slint:1749
+msgid "内核连接"
+msgstr "Подключение к ядру"
+
+#. app.slint:1749
+msgid "主题"
+msgstr "Тема"
+
+#. app.slint:1749
+msgid "常规"
+msgstr "Общие"
+
+#. app.slint:1749
+msgid "备份与恢复"
+msgstr "Резервное копирование и восстановление"
+
+#. app.slint:1749
+msgid "进阶配置"
+msgstr "Расширенная конфигурация"
+
+#. app.slint:1749
+msgid "资源"
+msgstr "Ресурсы"
+
+#. app.slint:1749
+msgid "关于"
+msgstr "О программе"
+
+#. app.slint:1749
+msgid "免责声明"
+msgstr "Отказ от ответственности"
+
+#. app.slint:1749
+msgid "最近请求"
+msgstr "Последние запросы"
+
+#. app.slint:1749
+msgid "DNS 查询"
+msgstr "DNS-запросы"
+
+#. app.slint:1749
+msgid "快捷键管理"
+msgstr "Горячие клавиши"
+
+#. app.slint:1749
+msgid "选项"
+msgstr "Опции"
+
+#. app.slint:1749
+msgid "MITM 交换"
+msgstr "Обмен MITM"
+
+#. app.slint:1749
+msgid "MITM 模块"
+msgstr "Модули MITM"
+
+#. app.slint:1749
+msgid "查看正文"
+msgstr "Показать тело"
+
+#. app.slint:1749
+msgid "抓包"
+msgstr "Захват HTTP"
+
+#. app.slint:1749
+msgid "主机名"
+msgstr "Имя хоста"
+
+#. app.slint:1749
+msgid "按需运行"
+msgstr "По условию"
+
+#. app.slint:1751
+msgid "搜索进程、目标、规则或出口"
+msgstr "Поиск по процессу, назначению, правилу или выходу"
+
+#. app.slint:1751
+msgid "搜索，或 host: path: method: status:"
+msgstr "Поиск или host: path: method: status:"
+
+#. app.slint:1751
+msgid "搜索，或 domain: type: initiator: upstream:"
+msgstr "Поиск или domain: type: initiator: upstream:"
+
+#. app.slint:1751
+msgid "搜索，或 host: app: exit: rule: net: ip:"
+msgstr "Поиск или host: app: exit: rule: net: ip:"
+
+#. app.slint:1754
+msgid "搜索请求"
+msgstr "Поиск запросов"
+
+#. app.slint:1764
+msgid "开启"
+msgstr "Включить"
+
+#. app.slint:1764
+msgid "仅保存在内存中"
+msgstr "Хранится только в памяти"
+
+#. app.slint:1766
+msgid "关闭"
+msgstr "Выключить"
+
+#. app.slint:1768
+msgid "最多记录条数"
+msgstr "Максимум записей"
+
+#. app.slint:1771
+msgid "关闭全部活动连接"
+msgstr "Закрыть все активные соединения"
+
+#. app.slint:1773
+msgid "清除DNS缓存"
+msgstr "Очистить кэш DNS"
+
+#. app.slint:1776
+msgid "分类"
+msgstr "Группировать по"
+
+#. app.slint:1776
+msgid "无"
+msgstr "Нет"
+
+#. app.slint:1776
+msgid "应用"
+msgstr "Приложение"
+
+#. app.slint:1776
+msgid "主机"
+msgstr "Хост"
+
+#. app.slint:1776
+msgid "出口"
+msgstr "Выход"
+
+#. app.slint:1779
+msgid "样式"
+msgstr "Стиль"
+
+#. app.slint:1780
+msgid "列表"
+msgstr "Список"
+
+#. app.slint:1782
+msgid "表格"
+msgstr "Таблица"
+
+#. app.slint:1790
+msgid "‹ 分类"
+msgstr "‹ Группировать по"
+
+#. app.slint:1800
+msgid "‹ 最多记录条数"
+msgstr "‹ Максимум записей"
+
+#. app.slint:1810
+msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
+msgstr "Закрыть все активные соединения ({})? Приложения переподключатся сами; текущие загрузки или звонки могут прерваться."
+
+#. app.slint:1821
+msgid "搜索日志消息或级别"
+msgstr "Поиск по сообщениям или уровням журнала"
+
+#. app.slint:1822
+msgid "搜索日志"
+msgstr "Поиск в журнале"
+
+#. app.slint:1824
+msgid "更多"
+msgstr "Ещё"
+
+#. app.slint:1828
+msgid "导出日志"
+msgstr "Экспорт логов"
+
+#. app.slint:1829
+msgid "日志级别"
+msgstr "Уровень логов"
+
+#. app.slint:1836
+msgid "‹ 日志级别"
+msgstr "‹ Уровень журнала"
+
+#. app.slint:1843
+msgid "清空日志"
+msgstr "Очистить журнал"
+
+#. app.slint:1850
+msgid "正在测试本组延迟"
+msgstr "Проверка задержки этой группы"
+
+#. app.slint:1850
+msgid "测试本组延迟"
+msgstr "Проверить задержку этой группы"
+
+#. app.slint:1861
+msgid "滚动到已选"
+msgstr "Прокрутить к выбранному"
+
+#. app.slint:1863
+msgid "图标样式"
+msgstr "Стиль значков"
+
+#. app.slint:1865
+msgid "隐藏超时代理"
+msgstr "Скрывать прокси с таймаутом"
+
+#. app.slint:1880
+msgid "更新全部订阅"
+msgstr "Обновить все подписки"
+
+#. app.slint:1881
+msgid "配置排序"
+msgstr "Сортировка профилей"
+
+#. app.slint:1883
+msgid "添加配置"
+msgstr "Добавить профиль"
+
+#. app.slint:1885
+msgid "处理中…"
+msgstr "Выполняется…"
+
+#. app.slint:1888
+msgid "实时状态"
+msgstr "Текущее состояние"
+
+#. app.slint:1903
+msgid "一键初始化并连接"
+msgstr "Настроить и подключить"
+
+#. app.slint:1904
+msgid "连接设置"
+msgstr "Параметры подключения"
+
+#. app.slint:1906
+msgid "关闭提示"
+msgstr "Скрыть"
+
+#. app.slint:1912
+msgid "实时连接"
+msgstr "Активные соединения"
+
+#. app.slint:1928
+msgid "状态"
+msgstr "Статус"
+
+#. app.slint:1928
+msgid "挂起中…"
+msgstr "Приостановлено…"
+
+#. app.slint:1928
+msgid "未连接"
+msgstr "Не подключено"
+
+#. app.slint:1932
+msgid "连接时长"
+msgstr "Подключено"
+
+#. app.slint:1932
+msgid "一键初始化"
+msgstr "Настроить"
+
+#. app.slint:1932
+msgid "检测出口"
+msgstr "Проверить внешний IP"
+
+#. app.slint:1945
+msgid "↑  上传"
+msgstr "↑  Отдача"
+
+#. app.slint:1946
+msgid "↓  下载"
+msgstr "↓  Загрузка"
+
+#. app.slint:1954
+msgid "出站模式"
+msgstr "Режим исходящего трафика"
+
+#. app.slint:1955
+msgid "全局"
+msgstr "Глобальный"
+
+#. app.slint:1955
+msgid "直连"
+msgstr "Прямой"
+
+#. app.slint:1960
+msgid "系统代理"
+msgstr "Системный прокси"
+
+#. app.slint:1964
+msgid "虚拟网卡"
+msgstr "TUN"
+
+#. app.slint:1971
+msgid "内网 IP"
+msgstr "Внутренний IP"
+
+#. app.slint:1971
+msgid "本地代理端口"
+msgstr "Локальный порт прокси"
+
+#. app.slint:1975
+msgid "{} 个配置"
+msgstr "Профилей: {}"
+
+#. app.slint:1975
+msgid "管理配置"
+msgstr "Управление профилями"
+
+#. app.slint:1979
+msgid "服务状态"
+msgstr "Состояние сервисов"
+
+#. app.slint:1979
+msgid "点击检测服务连通性"
+msgstr "Нажмите, чтобы проверить связь"
+
+#. app.slint:1983
+msgid "内存信息"
+msgstr "Память"
+
+#. app.slint:1983
+msgid "应用 GUI 工作集"
+msgstr "Рабочий набор интерфейса"
+
+#. app.slint:1983
+msgid "内核堆 {}"
+msgstr "Куча ядра {}"
+
+#. app.slint:1993
+msgid "{} 实时连接"
+msgstr "Активных соединений: {}"
+
+#. app.slint:1994
+msgid "{} 最近请求"
+msgstr "Недавних запросов: {}"
+
+#. app.slint:1995
+msgid "{} DNS查询"
+msgstr "DNS-запросов: {}"
+
+#. app.slint:2010
+msgid "策略组  {}"
+msgstr "Группы прокси  {}"
+
+#. app.slint:2010
+msgid "{} 超时"
+msgstr "Таймаут: {}"
+
+#. app.slint:2050
+msgid "暂无配置"
+msgstr "Профилей пока нет"
+
+#. app.slint:2050
+msgid "添加订阅 URL 或本地 YAML 配置"
+msgstr "Добавьте URL подписки или локальный профиль YAML"
+
+#. app.slint:2067
+msgid "更新中…"
+msgstr "Обновление…"
+
+#. app.slint:2069
+msgid "配置操作（也可右键）"
+msgstr "Действия с профилем (или правый клик)"
+
+#. app.slint:2074
+msgid "重命名"
+msgstr "Переименовать"
+
+#. app.slint:2074
+msgid "扩展"
+msgstr "Расширение"
+
+#. app.slint:2075
+msgid "同步"
+msgstr "Синхронизация"
+
+#. app.slint:2077
+msgid "运行配置"
+msgstr "Текущая конфигурация"
+
+#. app.slint:2081
+msgid "‹ 更多"
+msgstr "‹ Ещё"
+
+#. app.slint:2083
+msgid "复制链接"
+msgstr "Копировать ссылку"
+
+#. app.slint:2084
+msgid "二维码"
+msgstr "QR-код"
+
+#. app.slint:2085
+msgid "导出文件"
+msgstr "Экспорт файла"
+
+#. app.slint:2097
+msgid "搜索主机、进程或规则"
+msgstr "Поиск по хосту, процессу или правилу"
+
+#. app.slint:2097
+msgid "搜索规则"
+msgstr "Поиск правил"
+
+#. app.slint:2098
+msgid "关闭全部连接"
+msgstr "Закрыть все соединения"
+
+#. app.slint:2100
+msgid "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条"
+msgstr "Хост / процесс / цепочка / трафик · показано до 300"
+
+#. app.slint:2100
+msgid "类型 / 匹配内容 / 策略 · 最多显示 1000 条"
+msgstr "Тип / содержимое / политика · показано до 1000"
+
+#. app.slint:2101
+msgid "没有匹配记录"
+msgstr "Нет подходящих записей"
+
+#. app.slint:2101
+msgid "连接内核后显示数据"
+msgstr "Данные появятся после подключения ядра"
+
+#. app.slint:2156
+msgid "最近请求需要原版事件内核；通用控制器仅提供活动连接。"
+msgstr "Для недавних запросов нужно событийное ядро оригинала; обычный контроллер сообщает только активные соединения."
+
+#. app.slint:2157
+msgid "本地事件队列已丢弃 {} 项，记录可能不完整。"
+msgstr "Локальная очередь событий отбросила элементов: {}; записи могут быть неполными."
+
+#. app.slint:2161
+msgid "跟随最新记录"
+msgstr "Следить за новыми записями"
+
+#. app.slint:2164
+msgid "同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack"
+msgstr "Условия по одному полю объединяются через «или», по разным полям — через «и». Поиск понимает ту же запись, например host:github.com -app:chrome."
+
+#. app.slint:2175
+msgid "域名"
+msgstr "Домен"
+
+#. app.slint:2175
+msgid "记录类型"
+msgstr "Тип записи"
+
+#. app.slint:2175
+msgid "发起方"
+msgstr "Инициатор"
+
+#. app.slint:2175
+msgid "上游"
+msgstr "Вышестоящий сервер"
+
+#. app.slint:2177
+msgid "DNS详情"
+msgstr "Сведения DNS"
+
+#. app.slint:2185
+msgid "路径"
+msgstr "Путь"
+
+#. app.slint:2185
+msgid "方法"
+msgstr "Метод"
+
+#. app.slint:2185
+msgid "状态码"
+msgstr "Код ответа"
+
+#. app.slint:2199
+msgid " · 保留最近 5,000 条"
+msgstr " · хранятся последние 5000"
+
+#. app.slint:2199
+msgid " · 已暂停跟随，滚动到底部继续"
+msgstr " · слежение приостановлено, прокрутите вниз, чтобы продолжить"
+
+#. app.slint:2199
+msgid "重置筛选"
+msgstr "Сбросить фильтры"
+
+#. app.slint:2200
+msgid "开启日志输出"
+msgstr "Включить вывод журнала"
+
+#. app.slint:2232
+msgid "规则集合、代理集合与地理数据库"
+msgstr "Провайдеры правил, прокси и гео-базы"
+
+#. app.slint:2233
+msgid "设置"
+msgstr "Настройки"
+
+#. app.slint:2236
+msgid "语言"
+msgstr "Язык"
+
+#. app.slint:2237
+msgid "深色"
+msgstr "Тёмная"
+
+#. app.slint:2237
+msgid "浅色"
+msgstr "Светлая"
+
+#. app.slint:2239
+msgid "本地 / WebDAV"
+msgstr "Локально / WebDAV"
+
+#. app.slint:2240
+msgid "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"
+msgstr "Сеть, DNS, TUN, ядро, переопределения YAML и MITM"
+
+#. app.slint:2245
+msgid "其他"
+msgstr "Другое"
+
+#. app.slint:2250
+msgid "功能迁移中：完整主题与部分高级交互仍待移植。"
+msgstr "Перенос продолжается: полная тема и часть расширенных взаимодействий ещё не готовы."
+
+#. app.slint:2257
+msgid "控制器地址"
+msgstr "Адрес контроллера"
+
+#. app.slint:2259
+msgid "Secret（使用 Windows 当前用户加密保存）"
+msgstr "Секрет (зашифрован для текущего пользователя Windows)"
+
+#. app.slint:2261
+msgid "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"
+msgstr "Использовать событийное ядро оригинала (недавние запросы / записи DNS; перед переключением остановите и отключите)"
+
+#. app.slint:2262
+msgid "mihomo 可执行文件路径（通用模式与配置校验）"
+msgstr "Путь к mihomo (обычный режим и проверка конфигурации)"
+
+#. app.slint:2264
+msgid "导入 FlClash 配置副本并启动"
+msgstr "Импортировать копию профиля FlClash и запустить"
+
+#. app.slint:2266
+msgid "停止内核"
+msgstr "Остановить ядро"
+
+#. app.slint:2266
+msgid "启动内核"
+msgstr "Запустить ядро"
+
+#. app.slint:2267
+msgid "断开连接"
+msgstr "Отключить"
+
+#. app.slint:2269
+msgid "保存并连接"
+msgstr "Сохранить и подключить"
+
+#. app.slint:2276
+msgid "主题模式"
+msgstr "Режим темы"
+
+#. app.slint:2279
+msgid "立即应用并保存，重启后保持所选主题。"
+msgstr "Применяется и сохраняется сразу; тема сохранится после перезапуска."
+
+#. app.slint:2281
+msgid "纯黑模式"
+msgstr "Чисто чёрный режим"
+
+#. app.slint:2284
+msgid "标准"
+msgstr "Стандартный"
+
+#. app.slint:2285
+msgid "纯黑"
+msgstr "Чисто чёрный"
+
+#. app.slint:2287
+msgid "纯黑模式用于深色主题，页面背景为纯黑。"
+msgstr "Чистый чёрный применяется к тёмной теме и делает фон страницы чёрным."
+
+#. app.slint:2290
+msgid "主题色彩"
+msgstr "Цвет темы"
+
+#. app.slint:2339
+msgid "文本缩放"
+msgstr "Масштаб текста"
+
+#. app.slint:2344
+msgid "自定义"
+msgstr "Вручную"
+
+#. app.slint:2350
+msgid "应用内的文字将以这个大小显示"
+msgstr "Так будет выглядеть текст в приложении"
+
+#. app.slint:2367
+msgid "启动与后台"
+msgstr "Запуск и фоновая работа"
+
+#. app.slint:2369
+msgid "自启动"
+msgstr "Автозапуск"
+
+#. app.slint:2370
+msgid "静默启动"
+msgstr "Тихий запуск"
+
+#. app.slint:2371
+msgid "自动运行"
+msgstr "Автовключение"
+
+#. app.slint:2373
+msgid "退出时最小化"
+msgstr "Сворачивать при выходе"
+
+#. app.slint:2375
+msgid "自动运行会在打开应用时启动代理。"
+msgstr "Автовключение запускает прокси при открытии приложения."
+
+#. app.slint:2379
+msgid "校验 TLS 证书"
+msgstr "Проверять TLS-сертификаты"
+
+#. app.slint:2381
+msgid "关闭证书校验后，订阅和备份可能遭中间人攻击。"
+msgstr "Без проверки TLS-сертификатов подписки и резервные копии уязвимы для атаки «человек посередине»."
+
+#. app.slint:2382
+msgid "入站"
+msgstr "Входящие"
+
+#. app.slint:2384
+msgid "端口"
+msgstr "Порт"
+
+#. app.slint:2384
+msgid "由外部内核决定"
+msgstr "Определяется внешним ядром"
+
+#. app.slint:2386
+msgid "局域网代理"
+msgstr "Разрешить LAN"
+
+#. app.slint:2387
+msgid "外部控制器"
+msgstr "Внешний контроллер"
+
+#. app.slint:2388
+msgid "外部控制器密钥"
+msgstr "Секрет внешнего контроллера"
+
+#. app.slint:2389
+msgid "认证"
+msgstr "Аутентификация"
+
+#. app.slint:2390
+msgid "账号"
+msgstr "Аккаунт"
+
+#. app.slint:2391
+msgid "密码"
+msgstr "Пароль"
+
+#. app.slint:2393
+msgid "外部控制器监听 9090 端口。"
+msgstr "Внешний контроллер слушает порт 9090."
+
+#. app.slint:2398
+msgid "始终查找进程"
+msgstr "Всегда искать процесс"
+
+#. app.slint:2399
+msgid "自动关闭连接"
+msgstr "Автозакрытие соединений"
+
+#. app.slint:2400
+msgid "仅统计代理流量"
+msgstr "Учитывать только трафик прокси"
+
+#. app.slint:2402
+msgid "内核"
+msgstr "Ядро"
+
+#. app.slint:2404
+msgid "覆写项"
+msgstr "Переопределяемые параметры"
+
+#. app.slint:2404
+msgid "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"
+msgstr "URL проверки, единая задержка, параллелизм TCP, IPv6, экономный гео-режим"
+
+#. app.slint:2405
+msgid "{} 项"
+msgstr "Элементов: {}"
+
+#. app.slint:2406
+msgid "追加系统DNS"
+msgstr "Добавлять системный DNS"
+
+#. app.slint:2408
+msgid "日志与诊断"
+msgstr "Логи и диагностика"
+
+#. app.slint:2410
+msgid "日志捕获"
+msgstr "Захват логов"
+
+#. app.slint:2412
+msgid "关闭日志捕获会隐藏日志入口。"
+msgstr "При отключении захвата логов раздел логов скрывается."
+
+#. app.slint:2420
+msgid "排序"
+msgstr "Сортировка"
+
+#. app.slint:2438
+msgid "上移"
+msgstr "Вверх"
+
+#. app.slint:2439
+msgid "下移"
+msgstr "Вниз"
+
+#. app.slint:2453
+msgid "远程"
+msgstr "Удалённо"
+
+#. app.slint:2459
+msgid "暂无信息"
+msgstr "Нет информации"
+
+#. app.slint:2460
+msgid "请绑定WebDAV"
+msgstr "Привяжите WebDAV"
+
+#. app.slint:2462
+msgid "连通性："
+msgstr "Подключение: "
+
+#. app.slint:2474
+msgid "绑定"
+msgstr "Привязать"
+
+#. app.slint:2477
+msgid "文件"
+msgstr "Файл"
+
+#. app.slint:2478
+msgid "备份"
+msgstr "Резервное копирование"
+
+#. app.slint:2479
+msgid "恢复"
+msgstr "Восстановить"
+
+#. app.slint:2481
+msgid "本地"
+msgstr "Локально"
+
+#. app.slint:2488
+msgid "恢复策略"
+msgstr "Стратегия восстановления"
+
+#. app.slint:2488
+msgid "覆盖"
+msgstr "Перезапись"
+
+#. app.slint:2488
+msgid "兼容"
+msgstr "Совместимость"
+
+#. app.slint:2490
+msgid "使用原版 FlClash 格式"
+msgstr "Использовать формат оригинального FlClash"
+
+#. app.slint:2492
+msgid "原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"
+msgstr "Формат оригинала восстанавливается в оригинальном FlClash и не включает отсутствующие там настройки, например наборы значков. Восстановление читает оба формата и сохраняет контроллер и секрет этого компьютера; сначала остановите ядро и отключитесь."
+
+#. app.slint:2497
+msgid "网络"
+msgstr "Сеть"
+
+#. app.slint:2500
+msgid "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"
+msgstr "Ваши переопределения хранятся отдельно и принимают поля YAML mihomo: DNS, сеть, правила, прокси. Объекты сливаются рекурсивно, списки заменяются целиком. Порт прокси и контроллер управляются этой программой; добавленные правила и скрипты настраиваются в «Расширениях» каждого профиля."
+
+#. app.slint:2504
+msgid "HTTPS 解密"
+msgstr "Расшифровка HTTPS"
+
+#. app.slint:2505
+msgid "模块"
+msgstr "Модули"
+
+#. app.slint:2510
+msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
+msgstr "Состояние: {}. Пока он включён, системный прокси указывает сюда и восстанавливается при остановке ядра или отключении расшифровки HTTPS; трафик TUN через него не идёт."
+
+#. app.slint:2513
+msgid "系统"
+msgstr "Система"
+
+#. app.slint:2518
+msgid "PAC 模式"
+msgstr "Режим PAC"
+
+#. app.slint:2519
+msgid "排除域名"
+msgstr "Исключённые домены"
+
+#. app.slint:2523
+msgid "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"
+msgstr "Домены-исключения действуют только при включённом системном прокси. По одному в строке; <local> (только Windows) — имена хостов интрасети без точки."
+
+#. app.slint:2527
+msgid "保存"
+msgstr "Сохранить"
+
+#. app.slint:2529
+msgid "PAC 脚本"
+msgstr "Скрипт PAC"
+
+#. app.slint:2531
+msgid "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"
+msgstr "Системный прокси указывает на PAC-скрипт, который программа отдаёт локально; %mixed-port% заменяется портом прокси. Сохраните пустым, чтобы вернуть скрипт по умолчанию."
+
+#. app.slint:2539
+msgid "UWP 回环解锁"
+msgstr "Снятие ограничения loopback для UWP"
+
+#. app.slint:2544
+msgid "栈模式"
+msgstr "Режим стека"
+
+#. app.slint:2545
+msgid "出站网卡"
+msgstr "Исходящий интерфейс"
+
+#. app.slint:2545
+msgid "清空"
+msgstr "Очистить"
+
+#. app.slint:2545
+msgid "跟随配置"
+msgstr "Как в конфигурации"
+
+#. app.slint:2546
+msgid "网卡名称"
+msgstr "Имя интерфейса"
+
+#. app.slint:2547
+msgid "虚拟网卡仅在管理员模式生效。"
+msgstr "TUN работает только в режиме администратора."
+
+#. app.slint:2551
+msgid "绕过私有路由地址"
+msgstr "Обходить частные адреса"
+
+#. app.slint:2552
+msgid "MTU、严格路由、路由地址等"
+msgstr "MTU, строгая маршрутизация, адреса маршрутов и другое"
+
+#. app.slint:2554
+msgid "出站"
+msgstr "Исходящие"
+
+#. app.slint:2556
+msgid "禁用 TCP 保持活动"
+msgstr "Отключить TCP keep-alive"
+
+#. app.slint:2557
+msgid "TCP 保持活动空闲时间（秒）"
+msgstr "Простой TCP keep-alive (секунды)"
+
+#. app.slint:2558
+msgid "TCP保持活动间隔（秒）"
+msgstr "Интервал TCP keep-alive (секунды)"
+
+#. app.slint:2560
+msgid "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"
+msgstr "Нажмите Enter, чтобы сохранить числа и имена интерфейсов. Настройки перезагружаются после проверки ядром; переключатели системного прокси и TUN действуют сразу."
+
+#. app.slint:2562
+msgid "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。"
+msgstr "Добавленные пункты переопределяют DNS всех профилей по URL и из файлов; остальные сохраняют настройку профиля. Пользовательский профиль задаёт DNS в своём содержимом."
+
+#. app.slint:2562
+msgid "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。"
+msgstr "Добавленные пункты переопределяют настройки TUN всех профилей; остальные сохраняют настройку профиля. Пункты, добавленные самим пользовательским профилем, имеют приоритет."
+
+#. app.slint:2562
+msgid "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"
+msgstr "Добавленные пункты переопределяют эту настройку во всех профилях; остальные берут значение профиля, а при его отсутствии — значение ядра по умолчанию."
+
+#. app.slint:2563
+msgid "无法保存："
+msgstr "Не удалось сохранить:"
+
+#. app.slint:2569
+msgid "验证、保存并应用"
+msgstr "Проверить, сохранить и применить"
+
+#. app.slint:2576
+msgid "刷新"
+msgstr "Обновить"
+
+#. app.slint:2577
+msgid "规则与脚本"
+msgstr "Правила и скрипты"
+
+#. app.slint:2578
+msgid "更新地理数据库"
+msgstr "Обновить гео-базы"
+
+#. app.slint:2581
+msgid "显示当前内核的代理集合、规则集合、本机地理数据库与远程图标集。共享规则、脚本、规则集合与图标集在“规则与脚本”中管理。"
+msgstr "Показывает провайдеры прокси и правил текущего ядра, локальные гео-базы и удалённые наборы значков. Общие правила, скрипты, провайдеры правил и наборы значков настраиваются в разделе «Правила и скрипты»."
+
+#. app.slint:2583
+msgid "自动更新"
+msgstr "Автообновление"
+
+#. app.slint:2585
+msgid "自动更新间隔"
+msgstr "Интервал автообновления"
+
+#. app.slint:2587
+msgid "小时"
+msgstr "часов"
+
+#. app.slint:2591
+msgid "当前没有资源，请刷新"
+msgstr "Ресурсов пока нет; обновите"
+
+#. app.slint:2591
+msgid "连接内核后加载资源"
+msgstr "Ресурсы загрузятся после подключения ядра"
+
+#. app.slint:2596
+msgid "更新"
+msgstr "Обновить"
+
+#. app.slint:2596
+msgid "正在更新"
+msgstr "Обновление"
+
+#. app.slint:2620
+msgid "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"
+msgstr "Нативный настольный клиент на Rust + Slint, перенесённый из chen08209/FlClash, со своим ядром mihomo. Перенос ещё не завершён; пробелы описаны в FUNCTIONAL_PARITY.md."
+
+#. app.slint:2622
+msgid "正在检查更新…"
+msgstr "Проверка обновлений…"
+
+#. app.slint:2622
+msgid "检查更新"
+msgstr "Проверить обновления"
+
+#. app.slint:2626
+msgid "自动检查更新"
+msgstr "Автопроверка обновлений"
+
+#. app.slint:2627
+msgid "更新渠道"
+msgstr "Канал обновлений"
+
+#. app.slint:2627
+msgid "预览版"
+msgstr "Предварительный"
+
+#. app.slint:2627
+msgid "正式版"
+msgstr "Стабильный"
+
+#. app.slint:2631
+msgid "项目"
+msgstr "Проект"
+
+#. app.slint:2632
+msgid "原版"
+msgstr "Вышестоящий сервер"
+
+#. app.slint:2639
+msgid "本软件依照 GNU GPL v3 或更新版本分发。软件按现状提供，不附带适销性或特定用途适用性保证。完整许可条款见随附 LICENSE。"
+msgstr "Это ПО распространяется по лицензии GNU GPL v3 или новее. Оно предоставляется «как есть», без гарантий товарной пригодности или пригодности для определённой цели. Полные условия — в прилагаемом файле LICENSE."
+
+#. app.slint:2640
+msgid "备份文件包含订阅与代理配置，请自行妥善保存。"
+msgstr "Резервные копии содержат ваши подписки и настройки прокси; храните их надёжно."
+
+#. app.slint:2645
+msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
+msgstr "Глобальные горячие клавиши работают, даже когда окно скрыто. Нажмите на действие, чтобы записать сочетание клавиш."
+
+#. app.slint:2649
+msgid "未能注册，可能已被其他应用占用\n{}"
+msgstr "Не удалось зарегистрировать; возможно, его использует другое приложение\n{}"
+
+#. app.slint:2651
+msgid "移除快捷键"
+msgstr "Удалить сочетание"
+
+#. app.slint:2658
+msgid "生成证书"
+msgstr "Создать сертификат"
+
+#. app.slint:2663
+msgid "已信任"
+msgstr "Доверенный"
+
+#. app.slint:2663
+msgid "未安装"
+msgstr "Не установлен"
+
+#. app.slint:2665
+msgid "导出证书"
+msgstr "Экспортировать сертификат"
+
+#. app.slint:2669
+msgid "重新生成证书"
+msgstr "Пересоздать сертификат"
+
+#. app.slint:2671
+msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
+msgstr "Нажмите, чтобы установить сертификат в корневое хранилище текущего пользователя; Windows запросит подтверждение, при отмене ничего не записывается."
+
+#. app.slint:2672
+msgid "已开启"
+msgstr "Включено"
+
+#. app.slint:2672
+msgid "已关闭"
+msgstr "Закрыто"
+
+#. app.slint:2674
+msgid "跳过服务器证书验证"
+msgstr "Пропускать проверку сертификата сервера"
+
+#. app.slint:2675
+msgid "阻止 QUIC"
+msgstr "Блокировать QUIC"
+
+#. app.slint:2677
+msgid "本机未信任时也解密"
+msgstr "Расшифровывать без локального доверия"
+
+#. app.slint:2679
+msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
+msgstr "MITM-прокси этой программы обрабатывает только трафик HTTP/1.1, приходящий через системный прокси; «Блокировать QUIC» и «HTTP/2» пока недоступны."
+
+#. app.slint:2688
+msgid "交换记录"
+msgstr "Обмены"
+
+#. app.slint:2688
+msgid "{} 条"
+msgstr "Записей: {}"
+
+#. app.slint:2695
+msgid "搜索"
+msgstr "Поиск"
+
+#. app.slint:2703
+msgid "快速编辑"
+msgstr "Быстрое редактирование"
+
+#. app.slint:2707
+msgid "已选择 {} 项"
+msgstr "Выбрано: {}"
+
+#. app.slint:2709
+msgid "全选"
+msgstr "Выбрать всё"
+
+#. app.slint:2710
+msgid "取消选择"
+msgstr "Снять выделение"
+
+#. app.slint:2712
+msgid "没有匹配的结果"
+msgstr "Ничего не найдено"
+
+#. app.slint:2712
+msgid "暂无主机名"
+msgstr "Имён хостов пока нет"
+
+#. app.slint:2751
+msgid "暂无 Hosts"
+msgstr "Хостов пока нет"
+
+#. app.slint:2777
+msgid "前置条件"
+msgstr "Предварительные условия"
+
+#. app.slint:2779
+msgid "位置权限"
+msgstr "Разрешение на геолокацию"
+
+#. app.slint:2783
+msgid "已授权"
+msgstr "Разрешено"
+
+#. app.slint:2783
+msgid "点击授权"
+msgstr "Нажмите, чтобы разрешить"
+
+#. app.slint:2787
+msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
+msgstr "По требованию системы для получения имени сети Wi-Fi необходимо разрешение на геолокацию. На Android выберите «Разрешить всегда», иначе имя сети Wi-Fi нельзя получить, пока приложение в фоне."
+
+#. app.slint:2789
+msgid "排除SSIDs"
+msgstr "Исключённые SSID"
+
+#. app.slint:2796
+msgid "SSIDs为空"
+msgstr "Список SSID пуст"
+
+#. app.slint:2812
+msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
+msgstr "При подключении к Wi-Fi с исключённым SSID состояние работы приложения переключается автоматически."
+
+#. app.slint:2834
+msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
+msgstr "Обмены хранятся только в памяти этого компьютера; щёлкните для подробностей, правый клик — меню."
+
+#. app.slint:2835
+msgid "暂无 HTTP 请求"
+msgstr "HTTP-запросов пока нет"
+
+#. app.slint:2835
+msgid "抓包未开启"
+msgstr "Захват выключен"
+
+#. app.slint:2849
+msgid "查找正文"
+msgstr "Найти в теле"
+
+#. app.slint:2850
+msgid "复制 Base64"
+msgstr "Копировать Base64"
+
+#. app.slint:2853
+msgid "完整文本"
+msgstr "Полный текст"
+
+#. app.slint:2854
+msgid "图片"
+msgstr "Изображение"
+
+#. app.slint:2858
+msgid "{} · {} 字节"
+msgstr "{} · {} байт"
+
+#. app.slint:2858
+msgid " · 每行 {} 字节"
+msgstr " · {} байт в строке"
+
+#. app.slint:2860
+msgid "正文已清理，请返回交换记录重新选择。"
+msgstr "Тело очищено; вернитесь к обменам и выберите его снова."
+
+#. app.slint:2874
+msgid "无法预览图片，可切换十六进制查看原始字节。"
+msgstr "Не удалось показать изображение; переключитесь на hex, чтобы увидеть сырые байты."
+
+#. app.slint:2891
+msgid "按下组合键，Esc 取消"
+msgstr "Нажмите сочетание клавиш, Esc — отмена"
+
+#. app.slint:2894
+msgid "移除"
+msgstr "Убрать"
+
+#. app.slint:2907
+msgid "请求详情"
+msgstr "Сведения о запросе"
+
+#. app.slint:2908
+msgid "复制 / 导出"
+msgstr "Копировать / экспорт"
+
+#. app.slint:2910
+msgid "关闭请求详情"
+msgstr "Закрыть сведения о запросе"
+
+#. app.slint:2913
+msgid "概览"
+msgstr "Обзор"
+
+#. app.slint:2915
+msgid "响应"
+msgstr "Ответ"
+
+#. app.slint:2920
+msgid "正在加载…"
+msgstr "Загрузка…"
+
+#. app.slint:2941
+msgid "关闭代理选择器"
+msgstr "Закрыть выбор прокси"
+
+#. app.slint:2977
+msgid "删除配置"
+msgstr "Удалить профиль"
+
+#. app.slint:2978
+msgid "确定删除配置“{}”吗？"
+msgstr "Удалить профиль «{}»?"
+
+#. app.slint:2979
+msgid "删除后会选择第一份剩余配置。"
+msgstr "После этого выбирается первый оставшийся профиль."
+
+#. app.slint:2979
+msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
+msgstr "Это последний профиль; его удаление остановит ядро, запущенное программой."
+
+#. app.slint:2988
+msgid "复制为 cURL（POSIX）"
+msgstr "Копировать как cURL (POSIX)"
+
+#. app.slint:2989
+msgid "复制请求"
+msgstr "Копировать запрос"
+
+#. app.slint:2990
+msgid "复制响应"
+msgstr "Копировать ответ"
+
+#. app.slint:2991
+msgid "复制响应正文"
+msgstr "Копировать тело ответа"
+
+#. app.slint:2992
+msgid "导出 HAR"
+msgstr "Экспорт HAR"
+
+#. app.slint:2993
+msgid "添加拒绝规则"
+msgstr "Добавить правило блокировки"
+
+#. app.slint:2994
+msgid "添加 map-local 规则"
+msgstr "Добавить правило локальной подмены"
+
+#. app.slint:2999
+msgid "新建模块"
+msgstr "Новый модуль"
+
+#. app.slint:3006
+msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
+msgstr "FlClash сможет читать всё, что отправляется на расшифровываемые узлы, включая cookie и пароли. Включайте только для узлов, которые нужно перезаписывать."
+
+#. app.slint:3027
+msgid "确定删除选中的主机名吗？"
+msgstr "Удалить выбранные имена хостов?"
+
+#. app.slint:3037
+msgid "必填"
+msgstr "Обязательно"
+
+#. app.slint:3084
+msgid "发现新版本"
+msgstr "Доступна новая версия"
+
+#. app.slint:3090
+msgid "不再提示"
+msgstr "Больше не напоминать"
+
+#. app.slint:3091
+msgid "前往下载"
+msgstr "Скачать"
+
+#. app.slint:3119
+msgid "WebDAV配置"
+msgstr "Настройка WebDAV"
+
+#. app.slint:3120
+msgid "地址"
+msgstr "Адрес"
+
+#. app.slint:3150
+msgid "键"
+msgstr "Ключ"
+
+#. app.slint:3151
+msgid "值"
+msgstr "Значение"
+
+#. app.slint:3162
+msgid "确定删除选中的 Hosts 吗？"
+msgstr "Удалить выбранные хосты?"
+
+#. app.slint:3166
+msgid "添加SSID"
+msgstr "Добавить SSID"
+
+#. app.slint:3166
+msgid "编辑SSID"
+msgstr "Изменить SSID"
+
+#. app.slint:3173
+msgid "需要位置权限"
+msgstr "Требуется разрешение на геолокацию"
+
+#. app.slint:3174
+msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
+msgstr "Разрешение на геолокацию отклонено, поэтому невозможно получить имя текущей сети Wi-Fi. Включите разрешение на геолокацию вручную в системных настройках."
+
+#. app.slint:3175
+msgid "前往"
+msgstr "Перейти"
+
+#. app.slint:3178
+msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
+msgstr "Новый сертификат заменит текущий; FlClash по возможности удалит текущий из доверенных корневых сертификатов этого устройства. На каждое другое устройство, доверяющее текущему, нужно установить новый."
+
+#. app.slint:3181
+msgid "有效期至 {}\n\nSHA-256\n{}"
+msgstr "Действителен до {}\n\nSHA-256\n{}"
+
+#. app.slint:3181
+msgid "移除证书"
+msgstr "Удалить сертификат"
+
+#. app.slint:3184
+msgid "导出请求数据"
+msgstr "Экспорт данных запросов"
+
+#. app.slint:3184
+msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
+msgstr "Запросы и ответы могут содержать пароли, cookie, токены и другие личные данные. Храните скопированное или экспортированное надёжно."
+
+#. app.slint:3184
+msgid "继续"
+msgstr "Продолжить"
+
+#. app.slint:3194
+msgid "{} · 配置文件"
+msgstr "{} · файл профиля"
+
+#. app.slint:3195
+msgid "上传：从文件替换当前草稿"
+msgstr "Загрузить: заменить черновик файлом"
+
+#. app.slint:3197
+msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
+msgstr "Редактирование исходного YAML. Обновление подписки заменит этот файл; для постоянных изменений используйте переопределения."
+
+#. app.slint:3202
+msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
+msgstr "Есть несохранённые изменения. Выбор файла заменит черновик; отмена его сохранит."
+
+#. app.slint:3202
+msgid "有未保存的修改。要放弃这些修改吗？"
+msgstr "Есть несохранённые изменения. Отменить их?"
+
+#. app.slint:3204
+msgid "未保存"
+msgstr "Не сохранено"
+
+#. app.slint:3204
+msgid "未修改"
+msgstr "Без изменений"
+
+#. app.slint:3206
+msgid "继续编辑"
+msgstr "Продолжить редактирование"
+
+#. app.slint:3207
+msgid "选择文件"
+msgstr "Выбрать файл"
+
+#. app.slint:3208
+msgid "放弃修改"
+msgstr "Отменить изменения"
+
+#. app.slint:3209
+msgid "正在处理…"
+msgstr "Выполняется…"
+
+#. app.slint:3216
+msgid "{} · 运行配置"
+msgstr "{} · текущая конфигурация"
+
+#. app.slint:3225
+msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
+msgstr "Отсканируйте в FlClash на другом устройстве, чтобы импортировать этот профиль."
+
+#. app.slint:3255
+msgid "模块已关闭"
+msgstr "Модули отключены"
+
+#. app.slint:3256
+msgid "{} 的更新带来了你未同意过的脚本或网络改动"
+msgstr "Обновление {} содержит изменения скриптов или сети, которые вы не одобрили"
+
+#. app.slint:3256
+msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
+msgstr "Обновления модулей ({}) содержат изменения скриптов или сети, которые вы не одобрили"
+
+#. app.slint:3258
+msgid "查看"
+msgstr "Просмотр"
+
+#. app.slint:3278
+msgid "核心"
+msgstr "Ядро"
+
+#. app.slint:3283
+msgid "强制重启核心？"
+msgstr "Принудительно перезапустить ядро?"
+
+#. app.slint:3283
+msgid "核心已停止"
+msgstr "Ядро остановлено"
+
+#. app.slint:3283
+msgid "正在启动核心"
+msgstr "Запуск ядра"
+
+#. app.slint:3283
+msgid "核心运行中"
+msgstr "Ядро работает"
+
+#. app.slint:3284
+msgid "进行中的连接会断开"
+msgstr "Текущие соединения будут разорваны"
+
+#. app.slint:3284
+msgid "应用与核心的连接已断开"
+msgstr "Приложение потеряло связь с ядром"
+
+#. app.slint:3284
+msgid "应用与核心的连接已断开：{}"
+msgstr "Приложение потеряло связь с ядром: {}"
+
+#. app.slint:3284
+msgid "正在连接核心"
+msgstr "Подключение к ядру"
+
+#. app.slint:3284
+msgid "应用已连接到核心"
+msgstr "Приложение подключено к ядру"
+
+#. app.slint:3284
+msgid "应用已连接到核心（外部内核，由其自身管理）"
+msgstr "Приложение подключено к ядру (внешнее ядро, управляющее собой само)"
+
+#. app.slint:3287
+msgid "重启核心"
+msgstr "Перезапустить ядро"
+
+#. app.slint:3290
+msgid "强制重启"
+msgstr "Принудительный перезапуск"
+
+#. app.slint:3294
+msgid "重启"
+msgstr "Перезапустить"
+
+#. app.slint:3303
+msgid "名称"
+msgstr "Название"
+
+#. app.slint:3303
+msgid "配置名称"
+msgstr "Имя профиля"
+
+#. app.slint:3304
+msgid "订阅 URL 或本地 YAML 路径"
+msgstr "URL подписки или путь к локальному YAML"
+
+#. app.slint:3305
+msgid "自定义配置"
+msgstr "Пользовательский профиль"
+
+#. app.slint:3305
+msgid "正在导入…"
+msgstr "Импорт…"
+
+#. app.slint:3305
+msgid "导入"
+msgstr "Импорт"
+
+#. app.slint:3310
+msgid "配置已加密"
+msgstr "Зашифрованный профиль"
+
+#. app.slint:3311
+msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
+msgstr "{}: профиль зашифрован age, для расшифровки нужен закрытый ключ age"
+
+#. app.slint:3312
+msgid "age 私钥"
+msgstr "Секретный ключ age"
+
+#. app.slint:3323
+msgid "拖动右侧手柄调整顺序，保存后生效"
+msgstr "Перетаскивайте маркеры справа, чтобы изменить порядок; применяется при сохранении"
+
+#. app.slint:3339
+msgid "重命名配置"
+msgstr "Переименовать профиль"
+
+#. app.slint:3339
+msgid "编辑配置"
+msgstr "Изменить профиль"
+
+#. app.slint:3347
+msgid "可选"
+msgstr "Необязательно"
+
+#. app.slint:3348
+msgid "本地配置"
+msgstr "Локальный профиль"
+
+#. app.slint:3349
+msgid "配置文件"
+msgstr "Файл профиля"
+
+#. app.slint:3351
+msgid "自动更新间隔（分钟）"
+msgstr "Интервал автообновления (минуты)"
+
+#. body-text.slint:67
+msgid "区分大小写"
+msgstr "Учитывать регистр"
+
+#. body-text.slint:68
+msgid "正则表达式"
+msgstr "Регулярное выражение"
+
+#. body-text.slint:70
+msgid "上一个匹配"
+msgstr "Предыдущее совпадение"
+
+#. body-text.slint:71
+msgid "下一个匹配"
+msgstr "Следующее совпадение"
+
+#. body-text.slint:72
+msgid "关闭查找"
+msgstr "Закрыть поиск"
+
+#. configuration.slint:56
+msgid "移除 {}"
+msgstr "Удалить {}"
+
+#. configuration.slint:63
+msgid "上移 {}"
+msgstr "Переместить {} вверх"
+
+#. configuration.slint:64
+msgid "下移 {}"
+msgstr "Переместить {} вниз"
+
+#. configuration.slint:87
+msgid "每行一项：名称: 值"
+msgstr "По одному в строке: имя: значение"
+
+#. configuration.slint:87
+msgid "每行一项"
+msgstr "По одному элементу в строке"
+
+#. configuration.slint:129
+msgid "图标链接"
+msgstr "URL значка"
+
+#. configuration.slint:145
+msgid "确定删除当前{}吗？"
+msgstr "Удалить этот элемент ({})?"
+
+#. configuration.slint:220
+msgid "返回"
+msgstr "Назад"
+
+#. configuration.slint:234
+msgid "暂无{}"
+msgstr "{}: пока пусто"
+
+#. configuration.slint:234
+msgid "暂无数据"
+msgstr "Нет данных"
+
+#. configuration.slint:252
+msgid "快速编辑 · {}"
+msgstr "Быстрое изменение · {}"
+
+#. configuration.slint:252
+msgid "确定删除？"
+msgstr "Удалить?"
+
+#. configuration.slint:253
+msgid "确定删除选中的{}吗？"
+msgstr "Удалить выбранные ({})?"
+
+#. configuration.slint:254
+msgid "是否保存更改？"
+msgstr "Сохранить изменения?"
+
+#. configuration.slint:255
+msgid "当前页面存在更改，确定重置吗？"
+msgstr "На этой странице есть изменения. Вы уверены, что хотите выполнить сброс?"
+
+#. configuration.slint:260
+msgid "每行一项：键: 值"
+msgstr "По одному в строке: ключ: значение"
+
+#. configuration.slint:274
+msgid "策略组"
+msgstr "Группа прокси"
+
+#. configuration.slint:274
+msgid "本地节点"
+msgstr "Локальные прокси"
+
+#. configuration.slint:274
+msgid "拨号代理"
+msgstr "Прокси для подключения"
+
+#. configuration.slint:274
+msgid "域名嗅探"
+msgstr "Сниффер"
+
+#. configuration.slint:274
+msgid "外部资源"
+msgstr "Внешние ресурсы"
+
+#. configuration.slint:305
+msgid "屏蔽 QUIC"
+msgstr "Блокировать QUIC"
+
+#. configuration.slint:305
+msgid "屏蔽 STUN"
+msgstr "Блокировать STUN"
+
+#. configuration.slint:305
+msgid "屏蔽 DNS over TLS"
+msgstr "Блокировать DNS over TLS"
+
+#. configuration.slint:305
+msgid "防止代理回环"
+msgstr "Защита от петли прокси"
+
+#. configuration.slint:305
+msgid "局域网直连"
+msgstr "Локальная сеть напрямую"
+
+#. configuration.slint:305
+msgid "Apple 与 Microsoft 直连"
+msgstr "Apple и Microsoft напрямую"
+
+#. configuration.slint:305
+msgid "BT 下载直连"
+msgstr "BitTorrent напрямую"
+
+#. configuration.slint:401
+msgid " · 编辑"
+msgstr " · изменение"
+
+#. configuration.slint:401
+msgid " · 扩展"
+msgstr " · расширения"
+
+#. configuration.slint:407
+msgid "‹ 返回"
+msgstr "‹ Назад"
+
+#. configuration.slint:408
+msgid "脚本"
+msgstr "Скрипт"
+
+#. configuration.slint:408
+msgid "编辑全局规则"
+msgstr "Редактировать глобальные правила"
+
+#. configuration.slint:408
+msgid "附加规则"
+msgstr "Добавленные правила"
+
+#. configuration.slint:410
+msgid "同步全部远程脚本"
+msgstr "Синхронизировать все удалённые скрипты"
+
+#. configuration.slint:411
+msgid "新脚本"
+msgstr "Новый скрипт"
+
+#. configuration.slint:415
+msgid "全局规则"
+msgstr "Глобальные правила"
+
+#. configuration.slint:417
+msgid "规则集合"
+msgstr "Провайдеры правил"
+
+#. configuration.slint:418
+msgid "筛选"
+msgstr "Фильтр"
+
+#. configuration.slint:419
+msgid "图标集"
+msgstr "Наборы значков"
+
+#. configuration.slint:432
+msgid "确定删除选中的规则吗？"
+msgstr "Удалить выбранные правила?"
+
+#. configuration.slint:436
+msgid "全局附加规则。每份配置可分别禁用这些规则。"
+msgstr "Правила, добавляемые во все профили. Каждый профиль может отключить их у себя."
+
+#. configuration.slint:437
+msgid "共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。"
+msgstr "Общие провайдеры правил для правил, DNS и сниффинга пользовательских профилей. Щёлкните локальный провайдер для изменения, остальные — для просмотра."
+
+#. configuration.slint:438
+msgid "暂无规则集"
+msgstr "Провайдеров правил пока нет"
+
+#. configuration.slint:447
+msgid " · 正在更新…"
+msgstr " · обновление…"
+
+#. configuration.slint:454
+msgid "预览"
+msgstr "Предпросмотр"
+
+#. configuration.slint:464
+msgid "确定删除选中的筛选吗？"
+msgstr "Удалить выбранные фильтры?"
+
+#. configuration.slint:468
+msgid "命名的正则筛选，可在策略组和代理集合的筛选中选用。"
+msgstr "Именованные regex-фильтры для выбора в фильтрах групп и провайдеров прокси."
+
+#. configuration.slint:470
+msgid "暂无筛选"
+msgstr "Фильтров пока нет"
+
+#. configuration.slint:486
+msgid "图标集供策略组选择图标，支持 Quantumult X / Loon 图标订阅格式。点击图标集预览其中的图标。"
+msgstr "Наборы значков дают значки группам прокси в формате подписки Quantumult X / Loon. Щёлкните набор, чтобы просмотреть значки."
+
+#. configuration.slint:487
+msgid "暂无图标集"
+msgstr "Наборов значков пока нет"
+
+#. configuration.slint:516
+msgid "暂无规则"
+msgstr "Правил пока нет"
+
+#. configuration.slint:523
+msgid "编辑规则"
+msgstr "Редактировать правило"
+
+#. configuration.slint:524
+msgid "删除规则"
+msgstr "Удалить правило"
+
+#. configuration.slint:535
+msgid "扩展脚本"
+msgstr "Скрипт расширения"
+
+#. configuration.slint:545
+msgid "前往配置脚本"
+msgstr "Перейти к настройке скрипта"
+
+#. configuration.slint:553
+msgid "在脚本之后插入，排在配置规则前面"
+msgstr "Добавляются после выполнения скрипта, перед правилами профиля"
+
+#. configuration.slint:558
+msgid "快捷操作"
+msgstr "Быстрые действия"
+
+#. configuration.slint:574
+msgid "控制全局附加规则"
+msgstr "Управление глобальными добавленными правилами"
+
+#. configuration.slint:588
+msgid "前往配置附加规则"
+msgstr "Перейти к настройке добавленных правил"
+
+#. configuration.slint:602
+msgid "共享脚本资源。可新建、编辑、同步、排序和删除。"
+msgstr "Общие скрипты. Создавайте, изменяйте, синхронизируйте, упорядочивайте и удаляйте их здесь."
+
+#. configuration.slint:602
+msgid "共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。"
+msgstr "Общие скрипты. Тот, что запускает этот профиль, выбирается в «Скрипт расширения» на странице расширений."
+
+#. configuration.slint:606
+msgid "同步脚本"
+msgstr "Синхронизировать скрипт"
+
+#. configuration.slint:607
+msgid "编辑脚本"
+msgstr "Изменить скрипт"
+
+#. configuration.slint:608
+msgid "删除脚本"
+msgstr "Удалить скрипт"
+
+#. configuration.slint:625
+msgid "新集合"
+msgstr "Новый провайдер"
+
+#. configuration.slint:627
+msgid "仅作用于当前配置，未添加的项使用默认值。"
+msgstr "Действует только для этого профиля; не добавленные параметры используют значения по умолчанию."
+
+#. configuration.slint:627
+msgid "策略组引用的本地节点经所选节点或策略组拨号，仅作用于当前配置。"
+msgstr "Локальные прокси, используемые группами, подключаются через выбранный прокси или группу, только в этом профиле."
+
+#. configuration.slint:627
+msgid "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。"
+msgstr "Провайдеры прокси, на которые ссылается use групп, и провайдеры правил, на которые ссылаются правила. Для провайдеров прокси можно задать проверки состояния, префиксы и суффиксы имён, параметры соединения и фильтры."
+
+#. configuration.slint:627
+msgid "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。"
+msgstr "Группы прокси / прокси / правила / провайдеры. В use группы можно указать профиль подписки. Расширенные поля сохраняются при редактировании кода."
+
+#. configuration.slint:630
+msgid "暂无外部资源"
+msgstr "Провайдеров пока нет"
+
+#. configuration.slint:631
+msgid "暂无本地代理"
+msgstr "Нет локальных прокси"
+
+#. configuration.slint:649
+msgid "复制"
+msgstr "Копировать"
+
+#. configuration.slint:659
+msgid "正在验证并保存…"
+msgstr "Проверка и сохранение…"
+
+#. configuration.slint:663
+msgid "自定义配置 · {}"
+msgstr "Пользовательский профиль · {}"
+
+#. configuration.slint:663
+msgid "代码"
+msgstr "Код"
+
+#. configuration.slint:663
+msgid "表单"
+msgstr "Форма"
+
+#. configuration.slint:741
+msgid "脚本运行失败：{}"
+msgstr "Ошибка скрипта: {}"
+
+#. configuration.slint:759
+msgid "添加规则"
+msgstr "Добавить правило"
+
+#. configuration.slint:761
+msgid "类型"
+msgstr "Тип"
+
+#. configuration.slint:762
+msgid "内容"
+msgstr "Содержимое"
+
+#. configuration.slint:765
+msgid "分流策略"
+msgstr "Стратегия распределения"
+
+#. configuration.slint:769
+msgid "输入出口名称"
+msgstr "Введите название выхода"
+
+#. configuration.slint:770
+msgid "不解析 IP（no-resolve）"
+msgstr "Не разрешать IP (no-resolve)"
+
+#. configuration.slint:771
+msgid "匹配来源（src）"
+msgstr "Сопоставлять источник (src)"
+
+#. configuration.slint:781
+msgid "脚本名称"
+msgstr "Имя скрипта"
+
+#. configuration.slint:782
+msgid "远程脚本 URL（可留空）"
+msgstr "URL удалённого скрипта (необязательно)"
+
+#. configuration.slint:785
+msgid "有未保存的修改，确定放弃？"
+msgstr "Отменить несохранённые изменения?"
+
+#. configuration.slint:795
+msgid "通过URL导入"
+msgstr "Импорт по URL"
+
+#. configuration.slint:796
+msgid "通过文件导入"
+msgstr "Импорт из файла"
+
+#. configuration.slint:812
+msgid "替换"
+msgstr "Заменить"
+
+#. configuration.slint:844
+msgid "从零开始"
+msgstr "С нуля"
+
+#. configuration.slint:853
+msgid "预览 · {}"
+msgstr "Просмотр · {}"
+
+#. configuration.slint:853
+msgid "新建规则集"
+msgstr "Новый провайдер правил"
+
+#. configuration.slint:853
+msgid "编辑规则集"
+msgstr "Изменить провайдер правил"
+
+#. configuration.slint:868
+msgid "批量导入"
+msgstr "Массовый импорт"
+
+#. configuration.slint:868
+msgid "单个导入"
+msgstr "Импортировать"
+
+#. configuration.slint:873
+msgid "每行一个URL，已存在的会跳过"
+msgstr "По одному URL в строке; существующие пропускаются"
+
+#. configuration.slint:926
+msgid "快速编辑 · 规则"
+msgstr "Быстрое изменение · правила"
+
+#. configuration.slint:927
+msgid "YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT"
+msgstr "Список YAML, по правилу на элемент, например - DOMAIN,example.com,DIRECT"
+
+#. configuration.slint:936
+msgid "标签"
+msgstr "Метка"
+
+#. configuration.slint:938
+msgid "正则"
+msgstr "Регулярное выражение"
+
+#. connections.slint:93
+msgid "失败"
+msgstr "Сбои"
+
+#. connections.slint:98
+msgid "链路"
+msgstr "Маршрут"
+
+#. connections.slint:101
+msgid "流量"
+msgstr "Трафик"
+
+#. connections.slint:103
+msgid "下载"
+msgstr "Загрузка"
+
+#. connections.slint:103
+msgid "上传"
+msgstr "Отдача"
+
+#. connections.slint:139
+msgid "错误"
+msgstr "Ошибка"
+
+#. connections.slint:144
+msgid "应答 0"
+msgstr "Ответов 0"
+
+#. connections.slint:145
+msgid "应答 {}"
+msgstr "Ответов {}"
+
+#. connections.slint:149
+msgid "复制 {}"
+msgstr "Копировать {}"
+
+#. connections.slint:151
+msgid "相关的连接 {}"
+msgstr "Связанные соединения {}"
+
+#. connections.slint:159
+msgid "查询"
+msgstr "Запрос"
+
+#. connections.slint:184
+msgid "同一字段的条件满足其一即可，不同字段的都要满足。"
+msgstr "Условия по одному полю объединяются через «или», по разным полям — через «и»."
+
+#. connections.slint:188
+msgid "协议"
+msgstr "Протоколы"
+
+#. connections.slint:231
+msgid "状态 {}"
+msgstr "Состояние {}"
+
+#. connections.slint:237
+msgid "添加条件"
+msgstr "Добавить условие"
+
+#. connections.slint:247
+msgid "或"
+msgstr "или"
+
+#. connections.slint:261
+msgid "同一行满足其一，各行都要满足"
+msgstr "В строке — любое, строки — все"
+
+#. connections.slint:262
+msgid "清除全部"
+msgstr "Очистить всё"
+
+#. connections.slint:268
+msgid "回到最新"
+msgstr "К новым записям"
+
+#. connections.slint:313
+msgid "选择一条 DNS 查询查看详情"
+msgstr "Выберите DNS-запрос, чтобы увидеть сведения"
+
+#. connections.slint:313
+msgid "选择一条连接查看详情"
+msgstr "Выберите соединение, чтобы увидеть сведения"
+
+#. connections.slint:352
+msgid "复制域名"
+msgstr "Копировать домен"
+
+#. connections.slint:353
+msgid "复制应答"
+msgstr "Копировать ответы"
+
+#. connections.slint:354
+msgid "只看此域名"
+msgstr "Только этот домен"
+
+#. connections.slint:357
+msgid "只看此应用"
+msgstr "Только это приложение"
+
+#. connections.slint:358
+msgid "隐藏此主机"
+msgstr "Скрыть этот хост"
+
+#. connections.slint:375
+msgid "包含"
+msgstr "Содержит"
+
+#. connections.slint:375
+msgid "不包含"
+msgstr "Не содержит"
+
+#. connections.slint:375
+msgid "等于"
+msgstr "Равно"
+
+#. connections.slint:375
+msgid "不等于"
+msgstr "Не равно"
+
+#. mitm-modules.slint:60
+msgid "返回列表"
+msgstr "Назад к списку"
+
+#. mitm-modules.slint:63
+msgid "添加模块"
+msgstr "Добавить модуль"
+
+#. mitm-modules.slint:65
+msgid "主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。"
+msgstr "Списки хостов определяют, что расшифровывать, обычные правила уходят в ядро программы, а перезапись URL / заголовков / тела, локальная подмена и скрипты выполняются в MITM-прокси программы."
+
+#. mitm-modules.slint:68
+msgid "暂无 MITM 模块，点击右上角添加"
+msgstr "Модулей MITM пока нет; добавьте справа вверху"
+
+#. mitm-modules.slint:73
+msgid "正在更新…"
+msgstr "Обновление…"
+
+#. mitm-modules.slint:77
+msgid "模块操作"
+msgstr "Действия с модулем"
+
+#. mitm-modules.slint:85
+msgid "启用"
+msgstr "Включить"
+
+#. mitm-modules.slint:88
+msgid "来源"
+msgstr "Источник"
+
+#. mitm-modules.slint:89
+msgid "上次更新  {}"
+msgstr "Обновлено  {}"
+
+#. mitm-modules.slint:90
+msgid "附件"
+msgstr "Вложения"
+
+#. mitm-modules.slint:92
+msgid "移除附件"
+msgstr "Удалить вложение"
+
+#. mitm-modules.slint:93
+msgid "添加本地文件"
+msgstr "Добавить локальный файл"
+
+#. mitm-modules.slint:95
+msgid "参数"
+msgstr "Аргументы"
+
+#. mitm-modules.slint:104
+msgid "网络设置"
+msgstr "Сетевые настройки"
+
+#. mitm-modules.slint:109
+msgid "生成配置时，它会修改下列网络设置，并优先于你在 FlClash 中对同一项的设置。关闭或删除模块后即恢复。"
+msgstr "При создании конфигурации он меняет сетевые настройки ниже, имея приоритет над вашими настройками FlClash. Отключение или удаление модуля возвращает их."
+
+#. mitm-modules.slint:116
+msgid "从 URL 导入"
+msgstr "Импорт по URL"
+
+#. mitm-modules.slint:116
+msgid "从文件导入"
+msgstr "Импорт из файла"
+
+#. mitm-modules.slint:118
+msgid "模块地址或安装链接"
+msgstr "URL модуля или ссылка установки"
+
+#. mitm-modules.slint:123
+msgid "保存中…"
+msgstr "Сохранение…"
+
+#. mitm-modules.slint:125
+msgid "保存更改？"
+msgstr "Сохранить изменения?"
+
+#. mitm-modules.slint:125
+msgid "模块中还有未保存的更改。"
+msgstr "В модуле есть несохранённые изменения."
+
+#. mitm-modules.slint:125
+msgid "放弃更改"
+msgstr "Отменить изменения"
+
+#. mitm-modules.slint:126
+msgid "确认删除"
+msgstr "Подтвердить удаление"
+
+#. mitm-modules.slint:126
+msgid "删除“{}”？"
+msgstr "Удалить «{}»?"
+
+#. mitm-modules.slint:144
+msgid "立即运行"
+msgstr "Запустить сейчас"
+
+#. api.rs:20
+msgid "读取完整节点定义需要原版事件内核"
+msgstr "Для чтения полного описания прокси нужно событийное ядро оригинала"
+
+#. api.rs:23
+msgid "该节点没有可导入的定义"
+msgstr "У этого прокси нет описания для импорта"
+
+#. api.rs:28
+msgid "控制器地址格式错误"
+msgstr "Неверный адрес контроллера"
+
+#. api.rs:37
+msgid "请输入 http://主机:端口 格式的控制器地址"
+msgstr "Введите адрес контроллера в виде http://host:port"
+
+#. api.rs:72
+msgid "缺少配置"
+msgstr "Профиль отсутствует"
+
+#. api.rs:73
+msgid "缺少配置内容"
+msgstr "Нет содержимого профиля"
+
+#. api.rs:123
+msgid "无法连接控制器 {}。该地址没有可用的管理接口；代理端口不能用作控制器。请点击“一键初始化并连接”，或在原版客户端开启外部控制后填写其地址。"
+msgstr "Не удалось подключиться к контроллеру {}. По этому адресу нет API управления; порт прокси нельзя использовать как контроллер. Нажмите «Инициализировать и подключить» или включите внешнее управление в оригинальном клиенте и введите его адрес."
+
+#. api.rs:125
+msgid "控制器 {} 响应超时，请检查内核状态和地址。"
+msgstr "Таймаут контроллера {}; проверьте состояние ядра и адрес."
+
+#. api.rs:127
+msgid "控制器请求失败，请检查地址、证书和连接设置。"
+msgstr "Запрос к контроллеру не удался; проверьте адрес, сертификат и параметры подключения."
+
+#. api.rs:140
+msgid "内核响应超过 4 MiB，请减少记录或规则数量"
+msgstr "Ответ ядра больше 4 МиБ; уменьшите число записей или правил"
+
+#. api.rs:144
+msgid "控制器认证失败，请检查 Secret"
+msgstr "Ошибка аутентификации контроллера; проверьте секрет"
+
+#. api.rs:146
+msgid "内核请求失败：HTTP {}"
+msgstr "Запрос к ядру не удался: HTTP {}"
+
+#. api.rs:151
+msgid "内核返回了无效 JSON"
+msgstr "Ядро вернуло неверный JSON"
+
+#. api.rs:251
+msgid "内核未返回有效测速结果"
+msgstr "Ядро не вернуло корректную задержку"
+
+#. api.rs:254
+msgid "原版内核测速调用失败"
+msgstr "Вызов проверки задержки в ядре оригинала не удался"
+
+#. api.rs:270
+msgid "控制器测速接口无法连接"
+msgstr "API проверки задержки контроллера недоступен"
+
+#. api.rs:283
+msgid "测速响应超过 16 KiB"
+msgstr "Ответ проверки задержки больше 16 КиБ"
+
+#. api.rs:284
+msgid "测速返回无效 JSON"
+msgstr "Проверка задержки вернула неверный JSON"
+
+#. api.rs:285
+msgid "测速未返回有效延迟"
+msgstr "Проверка задержки не вернула корректное значение"
+
+#. api.rs:292
+msgid "清除 DNS 缓存需要原版事件内核"
+msgstr "Для очистки кэша DNS нужно событийное ядро оригинала"
+
+#. api.rs:308
+msgid "内核流量计数无效"
+msgstr "Неверные счётчики трафика от ядра"
+
+#. api.rs:337
+msgid "内核未提供内存数据"
+msgstr "Ядро не сообщило данные о памяти"
+
+#. app_update.rs:194
+msgid "重大变更"
+msgstr "Важные изменения"
+
+#. app_update.rs:195
+msgid "新功能"
+msgstr "Новые функции"
+
+#. app_update.rs:196
+msgid "问题修复"
+msgstr "Исправления"
+
+#. app_update.rs:197
+msgid "性能优化"
+msgstr "Производительность"
+
+#. app_update.rs:198
+msgid "已回滚"
+msgstr "Откаты"
+
+#. app_update.rs:274
+msgid "发布信息没有版本标签"
+msgstr "У выпуска нет тега версии"
+
+#. app_update.rs:283
+msgid "还没有发布版本"
+msgstr "Выпусков пока нет"
+
+#. app_update.rs:286
+msgid "无法读取最新发布：HTTP {}"
+msgstr "Не удалось прочитать последний выпуск: HTTP {}"
+
+#. app_update.rs:292
+msgid "最新发布没有跳转地址"
+msgstr "У последнего выпуска нет адреса перенаправления"
+
+#. app_update.rs:294
+msgid "跳转地址中没有版本标签"
+msgstr "В адресе перенаправления нет тега версии"
+
+#. app_update.rs:310
+msgid "发布列表格式无效"
+msgstr "Неверный список выпусков"
+
+#. app_update.rs:349
+msgid "只能打开网页地址"
+msgstr "Открывать можно только веб-адреса"
+
+#. app_update.rs:354
+msgid "无法打开浏览器"
+msgstr "Не удалось открыть браузер"
+
+#. appearance.rs:70
+msgid "文字缩放必须在 80% 到 140% 之间"
+msgstr "Масштаб текста должен быть от 80% до 140%"
+
+#. appearance.rs:73
+msgid "无效的字体"
+msgstr "Неверный шрифт"
+
+#. appearance.rs:76
+msgid "颜色过多"
+msgstr "Слишком много цветов"
+
+#. appearance.rs:110
+msgid "无效的文字缩放"
+msgstr "Неверный масштаб текста"
+
+#. appearance.rs:130
+msgid "无效的颜色"
+msgstr "Неверный цвет"
+
+#. appearance.rs:151
+msgid "无效的配色风格"
+msgstr "Неверная цветовая схема"
+
+#. appearance.rs:159
+msgid "未知的主题设置"
+msgstr "Неизвестная настройка темы"
+
+#. bootstrap.rs:68
+msgid "控制器端口无效"
+msgstr "Неверный порт контроллера"
+
+#. bootstrap.rs:235
+msgid "未找到内核，请保留程序同目录的 core/mihomo.exe"
+msgstr "Ядро не найдено; держите core/mihomo.exe рядом с программой"
+
+#. bootstrap.rs:238
+msgid "未找到 Windows 应用数据目录"
+msgstr "Папка данных приложений Windows не найдена"
+
+#. bootstrap.rs:243
+msgid "未找到原版 FlClash 配置，请先在配置页导入 YAML 或订阅"
+msgstr "Профиль оригинального FlClash не найден; сначала импортируйте YAML или подписку на странице «Профили»"
+
+#. bootstrap.rs:251
+msgid "从 FlClash 导入"
+msgstr "Импорт из FlClash"
+
+#. bootstrap.rs:256
+msgid "无效配置 ID"
+msgstr "Неверный ID профиля"
+
+#. bootstrap.rs:301
+msgid "文件类型的 provider 不在原版配置目录内，请手动导入对应资源"
+msgstr "Файловый провайдер находится вне папки профилей оригинала; импортируйте этот ресурс вручную"
+
+#. bootstrap.rs:373
+msgid "无法运行内核配置检查"
+msgstr "Не удалось запустить проверку профиля ядром"
+
+#. bootstrap.rs:377
+msgid "更新已取消"
+msgstr "Обновление отменено"
+
+#. bootstrap.rs:381
+msgid "内核配置校验失败，详情见 {}"
+msgstr "Ядро отклонило профиль; подробности в {}"
+
+#. bootstrap.rs:388
+msgid "内核配置检查超时，详情见 {}"
+msgstr "Таймаут проверки профиля ядром; подробности в {}"
+
+#. bootstrap.rs:420
+msgid "独立内核未就绪，请检查 core.log"
+msgstr "Отдельное ядро не готово; проверьте core.log"
+
+#. bootstrap.rs:433
+msgid "独立内核隔离检查失败"
+msgstr "Проверка изоляции отдельного ядра не пройдена"
+
+#. config_dependencies.rs:116
+msgid "项目已不存在，请重新打开"
+msgstr "Элемент больше не существует; откройте его снова"
+
+#. config_dependencies.rs:131
+msgid "配置不存在"
+msgstr "Профиль не существует"
+
+#. config_dependencies.rs:133
+msgid "{} 仍被 {} 使用，删除后这些配置会异常。确定删除吗？"
+msgstr "{} всё ещё используется в {}; при удалении эти профили перестанут работать. Удалить?"
+
+#. config_dependencies.rs:154
+msgid "{} 仍被当前配置的规则、策略组、拨号代理、DNS 或 NTP 引用，删除后这些引用会失效。确定删除吗？"
+msgstr "На {} ещё ссылаются правила, группы прокси, dialer-прокси, DNS или NTP этого профиля; при удалении эти ссылки перестанут работать. Удалить?"
+
+#. config_dependencies.rs:156
+msgid "确定删除选中的策略组吗？"
+msgstr "Удалить выбранные группы прокси?"
+
+#. config_dependencies.rs:158
+msgid "确定要删除当前策略组吗？"
+msgstr "Вы уверены, что хотите удалить эту группу прокси?"
+
+#. config_dependencies.rs:186
+msgid "确定删除选中的代理吗？"
+msgstr "Удалить выбранные прокси?"
+
+#. config_dependencies.rs:188
+msgid "确定删除当前代理吗？"
+msgstr "Удалить этот прокси?"
+
+#. config_dependencies.rs:193
+msgid "确定删除当前规则吗？"
+msgstr "Удалить это правило?"
+
+#. config_dependencies.rs:195
+msgid "确定删除 {}？"
+msgstr "Удалить {}?"
+
+#. configuration.rs:22
+msgid "节点定义不是对象"
+msgstr "Описание прокси не является объектом"
+
+#. configuration.rs:31
+msgid "节点定义没有名称"
+msgstr "У описания прокси нет имени"
+
+#. configuration.rs:151
+msgid "未知规则类型：{}"
+msgstr "Неизвестный тип правила: {}"
+
+#. configuration.rs:202
+msgid "规则类型、内容和目标不能为空"
+msgstr "Тип, содержимое и цель правила не могут быть пустыми"
+
+#. configuration.rs:205
+msgid "规则目标不能包含逗号或换行"
+msgstr "Цель правила не может содержать запятые или переносы строк"
+
+#. configuration.rs:309
+msgid "本地节点名称不能为空"
+msgstr "Имя локального прокси не может быть пустым"
+
+#. configuration.rs:311
+msgid "本地节点名称重复或保留名称"
+msgstr "Имя локального прокси повторяется или зарезервировано"
+
+#. configuration.rs:318
+msgid "重复或空规则 ID"
+msgstr "ID правила повторяется или пуст"
+
+#. configuration.rs:325
+msgid "规则集合名称为空或重复"
+msgstr "Имя набора правил пустое или повторяется"
+
+#. configuration.rs:328
+msgid "重复或空规则集合 ID"
+msgstr "ID набора правил повторяется или пуст"
+
+#. configuration.rs:334
+msgid "筛选标签或正则为空，或标签重复"
+msgstr "Тег или regex фильтра пуст, либо тег повторяется"
+
+#. configuration.rs:340
+msgid "脚本 ID 无效或内容超过 4 MiB"
+msgstr "Неверный ID скрипта, или скрипт больше 4 МиБ"
+
+#. configuration.rs:349
+msgid "资源 URL 无效"
+msgstr "Неверный URL ресурса"
+
+#. configuration.rs:351
+msgid "资源 URL 需要 http 或 https"
+msgstr "URL ресурса должен использовать http или https"
+
+#. configuration.rs:377
+msgid "脚本名称不能为空"
+msgstr "Имя скрипта не может быть пустым"
+
+#. configuration.rs:384
+msgid "脚本已删除"
+msgstr "Скрипт удалён"
+
+#. configuration.rs:399
+msgid "脚本不存在"
+msgstr "Скрипт не существует"
+
+#. configuration.rs:411
+msgid "未知脚本操作"
+msgstr "Неизвестное действие со скриптом"
+
+#. configuration.rs:456
+msgid "名称不能为空"
+msgstr "Имя не может быть пустым"
+
+#. configuration.rs:459
+msgid "名称不能包含逗号或换行"
+msgstr "Имя не может содержать запятые или переносы строк"
+
+#. configuration.rs:465
+msgid "名称当前已存在"
+msgstr "Такое имя уже существует"
+
+#. configuration.rs:474
+msgid "规则已删除"
+msgstr "Правило удалено"
+
+#. configuration.rs:490
+msgid "请选择快捷操作"
+msgstr "Выберите быстрое действие"
+
+#. configuration.rs:500
+msgid "未知规则操作"
+msgstr "Неизвестное действие с правилом"
+
+#. configuration.rs:503
+msgid "未知配置操作"
+msgstr "Неизвестное действие с профилем"
+
+#. configuration.rs:509
+msgid "无效排序位置"
+msgstr "Неверная позиция сортировки"
+
+#. configuration.rs:512
+msgid "排序位置越界"
+msgstr "Позиция сортировки вне диапазона"
+
+#. configuration.rs:608
+msgid "未知扩展模式"
+msgstr "Неизвестный режим расширения"
+
+#. configuration.rs:615
+msgid "出口目标无效"
+msgstr "Неверная цель выхода"
+
+#. configuration.rs:643
+msgid "脚本执行失败：{}"
+msgstr "Ошибка скрипта: {}"
+
+#. configuration.rs:646
+msgid "脚本没有返回配置对象"
+msgstr "Скрипт не вернул объект профиля"
+
+#. configuration.rs:683
+msgid "rules 必须是规则列表"
+msgstr "rules должен быть списком правил"
+
+#. configuration_ui.rs:75
+msgid "本地脚本"
+msgstr "Локальный скрипт"
+
+#. configuration_ui.rs:77
+msgid "远程 · {}"
+msgstr "Удалённый · {}"
+
+#. configuration_ui.rs:265
+msgid "来自模块：{}"
+msgstr "Из модуля: {}"
+
+#. configuration_ui.rs:283
+msgid "基础策略"
+msgstr "Базовые политики"
+
+#. configuration_ui.rs:284
+msgid "规则目标"
+msgstr "Цель правила"
+
+#. configuration_ui.rs:293
+msgid "自定义出口"
+msgstr "Свой выход"
+
+#. configuration_ui.rs:319
+msgid "内核无法解析该代理：{}"
+msgstr "Ядро не может разобрать этот прокси: {}"
+
+#. connection_detail.rs:39
+msgid "fake-ip 映射"
+msgstr "Сопоставление fake-ip"
+
+#. connection_detail.rs:41
+msgid "来自 hosts"
+msgstr "Из hosts"
+
+#. connection_detail.rs:64
+msgid "下载 {}"
+msgstr "Загрузка {}"
+
+#. connection_detail.rs:64
+msgid "上传 {}"
+msgstr "Отдача {}"
+
+#. connection_detail.rs:72
+msgid "缓存"
+msgstr "Кэш"
+
+#. connection_detail.rs:85
+msgid "第 {} 条"
+msgstr "№ {}"
+
+#. connection_detail.rs:93
+msgid "延迟 {} ms"
+msgstr "Задержка {} мс"
+
+#. connection_detail.rs:94
+msgid "节点"
+msgstr "Узел"
+
+#. connection_detail.rs:114
+msgid "活动 {}"
+msgstr "Активные {}"
+
+#. connection_detail.rs:114
+msgid "现在"
+msgstr "Сейчас"
+
+#. connection_detail.rs:118
+msgid "已关闭 {}"
+msgstr "Закрытые {}"
+
+#. connection_detail.rs:135
+msgid "进程"
+msgstr "Процесс"
+
+#. connection_detail.rs:165
+msgid "目标地址"
+msgstr "Назначение"
+
+#. connection_detail.rs:166
+msgid "远程目标"
+msgstr "Удалённое назначение"
+
+#. connection_detail.rs:168
+msgid "目标地理定位"
+msgstr "GeoIP назначения"
+
+#. connection_detail.rs:169
+msgid "目标IP ASN"
+msgstr "ASN IP назначения"
+
+#. connection_detail.rs:170
+msgid "网络类型"
+msgstr "Тип сети"
+
+#. connection_detail.rs:171
+msgid "DNS模式"
+msgstr "Режим DNS"
+
+#. connection_detail.rs:172
+msgid "特殊代理"
+msgstr "Специальный прокси"
+
+#. connection_detail.rs:173
+msgid "特殊规则"
+msgstr "Специальные правила"
+
+#. connection_detail.rs:174
+msgid "创建时间"
+msgstr "Время создания"
+
+#. connection_detail.rs:175
+msgid "关闭时间"
+msgstr "Время закрытия"
+
+#. connection_filter.rs:31
+msgid "全部"
+msgstr "Все"
+
+#. connection_filter.rs:32
+msgid "活动"
+msgstr "Активные"
+
+#. connection_filter.rs:40
+msgid "暂无连接"
+msgstr "Нет соединений"
+
+#. connection_filter.rs:41
+msgid "暂无活动连接"
+msgstr "Нет активных соединений"
+
+#. connection_filter.rs:42
+msgid "暂无失败的连接"
+msgstr "Нет соединений со сбоем"
+
+#. connection_filter.rs:95
+msgid "全局模式"
+msgstr "Глобальный режим"
+
+#. connection_filter.rs:95
+msgid "未经规则"
+msgstr "Без правила"
+
+#. connections_ui.rs:39
+msgid "超时"
+msgstr "Тайм-аут"
+
+#. connections_ui.rs:40
+msgid "连接被拒绝"
+msgstr "Отклонено"
+
+#. connections_ui.rs:41
+msgid "不可达"
+msgstr "Недоступно"
+
+#. connections_ui.rs:42
+msgid "DNS 解析失败"
+msgstr "Ошибка DNS"
+
+#. connections_ui.rs:43
+msgid "握手失败"
+msgstr "Ошибка рукопожатия"
+
+#. connections_ui.rs:44
+msgid "其他错误"
+msgstr "Другая ошибка"
+
+#. connections_ui.rs:116
+msgid "开始时间"
+msgstr "Время начала"
+
+#. connections_ui.rs:121
+msgid "进程路径"
+msgstr "Путь процесса"
+
+#. connections_ui.rs:424
+msgid "当前连接里的{}"
+msgstr "{} в текущих соединениях"
+
+#. connections_ui.rs:425
+msgid "将筛出 {} 条连接"
+msgstr "Будет показано соединений: {}"
+
+#. credentials.rs:18
+msgid "无法生成控制器密钥"
+msgstr "Не удалось создать секрет контроллера"
+
+#. credentials.rs:34
+msgid "无法生成随机文本"
+msgstr "Не удалось создать случайный текст"
+
+#. credentials.rs:90
+msgid "Windows 密钥保护失败，请重新输入 Secret"
+msgstr "Защита данных Windows не сработала; введите секрет снова"
+
+#. credentials.rs:105
+msgid "已保存的密钥格式错误"
+msgstr "Сохранённый секрет имеет неверный формат"
+
+#. credentials.rs:110
+msgid "此版本初始化仅支持 Windows"
+msgstr "Инициализация в этой версии поддерживается только в Windows"
+
+#. credentials.rs:114
+msgid "此版本仅支持 Windows"
+msgstr "Эта версия поддерживает только Windows"
+
+#. credentials.rs:118
+msgid "此版本密钥保存仅支持 Windows"
+msgstr "Сохранение секретов в этой версии поддерживается только в Windows"
+
+#. credentials.rs:122
+msgid "此版本密钥读取仅支持 Windows"
+msgstr "Чтение секретов в этой версии поддерживается только в Windows"
+
+#. custom_import.rs:27
+msgid "此文件不是可导入的配置"
+msgstr "Этот файл не является конфигурацией, которую можно импортировать"
+
+#. custom_import.rs:29
+msgid "{}：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT"
+msgstr "{}: правило должно начинаться с поддерживаемого типа, например DOMAIN,example.com,DIRECT"
+
+#. custom_import.rs:457
+msgid "{} 应为文本"
+msgstr "{} должно быть текстом"
+
+#. custom_import.rs:464
+msgid "{} 应为布尔值"
+msgstr "{} должно быть логическим значением"
+
+#. custom_import.rs:471
+msgid "{} 应为数字"
+msgstr "{} должно быть числом"
+
+#. custom_import.rs:478
+msgid "{} 不支持 {}"
+msgstr "{} не поддерживает {}"
+
+#. custom_import.rs:486
+msgid "{} 应为文本列表"
+msgstr "{} должно быть списком строк"
+
+#. custom_import.rs:489
+msgid "{} 应为列表"
+msgstr "{} должно быть списком"
+
+#. custom_import.rs:568
+msgid "缺少名称"
+msgstr "Нет имени"
+
+#. custom_import.rs:570
+msgid "缺少策略组类型"
+msgstr "Нет типа группы прокси"
+
+#. custom_profiles.rs:66
+msgid "未知设置分类"
+msgstr "Неизвестный раздел настроек"
+
+#. custom_profiles.rs:85
+msgid "配置不是 YAML 对象"
+msgstr "Профиль не является объектом YAML"
+
+#. custom_profiles.rs:93
+msgid "设置需要 YAML 对象"
+msgstr "Для настройки нужен объект YAML"
+
+#. custom_profiles.rs:140
+msgid "订阅 · {}"
+msgstr "Подписка · {}"
+
+#. custom_profiles.rs:140
+msgid "未更新"
+msgstr "Не обновлялось"
+
+#. custom_profiles.rs:141
+msgid "配置内定义"
+msgstr "Задано в профиле"
+
+#. custom_profiles.rs:142
+msgid "{} 是一个无效的代理集"
+msgstr "{} — неверный провайдер прокси"
+
+#. custom_profiles.rs:153
+msgid "规则集合 · {}"
+msgstr "Набор правил · {}"
+
+#. custom_profiles.rs:153
+msgid "未下载"
+msgstr "Не загружено"
+
+#. custom_profiles.rs:157
+msgid "{} 不是有效的规则集"
+msgstr "{} — неверный набор правил"
+
+#. custom_profiles.rs:171
+msgid "代理集合选项需要 YAML 对象"
+msgstr "Для параметров провайдера прокси нужен объект YAML"
+
+#. custom_profiles.rs:199
+msgid "未命名"
+msgstr "Без названия"
+
+#. custom_profiles.rs:207
+msgid "资源名称必须为文本"
+msgstr "Имя ресурса должно быть текстом"
+
+#. custom_profiles.rs:226
+msgid "配置分类不是列表"
+msgstr "Раздел профиля не является списком"
+
+#. custom_profiles.rs:227
+msgid "项目已变化，请重新打开"
+msgstr "Элемент изменился; откройте его снова"
+
+#. custom_profiles.rs:234
+msgid "未知自定义配置分类"
+msgstr "Неизвестный раздел пользовательского профиля"
+
+#. custom_profiles.rs:240
+msgid "无效项目位置"
+msgstr "Неверная позиция элемента"
+
+#. custom_profiles.rs:325
+msgid "名称重复"
+msgstr "Повторяющееся имя"
+
+#. custom_profiles.rs:342
+msgid "项目不存在"
+msgstr "Элемент не существует"
+
+#. custom_profiles.rs:351
+msgid "资源名称不能为空"
+msgstr "Имя ресурса не может быть пустым"
+
+#. custom_profiles.rs:356
+msgid "配置分类不是对象"
+msgstr "Раздел профиля не является объектом"
+
+#. custom_profiles.rs:360
+msgid "集合定义必须为 YAML 对象"
+msgstr "Описание провайдера должно быть объектом YAML"
+
+#. custom_profiles.rs:444
+msgid "此分类不支持列表排序"
+msgstr "Этот раздел нельзя упорядочить"
+
+#. custom_profiles.rs:447
+msgid "分类不是列表"
+msgstr "Раздел не является списком"
+
+#. custom_profiles.rs:520
+msgid "新名称与自定义配置中的代理集合重名，请先重命名该集合"
+msgstr "Новое имя совпадает с провайдером прокси в пользовательском профиле; сначала переименуйте провайдер"
+
+#. dashboard_ui.rs:27
+msgid "无效仪表盘列宽"
+msgstr "Неверная ширина столбца панели"
+
+#. dashboard_ui.rs:43
+msgid "目标"
+msgstr "Цель"
+
+#. dashboard_ui.rs:64
+msgid "时长"
+msgstr "Длительность"
+
+#. dashboard_ui.rs:78
+msgid "时间"
+msgstr "Время"
+
+#. dashboard_ui.rs:89
+msgid "发起者"
+msgstr "Инициатор"
+
+#. dashboard_ui.rs:90
+msgid "结果"
+msgstr "Результат"
+
+#. dashboard_ui.rs:91
+msgid "耗时"
+msgstr "Время"
+
+#. delay.rs:296
+msgid "未测速"
+msgstr "Не проверено"
+
+#. dns_ui.rs:62
+msgid "被规则拦截"
+msgstr "Заблокировано правилом"
+
+#. dns_ui.rs:65
+msgid "查询超时"
+msgstr "Время запроса истекло"
+
+#. dns_ui.rs:68
+msgid "域名不存在"
+msgstr "Домен не существует"
+
+#. dns_ui.rs:69
+msgid "上游出错"
+msgstr "Сбой вышестоящего сервера"
+
+#. dns_ui.rs:70
+msgid "上游拒绝了查询"
+msgstr "Вышестоящий сервер отклонил запрос"
+
+#. dns_ui.rs:109
+msgid "暂无DNS查询"
+msgstr "Нет DNS-запросов"
+
+#. dns_ui.rs:110
+msgid "暂无失败的DNS查询"
+msgstr "Нет DNS-запросов со сбоем"
+
+#. dns_ui.rs:111
+msgid "暂无命中缓存的DNS查询"
+msgstr "Нет DNS-запросов, отвеченных из кэша"
+
+#. dns_ui.rs:388
+msgid "{}发起"
+msgstr "Из {}"
+
+#. dns_ui.rs:428
+msgid "是"
+msgstr "Да"
+
+#. dns_ui.rs:428
+msgid "否"
+msgstr "Нет"
+
+#. dns_ui.rs:430
+msgid "响应码"
+msgstr "Код ответа"
+
+#. dns_ui.rs:516
+msgid "当前查询里的{}"
+msgstr "{} в текущих запросах"
+
+#. dns_ui.rs:517
+msgid "将筛出 {} 次查询"
+msgstr "Будет показано запросов: {}"
+
+#. event_core.rs:47
+msgid "原版内核：{}"
+msgstr "Ядро оригинала: {}"
+
+#. event_core.rs:107
+msgid "已停止"
+msgstr "Остановлено"
+
+#. event_core.rs:109
+msgid "助手启动的内核已退出"
+msgstr "Ядро, запущенное помощником, завершилось"
+
+#. event_core.rs:145
+msgid "助手启动的内核未在 6 秒内退出"
+msgstr "Ядро, запущенное помощником, не завершилось за 6 секунд"
+
+#. event_core.rs:275
+msgid "原版事件内核已断开"
+msgstr "Событийное ядро оригинала отключилось"
+
+#. event_core.rs:286
+msgid "内核调用超过 4 MiB"
+msgstr "Вызов ядра больше 4 МиБ"
+
+#. event_core.rs:293
+msgid "IPC 锁异常"
+msgstr "Ошибка блокировки IPC"
+
+#. event_core.rs:301
+msgid "IPC 写锁异常"
+msgstr "Ошибка блокировки записи IPC"
+
+#. event_core.rs:325
+msgid "IPC 写入超时"
+msgstr "Таймаут записи IPC"
+
+#. event_core.rs:340
+msgid "原版事件内核调用超时或连接中断"
+msgstr "Вызов событийного ядра оригинала превысил время или соединение прервалось"
+
+#. event_core.rs:344
+msgid "调用失败"
+msgstr "Вызов не удался"
+
+#. event_core.rs:348
+msgid "当前调用返回了不支持的文件响应"
+msgstr "Вызов вернул неподдерживаемый файловый ответ"
+
+#. event_core.rs:381
+msgid "{}；原版内核配置恢复失败：{}"
+msgstr "{}; не удалось восстановить профиль ядра оригинала: {}"
+
+#. event_core.rs:541
+msgid "辅助内核已结束"
+msgstr "Ядро помощника завершилось"
+
+#. event_core.rs:569
+msgid "内核返回了非文本解密结果：{}"
+msgstr "Ядро вернуло нетекстовый результат расшифровки: {}"
+
+#. event_core.rs:593
+msgid "内核返回了非列表转换结果：{}"
+msgstr "Ядро вернуло результат преобразования, не являющийся списком: {}"
+
+#. event_core.rs:661
+msgid "无法启动原版事件内核"
+msgstr "Не удалось запустить событийное ядро оригинала"
+
+#. event_core.rs:695
+msgid "事件内核在建立管道前退出，请检查 core.log"
+msgstr "Событийное ядро завершилось до открытия канала; проверьте core.log"
+
+#. event_core.rs:698
+msgid "事件内核连接管道超时"
+msgstr "Таймаут подключения к каналу событийного ядра"
+
+#. event_core.rs:744
+msgid "当前事件内核适配仅支持 Windows"
+msgstr "Адаптер событийного ядра в этой версии поддерживает только Windows"
+
+#. field_list.rs:46
+msgid "请输入 CIDR 格式的 IP 段，如 192.168.0.0/16"
+msgstr "Введите диапазон IP в формате CIDR, например 192.168.0.0/16"
+
+#. field_list.rs:67
+msgid "请输入端口或范围，如 443 或 8000-9000"
+msgstr "Введите порт или диапазон, например 443 или 8000-9000"
+
+#. field_list.rs:148
+msgid "{}最多{}个字符"
+msgstr "{}: не более {} символов"
+
+#. field_list.rs:162
+msgid "键不能为空"
+msgstr "Ключ не может быть пустым"
+
+#. field_list.rs:166
+msgid "键当前已存在"
+msgstr "Такой ключ уже существует"
+
+#. field_list.rs:172
+msgid "值不能为空"
+msgstr "Значение не может быть пустым"
+
+#. field_list.rs:187
+msgid "值当前已存在"
+msgstr "Такое значение уже существует"
+
+#. field_list.rs:189
+msgid "值只能是一项"
+msgstr "Значение может быть только одним элементом"
+
+#. field_list.rs:285
+msgid "!{}当前已存在"
+msgstr "!{} уже существует"
+
+#. field_list.rs:297
+msgid "第 {} 行：{}"
+msgstr "Строка {}: {}"
+
+#. filters.rs:45
+msgid "标签不能为空"
+msgstr "Тег не может быть пустым"
+
+#. filters.rs:48
+msgid "标签长度不能超过 {}"
+msgstr "Тег не может быть длиннее {}"
+
+#. filters.rs:51
+msgid "标签当前已存在"
+msgstr "Такой тег уже существует"
+
+#. filters.rs:55
+msgid "正则不能为空"
+msgstr "Regex не может быть пустым"
+
+#. filters.rs:58
+msgid "正则长度不能超过 {}"
+msgstr "Regex не может быть длиннее {}"
+
+#. group_form.rs:27
+msgid "空组兜底"
+msgstr "Резерв для пустой группы"
+
+#. group_form.rs:28
+msgid "测速链接"
+msgstr "URL для теста"
+
+#. group_form.rs:28
+msgid "健康检查"
+msgstr "Проверка состояния"
+
+#. group_form.rs:29
+msgid "测试间隔"
+msgstr "Интервал тестирования"
+
+#. group_form.rs:31
+msgid "最大失败次数"
+msgstr "Макс. число неудач"
+
+#. group_form.rs:32
+msgid "使用时测试"
+msgstr "Тестировать при использовании"
+
+#. group_form.rs:33
+msgid "预期状态"
+msgstr "Ожидаемый статус"
+
+#. group_form.rs:34
+msgid "容差"
+msgstr "Допуск"
+
+#. group_form.rs:35
+msgid "默认选中"
+msgstr "Выбор по умолчанию"
+
+#. group_form.rs:36
+msgid "策略"
+msgstr "Стратегия"
+
+#. group_form.rs:37
+msgid "按入站用户哈希"
+msgstr "Хешировать по пользователю входящего подключения"
+
+#. group_form.rs:38
+msgid "从列表中隐藏"
+msgstr "Скрыть из списка"
+
+#. group_form.rs:39
+msgid "禁用UDP"
+msgstr "Отключить UDP"
+
+#. group_form.rs:103
+msgid "策略组代码需要 YAML 对象"
+msgstr "Для кода группы прокси нужен объект YAML"
+
+#. group_form.rs:261
+msgid "名称为空"
+msgstr "Имя не задано"
+
+#. group_form.rs:264
+msgid "{} 是内置策略名，不能在此使用"
+msgstr "{} — встроенное имя политики, его нельзя использовать здесь"
+
+#. group_form.rs:266
+msgid "名称 {} 已被其他代理或策略组使用"
+msgstr "Имя {} уже занято другим прокси или группой прокси"
+
+#. group_form.rs:272
+msgid "未选择任何代理或代理集，内核会拒绝该策略组"
+msgstr "Не выбраны ни прокси, ни провайдеры прокси, поэтому ядро отклонит эту группу"
+
+#. group_form.rs:285
+msgid "以下代理或策略不存在：{}"
+msgstr "Эти прокси или политики не существуют: {}"
+
+#. group_form.rs:289
+msgid "以下代理集不存在：{}"
+msgstr "Эти провайдеры прокси не существуют: {}"
+
+#. group_form.rs:292
+msgid "策略组之间存在循环引用：{}"
+msgstr "Группы прокси ссылаются друг на друга по кругу: {}"
+
+#. group_form.rs:299
+msgid "空组兜底只能是代理，{} 不存在或是策略组"
+msgstr "Резерв для пустых групп должен быть прокси; {} не существует или является группой"
+
+#. group_form.rs:353
+msgid "代理类型"
+msgstr "Тип прокси"
+
+#. group_form.rs:355
+msgid "本地图片"
+msgstr "Локальное изображение"
+
+#. group_form.rs:356
+msgid "图标"
+msgstr "Значок"
+
+#. group_form.rs:366
+msgid "代理集"
+msgstr "Провайдеры прокси"
+
+#. group_form.rs:371
+msgid "全部被引用的代理"
+msgstr "Все используемые прокси"
+
+#. group_form.rs:371
+msgid "自动包含"
+msgstr "Автоматическое включение"
+
+#. group_form.rs:374
+msgid "全部被引用的代理集"
+msgstr "Все используемые провайдеры прокси"
+
+#. group_form.rs:376
+msgid "排除筛选"
+msgstr "Фильтр исключения"
+
+#. group_form.rs:383
+msgid "添加节点"
+msgstr "Добавить узлы"
+
+#. group_form.rs:390
+msgid "基础策略 · {}"
+msgstr "Встроенная политика · {}"
+
+#. group_form.rs:393
+msgid "自动包含 · 全部被引用的代理"
+msgstr "Включить все · все упомянутые прокси"
+
+#. group_form.rs:396
+msgid "自动包含 · 全部被引用的代理集"
+msgstr "Включить все · все упомянутые провайдеры прокси"
+
+#. group_form.rs:399
+msgid "本地代理 · {}"
+msgstr "Локальный прокси · {}"
+
+#. group_form.rs:403
+msgid "策略组 · {}"
+msgstr "Группа прокси · {}"
+
+#. group_form.rs:407
+msgid "代理集 · {}"
+msgstr "Провайдер прокси · {}"
+
+#. group_form.rs:435
+msgid "测试间隔 (s)"
+msgstr "Интервал проверки (с)"
+
+#. group_form.rs:436
+msgid "超时 (ms)"
+msgstr "Таймаут (мс)"
+
+#. group_form.rs:437
+msgid "容差 (ms)"
+msgstr "Допуск (мс)"
+
+#. group_form.rs:456
+msgid "添加设置项"
+msgstr "Добавить параметр"
+
+#. group_form.rs:515
+msgid "未知项目"
+msgstr "Неизвестный элемент"
+
+#. group_form.rs:566
+msgid "未知选项"
+msgstr "Неизвестный параметр"
+
+#. group_form.rs:600
+msgid "未知操作"
+msgstr "Неизвестное действие"
+
+#. group_icons.rs:102
+msgid "图标地址无效"
+msgstr "Неверный адрес значка"
+
+#. group_icons.rs:112
+msgid "图标下载失败"
+msgstr "Не удалось загрузить значок"
+
+#. group_icons.rs:114
+msgid "图标下载失败：HTTP {}"
+msgstr "Не удалось загрузить значок: HTTP {}"
+
+#. group_icons.rs:117
+msgid "读取图标失败"
+msgstr "Не удалось прочитать значок"
+
+#. group_icons.rs:119
+msgid "图标为空或过大"
+msgstr "Значок пуст или слишком велик"
+
+#. group_icons.rs:122
+msgid "图标格式无法识别"
+msgstr "Нераспознанный формат значка"
+
+#. helper_client.rs:54
+msgid "虚拟网卡助手：{}（{}）"
+msgstr "Помощник TUN: {} ({})"
+
+#. helper_client.rs:126
+msgid "助手服务未运行"
+msgstr "Служба помощника не запущена"
+
+#. helper_client.rs:155
+msgid "助手返回了无法解析的响应"
+msgstr "Помощник вернул ответ, который нельзя разобрать"
+
+#. helper_client.rs:190
+msgid "{} 返回 HTTP {}"
+msgstr "{} вернул HTTP {}"
+
+#. helper_client.rs:203
+msgid "无法读取内核：{}"
+msgstr "Не удалось прочитать ядро: {}"
+
+#. helper_client.rs:214
+msgid "助手协议不匹配：{}"
+msgstr "Несовпадение протокола помощника: {}"
+
+#. helper_client.rs:219
+msgid "助手登记的内核与当前内核不同"
+msgstr "Ядро, зарегистрированное в помощнике, отличается от текущего"
+
+#. helper_client.rs:220
+msgid "助手无法访问内核：{}"
+msgstr "Помощник не может получить доступ к ядру: {}"
+
+#. helper_client.rs:225
+msgid "助手程序路径不符"
+msgstr "Путь к программе помощника не совпадает"
+
+#. helper_client.rs:238
+msgid "助手返回了无效的启动结果"
+msgstr "Помощник вернул неверный результат запуска"
+
+#. helper_client.rs:249
+msgid "助手拒绝停止其他会话的内核"
+msgstr "Помощник отказался останавливать ядро другого сеанса"
+
+#. helper_client.rs:258
+msgid "助手返回了无效的停止结果"
+msgstr "Помощник вернул неверный результат остановки"
+
+#. helper_client.rs:297
+msgid "缺少 core/FlClashRSHelper.exe，请检查程序包"
+msgstr "Отсутствует core/FlClashRSHelper.exe; проверьте пакет программы"
+
+#. helper_client.rs:301
+msgid "安装助手服务失败（退出码 {}）"
+msgstr "Не удалось установить службу помощника (код выхода {})"
+
+#. helper_client.rs:308
+msgid "助手服务安装后未就绪：{}"
+msgstr "Служба помощника не готова после установки: {}"
+
+#. history.rs:198
+msgid "（缓存）"
+msgstr "(из кэша)"
+
+#. history.rs:242
+msgid "域名：{}\n类型：{}\n时间：{}\n发起者：{}\n上游：{}\n缓存：{}\n耗时：{} ms\n响应码：{}\n结果：{}\n错误：{}"
+msgstr "Домен: {}\nТип: {}\nВремя: {}\nИнициатор: {}\nВышестоящий: {}\nИз кэша: {}\nДлительность: {} мс\nКод ответа: {}\nРезультат: {}\nОшибка: {}"
+
+#. history.rs:244
+msgid "目标：{}\n目标 IP：{}\n来源：{}\n进程：{}\n协议：{}\n时间：{}\n规则：{}\n代理链：{}\n下载：{}；上传：{}"
+msgstr "Назначение: {}\nIP назначения: {}\nИсточник: {}\nПроцесс: {}\nПротокол: {}\nВремя: {}\nПравило: {}\nЦепочка прокси: {}\nЗагрузка: {}; Отдача: {}"
+
+#. hosts_ui.rs:92
+msgid "键最多{}个字符"
+msgstr "Ключи — не более {} символов"
+
+#. hosts_ui.rs:93
+msgid "值最多{}个字符"
+msgstr "Значения — не более {} символов"
+
+#. hosts_ui.rs:170
+msgid "Hosts 无效：{}"
+msgstr "Неверные hosts: {}"
+
+#. hosts_ui.rs:261
+msgid "\n已被模块 {} 覆盖"
+msgstr "\nПереопределено модулем {}"
+
+#. hotkeys/mod.rs:69
+msgid "启动/停止"
+msgstr "Старт/Стоп"
+
+#. hotkeys/mod.rs:70
+msgid "显示/隐藏"
+msgstr "Показать/Скрыть"
+
+#. hotkeys/mod.rs:71
+msgid "切换模式"
+msgstr "Переключить режим"
+
+#. hotkeys/mod.rs:74
+msgid "规则模式"
+msgstr "Режим правил"
+
+#. hotkeys/mod.rs:76
+msgid "直连模式"
+msgstr "Прямой режим"
+
+#. hotkeys/mod.rs:77
+msgid "测试全部延迟"
+msgstr "Проверить все задержки"
+
+#. hotkeys/mod.rs:78
+msgid "更新全部配置"
+msgstr "Обновить профили"
+
+#. hotkeys/mod.rs:79
+msgid "复制环境变量"
+msgstr "Копировать переменные окружения"
+
+#. hotkeys/mod.rs:80
+msgid "退出"
+msgstr "Выход"
+
+#. hotkeys/mod.rs:139
+msgid "快捷键必须包含 Ctrl、Alt、Shift 或 Win"
+msgstr "Сочетание должно включать Ctrl, Alt, Shift или Win"
+
+#. hotkeys/mod.rs:140
+msgid "快捷键动作重复"
+msgstr "Повторяющееся действие сочетания"
+
+#. hotkeys/mod.rs:143
+msgid "快捷键组合重复"
+msgstr "Повторяющееся сочетание клавиш"
+
+#. hotkeys/mod.rs:217
+msgid "当前全局快捷键适配仅支持 Windows"
+msgstr "Глобальные сочетания в этой версии поддерживаются только в Windows"
+
+#. hotkeys/ui.rs:73
+msgid "未设置"
+msgstr "Не задано"
+
+#. hotkeys/ui.rs:116
+msgid "请按下组合键"
+msgstr "Нажмите сочетание клавиш"
+
+#. hotkeys/ui.rs:120
+msgid "此按键不能注册为全局快捷键"
+msgstr "Эту клавишу нельзя зарегистрировать как глобальное сочетание"
+
+#. hotkeys/ui.rs:129
+msgid "此组合已用于“{}”，保存后将转移到当前操作。"
+msgstr "Это сочетание используется «{}»; при сохранении оно перейдёт к текущему действию."
+
+#. http_prefs.rs:60
+msgid "用户代理不能为空"
+msgstr "User-Agent не может быть пустым"
+
+#. http_prefs.rs:63
+msgid "用户代理须为一行，最多 {} 个字符"
+msgstr "User-Agent должен быть одной строкой не длиннее {} символов"
+
+#. http_prefs.rs:66
+msgid "用户代理当前已存在"
+msgstr "Такой User-Agent уже существует"
+
+#. http_prefs.rs:80
+msgid "用户代理不存在"
+msgstr "User-Agent не существует"
+
+#. http_prefs.rs:113
+msgid "无效的位置"
+msgstr "Неверная позиция"
+
+#. http_prefs.rs:123
+msgid "无效的证书校验设置"
+msgstr "Неверная настройка проверки сертификатов"
+
+#. http_prefs.rs:126
+msgid "未知的请求设置"
+msgstr "Неизвестная настройка запроса"
+
+#. http_prefs.rs:134
+msgid "用户代理无效"
+msgstr "Неверный User-Agent"
+
+#. http_ui.rs:44
+msgid "URL 重写"
+msgstr "Перезапись URL"
+
+#. http_ui.rs:45
+msgid "Header 重写"
+msgstr "Перезапись заголовков"
+
+#. http_ui.rs:46
+msgid "Body 重写"
+msgstr "Перезапись тела"
+
+#. http_ui.rs:47
+msgid "请求体替换"
+msgstr "Подмена тела запроса"
+
+#. http_ui.rs:48
+msgid "本地映射"
+msgstr "Локальная подмена"
+
+#. http_ui.rs:60
+msgid "拒绝"
+msgstr "Отклонён"
+
+#. http_ui.rs:61
+msgid "重定向"
+msgstr "Перенаправлен"
+
+#. http_ui.rs:63
+msgid "脚本响应"
+msgstr "Ответ скрипта"
+
+#. http_ui.rs:112
+msgid "已改写"
+msgstr "Изменённые"
+
+#. http_ui.rs:117
+msgid "暂无HTTP 请求"
+msgstr "Нет HTTP-запросов"
+
+#. http_ui.rs:118
+msgid "暂无失败的 HTTP 请求"
+msgstr "Нет HTTP-запросов со сбоем"
+
+#. http_ui.rs:119
+msgid "暂无改写过的 HTTP 请求"
+msgstr "Нет изменённых HTTP-запросов"
+
+#. http_ui.rs:279
+msgid "进行中"
+msgstr "Выполняется"
+
+#. http_ui.rs:425
+msgid "当前请求里的{}"
+msgstr "{} в текущих запросах"
+
+#. http_ui.rs:426
+msgid "将筛出 {} 个请求"
+msgstr "Будет показано запросов: {}"
+
+#. icon_picker.rs:46
+msgid "暂无图标"
+msgstr "Нет значков"
+
+#. icon_picker.rs:67
+msgid "暂无搜索结果"
+msgstr "Ничего не найдено"
+
+#. icon_picker.rs:86
+msgid "暂无图标集，可在「规则与脚本 → 图标集」中添加"
+msgstr "Нет наборов значков; добавьте в «Правила и скрипты» → «Наборы значков»"
+
+#. icon_picker.rs:174
+msgid "URL不能为空"
+msgstr "URL не может быть пустым"
+
+#. icon_picker.rs:177
+msgid "URL长度不能超过 4096"
+msgstr "URL не может быть длиннее 4096"
+
+#. icon_picker.rs:182
+msgid "URL格式不正确"
+msgstr "Неверный формат URL"
+
+#. icon_sets.rs:92
+msgid "不是有效的图标集"
+msgstr "Это не набор значков"
+
+#. icon_sets.rs:208
+msgid "图标集已不存在"
+msgstr "Набор значков больше не существует"
+
+#. icon_sets.rs:266
+msgid "推荐"
+msgstr "Рекомендуемые"
+
+#. icon_sets.rs:314
+msgid "名称长度不能超过 {}"
+msgstr "Имя не может быть длиннее {}"
+
+#. icon_sets.rs:330
+msgid "图标集下载失败"
+msgstr "Не удалось загрузить набор значков"
+
+#. icon_sets.rs:332
+msgid "图标集下载失败：HTTP {}"
+msgstr "Не удалось загрузить набор значков: HTTP {}"
+
+#. icon_sets.rs:335
+msgid "读取图标集失败"
+msgstr "Не удалось прочитать набор значков"
+
+#. icon_sets.rs:337
+msgid "图标集超过 8 MiB"
+msgstr "Набор значков больше 8 МиБ"
+
+#. icon_sets.rs:391
+msgid "图标集下载中断"
+msgstr "Загрузка набора значков прервана"
+
+#. log_ui.rs:85
+msgid "导出暂不可用，请稍后重试：{}"
+msgstr "Экспорт сейчас недоступен; попробуйте позже: {}"
+
+#. log_ui.rs:321
+msgid "{} / {} 条"
+msgstr "{} / {} записей"
+
+#. log_ui.rs:324
+msgid "暂无日志"
+msgstr "Журнал пуст"
+
+#. log_ui.rs:326
+msgid "没有匹配的日志"
+msgstr "Нет подходящих записей журнала"
+
+#. main.rs:132
+msgid "标签页"
+msgstr "Вкладки"
+
+#. main.rs:187
+msgid "操作队列忙，请稍后重试：{}"
+msgstr "Очередь действий занята; попробуйте позже: {}"
+
+#. main.rs:215
+msgid "外部控制器密钥最多 {} 个字符"
+msgstr "Секрет внешнего контроллера — не более {} символов"
+
+#. main.rs:376
+msgid "恢复旧版系统代理记录失败：{}"
+msgstr "Не удалось восстановить прежнюю запись системного прокси: {}"
+
+#. main.rs:408
+msgid "已有客户端在运行，请先退出后执行后台自检"
+msgstr "Клиент уже запущен; закройте его перед фоновой самопроверкой"
+
+#. main.rs:433
+msgid "正在连接内核…"
+msgstr "Подключение к ядру…"
+
+#. main.rs:819
+msgid "链接已复制"
+msgstr "Ссылка скопирована"
+
+#. main.rs:822
+msgid "复制链接失败，请稍后重试"
+msgstr "Не удалось скопировать ссылку; попробуйте позже"
+
+#. main.rs:1163
+msgid "复制环境变量失败：{}"
+msgstr "Не удалось скопировать переменные окружения: {}"
+
+#. main.rs:1452
+msgid "已被模块 {} 覆盖"
+msgstr "Переопределено модулем {}"
+
+#. main.rs:1663
+msgid "后台会话没有成功连接内核"
+msgstr "Фоновый сеанс не подключился к ядру"
+
+#. main.rs:1666
+msgid "后台会话未连接原版事件内核"
+msgstr "Фоновый сеанс не подключён к событийному ядру оригинала"
+
+#. mitm.rs:490
+msgid "MITM {} 响应格式不符：{}"
+msgstr "Ответ MITM {} имеет неожиданный формат: {}"
+
+#. mitm.rs:498
+msgid "证书"
+msgstr "Сертификат"
+
+#. mitm.rs:502
+msgid "交换列表"
+msgstr "Список обменов"
+
+#. mitm.rs:510
+msgid "交换详情"
+msgstr "Сведения об обмене"
+
+#. mitm.rs:521
+msgid "脚本结果"
+msgstr "Результат скрипта"
+
+#. mitm.rs:542
+msgid "无效"
+msgstr "Неверно"
+
+#. mitm/backup.rs:34
+msgid "模块文件目录无效"
+msgstr "Неверная папка файлов модуля"
+
+#. mitm/backup.rs:39
+msgid "MITM 备份文件越界"
+msgstr "Файл резервной копии MITM вне допустимых пределов"
+
+#. mitm/backup.rs:46
+msgid "MITM 备份内容超过大小限制"
+msgstr "Содержимое резервной копии MITM превышает лимит размера"
+
+#. mitm/backup.rs:72
+msgid "本地模块不是 UTF-8"
+msgstr "Локальный модуль не в UTF-8"
+
+#. mitm/backup.rs:85
+msgid "MITM 附件内容与哈希不符"
+msgstr "Содержимое вложения MITM не совпадает с хешем"
+
+#. mitm/backup.rs:90
+msgid "MITM 备份大小溢出"
+msgstr "Переполнение размера резервной копии MITM"
+
+#. mitm/backup.rs:105
+msgid "MITM 备份模块数量超过 1000"
+msgstr "В резервной копии MITM больше 1000 модулей"
+
+#. mitm/backup.rs:113
+msgid "MITM 备份模块 ID 重复"
+msgstr "Повторяющийся ID модуля в резервной копии MITM"
+
+#. mitm/backup.rs:122
+msgid "MITM 备份正文无效"
+msgstr "Неверное содержимое резервной копии MITM"
+
+#. mitm/backup.rs:127
+msgid "MITM 备份附件无效"
+msgstr "Неверное вложение резервной копии MITM"
+
+#. mitm/backup.rs:134
+msgid "MITM 备份附件编码或哈希无效"
+msgstr "Неверная кодировка или хеш вложения резервной копии MITM"
+
+#. mitm/backup.rs:179
+msgid "MITM 模块 ID 已耗尽"
+msgstr "ID модулей MITM исчерпаны"
+
+#. mitm/backup.rs:198
+msgid "MITM 模块顺序溢出"
+msgstr "Переполнение порядка модулей MITM"
+
+#. mitm/backup.rs:207
+msgid "本机 MITM 附件内容与备份不符"
+msgstr "Локальное вложение MITM отличается от резервной копии"
+
+#. mitm/backup.rs:265
+msgid "MITM 备份索引回滚失败；保留模块文件供恢复"
+msgstr "Не удалось откатить индекс резервной копии MITM; файлы модулей сохранены для восстановления"
+
+#. mitm/ca.rs:57
+msgid "无法创建 MITM 数据目录"
+msgstr "Не удалось создать папку данных MITM"
+
+#. mitm/ca.rs:63
+msgid "MITM 证书文件不完整，请先删除 {} 后重新生成"
+msgstr "Файлы сертификата MITM неполные; удалите {} и создайте заново"
+
+#. mitm/ca.rs:84
+msgid "无法读取 MITM CA 证书"
+msgstr "Не удалось прочитать сертификат ЦС MITM"
+
+#. mitm/ca.rs:86
+msgid "MITM CA 信息损坏"
+msgstr "Данные ЦС MITM повреждены"
+
+#. mitm/ca.rs:88
+msgid "MITM CA 私钥损坏"
+msgstr "Закрытый ключ ЦС MITM повреждён"
+
+#. mitm/ca.rs:90
+msgid "MITM CA 证书无法解析"
+msgstr "Не удалось разобрать сертификат ЦС MITM"
+
+#. mitm/ca.rs:93
+msgid "MITM CA 证书与保存的指纹不一致"
+msgstr "Сертификат ЦС MITM не совпадает с сохранённым отпечатком"
+
+#. mitm/ca.rs:171
+msgid "MITM 主机名为空"
+msgstr "Имя хоста MITM пустое"
+
+#. mitm/ca.rs:199
+msgid "无效的 MITM 主机名：{}"
+msgstr "Неверное имя хоста MITM: {}"
+
+#. mitm/ca.rs:230
+msgid "无法写入 {}"
+msgstr "Не удалось записать {}"
+
+#. mitm/ca.rs:231
+msgid "无法保存 {}"
+msgstr "Не удалось сохранить {}"
+
+#. mitm/ca.rs:265
+msgid "无法删除 {}"
+msgstr "Не удалось удалить {}"
+
+#. mitm/ca.rs:299
+msgid "无法打开当前用户的根证书库"
+msgstr "Не удалось открыть корневое хранилище сертификатов текущего пользователя"
+
+#. mitm/ca.rs:342
+msgid "无法运行 certutil，请确认系统已安装证书工具"
+msgstr "Не удалось запустить certutil; убедитесь, что системные средства сертификатов установлены"
+
+#. mitm/ca.rs:344
+msgid "安装 CA 失败：{}"
+msgstr "Не удалось установить ЦС: {}"
+
+#. mitm/ca.rs:351
+msgid "仅支持在 Windows 当前用户证书库安装 CA"
+msgstr "Установка ЦС поддерживается только в хранилище сертификатов текущего пользователя Windows"
+
+#. mitm/ca.rs:365
+msgid "移除 CA 失败：{}"
+msgstr "Не удалось удалить ЦС: {}"
+
+#. mitm/ca.rs:372
+msgid "仅支持在 Windows 当前用户证书库移除 CA"
+msgstr "Удаление ЦС поддерживается только в хранилище сертификатов текущего пользователя Windows"
+
+#. mitm/ca.rs:389
+msgid "certutil 退出码 {}"
+msgstr "Код выхода certutil {}"
+
+#. mitm/detail.rs:6
+msgid "这条请求的记录已清除"
+msgstr "Запись этого запроса удалена"
+
+#. mitm/detail.rs:23
+msgid "基本信息\n"
+msgstr "Основные сведения\n"
+
+#. mitm/detail.rs:30
+msgid "原始 URL"
+msgstr "Исходный URL"
+
+#. mitm/detail.rs:46
+msgid "首字节耗时"
+msgstr "Время до первого байта"
+
+#. mitm/detail.rs:52
+msgid "请求正文"
+msgstr "Тело запроса"
+
+#. mitm/detail.rs:54
+msgid "响应正文"
+msgstr "Тело ответа"
+
+#. mitm/detail.rs:55
+msgid "\n匹配规则\n"
+msgstr "Сработавшие правила"
+
+#. mitm/detail.rs:57
+msgid "（无）\n"
+msgstr "(нет)\n"
+
+#. mitm/detail.rs:62
+msgid "头重写"
+msgstr "Перезапись заголовков"
+
+#. mitm/detail.rs:63
+msgid "正文重写"
+msgstr "Перезапись тела"
+
+#. mitm/detail.rs:71
+msgid "应答"
+msgstr "Ответы"
+
+#. mitm/detail.rs:96
+msgid "\n（预览已截断；可通过复制 / 导出获取已捕获内容）"
+msgstr "\n(Просмотр усечён; скопируйте или экспортируйте, чтобы получить захваченное содержимое)"
+
+#. mitm/detail.rs:108
+msgid "{}头\n"
+msgstr "Заголовки {}\n"
+
+#. mitm/detail.rs:112
+msgid "\n{}正文\n"
+msgstr "\nТело {}\n"
+
+#. mitm/detail.rs:114
+msgid "进行中\n"
+msgstr "Выполняется"
+
+#. mitm/exchange_rule.rs:55
+msgid "未知的交换记录规则类型"
+msgstr "Неизвестный тип правила обмена"
+
+#. mitm/exchange_rule.rs:58
+msgid "响应尚未完成，不能添加 map-local 规则"
+msgstr "Ответ не завершён; правило локальной подмены добавить нельзя"
+
+#. mitm/exchange_rule.rs:65
+msgid "响应附件超过 16 MiB"
+msgstr "Вложение ответа больше 16 МиБ"
+
+#. mitm/hex.rs:72
+msgid "交换仍在进行中，请结束后查看正文"
+msgstr "Обмен ещё идёт; посмотрите тело после завершения"
+
+#. mitm/hex.rs:79
+msgid "正文未被保留或为空"
+msgstr "Тело не сохранено или пусто"
+
+#. mitm/hex.rs:82
+msgid "正文尚未解码：{}"
+msgstr "Тело ещё не декодировано: {}"
+
+#. mitm/hex.rs:84
+msgid "正文已截断；这里只能查看和复制已捕获的字节。"
+msgstr "Тело усечено; здесь можно просмотреть и скопировать только захваченные байты."
+
+#. mitm/hex.rs:87
+msgid "Protobuf 结构为无 schema 推测，十六进制保留实际字节。"
+msgstr "Структура Protobuf выведена без схемы; hex-вид сохраняет реальные байты."
+
+#. mitm/hex.rs:129
+msgid "正文已切换，请重新确认复制"
+msgstr "Тело изменилось; подтвердите копирование снова"
+
+#. mitm/manager.rs:59
+msgid "无法读取模块文件，不清楚它会改动什么。只在信任其来源时开启。"
+msgstr "Не удалось прочитать файл модуля, поэтому неизвестно, что он меняет. Включайте, только если доверяете источнику."
+
+#. mitm/manager.rs:62
+msgid "它的脚本能读取并修改所匹配主机的流量，包括 Cookie 和令牌，还能自行发送请求。只在信任其来源时开启。开启后，它之后的更新会直接生效。"
+msgstr "Его скрипты читают и меняют трафик подходящих хостов, включая файлы cookie и токены, и могут сами отправлять запросы. Включайте, только если доверяете источнику. После включения его обновления применяются без повторного запроса."
+
+#. mitm/manager.rs:67
+msgid "它只为这些客户端解密：{}。开启 TUN 时，本机应用经 TUN 地址连入 FlClash，可能因此不再解密。"
+msgstr "Расшифровка только для этих клиентов: {}. При включённом TUN локальные приложения идут к FlClash через адрес TUN и могут перестать расшифровываться."
+
+#. mitm/manager.rs:77
+msgid "  会盖过你的设置"
+msgstr "  переопределяет ваши настройки"
+
+#. mitm/manager.rs:85
+msgid "开启后，将不再校验下列主机的服务器证书，冒充这些服务器的连接不会被发现：{}"
+msgstr "После включения сертификаты серверов этих хостов больше не проверяются, и подмена соединений останется незамеченной: {}"
+
+#. mitm/manager.rs:93
+msgid "启用此模块？"
+msgstr "Включить этот модуль?"
+
+#. mitm/manager.rs:93
+msgid "运行此模块的脚本？"
+msgstr "Запускать скрипты этого модуля?"
+
+#. mitm/manager.rs:202
+msgid "脚本 {} 仍在运行"
+msgstr "Скрипт {} ещё выполняется"
+
+#. mitm/manager.rs:229
+msgid "脚本运行中断"
+msgstr "Выполнение скрипта прервано"
+
+#. mitm/manager.rs:258
+msgid "MITM 模块正在下载，请完成后再恢复备份"
+msgstr "Загружается модуль MITM; восстановите копию после завершения"
+
+#. mitm/manager.rs:261
+msgid "请先完成或取消 MITM 模块编辑和脚本确认，再恢复备份"
+msgstr "Перед восстановлением копии завершите или отмените редактирование модулей MITM и подтверждение скриптов"
+
+#. mitm/manager.rs:273
+msgid "请先保存或取消当前模块草稿"
+msgstr "Сначала сохраните или отмените черновик текущего модуля"
+
+#. mitm/manager.rs:277
+msgid "只能向本地模块添加规则"
+msgstr "Правила можно добавлять только в локальные модули"
+
+#. mitm/manager.rs:301
+msgid "模块编辑器未打开"
+msgstr "Редактор модулей не открыт"
+
+#. mitm/manager.rs:322
+msgid "MITM 模块不存在"
+msgstr "Модуль MITM не существует"
+
+#. mitm/manager.rs:377
+msgid "会盖过你的设置"
+msgstr "Перекрывает вашу настройку"
+
+#. mitm/manager.rs:392
+msgid "模块正文缺失；远程模块可以通过更新恢复"
+msgstr "Нет содержимого модуля; удалённый модуль можно восстановить обновлением"
+
+#. mitm/manager.rs:454
+msgid "无效的 MITM 模块 ID"
+msgstr "Неверный ID модуля MITM"
+
+#. mitm/manager.rs:475
+msgid "远程模块不能直接编辑，请使用更新"
+msgstr "Удалённые модули нельзя изменять напрямую; обновите их"
+
+#. mitm/manager.rs:486
+msgid "新建 MITM 模块"
+msgstr "Новый модуль MITM"
+
+#. mitm/manager.rs:503
+msgid "模块编辑器已关闭"
+msgstr "Редактор модулей закрыт"
+
+#. mitm/manager.rs:506
+msgid "模块编辑上下文已变化"
+msgstr "Контекст редактирования модуля изменился"
+
+#. mitm/manager.rs:514
+msgid "模块正在保存"
+msgstr "Модуль сохраняется"
+
+#. mitm/manager.rs:529
+msgid "该模块正在更新，请稍后保存；草稿已保留"
+msgstr "Модуль обновляется; сохраните позже. Черновик сохранён"
+
+#. mitm/manager.rs:546
+msgid "请输入有效的模块 URL 或安装链接"
+msgstr "Введите корректный URL модуля или ссылку установки"
+
+#. mitm/manager.rs:585
+msgid "模块已存在或正在导入"
+msgstr "Модуль уже существует или импортируется"
+
+#. mitm/manager.rs:625
+msgid "无效的模块排序方向"
+msgstr "Неверное направление сортировки модулей"
+
+#. mitm/manager.rs:634
+msgid "无效的模块开关"
+msgstr "Неверный переключатель модуля"
+
+#. mitm/manager.rs:659
+msgid "脚本确认已失效"
+msgstr "Подтверждение скрипта истекло"
+
+#. mitm/manager.rs:662
+msgid "脚本确认上下文已变化"
+msgstr "Контекст подтверждения скрипта изменился"
+
+#. mitm/manager.rs:669
+msgid "模块内容已变化，请重新确认"
+msgstr "Содержимое модуля изменилось; подтвердите снова"
+
+#. mitm/manager.rs:679
+msgid "模块参数已变化，请重新打开"
+msgstr "Аргументы модуля изменились; откройте его снова"
+
+#. mitm/manager.rs:697
+msgid "附件文件名无效"
+msgstr "Неверное имя файла вложения"
+
+#. mitm/manager.rs:703
+msgid "未知的 MITM 模块操作"
+msgstr "Неизвестное действие с модулем MITM"
+
+#. mitm/manager.rs:785
+msgid "MITM 模块下载任务中断"
+msgstr "Загрузка модуля MITM прервана"
+
+#. mitm/manager.rs:833
+msgid "附件已变化，未应用旧草稿；请重新选择附件名称"
+msgstr "Вложение изменилось, прежний черновик не применён; выберите имя вложения снова"
+
+#. mitm/manager.rs:838
+msgid "模块正文已变化，未应用旧下载结果"
+msgstr "Содержимое модуля изменилось; прежний результат загрузки не применён"
+
+#. mitm/manager.rs:867
+msgid "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入"
+msgstr "Модуль сохранён; обычные правила применяются к ядру программы, перезаписи и скрипты пока не выполняются"
+
+#. mitm/manager.rs:870
+msgid "模块已保存；{} 项资源下载失败，保留可用的旧缓存"
+msgstr "Модуль сохранён; не удалось загрузить ресурсов: {}, пригодные старые кэши сохранены"
+
+#. mitm/manager.rs:880
+msgid "模块不是 UTF-8 文本"
+msgstr "Модуль не является текстом UTF-8"
+
+#. mitm/manager.rs:889
+msgid "附件名称已存在，请重新打开规则草稿"
+msgstr "Такое имя вложения уже есть; откройте черновик правила снова"
+
+#. mitm/manager.rs:922
+msgid "MITM 文件超过 16 MiB"
+msgstr "Файл MITM больше 16 МиБ"
+
+#. mitm/modules.rs:115
+msgid "MITM 目录越界"
+msgstr "Папка MITM вне допустимых пределов"
+
+#. mitm/modules.rs:121
+msgid "MITM 子目录越界"
+msgstr "Подпапка MITM вне допустимых пределов"
+
+#. mitm/modules.rs:129
+msgid "MITM 模块索引损坏"
+msgstr "Индекс модулей MITM повреждён"
+
+#. mitm/modules.rs:137
+msgid "MITM 模块 ID 重复"
+msgstr "Повторяющийся ID модуля MITM"
+
+#. mitm/modules.rs:148
+msgid "无法读取 MITM 模块正文"
+msgstr "Не удалось прочитать содержимое модуля MITM"
+
+#. mitm/modules.rs:166
+msgid "旧模块不是 UTF-8"
+msgstr "Прежний модуль не в UTF-8"
+
+#. mitm/modules.rs:171
+msgid "模块索引保存失败且正文回滚失败：{}"
+msgstr "Не удалось сохранить индекс модулей и откатить содержимое: {}"
+
+#. mitm/modules.rs:189
+msgid "MITM 模块 ID 已存在"
+msgstr "Такой ID модуля MITM уже существует"
+
+#. mitm/modules.rs:193
+msgid "无效的 MITM 模块"
+msgstr "Неверный модуль MITM"
+
+#. mitm/modules.rs:228
+msgid "MITM 模块已被删除"
+msgstr "Модуль MITM удалён"
+
+#. mitm/modules.rs:230
+msgid "MITM 模块同步地址已变化，丢弃旧下载结果"
+msgstr "Адрес синхронизации модуля MITM изменился; прежний результат загрузки отброшен"
+
+#. mitm/modules.rs:352
+msgid "MITM 模块顺序与当前列表不一致"
+msgstr "Порядок модулей MITM не совпадает с текущим списком"
+
+#. mitm/modules.rs:361
+msgid "MITM 资源超过 16 MiB"
+msgstr "Ресурс MITM больше 16 МиБ"
+
+#. mitm/modules.rs:367
+msgid "MITM 资源缓存内容与哈希不符"
+msgstr "Кэшированный ресурс MITM не совпадает с хешем"
+
+#. mitm/modules.rs:408
+msgid "MITM 资源地址不是 HTTP/HTTPS"
+msgstr "Адрес ресурса MITM не HTTP/HTTPS"
+
+#. mitm/modules.rs:434
+msgid "远程模块不保存本地附件"
+msgstr "Удалённые модули не хранят локальные вложения"
+
+#. mitm/modules.rs:451
+msgid "MITM 模块同步地址已变化"
+msgstr "Адрес синхронизации модуля MITM изменился"
+
+#. mitm/modules.rs:572
+msgid "MITM 清理路径越界"
+msgstr "Путь очистки MITM вне допустимых пределов"
+
+#. mitm/modules.rs:621
+msgid "MITM 资源缓存文件名无效"
+msgstr "Неверное имя файла кэша ресурса MITM"
+
+#. mitm/modules.rs:680
+msgid "MITM 资源下载失败，请检查网络或证书"
+msgstr "Не удалось загрузить ресурс MITM; проверьте сеть или сертификат"
+
+#. mitm/modules.rs:682
+msgid "MITM 资源下载失败：HTTP {}"
+msgstr "Не удалось загрузить ресурс MITM: HTTP {}"
+
+#. mitm/modules.rs:701
+msgid "MITM 资源使用不支持的响应压缩"
+msgstr "Ресурс MITM использует неподдерживаемое сжатие ответа"
+
+#. mitm/modules.rs:710
+msgid "读取 MITM 资源失败"
+msgstr "Не удалось прочитать ресурс MITM"
+
+#. mitm/network.rs:40
+msgid "Fake-IP 过滤"
+msgstr "Фильтр Fake-IP"
+
+#. mitm/network.rs:43
+msgid "路由地址"
+msgstr "Адреса маршрутов"
+
+#. mitm/network.rs:44
+msgid "排除路由地址"
+msgstr "Исключённые адреса маршрутов"
+
+#. mitm/network.rs:107
+msgid "添加 {}"
+msgstr "Добавить {}"
+
+#. mitm/network.rs:110
+msgid "替换为 {}"
+msgstr "Заменить на {}"
+
+#. mitm/network.rs:114
+msgid "在前面添加 {}"
+msgstr "Добавить {} в начало"
+
+#. mitm/network.rs:206
+msgid "{}: 已被模块 {} 覆盖"
+msgstr "{}: переопределено модулем {}"
+
+#. mitm/protobuf.rs:154
+msgid "解压后超过 {} MB，显示压缩数据"
+msgstr "Больше {} МБ после распаковки; показаны сжатые данные"
+
+#. mitm/proxy.rs:81
+msgid "无法监听 MITM 端口 {}"
+msgstr "Не удалось слушать порт MITM {}"
+
+#. mitm/proxy.rs:130
+msgid "无法启动 MITM 线程"
+msgstr "Не удалось запустить поток MITM"
+
+#. mitm/proxy.rs:188
+msgid "MITM 主机列表状态不可用"
+msgstr "Состояние списка хостов MITM недоступно"
+
+#. mitm/proxy.rs:194
+msgid "MITM 模块设置状态不可用"
+msgstr "Состояние настроек модулей MITM недоступно"
+
+#. mitm/proxy.rs:321
+msgid "没有可用的上游根证书，无法验证目标服务器"
+msgstr "Нет корневых сертификатов для проверки сервера"
+
+#. mitm/proxy.rs:330
+msgid "客户端未发送请求"
+msgstr "Клиент не отправил запрос"
+
+#. mitm/proxy.rs:372
+msgid "TLS 内没有请求"
+msgstr "Внутри TLS нет запроса"
+
+#. mitm/proxy.rs:420
+msgid "MITM 转发失败：{}"
+msgstr "Ошибка пересылки MITM: {}"
+
+#. mitm/proxy.rs:474
+msgid "HTTP 代理请求目标无效：{}"
+msgstr "Неверная цель запроса HTTP-прокси: {}"
+
+#. mitm/proxy.rs:479
+msgid "非 CONNECT 的 HTTPS 请求不受支持"
+msgstr "HTTPS-запросы, кроме CONNECT, не поддерживаются"
+
+#. mitm/proxy.rs:516
+msgid "改写后的 URL 不是 HTTP，无法在明文连接上转发"
+msgstr "Перезаписанный URL не HTTP, его нельзя переслать по открытому соединению"
+
+#. mitm/proxy.rs:550
+msgid "无法连接上游代理 {}"
+msgstr "Не удалось подключиться к вышестоящему прокси {}"
+
+#. mitm/proxy.rs:555
+msgid "无法解析上游主机"
+msgstr "Не удалось разрешить вышестоящий хост"
+
+#. mitm/proxy.rs:598
+msgid "上游转发失败"
+msgstr "Пересылка вышестоящему серверу не удалась"
+
+#. mitm/proxy.rs:689
+msgid "无效的上游主机名"
+msgstr "Неверное имя вышестоящего хоста"
+
+#. mitm/proxy.rs:696
+msgid "上游 TLS 握手失败"
+msgstr "Ошибка TLS-рукопожатия с вышестоящим сервером"
+
+#. mitm/proxy.rs:714
+msgid "上游未返回响应"
+msgstr "Вышестоящий сервер не ответил"
+
+#. mitm/proxy.rs:735
+msgid "改写后的 URL 不是 HTTPS，无法在解密的连接上转发"
+msgstr "Перезаписанный URL не HTTPS, его нельзя переслать по расшифрованному соединению"
+
+#. mitm/proxy.rs:831
+msgid "{}：无法读取脚本文件"
+msgstr "{}: не удалось прочитать файл скрипта"
+
+#. mitm/proxy.rs:1121
+msgid "读取响应 body 失败"
+msgstr "Не удалось прочитать тело ответа"
+
+#. mitm/proxy.rs:1123
+msgid "上游响应 body 提前结束"
+msgstr "Тело ответа вышестоящего сервера оборвалось"
+
+#. mitm/proxy.rs:1185
+msgid "chunk 长度行提前结束"
+msgstr "Строка длины фрагмента оборвалась"
+
+#. mitm/proxy.rs:1188
+msgid "无效的 chunk 长度"
+msgstr "Неверная длина фрагмента"
+
+#. mitm/proxy.rs:1206
+msgid "chunk body 提前结束"
+msgstr "Тело фрагмента оборвалось"
+
+#. mitm/proxy.rs:1213
+msgid "chunk 结束符无效"
+msgstr "Неверный терминатор фрагмента"
+
+#. mitm/proxy.rs:1250
+msgid "请求传输编码冲突或不受支持"
+msgstr "Кодировка передачи запроса противоречива или не поддерживается"
+
+#. mitm/proxy.rs:1255
+msgid "重复的 Content-Length"
+msgstr "Повторяющийся Content-Length"
+
+#. mitm/proxy.rs:1259
+msgid "无效的 Content-Length"
+msgstr "Неверный Content-Length"
+
+#. mitm/proxy.rs:1315
+msgid "上传 chunk 长度行提前结束"
+msgstr "Строка длины фрагмента отправки оборвалась"
+
+#. mitm/proxy.rs:1326
+msgid "上传 trailers 无效"
+msgstr "Неверные трейлеры отправки"
+
+#. mitm/proxy.rs:1339
+msgid "上传大小溢出"
+msgstr "Переполнение размера отправки"
+
+#. mitm/proxy.rs:1343
+msgid "上传 chunk 结束符无效"
+msgstr "Неверный терминатор фрагмента отправки"
+
+#. mitm/proxy.rs:1403
+msgid "trailers 过长"
+msgstr "Трейлеры слишком длинные"
+
+#. mitm/proxy.rs:1406
+msgid "trailers 提前结束"
+msgstr "Трейлеры оборвались"
+
+#. mitm/proxy.rs:1429
+msgid "响应长度溢出"
+msgstr "Переполнение длины ответа"
+
+#. mitm/proxy.rs:1448
+msgid "响应转发中断：{}"
+msgstr "Пересылка ответа прервана: {}"
+
+#. mitm/proxy.rs:1587
+msgid "上游代理没有响应"
+msgstr "Вышестоящий прокси не ответил"
+
+#. mitm/proxy.rs:1596
+msgid "上游代理拒绝 CONNECT {}:{}：{}"
+msgstr "Вышестоящий прокси отклонил CONNECT {}:{}: {}"
+
+#. mitm/proxy.rs:1621
+msgid "上游没有最终响应"
+msgstr "Вышестоящий сервер не прислал окончательный ответ"
+
+#. mitm/proxy.rs:1627
+msgid "上游状态行无效"
+msgstr "Неверная строка состояния вышестоящего сервера"
+
+#. mitm/proxy.rs:1629
+msgid "当前 MITM 不支持连接升级"
+msgstr "MITM пока не поддерживает обновление соединения"
+
+#. mitm/proxy.rs:1635
+msgid "上游状态码无效"
+msgstr "Неверный код состояния вышестоящего сервера"
+
+#. mitm/proxy.rs:1638
+msgid "上游中间响应过多"
+msgstr "Слишком много промежуточных ответов вышестоящего сервера"
+
+#. mitm/proxy.rs:1651
+msgid "请求头超过 64 KiB"
+msgstr "Заголовки запроса больше 64 КиБ"
+
+#. mitm/proxy.rs:1662
+msgid "请求头意外结束"
+msgstr "Заголовки запроса неожиданно оборвались"
+
+#. mitm/proxy.rs:1697
+msgid "body 超过 {} 字节上限"
+msgstr "Тело превышает лимит в {} байт"
+
+#. mitm/proxy.rs:1729
+msgid "chunk 长度行过长"
+msgstr "Строка длины фрагмента слишком длинная"
+
+#. mitm/proxy.rs:1768
+msgid "行超过 64 KiB"
+msgstr "Строка больше 64 КиБ"
+
+#. mitm/proxy.rs:2113
+msgid "交换中断（客户端或上游连接未正常完成）"
+msgstr "Обмен прерван (соединение клиента или вышестоящего сервера завершилось ненормально)"
+
+#. mitm/proxy.rs:2282
+msgid "记录已不在缓存中（可能已被数量或字节上限清理）。"
+msgstr "Запись больше не в кэше (возможно, удалена по лимиту количества или объёма)."
+
+#. mitm/proxy.rs:2287
+msgid "状态 {} · 耗时 {} ms · 请求 {} B · 响应 {} B\n"
+msgstr "Состояние {} · {} мс · запрос {} Б · ответ {} Б\n"
+
+#. mitm/proxy.rs:2291
+msgid "错误 {}\n"
+msgstr "Ошибка {}\n"
+
+#. mitm/proxy.rs:2294
+msgid "连接 {}\n"
+msgstr "Соединение {}\n"
+
+#. mitm/proxy.rs:2298
+msgid "动作 {}{}{}\n"
+msgstr "Действие {}{}{}\n"
+
+#. mitm/proxy.rs:2312
+msgid "\n请求头\n"
+msgstr "Заголовки запроса"
+
+#. mitm/proxy.rs:2314
+msgid "\n请求 body\n"
+msgstr "Тело запроса"
+
+#. mitm/proxy.rs:2316
+msgid "\n响应头\n"
+msgstr "Заголовки ответа"
+
+#. mitm/proxy.rs:2318
+msgid "\n响应 body\n"
+msgstr "Тело ответа"
+
+#. mitm/proxy.rs:2344
+msgid "（空）\n"
+msgstr "(пусто)\n"
+
+#. mitm/proxy.rs:2357
+msgid "（图片，{} 字节）\n"
+msgstr "(изображение, {} байт)\n"
+
+#. mitm/proxy.rs:2362
+msgid "（未解码的 {}，{} 字节）\n"
+msgstr "(не декодировано {}, {} байт)\n"
+
+#. mitm/proxy.rs:2368
+msgid "（二进制，{} 字节）\n"
+msgstr "(двоичные данные, {} байт)\n"
+
+#. mitm/proxy.rs:2379
+msgid "（body 已截断）\n"
+msgstr "(тело усечено)\n"
+
+#. mitm/rewrite.rs:129
+msgid "无法读取脚本行"
+msgstr "Не удалось прочитать строку скрипта"
+
+#. mitm/rewrite.rs:136
+msgid "缺少 pattern"
+msgstr "Нет шаблона"
+
+#. mitm/rewrite.rs:143
+msgid "缺少 script-path"
+msgstr "Нет script-path"
+
+#. mitm/rewrite.rs:145
+msgid "脚本文件无效"
+msgstr "Неверный файл скрипта"
+
+#. mitm/rewrite.rs:194
+msgid "正则无效：{}"
+msgstr "Неверный regex: {}"
+
+#. mitm/rewrite.rs:219
+msgid "引号不完整"
+msgstr "Незакрытая кавычка"
+
+#. mitm/rewrite.rs:220
+msgid "空行"
+msgstr "Пустая строка"
+
+#. mitm/rewrite.rs:243
+msgid "无法识别的 URL 重写类型"
+msgstr "Нераспознанный тип перезаписи URL"
+
+#. mitm/rewrite.rs:251
+msgid "缺少 http-request / http-response"
+msgstr "Нет http-request / http-response"
+
+#. mitm/rewrite.rs:253
+msgid "缺少 URL 模式"
+msgstr "Нет шаблона URL"
+
+#. mitm/rewrite.rs:255
+msgid "缺少操作"
+msgstr "Нет действия"
+
+#. mitm/rewrite.rs:263
+msgid "无法识别的头部重写"
+msgstr "Нераспознанная перезапись заголовка"
+
+#. mitm/rewrite.rs:293
+msgid "正文重写需要成对的正则与替换"
+msgstr "Для перезаписи тела нужны пары regex и замены"
+
+#. mitm/rewrite.rs:323
+msgid "本地映射文件无效"
+msgstr "Неверный файл локальной подмены"
+
+#. mitm/rewrite.rs:330
+msgid "无法识别的 data-type"
+msgstr "Нераспознанный data-type"
+
+#. mitm/rewrite.rs:341
+msgid "状态码无效"
+msgstr "Неверный код состояния"
+
+#. mitm/rewrite.rs:444
+msgid "jq 程序"
+msgstr "Программа jq"
+
+#. mitm/rewrite.rs:454
+msgid "jq 程序无法解析"
+msgstr "Не удалось разобрать программу jq"
+
+#. mitm/rewrite.rs:455
+msgid "jq 程序无法编译"
+msgstr "Не удалось скомпилировать программу jq"
+
+#. mitm/rewrite.rs:456
+msgid "正文不是 JSON：{}"
+msgstr "Тело не является JSON: {}"
+
+#. mitm/rewrite.rs:458
+msgid "jq 没有输出"
+msgstr "jq ничего не вывел"
+
+#. mitm/rewrite.rs:459
+msgid "jq 运行失败：{}"
+msgstr "Ошибка jq: {}"
+
+#. mitm/runtime.rs:79
+msgid "配置 rules 必须是列表，无法加入模块规则"
+msgstr "Чтобы добавить правила модуля, правила профиля должны быть списком"
+
+#. mitm/script.rs:482
+msgid "脚本超过 {} 秒未完成"
+msgstr "Скрипт не завершился за {} с"
+
+#. mitm/tasks.rs:65
+msgid "缺少 cronexp"
+msgstr "Нет cronexp"
+
+#. mitm/tasks.rs:66
+msgid "缺少 event-name"
+msgstr "Нет event-name"
+
+#. mitm/tasks.rs:70
+msgid "缺少脚本名称"
+msgstr "Нет имени скрипта"
+
+#. mitm/tasks.rs:111
+msgid "无法读取定时字段 {}"
+msgstr "Не удалось прочитать поле расписания {}"
+
+#. mitm/tasks.rs:134
+msgid "定时字段超出范围：{}"
+msgstr "Поле расписания вне диапазона: {}"
+
+#. mitm/tasks.rs:149
+msgid "定时表达式需要 5 或 6 个字段：{}"
+msgstr "Выражению расписания нужно 5 или 6 полей: {}"
+
+#. mitm/tasks.rs:188
+msgid "无法读取脚本文件"
+msgstr "Не удалось прочитать файл скрипта"
+
+#. mitm/tasks.rs:222
+msgid "脚本已运行完毕，没有输出"
+msgstr "Скрипт завершился без вывода"
+
+#. mitm_find_ui.rs:28
+msgid "查找中…"
+msgstr "Поиск…"
+
+#. mitm_find_ui.rs:30
+msgid "查找失败或超时"
+msgstr "Поиск не удался или превысил время"
+
+#. mitm_find_ui.rs:34
+msgid "无结果"
+msgstr "Нет результатов"
+
+#. mitm_hosts_ui.rs:59
+msgid "{}不能为空"
+msgstr "{} не может быть пустым"
+
+#. mitm_hosts_ui.rs:60
+msgid "{}当前已存在"
+msgstr "{} уже существует"
+
+#. mitm_hosts_ui.rs:62
+msgid "{}只能是一项"
+msgstr "{} может быть только одним элементом"
+
+#. mitm_ui.rs:74
+msgid "正文已清理"
+msgstr "Тело очищено"
+
+#. mitm_ui.rs:95
+msgid "普通文本"
+msgstr "Обычный текст"
+
+#. mitm_ui.rs:232
+msgid "此模块面向 {} 编写，仍可尝试应用。"
+msgstr "Этот модуль написан для {}; всё же можно попробовать его применить."
+
+#. mitm_ui.rs:240
+msgid "模块要求 {}，本设备不满足，可能无法按预期工作。"
+msgstr "Модулю нужно {}, а это устройство не соответствует; он может работать не так, как ожидается."
+
+#. mitm_ui.rs:316
+msgid "客户端地址"
+msgstr "Адреса клиентов"
+
+#. mitm_ui.rs:316
+msgid "开启 TUN 时，本机应用的来源是 TUN 地址；列表不包含它时，本机应用的流量不会被解密。"
+msgstr "При включённом TUN локальные приложения идут с адреса TUN; если его нет в списке, их трафик не расшифровывается."
+
+#. mitm_ui.rs:317
+msgid "不校验证书的主机"
+msgstr "Хосты без проверки сертификата"
+
+#. mitm_ui.rs:336
+msgid "分流规则"
+msgstr "Правила маршрутизации"
+
+#. mitm_ui.rs:340
+msgid "忽略的行"
+msgstr "Пропущенные строки"
+
+#. mitm_ui.rs:366
+msgid "分流规则排在配置自身的规则之前。"
+msgstr "Правила маршрутизации идут перед собственными правилами профиля."
+
+#. mitm_ui.rs:368
+msgid " 模块里的 URL-REGEX 和 USER-AGENT 规则已改成 URL 重写，逐个请求判断：明文 HTTP 请求都会判断，HTTPS 只在 MITM 主机名里的连接上判断。"
+msgstr " Правила URL-REGEX и USER-AGENT модуля стали перезаписями URL и проверяются для каждого запроса: все открытые HTTP-запросы, а HTTPS — только в соединениях с хостами MITM."
+
+#. mitm_ui.rs:419
+msgid "未使用的节：{}"
+msgstr "Неиспользуемые разделы: {}"
+
+#. mitm_ui.rs:420
+msgid "不会对全部主机关闭证书校验"
+msgstr "Проверку сертификатов нельзя отключить для всех хостов"
+
+#. mitm_ui.rs:421
+msgid "模块的规则排在最前面，兜底规则会盖住后面的所有规则"
+msgstr "Правила модуля идут первыми, поэтому финальное правило скрыло бы все последующие"
+
+#. mitm_ui.rs:422
+msgid "这类规则依赖 FlClash 读不到的设备或网络信息"
+msgstr "Этому правилу нужны сведения об устройстве или сети, которые FlClash не может получить"
+
+#. mitm_ui.rs:423
+msgid "这一行的使用条件在本设备上不满足"
+msgstr "Устройство не удовлетворяет условию этой строки"
+
+#. mitm_ui.rs:424
+msgid "未使用的设置"
+msgstr "Неиспользуемая настройка"
+
+#. mitm_ui.rs:425
+msgid "不支持此脚本类型"
+msgstr "Этот тип скриптов не поддерживается"
+
+#. mitm_ui.rs:426
+msgid "不支持此事件"
+msgstr "Это событие не поддерживается"
+
+#. mitm_ui.rs:427
+msgid "已被参数关闭"
+msgstr "Отключено аргументом"
+
+#. mitm_ui.rs:428
+msgid "无法转换为内核规则"
+msgstr "Нельзя преобразовать в правило ядра"
+
+#. mitm_ui.rs:429
+msgid "URL-REGEX 和 USER-AGENT 规则只能用 REJECT 类策略"
+msgstr "Правила URL-REGEX и USER-AGENT допускают только политику REJECT"
+
+#. mitm_ui.rs:430
+msgid "不支持条件重写"
+msgstr "Условные перезаписи не поддерживаются"
+
+#. mitm_ui.rs:431
+msgid "缺少本地附件"
+msgstr "Нет локального вложения"
+
+#. mitm_ui.rs:432
+msgid "资源尚未下载"
+msgstr "Ресурс ещё не загружен"
+
+#. mitm_ui.rs:433
+msgid "无法解析此行"
+msgstr "Не удалось разобрать эту строку"
+
+#. network.rs:137
+msgid "未知的栈模式"
+msgstr "Неизвестный режим стека"
+
+#. network.rs:140
+msgid "未知的网卡名称模式"
+msgstr "Неизвестный режим имени интерфейса"
+
+#. network.rs:143
+msgid "网卡名称过长"
+msgstr "Имя интерфейса слишком длинное"
+
+#. network.rs:145
+msgid "TCP 保持活动空闲时间"
+msgstr "Простой TCP keep-alive"
+
+#. network.rs:145
+msgid "TCP保持活动间隔"
+msgstr "Интервал TCP keep-alive"
+
+#. network.rs:147
+msgid "{}必须在 0 到 {} 之间"
+msgstr "{} должно быть от 0 до {}"
+
+#. network.rs:151
+msgid "绕过域名过多或过长"
+msgstr "Слишком много или слишком длинные домены-исключения"
+
+#. network.rs:154
+msgid "PAC 脚本过长"
+msgstr "PAC-скрипт слишком длинный"
+
+#. network.rs:158
+msgid "认证账号或密码无效"
+msgstr "Неверная учётная запись или пароль аутентификации"
+
+#. network.rs:170
+msgid "{}必须是数字"
+msgstr "{} должно быть числом"
+
+#. network.rs:210
+msgid "账号不能为空"
+msgstr "Учётная запись не может быть пустой"
+
+#. network.rs:213
+msgid "账号最多{}个字符"
+msgstr "Учётная запись — не более {} символов"
+
+#. network.rs:220
+msgid "密码不能为空"
+msgstr "Пароль не может быть пустым"
+
+#. network.rs:223
+msgid "密码最多{}个字符"
+msgstr "Пароль — не более {} символов"
+
+#. network.rs:227
+msgid "未知的网络设置"
+msgstr "Неизвестная сетевая настройка"
+
+#. on_demand.rs:14
+msgid "SSID不能为空"
+msgstr "SSID не может быть пустым"
+
+#. on_demand.rs:17
+msgid "SSID最多{}个字符"
+msgstr "SSID — не более {} символов"
+
+#. on_demand.rs:20
+msgid "SSID当前已存在"
+msgstr "Такой SSID уже существует"
+
+#. on_demand.rs:33
+msgid "SSID不存在"
+msgstr "SSID не существует"
+
+#. on_demand.rs:54
+msgid "未知的按需运行设置"
+msgstr "Неизвестная настройка подключения по требованию"
+
+#. override_form.rs:76
+msgid "设置项"
+msgstr "параметры"
+
+#. override_form.rs:94
+msgid "服务器"
+msgstr "Сервер"
+
+#. override_form.rs:96
+msgid "同步间隔（分钟）"
+msgstr "Интервал синхронизации (минуты)"
+
+#. override_form.rs:98
+msgid "写入系统"
+msgstr "Записывать в систему"
+
+#. override_form.rs:98
+msgid "写入系统会同时设置系统时钟，Android 上不生效。"
+msgstr "Запись в систему также устанавливает системные часы; на Android не действует."
+
+#. override_form.rs:110
+msgid "覆盖目标地址"
+msgstr "Подменять адрес назначения"
+
+#. override_form.rs:111
+msgid "强制DNS映射"
+msgstr "Принудительно для DNS-сопоставлений"
+
+#. override_form.rs:111
+msgid "强制 DNS 映射对通过 DNS 映射得到域名的连接也进行嗅探。"
+msgstr "Принудительное DNS-сопоставление также сниффит соединения, домен которых получен из DNS-сопоставления."
+
+#. override_form.rs:112
+msgid "解析纯IP"
+msgstr "Разбирать чистые IP"
+
+#. override_form.rs:113
+msgid "强制嗅探域名"
+msgstr "Принудительные домены"
+
+#. override_form.rs:113
+msgid "强制嗅探域名中的域名同样会被嗅探，其余已有域名的连接不嗅探。"
+msgstr "Принудительные домены тоже анализируются; остальные соединения с доменом не затрагиваются."
+
+#. override_form.rs:114
+msgid "跳过域名"
+msgstr "Пропускаемые домены"
+
+#. override_form.rs:115
+msgid "跳过来源地址"
+msgstr "Пропускаемые адреса источника"
+
+#. override_form.rs:116
+msgid "跳过目标地址"
+msgstr "Пропускаемые адреса назначения"
+
+#. override_form.rs:134
+msgid "关闭 DNS 后将使用系统 DNS。"
+msgstr "При отключённом DNS используется системный DNS."
+
+#. override_form.rs:135
+msgid "监听"
+msgstr "Прослушивание"
+
+#. override_form.rs:136
+msgid "监听路由标记"
+msgstr "Метка маршрутизации"
+
+#. override_form.rs:136
+msgid "监听路由标记仅在 Linux 生效。"
+msgstr "Метка маршрутизации действует только в Linux."
+
+#. override_form.rs:137
+msgid "使用Hosts"
+msgstr "Использовать hosts"
+
+#. override_form.rs:138
+msgid "使用系统Hosts"
+msgstr "Использовать системный hosts"
+
+#. override_form.rs:140
+msgid "IPv6超时（毫秒）"
+msgstr "Тайм-аут IPv6 (мс)"
+
+#. override_form.rs:141
+msgid "遵守规则"
+msgstr "Соблюдать правила"
+
+#. override_form.rs:141
+msgid "遵守规则使 DNS 连接遵守规则，需配置 Proxy Server Nameserver。"
+msgstr "«Соблюдать правила» направляет DNS-соединения по правилам; нужен Proxy Server Nameserver."
+
+#. override_form.rs:143
+msgid "缓存算法"
+msgstr "Алгоритм кэша"
+
+#. override_form.rs:144
+msgid "缓存大小"
+msgstr "Размер кэша"
+
+#. override_form.rs:148
+msgid "Fake-IP范围"
+msgstr "Диапазон Fake-IP"
+
+#. override_form.rs:149
+msgid "Fake-IP范围（IPv6）"
+msgstr "Диапазон Fake-IP (IPv6)"
+
+#. override_form.rs:150
+msgid "Fake-IP过滤"
+msgstr "Фильтр Fake-IP"
+
+#. override_form.rs:150
+msgid "这些域名不使用 Fake-IP，返回真实 IP；过滤模式为 whitelist 时则只有它们使用 Fake-IP。"
+msgstr "Эти домены получают реальные IP вместо Fake-IP. В режиме whitelist Fake-IP получают только они."
+
+#. override_form.rs:151
+msgid "Fake-IP过滤模式"
+msgstr "Режим фильтра Fake-IP"
+
+#. override_form.rs:153
+msgid "用于解析其他 DNS 服务器的域名，只能填写 IP 地址。"
+msgstr "Разрешает имена других DNS-серверов. Только IP-адреса."
+
+#. override_form.rs:154
+msgid "匹配的域名改用此处指定的 DNS 服务器，优先于 Nameserver 和 Fallback。"
+msgstr "Совпавшие домены используют указанный здесь DNS-сервер вместо Nameserver и Fallback."
+
+#. override_form.rs:155
+msgid "默认使用的 DNS 服务器，如 223.5.5.5、tls://1.1.1.1、https://dns.google/dns-query。"
+msgstr "DNS-серверы по умолчанию, например 223.5.5.5, tls://1.1.1.1 или https://dns.google/dns-query."
+
+#. override_form.rs:156
+msgid "Nameserver 的结果被 Fallback 过滤判定为污染时，改用这些服务器的结果。"
+msgstr "Используются вместо Nameserver, когда фильтр fallback считает его ответ подменённым."
+
+#. override_form.rs:158
+msgid "仅用于解析代理服务器的域名。"
+msgstr "Используется только для разрешения имён прокси-серверов."
+
+#. override_form.rs:159
+msgid "匹配的代理服务器域名改用此处指定的 DNS 服务器，优先于 Proxy Server Nameserver。"
+msgstr "Совпавшие имена прокси-серверов используют указанный здесь DNS-сервер вместо Proxy Server Nameserver."
+
+#. override_form.rs:160
+msgid "用于解析直连连接的域名。"
+msgstr "Разрешает домены прямых соединений."
+
+#. override_form.rs:162
+msgid "Fallback过滤"
+msgstr "Фильтр fallback"
+
+#. override_form.rs:164
+msgid "属于这些 GeoSite 分类的域名直接使用 Fallback 解析。"
+msgstr "Домены из этих категорий GeoSite сразу разрешаются через Fallback."
+
+#. override_form.rs:165
+msgid "Nameserver 返回这些网段内的 IP 时，改用 Fallback 的结果。"
+msgstr "Если Nameserver возвращает IP из этих диапазонов, используется ответ Fallback."
+
+#. override_form.rs:166
+msgid "这些域名直接使用 Fallback 解析。"
+msgstr "Эти домены сразу разрешаются через Fallback."
+
+#. override_form.rs:178
+msgid "TCP 拥塞控制"
+msgstr "Управление перегрузкой TCP"
+
+#. override_form.rs:178
+msgid "TCP 拥塞控制仅在 mips 栈生效。"
+msgstr "Управление перегрузкой TCP действует только со стеком mips."
+
+#. override_form.rs:179
+msgid "严格路由"
+msgstr "Строгая маршрутизация"
+
+#. override_form.rs:179
+msgid "严格路由防止 DNS 等流量绕过虚拟网卡，关闭 IPv6 时会阻断本机的 IPv6 连接。"
+msgstr "Строгая маршрутизация не даёт DNS и другому трафику обходить TUN; при выключенном IPv6 блокирует IPv6-соединения устройства."
+
+#. override_form.rs:182
+msgid "DNS劫持"
+msgstr "Перехват DNS"
+
+#. override_form.rs:182
+msgid "未添加时劫持所有发往 53 端口的 DNS 请求（any:53）。"
+msgstr "Без этого параметра TUN перехватывает все DNS-запросы на порт 53 (any:53)."
+
+#. override_form.rs:183
+msgid "UDP 超时"
+msgstr "Тайм-аут UDP"
+
+#. override_form.rs:183
+msgid "UDP 超时以秒为单位，仅在 gvisor、system 和 mixed 栈生效。"
+msgstr "Тайм-аут UDP задаётся в секундах и действует только со стеками gvisor, system и mixed."
+
+#. override_form.rs:184
+msgid "禁用ICMP转发"
+msgstr "Отключить пересылку ICMP"
+
+#. override_form.rs:184
+msgid "禁用 ICMP 转发后由虚拟网卡直接应答 ping，ping 将不再显示真实延迟。"
+msgstr "При выключенной пересылке ICMP TUN сам отвечает на ping, и ping больше не показывает реальную задержку."
+
+#. override_form.rs:233
+msgid "统一延迟"
+msgstr "Единая задержка"
+
+#. override_form.rs:234
+msgid "TCP并发"
+msgstr "Параллельный TCP"
+
+#. override_form.rs:235
+msgid "开启 IPv6 后才会接收 IPv6 流量。"
+msgstr "Трафик IPv6 принимается, только когда IPv6 включён."
+
+#. override_form.rs:236
+msgid "Geo低内存模式"
+msgstr "Geo: экономия памяти"
+
+#. override_form.rs:273
+msgid "{}覆写需要 YAML 对象"
+msgstr "Для переопределения {} нужен объект YAML"
+
+#. override_form.rs:381
+msgid "{}设置需要 YAML 对象"
+msgstr "Для настроек {} нужен объект YAML"
+
+#. override_form.rs:409
+msgid "已开启 · {} 项设置"
+msgstr "Вкл. · настроек: {}"
+
+#. override_form.rs:410
+msgid "{} 项设置"
+msgstr "Настроек: {}"
+
+#. override_form.rs:423
+msgid "{}不能小于 {}"
+msgstr "{} не может быть меньше {}"
+
+#. override_form.rs:425
+msgid "{}必须在 {} 到 {} 之间"
+msgstr "{} должно быть от {} до {}"
+
+#. override_form.rs:432
+msgid "请输入域名或 IP 地址"
+msgstr "Введите домен или IP-адрес"
+
+#. override_form.rs:438
+msgid "{}不是有效的链接"
+msgstr "{} — неверная ссылка"
+
+#. override_form.rs:443
+msgid "请输入地址和端口，如 0.0.0.0:1053"
+msgstr "Введите адрес и порт, например 0.0.0.0:1053"
+
+#. override_form.rs:446
+msgid "{}不是有效的网段，如 198.18.0.1/16"
+msgstr "{} — неверная подсеть (пример: 198.18.0.1/16)"
+
+#. override_form.rs:450
+msgid "{}：{} 不是有效的网段"
+msgstr "{}: {} — неверная подсеть"
+
+#. override_form.rs:499
+msgid "{} · 端口"
+msgstr "{} · порт"
+
+#. override_form.rs:508
+msgid "{} · 覆盖目标地址"
+msgstr "{} · подменяемое назначение"
+
+#. override_form.rs:518
+msgid "添加{}"
+msgstr "Добавить {}"
+
+#. override_form.rs:535
+msgid "未知设置项"
+msgstr "Неизвестная настройка"
+
+#. platform.rs:52
+msgid "无法定位 Program Files（{}）"
+msgstr "Не удалось найти Program Files ({})"
+
+#. platform.rs:64
+msgid "此平台没有 Program Files"
+msgstr "На этой платформе нет Program Files"
+
+#. platform.rs:91
+msgid "已取消管理员授权"
+msgstr "Авторизация администратора отменена"
+
+#. platform.rs:93
+msgid "无法请求管理员授权"
+msgstr "Не удалось запросить права администратора"
+
+#. platform.rs:96
+msgid "无法跟踪管理员进程"
+msgstr "Не удалось отследить процесс администратора"
+
+#. platform.rs:103
+msgid "管理员进程未在 {} 秒内结束"
+msgstr "Процесс администратора не завершился за {} с"
+
+#. platform.rs:110
+msgid "此平台不支持管理员授权"
+msgstr "Эта платформа не поддерживает авторизацию администратора"
+
+#. platform.rs:130
+msgid "无法以管理员身份启动"
+msgstr "Не удалось запустить от имени администратора"
+
+#. platform.rs:140
+msgid "选择模块附件"
+msgstr "Выбрать вложение модуля"
+
+#. platform.rs:140
+msgid "导入 MITM 模块"
+msgstr "Импорт модуля MITM"
+
+#. platform.rs:143
+msgid "此平台尚未接入模块文件选择器"
+msgstr "На этой платформе пока нет выбора файла модуля"
+
+#. platform.rs:162
+msgid "选择替换配置文件"
+msgstr "Выбрать заменяющий файл профиля"
+
+#. platform.rs:179
+msgid "此平台尚未接入文件选择器"
+msgstr "На этой платформе пока нет выбора файлов"
+
+#. platform.rs:213
+msgid "此平台尚未接入配置文件选择器"
+msgstr "На этой платформе пока нет выбора файла профиля"
+
+#. platform.rs:221
+msgid "导出配置"
+msgstr "Экспорт профиля"
+
+#. platform.rs:237
+msgid "此平台尚未接入日志导出文件选择器"
+msgstr "На этой платформе пока нет выбора файла для экспорта журнала"
+
+#. platform.rs:246
+msgid "此平台尚未接入证书保存选择器"
+msgstr "На этой платформе пока нет выбора места сохранения сертификата"
+
+#. platform.rs:254
+msgid "导出交换记录"
+msgstr "Экспорт обменов"
+
+#. platform.rs:260
+msgid "此平台尚未接入 HAR 保存选择器"
+msgstr "На этой платформе пока нет выбора места сохранения HAR"
+
+#. platform.rs:313
+msgid "打开文件选择器失败：{}"
+msgstr "Не удалось открыть выбор файлов: {}"
+
+#. platform.rs:322
+msgid "此平台请直接输入 ZIP 路径"
+msgstr "На этой платформе введите путь к ZIP вручную"
+
+#. platform.rs:338
+msgid "请先在设置中填写 mihomo.exe 的完整路径"
+msgstr "Сначала укажите полный путь к mihomo.exe в настройках"
+
+#. platform.rs:342
+msgid "内核路径必须是已存在的可执行文件绝对路径"
+msgstr "Путь к ядру должен быть абсолютным путём к существующему исполняемому файлу"
+
+#. platform.rs:365
+msgid "无法启动内核，请检查程序路径和权限"
+msgstr "Не удалось запустить ядро; проверьте путь к программе и права"
+
+#. platform.rs:404
+msgid "无法创建单实例锁"
+msgstr "Не удалось создать блокировку единственного экземпляра"
+
+#. platform.rs:410
+msgid "无法创建窗口唤醒事件"
+msgstr "Не удалось создать событие пробуждения окна"
+
+#. platform.rs:573
+msgid "不可用"
+msgstr "Недоступен"
+
+#. platform.rs:617
+msgid "此平台尚未接入剪贴板"
+msgstr "На этой платформе пока нет поддержки буфера обмена"
+
+#. platform.rs:621
+msgid "此平台尚未接入配置导出文件选择器"
+msgstr "На этой платформе пока нет выбора файла для экспорта профиля"
+
+#. platform.rs:743
+msgid "当前平台未实现开机启动"
+msgstr "Автозапуск на этой платформе не реализован"
+
+#. ports.rs:11
+msgid "混合端口"
+msgstr "Смешанный порт"
+
+#. ports.rs:11
+msgid "Socks端口"
+msgstr "Порт SOCKS"
+
+#. ports.rs:11
+msgid "Redir端口"
+msgstr "Порт Redir"
+
+#. ports.rs:11
+msgid "Tproxy端口"
+msgstr "Порт TProxy"
+
+#. ports.rs:40
+msgid "{}必须为数字"
+msgstr "{} должно быть числом"
+
+#. ports.rs:46
+msgid "{} 必须在 {} 到 {} 之间"
+msgstr "{} должно быть от {} до {}"
+
+#. ports.rs:50
+msgid "请输入不同的端口"
+msgstr "Введите другой порт"
+
+#. ports.rs:69
+msgid "{} {} 已被占用"
+msgstr "{} {} занят"
+
+#. profile_ops.rs:46
+msgid "配置文件超过 4 MiB"
+msgstr "Файл профиля больше 4 МиБ"
+
+#. profile_ops.rs:48
+msgid "读取配置文件失败"
+msgstr "Не удалось прочитать файл профиля"
+
+#. profile_ops.rs:54
+msgid "配置编码无效"
+msgstr "Неверная кодировка профиля"
+
+#. profile_ops.rs:65
+msgid "无法读取选择的配置文件"
+msgstr "Не удалось прочитать выбранный файл профиля"
+
+#. profile_ops.rs:67
+msgid "请选择普通配置文件"
+msgstr "Выберите обычный файл профиля"
+
+#. profile_ops.rs:74
+msgid "配置不是 UTF-8 文本"
+msgstr "Профиль не является текстом UTF-8"
+
+#. profile_ops.rs:83
+msgid "缺少配置校验内核"
+msgstr "Нет ядра для проверки профилей"
+
+#. profile_ops.rs:108
+msgid "配置文件已被订阅更新或其它操作修改，请重新打开后编辑"
+msgstr "Файл профиля изменён обновлением подписки или другим действием; откройте его снова для редактирования"
+
+#. profile_ops.rs:126
+msgid "请选择导出文件"
+msgstr "Выберите файл для экспорта"
+
+#. profile_ops.rs:140
+msgid "导出不能覆盖本程序的配置存储文件，请另选位置"
+msgstr "Экспорт не может перезаписать хранилище профилей программы; выберите другое место"
+
+#. profile_ops.rs:163
+msgid "导出配置失败，原目标文件已保留"
+msgstr "Не удалось экспортировать профиль; существующий файл сохранён"
+
+#. profile_ops.rs:168
+msgid "链接太长，无法生成二维码，请使用复制链接"
+msgstr "Ссылка слишком длинная для QR-кода; скопируйте её"
+
+#. profile_ops.rs:195
+msgid "二维码显示失败"
+msgstr "Не удалось показать QR-код"
+
+#. profile_ops.rs:273
+msgid "重新打开"
+msgstr "Открыть снова"
+
+#. provider_form.rs:27
+msgid "名称前缀"
+msgstr "Префикс имени"
+
+#. provider_form.rs:28
+msgid "名称后缀"
+msgstr "Суффикс имени"
+
+#. provider_form.rs:30
+msgid "跳过证书验证"
+msgstr "Пропускать проверку сертификата"
+
+#. provider_form.rs:31
+msgid "IP 版本"
+msgstr "Версия IP"
+
+#. provider_form.rs:243
+msgid "添加筛选"
+msgstr "Добавить фильтры"
+
+#. proxies.rs:28
+msgid "折叠分组"
+msgstr "Свёрнутые группы"
+
+#. proxies.rs:29
+msgid "延迟"
+msgstr "Задержка"
+
+#. proxies.rs:30
+msgid "宽松"
+msgstr "Свободный"
+
+#. proxies.rs:30
+msgid "紧凑"
+msgstr "Компактный"
+
+#. proxies.rs:32
+msgid "色块"
+msgstr "С подложкой"
+
+#. proxies.rs:32
+msgid "纯图标"
+msgstr "Без подложки"
+
+#. proxies.rs:32
+msgid "隐藏"
+msgstr "Скрыто"
+
+#. proxies.rs:34
+msgid "备份的代理显示设置无效"
+msgstr "Неверные настройки отображения прокси в резервной копии"
+
+#. proxy_dialers.rs:90
+msgid "拨号代理 {} 不存在"
+msgstr "Dialer-прокси {} не существует"
+
+#. proxy_dialers.rs:93
+msgid "{} 经 {} 拨号，而 {} 又会回到 {}，形成环路"
+msgstr "{} подключается через {}, а {} ведёт обратно к {}, образуя цикл"
+
+#. proxy_dialers.rs:139
+msgid "本地代理"
+msgstr "Локальные прокси"
+
+#. proxy_form.rs:22
+msgid "用户名"
+msgstr "Имя пользователя"
+
+#. proxy_form.rs:25
+msgid "预共享密钥"
+msgstr "Общий ключ"
+
+#. proxy_form.rs:26
+msgid "密钥"
+msgstr "Ключ"
+
+#. proxy_form.rs:27
+msgid "私钥"
+msgstr "Закрытый ключ"
+
+#. proxy_form.rs:28
+msgid "公钥"
+msgstr "Открытый ключ"
+
+#. proxy_form.rs:29
+msgid "私钥密码"
+msgstr "Пароль закрытого ключа"
+
+#. proxy_form.rs:30
+msgid "加密方式"
+msgstr "Шифр"
+
+#. proxy_form.rs:33
+msgid "混淆"
+msgstr "Обфускация"
+
+#. proxy_form.rs:34
+msgid "传输协议"
+msgstr "Транспорт"
+
+#. proxy_form.rs:36
+msgid "上行带宽"
+msgstr "Скорость отдачи"
+
+#. proxy_form.rs:37
+msgid "下行带宽"
+msgstr "Скорость загрузки"
+
+#. proxy_form.rs:41
+msgid "WebSocket 请求头"
+msgstr "Заголовки WebSocket"
+
+#. proxy_form.rs:49
+msgid "HTTP 请求头"
+msgstr "Заголовки HTTP"
+
+#. proxy_form.rs:58
+msgid "请求头"
+msgstr "Заголовки запроса"
+
+#. proxy_form.rs:63
+msgid "客户端指纹"
+msgstr "Отпечаток клиента"
+
+#. proxy_form.rs:66
+msgid "插件"
+msgstr "Плагин"
+
+#. proxy_form.rs:67
+msgid "插件模式"
+msgstr "Режим плагина"
+
+#. proxy_form.rs:68
+msgid "插件主机"
+msgstr "Хост плагина"
+
+#. proxy_form.rs:69
+msgid "插件路径"
+msgstr "Путь плагина"
+
+#. proxy_form.rs:70
+msgid "插件用户名"
+msgstr "Имя пользователя плагина"
+
+#. proxy_form.rs:71
+msgid "插件密码"
+msgstr "Пароль плагина"
+
+#. proxy_form.rs:72
+msgid "协议版本"
+msgstr "Версия протокола"
+
+#. proxy_form.rs:75
+msgid "插件加密方式"
+msgstr "Шифр плагина"
+
+#. proxy_form.rs:78
+msgid "协议参数"
+msgstr "Параметр протокола"
+
+#. proxy_form.rs:79
+msgid "混淆参数"
+msgstr "Параметр обфускации"
+
+#. proxy_form.rs:80
+msgid "混淆密码"
+msgstr "Пароль обфускации"
+
+#. proxy_form.rs:81
+msgid "混淆模式"
+msgstr "Режим обфускации"
+
+#. proxy_form.rs:82
+msgid "混淆主机"
+msgstr "Хост обфускации"
+
+#. proxy_form.rs:83
+msgid "端口跳跃"
+msgstr "Перескок портов"
+
+#. proxy_form.rs:84
+msgid "跳跃间隔"
+msgstr "Интервал перескока"
+
+#. proxy_form.rs:85
+msgid "拥塞控制"
+msgstr "Управление перегрузкой"
+
+#. proxy_form.rs:86
+msgid "UDP 中继模式"
+msgstr "Режим ретрансляции UDP"
+
+#. proxy_form.rs:90
+msgid "允许的 IP"
+msgstr "Разрешённые IP"
+
+#. proxy_form.rs:92
+msgid "远程 DNS 解析"
+msgstr "Удалённое разрешение DNS"
+
+#. proxy_form.rs:97
+msgid "路由标记"
+msgstr "Метка маршрутизации"
+
+#. proxy_form.rs:208
+msgid "节点代码不是 YAML"
+msgstr "Код прокси не является YAML"
+
+#. proxy_form.rs:210
+msgid "节点代码需要 YAML 对象"
+msgstr "Для кода прокси нужен объект YAML"
+
+#. proxy_form.rs:313
+msgid "基础信息"
+msgstr "Основная информация"
+
+#. proxy_form.rs:337
+msgid "网络名称"
+msgstr "Имя сети"
+
+#. proxy_form.rs:338
+msgid "网络密码"
+msgstr "Секрет сети"
+
+#. proxy_form.rs:339
+msgid "初始节点"
+msgstr "Пиры"
+
+#. proxy_form.rs:342
+msgid "虚拟 IPv4"
+msgstr "Виртуальный IPv4"
+
+#. proxy_form.rs:344
+msgid "出口节点"
+msgstr "Выходные узлы"
+
+#. proxy_form.rs:365
+msgid "添加设置项…"
+msgstr "Добавить настройку…"
+
+#. proxy_form.rs:379
+msgid "操作"
+msgstr "Действие"
+
+#. proxy_form.rs:429
+msgid "未知字段"
+msgstr "Неизвестное поле"
+
+#. proxy_form.rs:479
+msgid "未知表单操作"
+msgstr "Неизвестное действие формы"
+
+#. proxy_link.rs:74
+msgid "无法从链接中读取代理"
+msgstr "Не удалось прочитать прокси из ссылок"
+
+#. proxy_link.rs:77
+msgid "这里只能填写一条链接，多条请在列表的快速编辑中填写"
+msgstr "Здесь укажите одну ссылку, несколько можно задать в быстром редактировании списка"
+
+#. request_ui.rs:374
+msgid "未知"
+msgstr "Неизвестно"
+
+#. request_ui.rs:557
+msgid "目标地区"
+msgstr "Регион назначения"
+
+#. request_ui.rs:558
+msgid "目标 ASN"
+msgstr "ASN назначения"
+
+#. request_ui.rs:560
+msgid "指定代理"
+msgstr "Указанный прокси"
+
+#. request_ui.rs:561
+msgid "指定规则"
+msgstr "Указанное правило"
+
+#. request_ui.rs:562
+msgid "DNS 模式"
+msgstr "Режим DNS"
+
+#. request_ui.rs:583
+msgid "代理链"
+msgstr "Цепочка прокси"
+
+#. request_view.rs:24
+msgid "无效请求样式"
+msgstr "Неверный стиль запросов"
+
+#. request_view.rs:27
+msgid "无效请求分组"
+msgstr "Неверная группировка запросов"
+
+#. request_view.rs:37
+msgid "无效列宽设置"
+msgstr "Неверная настройка ширины столбца"
+
+#. request_view.rs:112
+msgid "累计下载"
+msgstr "Всего загружено"
+
+#. request_view.rs:118
+msgid "累计上传"
+msgstr "Всего отдано"
+
+#. request_view.rs:405
+msgid "刚刚"
+msgstr "Только что"
+
+#. request_view.rs:407
+msgid "{} 分钟前"
+msgstr "{} мин назад"
+
+#. request_view.rs:409
+msgid "{} 小时前"
+msgstr "{} ч назад"
+
+#. request_view.rs:411
+msgid "{} 天前"
+msgstr "{} дн. назад"
+
+#. requests.rs:159
+msgid "未知进程"
+msgstr "Неизвестный процесс"
+
+#. resource_downloads.rs:47
+msgid "本地脚本没有同步地址"
+msgstr "У локального скрипта нет адреса синхронизации"
+
+#. resource_downloads.rs:62
+msgid "脚本下载任务中断"
+msgstr "Загрузка скрипта прервана"
+
+#. resource_downloads.rs:104
+msgid "脚本下载失败，请检查网络、证书或地址"
+msgstr "Не удалось загрузить скрипт; проверьте сеть, сертификат или адрес"
+
+#. resource_downloads.rs:107
+msgid "脚本下载失败：HTTP {}"
+msgstr "Не удалось загрузить скрипт: HTTP {}"
+
+#. resource_downloads.rs:113
+msgid "脚本超过 4 MiB"
+msgstr "Скрипт больше 4 МиБ"
+
+#. resource_downloads.rs:119
+msgid "读取脚本响应失败"
+msgstr "Не удалось прочитать ответ со скриптом"
+
+#. resource_downloads.rs:123
+msgid "脚本不是 UTF-8 文本"
+msgstr "Скрипт не является текстом UTF-8"
+
+#. rule_form.rs:72
+msgid "仅支持 tcp 或 udp"
+msgstr "Поддерживаются только tcp и udp"
+
+#. rule_form.rs:73
+msgid "请输入数字或范围，如 80 或 8000-9000，多个用 / 分隔"
+msgstr "Введите числа или диапазоны, например 80 или 8000-9000, через /"
+
+#. rule_form.rs:76
+msgid "DSCP 标记不能超过 63"
+msgstr "Метка DSCP не может превышать 63"
+
+#. rule_form.rs:86
+msgid "{} 是一个无效的SUB_RULE"
+msgstr "{} — неверный SUB_RULE"
+
+#. rule_form.rs:92
+msgid "规则集不能为空"
+msgstr "Набор правил не может быть пустым"
+
+#. rule_form.rs:92
+msgid "内容不能为空"
+msgstr "Содержимое не может быть пустым"
+
+#. rule_form.rs:95
+msgid "分流策略不能为空"
+msgstr "Стратегия распределения не может быть пустой"
+
+#. rule_form.rs:181
+msgid "第 {} 行：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT"
+msgstr "Строка {}: правило должно начинаться с поддерживаемого типа, например DOMAIN,example.com,DIRECT"
+
+#. rule_form.rs:236
+msgid "{} 是一个无效的策略"
+msgstr "{} — неверная политика"
+
+#. rule_form.rs:277
+msgid "请选择规则集"
+msgstr "Выберите набор правил"
+
+#. rule_form.rs:284
+msgid "规则集"
+msgstr "Провайдеры правил"
+
+#. rule_form.rs:286
+msgid "输入规则内容"
+msgstr "Введите содержимое правила"
+
+#. rule_form.rs:289
+msgid "请选择分流策略"
+msgstr "Выберите стратегию распределения"
+
+#. rule_form.rs:301
+msgid "附加参数"
+msgstr "Дополнительные параметры"
+
+#. rule_form.rs:303
+msgid "不解析主机名"
+msgstr "Не разрешать имя хоста"
+
+#. rule_form.rs:304
+msgid "匹配来源IP"
+msgstr "Сопоставлять IP источника"
+
+#. rule_form.rs:318
+msgid "未知规则类型"
+msgstr "Неизвестный тип правила"
+
+#. rule_sets.rs:158
+msgid "自定义配置不是 YAML"
+msgstr "Пользовательский профиль не является YAML"
+
+#. rule_sets.rs:257
+msgid "URL长度不能超过 {}"
+msgstr "URL не может быть длиннее {}"
+
+#. rule_sets.rs:261
+msgid "仅支持远程资源"
+msgstr "Поддерживаются только удалённые ресурсы"
+
+#. rule_sets.rs:473
+msgid "{} 个月前"
+msgstr "{} мес. назад"
+
+#. rule_sets.rs:474
+msgid "{} 年前"
+msgstr "{} г. назад"
+
+#. rule_sets.rs:527
+msgid "规则集合更新异常结束"
+msgstr "Обновление набора правил завершилось аварийно"
+
+#. rule_sets.rs:552
+msgid "缺少原版事件内核"
+msgstr "Нет событийного ядра оригинала"
+
+#. rule_sets.rs:556
+msgid "规则集合更新失败：{}"
+msgstr "Не удалось обновить набор правил: {}"
+
+#. selection.rs:27
+msgid "无效的延迟测试超时选项"
+msgstr "Неверный параметр таймаута проверки задержки"
+
+#. store.rs:254
+msgid "无法确定程序目录"
+msgstr "Не удалось определить папку программы"
+
+#. store.rs:270
+msgid "设置文件损坏，请检查 settings.json"
+msgstr "Файл настроек повреждён; проверьте settings.json"
+
+#. store.rs:315
+msgid "配置列表损坏"
+msgstr "Список профилей повреждён"
+
+#. store.rs:392
+msgid "配置保存失败，已恢复旧设置"
+msgstr "Не удалось сохранить профиль; прежние настройки восстановлены"
+
+#. store.rs:400
+msgid "请输入订阅 URL 或本地 YAML 文件路径"
+msgstr "Введите URL подписки или путь к локальному файлу YAML"
+
+#. store.rs:422
+msgid "无法读取配置文件"
+msgstr "Не удалось прочитать файл профиля"
+
+#. store.rs:425
+msgid "订阅内容超过 4 MiB"
+msgstr "Содержимое подписки больше 4 МиБ"
+
+#. store.rs:446
+msgid "未命名配置"
+msgstr "Безымянный профиль"
+
+#. store.rs:508
+msgid "配置保存失败且部分文件恢复失败：{}"
+msgstr "Не удалось сохранить профиль, и часть файлов не восстановлена: {}"
+
+#. store.rs:510
+msgid "配置保存失败，已保留旧文件"
+msgstr "Не удалось сохранить профиль; прежние файлы сохранены"
+
+#. store.rs:584
+msgid "删除失败且部分文件恢复失败，请检查数据目录：{}"
+msgstr "Удаление не удалось, и часть файлов не восстановлена; проверьте папку данных: {}"
+
+#. store.rs:586
+msgid "删除失败，已保留原配置"
+msgstr "Удаление не удалось; профиль сохранён"
+
+#. store.rs:619
+msgid "请输入有效的 HTTP(S) 订阅 URL"
+msgstr "Введите корректный URL подписки HTTP(S)"
+
+#. store.rs:622
+msgid "本地配置来源不能改为订阅地址，请另行导入"
+msgstr "Источник локального профиля нельзя сделать адресом подписки; импортируйте его отдельно"
+
+#. store.rs:630
+msgid "自动更新间隔必须为正整数分钟"
+msgstr "Интервал автообновления должен быть целым положительным числом минут"
+
+#. store.rs:656
+msgid "配置排序包含重复项目"
+msgstr "В порядке профилей есть повторы"
+
+#. store.rs:668
+msgid "请先导入并选择配置"
+msgstr "Сначала импортируйте и выберите профиль"
+
+#. store.rs:715
+msgid "启动本地内核时控制器必须使用 127.0.0.1 或 localhost"
+msgstr "При запуске локального ядра контроллер должен использовать 127.0.0.1 или localhost"
+
+#. store.rs:821
+msgid "需要 Clash/mihomo YAML 配置；订阅下载也接受分享链接列表"
+msgstr "Нужен профиль YAML Clash/mihomo; при загрузке подписки также принимается список ссылок"
+
+#. store.rs:825
+msgid "配置需要包含 proxies 或 proxy-providers"
+msgstr "В профиле нужны proxies или proxy-providers"
+
+#. subscriptions.rs:134
+msgid "订阅下载超时"
+msgstr "Таймаут загрузки подписки"
+
+#. subscriptions.rs:136
+msgid "订阅连接失败，请检查网络"
+msgstr "Не удалось подключиться для загрузки подписки; проверьте сеть"
+
+#. subscriptions.rs:138
+msgid "订阅下载失败，请检查网络、证书或服务器响应"
+msgstr "Не удалось загрузить подписку; проверьте сеть, сертификат или ответ сервера"
+
+#. subscriptions.rs:175
+msgid "压缩订阅内容无效"
+msgstr "Неверное сжатое содержимое подписки"
+
+#. subscriptions.rs:177
+msgid "解压后的订阅内容超过 4 MiB"
+msgstr "Распакованное содержимое подписки больше 4 МиБ"
+
+#. subscriptions.rs:255
+msgid "等待更新的配置过多，请稍后重试"
+msgstr "Слишком много профилей ждут обновления; попробуйте позже"
+
+#. subscriptions.rs:266
+msgid "更新中"
+msgstr "Обновление"
+
+#. subscriptions.rs:268
+msgid "等待更新"
+msgstr "Ожидает обновления"
+
+#. subscriptions.rs:285
+msgid "后台更新任务异常结束"
+msgstr "Фоновое обновление завершилось аварийно"
+
+#. subscriptions.rs:368
+msgid "URL 无效"
+msgstr "Неверный URL"
+
+#. subscriptions.rs:370
+msgid "请输入 http 或 https 地址"
+msgstr "Введите адрес http или https"
+
+#. subscriptions.rs:386
+msgid "下载失败，请检查网络、证书或地址"
+msgstr "Загрузка не удалась; проверьте сеть, сертификат или адрес"
+
+#. subscriptions.rs:388
+msgid "服务器返回 HTTP {}"
+msgstr "Сервер вернул HTTP {}"
+
+#. subscriptions.rs:394
+msgid "读取响应失败"
+msgstr "Не удалось прочитать ответ"
+
+#. subscriptions.rs:396
+msgid "内容超过 4 MiB"
+msgstr "Содержимое больше 4 МиБ"
+
+#. subscriptions.rs:408
+msgid "该配置已用 age 加密，需要填写 age 私钥"
+msgstr "Профиль зашифрован age; введите закрытый ключ age"
+
+#. subscriptions.rs:419
+msgid "缺少用于解密的原版事件内核"
+msgstr "Нет событийного ядра оригинала для расшифровки"
+
+#. subscriptions.rs:432
+msgid "age 解密失败：{}"
+msgstr "Ошибка расшифровки age: {}"
+
+#. subscriptions.rs:434
+msgid "解密后的订阅内容超过 4 MiB"
+msgstr "Расшифрованное содержимое подписки больше 4 МиБ"
+
+#. subscriptions.rs:479
+msgid "转换后的订阅内容超过 4 MiB"
+msgstr "Преобразованное содержимое подписки больше 4 МиБ"
+
+#. subscriptions.rs:527
+msgid "订阅服务器返回 HTTP {}"
+msgstr "Сервер подписки вернул HTTP {}"
+
+#. subscriptions.rs:553
+msgid "无法读取本地配置文件"
+msgstr "Не удалось прочитать локальный файл профиля"
+
+#. subscriptions.rs:577
+msgid "缺少用于校验订阅的 mihomo 内核"
+msgstr "Нет ядра mihomo для проверки подписок"
+
+#. tools.rs:99
+msgid "覆写配置超过 1 MiB"
+msgstr "Переопределение больше 1 МиБ"
+
+#. tools.rs:101
+msgid "覆写 YAML 格式错误"
+msgstr "Неверный YAML переопределения"
+
+#. tools.rs:103
+msgid "覆写配置必须是 YAML 对象"
+msgstr "Переопределение должно быть объектом YAML"
+
+#. tools.rs:113
+msgid "{} 请通过内核连接设置管理"
+msgstr "{}: настраивается в параметрах подключения к ядру"
+
+#. tools.rs:138
+msgid "备份文件已存在，请选择新文件名，避免覆盖已有备份"
+msgstr "Файл резервной копии уже существует; выберите новое имя, чтобы не перезаписать существующую копию"
+
+#. tools.rs:147
+msgid "配置内容总计超过 32 MiB"
+msgstr "Содержимое профилей в сумме больше 32 МиБ"
+
+#. tools.rs:151
+msgid "单个配置超过 4 MiB"
+msgstr "Профиль больше 4 МиБ"
+
+#. tools.rs:169
+msgid "配置数量超过 1000"
+msgstr "Больше 1000 профилей"
+
+#. tools.rs:176
+msgid "当前选中的配置不存在，无法创建完整备份"
+msgstr "Выбранный профиль не существует, полная резервная копия невозможна"
+
+#. tools.rs:220
+msgid "备份超过 64 MiB"
+msgstr "Резервная копия больше 64 МиБ"
+
+#. tools.rs:247
+msgid "无法读取 ZIP 备份"
+msgstr "Не удалось прочитать резервную копию ZIP"
+
+#. tools.rs:253
+msgid "这不是 FlClash RS 或原版 FlClash 的备份"
+msgstr "Это не резервная копия FlClash RS или оригинального FlClash"
+
+#. tools.rs:258
+msgid "缺少备份清单"
+msgstr "Нет манифеста резервной копии"
+
+#. tools.rs:262
+msgid "解压内容超过 64 MiB"
+msgstr "Извлечённое содержимое больше 64 МиБ"
+
+#. tools.rs:264
+msgid "备份清单损坏"
+msgstr "Манифест резервной копии повреждён"
+
+#. tools.rs:319
+msgid "不支持的备份格式或版本"
+msgstr "Неподдерживаемый формат или версия резервной копии"
+
+#. tools.rs:326
+msgid "备份配置数量超过 1000"
+msgstr "В резервной копии больше 1000 профилей"
+
+#. tools.rs:333
+msgid "备份中存在重复配置 ID"
+msgstr "Повторяющийся ID профиля в резервной копии"
+
+#. tools.rs:341
+msgid "备份选中的配置不存在"
+msgstr "Выбранный в копии профиль не существует"
+
+#. tools.rs:394
+msgid "备份节点名称无效"
+msgstr "Неверное имя прокси в резервной копии"
+
+#. tools.rs:636
+msgid "非法配置 ID"
+msgstr "Неверный ID профиля"
+
+#. tray/menu.rs:121
+msgid "显示"
+msgstr "Показать"
+
+#. tray/menu.rs:122
+msgid "暂停"
+msgstr "Стоп"
+
+#. tray/menu.rs:122
+msgid "启动"
+msgstr "Старт"
+
+#. upstream_backup.rs:38
+msgid "备份中的 {} 超过 16 MiB"
+msgstr "{} в резервной копии больше 16 МиБ"
+
+#. upstream_backup.rs:239
+msgid "缺少 config.json"
+msgstr "Нет config.json"
+
+#. upstream_backup.rs:240
+msgid "原版备份的 config.json 损坏"
+msgstr "config.json копии оригинала повреждён"
+
+#. upstream_backup.rs:245
+msgid "这是原版旧版本（数据库之前）的备份，请先在原版中恢复并重新备份"
+msgstr "Эта копия из старой версии оригинала (до базы данных); восстановите её в оригинале и создайте копию заново"
+
+#. upstream_backup.rs:247
+msgid "备份来自更新版本的原版 FlClash，暂不支持"
+msgstr "Копия из более новой версии оригинального FlClash и пока не поддерживается"
+
+#. upstream_backup.rs:253
+msgid "原版备份缺少 database.sqlite"
+msgstr "В копии оригинала нет database.sqlite"
+
+#. upstream_backup.rs:255
+msgid "原版备份的数据库损坏"
+msgstr "База данных копии оригинала повреждена"
+
+#. upstream_backup.rs:260
+msgid "备份来自更新版本的原版 FlClash（数据库版本 {}），暂不支持"
+msgstr "Копия из более новой версии оригинального FlClash (версия базы {}) и пока не поддерживается"
+
+#. upstream_backup.rs:263
+msgid "备份来自较旧的原版 FlClash（数据库版本 {}），请先在原版 v0.9.5 中恢复并重新备份"
+msgstr "Копия из более старой версии оригинального FlClash (версия базы {}); восстановите её в оригинале v0.9.5 и создайте копию заново"
+
+#. upstream_backup.rs:272
+msgid "无法打开原版备份数据库"
+msgstr "Не удалось открыть базу данных копии оригинала"
+
+#. upstream_backup.rs:334
+msgid "本地 mrs 规则集合“{}”没有源文本，未恢复"
+msgstr "Локальный набор правил mrs «{}» без исходного текста не восстановлен"
+
+#. upstream_backup.rs:497
+msgid "原版备份中的配置不是 UTF-8"
+msgstr "Профиль в копии оригинала не в UTF-8"
+
+#. upstream_backup.rs:499
+msgid "配置“{}”的文件不在备份中，未恢复"
+msgstr "Файла профиля «{}» нет в копии, он не восстановлен"
+
+#. upstream_backup.rs:528
+msgid "{} 条全局规则无法识别，未恢复"
+msgstr "Глобальных правил не распознано и не восстановлено: {}"
+
+#. upstream_backup.rs:531
+msgid "{} 个订阅 / 文件配置自带的 DNS 等覆写未恢复"
+msgstr "DNS и другие переопределения профилей подписки / файла ({}) не восстановлены"
+
+#. upstream_backup.rs:597
+msgid "原版的{}设置无效，沿用本程序当前设置"
+msgstr "Настройки {} оригинала неверны; сохранены текущие настройки программы"
+
+#. upstream_backup.rs:643
+msgid "原版的语言（{}）尚未移植，沿用本程序当前语言"
+msgstr "Язык оригинала ({}) ещё не перенесён; сохранён текущий язык программы"
+
+#. upstream_backup.rs:652
+msgid "原版的 WebDAV 账号无效，沿用本程序当前账号"
+msgstr "Учётная запись WebDAV оригинала неверна; сохранена текущая учётная запись программы"
+
+#. upstream_backup.rs:664
+msgid "延迟测试"
+msgstr "Тест задержки"
+
+#. upstream_backup.rs:820
+msgid "按需连接"
+msgstr "Подключение по требованию"
+
+#. upstream_backup.rs:827
+msgid "快捷键"
+msgstr "Сочетания клавиш"
+
+#. upstream_backup.rs:973
+msgid "原版 MITM 模块不是 UTF-8"
+msgstr "Модуль MITM оригинала не в UTF-8"
+
+#. upstream_export.rs:407
+msgid "{} 条自定义配置规则无法识别，未导出"
+msgstr "Правил пользовательских профилей не распознано и не экспортировано: {}"
+
+#. upstream_export.rs:410
+msgid "自定义配置中 {} 项原版没有对应的设置，未导出"
+msgstr "Элементов пользовательских профилей без соответствия в оригинале, не экспортировано: {}"
+
+#. upstream_export.rs:467
+msgid "全局覆写中 {} 项原版没有对应的设置，未导出"
+msgstr "Элементов глобального переопределения без соответствия в оригинале, не экспортировано: {}"
+
+#. upstream_export.rs:470
+msgid "图标集不随原版备份导出"
+msgstr "Наборы значков не экспортируются в копии формата оригинала"
+
+#. upstream_export.rs:483
+msgid "无法读取导出的数据库"
+msgstr "Не удалось прочитать экспортированную базу данных"
+
+#. webdav.rs:96
+msgid "请输入有效的WebDAV地址"
+msgstr "Введите корректный адрес WebDAV"
+
+#. webdav.rs:109
+msgid "文件不能为空"
+msgstr "Файл не может быть пустым"
+
+#. webdav.rs:112
+msgid "文件名无效"
+msgstr "Неверное имя файла"
+
+#. webdav.rs:152
+msgid "远程备份超过 64 MiB"
+msgstr "Удалённая резервная копия больше 64 МиБ"
+
+#. worker.rs:482
+msgid "请导入配置并启动内核，或在设置中连接已有内核"
+msgstr "Импортируйте профиль и запустите ядро или подключитесь к существующему ядру в настройках"
+
+#. worker.rs:491
+msgid "未检测"
+msgstr "Не проверено"
+
+#. worker.rs:505
+msgid "未启动"
+msgstr "Не запущено"
+
+#. worker.rs:527
+msgid "自动运行已关闭，内核未启动"
+msgstr "Автозапуск выключен; ядро не запущено"
+
+#. worker.rs:560
+msgid "更新开机启动路径失败：{}"
+msgstr "Не удалось обновить путь автозапуска: {}"
+
+#. worker.rs:698
+msgid "[客户端] {}"
+msgstr "[Клиент] {}"
+
+#. worker.rs:753
+msgid "本客户端启动的内核已退出 ({})，请检查 data/core.log"
+msgstr "Ядро, запущенное этим клиентом, завершилось ({}); проверьте data/core.log"
+
+#. worker.rs:755
+msgid "内核已退出 ({})"
+msgstr "Ядро завершилось ({})"
+
+#. worker.rs:770
+msgid "{}；关闭系统代理失败"
+msgstr "{}; не удалось выключить системный прокси"
+
+#. worker.rs:814
+msgid "提交待选代理失败：{}"
+msgstr "Не удалось отправить ожидающий выбор прокси: {}"
+
+#. worker.rs:825
+msgid "关闭系统代理失败"
+msgstr "Не удалось выключить системный прокси"
+
+#. worker.rs:841
+msgid "等待更新配置：{}"
+msgstr "Ожидает обновления профиль: {}"
+
+#. worker.rs:843
+msgid "配置正在更新：{}"
+msgstr "Обновляется профиль: {}"
+
+#. worker.rs:963
+msgid "来源已修改，已跳过旧下载"
+msgstr "Источник изменился; прежняя загрузка пропущена"
+
+#. worker.rs:980
+msgid "下载期间配置设置发生变化，已保留旧配置，请重新更新"
+msgstr "Настройки профиля изменились во время загрузки; прежний профиль сохранён, обновите снова"
+
+#. worker.rs:996
+msgid "更新内核失败且恢复失败，请重新应用旧配置"
+msgstr "Не удалось обновить ядро и восстановить его; примените прежний профиль снова"
+
+#. worker.rs:999
+msgid "更新未生效，已保留旧配置"
+msgstr "Обновление не применилось; прежний профиль сохранён"
+
+#. worker.rs:1011
+msgid "保存更新失败且恢复内核失败，请重新应用旧配置"
+msgstr "Не удалось сохранить обновление и восстановить ядро; примените прежний профиль снова"
+
+#. worker.rs:1020
+msgid "已更新并应用配置：{}"
+msgstr "Профиль обновлён и применён: {}"
+
+#. worker.rs:1022
+msgid "配置已更新；外部内核需手动点击应用"
+msgstr "Профиль обновлён; для внешнего ядра нажмите «Применить» вручную"
+
+#. worker.rs:1024
+msgid "已更新配置：{}"
+msgstr "Профиль обновлён: {}"
+
+#. worker.rs:1029
+msgid "配置已更新，内核状态暂未刷新"
+msgstr "Профиль обновлён; состояние ядра ещё не обновлено"
+
+#. worker.rs:1058
+msgid "缺少校验内核"
+msgstr "Нет ядра для проверки"
+
+#. worker.rs:1078
+msgid "切换失败，恢复旧内核配置也失败"
+msgstr "Переключение не удалось, восстановить прежний профиль ядра тоже не удалось"
+
+#. worker.rs:1080
+msgid "切换配置失败，未删除原配置"
+msgstr "Не удалось переключить профиль; профиль не удалён"
+
+#. worker.rs:1098
+msgid "删除失败，恢复旧内核也失败"
+msgstr "Удаление не удалось, восстановить прежнее ядро тоже не удалось"
+
+#. worker.rs:1100
+msgid "删除失败，重启旧内核也失败"
+msgstr "Удаление не удалось, перезапустить прежнее ядро тоже не удалось"
+
+#. worker.rs:1117
+msgid "[客户端] 配置已删除，内核关联缓存清理失败：{}"
+msgstr "[Клиент] Профиль удалён, но очистить связанный кэш ядра не удалось: {}"
+
+#. worker.rs:1124
+msgid "已删除配置；外部内核保持运行，切换需手动应用"
+msgstr "Профиль удалён; внешнее ядро продолжает работу, примените переключение вручную"
+
+#. worker.rs:1127
+msgid "已删除最后一份配置并停止自有内核"
+msgstr "Удалён последний профиль, ядро программы остановлено"
+
+#. worker.rs:1129
+msgid "已删除最后一份配置"
+msgstr "Удалён последний профиль"
+
+#. worker.rs:1132
+msgid "已删除配置：{}"
+msgstr "Профиль удалён: {}"
+
+#. worker.rs:1142
+msgid "请先连接内核"
+msgstr "Сначала подключитесь к ядру"
+
+#. worker.rs:1190
+msgid "当前策略组不支持手动选择"
+msgstr "Эта группа прокси не поддерживает ручной выбор"
+
+#. worker.rs:1196
+msgid "节点已不存在，请刷新策略组"
+msgstr "Прокси больше не существует; обновите группу прокси"
+
+#. worker.rs:1264
+msgid "保存选择失败，恢复内核选择也失败"
+msgstr "Не удалось сохранить выбор, восстановить выбор ядра тоже не удалось"
+
+#. worker.rs:1265
+msgid "保存选择失败，已恢复旧选择"
+msgstr "Не удалось сохранить выбор; прежний выбор восстановлен"
+
+#. worker.rs:1275
+msgid "[客户端] 节点选择已生效，连接处理失败：{}"
+msgstr "[Клиент] Выбор прокси применён, но обработать соединения не удалось: {}"
+
+#. worker.rs:1344
+msgid "编辑会话已失效，请重新打开配置文件"
+msgstr "Сеанс редактирования истёк; откройте файл профиля снова"
+
+#. worker.rs:1389
+msgid "配置名称与已有订阅重复，请使用不同名称"
+msgstr "Имя профиля совпадает с существующей подпиской; выберите другое"
+
+#. worker.rs:1407
+msgid "已保存配置设置"
+msgstr "Настройки профиля сохранены"
+
+#. worker.rs:1414
+msgid "更改控制器地址或密钥前，请先停止本客户端的内核"
+msgstr "Остановите ядро этого клиента, прежде чем менять адрес или секрет контроллера"
+
+#. worker.rs:1438
+msgid "已连接 mihomo 内核"
+msgstr "Подключено к ядру mihomo"
+
+#. worker.rs:1520
+msgid "无效出站模式"
+msgstr "Неверный режим исходящего трафика"
+
+#. worker.rs:1524
+msgid "出站模式已更新"
+msgstr "Режим исходящего трафика обновлён"
+
+#. worker.rs:1537
+msgid "已选择 {}"
+msgstr "Выбрано {}"
+
+#. worker.rs:1541
+msgid "该导入已结束，请重新添加配置"
+msgstr "Этот импорт завершён; добавьте профиль снова"
+
+#. worker.rs:1544
+msgid "已取消导入加密配置"
+msgstr "Импорт зашифрованного профиля отменён"
+
+#. worker.rs:1606
+msgid "本地配置不能应用到远程内核"
+msgstr "Локальный профиль нельзя применить к удалённому ядру"
+
+#. worker.rs:1623
+msgid "应用失败，恢复旧内核配置也失败"
+msgstr "Применение не удалось, восстановить прежний профиль ядра тоже не удалось"
+
+#. worker.rs:1631
+msgid "已应用配置：{}"
+msgstr "Профиль применён: {}"
+
+#. worker.rs:1669
+msgid "内核未启用本地代理端口"
+msgstr "В ядре не включён локальный порт прокси"
+
+#. worker.rs:1672
+msgid "代理环境变量已复制"
+msgstr "Переменные окружения прокси скопированы"
+
+#. worker.rs:1698
+msgid "已安排全部策略组测速"
+msgstr "Проверка задержки запланирована для всех групп"
+
+#. worker.rs:1710
+msgid "DNS 缓存已清除"
+msgstr "Кэш DNS очищен"
+
+#. worker.rs:1720
+msgid "请先断开外部控制器；事件内核需要由本客户端独立启动"
+msgstr "Сначала отключите внешний контроллер; событийное ядро должен запускать сам этот клиент"
+
+#. worker.rs:1729
+msgid "请先停止本程序已经启动的内核"
+msgstr "Сначала остановите ядро, запущенное программой"
+
+#. worker.rs:1737
+msgid "独立内核已启动；系统代理和虚拟网卡需手动开启"
+msgstr "Отдельное ядро запущено; включите системный прокси и TUN сами"
+
+#. worker.rs:1748
+msgid "出口检测未返回 IP"
+msgstr "Проверка выхода не вернула IP"
+
+#. worker.rs:1751
+msgid "已通过当前代理检测出口 IP"
+msgstr "Внешний IP проверен через текущий прокси"
+
+#. worker.rs:1762
+msgid "连接失败"
+msgstr "Соединение не удалось"
+
+#. worker.rs:1770
+msgid "服务连通性检测完成"
+msgstr "Проверка связи завершена"
+
+#. worker.rs:1792
+msgid "界面已断开连接，内核继续运行"
+msgstr "Интерфейс отключён; ядро продолжает работу"
+
+#. worker.rs:1797
+msgid "已刷新"
+msgstr "Обновлено"
+
+#. worker.rs:1799
+msgid "配置列表已刷新，内核尚未连接"
+msgstr "Список профилей обновлён; ядро ещё не подключено"
+
+#. worker.rs:1808
+msgid "本客户端已经启动过内核，请先连接或检查 core.log"
+msgstr "Этот клиент уже запустил ядро; подключитесь к нему или проверьте core.log"
+
+#. worker.rs:1813
+msgid "此地址已有内核运行，请直接点击连接内核"
+msgstr "По этому адресу уже работает ядро; нажмите «Подключиться к ядру»"
+
+#. worker.rs:1830
+msgid "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
+msgstr "Порт контроллера занят. Для существующего ядра используйте «Подключить» и проверьте секрет либо смените адрес контроллера."
+
+#. worker.rs:1835
+msgid "缺少 core/FlClashCore.exe 事件内核，请检查程序包"
+msgstr "Отсутствует событийное ядро core/FlClashCore.exe; проверьте пакет программы"
+
+#. worker.rs:1870
+msgid "内核启动后退出，请检查数据目录 core.log"
+msgstr "Ядро завершилось после запуска; проверьте core.log в папке данных"
+
+#. worker.rs:1874
+msgid "内核未在 15 秒内就绪，请检查 core.log"
+msgstr "Ядро не было готово за 15 секунд; проверьте core.log"
+
+#. worker.rs:1883
+msgid "独立内核已连接，系统代理和虚拟网卡需手动开启"
+msgstr "Отдельное ядро подключено; включите системный прокси и TUN сами"
+
+#. worker.rs:1896
+msgid "只能重启本客户端启动的内核"
+msgstr "Перезапустить можно только ядро, запущенное этим клиентом"
+
+#. worker.rs:1907
+msgid "只能停止本客户端启动的内核"
+msgstr "Остановить можно только ядро, запущенное этим клиентом"
+
+#. worker.rs:1908
+msgid "停止内核失败"
+msgstr "Не удалось остановить ядро"
+
+#. worker.rs:1916
+msgid "已停止本客户端启动的内核"
+msgstr "Ядро, запущенное этим клиентом, остановлено"
+
+#. worker.rs:1930
+msgid "虚拟网卡授权失败，已关闭。{}"
+msgstr "Авторизация TUN не удалась, TUN выключен. {}"
+
+#. worker.rs:1938
+msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
+msgstr "Авторизация TUN не удалась, TUN выключен. Служба помощника не смогла запустить ядро"
+
+#. worker.rs:1953
+msgid "虚拟网卡授权失败，已关闭。"
+msgstr "Не удалось получить права для TUN, поэтому он выключен."
+
+#. worker.rs:1955
+msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
+msgstr "Авторизация TUN не удалась, TUN выключен. Для своего ядра mihomo запустите программу от имени администратора"
+
+#. worker.rs:1959
+msgid "虚拟网卡已开启，内核已经由助手服务重启"
+msgstr "TUN включён; служба помощника перезапустила ядро"
+
+#. worker.rs:1960
+msgid "虚拟网卡已开启"
+msgstr "TUN включён"
+
+#. worker.rs:1961
+msgid "虚拟网卡已关闭"
+msgstr "TUN выключен"
+
+#. worker.rs:1968
+msgid "系统代理已关闭"
+msgstr "Системный прокси выключен"
+
+#. worker.rs:1971
+msgid "请先连接正在运行的内核"
+msgstr "Сначала подключитесь к работающему ядру"
+
+#. worker.rs:1975
+msgid "当前版本仅为本地内核设置系统代理"
+msgstr "Эта версия настраивает системный прокси только для локального ядра"
+
+#. worker.rs:1979
+msgid "内核没有启用 HTTP 或 mixed 代理端口"
+msgstr "В ядре не включён HTTP- или смешанный порт прокси"
+
+#. worker.rs:1981
+msgid "系统代理已开启，退出时关闭"
+msgstr "Системный прокси включён; выключится при выходе"
+
+#. worker.rs:1988
+msgid "已关闭全部连接"
+msgstr "Все соединения закрыты"
+
+#. worker.rs:2000
+msgid "已安排更新全部订阅"
+msgstr "Обновление всех подписок запланировано"
+
+#. worker.rs:2007
+msgid "请先选择策略组"
+msgstr "Сначала выберите группу прокси"
+
+#. worker.rs:2026
+msgid "已安排策略组测速"
+msgstr "Проверка задержки группы запланирована"
+
+#. worker.rs:2081
+msgid "设置系统代理失败"
+msgstr "Не удалось настроить системный прокси"
+
+#. worker.rs:2182
+msgid "未启用"
+msgstr "Не включено"
+
+#. worker.rs:2191
+msgid "未启动：{}"
+msgstr "Не запущено: {}"
+
+#. worker.rs:2217
+msgid "已启动 · 127.0.0.1:{}"
+msgstr "Запущено · 127.0.0.1:{}"
+
+#. worker.rs:2319
+msgid "已连接到排除的 Wi-Fi，挂起中…"
+msgstr "В исключённой сети Wi-Fi; приостановлено…"
+
+#. worker.rs:2346
+msgid "已离开排除的 Wi-Fi，恢复运行"
+msgstr "Вышли из исключённой сети Wi-Fi; снова работает"
+
+#. worker.rs:2355
+msgid "HTTPS 解密未开启"
+msgstr "Расшифровка HTTPS выключена"
+
+#. worker.rs:2356
+msgid "没有找到这个脚本；模块可能已关闭"
+msgstr "Скрипт не найден; возможно, модуль выключен"
+
+#. worker.rs:2363
+msgid "MITM 模块已保存"
+msgstr "Модуль MITM сохранён"
+
+#. worker.rs:2373
+msgid "无效的 MITM 开关"
+msgstr "Неверный переключатель MITM"
+
+#. worker.rs:2397
+msgid "无效的最多记录条数"
+msgstr "Неверное максимальное число записей"
+
+#. worker.rs:2406
+msgid "未知的 MITM 选项"
+msgstr "Неизвестный параметр MITM"
+
+#. worker.rs:2412
+msgid "MITM 抓包已开启"
+msgstr "Захват MITM включён"
+
+#. worker.rs:2412
+msgid "MITM 抓包已关闭；已有记录保留"
+msgstr "Захват MITM выключен; существующие записи сохранены"
+
+#. worker.rs:2423
+msgid "证书已生成"
+msgstr "Сертификат создан"
+
+#. worker.rs:2427
+msgid "尚未生成证书"
+msgstr "Сертификат ещё не создан"
+
+#. worker.rs:2429
+msgid "证书已导出"
+msgstr "Сертификат экспортирован"
+
+#. worker.rs:2455
+msgid "无法移除旧证书 {}，请自行从信任的根证书中移除。"
+msgstr "Не удалось удалить старый сертификат {}; удалите его из доверенных корневых сертификатов вручную."
+
+#. worker.rs:2457
+msgid "已重新生成证书"
+msgstr "Сертификат создан заново"
+
+#. worker.rs:2472
+msgid "CA 已安装到当前用户的根证书库"
+msgstr "ЦС установлен в корневое хранилище сертификатов текущего пользователя"
+
+#. worker.rs:2474
+msgid "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认"
+msgstr "certutil завершился, но ЦС всё ещё нет в корневом хранилище текущего пользователя; возможно, системный запрос был отменён"
+
+#. worker.rs:2488
+msgid "根证书库中仍存在该 CA，请检查 certutil 输出"
+msgstr "ЦС всё ещё в корневом хранилище; проверьте вывод certutil"
+
+#. worker.rs:2490
+msgid "已从当前用户的根证书库移除 CA"
+msgstr "ЦС удалён из корневого хранилища сертификатов текущего пользователя"
+
+#. worker.rs:2501
+msgid "无效的交换记录 ID"
+msgstr "Неверный ID обмена"
+
+#. worker.rs:2505
+msgid "无效的正文方向"
+msgstr "Неверное направление тела"
+
+#. worker.rs:2507
+msgid "MITM 代理未启动"
+msgstr "MITM-прокси не запущен"
+
+#. worker.rs:2508
+msgid "交换记录已被清理，请重新选择"
+msgstr "Обмен очищен; выберите снова"
+
+#. worker.rs:2514
+msgid "无效的正文显示方式"
+msgstr "Неверный режим отображения тела"
+
+#. worker.rs:2526
+msgid "正文已清理，请重新打开"
+msgstr "Тело очищено; откройте его снова"
+
+#. worker.rs:2529
+msgid "正文已复制为 Base64"
+msgstr "Тело скопировано как Base64"
+
+#. worker.rs:2535
+msgid "无效的模块 ID"
+msgstr "Неверный ID модуля"
+
+#. worker.rs:2541
+msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
+msgstr "Модули Stash не принимают правила INI напрямую; правило скопировано"
+
+#. worker.rs:2543
+msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
+msgstr "Черновик правила открыт; при сохранении он войдёт в модуль. Перезаписи пока не выполняются"
+
+#. worker.rs:2559
+msgid "当前交换记录没有可复制的响应内容"
+msgstr "В этом обмене нет содержимого ответа для копирования"
+
+#. worker.rs:2563
+msgid "请选择 HAR 文件保存位置"
+msgstr "Выберите, куда сохранить файл HAR"
+
+#. worker.rs:2572
+msgid "HAR 已导出"
+msgstr "HAR экспортирован"
+
+#. worker.rs:2583
+msgid "未知的交换记录复制格式"
+msgstr "Неизвестный формат копирования обмена"
+
+#. worker.rs:2589
+msgid "已复制；抓包正文存在截断"
+msgstr "Скопировано; захваченное тело усечено"
+
+#. worker.rs:2591
+msgid "已复制"
+msgstr "Скопировано"
+
+#. worker.rs:2599
+msgid "MITM 交换记录 {} 条"
+msgstr "Обменов MITM: {}"
+
+#. worker.rs:2615
+msgid "未知的快捷键动作"
+msgstr "Неизвестное действие сочетания"
+
+#. worker.rs:2624
+msgid "快捷键设置已保存"
+msgstr "Настройки сочетаний сохранены"
+
+#. worker.rs:2632
+msgid "无效的开机启动选项"
+msgstr "Неверный параметр автозапуска"
+
+#. worker.rs:2637
+msgid "设置开机启动失败"
+msgstr "Не удалось настроить автозапуск"
+
+#. worker.rs:2643
+msgid "保存失败，恢复启动项也失败：{}"
+msgstr "Не удалось сохранить и восстановить запись автозагрузки: {}"
+
+#. worker.rs:2656
+msgid "无效的启动选项"
+msgstr "Неверный параметр запуска"
+
+#. worker.rs:2661
+msgid "缺少静默启动选项"
+msgstr "Нет параметра тихого запуска"
+
+#. worker.rs:2672
+msgid "无效的统计范围"
+msgstr "Неверный диапазон статистики"
+
+#. worker.rs:2692
+msgid "端口只适用于本程序启动的内核"
+msgstr "Порты применяются только к ядру, запускаемому программой"
+
+#. worker.rs:2735
+msgid "无效的 Hosts"
+msgstr "Неверные hosts"
+
+#. worker.rs:2740
+msgid "无效的追加系统DNS设置"
+msgstr "Неверная настройка добавления системного DNS"
+
+#. worker.rs:2770
+msgid "无法打开位置设置"
+msgstr "Не удалось открыть настройки местоположения"
+
+#. worker.rs:2775
+msgid "无法定位程序目录"
+msgstr "Не удалось найти папку программы"
+
+#. worker.rs:2777
+msgid "未找到 EnableLoopback.exe，请将其放在程序目录"
+msgstr "EnableLoopback.exe не найден; поместите его в папку программы"
+
+#. worker.rs:2804
+msgid "无效的主题模式"
+msgstr "Неверный режим темы"
+
+#. worker.rs:2822
+msgid "无效的日志输出设置"
+msgstr "Неверная настройка вывода журнала"
+
+#. worker.rs:2856
+msgid "无效的关闭连接选项"
+msgstr "Неверный параметр закрытия соединений"
+
+#. worker.rs:2860
+msgid "缺少测速超时"
+msgstr "Нет таймаута проверки задержки"
+
+#. worker.rs:2863
+msgid "无效的测速超时"
+msgstr "Неверный таймаут проверки задержки"
+
+#. worker.rs:2872
+msgid "保存失败，恢复测速超时也失败"
+msgstr "Не удалось сохранить и восстановить таймаут проверки задержки"
+
+#. worker.rs:2877
+msgid "连接与测速偏好已保存"
+msgstr "Настройки соединений и проверки задержки сохранены"
+
+#. worker.rs:2885
+msgid "缺少配置 ID"
+msgstr "Нет ID профиля"
+
+#. worker.rs:2886
+msgid "请选择导出位置"
+msgstr "Выберите место экспорта"
+
+#. worker.rs:2888
+msgid "配置已导出"
+msgstr "Профиль экспортирован"
+
+#. worker.rs:2900
+msgid "已保存配置顺序"
+msgstr "Порядок профилей сохранён"
+
+#. worker.rs:2908
+msgid "切换内核前请先停止内核并断开连接"
+msgstr "Перед сменой ядра остановите его и отключитесь"
+
+#. worker.rs:2913
+msgid "已保存内核选择，下次启动生效"
+msgstr "Выбор ядра сохранён; вступит в силу при следующем запуске"
+
+#. worker.rs:2916
+msgid "缺少选项值"
+msgstr "Нет значения параметра"
+
+#. worker.rs:2919
+msgid "风格"
+msgstr "Стиль"
+
+#. worker.rs:2925
+msgid "布局"
+msgstr "Макет"
+
+#. worker.rs:2928
+msgid "尺寸"
+msgstr "Размер"
+
+#. worker.rs:2935
+msgid "无效的代理显示选项"
+msgstr "Неверный параметр отображения прокси"
+
+#. worker.rs:2958
+msgid "缺少节点名称"
+msgstr "Нет имени прокси"
+
+#. worker.rs:2981
+msgid "缺少节点名"
+msgstr "Нет имени прокси"
+
+#. worker.rs:3035
+msgid "已备份到 WebDAV"
+msgstr "Резервная копия сохранена в WebDAV"
+
+#. worker.rs:3035
+msgid "已备份到 {}"
+msgstr "Резервная копия сохранена в {}"
+
+#. worker.rs:3038
+msgid "备份成功"
+msgstr "Резервная копия создана"
+
+#. worker.rs:3038
+msgid "备份成功\n\n{}"
+msgstr "Резервное копирование выполнено\n\n{}"
+
+#. worker.rs:3045
+msgid "恢复前请停止本程序的内核并断开连接，恢复后再启动"
+msgstr "Перед восстановлением остановите ядро программы и отключитесь, затем запустите снова"
+
+#. worker.rs:3076
+msgid "已恢复 {} 个配置{}{}"
+msgstr "Восстановлено профилей: {}{}{}"
+
+#. worker.rs:3077
+msgid "，并替换了原有内容"
+msgstr ", существующее содержимое заменено"
+
+#. worker.rs:3080
+msgid "恢复成功"
+msgstr "Восстановление выполнено"
+
+#. worker.rs:3080
+msgid "恢复成功\n\n{}"
+msgstr "Восстановление выполнено\n\n{}"
+
+#. worker.rs:3128
+msgid "未知更新渠道"
+msgstr "Неизвестный канал обновлений"
+
+#. worker.rs:3138
+msgid "未知语言"
+msgstr "Неизвестный язык"
+
+#. worker.rs:3149
+msgid "未知链接"
+msgstr "Неизвестная ссылка"
+
+#. worker.rs:3154
+msgid "未知恢复策略"
+msgstr "Неизвестная стратегия восстановления"
+
+#. worker.rs:3165
+msgid "未知覆写页"
+msgstr "Неизвестная страница переопределения"
+
+#. worker.rs:3170
+msgid "{}覆写已验证、保存并重新加载"
+msgstr "Переопределение {} проверено, сохранено и перезагружено"
+
+#. worker.rs:3172
+msgid "{}覆写已验证并保存，下次启动内核时生效"
+msgstr "Переопределение {} проверено и сохранено; вступит в силу при следующем запуске ядра"
+
+#. worker.rs:3178
+msgid "覆写配置已验证、保存并重新加载"
+msgstr "Переопределение проверено, сохранено и перезагружено"
+
+#. worker.rs:3180
+msgid "覆写配置已验证并保存，下次启动内核时生效"
+msgstr "Переопределение проверено и сохранено; вступит в силу при следующем запуске ядра"
+
+#. worker.rs:3189
+msgid "日志已导出（全部已收集记录）"
+msgstr "Журнал экспортирован (все собранные записи)"
+
+#. worker.rs:3203
+msgid "常规设置已验证并保存"
+msgstr "Общие настройки проверены и сохранены"
+
+#. worker.rs:3207
+msgid "自动更新间隔必须是数字"
+msgstr "Интервал автообновления должен быть числом"
+
+#. worker.rs:3209
+msgid "自动更新间隔必须大于0"
+msgstr "Интервал автообновления должен быть больше 0"
+
+#. worker.rs:3218
+msgid "自动更新设置已保存"
+msgstr "Настройки автообновления сохранены"
+
+#. worker.rs:3222
+msgid "资源列表已刷新"
+msgstr "Список ресурсов обновлён"
+
+#. worker.rs:3225
+msgid "无效资源"
+msgstr "Неверный ресурс"
+
+#. worker.rs:3229
+msgid "正在同步图标集：{}"
+msgstr "Синхронизация набора значков: {}"
+
+#. worker.rs:3243
+msgid "规则集合已删除"
+msgstr "Набор правил удалён"
+
+#. worker.rs:3245
+msgid "正在同步规则集合：{}"
+msgstr "Синхронизация набора правил: {}"
+
+#. worker.rs:3251
+msgid "该资源不能通过控制接口更新"
+msgstr "Этот ресурс нельзя обновить через контроллер"
+
+#. worker.rs:3256
+msgid "资源已更新：{}"
+msgstr "Ресурс обновлён: {}"
+
+#. worker.rs:3262
+msgid "地理数据库已更新"
+msgstr "Гео-базы обновлены"
+
+#. worker.rs:3264
+msgid "未知工具操作"
+msgstr "Неизвестное действие инструментов"
+
+#. worker.rs:3367
+msgid "无法读取所选文件"
+msgstr "Не удалось прочитать выбранный файл"
+
+#. worker.rs:3368
+msgid "文件超过 4 MiB"
+msgstr "Файл больше 4 МиБ"
+
+#. worker.rs:3375
+msgid "正在导入，请稍候"
+msgstr "Идёт импорт; подождите"
+
+#. worker.rs:3395
+msgid "正在下载导入配置…"
+msgstr "Загрузка профиля для импорта…"
+
+#. worker.rs:3404
+msgid "该导入已失效，请重新导入"
+msgstr "Срок импорта истёк; импортируйте снова"
+
+#. worker.rs:3407
+msgid "已取消导入"
+msgstr "Импорт отменён"
+
+#. worker.rs:3412
+msgid "未知导入操作"
+msgstr "Неизвестное действие импорта"
+
+#. worker.rs:3419
+msgid "配置已变化，请重新打开此配置后导入"
+msgstr "Профиль изменился; откройте его снова перед импортом"
+
+#. worker.rs:3430
+msgid "导入下载异常结束"
+msgstr "Загрузка для импорта завершилась аварийно"
+
+#. worker.rs:3441
+msgid "导入：{}"
+msgstr "Импорт: {}"
+
+#. worker.rs:3513
+msgid "导入会替换此配置现有的策略组、规则和设置"
+msgstr "Импорт заменит текущие группы прокси, правила и настройки этого профиля"
+
+#. worker.rs:3565
+msgid "无法添加代理集合 {}"
+msgstr "Не удалось добавить провайдер прокси {}"
+
+#. worker.rs:3633
+msgid "已导入 {} 个策略组、{} 条规则"
+msgstr "Импортировано групп прокси: {}, правил: {}"
+
+#. worker.rs:3641
+msgid "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则"
+msgstr "Пользовательские профили не поддерживают подправила; отброшено правил SUB-RULE: {}"
+
+#. worker.rs:3707
+msgid "请先打开自定义配置"
+msgstr "Сначала откройте пользовательский профиль"
+
+#. worker.rs:3714
+msgid "未知分类"
+msgstr "Неизвестный раздел"
+
+#. worker.rs:3727
+msgid "配置已变化，请关闭编辑器并重新打开此项目"
+msgstr "Профиль изменился; закройте редактор и откройте элемент снова"
+
+#. worker.rs:3736
+msgid "该节点未被策略组引用"
+msgstr "На этот прокси не ссылается ни одна группа"
+
+#. worker.rs:3742
+msgid "{} 会回到 {}，不能作为它的拨号代理"
+msgstr "{} ведёт обратно к {} и не может быть его dialer-прокси"
+
+#. worker.rs:3790
+msgid "未知自定义配置操作"
+msgstr "Неизвестное действие пользовательского профиля"
+
+#. worker.rs:3920
+msgid "图标集已更新：{}"
+msgstr "Набор значков обновлён: {}"
+
+#. worker.rs:3948
+msgid "正在导入图标集…"
+msgstr "Импорт набора значков…"
+
+#. worker.rs:3953
+msgid "无法读取文件"
+msgstr "Не удалось прочитать файл"
+
+#. worker.rs:3960
+msgid "已导入图标集：{}"
+msgstr "Набор значков импортирован: {}"
+
+#. worker.rs:4004
+msgid "已删除图标集：{}"
+msgstr "Набор значков удалён: {}"
+
+#. worker.rs:4017
+msgid "未知图标集操作"
+msgstr "Неизвестное действие с набором значков"
+
+#. worker.rs:4140
+msgid "当前应用已经是最新版了"
+msgstr "У вас уже последняя версия"
+
+#. worker.rs:4141
+msgid "检查更新失败：{}"
+msgstr "Не удалось проверить обновления: {}"
+
+#. worker.rs:4214
+msgid "模块已保存，但规则校验失败；旧内核配置保留"
+msgstr "Модуль сохранён, но проверка правил не пройдена; прежний профиль ядра сохранён"
+
+#. worker.rs:4227
+msgid "模块规则应用失败，恢复旧内核配置也失败"
+msgstr "Не удалось применить правила модуля и восстановить прежний профиль ядра"
+
+#. worker.rs:4228
+msgid "模块已保存，但规则应用失败；旧内核配置已恢复"
+msgstr "Модуль сохранён, но применить правила не удалось; прежний профиль ядра восстановлен"
+
+#. worker.rs:4296
+msgid "配置已保存，关联代理集合刷新失败：{}"
+msgstr "Профиль сохранён, но обновить связанные провайдеры прокси не удалось: {}"
+
+#. worker.rs:4329
+msgid "节点代码不是 YAML 对象"
+msgstr "Код прокси не является объектом YAML"
+
+#. worker.rs:4368
+msgid "未知节点操作"
+msgstr "Неизвестное действие с прокси"
+
+#. worker.rs:4394
+msgid "脚本已被同步或其它操作修改，请保留草稿并重新打开脚本"
+msgstr "Скрипт изменён синхронизацией или другим действием; сохраните черновик и откройте скрипт снова"
+
+#. worker.rs:4421
+msgid "已加入本地节点：{}"
+msgstr "Добавлено в локальные прокси: {}"
+
+#. worker.rs:4423
+msgid "本地节点已包含：{}"
+msgstr "Уже есть в локальных прокси: {}"
+
+#. worker.rs:4538
+msgid "规则集合无效：{}"
+msgstr "Неверный набор правил: {}"
+
+#. worker.rs:4573
+msgid "规则集合已被同步或其它操作修改，请重新打开"
+msgstr "Набор правил изменён синхронизацией или другим действием; откройте его снова"
+
+#. worker.rs:4585
+msgid "规则集合尚未下载，请先同步"
+msgstr "Набор правил ещё не загружен; сначала синхронизируйте его"
+
+#. worker.rs:4586
+msgid "无法读取规则集合"
+msgstr "Не удалось прочитать набор правил"
+
+#. worker.rs:4592
+msgid "内核返回了非文本规则集合：{}"
+msgstr "Ядро вернуло нетекстовый набор правил: {}"
+
+#. worker.rs:4623
+msgid "已保存规则集合：{}"
+msgstr "Набор правил сохранён: {}"
+
+#. worker.rs:4638
+msgid "已导入规则集合：{}"
+msgstr "Набор правил импортирован: {}"
+
+#. worker.rs:4670
+msgid "第 {} 行：{}（{}）"
+msgstr "Строка {}: {} ({})"
+
+#. worker.rs:4674
+msgid "这些 URL 均已存在"
+msgstr "Все эти URL уже существуют"
+
+#. worker.rs:4694
+msgid "正在下载 {} 个规则集合，已跳过 {} 个已存在的 URL"
+msgstr "Загрузка наборов правил: {}; пропущено существующих URL: {}"
+
+#. worker.rs:4696
+msgid "正在下载 {} 个规则集合"
+msgstr "Загрузка наборов правил: {}"
+
+#. worker.rs:4749
+msgid "已删除规则集合：{}"
+msgstr "Набор правил удалён: {}"
+
+#. worker.rs:4763
+msgid "未知规则集合操作"
+msgstr "Неизвестное действие с набором правил"
+
+#. worker.rs:4801
+msgid "未知筛选操作"
+msgstr "Неизвестное действие с фильтром"
+
+#. worker.rs:4829
+msgid "集合定义已变化"
+msgstr "Описание провайдера изменилось"
+
+#. worker.rs:4835
+msgid "[客户端] 重新加载规则集合 {} 失败：{}"
+msgstr "[Клиент] Не удалось перезагрузить набор правил {}: {}"
+
+#. worker.rs:4842
+msgid "[客户端] 重新应用配置失败：{}"
+msgstr "[Клиент] Не удалось повторно применить профиль: {}"
+
+#. worker.rs:4935
+msgid "已更新规则集合：{}"
+msgstr "Набор правил обновлён: {}"
+
+#. worker.rs:5028
+msgid "应用失败且恢复旧配置失败"
+msgstr "Применение не удалось, восстановить прежний профиль тоже не удалось"
+
+#. worker.rs:5040
+msgid "保存失败且恢复旧内核失败"
+msgstr "Сохранение не удалось, восстановить прежнее ядро тоже не удалось"
+
+#. worker.rs:5058
+msgid "配置扩展已保存并应用"
+msgstr "Расширение профиля сохранено и применено"
+
+#. worker.rs:5060
+msgid "配置扩展已保存；应用配置后生效"
+msgstr "Расширение профиля сохранено; вступит в силу при применении профиля"
+
+#. worker.rs:5067
+msgid "订阅正在更新，请等待完成后重新打开配置文件"
+msgstr "Подписка обновляется; откройте файл профиля снова после завершения"
+
+#. worker.rs:5096
+msgid "保存未生效，恢复旧内核配置也失败"
+msgstr "Сохранение не применилось, восстановить прежний профиль ядра тоже не удалось"
+
+#. worker.rs:5097
+msgid "内核拒绝配置，已保留旧文件"
+msgstr "Ядро отклонило профиль; прежний файл сохранён"
+
+#. worker.rs:5107
+msgid "文件保存失败，恢复旧内核配置也失败"
+msgstr "Не удалось сохранить файл и восстановить прежний профиль ядра"
+
+#. worker.rs:5115
+msgid "配置文件已保存并应用到自有内核"
+msgstr "Файл профиля сохранён и применён к ядру программы"
+
+#. worker.rs:5117
+msgid "配置文件已保存；外部内核需手动应用"
+msgstr "Файл профиля сохранён; для внешнего ядра примените его вручную"
+
+#. worker.rs:5119
+msgid "配置文件已保存"
+msgstr "Файл профиля сохранён"
+
+#. worker.rs:5134
+msgid "已连接外部内核，外部控制器由该内核自身配置决定"
+msgstr "Подключено к внешнему ядру; внешний контроллер определяется его собственным профилем"
+
+#. worker.rs:5141
+msgid "无效的外部控制器设置"
+msgstr "Неверная настройка внешнего контроллера"
+
+#. worker.rs:5153
+msgid "未知外部控制器设置"
+msgstr "Неизвестная настройка внешнего контроллера"
+
+#. worker.rs:5160
+msgid "{} 端口已被占用，无法开启外部控制器"
+msgstr "Порт {} занят; внешний контроллер включить нельзя"
+
+#. worker.rs:5189
+msgid "外部控制器设置未生效，已恢复"
+msgstr "Настройка внешнего контроллера не применилась и была восстановлена"
+
+#. worker.rs:5242
+msgid "保存网络设置失败，恢复旧内核也失败"
+msgstr "Не удалось сохранить сетевые настройки и восстановить прежнее ядро"
+
+#. worker.rs:5256
+msgid "网络设置已验证、保存并重新加载"
+msgstr "Сетевые настройки проверены, сохранены и перезагружены"
+
+#. worker.rs:5258
+msgid "网络设置已保存"
+msgstr "Сетевые настройки сохранены"
+
+#. worker.rs:5294
+msgid "保存{}失败，恢复旧内核也失败"
+msgstr "Не удалось сохранить {} и восстановить прежнее ядро"
+
+#. worker.rs:5302
+msgid "{}已验证、保存并重新加载"
+msgstr "{}: проверено, сохранено и перезагружено"
+
+#. worker.rs:5302
+msgid "{}已保存"
+msgstr "{}: сохранено"
+
+#. worker.rs:5311
+msgid "覆写配置仅能应用到本地内核"
+msgstr "Переопределение можно применить только к локальному ядру"
+
+#. worker.rs:5317
+msgid "请先导入并选择配置，再保存内核设置"
+msgstr "Перед сохранением настроек ядра импортируйте и выберите профиль"
+
+#. worker.rs:5346
+msgid "保存覆写失败，恢复旧内核也失败"
+msgstr "Не удалось сохранить переопределение и восстановить прежнее ядро"
+
+#. worker.rs:5374
+msgid "代理集合"
+msgstr "Провайдеры прокси"
+
+#. worker.rs:5386
+msgid " · 正在更新"
+msgstr " · обновление"
+
+#. worker.rs:5391
+msgid "{} · 应用{} · {} 项{}"
+msgstr "{} · применяется к {} · элементов: {}{}"
+
+#. worker.rs:5404
+msgid "{} · {} · {} 项"
+msgstr "{} · {} · элементов: {}"
+
+#. worker.rs:5423
+msgid "地理数据库 · {}"
+msgstr "Гео-база · {}"
+
+#. worker.rs:5434
+msgid "图标集 · {} 项 · {}{}"
+msgstr "Набор значков · элементов: {} · {}{}"
+
+#. worker.rs:5522
+msgid "[客户端] 流量统计不可用：{}"
+msgstr "[Клиент] Статистика трафика недоступна: {}"
+
+#. worker.rs:5600
+msgid "当前检测仅支持本地内核"
+msgstr "Эта проверка поддерживает только локальное ядро"
+
+#. worker.rs:5606
+msgid "内核未启用 HTTP 代理端口"
+msgstr "В ядре не включён HTTP-порт прокси"
+
+#. worker.rs:5764
+msgid "[客户端] 启动日志订阅失败：{}"
+msgstr "[Клиент] Не удалось начать подписку на журнал: {}"
+
+#. worker.rs:5850
+msgid "未选择配置"
+msgstr "Профиль не выбран"
+
+#. worker.rs:5859
+msgid "订阅配置"
+msgstr "Профиль подписки"
+
+#. worker.rs:5896
+msgid "已到期"
+msgstr "Истёк"
+
+#. worker.rs:5899
+msgid "剩余 {} 天"
+msgstr "Осталось дней: {}"
+
+#. worker.rs:6042
+msgid "统计不可用"
+msgstr "Статистика недоступна"
+
+#. worker.rs:6111
+msgid "新配置"
+msgstr "Новый профиль"
+
+#. worker.rs:6278
+msgid "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。"
+msgstr "Хосты не указаны, поэтому ничего не записывается. Добавьте их в «Имена хостов» MITM."
+
+#. worker.rs:6280
+msgid "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。"
+msgstr "Записывает запросы к хостам из «Имена хостов»; смотрите их в «Обменах». Записи хранятся только в памяти."
+
+#. worker.rs:6283
+msgid "达到此条数或占满 {} 内存后，先丢弃最早的记录。每段内容只保留前 {}。"
+msgstr "При достижении этого количества или {} памяти сначала удаляются самые старые записи. От каждого тела хранятся только первые {}."
+
+#. runtime
+msgid "仅恢复配置文件"
+msgstr "Восстановить только профили"
+
+#. runtime
+msgid "恢复所有数据"
+msgstr "Восстановить все данные"
+
+#. runtime
+msgid "时间线"
+msgstr "Хронология"
+
+#. runtime
+msgid "信息"
+msgstr "Сведения"
+
+#. runtime
+msgid "尚未连接内核，请在设置中填写控制器地址"
+msgstr "Нет подключения к ядру; укажите адрес контроллера в настройках"
+
+#. runtime
+msgid "所有文件 (*.*)"
+msgstr "Все файлы (*.*)"
+
+#. runtime
+msgid "ZIP 备份 (*.zip)"
+msgstr "Резервная копия ZIP (*.zip)"
+
+#. runtime
+msgid "YAML 配置 (*.yaml;*.yml)"
+msgstr "Профиль YAML (*.yaml;*.yml)"
+
+#. runtime
+msgid "图标集 (*.json)"
+msgstr "Набор значков (*.json)"
+
+#. runtime
+msgid "规则集合 (*.yaml;*.yml;*.txt;*.list;*.mrs)"
+msgstr "Набор правил (*.yaml;*.yml;*.txt;*.list;*.mrs)"
+
+#. runtime
+msgid "日志文件 (*.log)"
+msgstr "Файл журнала (*.log)"
+
+#. runtime
+msgid "证书 (*.crt)"
+msgstr "Сертификат (*.crt)"

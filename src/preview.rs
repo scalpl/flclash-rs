@@ -84,6 +84,33 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         app.set_page(page);
         frame(&app, &surface, dir, &format!("language-{name}-narrow-en"))?;
     }
+    // Upstream's other languages: the wide pages, the narrow dashboard
+    // (long Russian and French words) and the message templates.
+    app.set_dark(false);
+    for code in ["es", "fr", "ja", "ko", "ru"] {
+        surface.set_size(PhysicalSize::new(1176, 816));
+        app.set_locale(code.into());
+        language(code);
+        for (page, name) in [(6, "tools"), (0, "dashboard"), (2, "profiles"), (11, "advanced")] {
+            app.set_page(page);
+            frame(&app, &surface, dir, &format!("language-{name}-{code}"))?;
+        }
+        app.set_page(10);
+        app.set_status("已删除配置：工作；关闭系统代理失败".into());
+        app.invoke_show_backup_popup("alert".into());
+        frame(&app, &surface, dir, &format!("language-messages-{code}"))?;
+        app.invoke_show_backup_popup("close".into());
+        app.set_status("已停止".into());
+        surface.set_size(PhysicalSize::new(620, 740));
+        app.set_page(0);
+        frame(&app, &surface, dir, &format!("language-dashboard-narrow-{code}"))?;
+    }
+    // Eight options in a short window: the list scrolls inside the popup.
+    surface.set_size(PhysicalSize::new(900, 420));
+    app.set_page(6);
+    app.invoke_show_update_dialog("locale".into());
+    frame(&app, &surface, dir, "language-popup-short-ru")?;
+    app.invoke_show_update_dialog("close".into());
     Ok(())
 }
 pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

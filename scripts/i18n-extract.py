@@ -17,7 +17,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LANGS = ['en']
+LANGS = ['en', 'es', 'fr', 'ja', 'ko', 'ru']
 TR = re.compile(r'@tr\(\s*"((?:[^"\\]|\\.)*)"')
 
 
@@ -218,6 +218,22 @@ def arb_pairs(lang):
     return pairs
 
 
+def arb_by_english(lang):
+    """Upstream's text for an English translation that matches its intl_en
+    value (the Chinese wording here differs from upstream's)."""
+    ref = os.path.join(ROOT, '.dev', 'flclash-reference', 'arb')
+    en = json.load(open(os.path.join(ref, 'intl_en.arb'), encoding='utf-8'))
+    try:
+        other = json.load(open(os.path.join(ref, f'intl_{lang}.arb'), encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
+    pairs = {}
+    for key, text in en.items():
+        if not key.startswith('@') and isinstance(text, str) and '{' not in text and isinstance(other.get(key), str):
+            pairs.setdefault(text.strip().lower(), other[key])
+    return pairs
+
+
 def main():
     ids = collect()
     report = '--report' in sys.argv
@@ -225,11 +241,13 @@ def main():
         path = os.path.join(ROOT, 'ui', 'translations', lang, 'LC_MESSAGES', 'flclash-ui.po')
         old, _ = read_po(path)
         arb = arb_pairs(lang)
+        english = {} if lang == 'en' else read_po(os.path.join(ROOT, 'ui', 'translations', 'en', 'LC_MESSAGES', 'flclash-ui.po'))[0]
+        by_english = {} if lang == 'en' else arb_by_english(lang)
         lines = ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"',
                  f'"Language: {lang}\\n"', '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"', '']
         missing = 0
         for msgid in sorted(ids, key=lambda k: (ids[k] == 'runtime', ids[k].split(':')[0].endswith('.rs'), ids[k].split(':')[0], int(ids[k].split(':')[1]) if ':' in ids[k] else 0)):
-            text = old.get(msgid) or arb.get(msgid, '')
+            text = old.get(msgid) or arb.get(msgid) or by_english.get(english.get(msgid, '').strip().lower(), '')
             if not text:
                 missing += 1
                 if report:
