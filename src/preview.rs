@@ -2593,6 +2593,9 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     // section sits below the fold.
     let scroll_general = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(600.0, 500.0), delta_x: 0.0, delta_y: dy });
     scroll_general(-1200.0);
+    // The editor section (external_editor) sits below; back to the log row.
+    scroll_general(136.0);
+    frame(&app, &surface, dir, "general-bottom")?;
     click(1089.0, 312.0);
     assert!(
         behavior_calls
@@ -2620,6 +2623,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.set_dark(false);
     surface.set_size(PhysicalSize::new(1176, 816));
     scroll_general(-1200.0);
+    // The editor section (external_editor) sits below; back to the log row.
+    scroll_general(136.0);
     frame(&app, &surface, dir, "general-traffic-scope")?;
     frame(&app, &surface, dir, "general-log-output-disabled")?;
     click(1089.0, 686.0);
@@ -2632,6 +2637,12 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         "log switch must dispatch its updated value"
     );
     frame(&app, &surface, dir, "general-log-output-enabled")?;
+    scroll_general(-1200.0);
+    frame(&app, &surface, dir, "general-external-editor-default")?;
+    app.global::<crate::ExternalEdit>().set_editor(r"C:\Program Files\Editor\editor.exe".into());
+    scroll_general(-1200.0);
+    frame(&app, &surface, dir, "general-external-editor-chosen")?;
+    app.global::<crate::ExternalEdit>().set_editor("".into());
     click(65.0, 255.0);
     assert_eq!(app.get_page(), 5, "enabled log sidebar entry must navigate");
     let log_fixture = vec![
@@ -3522,6 +3533,8 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     assert!(app.get_allow_lan());
     scroll(300.0);
     scroll(-1200.0);
+    // Above the editor section (external_editor), which ends the page.
+    scroll(136.0);
     frame(&app, &surface, dir, "general-scrolled")?;
     click(680.0, 200.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
@@ -3608,6 +3621,8 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // HostsItem: the list, an entry, the quick edit and selection.
     app.set_page(9);
     scroll(-1200.0);
+    // Above the editor section (external_editor), which ends the page.
+    scroll(136.0);
     frame(&app, &surface, dir, "general-core-hosts")?;
     click(680.0, HOSTS_ROW_Y);
     assert_eq!(app.get_page(), 26, "Hosts opens its list");
@@ -4909,6 +4924,36 @@ fn layout_examples(
     // Below name, URL and the age key row, as upstream's edit page orders them.
     click(580.0, 493.0);
     frame(app, surface, dir, "profile-file-loaded")?;
+    // ExternalEdit: the button hands the draft out; a save there comes back.
+    let handed = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let capture = handed.clone();
+    let edit = app.global::<crate::ExternalEdit>();
+    edit.on_open(move |key, extension, _| capture.borrow_mut().push((key.into(), extension.into())));
+    click(990.0, 70.0);
+    if handed.borrow().last() != Some(&("profile-file:1".into(), "yaml".into())) {
+        return Err("external editor button did not hand out the profile draft".into());
+    }
+    let loaded = app.get_file_edit_text();
+    edit.set_key("profile-file:2".into());
+    edit.set_text("# another page
+".into());
+    edit.set_revision(edit.get_revision() + 1);
+    frame(app, surface, dir, "profile-file-external-other")?;
+    if app.get_file_edit_text() != loaded {
+        return Err("another page's external save replaced the draft".into());
+    }
+    edit.set_key("profile-file:1".into());
+    edit.set_text("# saved in the other program
+proxies: []
+".into());
+    edit.set_revision(edit.get_revision() + 1);
+    frame(app, surface, dir, "profile-file-external-saved")?;
+    if app.get_file_edit_text() != "# saved in the other program
+proxies: []
+" {
+        return Err("external save did not reach the draft".into());
+    }
+    app.set_file_edit_text(loaded);
     if !profile_calls
         .borrow()
         .contains(&("1".into(), "edit-file".into()))

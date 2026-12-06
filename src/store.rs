@@ -14,6 +14,9 @@ pub struct Settings {
     pub active_profile: String,
     pub dark: bool,
     pub only_statistics_proxy: bool,
+    /// Not in upstream (user-approved 2026-12-06): the program editor pages
+    /// hand their drafts to; empty uses the system's default for the file type.
+    pub external_editor: String,
     pub open_logs: bool,
     #[serde(default)]
     pub theme_mode: Option<String>,
@@ -87,6 +90,7 @@ impl Default for Settings {
             active_profile: String::new(),
             dark: false,
             only_statistics_proxy: false,
+            external_editor: String::new(),
             open_logs: false,
             theme_mode: Some("system".into()),
             managed_port: None,

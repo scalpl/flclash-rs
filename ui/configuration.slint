@@ -2,6 +2,7 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
 import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
+import { ExternalEdit } from "external-edit.slint";
 export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, exit:bool, enabled:bool}
 // added_rules.dart ExitsSection row: the picked target (empty is default),
 // what the default resolves to and the fallback shown under it.
@@ -395,6 +396,8 @@ export component ConfigurationView inherits Rectangle {
         root.delete-pending=false;root.delete-name=message;if root.editor-visible {root.editor-delete-show=true;}else{root.delete-visible=true;delete-popup.show();}return true;
     }
     property <string> delete-action;property <string> delete-a;property <string> delete-b;property <string> delete-name;
+    property <int> external-revision: ExternalEdit.revision;
+    changed external-revision => { if ExternalEdit.key == "script" { root.discard-code=false; root.draft-code = ExternalEdit.text; } }
     property <bool> script-dirty:root.draft-code!=root.original-code || root.draft-name!=root.original-name || root.draft-url!=root.original-url;
     background:Colors.card;border-radius:24px;
     VerticalLayout {padding:20px;spacing:14px;
@@ -777,14 +780,15 @@ export component ConfigurationView inherits Rectangle {
     }
     script-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
-            Label {text:@tr("编辑脚本");font-size: 20px * Appearance.text-scale;font-weight:700;}
+            HorizontalLayout {Label {text:@tr("编辑脚本");font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;vertical-alignment:center;}
+                IconButton {icon:@image-url("icons/open-external.svg");label:@tr("用外部编辑器打开");enabled:!root.busy;clicked=>{ExternalEdit.open("script","js",root.draft-code);}}}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-name;placeholder-text:@tr("脚本名称");}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-url;placeholder-text:@tr("远程脚本 URL（可留空）");}
             TextEdit {vertical-stretch:1;text<=>root.draft-code;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             if root.discard-code: Label {text:@tr("有未保存的修改，确定放弃？");}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.discard-code: Button {label:@tr("继续编辑");clicked=>{root.discard-code=false;}}
-                Button {label:root.discard-code ? @tr("放弃修改") : @tr("取消");enabled:!root.busy;clicked=>{if root.discard-code || !root.script-dirty {script-editor.close();}else{root.discard-code=true;}}}
+                Button {label:root.discard-code ? @tr("放弃修改") : @tr("取消");enabled:!root.busy;clicked=>{if root.discard-code || !root.script-dirty {ExternalEdit.stop("script");script-editor.close();}else{root.discard-code=true;}}}
                 Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.script-save(root.draft-script-id,root.draft-name,root.draft-url,root.draft-code,root.draft-script-token);}}
             }
         }}

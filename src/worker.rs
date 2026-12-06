@@ -651,6 +651,7 @@ pub fn run(
                             | "auto-launch"
                             | "startup-preferences"
                             | "traffic-scope"
+                            | "external-editor"
                             | "theme-mode"
                             | "appearance"
                             | "requests"
@@ -2690,6 +2691,18 @@ impl Worker {
                 let mut next = self.settings.clone();
                 next.auto_run = Some(parse(a)?);
                 next.silent_launch = parse(args.get(1).context("缺少静默启动选项")?)?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                return Ok(());
+            }
+            "external-editor" => {
+                let path = a.trim();
+                if !path.is_empty() && !std::path::Path::new(path).is_file() {
+                    bail!("外部编辑器程序不存在");
+                }
+                self.settings_revision += 1;
+                let mut next = self.settings.clone();
+                next.external_editor = path.into();
                 self.store.save_settings(&next)?;
                 self.settings = next;
                 return Ok(());

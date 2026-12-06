@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod external_editor;
 mod app_update;
 mod i18n;
 mod app_icon;
@@ -181,6 +182,36 @@ fn apply_proxy_groups(window: &AppWindow, groups: Vec<proxies::Group>) {
     layout_proxy_rows(window, rows);
 }
 
+/// ExternalEdit: pages hand drafts to another program; its saves come back
+/// as the global's key / text on the UI thread.
+fn install_external_editor(window: &AppWindow, data: &std::path::Path) {
+    external_editor::clear(data);
+    let weak = window.as_weak();
+    external_editor::install(move |key, text| {
+        let weak = weak.clone();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(w) = weak.upgrade() {
+                let edit = w.global::<ExternalEdit>();
+                edit.set_key(key.into());
+                edit.set_text(text.into());
+                edit.set_revision(edit.get_revision().wrapping_add(1));
+            }
+        });
+    });
+    let edit = window.global::<ExternalEdit>();
+    let weak = window.as_weak();
+    let data = data.to_path_buf();
+    edit.on_open(move |key, extension, text| {
+        let Some(w) = weak.upgrade() else { return };
+        let editor = w.global::<ExternalEdit>().get_editor();
+        let opened = external_editor::start(&data, &key, &extension, &text)
+            .and_then(|path| external_editor::launch(&editor, &path));
+        if let Err(error) = opened {
+            w.set_error_message(format!("{error:#}").into());
+        }
+    });
+    edit.on_stop(|key| external_editor::stop(&key));
+}
 fn send(tx: &mpsc::SyncSender<Command>, command: Command, window: &slint::Weak<AppWindow>) {
     if let Err(error) = tx.try_send(command) {
         if let Some(window) = window.upgrade() {
@@ -419,6 +450,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let window = AppWindow::new()?;
     let mut shown_locale = apply_locale(&window, settings.locale.as_deref());
     i18n::install(&window);
+    install_external_editor(&window, &store.dir);
     let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
@@ -980,6 +1012,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             return;
         }
+        if action == "choose-external-editor" {
+            if let Some(window) = weak.upgrade() {
+                match platform::choose_editor() {
+                    Ok(Some(path)) => send(&tx, Command::Tool("external-editor".into(), vec![path]), &weak),
+                    Ok(None) => {}
+                    Err(error) => window.set_error_message(error.to_string().into()),
+                }
+            }
+            return;
+        }
         if action == "mitm-export-ca" {
             if let Some(window) = weak.upgrade() {
                 match platform::choose_ca_export() {
@@ -1224,6 +1266,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 window.set_dark(s.settings.dark);
                 window.set_only_statistics_proxy(s.settings.only_statistics_proxy);
+                window
+                    .global::<ExternalEdit>()
+                    .set_editor(s.settings.external_editor.as_str().into());
                 let entries = s.settings.requests.entries();
                 if window.get_ua_entries().iter().map(|e| e.to_string()).ne(entries.iter().cloned()) {
                     window.set_ua_entries(model(entries.into_iter().map(SharedString::from).collect()));

@@ -1,0 +1,12 @@
+// Not in upstream (user-approved 2026-12-06): an editor page hands its draft
+// to another program and takes back each save there (src/external_editor.rs).
+export global ExternalEdit {
+    // The program chosen on the general page; empty is the system default.
+    in-out property <string> editor;
+    // The last save read back: which page's draft (key) and its text.
+    in-out property <string> key;
+    in-out property <string> text;
+    in-out property <int> revision;
+    callback open(string, string, string);
+    callback stop(string);
+}

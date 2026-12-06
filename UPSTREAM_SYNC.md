@@ -375,3 +375,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 配置文件暂存后统一确认（2026-12-06）
 
 `lib/views/profiles/edit.dart`（`_handleSaveEdit`、`_editProfileFile`、`_handleConfirm`、`_handleBack`、PopGuard）→ `ui/app.slint`（`file-staged-id / text`、`profile-editor-confirm`、`submit-profile`、`confirm-profile`、`leave-profile`、`profile-file-staged / closed`）、`src/worker.rs`（`Command::StageProfileFile` 调 `check_profile_file`；`Command::SaveProfile` 带暂存文件时先 `save_profile_file` 再写设置，不再排队重新下载）、`src/main.rs`（重开编辑页显示暂存文本）。文案取原版 hasCacheChange / profileHasUpdate / fileIsUpdate。适配：编辑页是表单上方的弹窗，关闭后回到表单；表单改为不随外部点击关闭（对应 PopGuard）；上传仍在编辑页内替换草稿。
+
+## 外部编辑器（2026-12-06，用户授权的新增功能）
+
+代替移植 `lib/pages/editor.dart`（code_forge + re_highlight）。原版没有对应功能，跟进上游编辑器改动时无需同步，只需确认各 EditorPage 入口仍有对应编辑页：配置文件（profiles/edit.dart）、覆写（config/override.dart）、脚本（config/scripts.dart）、MITM 模块（mitm/module_editor.dart）。实现：`ui/external-edit.slint`（ExternalEdit 全局）、`src/external_editor.rs`（写入 `editing/`、400ms 轮询修改时间、最多 8 个草稿、关闭编辑页停止监视、启动时清空）、`platform::open_with_default / choose_editor`、`Settings.external_editor`（常规页“编辑器”节）。其余 EditorPage 入口（provider、快速编辑、MITM 正文、预览）未加按钮。

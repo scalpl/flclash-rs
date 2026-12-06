@@ -2,6 +2,7 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
+import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow } from "connections.slint";
@@ -733,7 +734,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { ExternalEdit, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     // Upstream's runner icon (assets/images/icon.png) on the title bar and taskbar.
@@ -1102,8 +1103,14 @@ export component AppWindow inherits Window {
     profile-file-closed=>{root.profile-file-saved();root.profile-editor-confirm="";root.pending-profile-popup="editor";}
     callback show-profile-file;
     show-profile-file=>{profile-editor.close();root.file-discard-confirm=false;root.file-replace-confirm=false;root.pending-profile-popup="file";}
+    // ExternalEdit: a save in the other program becomes the open page's draft.
+    property <int> external-revision: ExternalEdit.revision;
+    changed external-revision => {
+        if root.file-edit-id != "" && ExternalEdit.key == "profile-file:" + root.file-edit-id { root.file-discard-confirm=false; root.file-replace-confirm=false; root.file-edit-text = ExternalEdit.text; }
+        if ExternalEdit.key == "override" && root.page == 11 && root.app-override-page == "yaml" { root.override-text = ExternalEdit.text; }
+    }
     callback profile-file-saved;
-    profile-file-saved=>{profile-file-popup.close();root.file-edit-id="";root.file-edit-text="";root.file-edit-original="";root.file-discard-confirm=false;root.file-replace-confirm=false;}
+    profile-file-saved=>{ExternalEdit.stop("profile-file:" + root.file-edit-id);profile-file-popup.close();root.file-edit-id="";root.file-edit-text="";root.file-edit-original="";root.file-discard-confirm=false;root.file-replace-confirm=false;}
     in-out property <string> profile-document-title;
     in-out property <image> profile-qr;
     in-out property <string> profile-qr-error;
@@ -2432,6 +2439,13 @@ export component AppWindow inherits Window {
                         SwitchRow { label: @tr("日志捕获"); checked: root.open-logs; enabled: !root.busy; toggled => { root.open-logs = !root.open-logs; root.tool-action("log-output",root.open-logs ? "true" : "false","","",""); } }
                     } }
                     Caption { text: @tr("关闭日志捕获会隐藏日志入口。"); wrap: word-wrap; }
+                    // Not in upstream (user-approved 2026-12-06): see external-edit.slint.
+                    Heading { text: @tr("编辑器"); }
+                    Card { height: editor-rows.preferred-height; editor-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        MenuRow { label: @tr("外部编辑器"); detail: ExternalEdit.editor == "" ? @tr("系统默认程序") : ExternalEdit.editor; has-submenu: false; clicked => { root.tool-action("choose-external-editor","","","",""); } }
+                        if ExternalEdit.editor != "": MenuRow { label: @tr("改用系统默认程序"); has-submenu: false; clicked => { root.tool-action("external-editor","","","",""); } }
+                    } }
+                    Caption { text: @tr("配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"); wrap: word-wrap; }
                 }
             }
             // views/config/user_agents.dart: 默认, then the saved agents; click
@@ -2520,6 +2534,7 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; }
                 }
                 if root.app-override-page == "yaml": Caption { text: @tr("用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"); wrap: word-wrap; }
+                if root.app-override-page == "yaml": HorizontalLayout { Rectangle { horizontal-stretch: 1; } IconAction { icon: @image-url("icons/open-external.svg"); label: @tr("用外部编辑器打开"); enabled: !root.busy; clicked => { ExternalEdit.open("override","yaml",root.override-text); } } }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
                 if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                     Card { height: mitm-section.preferred-height; mitm-section := VerticalLayout { spacing: 0px;
@@ -3214,6 +3229,7 @@ export component AppWindow inherits Window {
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Heading {text:@tr("{} · 配置文件", root.profile-document-title);overflow:elide;horizontal-stretch:1;}
+                    IconAction {icon:@image-url("icons/open-external.svg");label:@tr("用外部编辑器打开");enabled:!root.busy;clicked=>{root.action("clear-error");ExternalEdit.open("profile-file:" + root.file-edit-id,"yaml",root.file-edit-text);}}
                     IconAction {icon:@image-url("icons/upload.svg");label:@tr("上传：从文件替换当前草稿");enabled:!root.busy;clicked=>{root.file-discard-confirm=false;if root.file-edit-text!=root.file-edit-original {root.file-replace-confirm=true;}else{root.choose-profile-file(root.file-edit-id);}}}
                 }
                 Caption {text:@tr("编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。");wrap:word-wrap;}
