@@ -86,7 +86,7 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 导出沿用原版对全部已收集 Log.toString 按换行连接的格式，含接收时本地时间、LogLevel 和已保存消息，默认 `FlClash_yyyy-MM-dd.log`。文件选择器自带覆盖确认，取消不发送导出命令；文件 I/O 在 worker；操作失败保留日志。导出不受 UI 查询或级别过滤影响。regex 为缓存中已有依赖，锁定 1.13.1 直接使用，许可见 licenses/regex-MIT.txt。
 
-未迁移：`retainTrimmedHead` 的 10,000 条暂停视图、自动跟随到底部、浮动滚动时间提示及行转场；这些不以普通 ListView 的当前位置声称等价。
+未迁移：`retainTrimmedHead` 的 10,000 条暂停视图、自动跟随到底部、浮动滚动时间提示及行转场；这些不以普通 ListView 的当前位置声称等价。（2026-12-06 起改为最新在上、跟随停在顶部，见 6c77ece。）
 
 ## 0.25.0 日志暂停保留与滚动跟随
 
@@ -110,13 +110,13 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 轨道沿上游 RawScrollbar 的 page intent：[handleTrackTapDown](https://api.flutter.dev/flutter/widgets/RawScrollbarState/handleTrackTapDown.html)、[默认页增量 80%](https://api.flutter.dev/flutter/widgets/Scrollable/incrementCalculator.html)。本机采用既有钳制输入，100ms 轨道过渡仍待对齐。触屏专用 scrubRate 分带 / 振动不属于当前 Windows 桌面路径。
 
-尚有明确差异：原版 reverse 轴使最新记录位于反向末端，本版本继续使用既有正向列表、最新在下；提示按本版坐标对应记录，未迁移反向视觉顺序。完整主题调色、逐字选择及其余行过渡也未完成。
+尚有明确差异：原版 reverse 轴使最新记录位于反向末端，本版本继续使用既有正向列表、最新在下；提示按本版坐标对应记录，未迁移反向视觉顺序（2026-12-06 已改为原版的最新在上，见 6c77ece）。完整主题调色、逐字选择及其余行过渡也未完成。
 
 ## 0.27.0 配置文件编辑
 
 来源仍为 be84736605527034689c95bf27828ff27d912c5e。`lib/views/profiles/edit.dart:_ProfileFileItem / _editProfileFile / _handleSaveEdit`、`providers/actions/profiles.dart:validateConfigWithData` → `ui/app.slint` 配置编辑页的配置文件入口、`src/profile_ops.rs:FileEdit / validate_runtime`、`src/worker.rs:save_profile_file`。编辑原始 UTF-8 YAML，评论与原始字节格式随保存保留，运行文件继续隔离监听器并应用独立覆写。校验错误保留草稿；关闭有未保存修改时提供继续编辑 / 放弃修改。
 
-框架适配边界：当前是原生 TextEdit，支持文本编辑 / 选择 / 复制；语法高亮、行号、搜索替换等 CodeForge 能力未移植。保存是文件编辑器中的独立提交，不是原版暂存到元数据编辑页再统一确认；文件上传替换仍待迁移。不是标准扩展规则或脚本编辑器，未把新增入口当作完整扩展迁移。
+框架适配边界：当前是原生 TextEdit，支持文本编辑 / 选择 / 复制；语法高亮、行号、搜索替换等 CodeForge 能力未移植。保存是文件编辑器中的独立提交，不是原版暂存到元数据编辑页再统一确认；文件上传替换仍待迁移。（后续：上传替换已补；2026-12-06 起按原版先暂存再统一确认，见 f9ad46e；CodeForge 按用户决定不移植，改用外部编辑器，见 4fd50f5。）不是标准扩展规则或脚本编辑器，未把新增入口当作完整扩展迁移。
 
 保存前比较加载时文件，正在排队 / 下载的订阅拒绝保存；订阅更新完成后文件改变也拒绝覆盖，需重新打开。有效候选先通过随包内核 -t，临时文件无论成功失败均清理；活动自有内核先重载再事务提交，失败恢复旧内核与旧磁盘文件；非活动配置及已有外部内核只存文件。最新配置名称 / URL / 更新时间 / 节点状态从磁盘元数据读取，不用加载文档时的元数据覆盖。保存不修改订阅更新时间或配额；后续正常订阅更新仍会替换手工修改。
 
@@ -125,7 +125,7 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 基线仍为 be84736605527034689c95bf27828ff27d912c5e。`lib/views/profiles/edit.dart:_uploadProfileFile / _ProfileFileItem`、`lib/ui/icons/app_glyphs.dart:upload` → `platform.rs:choose_profile_file`、`profile_ops.rs:load_file`、worker 的 LoadProfileFile、main 文档载入适配、app.slint 文件编辑器上传图标。Windows 原生文件选择器取消不发送命令；载入只替换草稿，原始文件 / 订阅元数据 / 自有内核均不改。未保存时先确认，继续编辑 / 取消选择保持原草稿；读取失败保留原文稿，成功后保持最初加载的文件基线，仍可识别订阅更新冲突。文档上传结果只更新相同 ID 的已打开编辑器，迟到结果不会重新打开已关闭弹窗。4 MiB / UTF-8 限制延续本项目文档边界，实际 YAML 与内核校验在保存时执行。
 
-原版上传位于配置编辑页文件项的菜单；当前入口位于配置文件编辑器右上角，名称“上传：从文件替换当前草稿”，不进行网络上传。原版暂存在元数据编辑页再统一保存、CodeForge 高亮 / 搜索替换及完整扩展仍待迁移。
+原版上传位于配置编辑页文件项的菜单；当前入口位于配置文件编辑器右上角，名称“上传：从文件替换当前草稿”，不进行网络上传。原版暂存在元数据编辑页再统一保存、CodeForge 高亮 / 搜索替换及完整扩展仍待迁移。（后续：暂存已于 2026-12-06 对齐；CodeForge 不移植。）
 
 0.27.0 失败的策略组缓存 / 测速测试复核时，错误链定位到周期刷新 /version 的本地 TCP 10054。只修改测试服务器：策略组服务器按 Content-Length 处理持续 HTTP/1.1 请求；订阅 / WebDAV 的单次回复不再主动半关闭写端，保留读完客户端关闭的清理。真实生产 Api 的超时、重试、并发和错误分类均未改；1103 节点缓存 / 切组耗时 / 不同 URL 延迟值等原有断言不放宽。最终结果和仍存在的环境性失败以 VALIDATION.md 为准，不宣称所有生产连接重置都已修复。
 
@@ -138,7 +138,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 ## 0.31 开发分支：规则集合引用改名
 
-固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库仍待补；节点 / 选择状态续补见下节，详见 docs/CONFIGURATION_REFERENCES.md。
+固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库仍待补（2026-12-05 已改为全局共享规则集合）；节点 / 选择状态续补见下节，详见 docs/CONFIGURATION_REFERENCES.md。
 
 
 ## 0.31 开发分支：节点与策略组引用
@@ -252,7 +252,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | c593a29 / 45df624 | 自启动、字体列表改由 rust_api | 已跟进：`src/launch/`（entries.rs、windows.rs 为上游源码，最后改动 7f50d30）与 `src/fonts/`（windows.rs 为上游源码，mod.rs 去掉其它平台）直接复用。自启动启动项名仍为 FlClashRS（不与原版 FlClash 冲突），按上游写入不带引号的路径并处理任务管理器的 StartupApproved；开关显示以注册表为准，旧版写入的带引号路径或程序移动后的路径在启动时改写且不改动任务管理器的选择。URL 协议与 HKLM 读取未使用 |
 | c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入未提供（会与已安装原版争用协议） |
 | 95842ba | 桌面内核生命周期重构 | 不适用：在 Dart 层，本项目由 worker 管理 |
-| a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
+| a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。（后续：MITM 模块待同意卡片与两卡叠放已迁移；已有更新检查，但按用户 2026-12-05 决定只提示不下载，下载卡片不迁移。）适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
 | aacc062 | 服务状态 / 策略组卡片标题图标 | 不适用：本项目仪表盘卡片标题无图标 |
 | 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧不适用（本项目服务状态 / 出口 IP 只在手动点击时检测，不自动重试，也没有因路由切换保留的失败状态） |
 | 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 已跟进：分享链接由事件内核 `shareLink.encode` 生成，`core/FlClashCore.exe` 现由 `scripts/build-core.ps1` 从 v0.9.4 源码（含 Clash.Meta 5b453f8，mihomo v1.19.34）构建，见 core/EVENT-CORE-NOTICE.md；event_core 测试断言 type=httpupgrade 往返 |

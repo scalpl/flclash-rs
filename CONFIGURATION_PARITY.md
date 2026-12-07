@@ -103,7 +103,7 @@
 
 ## 尚未覆盖
 
-- 代理集合选项表单已按原版迁移（见“外部资源与筛选”）；批量操作仍未迁移；节点 / 策略组 / 本地 provider 定义的逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。当前 YAML 编辑保留字段，但不等于原表单完整移植。
+- 代理集合选项表单已按原版迁移（见“外部资源与筛选”）；节点 / 策略组多选删除已迁移，附加规则（`views/config/rules.dart`）的多选删除仍未迁移；节点 / 策略组 / 本地 provider 定义的逐项删除已补依赖提示，见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。表单不管理的 YAML 字段保存时原样保留。
 - 已补直接与嵌套 RULE-SET、DNS / sniffer 的规则集合改名引用（详见 docs/CONFIGURATION_REFERENCES.md）；共享 provider 数据库已对齐（2026-12-05 核对 v0.9.5：原版 clash_providers 表只存应用级规则集合，改名经 renameRuleProvider 只改写自定义配置的规则与覆写，本程序见“全局共享规则集合”三批）；节点 DNS / NTP / 默认选项及选择状态已有引用适配，见 docs/PROXY_REFERENCE_RENAMES.md。
 - 原版 code_forge 编辑器（语法高亮、行号、查找替换）按用户 2026-12-06 决定不移植，改用外部编辑器（见 FUNCTIONAL_PARITY.md“配置与订阅”）。编辑页统一暂存再提交的生命周期已于 2026-12-06 对齐。
 - 原版 SQLite 备份已能读入，也可导出原版格式（配置、共享资源、MITM 模块与应用设置），语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
