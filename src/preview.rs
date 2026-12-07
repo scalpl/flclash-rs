@@ -200,6 +200,24 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_update_channel("pre".into());
     app.set_auto_check_update(false);
     frame(&app, &surface, dir, "about-dark")?;
+    // about.dart _contributors, below 更多.
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(700.0, 500.0),
+            delta_x: 0.0,
+            delta_y: -1200.0,
+        });
+    frame(&app, &surface, dir, "about-contributors-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(400.0, 400.0),
+            delta_x: 0.0,
+            delta_y: -1200.0,
+        });
+    frame(&app, &surface, dir, "about-contributors-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     app.hide()?;
     Ok(())
 }

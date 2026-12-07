@@ -387,3 +387,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 备份“兼容”恢复的 MITM 模块（2026-12-06）
 
 `lib/providers/actions/backup.dart`（RestoreStrategy.compatible 以 insertOnConflictUpdate 写入）、`lib/providers/state/profile.dart:profileOverrides`（非自定义配置只用应用级覆写）→ `src/mitm/backup.rs:Saved::install`（同 ID 模块就地更新并保留位置，失败时还原被覆盖的文件；新模块在 ID 空闲时沿用备份 ID）、`src/upstream_backup.rs`（不再提示订阅 / 文件配置自带覆写未恢复）。共享节点因本程序无 ID 仍按定义 / 名称处理。
+
+## 关于页其他贡献者（2026-12-08）
+
+`lib/views/about.dart:_contributors`（`assets/images/avatar/june2.jpg`、`arue.jpg`，otherContributors / appIconDesign）→ `ui/app.slint` 关于页“其他贡献者”与 `ui/icons/avatar_*.png`。本程序图标与原版 `assets/images/icon.png` 相同，因此沿用署名；头像按 BoxFit.cover 居中裁切后预先做成 80px 圆形 PNG，以免运行时缩放和裁剪。原版“更多”里的核心与 Telegram 链接未加入（指向原版发行渠道）。开发者模式（`_DeveloperModeDetector`、`views/developer.dart`）仍未迁移。

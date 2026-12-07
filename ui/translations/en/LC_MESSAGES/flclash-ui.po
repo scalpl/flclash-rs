@@ -1320,555 +1320,563 @@ msgstr "Project"
 msgid "原版"
 msgstr "Upstream"
 
-#. app.slint:2677
+#. app.slint:2675
+msgid "其他贡献者"
+msgstr "Other contributors"
+
+#. app.slint:2682
+msgid "应用图标设计"
+msgstr "App icon design"
+
+#. app.slint:2692
 msgid "本软件依照 GNU GPL v3 或更新版本分发。软件按现状提供，不附带适销性或特定用途适用性保证。完整许可条款见随附 LICENSE。"
 msgstr "This software is distributed under the GNU GPL v3 or later. It is provided as is, without any warranty of merchantability or fitness for a particular purpose. See the accompanying LICENSE for the full terms."
 
-#. app.slint:2678
+#. app.slint:2693
 msgid "备份文件包含订阅与代理配置，请自行妥善保存。"
 msgstr "Backups contain your subscriptions and proxy settings; keep them safe."
 
-#. app.slint:2683
+#. app.slint:2698
 msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
 msgstr "Global hotkeys work even while the window is hidden. Tap an action to record its key combination."
 
-#. app.slint:2687
+#. app.slint:2702
 msgid "未能注册，可能已被其他应用占用\n{}"
 msgstr "Could not register; another app may be using it\n{}"
 
-#. app.slint:2689
+#. app.slint:2704
 msgid "移除快捷键"
 msgstr "Remove hotkey"
 
-#. app.slint:2696
+#. app.slint:2711
 msgid "生成证书"
 msgstr "Generate certificate"
 
-#. app.slint:2701
+#. app.slint:2716
 msgid "已信任"
 msgstr "Trusted"
 
-#. app.slint:2701
+#. app.slint:2716
 msgid "未安装"
 msgstr "Not installed"
 
-#. app.slint:2703
+#. app.slint:2718
 msgid "导出证书"
 msgstr "Export certificate"
 
-#. app.slint:2707
+#. app.slint:2722
 msgid "重新生成证书"
 msgstr "Regenerate certificate"
 
-#. app.slint:2709
+#. app.slint:2724
 msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
 msgstr "Click to install the certificate in the current user's root store; Windows asks to confirm, and nothing is written if you cancel."
 
-#. app.slint:2710
+#. app.slint:2725
 msgid "已开启"
 msgstr "On"
 
-#. app.slint:2710
+#. app.slint:2725
 msgid "已关闭"
 msgstr "Off"
 
-#. app.slint:2712
+#. app.slint:2727
 msgid "跳过服务器证书验证"
 msgstr "Skip server certificate verification"
 
-#. app.slint:2713
+#. app.slint:2728
 msgid "阻止 QUIC"
 msgstr "Block QUIC"
 
-#. app.slint:2715
+#. app.slint:2730
 msgid "本机未信任时也解密"
 msgstr "Decrypt without local trust"
 
-#. app.slint:2717
+#. app.slint:2732
 msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
 msgstr "This program's MITM proxy handles only HTTP/1.1 traffic that arrives through the system proxy; \"Block QUIC\" and \"HTTP/2\" are not available yet."
 
-#. app.slint:2726
+#. app.slint:2741
 msgid "交换记录"
 msgstr "Exchanges"
 
-#. app.slint:2726
+#. app.slint:2741
 msgid "{} 条"
 msgstr "{} records"
 
-#. app.slint:2733
+#. app.slint:2748
 msgid "搜索"
 msgstr "Search"
 
-#. app.slint:2741
+#. app.slint:2756
 msgid "快速编辑"
 msgstr "Quick edit"
 
-#. app.slint:2745
+#. app.slint:2760
 msgid "已选择 {} 项"
 msgstr "{} selected"
 
-#. app.slint:2747
+#. app.slint:2762
 msgid "全选"
 msgstr "Select all"
 
-#. app.slint:2748
+#. app.slint:2763
 msgid "取消选择"
 msgstr "Clear selection"
 
-#. app.slint:2750
+#. app.slint:2765
 msgid "没有匹配的结果"
 msgstr "No matching results"
 
-#. app.slint:2750
+#. app.slint:2765
 msgid "暂无主机名"
 msgstr "No hostnames yet"
 
-#. app.slint:2789
+#. app.slint:2804
 msgid "暂无 Hosts"
 msgstr "No hosts yet"
 
-#. app.slint:2815
+#. app.slint:2830
 msgid "前置条件"
 msgstr "Prerequisites"
 
-#. app.slint:2817
+#. app.slint:2832
 msgid "位置权限"
 msgstr "Location permission"
 
-#. app.slint:2821
+#. app.slint:2836
 msgid "已授权"
 msgstr "Authorized"
 
-#. app.slint:2821
+#. app.slint:2836
 msgid "点击授权"
 msgstr "Tap to authorize"
 
-#. app.slint:2825
+#. app.slint:2840
 msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
 msgstr "The system requires location permission to read the Wi-Fi name. On Android choose \"Allow all the time\", otherwise the Wi-Fi name cannot be read while the app is in the background."
 
-#. app.slint:2827
+#. app.slint:2842
 msgid "排除SSIDs"
 msgstr "Exclude SSIDs"
 
-#. app.slint:2834
+#. app.slint:2849
 msgid "SSIDs为空"
 msgstr "SSIDs are empty"
 
-#. app.slint:2850
+#. app.slint:2865
 msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
 msgstr "When connected to Wi-Fi with an excluded SSID, the app's running state switches automatically."
 
-#. app.slint:2872
+#. app.slint:2887
 msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
 msgstr "Exchanges are kept only in this machine's memory; click one for details, right-click for the menu."
 
-#. app.slint:2873
+#. app.slint:2888
 msgid "暂无 HTTP 请求"
 msgstr "No HTTP requests yet"
 
-#. app.slint:2873
+#. app.slint:2888
 msgid "抓包未开启"
 msgstr "Capture is off"
 
-#. app.slint:2887
+#. app.slint:2902
 msgid "查找正文"
 msgstr "Find in body"
 
-#. app.slint:2888
+#. app.slint:2903
 msgid "复制 Base64"
 msgstr "Copy Base64"
 
-#. app.slint:2891
+#. app.slint:2906
 msgid "完整文本"
 msgstr "Full text"
 
-#. app.slint:2892
+#. app.slint:2907
 msgid "图片"
 msgstr "Image"
 
-#. app.slint:2896
+#. app.slint:2911
 msgid "{} · {} 字节"
 msgstr "{} · {} bytes"
 
-#. app.slint:2896
+#. app.slint:2911
 msgid " · 每行 {} 字节"
 msgstr " · {} bytes per row"
 
-#. app.slint:2898
+#. app.slint:2913
 msgid "正文已清理，请返回交换记录重新选择。"
 msgstr "The body was cleared; go back to the exchanges and select it again."
 
-#. app.slint:2912
+#. app.slint:2927
 msgid "无法预览图片，可切换十六进制查看原始字节。"
 msgstr "Cannot preview the image; switch to hex to see the raw bytes."
 
-#. app.slint:2929
+#. app.slint:2944
 msgid "按下组合键，Esc 取消"
 msgstr "Press a key combination, Esc to cancel"
 
-#. app.slint:2932
+#. app.slint:2947
 msgid "移除"
 msgstr "Remove"
 
-#. app.slint:2945
+#. app.slint:2960
 msgid "请求详情"
 msgstr "Request details"
 
-#. app.slint:2946
+#. app.slint:2961
 msgid "复制 / 导出"
 msgstr "Copy / export"
 
-#. app.slint:2948
+#. app.slint:2963
 msgid "关闭请求详情"
 msgstr "Close request details"
 
-#. app.slint:2951
+#. app.slint:2966
 msgid "概览"
 msgstr "Overview"
 
-#. app.slint:2953
+#. app.slint:2968
 msgid "响应"
 msgstr "Response"
 
-#. app.slint:2958
+#. app.slint:2973
 msgid "正在加载…"
 msgstr "Loading…"
 
-#. app.slint:2979
+#. app.slint:2994
 msgid "关闭代理选择器"
 msgstr "Close proxy picker"
 
-#. app.slint:3015
+#. app.slint:3030
 msgid "删除配置"
 msgstr "Delete profile"
 
-#. app.slint:3016
+#. app.slint:3031
 msgid "确定删除配置“{}”吗？"
 msgstr "Delete the profile \"{}\"?"
 
-#. app.slint:3017
+#. app.slint:3032
 msgid "删除后会选择第一份剩余配置。"
 msgstr "The first remaining profile is selected afterwards."
 
-#. app.slint:3017
+#. app.slint:3032
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "This is the last profile; deleting it stops the core this program started."
 
-#. app.slint:3026
+#. app.slint:3041
 msgid "复制为 cURL（POSIX）"
 msgstr "Copy as cURL (POSIX)"
 
-#. app.slint:3027
+#. app.slint:3042
 msgid "复制请求"
 msgstr "Copy request"
 
-#. app.slint:3028
+#. app.slint:3043
 msgid "复制响应"
 msgstr "Copy response"
 
-#. app.slint:3029
+#. app.slint:3044
 msgid "复制响应正文"
 msgstr "Copy response body"
 
-#. app.slint:3030
+#. app.slint:3045
 msgid "导出 HAR"
 msgstr "Export HAR"
 
-#. app.slint:3031
+#. app.slint:3046
 msgid "添加拒绝规则"
 msgstr "Add a reject rule"
 
-#. app.slint:3032
+#. app.slint:3047
 msgid "添加 map-local 规则"
 msgstr "Add a map-local rule"
 
-#. app.slint:3037
+#. app.slint:3052
 msgid "新建模块"
 msgstr "New module"
 
-#. app.slint:3044
+#. app.slint:3059
 msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
 msgstr "FlClash will be able to read everything sent to the decrypted hosts, cookies and passwords included. Turn this on only for hosts you mean to rewrite."
 
-#. app.slint:3065
+#. app.slint:3080
 msgid "确定删除选中的主机名吗？"
 msgstr "Delete the selected hostnames?"
 
-#. app.slint:3075
+#. app.slint:3090
 msgid "必填"
 msgstr "Required"
 
-#. app.slint:3122
+#. app.slint:3137
 msgid "发现新版本"
 msgstr "New version found"
 
-#. app.slint:3128
+#. app.slint:3143
 msgid "不再提示"
 msgstr "Don't remind me again"
 
-#. app.slint:3129
+#. app.slint:3144
 msgid "前往下载"
 msgstr "Download"
 
-#. app.slint:3157
+#. app.slint:3172
 msgid "WebDAV配置"
 msgstr "WebDAV configuration"
 
-#. app.slint:3158
+#. app.slint:3173
 msgid "地址"
 msgstr "Address"
 
-#. app.slint:3188
+#. app.slint:3203
 msgid "键"
 msgstr "Key"
 
-#. app.slint:3189
+#. app.slint:3204
 msgid "值"
 msgstr "Value"
 
-#. app.slint:3200
+#. app.slint:3215
 msgid "确定删除选中的 Hosts 吗？"
 msgstr "Delete the selected hosts?"
 
-#. app.slint:3204
+#. app.slint:3219
 msgid "添加SSID"
 msgstr "Add SSID"
 
-#. app.slint:3204
+#. app.slint:3219
 msgid "编辑SSID"
 msgstr "Edit SSID"
 
-#. app.slint:3211
+#. app.slint:3226
 msgid "需要位置权限"
 msgstr "Location permission required"
 
-#. app.slint:3212
+#. app.slint:3227
 msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
 msgstr "Location permission was denied, so the current Wi-Fi name cannot be read. Please enable location permission manually in system settings."
 
-#. app.slint:3213
+#. app.slint:3228
 msgid "前往"
 msgstr "Go"
 
-#. app.slint:3216
+#. app.slint:3231
 msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
 msgstr "The new certificate replaces the current one, which FlClash takes out of this device's trusted roots where it can. Every other device that trusts the current one has to install the new one."
 
-#. app.slint:3219
+#. app.slint:3234
 msgid "有效期至 {}\n\nSHA-256\n{}"
 msgstr "Valid until {}\n\nSHA-256\n{}"
 
-#. app.slint:3219
+#. app.slint:3234
 msgid "移除证书"
 msgstr "Remove certificate"
 
-#. app.slint:3222
+#. app.slint:3237
 msgid "导出请求数据"
 msgstr "Export request data"
 
-#. app.slint:3222
+#. app.slint:3237
 msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
 msgstr "Requests and responses may contain passwords, cookies, tokens and other private information. Keep anything you copy or export safe."
 
-#. app.slint:3222
+#. app.slint:3237
 msgid "继续"
 msgstr "Continue"
 
-#. app.slint:3232
+#. app.slint:3247
 msgid "{} · 配置文件"
 msgstr "{} · profile file"
 
-#. app.slint:3234
+#. app.slint:3249
 msgid "上传：从文件替换当前草稿"
 msgstr "Upload: replace the draft from a file"
 
-#. app.slint:3236
+#. app.slint:3251
 msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
 msgstr "Edit the raw YAML. A subscription update replaces this file; use overrides for lasting changes."
 
-#. app.slint:3241
+#. app.slint:3256
 msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
 msgstr "There are unsaved changes. Choosing a file replaces the draft; cancelling keeps it."
 
-#. app.slint:3241
+#. app.slint:3256
 msgid "是否缓存修改"
 msgstr "Cache the changes?"
 
-#. app.slint:3243
+#. app.slint:3258
 msgid "未保存"
 msgstr "Unsaved"
 
-#. app.slint:3243
+#. app.slint:3258
 msgid "未修改"
 msgstr "Unchanged"
 
-#. app.slint:3245
+#. app.slint:3260
 msgid "继续编辑"
 msgstr "Keep editing"
 
-#. app.slint:3246
+#. app.slint:3261
 msgid "选择文件"
 msgstr "Choose file"
 
-#. app.slint:3250
+#. app.slint:3265
 msgid "正在处理…"
 msgstr "Working…"
 
-#. app.slint:3257
+#. app.slint:3272
 msgid "{} · 运行配置"
 msgstr "{} · running configuration"
 
-#. app.slint:3266
+#. app.slint:3281
 msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
 msgstr "Scan with FlClash on another device to import this profile."
 
-#. app.slint:3296
+#. app.slint:3311
 msgid "模块已关闭"
 msgstr "Modules turned off"
 
-#. app.slint:3297
+#. app.slint:3312
 msgid "{} 的更新带来了你未同意过的脚本或网络改动"
 msgstr "An update to {} brings script or network changes you have not agreed to"
 
-#. app.slint:3297
+#. app.slint:3312
 msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
 msgstr "Updates to {} modules bring script or network changes you have not agreed to"
 
-#. app.slint:3299
+#. app.slint:3314
 msgid "查看"
 msgstr "View"
 
-#. app.slint:3319
+#. app.slint:3334
 msgid "核心"
 msgstr "Core"
 
-#. app.slint:3324
+#. app.slint:3339
 msgid "强制重启核心？"
 msgstr "Force restart the core?"
 
-#. app.slint:3324
+#. app.slint:3339
 msgid "核心已停止"
 msgstr "Core stopped"
 
-#. app.slint:3324
+#. app.slint:3339
 msgid "正在启动核心"
 msgstr "Starting core"
 
-#. app.slint:3324
+#. app.slint:3339
 msgid "核心运行中"
 msgstr "Core running"
 
-#. app.slint:3325
+#. app.slint:3340
 msgid "进行中的连接会断开"
 msgstr "Connections in progress will drop"
 
-#. app.slint:3325
+#. app.slint:3340
 msgid "应用与核心的连接已断开"
 msgstr "The app lost its connection to the core"
 
-#. app.slint:3325
+#. app.slint:3340
 msgid "应用与核心的连接已断开：{}"
 msgstr "The app lost its connection to the core: {}"
 
-#. app.slint:3325
+#. app.slint:3340
 msgid "正在连接核心"
 msgstr "Connecting to the core"
 
-#. app.slint:3325
+#. app.slint:3340
 msgid "应用已连接到核心"
 msgstr "The app is connected to the core"
 
-#. app.slint:3325
+#. app.slint:3340
 msgid "应用已连接到核心（外部内核，由其自身管理）"
 msgstr "The app is connected to the core (an external core that manages itself)"
 
-#. app.slint:3328
+#. app.slint:3343
 msgid "重启核心"
 msgstr "Restart core"
 
-#. app.slint:3331
+#. app.slint:3346
 msgid "强制重启"
 msgstr "Force restart"
 
-#. app.slint:3335
+#. app.slint:3350
 msgid "重启"
 msgstr "Restart"
 
-#. app.slint:3344
+#. app.slint:3359
 msgid "名称"
 msgstr "Name"
 
-#. app.slint:3344
+#. app.slint:3359
 msgid "配置名称"
 msgstr "Profile name"
 
-#. app.slint:3345
+#. app.slint:3360
 msgid "订阅 URL 或本地 YAML 路径"
 msgstr "Subscription URL or local YAML path"
 
-#. app.slint:3346
+#. app.slint:3361
 msgid "自定义配置"
 msgstr "Custom profile"
 
-#. app.slint:3346
+#. app.slint:3361
 msgid "正在导入…"
 msgstr "Importing…"
 
-#. app.slint:3346
+#. app.slint:3361
 msgid "导入"
 msgstr "Import"
 
-#. app.slint:3351
+#. app.slint:3366
 msgid "配置已加密"
 msgstr "Encrypted profile"
 
-#. app.slint:3352
+#. app.slint:3367
 msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
 msgstr "{}: this profile is age-encrypted and needs an age private key to decrypt"
 
-#. app.slint:3353
+#. app.slint:3368
 msgid "age 私钥"
 msgstr "Age secret key"
 
-#. app.slint:3364
+#. app.slint:3379
 msgid "拖动右侧手柄调整顺序，保存后生效"
 msgstr "Drag the handles on the right to reorder; takes effect when saved"
 
-#. app.slint:3381
+#. app.slint:3396
 msgid "重命名配置"
 msgstr "Rename profile"
 
-#. app.slint:3381
+#. app.slint:3396
 msgid "编辑配置"
 msgstr "Edit profile"
 
-#. app.slint:3389
+#. app.slint:3404
 msgid "可选"
 msgstr "Optional"
 
-#. app.slint:3390
+#. app.slint:3405
 msgid "本地配置"
 msgstr "Local profile"
 
-#. app.slint:3391
+#. app.slint:3406
 msgid "配置文件（已修改）"
 msgstr "Profile file (modified)"
 
-#. app.slint:3391
+#. app.slint:3406
 msgid "配置文件"
 msgstr "Profile file"
 
-#. app.slint:3393
+#. app.slint:3408
 msgid "自动更新间隔（分钟）"
 msgstr "Auto update interval (minutes)"
 
-#. app.slint:3399
+#. app.slint:3414
 msgid "配置文件已经修改，是否关闭自动更新？"
 msgstr "The profile has been modified. Turn off auto update?"
 
-#. app.slint:3399
+#. app.slint:3414
 msgid "文件有修改，是否保存修改"
 msgstr "The file has been modified. Save the changes?"
 

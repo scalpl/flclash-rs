@@ -2669,6 +2669,21 @@ export component AppWindow inherits Window {
                         MenuRow { label: @tr("项目"); detail: "git.eula.uk/scalp/flclash-rs"; has-submenu: false; clicked => { root.tool-action("open-link", "project", "", "", ""); } }
                         MenuRow { label: @tr("原版"); detail: "github.com/chen08209/FlClash"; has-submenu: false; clicked => { root.tool-action("open-link", "upstream", "", "", ""); } }
                     } }
+                    // about.dart _contributors: the app icon's designers, the
+                    // icon this program also uses. Avatars are pre-cropped
+                    // circles (40px, 2x) of assets/images/avatar/.
+                    Heading { text: @tr("其他贡献者"); }
+                    Card { height: contributor-rows.preferred-height; contributor-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        for person in [{ name: "June2", avatar: @image-url("icons/avatar_june2.png") }, { name: "Arue", avatar: @image-url("icons/avatar_arue.png") }]: Rectangle { height: 64px;
+                            HorizontalLayout { padding-left: 22px; padding-right: 22px; spacing: 16px;
+                                Rectangle { width: 40px; Rectangle { y: (parent.height - 40px) / 2; width: 40px; height: 40px; border-radius: 20px; background: Theme.selected; Image { width: 40px; height: 40px; source: person.avatar; } } }
+                                VerticalLayout { alignment: center; spacing: 2px;
+                                    Text { text: person.name; color: Theme.text; font-size: 16px * Appearance.text-scale; }
+                                    Caption { text: @tr("应用图标设计"); }
+                                }
+                            }
+                        }
+                    } }
                 }
             }
             if root.page == 14: VerticalLayout {
