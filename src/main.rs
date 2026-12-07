@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod developer;
 mod external_editor;
 mod app_update;
 mod i18n;
@@ -451,6 +452,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut shown_locale = apply_locale(&window, settings.locale.as_deref());
     i18n::install(&window);
     install_external_editor(&window, &store.dir);
+    // developer.dart 清除数据: confirmed in the page, done once the worker
+    // and any core it owns have stopped, then the program stays closed.
+    let data_dir = store.dir.clone();
+    let clear_data = std::rc::Rc::new(std::cell::Cell::new(false));
+    {
+        let clear_data = clear_data.clone();
+        window.on_clear_data(move || {
+            clear_data.set(true);
+            let _ = slint::quit_event_loop();
+        });
+    }
     let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
@@ -1536,6 +1548,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_dav_file(dav.map_or("", |d| d.file_name.as_str()).into());
             window.set_restore_strategy(s.settings.restore_strategy.as_str().into());
             window.set_auto_check_update(s.settings.auto_check_update);
+            window.set_developer_mode(s.settings.developer_mode);
             window.set_update_channel(s.settings.update_channel.as_str().into());
             window.set_locale(s.settings.locale.as_deref().unwrap_or("").into());
             if shown_locale != i18n::resolve(s.settings.locale.as_deref()) {
@@ -1719,6 +1732,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     quit.store(true, Ordering::Relaxed);
     let _ = command_tx.try_send(Command::Shutdown);
     let _ = join.join();
+    if clear_data.get() {
+        if let Err(error) = developer::clear(&data_dir) {
+            platform::show_error(&i18n::tf("清除数据失败：{}", &[&error]));
+        }
+    }
     result?;
     if verify_session {
         if !saw_connection.get() {

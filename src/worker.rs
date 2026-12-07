@@ -1336,6 +1336,7 @@ impl Worker {
                     | "dav-file"
                     | "restore-strategy"
                     | "update-auto"
+                    | "developer-mode"
                     | "update-channel"
                     | "locale"
                     | "dav-restore"
@@ -3166,6 +3167,37 @@ impl Worker {
                 self.store.save_settings(&next)?;
                 self.settings = next;
                 self.settings_revision += 1;
+            }
+            // developer.dart 日志测试: a thousand app logs at once.
+            "logs-test" => {
+                for line in crate::developer::test_logs(1000) {
+                    self.push_log(line);
+                }
+            }
+            // developer.dart 修剪缓存 (shakingStore): files no profile or
+            // shared rule set owns. An unreadable index prunes nothing.
+            "prune-cache" => {
+                let ids = self.store.profiles()?.into_iter().map(|p| p.id).collect();
+                let sets = self
+                    .settings
+                    .config_resources
+                    .rule_providers
+                    .iter()
+                    .map(|p| p.file_name())
+                    .collect();
+                crate::developer::prune(&self.store.dir, &ids, &sets);
+            }
+            // about.dart onEnterDeveloperMode and developer.dart's switch.
+            "developer-mode" => {
+                let mut next = self.settings.clone();
+                next.developer_mode = a == "true";
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                // The five taps on the logo end with developerModeEnableTip.
+                if args.get(1).is_some_and(|from| from == "about") {
+                    self.status = "开发者模式已启用。".into();
+                }
             }
             "update-channel" => {
                 if !["stable", "pre"].contains(&a) {

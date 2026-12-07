@@ -79,6 +79,9 @@ pub(crate) struct Backup {
     auto_check_update: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     update_channel: Option<String>,
+    /// appSetting.developerMode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    developer_mode: Option<bool>,
     /// appSetting.locale: "" for 默认; absent in backups made before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     locale: Option<String>,
@@ -211,6 +214,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         dav: None,
         auto_check_update: Some(settings.auto_check_update),
         update_channel: Some(settings.update_channel.clone()),
+        developer_mode: Some(settings.developer_mode),
         locale: Some(settings.locale.clone().unwrap_or_default()),
         overrides: overrides(store)?,
         profiles,
@@ -502,6 +506,9 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup, mode: Re
         if let Some(auto) = backup.auto_check_update {
             restored_settings.auto_check_update = auto;
         }
+        if let Some(on) = backup.developer_mode {
+            restored_settings.developer_mode = on;
+        }
         if let Some(channel) = backup.update_channel.filter(|c| ["stable", "pre"].contains(&c.as_str())) {
             restored_settings.update_channel = channel;
         }
@@ -662,6 +669,7 @@ mod tests {
             dav: None,
             auto_check_update: None,
             update_channel: None,
+            developer_mode: None,
             locale: None,
             rule_set_contents: Vec::new(),
             format: "flclash-rs-config".into(),
@@ -851,6 +859,7 @@ mod tests {
             dav: None,
             auto_check_update: None,
             update_channel: None,
+            developer_mode: None,
             locale: None,
             rule_set_contents: Vec::new(),
             config_resources: None,

@@ -390,4 +390,16 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 ## 关于页其他贡献者（2026-12-08）
 
-`lib/views/about.dart:_contributors`（`assets/images/avatar/june2.jpg`、`arue.jpg`，otherContributors / appIconDesign）→ `ui/app.slint` 关于页“其他贡献者”与 `ui/icons/avatar_*.png`。本程序图标与原版 `assets/images/icon.png` 相同，因此沿用署名；头像按 BoxFit.cover 居中裁切后预先做成 80px 圆形 PNG，以免运行时缩放和裁剪。原版“更多”里的核心与 Telegram 链接未加入（指向原版发行渠道）。开发者模式（`_DeveloperModeDetector`、`views/developer.dart`）仍未迁移。
+`lib/views/about.dart:_contributors`（`assets/images/avatar/june2.jpg`、`arue.jpg`，otherContributors / appIconDesign）→ `ui/app.slint` 关于页“其他贡献者”与 `ui/icons/avatar_*.png`。本程序图标与原版 `assets/images/icon.png` 相同，因此沿用署名；头像按 BoxFit.cover 居中裁切后预先做成 80px 圆形 PNG，以免运行时缩放和裁剪。原版“更多”里的核心与 Telegram 链接未加入（指向原版发行渠道）。开发者模式见下节。
+
+## 开发者模式（2026-12-08）
+
+- `about.dart:_DeveloperModeDetector`（1 秒内 5 次）/ `onEnterDeveloperMode` → `ui/app.slint` 关于页图标的 TouchArea 与 `developer-tap-timer`，worker `developer-mode`（来源 `about` 时状态栏显示 developerModeEnableTip，代替 showBanner）。
+- `models/config.dart:AppSettingProps.developerMode` → `Settings.developer_mode`，本地 ZIP 与原版 SQLite 备份（`appSettingProps.developerMode`）双向往返。
+- `tools.dart:_getOtherList` / `_DeveloperItem` → 工具页“其他”在免责声明与关于之间。
+- `views/developer.dart:DeveloperView` → 页面 28：开关与“选项”。
+  - 日志测试：`src/developer.rs:test_logs`（`[$i]` 加 20–200 个汉字 / 字母数字）。
+  - 实时状态卡片测试：`showLiveStatusPreview`，复用实时状态弹层的 `live-preview` 示例卡片（停止 / 启动中 / 模块同意 / 运行中），操作无效。原版的更新就绪 / 下载卡片因本程序不下载更新而省略。
+  - 修剪缓存：`StoreAction.shakingStore` / `task.dart:shakeOrphanFiles` → `developer::orphan_files / prune`。扫描 `profiles/` 与共享规则集合 `providers/rules/` 中不属于现存配置 / 集合的文件，不动文件夹。
+  - 清除数据：`StoreAction.handleClear` / `app_data.dart:clearAppData` / 内核 `profile.clearEffect` → `developer::CLEARED / clear`。确认后关闭窗口，等 worker 与自有内核停止后删除设置、密钥、配置索引与文件、运行配置、应用覆写、图标集、MITM 模块索引、各配置的 provider 缓存和外部编辑草稿；Geo 数据、内核缓存、MITM 模块文件与证书、日志和规则集合文件保留（对应原版保留的 home 目录）。失败时弹出 clearDataFailed。
+- 未迁移：消息测试（无分级横幅）、崩溃测试（原版仅 debug / dev 构建）、更新下载测试（只提示不下载）。

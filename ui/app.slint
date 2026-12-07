@@ -854,7 +854,7 @@ export component AppWindow inherits Window {
     core-hold-timer := Timer { interval: 600ms; running: root.core-hold; triggered => { root.core-hold = false; } }
     property <string> core-phase: root.core-starting || root.core-hold ? "starting" : root.connected ? "running" : "stopped";
     property <angle> core-turn;
-    Timer { interval: 80ms; running: root.core-phase == "starting"; triggered => { root.core-turn += 30deg; } }
+    Timer { interval: 80ms; running: root.core-phase == "starting" || root.card-phase == "starting"; triggered => { root.core-turn += 30deg; } }
     property <bool> live-asking;
     // live_status.dart watchLiveStatuses: a stopped or starting core, then
     // the modules awaiting consent, then a running core.
@@ -865,6 +865,14 @@ export component AppWindow inherits Window {
     property <bool> live-consent: root.live-has-consent && (root.core-phase == "running" ? Math.mod(root.live-front, 2) == 0 : Math.mod(root.live-front, 2) == 1);
     property <bool> live-top-consent: root.live-has-consent && root.core-phase == "running";
     property <int> live-pill-count: (root.core-phase != "running" ? 1 : 0) + (root.live-has-consent ? 1 : 0);
+    // developer.dart 实时状态卡片测试 (showLiveStatusPreview): the deck with
+    // sample cards, their actions inert. No update cards: this program does
+    // not download updates.
+    in-out property <bool> live-preview;
+    property <string> card-phase: root.live-preview ? ["stopped", "starting", "consent", "running"][Math.mod(root.live-front, 4)] : root.core-phase;
+    property <bool> card-consent: root.live-preview ? root.card-phase == "consent" : root.live-consent;
+    property <[string]> card-awaiting: root.live-preview ? ["Ads", "Scripts"] : root.mitm-awaiting;
+    property <int> card-count: root.live-preview ? 4 : root.live-count;
     in property <string> status: "尚未连接内核，请在设置中填写控制器地址";
     in property <string> version: "未连接";
     in property <string> mode: "rule";
@@ -1666,6 +1674,13 @@ export component AppWindow inherits Window {
     // the others for the offscreen preview).
     // about.dart: 自动检查更新, 更新渠道 and the check's outcome.
     in property <bool> auto-check-update: true;
+    // appSetting.developerMode and developer.dart 清除数据.
+    in property <bool> developer-mode;
+    callback clear-data();
+    // about.dart _DeveloperModeDetector: five taps on the logo, each within
+    // a second of the last.
+    property <int> developer-taps;
+    developer-tap-timer := Timer { interval: 1s; running: root.developer-taps > 0; triggered => { root.developer-taps = 0; } }
     in property <string> update-channel: "stable";
     // appSetting.locale: "" is 默认 (the system language).
     in property <string> locale: "";
@@ -1776,7 +1791,7 @@ export component AppWindow inherits Window {
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.page = 22; root.navigate(22); } }
                 if root.page == 21: Action {label:@tr("返回交换记录");clicked=>{root.page=19;root.navigate(19);}}
                 if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27: Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else if root.request-table-style {root.request-event("search","","",0);}else{root.conn-event("search","","");}}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
@@ -2273,8 +2288,10 @@ export component AppWindow inherits Window {
                         }
                     }
                     Heading { text: @tr("其他"); }
-                    Card { height: 112px; VerticalLayout { spacing: 0px;
+                    Card { height: root.developer-mode ? 168px : 112px; VerticalLayout { spacing: 0px;
                         MenuRow { label: @tr("免责声明"); clicked => { root.page=14; root.navigate(14); } }
+                        // tools.dart _getOtherList: _DeveloperItem once enabled.
+                        if root.developer-mode: MenuRow { label: @tr("开发者模式"); clicked => { root.page=28; root.navigate(28); } }
                         MenuRow { label: @tr("关于"); clicked => { root.page=13; root.navigate(13); } }
                     } }
                     Caption { text: @tr("功能迁移中：完整主题与部分高级交互仍待移植。"); wrap: word-wrap; }
@@ -2642,6 +2659,11 @@ export component AppWindow inherits Window {
                     VerticalLayout { padding-top: 12px; padding-bottom: 8px; spacing: 0px; alignment: start;
                         HorizontalLayout { alignment: center; Rectangle { width: 96px; height: 96px; border-radius: 28px; background: Theme.card; border-width: 1px; border-color: Theme.border;
                             Image { x: 14px; y: 14px; width: 68px; height: 68px; source: @image-url("icons/app_icon.png"); }
+                            TouchArea { clicked => {
+                                root.developer-taps += 1;
+                                developer-tap-timer.restart();
+                                if root.developer-taps >= 5 { root.developer-taps = 0; root.tool-action("developer-mode", "true", "about", "", ""); }
+                            } }
                         } }
                         Rectangle { height: 20px; }
                         Text { text: "FlClash RS"; color: Theme.text; font-size: 22px * Appearance.text-scale; font-weight: 650; horizontal-alignment: center; }
@@ -2683,6 +2705,23 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
+                    } }
+                }
+            }
+            // views/developer.dart: the switch, then 选项. Left out: 消息测试
+            // (no banners here), 崩溃测试 (debug builds only upstream) and
+            // 更新下载测试 (updates are not downloaded).
+            if root.page == 28: developer-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+                VerticalLayout { width: developer-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                    Card { height: developer-switch.preferred-height; developer-switch := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        SwitchRow { label: @tr("开发者模式"); checked: root.developer-mode; toggled => { root.tool-action("developer-mode", root.developer-mode ? "false" : "true", "", "", ""); } }
+                    } }
+                    Heading { text: @tr("选项"); }
+                    Card { height: developer-rows.preferred-height; developer-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        MenuRow { label: @tr("日志测试"); has-submenu: false; clicked => { root.tool-action("logs-test", "", "", "", ""); } }
+                        MenuRow { label: @tr("实时状态卡片测试"); has-submenu: false; clicked => { root.live-asking = false; root.live-front = 0; root.live-preview = true; live-status.show(); } }
+                        MenuRow { label: @tr("清除数据"); has-submenu: false; clicked => { clear-data-confirm.show(); } }
+                        MenuRow { label: @tr("修剪缓存"); has-submenu: false; clicked => { root.tool-action("prune-cache", "", "", "", ""); } }
                     } }
                 }
             }
@@ -3094,6 +3133,19 @@ export component AppWindow inherits Window {
             MenuRow {height:44px;label:@tr("重置");has-submenu:false;clicked=>{port-reset-confirm.show();}}
         }}
     }
+    // developer.dart 清除数据: dialogs.showMessage, destructive.
+    clear-data-confirm := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(400px, root.width - 32px); height: 170px; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 22px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003;
+            VerticalLayout { padding: 20px; spacing: 12px;
+                Text { text: @tr("提示"); color: Theme.text; font-size: 18px * Appearance.text-scale; font-weight: 600; }
+                Text { text: @tr("确定要清除所有数据？"); color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; vertical-stretch: 1; }
+                HorizontalLayout { spacing: 8px; alignment: end;
+                    Action { label: @tr("取消"); clicked => { clear-data-confirm.close(); } }
+                    Action { label: @tr("清除数据"); primary: true; destructive: true; clicked => { clear-data-confirm.close(); root.clear-data(); } }
+                }
+            }
+        }
+    }
     port-reset-confirm:=PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(400px,root.width - 32px);height:150px;close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:22px;border-width:1px;border-color:Theme.border;drop-shadow-blur:16px;drop-shadow-color:#0003;
             VerticalLayout {padding:20px;spacing:16px;
@@ -3286,68 +3338,68 @@ export component AppWindow inherits Window {
     // the window's right edge; one card, the core's (no update or module
     // statuses here).
     live-status := PopupWindow { x:0; y:0; width:root.width; height:root.height; close-policy:no-auto-close;
-        Rectangle { background:#00000052; TouchArea { clicked => { live-status.close(); } } }
+        Rectangle { background:#00000052; TouchArea { clicked => { live-status.close(); root.live-preview = false; root.live-asking = false; } } }
         // LiveStatusDeck: the card behind peeks above the front one and
         // comes forward on a click or the wheel.
-        if root.live-count > 1: Rectangle { x:root.width - 16px - min(320px, root.width - 32px) + 14px; y:62px; width:min(320px, root.width - 32px) - 28px; height:300px; border-radius:28px; background:Theme.side; drop-shadow-blur:12px; drop-shadow-color:#00000030;
+        if root.card-count > 1: Rectangle { x:root.width - 16px - min(320px, root.width - 32px) + 14px; y:62px; width:min(320px, root.width - 32px) - 28px; height:300px; border-radius:28px; background:Theme.side; drop-shadow-blur:12px; drop-shadow-color:#00000030;
             TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front += 1; } }
         }
         Rectangle { x:root.width - 16px - self.width; y:78px; width:min(320px, root.width - 32px); height:300px; border-radius:28px; background:Theme.card; drop-shadow-blur:24px; drop-shadow-color:#00000040;
-            TouchArea { scroll-event(e) => { if root.live-count > 1 && e.delta-y != 0 { root.live-asking = false; root.live-front += 1; return accept; } return reject; } }
+            TouchArea { scroll-event(e) => { if root.card-count > 1 && e.delta-y != 0 { root.live-asking = false; root.live-front += 1; return accept; } return reject; } }
             // _ConsentHero with the module card's text and 查看.
-            if root.live-consent: VerticalLayout { padding:8px; spacing:0px;
+            if root.card-consent: VerticalLayout { padding:8px; spacing:0px;
                 Rectangle { height:156px; border-radius:20px; background:LiveColors.warning-container;
                     VerticalLayout { alignment:center; spacing:14px; padding-left:16px; padding-right:16px;
                         HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.warning; Image { source:@image-url("icons/puzzle.svg"); colorize:LiveColors.on-warning; width:28px; height:28px; x:16px; y:16px; } } }
                         HorizontalLayout { alignment:center; spacing:8px;
-                            for name[i] in root.mitm-awaiting: Rectangle { visible:i < 2; width:i < 2 ? chip-text.preferred-width + 20px : 0px; height:26px; border-radius:13px; background:Theme.card;
+                            for name[i] in root.card-awaiting: Rectangle { visible:i < 2; width:i < 2 ? chip-text.preferred-width + 20px : 0px; height:26px; border-radius:13px; background:Theme.card;
                                 chip-text := Text { x:10px; height:parent.height; text:name; font-size:12px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; overflow:elide; } }
-                            if root.mitm-awaiting.length > 2: Rectangle { width:extra.preferred-width + 20px; height:26px; border-radius:13px; background:Theme.card;
-                                extra := Text { x:10px; height:parent.height; text:"+" + (root.mitm-awaiting.length - 2); font-size:12px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; } }
+                            if root.card-awaiting.length > 2: Rectangle { width:extra.preferred-width + 20px; height:26px; border-radius:13px; background:Theme.card;
+                                extra := Text { x:10px; height:parent.height; text:"+" + (root.card-awaiting.length - 2); font-size:12px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; } }
                         }
                     }
                 }
                 VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
                     Text { text:@tr("模块已关闭"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
-                    Text { text:root.mitm-awaiting.length == 1 ? @tr("{} 的更新带来了你未同意过的脚本或网络改动", root.mitm-awaiting[0]) : @tr("{} 个模块的更新带来了你未同意过的脚本或网络改动", root.mitm-awaiting.length); color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    Text { text:root.card-awaiting.length == 1 ? @tr("{} 的更新带来了你未同意过的脚本或网络改动", root.card-awaiting[0]) : @tr("{} 个模块的更新带来了你未同意过的脚本或网络改动", root.card-awaiting.length); color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     Rectangle { height:44px; border-radius:22px; background:LiveColors.warning;
                         Text { text:@tr("查看"); color:LiveColors.on-warning; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { live-status.close(); root.page = 20; root.navigate(20); root.tool-action("module-review", "", "", "", ""); } } }
+                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { if root.live-preview { return; } live-status.close(); root.page = 20; root.navigate(20); root.tool-action("module-review", "", "", "", ""); } } }
                 }
             }
-            if !root.live-consent: VerticalLayout { padding:8px; spacing:0px;
+            if !root.card-consent: VerticalLayout { padding:8px; spacing:0px;
                 // _CoreHero: the app and the core, joined by what lies between them.
                 Rectangle { height:156px; border-radius:20px;
-                    background: root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? LiveColors.primary-container : Theme.side;
+                    background: root.card-phase == "stopped" ? LiveColors.error-container : root.card-phase == "starting" ? LiveColors.primary-container : Theme.side;
                     HorizontalLayout { alignment:center; padding-top:40px; padding-bottom:30px;
                         VerticalLayout { width:64px; spacing:6px; alignment:start;
                             Rectangle { x:10px; width:44px; height:44px; border-radius:22px; background:Theme.card; Image { source:@image-url("icons/devices.svg"); colorize:Theme.muted; width:22px; height:22px; x:11px; y:11px; } }
-                            Text { text:@tr("应用"); horizontal-alignment:center; font-size:12px * Appearance.text-scale; color: root.core-phase == "stopped" ? LiveColors.on-error-container : root.core-phase == "starting" ? LiveColors.on-primary-container : Theme.muted; }
+                            Text { text:@tr("应用"); horizontal-alignment:center; font-size:12px * Appearance.text-scale; color: root.card-phase == "stopped" ? LiveColors.on-error-container : root.card-phase == "starting" ? LiveColors.on-primary-container : Theme.muted; }
                         }
                         Rectangle { width:32px; height:44px;
-                            if root.core-phase == "running": Rectangle { y:21px; height:2px; background:LiveColors.success; }
-                            if root.core-phase == "stopped": HorizontalLayout { y:21px; height:2px; spacing:4px; for i in [0,1,2,3]: Rectangle { width:4px; border-radius:1px; background:LiveColors.error; } }
-                            if root.core-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:Theme.accent; width:16px; height:16px; x:8px; y:14px; transform-rotation:root.core-turn; }
+                            if root.card-phase == "running": Rectangle { y:21px; height:2px; background:LiveColors.success; }
+                            if root.card-phase == "stopped": HorizontalLayout { y:21px; height:2px; spacing:4px; for i in [0,1,2,3]: Rectangle { width:4px; border-radius:1px; background:LiveColors.error; } }
+                            if root.card-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:Theme.accent; width:16px; height:16px; x:8px; y:14px; transform-rotation:root.core-turn; }
                         }
                         VerticalLayout { width:64px; spacing:6px; alignment:start;
-                            Rectangle { x:10px; width:44px; height:44px; border-radius:22px; background: root.core-phase == "stopped" ? LiveColors.error : root.core-phase == "starting" ? Theme.card : LiveColors.success; Image { source:@image-url("icons/cpu.svg"); colorize: root.core-phase == "stopped" ? LiveColors.on-error : root.core-phase == "starting" ? Theme.accent : LiveColors.on-success; width:22px; height:22px; x:11px; y:11px; } }
-                            Text { text:@tr("核心"); horizontal-alignment:center; font-size:12px * Appearance.text-scale; font-weight: root.core-phase == "starting" ? 400 : 600; color: root.core-phase == "stopped" ? LiveColors.error : root.core-phase == "starting" ? LiveColors.on-primary-container : LiveColors.success; }
+                            Rectangle { x:10px; width:44px; height:44px; border-radius:22px; background: root.card-phase == "stopped" ? LiveColors.error : root.card-phase == "starting" ? Theme.card : LiveColors.success; Image { source:@image-url("icons/cpu.svg"); colorize: root.card-phase == "stopped" ? LiveColors.on-error : root.card-phase == "starting" ? Theme.accent : LiveColors.on-success; width:22px; height:22px; x:11px; y:11px; } }
+                            Text { text:@tr("核心"); horizontal-alignment:center; font-size:12px * Appearance.text-scale; font-weight: root.card-phase == "starting" ? 400 : 600; color: root.card-phase == "stopped" ? LiveColors.error : root.card-phase == "starting" ? LiveColors.on-primary-container : LiveColors.success; }
                         }
                     }
                 }
                 VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
-                    Text { text: root.live-asking ? @tr("强制重启核心？") : root.core-phase == "stopped" ? @tr("核心已停止") : root.core-phase == "starting" ? @tr("正在启动核心") : @tr("核心运行中"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
-                    Text { text: root.live-asking ? @tr("进行中的连接会断开") : root.core-phase == "stopped" ? (root.core-stop-reason == "" ? @tr("应用与核心的连接已断开") : @tr("应用与核心的连接已断开：{}", root.core-stop-reason)) : root.core-phase == "starting" ? @tr("正在连接核心") : root.owned-core ? @tr("应用已连接到核心") : @tr("应用已连接到核心（外部内核，由其自身管理）"); color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    Text { text: root.live-asking ? @tr("强制重启核心？") : root.card-phase == "stopped" ? @tr("核心已停止") : root.card-phase == "starting" ? @tr("正在启动核心") : @tr("核心运行中"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
+                    Text { text: root.live-asking ? @tr("进行中的连接会断开") : root.card-phase == "stopped" ? (root.live-preview || root.core-stop-reason == "" ? @tr("应用与核心的连接已断开") : @tr("应用与核心的连接已断开：{}", root.core-stop-reason)) : root.card-phase == "starting" ? @tr("正在连接核心") : (root.owned-core || root.live-preview) ? @tr("应用已连接到核心") : @tr("应用已连接到核心（外部内核，由其自身管理）"); color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     // The card's action; a forced restart asks on the card itself.
-                    if !root.live-asking && root.core-phase == "stopped": Rectangle { height:44px; border-radius:22px; background:LiveColors.error;
+                    if !root.live-asking && root.card-phase == "stopped": Rectangle { height:44px; border-radius:22px; background:LiveColors.error;
                         Text { text:@tr("重启核心"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.action("restart-core"); } } }
-                    if !root.live-asking && root.core-phase == "running" && root.owned-core: Rectangle { height:44px; border-radius:22px; background:Theme.side;
+                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { if !root.live-preview { root.action("restart-core"); } } } }
+                    if !root.live-asking && root.card-phase == "running" && (root.owned-core || root.live-preview): Rectangle { height:44px; border-radius:22px; background:Theme.side;
                         Text { text:@tr("强制重启"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
                         TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
                     if root.live-asking: HorizontalLayout { height:44px; spacing:8px;
                         Rectangle { border-radius:22px; background:Theme.side; Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
-                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("重启"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = false; root.action("restart-core"); } } }
+                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("重启"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = false; if !root.live-preview { root.action("restart-core"); } } } }
                     }
                 }
             }

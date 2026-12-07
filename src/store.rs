@@ -17,6 +17,8 @@ pub struct Settings {
     /// Not in upstream (user-approved 2026-12-06): the program editor pages
     /// hand their drafts to; empty uses the system's default for the file type.
     pub external_editor: String,
+    /// appSetting.developerMode: shows 开发者模式 under 工具 → 其他.
+    pub developer_mode: bool,
     pub open_logs: bool,
     #[serde(default)]
     pub theme_mode: Option<String>,
@@ -91,6 +93,7 @@ impl Default for Settings {
             dark: false,
             only_statistics_proxy: false,
             external_editor: String::new(),
+            developer_mode: false,
             open_logs: false,
             theme_mode: Some("system".into()),
             managed_port: None,

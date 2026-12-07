@@ -218,7 +218,92 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         });
     frame(&app, &surface, dir, "about-contributors-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    developer_examples(&app, &surface, dir)?;
     app.hide()?;
+    Ok(())
+}
+
+/// about.dart _DeveloperModeDetector, tools.dart _DeveloperItem and
+/// views/developer.dart.
+fn developer_examples(
+    app: &AppWindow,
+    surface: &Rc<MinimalSoftwareWindow>,
+    dir: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = calls.clone();
+    app.on_tool_action(move |action, a, b, _, _| seen.borrow_mut().push(format!("{action}:{a}:{b}")));
+    let seen = calls.clone();
+    app.on_action(move |action| seen.borrow_mut().push(format!("action:{action}")));
+    let seen = calls.clone();
+    app.on_clear_data(move || seen.borrow_mut().push("clear-data".into()));
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        let button = slint::platform::PointerEventButton::Left;
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    let wheel = |x: f32, y: f32| {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(x, y),
+            delta_x: 0.0,
+            delta_y: -60.0,
+        });
+    };
+    // Five taps on the logo, the fifth turning developer mode on.
+    app.set_dark(false);
+    // Leaving the page drops the scrolled view of 其他贡献者.
+    app.set_page(6);
+    frame(app, surface, dir, "tools-before-developer")?;
+    app.set_page(13);
+    frame(app, surface, dir, "about-logo")?;
+    for _ in 0..4 {
+        click(686.0, 143.0);
+    }
+    assert!(calls.borrow().is_empty(), "four taps must not enable developer mode");
+    click(686.0, 143.0);
+    assert_eq!(calls.borrow().as_slice(), ["developer-mode:true:about"]);
+    calls.borrow_mut().clear();
+    app.set_developer_mode(true);
+    app.set_page(6);
+    app.window()
+        .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(700.0, 500.0),
+            delta_x: 0.0,
+            delta_y: -3000.0,
+        });
+    frame(app, surface, dir, "tools-developer")?;
+    app.set_page(28);
+    frame(app, surface, dir, "developer")?;
+    click(400.0, 224.0);
+    click(400.0, 392.0);
+    click(1089.0, 116.0);
+    assert_eq!(calls.borrow().as_slice(), ["logs-test::", "prune-cache::", "developer-mode:false:"]);
+    calls.borrow_mut().clear();
+    click(400.0, 336.0);
+    frame(app, surface, dir, "developer-clear-confirm")?;
+    assert!(calls.borrow().is_empty(), "清除数据 asks first");
+    click(631.0, 455.0);
+    assert!(calls.borrow().is_empty(), "取消 clears nothing");
+    click(400.0, 336.0);
+    click(724.0, 455.0);
+    assert_eq!(calls.borrow().as_slice(), ["clear-data"]);
+    calls.borrow_mut().clear();
+    // 实时状态卡片测试: stopped, starting, consent and running in turn,
+    // with the wheel on the front card; nothing reaches the core.
+    app.set_connected(true);
+    app.set_mitm_awaiting(slint::ModelRc::new(slint::VecModel::from(Vec::<slint::SharedString>::new())));
+    click(400.0, 280.0);
+    for name in ["stopped", "starting", "consent", "running"] {
+        frame(app, surface, dir, &format!("developer-live-{name}"))?;
+        wheel(1000.0, 250.0);
+    }
+    // Back on stopped: 重启核心 does nothing in the preview.
+    click(1000.0, 352.0);
+    assert!(calls.borrow().is_empty(), "preview actions are inert");
+    click(300.0, 600.0);
+    assert!(!app.get_live_preview(), "closing leaves the sample cards");
+    frame(app, surface, dir, "developer-live-closed")?;
     Ok(())
 }
 pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

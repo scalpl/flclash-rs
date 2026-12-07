@@ -100,3 +100,6 @@ YAML 配置 (*.yaml;*.yml)
 日志文件 (*.log)
 程序 (*.exe)
 证书 (*.crt)
+# developer.dart: the developer mode tip (worker status) and 清除数据's failure (after the window closed).
+开发者模式已启用。
+清除数据失败：{}
