@@ -44,6 +44,8 @@ mod mitm;
 mod mitm_ui;
 mod mitm_hosts_ui;
 mod disclaimer;
+mod launch_policy;
+mod link_import;
 mod network;
 mod network_error;
 mod on_demand;
@@ -823,8 +825,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
-    window.on_import_profile(move |name, source| {
-        send(&tx, Command::Import(name.into(), source.into()), &weak)
+    window.on_import_profile(move |name, source, key| {
+        send(&tx, Command::Import(name.into(), source.into(), key.into()), &weak)
+    });
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_import_links(move |text| send(&tx, Command::ImportLinks(text.into()), &weak));
+    // NamedUrlForm's batch: its error, then what it would add.
+    let weak = window.as_weak();
+    window.on_import_links_check(move |text, attempted| {
+        let held = weak
+            .upgrade()
+            .map(|w| w.get_profiles().iter().map(|p| p.source.to_string()).filter(|s| !s.is_empty()).collect())
+            .unwrap_or_default();
+        link_import_check(&text, attempted, &held)
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
@@ -1736,6 +1750,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// theme.dart _CustomColorSheet: the previews and palette.dart's picker.
+/// What the batch form shows under its field: the error, then the count.
+fn link_import_check(text: &str, attempted: bool, held: &std::collections::HashSet<String>) -> slint::ModelRc<SharedString> {
+    let parsed = link_import::parse(text, held);
+    let tip = if text.trim().is_empty() {
+        String::new()
+    } else {
+        format!("将添加 {} 项，跳过 {} 项已存在", parsed.entries.len(), parsed.skipped_existing)
+    };
+    slint::ModelRc::new(slint::VecModel::from(vec![link_import::issue(&parsed, attempted).into(), tip.into()]))
+}
+
 fn install_theme_picker(window: &AppWindow) {
     let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
     let hex6 = |c: u32| SharedString::from(&theme_color::hex(c)[1..]);

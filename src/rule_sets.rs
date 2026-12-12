@@ -294,6 +294,10 @@ pub struct ParsedUrls {
     pub issues: Vec<(usize, String)>,
 }
 pub fn parse_urls(text: &str, existing: &HashSet<String>) -> ParsedUrls {
+    parse_lines(text, existing, |_| false, |url| url_issue(url).is_none())
+}
+/// `whole` lines are one entry however many spaces they hold.
+pub fn parse_lines(text: &str, existing: &HashSet<String>, whole: fn(&str) -> bool, valid: fn(&str) -> bool) -> ParsedUrls {
     let mut parsed = ParsedUrls { entries: Vec::new(), skipped_existing: 0, issues: Vec::new() };
     let mut seen = HashSet::new();
     for (index, line) in text.lines().enumerate() {
@@ -304,12 +308,13 @@ pub fn parse_urls(text: &str, existing: &HashSet<String>) -> ParsedUrls {
         if let Some(rest) = line.strip_suffix(',') {
             line = rest.trim();
         }
-        for raw in line.split_whitespace() {
+        let parts = if whole(line) { vec![line] } else { line.split_whitespace().collect() };
+        for raw in parts {
             let url = unquote(raw);
             if url.is_empty() {
                 continue;
             }
-            if url_issue(url).is_some() {
+            if !valid(url) {
                 parsed.issues.push((index + 1, url.to_string()));
                 continue;
             }

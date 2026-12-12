@@ -1529,6 +1529,25 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
             row.kind = issue.into();
         }
     }
+    // The proxy list as links, and the question before one goes.
+    app.set_configuration_custom_section("proxies".into());
+    frame(app, surface, dir, "configuration-custom-proxies-list")?;
+    app.invoke_configuration_link_reply(
+        "list".into(),
+        "links".into(),
+        "trojan://fixture@a.invalid:443#Node%20A\ntrojan://fixture@b.invalid:443#Node%20B".into(),
+        "".into(),
+    );
+    frame(app, surface, dir, "configuration-custom-proxies-quick")?;
+    app.invoke_configuration_link_reply(
+        "list".into(),
+        "replaced".into(),
+        "以下代理将被删除：Node B。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？".into(),
+        "".into(),
+    );
+    frame(app, surface, dir, "configuration-custom-proxies-quick-confirm")?;
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-custom-proxies-quick-closed")?;
     app.set_configuration_custom_section("rules".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(rule_rows)));
     frame(app, surface, dir, "configuration-custom-rules")?;
@@ -4002,6 +4021,9 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     }
     controller.accept(&app, Some(std::sync::Arc::new(trackers)), Some(std::sync::Arc::new(context)));
     frame(&app, &surface, dir, "connections-wide")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "connections-wide-dark")?;
+    app.set_dark(false);
     controller.event(&app, "select", "d", "", &sink);
     frame(&app, &surface, dir, "connections-wide-selected")?;
     let press = |x: f32, y: f32, button: slint::platform::PointerEventButton| {
@@ -5091,6 +5113,21 @@ fn layout_examples(
 
     click(1138.0, 48.0);
     frame(app, surface, dir, "profile-add-layout")?;
+    // NamedUrlForm's batch: the count, then the lines at fault.
+    app.on_import_links_check(|text, attempted| {
+        crate::link_import_check(&text, attempted, &std::collections::HashSet::from(["https://sub.example.invalid/held".to_string()]))
+    });
+    for (text, name) in [
+        ("", "profile-add-batch-layout"),
+        ("https://sub.example.invalid/one\nhttps://sub.example.invalid/held\ntrojan://fixture@a.invalid:443#Node A", "profile-add-batch-count-layout"),
+        ("https://sub.example.invalid/one\nnot a link", "profile-add-batch-issue-layout"),
+    ] {
+        app.set_add_batch(true);
+        app.set_add_links(text.into());
+        frame(app, surface, dir, name)?;
+    }
+    app.set_add_batch(false);
+    app.set_add_links("".into());
     click(270.0, 700.0);
     let context = |x: f32, y: f32| {
         let position = slint::LogicalPosition::new(x, y);

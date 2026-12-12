@@ -457,3 +457,11 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `views/disclaimer.dart`、`bootstrap.dart:_handlerDisclaimer` → `ui/disclaimer.slint`、`src/disclaimer.rs`；设置 `accepted_disclaimer` 对应 `acceptedDisclaimerVersion`，不随备份往返。旧版本升级后首次启动也会询问一次，`--smoke-test` 与 `--verify-session` 不询问。
 - `features/connection/tracker_menu.dart:trackerDetailMenuItems`、`tracker_texts.dart:trackerSummaryText` → 连接详情右上角菜单（复制主机 / 目标地址 / 摘要）与 `connections_ui.rs:summary_text`。
 - 快捷键缺少修饰键与重复占用的提示改用原版措辞。
+
+## 批量链接、本地代理整表编辑与说明文字（2026-12-13）
+
+- `views/profiles/add.dart:_toAdd`、`features/form/named_url_form.dart`、`input_entries.dart:parseUrlInput` → 添加配置对话框的“批量导入”、`src/link_import.rs`；`providers/actions/profiles.dart:addProfilesFromLinks / _fromShareLinks` → `worker.rs` 的 `ImportLinks`：分享链接合成一个配置，单条失败不影响其余，最后一起列出。差异：下载仍逐个进行（原版并发）；失败项只显示主机名，不显示可能带令牌的完整链接；同一行只提示一次；本地文件仍与链接共用一个输入框。
+- `views/profiles/custom/custom_proxies.dart:_handleQuickEdit / _confirmReplaced`、`providers/state/custom.dart:ShareLinkEdit` → `src/proxy_link.rs:ListEdit`、`worker.rs:quick_proxies` 与编辑页“快速编辑”；会删除代理时先列出增减并确认。
+- `core/desktop/launch_policy.dart`、`app_localizations.dart:coreLaunchBlockedMessage` → `src/launch_policy.rs`，也用于配置检查所用的 mihomo。未在真实的智能应用控制环境中验证。
+- 请求页未选中时的提示（`requests_detail_pane.dart`）、覆写页与若干设置项的说明改用 v0.9.5 文字。HTTP 分段的对应提示属于 MITM，暂未处理。
+- 不适用：`boot_guard.dart`（检测到崩溃 / 启动未完成）只在安卓启用；`_toSendFromPhone`（从手机发送）只在电视端显示。

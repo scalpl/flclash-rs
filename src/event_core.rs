@@ -669,7 +669,7 @@ mod windows {
                     .stderr(Stdio::from(log))
                     .creation_flags(0x08000000)
                     .spawn()
-                    .context("无法启动原版事件内核")?,
+                    .map_err(|error| crate::launch_policy::explain(error, executable, "无法启动原版事件内核"))?,
             ))
         };
         // HelperLauncher / FallbackCoreLauncher: a refusal before the helper

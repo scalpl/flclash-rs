@@ -37,7 +37,10 @@ pub enum Command {
     Mode(String),
     Group(String),
     Choose(String),
-    Import(String, String),
+    /// Name, source (a URL, a file or a share link) and age secret key.
+    Import(String, String, String),
+    /// add.dart batch: a link a line.
+    ImportLinks(String),
     Profile(String, String),
     Close(String),
     Search(String),
@@ -271,6 +274,8 @@ struct Worker {
     document_title: String,
     document: Arc<String>,
     updates: crate::subscriptions::Jobs,
+    /// The batch import under way: the ids left and the links that failed.
+    import_batch: (std::collections::HashSet<String>, Vec<String>),
     update_errors: std::collections::HashMap<String, String>,
     profile_saved: u64,
     forced_picks: std::collections::HashMap<String, String>,
@@ -448,6 +453,7 @@ pub fn run(
         document_title: String::new(),
         document: Default::default(),
         updates: crate::subscriptions::Jobs::new(quit.clone()),
+        import_batch: Default::default(),
         update_errors: Default::default(),
         profile_saved: 0,
         forced_picks: Default::default(),
@@ -636,7 +642,8 @@ pub fn run(
                     | Command::Group(_)
                     | Command::Search(_)
                     | Command::ProxyPicker(_, _, _)
-                    | Command::Import(_, _)
+                    | Command::Import(..)
+                    | Command::ImportLinks(_)
                     | Command::AgeKey(_, _)
                     | Command::SaveProfile(_, _, _, _, _, _, None)
                     | Command::ClearError => true,
@@ -872,6 +879,7 @@ impl Worker {
             profile,
             new,
             automatic: false,
+            links: Vec::new(),
         })?;
         self.update_errors.remove(&id);
         self.status = if queued {
@@ -887,10 +895,14 @@ impl Worker {
             let id = completed.request.profile.id.clone();
             let new = completed.request.new;
             let pending = completed.request.profile.clone();
+            let batch = self.import_batch.0.remove(&id);
+            let label = crate::link_import::label(completed.request.links.first().unwrap_or(&pending.source));
             match self.finish_update(completed) {
                 Ok(()) => {
                     self.update_errors.remove(&id);
                 }
+                // state.dart batchRun: the rest go on, the failures are shown together.
+                Err(error) if batch => self.import_batch.1.push(format!("{label}: {error}")),
                 Err(error)
                     if new
                         && error
@@ -910,6 +922,11 @@ impl Worker {
                     self.error_message = message.clone();
                     self.status = message;
                 }
+            }
+            if batch && self.import_batch.0.is_empty() && !self.import_batch.1.is_empty() {
+                let failures = std::mem::take(&mut self.import_batch.1);
+                self.status = format!("{} 项导入失败", failures.len());
+                self.error_message = format!("{}\n{}", self.status, failures.join("\n"));
             }
             changed = true;
         }
@@ -1610,11 +1627,57 @@ impl Worker {
                     self.queue_update(profile, true)?;
                 }
             }
-            Command::Import(name, source) => {
+            Command::ImportLinks(text) => {
+                let held = self.store.profiles()?.into_iter().map(|p| p.source).filter(|s| !s.is_empty()).collect();
+                let parsed = crate::link_import::parse(&text, &held);
+                let issue = crate::link_import::issue(&parsed, true);
+                if !issue.is_empty() {
+                    bail!(issue);
+                }
+                // The share links among them make up one profile, in the
+                // place of the first.
+                let links: Vec<String> =
+                    parsed.entries.iter().filter(|l| crate::link_import::is_share_link(l)).cloned().collect();
+                let first = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos();
+                let mut count = 0;
+                for (index, entry) in parsed.entries.iter().enumerate() {
+                    let shared = crate::link_import::is_share_link(entry);
+                    if shared && links.first() != Some(entry) {
+                        continue;
+                    }
+                    let id = (first + index as u128).to_string();
+                    self.updates.enqueue(crate::subscriptions::Request {
+                        profile: crate::store::Profile {
+                            id: id.clone(),
+                            source: if shared { String::new() } else { entry.clone() },
+                            auto_update: !shared,
+                            ..Default::default()
+                        },
+                        new: true,
+                        automatic: false,
+                        links: if shared { links.clone() } else { Vec::new() },
+                    })?;
+                    self.import_batch.0.insert(id);
+                    count += 1;
+                }
+                self.status = format!("正在导入 {count} 个配置");
+            }
+            Command::Import(name, source, age_secret_key) => {
                 if source.trim().is_empty() {
                     bail!("请输入订阅 URL 或本地 YAML 文件路径");
                 }
                 let source = source.trim().trim_matches('"').to_owned();
+                if crate::link_import::is_share_link(&source) {
+                    let id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos().to_string();
+                    self.updates.enqueue(crate::subscriptions::Request {
+                        profile: crate::store::Profile { id, name: name.trim().into(), auto_update: false, ..Default::default() },
+                        new: true,
+                        automatic: false,
+                        links: vec![source],
+                    })?;
+                    self.status = "正在从分享链接导入配置".into();
+                    return Ok(());
+                }
                 let remote = url::Url::parse(&source).is_ok_and(|u| {
                     matches!(u.scheme(), "http" | "https") && u.host_str().is_some()
                 });
@@ -1626,6 +1689,7 @@ impl Worker {
                     name: name.trim().into(),
                     source,
                     auto_update: remote,
+                    age_secret_key: age_secret_key.trim().into(),
                     ..Default::default()
                 };
                 self.queue_update(profile, true)?;
@@ -3864,7 +3928,7 @@ impl Worker {
             return Ok(());
         }
         let raw = self.custom_virtual_raw()?;
-        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview" | "custom-duplicate" | "custom-rule-presets" | "custom-rules-quick") {
+        let supplied = if matches!(action, "custom-delete" | "custom-delete-preview" | "custom-duplicate" | "custom-rule-presets" | "custom-rules-quick" | "custom-proxies-quick") {
             arg(1)
         } else {
             arg(2)
@@ -3907,7 +3971,19 @@ impl Worker {
             self.configuration_delete_revision = self.configuration_delete_revision.wrapping_add(1);
             return Ok(());
         }
+        // custom_proxies.dart _handleQuickEdit on the list: [links, token,
+        // "confirmed" once the proxies it removes were shown].
+        let quick = if action == "custom-proxies-quick" && self.configuration_custom_section == "proxies" {
+            match self.quick_proxies(&raw, arg(0), arg(2) == "confirmed")? {
+                Some(next) => next,
+                None => return Ok(()),
+            }
+        } else {
+            Vec::new()
+        };
+        let section = &self.configuration_custom_section;
         let next = match action {
+            "custom-proxies-quick" if section == "proxies" => quick,
             "custom-delete" if keys.len() > 1 => crate::custom_profiles::delete_all(&raw, section, &keys)?,
             "custom-delete" => crate::custom_profiles::edit(&raw, section, arg(0), None)?,
             "custom-duplicate" if section == "rules" => crate::custom_profiles::duplicate_rule(&raw, arg(0).parse()?)?,
@@ -4467,6 +4543,80 @@ impl Worker {
         }
         result.map_err(|e| anyhow::anyhow!(e.message))
     }
+    /// The links of a list's proxies, "" where one has none.
+    fn proxy_links(&mut self, proxies: &[serde_yaml::Mapping]) -> Result<Vec<String>> {
+        if proxies.is_empty() {
+            return Ok(Vec::new());
+        }
+        let json = proxies.iter().map(serde_json::to_value).collect::<std::result::Result<Vec<_>, _>>()?;
+        let reply = self.helper_call("shareLink.encode", json!({"proxies": json}))?;
+        Ok((0..proxies.len()).map(|i| reply[i].as_str().unwrap_or_default().to_string()).collect())
+    }
+    /// The raw config with its proxies read back from `text`, or None after
+    /// asking about the ones it drops.
+    fn quick_proxies(&mut self, raw: &[u8], text: &str, confirmed: bool) -> Result<Option<Vec<u8>>> {
+        use crate::proxy_link::{issue_at, mappings, proxies_in, ListEdit};
+        use std::collections::HashMap;
+        let mut config = crate::store::validate_profile(raw)?;
+        let previous = proxies_in(&config);
+        let links = self.proxy_links(&previous)?;
+        let edit = ListEdit::read(text, &previous, &links);
+        let pending = edit.pending();
+        let mut decoded = HashMap::new();
+        if !pending.is_empty() {
+            let lines: Vec<&str> = pending.iter().map(|(_, link)| *link).collect();
+            let reply = self.helper_call("shareLink.decode", json!({"lines": lines}))?;
+            let mut entries = Vec::new();
+            for (index, (line, _)) in pending.iter().enumerate() {
+                let found = mappings(&reply[index]);
+                if found.is_empty() {
+                    bail!("第 {line} 行：无法从链接中读取代理");
+                }
+                for proxy in &found {
+                    entries.push((*line, serde_json::to_value(proxy)?));
+                }
+                decoded.insert(*line, found);
+            }
+            let json: Vec<&Value> = entries.iter().map(|(_, proxy)| proxy).collect();
+            let reply = self.helper_call("proxy.validate", json!({"proxies": json}))?;
+            for (index, (line, _)) in entries.iter().enumerate() {
+                if let Some(message) = issue_at(&reply, index as u64) {
+                    bail!("第 {line} 行：{message}");
+                }
+            }
+        }
+        let dropped = edit.dropped();
+        let mut linked = HashMap::new();
+        if !dropped.is_empty() && !decoded.is_empty() {
+            let lines: Vec<&str> = dropped.iter().map(|i| links[*i].as_str()).collect();
+            let reply = self.helper_call("shareLink.decode", json!({"lines": lines}))?;
+            for (at, index) in dropped.iter().enumerate() {
+                if let [only] = mappings(&reply[at]).as_slice() {
+                    linked.insert(*index, only.clone());
+                }
+            }
+        }
+        let groups = config["proxy-groups"]
+            .as_sequence()
+            .into_iter()
+            .flatten()
+            .filter_map(|g| g["name"].as_str().map(str::to_owned))
+            .collect();
+        let (next, removed, added) = edit.apply(&decoded, &linked, groups);
+        if !removed.is_empty() && !confirmed {
+            let (removed, added) = (removed.join(", "), added.join(", "));
+            let message = if added.is_empty() {
+                format!("以下代理将被删除：{removed}。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？")
+            } else {
+                format!("以下代理将被删除：{removed}。以下代理将新增：{added}。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？")
+            };
+            self.proxy_core_reply = vec!["list".into(), "replaced".into(), message, String::new()];
+            self.proxy_core_revision = self.proxy_core_revision.wrapping_add(1);
+            return Ok(None);
+        }
+        config["proxies"] = serde_yaml::Value::Sequence(next.into_iter().map(serde_yaml::Value::Mapping).collect());
+        Ok(Some(serde_yaml::to_string(&config)?.into_bytes()))
+    }
     /// custom_proxies.dart _validate / _handleQuickEdit for the node form.
     fn proxy_core_command(&mut self, action: &str, args: &[String]) -> Result<()> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -4522,6 +4672,18 @@ impl Worker {
         Ok(())
     }
     fn configuration_command(&mut self, action: &str, args: &[String]) -> Result<()> {
+        // ShareLinkEdit.textOf: the links of the list's proxies, a line each.
+        if action == "custom-proxies-links" {
+            let raw = self.custom_virtual_raw()?;
+            let proxies = crate::proxy_link::proxies_in(&crate::store::validate_profile(&raw)?);
+            let (text, error) = match self.proxy_links(&proxies) {
+                Ok(links) => (links.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"), String::new()),
+                Err(error) => (String::new(), format!("{error:#}")),
+            };
+            self.proxy_core_reply = vec!["list".into(), "links".into(), text, error];
+            self.proxy_core_revision = self.proxy_core_revision.wrapping_add(1);
+            return Ok(());
+        }
         if matches!(action, "proxy-validate" | "share-link-encode" | "share-link-decode") {
             return self.proxy_core_command(action, args);
         }

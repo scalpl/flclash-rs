@@ -173,6 +173,8 @@ pub struct Request {
     pub profile: Profile,
     pub new: bool,
     pub automatic: bool,
+    /// Share links the profile is made of, instead of a source to read.
+    pub links: Vec<String>,
 }
 pub struct Completed {
     pub request: Request,
@@ -214,6 +216,7 @@ impl Jobs {
                     profile,
                     new: false,
                     automatic: true,
+                    links: Vec::new(),
                 });
             }
         }
@@ -319,7 +322,7 @@ impl Jobs {
         let thread = std::thread::Builder::new()
             .name("subscription-update".into())
             .spawn(move || {
-                let result = fetch(&home, &settings, &task.profile, proxy, cancel.as_ref());
+                let result = fetch(&home, &settings, &task, proxy, cancel.as_ref());
                 let _ = send.send(Completed {
                     request: task,
                     result,
@@ -466,14 +469,24 @@ fn convert_links(home: &std::path::Path, profile: &Profile, bytes: &[u8]) -> Res
 fn fetch(
     home: &std::path::Path,
     settings: &Settings,
-    profile: &Profile,
+    request: &Request,
     proxy: Option<String>,
     cancel: &AtomicBool,
 ) -> Result<Download> {
+    let profile = &request.profile;
     if profile.id.is_empty() || !profile.id.chars().all(|c| c.is_ascii_digit()) {
         bail!("无效配置 ID");
     }
-    let (bytes, info, suggested_name) = if profile.remote() {
+    let (bytes, info, suggested_name) = if !request.links.is_empty() {
+        let core = crate::event_core::bundled().context("缺少原版事件内核")?;
+        let scratch = home.join("updates/links-core");
+        std::fs::create_dir_all(&scratch)?;
+        let reply = crate::event_core::Helper::start(&core, &scratch)
+            .and_then(|mut helper| helper.call("shareLink.decode", serde_json::json!({"lines": request.links})))
+            .map_err(|e| anyhow::anyhow!(e.message))?;
+        let (bytes, name) = crate::link_import::profile(&reply, request.links.len())?;
+        (bytes, None, Some(name))
+    } else if profile.remote() {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -576,6 +589,9 @@ fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn asked(profile: &Profile) -> Request {
+        Request { profile: profile.clone(), new: false, automatic: false, links: Vec::new() }
+    }
     #[test]
     fn disposition_names_preserve_quotes_unicode_and_precedence() {
         assert_eq!(
@@ -644,6 +660,7 @@ mod tests {
             profile: edited,
             new: false,
             automatic: false,
+            links: Vec::new(),
         })
         .unwrap();
         assert_eq!(jobs.queue.len(), 1);
@@ -795,7 +812,7 @@ trojan://fixture@example.invalid:443?sni=example.invalid#Trojan%20B
                 source: source.to_string_lossy().into_owned(),
                 ..Default::default()
             };
-            let downloaded = fetch(&f.0, &settings, &p, None, &cancel).unwrap();
+            let downloaded = fetch(&f.0, &settings, &asked(&p), None, &cancel).unwrap();
             let y: serde_yaml::Value = serde_yaml::from_slice(&downloaded.bytes).unwrap();
             let names: Vec<_> = y["proxies"].as_sequence().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
             assert_eq!(names, ["SS A", "Trojan B"], "{name}");
@@ -806,7 +823,7 @@ trojan://fixture@example.invalid:443?sni=example.invalid#Trojan%20B
         std::fs::write(&junk, "not a config and not links
 ").unwrap();
         let p = Profile { id: "9".into(), source: junk.to_string_lossy().into_owned(), ..Default::default() };
-        let error = format!("{:#}", fetch(&f.0, &settings, &p, None, &cancel).err().unwrap());
+        let error = format!("{:#}", fetch(&f.0, &settings, &asked(&p), None, &cancel).err().unwrap());
         assert!(error.contains("YAML") || error.contains("proxies"), "{error}");
     }
     #[test]
@@ -822,17 +839,17 @@ trojan://fixture@example.invalid:443?sni=example.invalid#Trojan%20B
             source: fixtures.join("encrypted.yaml").to_string_lossy().into_owned(),
             ..Default::default()
         };
-        let error = fetch(&f.0, &settings, &p, None, &cancel).err().unwrap();
+        let error = fetch(&f.0, &settings, &asked(&p), None, &cancel).err().unwrap();
         assert!(error.downcast_ref::<AgeSecretKeyRequired>().is_some(), "{error:#}");
         let other = std::fs::read_to_string(fixtures.join("other-identity.txt")).unwrap();
         p.age_secret_key = other.trim().into();
-        let error = format!("{:#}", fetch(&f.0, &settings, &p, None, &cancel).err().unwrap());
+        let error = format!("{:#}", fetch(&f.0, &settings, &asked(&p), None, &cancel).err().unwrap());
         assert!(error.contains("age 解密失败") && !error.contains(other.trim()), "{error}");
         p.age_secret_key = std::fs::read_to_string(fixtures.join("test-identity.txt"))
             .unwrap()
             .trim()
             .into();
-        let downloaded = fetch(&f.0, &settings, &p, None, &cancel).unwrap();
+        let downloaded = fetch(&f.0, &settings, &asked(&p), None, &cancel).unwrap();
         assert_eq!(downloaded.bytes, std::fs::read(fixtures.join("plain.yaml")).unwrap());
         assert!(!f.0.join("updates/age-7").exists(), "scratch core home is removed");
         // profiles.json keeps only a DPAPI blob; it reads back to the same key.
@@ -892,12 +909,12 @@ trojan://fixture@example.invalid:443?sni=example.invalid#Trojan%20B
             ..Default::default()
         };
         let cancel = AtomicBool::new(false);
-        let result = fetch(&f.0, &settings, &p, None, &cancel).unwrap();
+        let result = fetch(&f.0, &settings, &asked(&p), None, &cancel).unwrap();
         assert_eq!(result.info.as_ref().unwrap().download, 34);
         assert_eq!(result.suggested_name.as_deref(), Some("server+name.yaml"));
         store.commit_profile(&p, &result.bytes, None).unwrap();
         let old = std::fs::read(f.0.join("profiles/1.yaml")).unwrap();
-        let error = fetch(&f.0, &settings, &p, None, &cancel)
+        let error = fetch(&f.0, &settings, &asked(&p), None, &cancel)
             .err()
             .unwrap()
             .to_string();
@@ -932,6 +949,7 @@ trojan://fixture@example.invalid:443?sni=example.invalid#Trojan%20B
             },
             new: true,
             automatic: false,
+            links: Vec::new(),
         })
         .unwrap();
         jobs.start(f.0.clone(), Settings::default(), None).unwrap();

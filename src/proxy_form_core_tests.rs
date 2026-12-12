@@ -50,3 +50,79 @@ fn node_form_core_calls_validate_encode_and_decode_with_tickets() {
     assert_eq!(s.proxy_core_reply[3], "无法从链接中读取代理");
     assert!(s.error_message.is_empty());
 }
+
+/// custom_proxies.dart _handleQuickEdit over the whole list, and the question
+/// before it removes a proxy.
+#[test]
+#[ignore = "owned event core; the list's share-link quick edit"]
+fn the_list_quick_edit_keeps_edits_and_asks_before_removing() {
+    let h = Harness::new();
+    h.open("2");
+    h.section("proxies");
+    let text = "trojan://fixture@a.invalid:443#A\ntrojan://fixture@b.invalid:443#B";
+    let quick = |text: &str, confirmed: &str| {
+        let token = h.section("proxies").configuration_custom_token;
+        h.command("custom-proxies-quick", &[text, &token, confirmed]);
+    };
+    let count = |s: &Snapshot| s.settings.config_resources.local_proxies.len();
+    quick(text, "");
+    let s = h.wait(|s| count(s) == 2 || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    h.command("custom-proxies-links", &[]);
+    let s = reply(&h, s.proxy_core_revision);
+    assert_eq!(&s.proxy_core_reply[..2], &["list", "links"]);
+    let links = s.proxy_core_reply[2].clone();
+    assert_eq!(links.lines().count(), 2, "{links}");
+    let only_a = links.lines().next().unwrap().to_string();
+    quick(&only_a, "");
+    let s = reply(&h, s.proxy_core_revision);
+    assert_eq!(&s.proxy_core_reply[..2], &["list", "replaced"]);
+    assert!(s.proxy_core_reply[2].starts_with("以下代理将被删除：B。"), "{}", s.proxy_core_reply[2]);
+    assert_eq!(count(&s), 2, "nothing changes before the answer");
+    quick(&only_a, "confirmed");
+    let s = h.wait(|s| count(s) == 1 || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(s.settings.config_resources.local_proxies[0]["name"], "A");
+    quick(&format!("{only_a}\nnot a link"), "");
+    let s = h.wait(|s| !s.error_message.is_empty());
+    assert_eq!(s.error_message, "第 2 行：无法从链接中读取代理");
+}
+
+/// profiles.dart addProfilesFromLinks: share links make one profile, and a
+/// link that fails leaves the others.
+#[test]
+#[ignore = "owned event core; batch import from a loopback server"]
+fn a_batch_of_links_imports_what_it_can_and_names_the_rest() {
+    use std::io::{Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = server.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for socket in server.incoming() {
+            let mut socket = socket.unwrap();
+            let mut request = [0; 2048];
+            let read = socket.read(&mut request).unwrap_or(0);
+            let body = "proxies: [{name: n, type: direct}]\n";
+            let answer = if request[..read].starts_with(b"GET /good") {
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+            } else {
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into()
+            };
+            let _ = socket.write_all(answer.as_bytes());
+        }
+    });
+    let h = Harness::new();
+    h.tx
+        .send(Command::ImportLinks(format!(
+            "http://{address}/gone?token=secret\ntrojan://fixture@a.invalid:443#A\nhttp://{address}/good\ntrojan://fixture@b.invalid:443#B"
+        )))
+        .unwrap();
+    let s = h.wait(|s| !s.error_message.is_empty());
+    assert!(s.error_message.starts_with("1 项导入失败\n127.0.0.1: "), "{}", s.error_message);
+    assert!(!s.error_message.contains("secret"));
+    let profiles = h.fixture.0.profiles().unwrap();
+    let new: Vec<_> = profiles.iter().filter(|p| !["1", "2", "3"].contains(&p.id.as_str())).collect();
+    assert_eq!(new.len(), 2, "{:?}", new.iter().map(|p| &p.name).collect::<Vec<_>>());
+    assert_eq!(new[0].name, "A 等 2 个代理");
+    assert!(new[0].source.is_empty() && !new[0].auto_update);
+    assert!(new[1].source.ends_with("/good") && new[1].auto_update);
+}

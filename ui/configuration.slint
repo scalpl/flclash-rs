@@ -314,7 +314,15 @@ export component ConfigurationView inherits Rectangle {
     in property <[string]> link-response;
     property <int> link-serial;property <string> link-ticket;property <string> link-initial;property <string> link-text;property <string> link-error;property <bool> link-reading;property <bool> link-show;property <bool> link-hide;
     property <bool> editor-delete-show;property <bool> editor-delete-visible;
-    changed link-response=>{if root.link-response.length==4 && root.link-response[0]==root.link-ticket {
+    // The list's links (custom_proxies.dart _handleQuickEdit), and the
+    // question about the proxies an edit of them removes.
+    property <bool> quick-proxies;property <string> quick-confirm;property <string> quick-error;property <bool> quick-show;
+    Timer {interval:1ms;running:root.quick-show;triggered=>{root.quick-show=false;root.quick-visible=true;quick-popup.show();}}
+    changed link-response=>{if root.link-response.length==4 && root.link-response[0]=="list" {
+        if root.link-response[1]=="links" {root.quick-proxies=true;root.quick-confirm="";root.quick-error=root.link-response[3];root.quick-text=root.link-response[2];root.quick-show=true;}
+        if root.link-response[1]=="replaced" {root.quick-confirm=root.link-response[2];}
+    }
+    if root.link-response.length==4 && root.link-response[0]==root.link-ticket {
         if root.link-response[1]=="encode" {root.link-initial=root.link-response[2];root.link-text=root.link-response[2];root.link-error="";root.link-reading=false;root.link-show=true;}
         if root.link-response[1]=="decode" {root.link-reading=false;if root.link-response[3]!="" {root.link-error=root.link-response[3];}else{root.link-hide=true;root.custom-code=root.link-response[2];root.save-blocked=false;root.open-proxy-form();}}
     }}
@@ -657,7 +665,8 @@ export component ConfigurationView inherits Rectangle {
             ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:[@tr("策略组"),@tr("本地节点"),@tr("规则"),@tr("外部资源"),"DNS",@tr("拨号代理"),"NTP",@tr("域名嗅探"),@tr("虚拟网卡")];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="dns" ? 4 : root.custom-section=="dialers" ? 5 : root.custom-section=="ntp" ? 6 : root.custom-section=="sniffer" ? 7 : root.custom-section=="tun" ? 8 : 3;selected(value)=>{root.request("custom-section",["proxy-groups","proxies","rules","providers","dns","dialers","ntp","sniffer","tun"][self.current-index],"","","");}}
             Rectangle {horizontal-stretch:1;}
             if root.custom-section=="rules": Button {label:@tr("快捷操作");enabled:!root.busy;clicked=>{root.presets-scope="custom";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
-            if root.custom-section=="rules": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.quick-text=root.rules-text();root.quick-visible=true;quick-popup.show();}}
+            if root.custom-section=="proxies": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.request("custom-proxies-links","","","","");}}
+            if root.custom-section=="rules": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.quick-proxies=false;root.quick-confirm="";root.quick-error="";root.quick-text=root.rules-text();root.quick-visible=true;quick-popup.show();}}
             import-button:=Button {label:root.importing ? @tr("正在导入…") : @tr("导入");enabled:!root.busy && !root.importing;clicked=>{import-menu.show();}}
             if root.custom-section!="providers" && root.custom-section!="dialers" && !root.override-section: Button {label:@tr("添加");enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name=@tr("新集合");root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
         }
@@ -961,11 +970,12 @@ export component ConfigurationView inherits Rectangle {
     }
     quick-popup:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;VerticalLayout {padding:16px;spacing:10px;
-            Label {text:@tr("快速编辑 · 规则");font-size: 20px * Appearance.text-scale;font-weight:700;}
-            Label {text:@tr("YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
-            TextEdit {vertical-stretch:1;text<=>root.quick-text;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
-            if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.quick-visible=false;quick-popup.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("custom-rules-quick",root.quick-text,root.custom-base-token,"","");}}}
+            Label {text:root.quick-proxies ? @tr("快速编辑 · 本地节点") : @tr("快速编辑 · 规则");font-size: 20px * Appearance.text-scale;font-weight:700;}
+            Label {text:root.quick-proxies ? @tr("每行一条分享链接，没有分享链接的节点不在其中，保持不变") : @tr("YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+            TextEdit {vertical-stretch:1;text<=>root.quick-text;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy || root.quick-confirm!="";}
+            if root.quick-error!="" || root.error!="": Label {text:I18n.t(root.quick-error!="" ? root.quick-error : root.error);color:#c85858;wrap:word-wrap;}
+            if root.quick-confirm!="": Label {text:I18n.t(root.quick-confirm);wrap:word-wrap;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{if root.quick-confirm!="" {root.quick-confirm="";}else{root.quick-visible=false;quick-popup.close();}}}Button {label:root.quick-confirm!="" ? @tr("确定") : @tr("保存");primary:true;enabled:!root.busy && root.quick-error=="";clicked=>{root.request(root.quick-proxies ? "custom-proxies-quick" : "custom-rules-quick",root.quick-text,root.custom-base-token,root.quick-confirm!="" ? "confirmed" : "","");}}}
         }}
     }
     filter-editor:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:280px;close-policy:no-auto-close;

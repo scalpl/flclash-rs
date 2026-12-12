@@ -370,7 +370,9 @@ fn validate_inner(
             let _ = self.0.wait();
         }
     }
-    let mut child = Guard(command.spawn().context("无法运行内核配置检查")?);
+    let mut child = Guard(
+        command.spawn().map_err(|error| crate::launch_policy::explain(error, executable, "无法运行内核配置检查"))?,
+    );
     let started = std::time::Instant::now();
     loop {
         if cancel.is_some_and(|cancel| cancel.load(std::sync::atomic::Ordering::Relaxed)) {

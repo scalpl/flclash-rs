@@ -1810,7 +1810,15 @@ export component AppWindow inherits Window {
     callback choose-node(string);
     callback test-node(string,string);
     callback profile-action(string, string);
-    callback import-profile(string, string);
+    callback import-profile(string, string, string);
+    callback import-links(string);
+    // The batch form's error, once asked for, and what it would add.
+    pure callback import-links-check(string, bool) -> [string];
+    in-out property <bool> add-batch;
+    in-out property <string> add-links;
+    property <string> add-age-key;
+    property <bool> add-attempted;
+    property <[string]> add-check: root.import-links-check(root.add-links, root.add-attempted);
     callback close-connection(string);
     callback search-changed(string);
 
@@ -2144,7 +2152,7 @@ export component AppWindow inherits Window {
                 }
 
             if root.page == 2: Rectangle {vertical-stretch:1;
-                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:@tr("暂无配置");color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:@tr("添加订阅 URL 或本地 YAML 配置");horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("添加配置");primary:true;clicked=>{profile-add.show();}}Rectangle {horizontal-stretch:1;}}}
+                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:@tr("暂无配置");color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:@tr("添加一个配置文件后即可开始使用");horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("添加配置");primary:true;clicked=>{profile-add.show();}}Rectangle {horizontal-stretch:1;}}}
                 profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px;
                     property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
                     for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
@@ -2685,7 +2693,7 @@ export component AppWindow inherits Window {
                     } }
                     Caption { text: @tr("数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"); wrap: word-wrap; }
                 } }
-                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? @tr("添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。") : root.app-override-page == "tun" ? @tr("添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。") : @tr("添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"); }
+                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? @tr("添加的项覆写 URL 和文件配置的 DNS。") : root.app-override-page == "tun" ? @tr("添加的项覆写所有配置的设置，自定义配置自己的项优先。") : @tr("添加的项覆写所有配置的对应设置。"); }
                 if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? @tr("无法保存：") : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
                 // dns.dart / tun.dart notesOf: what an enabled module goes over.
                 if (root.app-override-page == "dns" || root.app-override-page == "tun") && root.app-override-notes != "": Caption { text: I18n.t(root.app-override-notes); wrap: word-wrap; }
@@ -3483,12 +3491,26 @@ export component AppWindow inherits Window {
             }
         }
     }
-    profile-add := PopupWindow {x:(root.width - 560px)/2;y:(root.height - 330px)/2;width:560px;height:330px;close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
-            Heading {text:@tr("添加配置");}
-            Caption {text:@tr("名称");}LineEdit {placeholder-text:@tr("配置名称");text<=>root.profile-name;}
-            Caption {text:@tr("订阅 URL 或本地 YAML 路径");}LineEdit {text<=>root.profile-source;}
-            HorizontalLayout {Action {label:@tr("自定义配置");enabled:!root.busy;clicked=>{root.configuration-action("new-custom",root.profile-name,"","","");}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-add.close();}}Action {label:root.importing ? @tr("正在导入…") : @tr("导入");primary:true;enabled:!root.busy && !root.importing;clicked=>{root.import-profile(root.profile-name,root.profile-source);profile-add.close();}}}
+    // add.dart _toAdd: NamedUrlForm, one link or a line each. The file import
+    // shares the single form's field here.
+    profile-add := PopupWindow {x:(root.width - 560px)/2;y:(root.height - self.height)/2;width:560px;height:min(root.height - 32px,add-body.preferred-height + 2px);close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;add-body := VerticalLayout {padding:20px;spacing:14px;
+            HorizontalLayout {Heading {text:root.add-batch ? @tr("批量导入") : @tr("添加配置");horizontal-stretch:1;vertical-alignment:center;}
+                Action {label:root.add-batch ? @tr("单条导入") : @tr("批量导入");clicked=>{root.add-batch=!root.add-batch;root.add-attempted=false;if root.add-batch && root.add-links=="" {root.add-links=root.profile-source;}}}}
+            if !root.add-batch: Caption {text:@tr("名称");}
+            if !root.add-batch: LineEdit {placeholder-text:@tr("可选");text<=>root.profile-name;}
+            if !root.add-batch: Caption {text:@tr("订阅链接、代理分享链接或本地 YAML 路径");}
+            if !root.add-batch: LineEdit {text<=>root.profile-source;}
+            if !root.add-batch: Caption {text:@tr("age 私钥");}
+            if !root.add-batch: LineEdit {input-type:password;placeholder-text:@tr("可选");text<=>root.add-age-key;}
+            if root.add-batch: TextEdit {height:200px;text<=>root.add-links;placeholder-text:@tr("每行一个链接");font-size:13px * Appearance.text-scale;init=>{self.focus();}}
+            if root.add-batch && root.add-check.length == 2 && root.add-check[0] != "": Caption {text:I18n.t(root.add-check[0]);color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;}
+            if root.add-batch && root.add-check.length == 2 && root.add-check[0] == "" && root.add-check[1] != "": Caption {text:I18n.t(root.add-check[1]);}
+            HorizontalLayout {if !root.add-batch: Action {label:@tr("自定义配置");enabled:!root.busy;clicked=>{root.configuration-action("new-custom",root.profile-name,"","","");}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-add.close();}}
+                Action {label:root.importing ? @tr("正在导入…") : @tr("导入");primary:true;enabled:!root.busy && !root.importing;clicked=>{
+                    if !root.add-batch {root.import-profile(root.profile-name,root.profile-source,root.add-age-key);root.add-age-key="";profile-add.close();}
+                    else {root.add-attempted=true;if root.import-links-check(root.add-links,true)[0]=="" {root.import-links(root.add-links);root.add-links="";root.add-attempted=false;root.add-batch=false;profile-add.close();}}
+                }}}
         }}
     }
     profile-age-key-popup := PopupWindow {x:(root.width - min(480px, root.width - 32px))/2;y:(root.height - 260px)/2;width:min(480px, root.width - 32px);height:260px;close-policy:no-auto-close;
