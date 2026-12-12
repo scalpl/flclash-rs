@@ -46,6 +46,7 @@ mod mitm_hosts_ui;
 mod disclaimer;
 mod launch_policy;
 mod link_import;
+mod resources;
 mod network;
 mod network_error;
 mod on_demand;
@@ -250,7 +251,10 @@ pub(crate) fn install_ua_check(window: &AppWindow) {
 pub(crate) fn install_general_input_check(window: &AppWindow) {
     // WebDAVForm's validators: the first field at fault.
     window.on_dav_check(|uri, user, password| webdav::Dav::issue(&uri, &user, &password).map(|i| i.1).unwrap_or_default().into());
+    window.on_resource_default(|id| id.strip_prefix("geo:").and_then(resources::geo).map_or("", |g| g.url).into());
     window.on_general_input_check(|key, value| match network::Network::default().edit(&key, &value) {
+        _ if key == "geo-interval" => resources::interval_issue(&value).unwrap_or_default().into(),
+        _ if key.starts_with("geo-url:") => resources::geo_url_issue(&value).unwrap_or_default().into(),
         _ if key == "dav-file" => webdav::Dav::file_name_issue(&value).unwrap_or_default().into(),
         _ if key == "controller-secret" => {
             if value.trim().chars().count() > network::PASSWORD_MAX {
@@ -1627,7 +1631,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_mitm_not_after(s.mitm_not_after.into());
             window.set_mitm_capture_footer(s.mitm_capture_footer.into());
             window.set_mitm_capture_limit_desc(s.mitm_capture_limit_desc.into());
-            window.set_resource_rows(ModelRc::new(VecModel::from(s.resources)));
+            if window.get_page() == 12 {
+                window.set_resource_busy(s.resources.iter().any(|r| r.updating));
+                window.set_resource_rows(ui_models::sync(&window.get_resource_rows(), s.resources));
+            }
             window.set_version(s.version.into());
             window.set_mode(s.mode.into());
             window.set_tun(s.tun);

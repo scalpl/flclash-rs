@@ -324,6 +324,22 @@ impl Store {
         }
         serde_json::from_slice(&fs::read(file)?).context("配置列表损坏")
     }
+    /// addProfilesFromLinks takes its ids up front, so the list keeps the
+    /// order of the links however their downloads end.
+    pub fn order_batch(&self, ids: &[String]) -> Result<()> {
+        let mut profiles = self.profiles()?;
+        let at = |p: &Profile| ids.iter().position(|id| *id == p.id);
+        let slots: Vec<usize> = (0..profiles.len()).filter(|i| at(&profiles[*i]).is_some()).collect();
+        let mut batch: Vec<Profile> = slots.iter().map(|i| profiles[*i].clone()).collect();
+        batch.sort_by_key(at);
+        if slots.iter().zip(&batch).all(|(i, p)| profiles[*i].id == p.id) {
+            return Ok(());
+        }
+        for (slot, profile) in slots.into_iter().zip(batch) {
+            profiles[slot] = profile;
+        }
+        self.write("profiles.json", &serde_json::to_vec_pretty(&profiles)?)
+    }
     pub fn update_proxy_state(&self, id: &str, edit: impl FnOnce(&mut Profile)) -> Result<()> {
         if id.is_empty() {
             return Ok(());

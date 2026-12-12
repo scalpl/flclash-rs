@@ -185,9 +185,11 @@ struct Running {
     receive: mpsc::Receiver<Completed>,
     thread: JoinHandle<()>,
 }
+/// constant.dart.
+const MAX_CONCURRENT_IMPORTS: usize = 4;
 pub struct Jobs {
     queue: VecDeque<Request>,
-    running: Option<Running>,
+    running: Vec<Running>,
     checked: Option<Instant>,
     auto_batch: bool,
     cancel: Arc<AtomicBool>,
@@ -196,7 +198,7 @@ impl Jobs {
     pub fn new(cancel: Arc<AtomicBool>) -> Self {
         Self {
             queue: VecDeque::new(),
-            running: None,
+            running: Vec::new(),
             checked: None,
             auto_batch: false,
             cancel,
@@ -223,12 +225,11 @@ impl Jobs {
         self.auto_batch = self.active();
     }
     pub fn enqueue(&mut self, request: Request) -> Result<bool> {
-        if let Some(running) = &self.running {
-            if running.request.profile.id == request.profile.id
+        if self.running.iter().any(|running| {
+            running.request.profile.id == request.profile.id
                 && running.request.profile.source == request.profile.source
-            {
-                return Ok(false);
-            }
+        }) {
+            return Ok(false);
         }
         if let Some(index) = self
             .queue
@@ -247,8 +248,8 @@ impl Jobs {
     pub fn state(&self, id: &str) -> &'static str {
         if self
             .running
-            .as_ref()
-            .is_some_and(|job| job.request.profile.id == id)
+            .iter()
+            .any(|job| job.request.profile.id == id)
         {
             "更新中"
         } else if self.queue.iter().any(|job| job.profile.id == id) {
@@ -258,28 +259,29 @@ impl Jobs {
         }
     }
     pub fn importing(&self) -> bool {
-        self.running.as_ref().is_some_and(|j| j.request.new) || self.queue.iter().any(|j| j.new)
+        self.running.iter().any(|j| j.request.new) || self.queue.iter().any(|j| j.new)
     }
     pub fn active(&self) -> bool {
-        self.running.is_some() || !self.queue.is_empty()
+        !self.running.is_empty() || !self.queue.is_empty()
     }
     pub fn take(&mut self) -> Option<Completed> {
-        let result = match self.running.as_ref()?.receive.try_recv() {
-            Ok(result) => Some(result),
-            Err(mpsc::TryRecvError::Empty) => return None,
-            Err(mpsc::TryRecvError::Disconnected) => Some(Completed {
-                request: self.running.as_ref()?.request.clone(),
-                result: Err(anyhow::anyhow!("后台更新任务异常结束")),
-            }),
-        };
-        if let Some(running) = self.running.take() {
-            let _ = running.thread.join();
-        }
-        if self.queue.is_empty() && self.auto_batch {
+        let (index, completed) = self.running.iter().enumerate().find_map(|(i, job)| match job.receive.try_recv() {
+            Ok(result) => Some((i, result)),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => Some((
+                i,
+                Completed {
+                    request: job.request.clone(),
+                    result: Err(anyhow::anyhow!("后台更新任务异常结束")),
+                },
+            )),
+        })?;
+        let _ = self.running.remove(index).thread.join();
+        if self.running.is_empty() && self.queue.is_empty() && self.auto_batch {
             self.checked = Some(Instant::now());
             self.auto_batch = false;
         }
-        result
+        Some(completed)
     }
     pub fn start(
         &mut self,
@@ -287,7 +289,13 @@ impl Jobs {
         settings: Settings,
         proxy: Option<String>,
     ) -> Result<bool> {
-        if self.running.is_some() {
+        // batchRun: maxConcurrentImports new profiles at once; updates go
+        // one after another, as updateProfiles awaits each.
+        let room = self.running.is_empty()
+            || (self.running.len() < MAX_CONCURRENT_IMPORTS
+                && self.running.iter().all(|job| job.request.new)
+                && self.queue.front().is_some_and(|next| next.new));
+        if !room {
             return Ok(false);
         }
         let mut discarded = false;
@@ -328,7 +336,7 @@ impl Jobs {
                     result,
                 });
             })?;
-        self.running = Some(Running {
+        self.running.push(Running {
             request,
             receive,
             thread,
@@ -338,7 +346,7 @@ impl Jobs {
     pub fn shutdown(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
         self.queue.clear();
-        if let Some(task) = self.running.take() {
+        for task in self.running.drain(..) {
             let _ = task.thread.join();
         }
     }
@@ -479,12 +487,13 @@ fn fetch(
     }
     let (bytes, info, suggested_name) = if !request.links.is_empty() {
         let core = crate::event_core::bundled().context("缺少原版事件内核")?;
-        let scratch = home.join("updates/links-core");
+        let scratch = home.join(format!("updates/links-core-{}", profile.id));
         std::fs::create_dir_all(&scratch)?;
         let reply = crate::event_core::Helper::start(&core, &scratch)
             .and_then(|mut helper| helper.call("shareLink.decode", serde_json::json!({"lines": request.links})))
             .map_err(|e| anyhow::anyhow!(e.message))?;
         let (bytes, name) = crate::link_import::profile(&reply, request.links.len())?;
+        let _ = std::fs::remove_dir_all(&scratch);
         (bytes, None, Some(name))
     } else if profile.remote() {
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -591,6 +600,38 @@ mod tests {
     use super::*;
     fn asked(profile: &Profile) -> Request {
         Request { profile: profile.clone(), new: false, automatic: false, links: Vec::new() }
+    }
+    #[test]
+    fn four_imports_run_at_once_and_updates_wait_their_turn() {
+        let f = Fixture::new();
+        let mut jobs = Jobs::new(Arc::new(AtomicBool::new(false)));
+        let ask = |id: usize, new| Request {
+            profile: Profile { id: id.to_string(), source: "missing.yaml".into(), ..Default::default() },
+            new,
+            automatic: false,
+            links: Vec::new(),
+        };
+        for id in 1..=5 {
+            jobs.enqueue(ask(id, true)).unwrap();
+        }
+        for _ in 0..6 {
+            jobs.start(f.0.clone(), Settings::default(), None).unwrap();
+        }
+        assert_eq!((jobs.running.len(), jobs.queue.len()), (4, 1));
+        let mut done = 0;
+        while done < 4 {
+            match jobs.take() {
+                Some(completed) => {
+                    assert!(completed.result.is_err());
+                    done += 1;
+                }
+                None => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+        jobs.enqueue(ask(6, false)).unwrap();
+        jobs.start(f.0.clone(), Settings::default(), None).unwrap();
+        jobs.start(f.0.clone(), Settings::default(), None).unwrap();
+        assert_eq!((jobs.running.len(), jobs.queue.len()), (1, 1), "an update waits for the imports");
     }
     #[test]
     fn disposition_names_preserve_quotes_unicode_and_precedence() {

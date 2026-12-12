@@ -2364,10 +2364,25 @@ ipv6: true
     frame(app, surface, dir, "general-core-override-entry-scrolled")?;
     // resources.dart (v0.9.4): the geo auto update switch and interval.
     app.set_page(12);
+    app.set_resource_rows(ModelRc::new(VecModel::from(resource_examples())));
+    crate::install_general_input_check(app);
     frame(app, surface, dir, "resources-auto-update")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(app, surface, dir, "resources-auto-update-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    let press = |x: f32, y: f32, button| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    press(600.0, 290.0, slint::platform::PointerEventButton::Right);
+    frame(app, surface, dir, "resources-row-menu")?;
+    press(1100.0, 780.0, slint::platform::PointerEventButton::Left);
+    press(600.0, 290.0, slint::platform::PointerEventButton::Left);
+    frame(app, surface, dir, "resources-geo-url")?;
+    app.set_page(11);
+    app.set_app_override_page("custom".into());
+    frame(app, surface, dir, "advanced-custom-resources")?;
     app.set_page(11);
     // Record physical keys without registering any desktop shortcuts.
     use crate::hotkeys::{Action as HotAction, Binding, Modifier};
@@ -2411,6 +2426,28 @@ ipv6: true
     let _ = std::fs::remove_dir_all(&icon_set_dir);
     Ok(())
 }
+fn resource_examples() -> Vec<crate::ResourceRow> {
+    let resource = |id: &str, section: &str, title: &str, detail: &str, chip: &str, updating: bool| crate::ResourceRow {
+        id: id.into(),
+        section: section.into(),
+        title: title.into(),
+        detail: detail.into(),
+        url: "https://example.invalid/file".into(),
+        chip: chip.into(),
+        updating,
+        editable: id.starts_with("geo:"),
+    };
+    vec![
+        resource("geo:MMDB", "Geo", "MMDB", "3 天前", "8.2 MB", false),
+        resource("geo:ASN", "", "ASN", "3 天前", "9.6 MB", true),
+        resource("geo:GEOIP", "", "GEOIP", "刚刚", "18.1 MB", false),
+        resource("geo:GEOSITE", "", "GEOSITE", "未知", "", false),
+        resource("icon-set:1", "图标集", "示例图标集", "2 小时前", "312", false),
+        resource("app-rules:2", "规则集", "中国大陆 IP", "22 小时前", "64 KB", false),
+        resource("app-rules:3", "", "Apple 服务：名称很长的规则集合会在末尾省略而不是把右侧的大小挤出去", "1 个月前", "3.1 KB", false),
+        resource("script:1", "脚本", "示例脚本", "刚刚", "1.2 KB", false),
+    ]
+}
 pub fn render_layout(dir: &Path, source: &Path) -> Result<(), Box<dyn std::error::Error>> {
     render_inner(dir, Some(source))
 }
@@ -2432,18 +2469,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.show()?;
     // Resources: a core provider, and shared sets (a remote one syncs).
     app.set_connected(true);
-    let resource = |id: &str, title: &str, detail: &str, tail: &str| crate::ItemRow {
-        id: id.into(),
-        title: title.into(),
-        detail: detail.into(),
-        tail: tail.into(),
-    };
-    app.set_resource_rows(ModelRc::new(VecModel::from(vec![
-        resource("rules:subscription", "订阅规则", "规则集合 · HTTP · 1200 项", "update"),
-        resource("app-rules:1", "广告拦截", "规则集合 · 应用本地 · 3 项", "local"),
-        resource("app-rules:2", "中国大陆 IP", "规则集合 · 应用远程 · 8412 项", "update"),
-        resource("app-rules:3", "Apple 服务", "规则集合 · 应用远程 · 120 项 · 正在更新", "updating"),
-    ])));
+    app.set_resource_rows(ModelRc::new(VecModel::from(resource_examples())));
     for dark in [false, true] {
         app.set_dark(dark);
         for (page, name) in [

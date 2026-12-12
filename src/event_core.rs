@@ -1,6 +1,6 @@
 //! Native FlClash core transport: little-endian length framed JSON on a private pipe.
 //! A reader drains request/DNS events even while the window is hidden.
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
@@ -438,7 +438,7 @@ mod windows {
                     } else if value["method"] == "message" {
                         for message in value["arguments"].as_array().into_iter().flatten() {
                             if let Some(kind) = message["type"].as_str().filter(|s| {
-                                matches!(*s, "request" | "requestTraffic" | "dns" | "delay" | "log" | "routeChanged")
+                                matches!(*s, "request" | "requestTraffic" | "dns" | "delay" | "log" | "routeChanged" | "geoUpdate" | "dialerLoop")
                             }) {
                                 if kind == "log" {
                                     if let Ok(mut logs) = inner.logs.lock() {

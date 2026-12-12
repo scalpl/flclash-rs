@@ -840,7 +840,7 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
         *overrides = serde_yaml::Mapping::new().into();
     }
     let map = overrides.as_mapping_mut().unwrap();
-    for key in ["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval"] {
+    for key in ["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval", "geox-url"] {
         if let Some(value) = patch.get(key) {
             map.insert(key.into(), to_yaml(value));
         }

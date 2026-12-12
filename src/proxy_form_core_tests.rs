@@ -122,7 +122,7 @@ fn a_batch_of_links_imports_what_it_can_and_names_the_rest() {
     let profiles = h.fixture.0.profiles().unwrap();
     let new: Vec<_> = profiles.iter().filter(|p| !["1", "2", "3"].contains(&p.id.as_str())).collect();
     assert_eq!(new.len(), 2, "{:?}", new.iter().map(|p| &p.name).collect::<Vec<_>>());
-    assert_eq!(new[0].name, "A 等 2 个代理");
+    assert!(new[0].name.starts_with("A ") && new[0].name.contains('2'), "{}", new[0].name);
     assert!(new[0].source.is_empty() && !new[0].auto_update);
     assert!(new[1].source.ends_with("/good") && new[1].auto_update);
 }

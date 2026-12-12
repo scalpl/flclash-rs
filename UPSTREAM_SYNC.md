@@ -465,3 +465,13 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `core/desktop/launch_policy.dart`、`app_localizations.dart:coreLaunchBlockedMessage` → `src/launch_policy.rs`，也用于配置检查所用的 mihomo。未在真实的智能应用控制环境中验证。
 - 请求页未选中时的提示（`requests_detail_pane.dart`）、覆写页与若干设置项的说明改用 v0.9.5 文字。HTTP 分段的对应提示属于 MITM，暂未处理。
 - 不适用：`boot_guard.dart`（检测到崩溃 / 启动未完成）只在安卓启用；`_toSendFromPhone`（从手机发送）只在电视端显示。
+
+## 资源页、内核提示与并发导入（2026-12-13）
+
+- `views/resources.dart`、`providers/actions/geo_resource.dart`、`providers/actions/resources.dart:updateAll` → `src/resources.rs`、worker `update_geo / update_all_resources / resource_rows`：MMDB、ASN、GEOIP、GEOSITE 各自显示更新时间与大小、各自同步（`geo.update`，结果来自 `geoUpdate` 事件）并可编辑下载地址；图标集、规则集、脚本只列远程项；“更新”一次全部更新并把失败合并显示。`common/task.dart` 的 `geox-url` 由应用写入运行配置，原版格式备份一并带上。
+- 差异：MITM 模块未列入资源页；连接外部内核时不提供地理数据库更新；内核自身的代理集合 / 规则集合与原版一样只在配置详情里同步。
+- `views/config/advanced.dart:customItems` → 进阶配置“自定义”标签（附加规则、脚本、规则集、筛选、图标集），替代资源页原来的“规则与脚本”按钮。差异：应用级“代理”仍从自定义配置的“本地节点”进入。
+- `manager/core_manager.dart:onLog / onDialerLoop` → worker `core_banner`：内核错误日志（需开启日志捕获）与拨号回环以提示显示，3 秒内至多一条，6 秒后消失，不覆盖本程序自己的错误。
+- `providers/actions/proxies.dart:changeProxy`、`views/proxies/card.dart:selectGroupProxy` → 切换失败说明已恢复上次选择，不可选的策略组点击后有提示。
+- `views/profiles/custom/groups.dart:_handleSaveProxyGroup` → 保存策略组前由内核校验筛选与排除筛选的正则。差异：原版输入时也会提示，本程序只在保存时检查。
+- `constant.dart:maxConcurrentImports` → `subscriptions.rs:Jobs`：新配置至多 4 个同时导入，列表保持链接顺序；更新仍逐个进行（同原版 `updateProfiles`）。取代上一节“下载仍逐个进行”的差异。

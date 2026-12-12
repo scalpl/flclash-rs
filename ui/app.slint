@@ -89,6 +89,8 @@ export struct NodeRow { pinned:bool, can-pin:bool, importable:bool, name: string
 export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:string,e:string,f:string, protocol:string, rule:string, duration:string, timestamp:string, download-bytes:string, upload-bytes:string, elapsed-millis:string }
 export struct ProfileRow { age-key:string, custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
 export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,rule:string,proxy:string,source:string}
+// A row of the resources page; the first of a section names it.
+export struct ResourceRow { id: string, section: string, title: string, detail: string, url: string, chip: string, updating: bool, editable: bool }
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
 export struct MitmRow { id: string, title: string, subtitle: string, tail: string, failed: bool, url:string, can-response:bool,can-body:bool,can-map-local:bool }
 export struct HotKeyRow {id:int,section:string,label:string,combination:string,bound:bool,failure:string}
@@ -338,7 +340,7 @@ component ProxyNode inherits Rectangle {
     border-radius: 21px; background: touch.has-hover ? Theme.border : Theme.card;
     accessible-role: button; accessible-label: root.entry.name + " " + root.entry.delay;
     accessible-action-default => { if !root.busy && root.selectable { root.choose(root.entry.name); } }
-    touch := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { if root.selectable {root.choose(root.entry.name);} }
+    touch := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose(root.entry.name); }
         pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && (root.selectable || root.entry.importable){root.context-name=root.entry.name;root.context-selectable=root.selectable;root.context-importable=root.entry.importable;root.context-pin=root.entry.can-pin;root.context-chosen=root.entry.can-pin ? root.entry.pinned : root.entry.selected;node-context.show();}}
     }
     node-context:=PopupWindow {x:0px;y:24px;width:220px;height:16px+(root.context-selectable ? 44px : 0px)+(root.context-importable ? 44px : 0px);close-policy:close-on-click-outside;
@@ -1143,6 +1145,7 @@ export component AppWindow inherits Window {
     callback configuration-action(string,string,string,string,string);
     callback show-configuration;show-configuration=>{profile-add.close();profile-editor.close();root.pending-profile-popup="configuration";}
     property <int> configuration-open-nonce;
+    in-out property <string> configuration-tab: "global";
     property <int> configuration-save-nonce;
     property <[string]> configuration-delete-response;
     out property <bool> configuration-delete-accepted;
@@ -1283,6 +1286,24 @@ export component AppWindow inherits Window {
     in-out property <string> general-input-value;
     in-out property <string> general-input-error;
     pure callback general-input-check(string, string) -> string;
+    property <string> general-input-default;
+    pure callback resource-default(string) -> string;
+    // Opens the shared input; a resource id gives it a default to reset to.
+    function ask-general-input(key: string, title: string, value: string, resource: string) {
+        root.general-input-key = key; root.general-input-title = title; root.general-input-value = value; root.general-input-error = "";
+        root.general-input-default = resource == "" ? "" : root.resource-default(resource);
+        general-input.show();
+    }
+    function commit-general-input() -> bool {
+        root.general-input-error = root.general-input-check(root.general-input-key, root.general-input-value);
+        if root.general-input-error != "" { return false; }
+        if root.general-input-key == "controller-secret" { root.tool-action("controller", "secret", root.general-input-value, "", ""); }
+        else if root.general-input-key == "dav-file" { root.tool-action("dav-file", root.general-input-value, "", "", ""); }
+        else if root.general-input-key == "geo-interval" { root.tool-action("geo-update", root.geo-auto-update ? "true" : "false", root.general-input-value, "", ""); }
+        else if root.general-input-key == "geo-url:" + root.general-input-title { root.tool-action("geo-url", root.general-input-title, root.general-input-value, "", ""); }
+        else { root.tool-action("network", root.general-input-key, root.general-input-value, "", ""); }
+        return true;
+    }
     // PortItem / _PortForm: the managed mixed port (0 when the core is not
     // this app's), the four others and the form's fields.
     in property <int> port-mixed;
@@ -1712,7 +1733,11 @@ export component AppWindow inherits Window {
     in-out property <bool> history-paused: false;
     in-out property <string> history-filter: "全部";
     in property <string> tool-info;
-    in property <[ItemRow]> resource-rows;
+    in property <[ResourceRow]> resource-rows;
+    property <angle> resource-turn;
+    Timer { interval: 100ms; running: root.page == 12 && root.resources-updating(); triggered => { root.resource-turn += 36deg; } }
+    pure function resources-updating() -> bool { return root.resource-busy; }
+    in property <bool> resource-busy;
     in-out property <bool> backup-upstream;
     // backup_and_restore.dart: the bound DAVProps (or none) and its check.
     in property <bool> dav-bound;
@@ -1763,7 +1788,7 @@ export component AppWindow inherits Window {
     callback show-update-dialog(string);
     show-update-dialog(name) => { if name == "close" { update-dialog.close(); update-channel-popup.close(); locale-popup.close(); } else if name == "channel" { update-channel-popup.show(); } else if name == "locale" { locale-popup.show(); } else { update-dialog.show(); } }
     callback show-backup-popup(string);
-    show-backup-popup(name) => { if name == "close" { backup-alert.close(); dav-form.close(); restore-option-popup.close(); restore-strategy-popup.close(); general-input.close(); } else if name == "alert" { backup-alert.show(); } else if name == "form" { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; dav-form.show(); } else if name == "option" { restore-option-popup.show(); } else if name == "strategy" { restore-strategy-popup.show(); } else if name == "file" { root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
+    show-backup-popup(name) => { if name == "close" { backup-alert.close(); dav-form.close(); restore-option-popup.close(); restore-strategy-popup.close(); general-input.close(); } else if name == "alert" { backup-alert.show(); } else if name == "form" { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; dav-form.show(); } else if name == "option" { restore-option-popup.show(); } else if name == "strategy" { restore-strategy-popup.show(); } else if name == "file" { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
     in-out property <string> override-text;
     in-out property <bool> allow-lan;
     // general/overrides.dart, dns.dart DnsView(), network.dart TunSection:
@@ -1989,6 +2014,7 @@ export component AppWindow inherits Window {
                     }
                     TouchArea { mouse-cursor: pointer; clicked => { root.proxy-menu-section = ""; proxy-menu.show(); } }
                 }
+                if root.page == 12: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/refresh.svg");label:@tr("更新");enabled:!root.busy && !root.resource-busy;clicked=>{root.tool-action("update-resources","","","","");}}
                 if root.page == 2: Rectangle {width:88px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     IconAction {tonal:false;icon:@image-url("icons/refresh.svg");label:@tr("更新全部订阅");enabled:!root.busy && root.profiles.length>0;clicked=>{root.action("update-profiles");}}
                     IconAction {tonal:false;icon:@image-url("icons/sort.svg");label:@tr("配置排序");enabled:!root.busy && root.profiles.length>1;clicked=>{root.reorder-profiles=root.profiles;profile-sort.show();}}
@@ -2335,7 +2361,7 @@ export component AppWindow inherits Window {
             if root.page == 6: ScrollView {
                 VerticalLayout {
                     spacing: 18px;
-                    Card { height: root.open-logs ? 224px : 168px; VerticalLayout { spacing: 0px; MenuRow {label:@tr("规则");clicked=>{root.page=4;root.navigate(4);}} if root.open-logs: MenuRow {label:@tr("日志");clicked=>{root.page=5;root.navigate(5);}} MenuRow { label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.page=16; root.navigate(16); } } MenuRow { label: @tr("资源"); detail: @tr("规则集合、代理集合与地理数据库"); clicked => { root.page=12; root.navigate(12); } } } }
+                    Card { height: root.open-logs ? 224px : 168px; VerticalLayout { spacing: 0px; MenuRow {label:@tr("规则");clicked=>{root.page=4;root.navigate(4);}} if root.open-logs: MenuRow {label:@tr("日志");clicked=>{root.page=5;root.navigate(5);}} MenuRow { label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.page=16; root.navigate(16); } } MenuRow { label: @tr("资源"); detail: @tr("地理数据库、图标集、规则集与脚本"); clicked => { root.page=12; root.navigate(12); } } } }
                     Heading { text: @tr("设置"); }
                     Card { height: 392px;
                         VerticalLayout { spacing: 0px;
@@ -2511,10 +2537,10 @@ export component AppWindow inherits Window {
                             clicked => { if root.port-mixed > 0 { root.port-edit = [root.port-mixed, root.port-others[0], root.port-others[1], root.port-others[2], root.port-others[3]]; root.port-issue = ""; root.port-issue-index = -1; port-form.show(); } } }
                         SwitchRow { label: @tr("局域网代理"); checked: root.allow-lan; enabled: !root.busy; toggled => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
                         SwitchRow { label: @tr("外部控制器"); checked: root.external-controller; enabled: !root.busy && (root.owned-core || !root.connected); toggled => { root.tool-action("controller", "enable", root.external-controller ? "false" : "true", "", ""); } }
-                        if root.external-controller: MenuRow { label: @tr("外部控制器密钥"); detail: root.controller-secret; has-submenu: false; clicked => { root.general-input-key = "controller-secret"; root.general-input-title = "外部控制器密钥"; root.general-input-value = root.controller-secret; root.general-input-error = ""; general-input.show(); } }
+                        if root.external-controller: MenuRow { label: @tr("外部控制器密钥"); detail: root.controller-secret; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "controller-secret"; root.general-input-title = "外部控制器密钥"; root.general-input-value = root.controller-secret; root.general-input-error = ""; general-input.show(); } }
                         SwitchRow { label: @tr("认证"); checked: root.auth-enabled; enabled: !root.busy; toggled => { root.tool-action("network", "authentication", root.auth-enabled ? "false" : "true", "", ""); } }
-                        if root.auth-enabled: MenuRow { label: @tr("账号"); detail: root.auth-username; has-submenu: false; clicked => { root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; general-input.show(); } }
-                        if root.auth-enabled: MenuRow { label: @tr("密码"); detail: root.auth-password; has-submenu: false; clicked => { root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; general-input.show(); } }
+                        if root.auth-enabled: MenuRow { label: @tr("账号"); detail: root.auth-username; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; general-input.show(); } }
+                        if root.auth-enabled: MenuRow { label: @tr("密码"); detail: root.auth-password; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; general-input.show(); } }
                     } }
                     Caption { text: @tr("外部控制器监听 9090 端口。"); wrap: word-wrap; }
                     Heading { text: @tr("连接"); }
@@ -2607,7 +2633,7 @@ export component AppWindow inherits Window {
                                 Action { label: root.dav-bound ? @tr("编辑") : @tr("绑定"); least: 72px; clicked => { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; root.dav-error = ""; dav-form.show(); } }
                             }
                         }
-                        if root.dav-bound: MenuRow { label: @tr("文件"); detail: root.dav-file; has-submenu: false; clicked => { root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
+                        if root.dav-bound: MenuRow { label: @tr("文件"); detail: root.dav-file; has-submenu: false; clicked => { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
                         if root.dav-bound: MenuRow { label: @tr("备份"); has-submenu: false; clicked => { root.tool-action(root.backup-upstream ? "dav-backup-upstream" : "dav-backup", "", "", "", ""); } }
                         if root.dav-bound: MenuRow { label: @tr("恢复"); has-submenu: false; clicked => { root.restore-target = "dav"; restore-option-popup.show(); } }
                     } }
@@ -2627,12 +2653,17 @@ export component AppWindow inherits Window {
             }
             if root.page == 11: VerticalLayout { spacing: 12px;
                 HorizontalLayout { spacing: 4px;
-                    for tab in [{id:"network",name:@tr("网络")},{id:"dns",name:"DNS"},{id:"tun",name:@tr("虚拟网卡")},{id:"general",name:@tr("内核")},{id:"yaml",name:"YAML"},{id:"mitm",name:"MITM"}]: Action { least: 56px; horizontal-stretch: 0; label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id == "mitm" { root.navigate(11); } if tab.id != "yaml" && tab.id != "network" && tab.id != "mitm" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
+                    for tab in [{id:"network",name:@tr("网络")},{id:"dns",name:"DNS"},{id:"tun",name:@tr("虚拟网卡")},{id:"general",name:@tr("内核")},{id:"custom",name:@tr("自定义")},{id:"yaml",name:"YAML"},{id:"mitm",name:"MITM"}]: Action { least: 56px; horizontal-stretch: 0; label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id == "mitm" { root.navigate(11); } if tab.id != "yaml" && tab.id != "network" && tab.id != "mitm" && tab.id != "custom" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 if root.app-override-page == "yaml": Caption { text: @tr("用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"); wrap: word-wrap; }
                 if root.app-override-page == "yaml": HorizontalLayout { Rectangle { horizontal-stretch: 1; } IconAction { icon: @image-url("icons/open-external.svg"); label: @tr("用外部编辑器打开"); enabled: !root.busy; clicked => { ExternalEdit.open("override","yaml",root.override-text); } } }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
+                // advanced.dart customItems: the app's own shared resources.
+                if root.app-override-page == "custom": Card { height: custom-resources.preferred-height; custom-resources := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    for entry in [{id:"global",name:@tr("附加规则")},{id:"scripts",name:@tr("脚本")},{id:"rule-sets",name:@tr("规则集")},{id:"filters",name:@tr("筛选")},{id:"icon-sets",name:@tr("图标集")}]: MenuRow { label: entry.name; clicked => { if !root.busy { root.configuration-tab = entry.id; root.configuration-action("open","","","",""); } } }
+                } }
+                if root.app-override-page == "custom": Rectangle { vertical-stretch: 1; }
                 if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                     Card { height: mitm-section.preferred-height; mitm-section := VerticalLayout { spacing: 0px;
                         HorizontalLayout { padding-left: 22px; padding-right: 22px; height: 56px; spacing: 12px; Text { text: @tr("HTTPS 解密"); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; } Toggle { y: (56px - self.height) / 2; checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { mitm-enable-confirm.show(); } } } }
@@ -2693,41 +2724,50 @@ export component AppWindow inherits Window {
                     } }
                     Caption { text: @tr("数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"); wrap: word-wrap; }
                 } }
-                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? @tr("添加的项覆写 URL 和文件配置的 DNS。") : root.app-override-page == "tun" ? @tr("添加的项覆写所有配置的设置，自定义配置自己的项优先。") : @tr("添加的项覆写所有配置的对应设置。"); }
-                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? @tr("无法保存：") : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
+                if root.app-override-page != "yaml" && root.app-override-page != "custom" && root.app-override-page != "network" && root.app-override-page != "mitm": Caption { wrap: word-wrap; text: root.app-override-page == "dns" ? @tr("添加的项覆写 URL 和文件配置的 DNS。") : root.app-override-page == "tun" ? @tr("添加的项覆写所有配置的设置，自定义配置自己的项优先。") : @tr("添加的项覆写所有配置的对应设置。"); }
+                if root.app-override-page != "yaml" && root.app-override-page != "custom" && root.app-override-page != "network" && root.app-override-page != "mitm" && root.app-override-issues != "": Caption { text: (root.app-override-blocked ? @tr("无法保存：") : "") + root.app-override-issues; color: #c85858; wrap: word-wrap; }
                 // dns.dart / tun.dart notesOf: what an enabled module goes over.
                 if (root.app-override-page == "dns" || root.app-override-page == "tun") && root.app-override-notes != "": Caption { text: I18n.t(root.app-override-notes); wrap: word-wrap; }
-                if root.app-override-page != "yaml" && root.app-override-page != "network" && root.app-override-page != "mitm": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
+                if root.app-override-page != "yaml" && root.app-override-page != "custom" && root.app-override-page != "network" && root.app-override-page != "mitm": ScrollView { vertical-stretch: 1; VerticalLayout { spacing: 2px; padding-right: 12px; alignment: start;
                     for row in root.app-override-rows: ProxyFormRowView { entry: row; busy: root.busy; subpages: true; open-field(r) => { root.app-field-kind = r.kind; root.app-field-key = r.key; root.app-field-title = r.title; root.app-field-text = r.value; root.app-field-initial = r.value; root.app-field-description = r.hint; root.app-field-query = ""; root.app-field-picks = ""; root.app-field-dialog = ""; root.app-field-error = ""; app-field-popup.show(); } edit(a,k,v) => { root.app-override-blocked = false; root.app-override-code = root.app-override-form(a,k,v); } }
                 } }
-                if root.app-override-page != "network" && root.app-override-page != "mitm": HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: @tr("验证、保存并应用"); primary: true; enabled: !root.busy; clicked => {
+                if root.app-override-page != "network" && root.app-override-page != "custom" && root.app-override-page != "mitm": HorizontalLayout { Rectangle { horizontal-stretch: 1; } Action { label: @tr("验证、保存并应用"); primary: true; enabled: !root.busy; clicked => {
                     if root.app-override-page == "yaml" { root.tool-action("save-overrides", root.override-text, "", "", ""); }
                     else { root.app-override-code = root.app-override-form("code","",""); if root.app-override-issues != "" { root.app-override-blocked = true; } else { root.tool-action("save-app-override", root.app-override-page, root.app-override-code, "", ""); } }
                 } } }
             }
-            if root.page == 12: VerticalLayout {
-                HorizontalLayout { spacing: 10px;
-                    Action { label: @tr("刷新"); enabled: !root.busy && root.connected; clicked => { root.tool-action("resources", "", "", "", ""); } }
-                    Action { label: @tr("规则与脚本");enabled:!root.busy;clicked=>{root.configuration-action("open","","","","");}}
-                    Action { label: @tr("更新地理数据库"); enabled: !root.busy && root.connected; clicked => { root.tool-action("update-geo", "", "", "", ""); } }
-                    Rectangle { horizontal-stretch: 1; }
-                }
-                Caption { text: @tr("显示当前内核的代理集合、规则集合、本机地理数据库与远程图标集。共享规则、脚本、规则集合与图标集在“规则与脚本”中管理。"); wrap: word-wrap; }
-                Card { height: geo-card.preferred-height; geo-card := VerticalLayout { padding: 14px; padding-left: 18px; spacing: 8px;
-                    CheckBox { text: @tr("自动更新"); checked: root.geo-auto-update; enabled: !root.busy; toggled => { root.tool-action("geo-update", self.checked ? "true" : "false", root.geo-update-interval, "", ""); } }
-                    HorizontalLayout { spacing: 10px; alignment: start;
-                        Caption { text: @tr("自动更新间隔"); vertical-alignment: center; }
-                        LineEdit { width: 90px; min-height: 36px; max-height: 36px; text <=> root.geo-update-interval; input-type: InputType.number; enabled: !root.busy; }
-                        Caption { text: @tr("小时"); vertical-alignment: center; }
-                        Action { label: @tr("保存"); enabled: !root.busy; clicked => { root.tool-action("geo-update", root.geo-auto-update ? "true" : "false", root.geo-update-interval, "", ""); } }
-                    }
-                } }
-                if root.resource-rows.length == 0: Caption { text: root.connected ? @tr("当前没有资源，请刷新") : @tr("连接内核后加载资源"); }
-                ListView { vertical-stretch: 1;
-                    for row in root.resource-rows: Card { height: 80px;
-                        HorizontalLayout { padding: 16px; spacing: 12px;
-                            VerticalLayout { Heading { text: row.title; overflow: elide; } Caption { text: I18n.t(row.detail); overflow: elide; } }
-                            Action { width: 96px; label: row.tail == "update" ? @tr("更新") : row.tail == "updating" ? @tr("正在更新") : @tr("本地"); enabled: row.tail == "update" && !root.busy; clicked => { root.tool-action("update-resource", row.id, "", "", ""); } }
+            // views/resources.dart: a right click syncs, edits or copies.
+            if root.page == 12: resources-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+                VerticalLayout { width: resources-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                    Card { height: geo-card.preferred-height; geo-card := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        SwitchRow { label: @tr("自动更新"); checked: root.geo-auto-update; enabled: !root.busy; toggled => { root.tool-action("geo-update", root.geo-auto-update ? "false" : "true", root.geo-update-interval, "", ""); } }
+                        if root.geo-auto-update: MenuRow { label: @tr("自动更新间隔"); detail: @tr("{} 小时", root.geo-update-interval); has-submenu: false; clicked => { if !root.busy { root.ask-general-input("geo-interval", "自动更新间隔", root.geo-update-interval, ""); } } }
+                    } }
+                    for row in root.resource-rows: VerticalLayout { spacing: 10px;
+                        if row.section != "": Heading { text: I18n.t(row.section); }
+                        resource := Rectangle { height: 64px * max(1, Appearance.text-scale); border-radius: 18px; background: resource-touch.has-hover ? Theme.selected : Theme.card;
+                            accessible-role: button; accessible-label: row.title;
+                            resource-touch := TouchArea { mouse-cursor: row.editable ? pointer : default;
+                                clicked => { if row.editable && !root.busy { root.ask-general-input("geo-url:" + row.title, row.title, row.url, row.id); } }
+                                pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { resource-menu.show(); } }
+                            }
+                            HorizontalLayout { padding-left: 22px; padding-right: 18px; spacing: 12px;
+                                VerticalLayout { alignment: center; spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                                    Text { text: row.title; color: Theme.text; font-size: 16px * Appearance.text-scale; overflow: elide; min-width: 0px; }
+                                    Caption { text: I18n.t(row.detail); overflow: elide; }
+                                }
+                                if row.updating: VerticalLayout { alignment: center; Image { width: 22px; height: 22px; source: @image-url("icons/refresh.svg"); colorize: Theme.accent; accessible-label: @tr("正在更新"); rotation-angle: root.resource-turn; } }
+                                if !row.updating && row.chip != "": VerticalLayout { alignment: center; Rectangle { height: 26px * Appearance.text-scale; width: resource-chip.preferred-width + 20px; border-radius: self.height / 2; background: Theme.side;
+                                    resource-chip := Text { text: row.chip; color: Theme.muted; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; }
+                                } }
+                            }
+                            resource-menu := PopupWindow { x: min(resource-touch.mouse-x, resource.width - 200px); y: 28px; width: 200px; height: resource-menu-body.preferred-height; close-policy: close-on-click-outside;
+                                Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; resource-menu-body := VerticalLayout { padding: 8px;
+                                    if !row.updating: MenuRow { height: 44px; label: @tr("同步"); has-submenu: false; clicked => { resource-menu.close(); root.tool-action("update-resource", row.id, "", "", ""); } }
+                                    if row.editable: MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { resource-menu.close(); root.ask-general-input("geo-url:" + row.title, row.title, row.url, row.id); } }
+                                    if row.url != "": MenuRow { height: 44px; label: @tr("复制链接"); has-submenu: false; clicked => { resource-menu.close(); root.tool-action("copy-link", row.url, "", "", ""); } }
+                                } }
+                            }
                         }
                     }
                 }
@@ -3331,9 +3371,9 @@ export component AppWindow inherits Window {
     // ListItem.input of ConfigTextItem: one field, its label as the title.
     general-input:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:general-input-body.preferred-height;close-policy:no-auto-close;
         Card {general-input-body := VerticalLayout {padding:24px;spacing:12px;Heading {text:I18n.t(root.general-input-title);}
-            LineEdit {text<=>root.general-input-value;accepted=>{root.general-input-error=root.general-input-check(root.general-input-key,root.general-input-value);if root.general-input-error=="" {if root.general-input-key=="controller-secret" {root.tool-action("controller","secret",root.general-input-value,"","");}else if root.general-input-key=="dav-file" {root.tool-action("dav-file",root.general-input-value,"","","");}else{root.tool-action("network",root.general-input-key,root.general-input-value,"","");}general-input.close();}}}
+            LineEdit {text<=>root.general-input-value;accepted=>{if root.commit-general-input() {general-input.close();}}}
             if root.general-input-error != "": Caption {text:I18n.t(root.general-input-error);color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {spacing:8px;if root.general-input-key=="dav-file": Action {label:@tr("重置");least:72px;clicked=>{root.general-input-value="backup.zip";root.general-input-error="";}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{general-input.close();}}Action {label:@tr("确定");primary:true;clicked=>{root.general-input-error=root.general-input-check(root.general-input-key,root.general-input-value);if root.general-input-error=="" {if root.general-input-key=="controller-secret" {root.tool-action("controller","secret",root.general-input-value,"","");}else if root.general-input-key=="dav-file" {root.tool-action("dav-file",root.general-input-value,"","","");}else{root.tool-action("network",root.general-input-key,root.general-input-value,"","");}general-input.close();}}}}}}
+            HorizontalLayout {spacing:8px;if root.general-input-default!="": Action {label:@tr("重置");least:72px;clicked=>{root.general-input-value=root.general-input-default;root.general-input-error="";}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{general-input.close();}}Action {label:@tr("确定");primary:true;clicked=>{if root.commit-general-input() {general-input.close();}}}}}}
     }
     // _MapEntryForm: 键 and 值, checked on 确定.
     hosts-entry:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:hosts-entry-body.preferred-height;close-policy:no-auto-close;
@@ -3375,7 +3415,7 @@ export component AppWindow inherits Window {
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("导出请求数据");}Caption {text:@tr("请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-export-confirm.close();}}Action {label:@tr("继续");primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
-        configuration-view:=ConfigurationView {proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
+        configuration-view:=ConfigurationView {open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
             group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
         }
     }

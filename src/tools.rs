@@ -921,6 +921,8 @@ pub fn apply_app_settings(yaml: &mut serde_yaml::Value, overrides: &serde_yaml::
     let (enabled, hours) = geo_update(overrides);
     yaml["geo-auto-update"] = enabled.into();
     yaml["geo-update-interval"] = hours.into();
+    let urls = crate::resources::GEO.iter().map(|g| (g.key.into(), crate::resources::geo_url(overrides, g).into()));
+    yaml["geox-url"] = serde_yaml::Value::Mapping(urls.collect());
 }
 
 pub fn find_process_mode(overrides: &serde_yaml::Value) -> &'static str {
@@ -944,6 +946,7 @@ mod app_setting_tests {
         assert_eq!(yaml["find-process-mode"], "strict");
         assert_eq!(yaml["geo-auto-update"], true);
         assert_eq!(yaml["geo-update-interval"], 24);
+        assert_eq!(yaml["geox-url"]["geosite"], crate::resources::GEO[3].url);
         let overrides = serde_yaml::from_str("find-process-mode: always\ngeo-auto-update: false\ngeo-update-interval: 6").unwrap();
         super::apply_app_settings(&mut yaml, &overrides);
         assert_eq!(yaml["find-process-mode"], "always");

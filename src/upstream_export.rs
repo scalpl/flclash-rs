@@ -124,7 +124,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
     let a = &s.appearance;
     let n = &s.network;
     let mut patch = Map::new();
-    for key in ["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval"] {
+    for key in ["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval", "geox-url"] {
         if let Some(v) = overrides.get(key) {
             patch.insert(key.into(), to_json(v));
         }
@@ -463,7 +463,7 @@ pub fn export(store: &Store, settings: &Settings, destination: &Path) -> Result<
         .flatten()
         .filter_map(|(k, _)| k.as_str())
         .filter(|k| {
-            !["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval", "dns", "tun"].contains(k)
+            !["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval", "geox-url", "dns", "tun"].contains(k)
                 && !crate::override_form::GENERAL.keys.iter().any(|key| key.path == *k)
         })
         .count();

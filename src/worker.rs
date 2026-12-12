@@ -150,7 +150,7 @@ pub struct Snapshot {
     /// _run's success alert: (title, message), shown once per revision.
     pub backup_alert: (u64, String, String),
     pub update: UpdateState,
-    pub resources: Vec<ItemRow>,
+    pub resources: Vec<crate::ResourceRow>,
     pub general: Value,
     pub error_message: String,
     pub settings_revision: u64,
@@ -276,6 +276,8 @@ struct Worker {
     updates: crate::subscriptions::Jobs,
     /// The batch import under way: the ids left and the links that failed.
     import_batch: (std::collections::HashSet<String>, Vec<String>),
+    /// The batch's ids as its links were listed.
+    import_order: Vec<String>,
     update_errors: std::collections::HashMap<String, String>,
     profile_saved: u64,
     forced_picks: std::collections::HashMap<String, String>,
@@ -319,7 +321,12 @@ struct Worker {
     dav_request: u64,
     backup_alert: (u64, String, String),
     update: std::sync::Arc<std::sync::Mutex<UpdateState>>,
-    resources: Vec<ItemRow>,
+    geo_updates: crate::resources::GeoUpdates,
+    /// 全部更新's failures, shown together once every job it queued is done.
+    resource_batch: Option<(std::collections::HashSet<String>, Vec<String>)>,
+    /// A banner of the core's: cleared once its time is up (banner.dart).
+    core_notice: Option<(String, Instant)>,
+    emit_due: bool,
     error_message: String,
     settings_revision: u64,
     visible: bool,
@@ -454,6 +461,7 @@ pub fn run(
         document: Default::default(),
         updates: crate::subscriptions::Jobs::new(quit.clone()),
         import_batch: Default::default(),
+        import_order: Vec::new(),
         update_errors: Default::default(),
         profile_saved: 0,
         forced_picks: Default::default(),
@@ -485,7 +493,10 @@ pub fn run(
         dav_request: 0,
         backup_alert: (0, String::new(), String::new()),
         update: Default::default(),
-        resources: Vec::new(),
+        geo_updates: Default::default(),
+        resource_batch: None,
+        core_notice: None,
+        emit_due: false,
         error_message: String::new(),
         settings_revision: 1,
         visible: true,
@@ -847,6 +858,9 @@ pub fn run(
         emit |= worker.delays.tick();
         let logs_changed = worker.drain_logs();
         let changed = worker.drain_events();
+        worker.tick_notice();
+        worker.tick_resource_batch();
+        let emit = emit | std::mem::take(&mut worker.emit_due);
         if emit
             || (logs_changed && worker.visible && worker.page == 5)
             || (changed && worker.visible && matches!(worker.page, 0 | 1 | 15 | 16))
@@ -900,6 +914,9 @@ impl Worker {
             match self.finish_update(completed) {
                 Ok(()) => {
                     self.update_errors.remove(&id);
+                    if batch {
+                        self.store.order_batch(&self.import_order)?;
+                    }
                 }
                 // state.dart batchRun: the rest go on, the failures are shown together.
                 Err(error) if batch => self.import_batch.1.push(format!("{label}: {error}")),
@@ -1241,7 +1258,7 @@ impl Worker {
         let p = &self.proxies["proxies"][group];
         let kind = p["type"].as_str().unwrap_or("");
         if !crate::proxies::selectable(kind) {
-            bail!("当前策略组不支持手动选择");
+            bail!("当前代理组无法选中");
         }
         if !p["all"]
             .as_array()
@@ -1307,7 +1324,14 @@ impl Worker {
         };
         let api = self.api()?;
         let old_actual = p["now"].as_str().unwrap_or("").to_owned();
-        let response = api.select(group, value)?;
+        // proxies.dart changeProxy: the pick it showed goes back.
+        let response = match api.select(group, value) {
+            Ok(response) => response,
+            Err(error) => {
+                self.push_log(format!("[客户端] 切换代理失败：{error:#}"));
+                bail!("切换代理失败，已恢复上一次的选择");
+            }
+        };
         if let Err(error) = self
             .store
             .update_proxy_state(&self.settings.active_profile, |p| {
@@ -1546,9 +1570,6 @@ impl Worker {
                     self.refresh_mitm_trust();
                 }
                 self.proxy_picker = false;
-                if page != 12 {
-                    self.resources.clear();
-                }
                 self.search = if page == 1 {
                     self.proxy_query.clone()
                 } else {
@@ -1557,7 +1578,7 @@ impl Worker {
                 self.history_filter = "全部".into();
                 self.history_detail.clear();
                 self.sync_logs();
-                if page == 12 && self.api.is_some() {
+                if page == 12 {
                     self.load_resources()?;
                 }
                 if self.api.is_some() {
@@ -1580,7 +1601,6 @@ impl Worker {
             Command::Visible(visible) => {
                 self.visible = visible;
                 if !visible {
-                    self.resources.clear();
                     self.connections = Value::Null;
                     self.rules = Value::Null;
                 } else if self.api.is_some() {
@@ -1640,6 +1660,9 @@ impl Worker {
                     parsed.entries.iter().filter(|l| crate::link_import::is_share_link(l)).cloned().collect();
                 let first = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos();
                 let mut count = 0;
+                if self.import_batch.0.is_empty() {
+                    self.import_order.clear();
+                }
                 for (index, entry) in parsed.entries.iter().enumerate() {
                     let shared = crate::link_import::is_share_link(entry);
                     if shared && links.first() != Some(entry) {
@@ -1657,6 +1680,7 @@ impl Worker {
                         automatic: false,
                         links: if shared { links.clone() } else { Vec::new() },
                     })?;
+                    self.import_order.push(id.clone());
                     self.import_batch.0.insert(id);
                     count += 1;
                 }
@@ -3413,10 +3437,11 @@ impl Worker {
             }
             // resources.dart _updateAutoUpdate / _updateInterval: [enabled, hours].
             "geo-update" => {
-                let hours: u64 = args.get(1).map(|h| h.trim()).unwrap_or("").parse().map_err(|_| anyhow::anyhow!("自动更新间隔必须是数字"))?;
-                if hours == 0 || hours > 999_999 {
-                    bail!("自动更新间隔必须大于0");
+                let hours = args.get(1).map(|h| h.trim()).unwrap_or("");
+                if let Some(issue) = crate::resources::interval_issue(hours) {
+                    bail!(issue);
                 }
+                let hours: u64 = hours.parse()?;
                 let mut yaml = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
                 let mut patch = serde_yaml::Mapping::new();
                 patch.insert("geo-auto-update".into(), (a == "true").into());
@@ -3426,20 +3451,51 @@ impl Worker {
                 self.last_resource_scan = Instant::now() - crate::subscriptions::CHECK_INTERVAL;
                 self.tool_info = "自动更新设置已保存".into();
             }
-            "resources" => {
+            // _GeoResourceItem._updateUrl: [name, url].
+            "geo-url" => {
+                let geo = crate::resources::geo(a).context("未知地理资源")?;
+                let url = args.get(1).map(|u| u.trim()).unwrap_or("");
+                if let Some(issue) = crate::resources::geo_url_issue(url) {
+                    bail!(issue);
+                }
+                let mut yaml = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
+                let urls = serde_yaml::Mapping::from_iter([(geo.key.into(), url.into())]);
+                let patch = serde_yaml::Mapping::from_iter([("geox-url".into(), serde_yaml::Value::Mapping(urls))]);
+                crate::tools::merge(&mut yaml, serde_yaml::Value::Mapping(patch));
+                self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
                 self.load_resources()?;
-                self.tool_info = "资源列表已刷新".into();
+                self.tool_info = format!("{} 的下载地址已保存", geo.name);
             }
+            "copy-link" => {
+                self.clipboard_text = a.to_owned();
+                self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
+                self.tool_info = "链接已复制".into();
+            }
+            "update-resources" => self.update_all_resources()?,
             "update-resource" => {
                 self.counter.refresh();
                 let (kind, name) = a.split_once(':').context("无效资源")?;
+                if kind == "geo" {
+                    let geo = crate::resources::geo(name).context("未知地理资源")?;
+                    self.update_geo(geo, true)?;
+                    self.load_resources()?;
+                    self.tool_info = format!("正在更新 {}", geo.name);
+                    self.status = self.tool_info.clone();
+                    return Ok(());
+                }
+                if kind == "script" {
+                    let script = self.settings.config_resources.scripts.iter().find(|s| s.id == name).context("脚本已删除")?;
+                    self.resource_downloads.enqueue(script.clone())?;
+                    self.tool_info = format!("正在同步脚本：{}", script.name);
+                    self.load_resources()?;
+                    self.status = self.tool_info.clone();
+                    return Ok(());
+                }
                 if kind == "icon-set" {
                     let set = self.icon_sets.find(name)?.clone();
                     self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));
                     self.tool_info = format!("正在同步图标集：{}", set.name);
-                    if self.api().is_ok() {
-                        self.load_resources()?;
-                    }
+                    self.load_resources()?;
                     self.status = self.tool_info.clone();
                     return Ok(());
                 }
@@ -3462,14 +3518,7 @@ impl Worker {
                 }
                 self.api()?
                     .request(Method::PUT, &["providers", kind, name], None)?;
-                self.load_resources()?;
                 self.tool_info = format!("资源已更新：{name}");
-            }
-            "update-geo" => {
-                self.api()?
-                    .request(Method::POST, &["configs", "geo"], None)?;
-                self.load_resources()?;
-                self.tool_info = "地理数据库已更新".into();
             }
             _ => bail!("未知工具操作"),
         }
@@ -3981,6 +4030,9 @@ impl Worker {
         } else {
             Vec::new()
         };
+        if action == "custom-save" && self.configuration_custom_section == "proxy-groups" {
+            self.check_group_filters(arg(1))?;
+        }
         let section = &self.configuration_custom_section;
         let next = match action {
             "custom-proxies-quick" if section == "proxies" => quick,
@@ -4135,7 +4187,12 @@ impl Worker {
         let Some((job, result)) = self.icon_set_jobs.tick(self.local_proxy()) else {
             return Ok(before != self.icon_set_jobs.ids());
         };
-        let text = result?;
+        let id = job.id().to_string();
+        let name = self.icon_sets.sets.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
+        let text = match result {
+            Ok(text) => text,
+            Err(error) => return self.resource_failed(&format!("icon-set:{id}"), &name, error),
+        };
         let mut next = self.icon_sets.as_ref().clone();
         let name = crate::icon_sets::apply(&mut next, job, &text, crate::subscriptions::unix_now())?;
         self.put_icon_sets(next)?;
@@ -4268,7 +4325,12 @@ impl Worker {
             None
         };
         if let Some(done) = self.resource_downloads.tick(proxy) {
-            let text = done.result?;
+            let text = match done.result {
+                Ok(text) => text,
+                Err(error) => {
+                    return self.resource_failed(&format!("script:{}", done.original.id), &done.original.name, error)
+                }
+            };
             let mut next = self.settings.clone();
             if let Some(script) = next.config_resources.scripts.iter_mut().find(|s| {
                 s.id == done.original.id
@@ -4523,6 +4585,30 @@ impl Worker {
     /// One pure call (proxy.validate, shareLink.*) on the owned event core
     /// when it runs, otherwise on a helper core of our own in a scratch home,
     /// as upstream's always-running core answers them.
+    /// groups.dart _handleSaveProxyGroup: the filters the core's regexp2
+    /// rejects; a core that cannot be asked does not block the save.
+    fn check_group_filters(&mut self, yaml: &str) -> Result<()> {
+        let group: serde_yaml::Value = serde_yaml::from_str(yaml)?;
+        let filters = ["filter", "exclude-filter"].map(|k| group[k].as_str().unwrap_or("").to_string());
+        if filters.iter().all(String::is_empty) {
+            return Ok(());
+        }
+        let Ok(reply) = self.helper_call("filter.validate", json!({"filters": filters})) else {
+            return Ok(());
+        };
+        let issue = |i| crate::proxy_link::issue_at(&reply, i).filter(|m| !m.is_empty());
+        let issues: Vec<_> = [
+            issue(0).map(|message| format!("筛选不是有效的正则：{message}")),
+            issue(1).map(|message| format!("排除筛选不是有效的正则：{message}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !issues.is_empty() {
+            bail!(issues.join("\n"));
+        }
+        Ok(())
+    }
     fn helper_call(&mut self, method: &str, arguments: Value) -> Result<Value> {
         if let Some(native) = &self.native {
             return native.call_checked(method, arguments).map_err(|e| anyhow::anyhow!(e.message));
@@ -5212,6 +5298,7 @@ impl Worker {
         else {
             return false;
         };
+        let failed = done.id.clone();
         let outcome = done.result.and_then(|info| {
             let mut next = self.settings.clone();
             let Some(provider) = next
@@ -5237,15 +5324,17 @@ impl Worker {
             if !reshaped {
                 self.reload_rule_set(&label, moved);
             }
-            if !self.resources.is_empty() && self.api.is_some() {
-                let _ = self.load_resources();
-            }
             self.status = format!("已更新规则集合：{label}");
             Ok(())
         });
         if let Err(error) = outcome {
             self.status = format!("{error:#}");
             self.push_log(format!("[客户端] {error:#}"));
+            let id = format!("app-rules:{failed}");
+            if self.in_resource_batch(&id) {
+                let label = self.settings.config_resources.rule_providers.iter().find(|p| p.id == failed).map(|p| p.label.clone()).unwrap_or_default();
+                let _ = self.resource_failed(&id, &label, error);
+            }
         }
         true
     }
@@ -5667,90 +5756,95 @@ impl Worker {
         }
         Ok(())
     }
+    /// The page's rows are read as they are sent; this reports what cannot be.
     fn load_resources(&mut self) -> Result<()> {
-        let api = self.api()?;
-        let mut rows = Vec::new();
-        let injected: Vec<crate::rule_sets::RuleProvider> = self
-            .store
-            .profiles()?
-            .into_iter()
-            .find(|p| p.id == self.settings.active_profile && p.custom)
-            .and_then(|p| crate::profile_ops::raw(&self.store, &p.id).ok())
-            .map(|raw| {
-                crate::rule_sets::injected(&raw, &self.settings.config_resources.rule_providers)
-                    .into_iter()
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        let updating = self.rule_set_compiles.ids();
-        for (kind, label) in [("proxies", "代理集合"), ("rules", "规则集合")] {
-            let data = api.get(&["providers", kind])?;
-            if let Some(providers) = data["providers"].as_object() {
-                for (name, value) in providers {
-                    let vehicle = value["vehicleType"].as_str().unwrap_or("未知");
-                    let count = value["ruleCount"]
-                        .as_u64()
-                        .or_else(|| value["proxies"].as_array().map(|items| items.len() as u64));
-                    // An app rule set: a remote one syncs through the app's
-                    // download (remoteProviderOf / syncRemote), a local one is
-                    // edited on the rule-set page.
-                    if let Some(set) = injected.iter().find(|p| kind == "rules" && p.label == *name) {
-                        let state = if updating.contains(&set.id) { " · 正在更新" } else { "" };
-                        rows.push(ItemRow {
-                            id: format!("app-rules:{}", set.id).into(),
-                            title: name.clone().into(),
-                            detail: format!(
-                                "{label} · 应用{} · {} 项{state}",
-                                if set.is_remote() { "远程" } else { "本地" },
-                                count.map(|n| n.to_string()).unwrap_or_else(|| "—".into())
-                            )
-                            .into(),
-                            tail: if !state.is_empty() { "updating" } else if set.is_remote() { "update" } else { "local" }.into(),
-                        });
-                        continue;
-                    }
-                    rows.push(ItemRow {
-                        id: format!("{kind}:{name}").into(),
-                        title: name.clone().into(),
-                        detail: format!(
-                            "{label} · {vehicle} · {} 项",
-                            count.map(|n| n.to_string()).unwrap_or_else(|| "—".into())
-                        )
-                        .into(),
-                        tail: if vehicle.eq_ignore_ascii_case("HTTP") {
-                            "update"
-                        } else {
-                            "local"
-                        }
-                        .into(),
-                    });
-                }
-            }
+        self.resource_rows().map(|_| self.emit_due = true)
+    }
+    fn resource_rows(&self) -> Result<Vec<crate::ResourceRow>> {
+        let overrides = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
+        Ok(crate::resources::rows(
+            &self.store.dir,
+            &overrides,
+            &self.settings.config_resources,
+            &self.icon_sets.sets,
+            crate::resources::Updating {
+                geo: &self.geo_updates,
+                icon_sets: self.icon_set_jobs.ids(),
+                rule_sets: self.rule_set_compiles.ids(),
+                scripts: self.resource_downloads.ids(),
+            },
+        ))
+    }
+    /// GeoResourceAction.updateGeoResource: accepted here, its end is an event.
+    fn update_geo(&mut self, geo: &'static crate::resources::Geo, announce: bool) -> Result<()> {
+        if self.geo_updates.updating(geo.name) {
+            return Ok(());
         }
-        for name in ["GEOIP.dat", "GEOSITE.dat", "GEOIP.metadb", "ASN.mmdb"] {
-            if let Ok(info) = std::fs::metadata(self.store.dir.join(name)) {
-                rows.push(ItemRow {
-                    id: name.into(),
-                    title: name.into(),
-                    detail: format!("地理数据库 · {}", bytes(info.len())).into(),
-                    tail: "local".into(),
-                });
-            }
+        self.api()?;
+        let core = self.native.as_ref().context("外部内核的地理数据库由该内核自行更新")?;
+        self.geo_updates.begin(geo, announce);
+        if let Err(error) = core.call("geo.update", json!({"type": geo.name})) {
+            self.geo_updates.refused(geo);
+            return Err(error);
         }
-        let syncing = self.icon_set_jobs.ids();
-        for set in self.icon_sets.sets.iter().filter(|s| s.is_remote()) {
-            let state = if syncing.contains(&set.id) { " · 正在更新" } else { "" };
-            rows.push(ItemRow {
-                id: format!("icon-set:{}", set.id).into(),
-                title: set.name.as_str().into(),
-                detail: format!("图标集 · {} 项 · {}{state}", set.icons.len(), crate::dashboard::date(set.last_update)).into(),
-                tail: if state.is_empty() { "update" } else { "updating" }.into(),
-            });
-        }
-        rows.sort_by(|a, b| a.title.as_str().cmp(b.title.as_str()));
-        self.resources = rows;
         Ok(())
+    }
+    /// ResourcesAction.updateAll.
+    fn update_all_resources(&mut self) -> Result<()> {
+        let mut failures = Vec::new();
+        for geo in &crate::resources::GEO {
+            if let Err(error) = self.update_geo(geo, false) {
+                failures.push(format!("{}：{error}", geo.name));
+            }
+        }
+        let mut ids = std::collections::HashSet::new();
+        for set in self.icon_sets.sets.iter().filter(|s| s.is_remote()) {
+            ids.insert(format!("icon-set:{}", set.id));
+            self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));
+        }
+        for set in self.settings.config_resources.rule_providers.iter().filter(|p| p.is_remote()) {
+            ids.insert(format!("app-rules:{}", set.id));
+            self.rule_set_compiles.enqueue(&set.id, true);
+        }
+        for script in self.settings.config_resources.scripts.iter().filter(|s| !s.url.is_empty()) {
+            ids.insert(format!("script:{}", script.id));
+            self.resource_downloads.enqueue(script.clone())?;
+        }
+        self.resource_batch = Some((ids, failures));
+        self.tool_info = "正在更新全部资源".into();
+        self.emit_due = true;
+        Ok(())
+    }
+    fn in_resource_batch(&self, id: &str) -> bool {
+        self.resource_batch.as_ref().is_some_and(|(ids, _)| ids.contains(id))
+    }
+    fn resource_failed(&mut self, id: &str, name: &str, error: anyhow::Error) -> Result<bool> {
+        let text = if name.is_empty() { error.to_string() } else { format!("{name}：{error}") };
+        if self.in_resource_batch(id) {
+            self.resource_batch.as_mut().unwrap().1.push(text);
+            return Ok(true);
+        }
+        bail!(text)
+    }
+    /// dialogs.showFailures, once nothing of the batch is left running.
+    fn tick_resource_batch(&mut self) {
+        let busy = self.icon_set_jobs.active()
+            || self.rule_set_compiles.active()
+            || self.resource_downloads.active()
+            || crate::resources::GEO.iter().any(|g| self.geo_updates.updating(g.name));
+        if self.resource_batch.is_none() || busy {
+            return;
+        }
+        let (_, failures) = self.resource_batch.take().unwrap_or_default();
+        self.emit_due = true;
+        match failures.as_slice() {
+            [] => self.status = "资源已更新".into(),
+            [one] => self.error_message = one.clone(),
+            all => {
+                let count = format!("{} 项失败", all.len());
+                self.error_message = format!("{count}\n{}", all.join("\n"));
+            }
+        }
     }
     fn tick_theme(&mut self) -> bool {
         if self.settings.theme_mode.as_deref() != Some("system")
@@ -6131,11 +6225,18 @@ impl Worker {
             .as_ref()
             .map(|rx| rx.try_iter().take(256).collect())
             .unwrap_or_default();
-        if let Some(core) = &self.native {
-            lines.extend(core.take_logs());
-        }
         if !self.settings.open_logs {
+            if let Some(core) = &self.native {
+                core.take_logs();
+            }
             return false;
+        }
+        if let Some(core) = &self.native {
+            let core_lines = core.take_logs();
+            if let Some(error) = core_lines.iter().find_map(|l| l.strip_prefix("[error] ")) {
+                self.core_banner(error.to_owned());
+            }
+            lines.extend(core_lines);
         }
         let changed = !lines.is_empty();
         for line in lines {
@@ -6145,6 +6246,10 @@ impl Worker {
     }
     fn drain_events(&mut self) -> bool {
         let mut changed = false;
+        let mut loops = Vec::new();
+        if self.native.is_none() && self.geo_updates.clear() {
+            self.emit_due = true;
+        }
         // core_manager.dart: leaving the connected state closes every open one.
         if self.api.is_none() && self.connection_log.active_count() > 0 {
             changed |= self.connection_log.close_all(chrono::Utc::now());
@@ -6159,6 +6264,25 @@ impl Worker {
         }
         if let Some(rx) = &self.event_rx {
             for mut event in rx.try_iter().take(2048) {
+                if event.kind == "geoUpdate" {
+                    self.emit_due = true;
+                    match self.geo_updates.handle(&event.data) {
+                        crate::resources::Outcome::Silent => {}
+                        crate::resources::Outcome::Done(text) => self.status = text,
+                        crate::resources::Outcome::Failed(text) => {
+                            if let Some(batch) = &mut self.resource_batch {
+                                batch.1.push(text);
+                            } else {
+                                self.error_message = text;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if event.kind == "dialerLoop" {
+                    loops.extend(event.data.as_str().map(str::to_owned));
+                    continue;
+                }
                 if event.kind == "request" {
                     let start = event.data["start"].as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok());
                     if start.is_some_and(|s| self.mitm_link(&event.data["metadata"], s.with_timezone(&chrono::Utc)).is_some()) {
@@ -6173,7 +6297,40 @@ impl Worker {
                 };
             }
         }
+        for name in loops {
+            self.core_banner(format!("经 {name} 拨号会绕回使用它的代理，连接已中止"));
+        }
         changed
+    }
+    /// core_manager.dart onLog / onDialerLoop: an error of the core's shows
+    /// for banner.dart's six seconds, another at most every three, and never
+    /// over an error of this program's.
+    fn core_banner(&mut self, text: String) {
+        let showing = match &self.core_notice {
+            Some((shown, at)) => {
+                if at.elapsed() < Duration::from_secs(3) {
+                    return;
+                }
+                *shown == self.error_message
+            }
+            None => false,
+        };
+        if !self.error_message.is_empty() && !showing {
+            return;
+        }
+        self.error_message = text.clone();
+        self.core_notice = Some((text, Instant::now()));
+        self.emit_due = true;
+    }
+    fn tick_notice(&mut self) {
+        if self.core_notice.as_ref().is_some_and(|(_, at)| at.elapsed() >= Duration::from_secs(6)) {
+            if let Some((text, _)) = self.core_notice.take() {
+                if self.error_message == text {
+                    self.error_message.clear();
+                    self.emit_due = true;
+                }
+            }
+        }
     }
     fn stop_logs(&mut self) {
         self.log_stop.store(true, Ordering::Relaxed);
@@ -6711,7 +6868,7 @@ impl Worker {
             },
             backup_alert: self.backup_alert.clone(),
             update: self.update.lock().map(|u| u.clone()).unwrap_or_default(),
-            resources: self.resources.clone(),
+            resources: if self.page == 12 { self.resource_rows().unwrap_or_default() } else { Vec::new() },
             error_message: self.error_message.clone(),
             settings_revision: self.settings_revision,
             settings: self.settings.clone(),

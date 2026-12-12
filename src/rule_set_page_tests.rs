@@ -171,22 +171,88 @@ fn shared_sets_sync_from_resources_and_reload_in_place() {
 
     // The resources page lists the shared sets; the remote one syncs through
     // the app's download (proxies.dart updateProvider / syncRemote).
-    h.tool("resources", &[]);
+    h.tx.send(Command::Navigate(12)).unwrap();
     let s = h.wait(|s| s.resources.iter().any(|r| r.id.starts_with("app-rules:")) || !s.error_message.is_empty());
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     let row = |s: &Snapshot, title: &str| s.resources.iter().find(|r| r.title == title).cloned().unwrap();
     assert_eq!(row(&s, "remote").id, format!("app-rules:{}", remote.id).as_str());
-    assert_eq!(row(&s, "remote").tail, "update");
-    assert_eq!(row(&s, "local").tail, "local");
-    assert!(row(&s, "local").detail.contains("应用本地"), "{}", row(&s, "local").detail);
+    assert!(!row(&s, "remote").updating && row(&s, "remote").url == url.as_str());
+    assert_eq!(row(&s, "remote").section, "规则集");
+    assert!(s.resources.iter().all(|r| r.title != "local"), "only what is downloaded is listed");
     let before = hits.load(std::sync::atomic::Ordering::SeqCst);
     h.tool("update-resource", &[&format!("app-rules:{}", remote.id)]);
     let s = h.wait(|s| s.rule_set_updating.is_empty() && (s.status.contains("已更新规则集合") || s.status.contains("失败")));
     assert!(s.status.contains("已更新规则集合：remote"), "{}", s.status);
     assert!(hits.load(std::sync::atomic::Ordering::SeqCst) > before, "downloaded again");
     assert_eq!(std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(), runtime, "no profile reload for a same-shape refresh");
-    assert_eq!(row(&s, "remote").tail, "update");
+    assert!(!row(&s, "remote").updating);
     assert_eq!(count("remote"), Some(2));
+}
+
+/// resources.dart _GeoResourceItem: each geo file has its own link and sync,
+/// whose end the core reports; 全部更新 shows what failed together.
+#[test]
+#[ignore = "owned event core and a loopback server; geo files one by one"]
+fn geo_files_update_one_by_one_from_their_own_links() {
+    use std::io::{Read, Write};
+    // GeoSiteList { GeoSite { "CN", [Domain { Domain, "fixture.invalid" }] } }
+    let domain = [&[0x08, 2, 0x12, 15][..], b"fixture.invalid"].concat();
+    let site = [&[0x0a, 2][..], b"CN", &[0x12, domain.len() as u8], &domain].concat();
+    let good = [&[0x0a, site.len() as u8][..], &site].concat();
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = server.local_addr().unwrap();
+    let body = good.clone();
+    std::thread::spawn(move || {
+        for socket in server.incoming() {
+            let mut socket = socket.unwrap();
+            let mut request = [0; 4096];
+            let read = socket.read(&mut request).unwrap_or(0);
+            let (status, body) = if request[..read].starts_with(b"GET /good") { ("200 OK", &body[..]) } else { ("404 Not Found", &b""[..]) };
+            let _ = write!(socket, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let _ = socket.write_all(body);
+        }
+    });
+    let h = Harness::new();
+    h.tx.send(Command::Navigate(12)).unwrap();
+    let s = h.wait(|s| s.resources.len() >= 4);
+    assert_eq!(s.resources.iter().map(|r| r.title.to_string()).collect::<Vec<_>>(), ["MMDB", "ASN", "GEOIP", "GEOSITE"]);
+    assert_eq!(s.resources[0].section, "Geo");
+    for (name, path) in [("MMDB", "gone"), ("ASN", "gone"), ("GEOIP", "gone"), ("GEOSITE", "good")] {
+        let url = format!("http://{address}/{path}");
+        h.tool("geo-url", &[name, &url]);
+        let s = h.wait(|s| s.resources.iter().any(|r| r.title == name && r.url == url.as_str()) || !s.error_message.is_empty());
+        assert!(s.error_message.is_empty(), "{}", s.error_message);
+    }
+    assert_eq!(h.runtime()["geox-url"]["geosite"].as_str().unwrap(), format!("http://{address}/good"));
+    h.tool("update-resource", &["geo:GEOSITE"]);
+    let s = h.wait(|s| s.status == "GEOSITE 已更新" || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(std::fs::read(h.fixture.0.dir.join("GEOSITE.dat")).unwrap(), good);
+    assert!(!s.resources[3].updating && !s.resources[3].chip.is_empty());
+    h.tool("update-resource", &["geo:GEOSITE"]);
+    h.wait(|s| s.status == "GEOSITE 已是最新版本");
+    h.tool("update-resource", &["geo:ASN"]);
+    let s = h.wait(|s| !s.error_message.is_empty());
+    assert!(s.error_message.starts_with("ASN："), "{}", s.error_message);
+    h.tool("update-resources", &[]);
+    let s = h.wait(|s| s.error_message.contains("项失败"));
+    assert!(s.error_message.starts_with("3 项失败\n"), "{}", s.error_message);
+    assert!(["MMDB：", "ASN：", "GEOIP："].iter().all(|n| s.error_message.contains(n)) && !s.error_message.contains("GEOSITE"));
+}
+
+/// groups.dart _handleSaveProxyGroup with a filter regexp2 refuses.
+#[test]
+#[ignore = "owned event core; a group's filters are checked before it is saved"]
+fn a_group_with_an_invalid_filter_is_not_saved() {
+    let h = Harness::new();
+    h.open("2");
+    let s = h.section("proxy-groups");
+    let token = s.configuration_custom_rows[0].token.to_string();
+    let group = |filter: &str| format!("name: C\ntype: select\nproxies: [DIRECT]\ninclude-all: true\nexclude-filter: '{filter}'\n");
+    h.command("custom-save", &["0", &group("(HK"), &token]);
+    let s = h.wait(|s| !s.error_message.is_empty());
+    assert!(s.error_message.starts_with("排除筛选不是有效的正则："), "{}", s.error_message);
+    h.config("custom-save", &["0", &group("HK|JP"), &token]);
 }
 
 #[test]
