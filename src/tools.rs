@@ -760,6 +760,7 @@ mod tests {
                     "live".into(),
                     std::collections::BTreeMap::from([("source".into(), 196.0)]),
                 )]),
+                ..Default::default()
             },
             network: crate::network::Network { stack: "gvisor".into(), keep_alive_idle: 60, ..Default::default() },
             appearance: crate::appearance::Appearance { pure_black: true, font_family: Some("Segoe UI".into()), text_scale_enable: true, text_scale: 1.2, primary_color: None, color_style: crate::theme_color::ColorStyle::Soft, ..Default::default() },

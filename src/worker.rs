@@ -197,10 +197,17 @@ pub struct Snapshot {
     pub group_timeouts: usize,
     pub proxy_port: String,
     pub uptime: String,
-    pub exit_ip: String,
-    pub google_delay: String,
-    pub github_delay: String,
-    pub core_memory: String,
+    pub probes: crate::probes::View,
+    pub cards: crate::dashboard_cards::Cards,
+    /// The app's resident bytes and, once read, the core's.
+    pub app_memory: u64,
+    pub core_memory: Option<crate::api::MemoryStats>,
+    /// (counter, bytes freed; below zero when it failed).
+    pub memory_release: (i32, i64),
+    /// dashboard/traffic.dart: totals and the peak of the shown samples,
+    /// upload first.
+    pub traffic_totals: [u64; 2],
+    pub traffic_peaks: [u64; 2],
     pub groups: Vec<String>,
     pub selected_group: String,
     pub group_testing: bool,
@@ -269,7 +276,7 @@ struct Worker {
     forced_picks: std::collections::HashMap<String, String>,
     state_profile: Option<String>,
     last_theme: Instant,
-    traffic_total: Option<u64>,
+    traffic_total: Option<[u64; 2]>,
     selections: crate::selection::Queue,
     unfolded: std::collections::HashSet<String>,
     group_order: Vec<String>,
@@ -333,11 +340,18 @@ struct Worker {
     upload_bars: VecDeque<u64>,
     download_bars: VecDeque<u64>,
     connected_since: Option<Instant>,
-    exit_ip: String,
-    google_delay: String,
-    github_delay: String,
-    core_memory: String,
-    memory_rx: Option<Receiver<(u64, Option<u64>)>>,
+    probes: crate::probes::Probes,
+    counter: crate::dashboard_cards::Counter,
+    /// The core session, and the port and account `probes` sends the app's
+    /// own requests through.
+    probes_http: Option<(u64, u16, Option<String>)>,
+    /// How many services the dashboard card has room for, and whether the
+    /// sheet listing every one is open.
+    shown_services: usize,
+    services_open: bool,
+    core_memory: Option<crate::api::MemoryStats>,
+    memory_release: (i32, i64),
+    memory_rx: Option<Receiver<(u64, Option<crate::api::MemoryStats>)>>,
     memory_epoch: u64,
     last_memory: Instant,
     logs: VecDeque<crate::logs::Entry>,
@@ -387,6 +401,7 @@ pub fn run(
 ) {
     let icons = crate::group_icons::shared(&store.dir);
     let icon_sets = std::sync::Arc::new(crate::icon_sets::IconSets::load(&store.dir));
+    let probes = crate::probes::Probes::new(&store.dir);
     let mut worker = Worker {
         icons,
         icon_sets,
@@ -498,10 +513,13 @@ pub fn run(
         upload_bars: VecDeque::from(vec![0; 60]),
         download_bars: VecDeque::from(vec![0; 60]),
         connected_since: None,
-        exit_ip: "—".into(),
-        google_delay: "未检测".into(),
-        github_delay: "未检测".into(),
-        core_memory: "—".into(),
+        probes,
+        counter: Default::default(),
+        probes_http: None,
+        shown_services: 4,
+        services_open: false,
+        core_memory: None,
+        memory_release: (0, 0),
         memory_rx: None,
         memory_epoch: 0,
         last_memory: Instant::now() - Duration::from_secs(3),
@@ -589,6 +607,7 @@ pub fn run(
             || worker.delays.active()
             || worker.selections.active()
             || worker.memory_rx.is_some()
+            || (worker.visible && worker.page == 0 && worker.probes.busy())
         {
             Duration::from_millis(100)
         } else {
@@ -649,6 +668,10 @@ pub fn run(
                             | "proxy-locate"
                             | "request-preferences"
                             | "dashboard-preferences"
+                            | "dashboard-probes"
+                            | "dashboard-services"
+                            | "dashboard-check"
+                            | "release-memory"
                             | "group-test"
                             | "node-test"
                             | "group-choose"
@@ -812,6 +835,8 @@ pub fn run(
         }
         emit |= worker.tick_memory();
         emit |= worker.tick_theme();
+        emit |= worker.tick_probes();
+        emit |= worker.tick_counts();
         emit |= worker.delays.tick();
         let logs_changed = worker.drain_logs();
         let changed = worker.drain_events();
@@ -1277,6 +1302,7 @@ impl Worker {
             return Err(error.context("保存选择失败，已恢复旧选择"));
         }
         self.forced_picks.insert(group.into(), value.into());
+        self.probes.picked();
         self.proxies = api.get(&["proxies"])?;
         let changed = response["changed"].as_bool().unwrap_or_else(|| {
             self.proxies["proxies"][group]["now"].as_str().unwrap_or("") != old_actual
@@ -1462,7 +1488,7 @@ impl Worker {
                 self.store.save_settings(&self.settings)?;
                 self.delays.cancel();
                 self.memory_epoch = self.memory_epoch.wrapping_add(1);
-                self.core_memory = "—".into();
+                self.core_memory = None;
                 self.last_memory = Instant::now() - Duration::from_secs(3);
                 self.stop_logs();
                 self.api = Some(api);
@@ -1773,39 +1799,7 @@ impl Worker {
                 self.action("start")?;
                 self.status = "独立内核已启动；系统代理和虚拟网卡需手动开启".into();
             }
-            "detect-ip" => {
-                let value: Value = self
-                    .proxy_client()?
-                    .get("https://api.ipify.org?format=json")
-                    .send()?
-                    .error_for_status()?
-                    .json()?;
-                let ip = value["ip"]
-                    .as_str()
-                    .context("出口检测未返回 IP")?
-                    .parse::<std::net::IpAddr>()?;
-                self.exit_ip = ip.to_string();
-                self.status = "已通过当前代理检测出口 IP".into();
-            }
-            "test-services" => {
-                let client = self.proxy_client()?;
-                for (name, url) in [
-                    ("Google", "https://www.google.com/generate_204"),
-                    ("GitHub", "https://github.com"),
-                ] {
-                    let started = Instant::now();
-                    let value = match client.head(url).send().and_then(|r| r.error_for_status()) {
-                        Ok(_) => format!("{} ms", started.elapsed().as_millis()),
-                        Err(_) => "连接失败".into(),
-                    };
-                    if name == "Google" {
-                        self.google_delay = value;
-                    } else {
-                        self.github_delay = value;
-                    }
-                }
-                self.status = "服务连通性检测完成".into();
-            }
+            "detect-ip" => self.probes.refresh_ip(),
             "connect" => {
                 let settings = self.settings.clone();
                 return self.command(Command::Connect(settings));
@@ -3045,10 +3039,71 @@ impl Worker {
                 let prefs: crate::dashboard_ui::Preferences = serde_json::from_str(a)?;
                 prefs.validate()?;
                 let mut next = self.settings.clone();
-                next.dashboard_view = prefs;
+                // The services and the hidden address are set on their own.
+                next.dashboard_view.widths = prefs.widths;
                 self.store.save_settings(&next)?;
                 self.settings = next;
                 self.settings_revision += 1;
+            }
+            // _syncShown / ServiceStatusSheet: what the window has on screen.
+            "dashboard-probes" => {
+                let b = args.get(1).map(String::as_str).unwrap_or("");
+                self.shown_services = a.parse::<usize>().context("服务数量无效")?.clamp(1, 4);
+                self.services_open = b == "true";
+                self.tick_probes();
+                return Ok(());
+            }
+            // ServiceManageView and _HideIpItem.
+            "dashboard-services" => {
+                let b = args.get(1).map(String::as_str).unwrap_or("");
+                let mut next = self.settings.clone();
+                let view = &mut next.dashboard_view;
+                match a {
+                    "hide-ip" => view.hide_ip = b == "true",
+                    "toggle" => {
+                        anyhow::ensure!(crate::service_probe::TARGETS.iter().any(|t| t.id == b), "未知服务");
+                        let enabled = crate::service_probe::enabled(&view.service_order, &view.disabled_services);
+                        if view.disabled_services.iter().any(|d| d == b) {
+                            view.disabled_services.retain(|d| d != b);
+                        } else if enabled.len() > 1 {
+                            view.disabled_services.push(b.into());
+                        }
+                    }
+                    "move" => {
+                        let mut order: Vec<String> = crate::service_probe::ordered(&view.service_order).iter().map(|t| t.id.to_string()).collect();
+                        let from = order.iter().position(|id| id == b).context("未知服务")?;
+                        let to: usize = args.get(2).and_then(|v| v.parse().ok()).context("目标位置无效")?;
+                        let moved = order.remove(from);
+                        order.insert(to.min(order.len()), moved);
+                        view.service_order = order;
+                    }
+                    _ => bail!("未知服务操作"),
+                }
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.tick_probes();
+                return Ok(());
+            }
+            "release-memory" => {
+                self.release_memory();
+                return Ok(());
+            }
+            "dashboard-check" => {
+                let b = args.get(1).map(String::as_str).unwrap_or("");
+                match a {
+                    "ip" => self.probes.refresh_ip(),
+                    "quality" => self.probes.refresh_quality(b),
+                    "service" => self.probes.check([b.to_string()]),
+                    "shown" => self.probes.check(self.services_on_card().iter().map(|t| t.id.to_string())),
+                    _ => self.probes.check(
+                        crate::service_probe::enabled(&self.settings.dashboard_view.service_order, &self.settings.dashboard_view.disabled_services)
+                            .iter()
+                            .map(|t| t.id.to_string()),
+                    ),
+                }
+                self.tick_probes();
+                return Ok(());
             }
             "request-preferences" => {
                 let prefs: crate::request_view::Preferences = serde_json::from_str(a)?;
@@ -3312,6 +3367,7 @@ impl Worker {
                 self.tool_info = "资源列表已刷新".into();
             }
             "update-resource" => {
+                self.counter.refresh();
                 let (kind, name) = a.split_once(':').context("无效资源")?;
                 if kind == "icon-set" {
                     let set = self.icon_sets.find(name)?.clone();
@@ -5549,13 +5605,75 @@ impl Worker {
         self.settings_revision += 1;
         true
     }
+    /// The services the dashboard card shows, first in the saved order.
+    fn services_on_card(&self) -> Vec<&'static crate::service_probe::Target> {
+        let view = &self.settings.dashboard_view;
+        let mut targets = crate::service_probe::enabled(&view.service_order, &view.disabled_services);
+        targets.truncate(self.shown_services);
+        targets
+    }
+    fn tick_probes(&mut self) -> bool {
+        if !self.connected {
+            self.probes_http = None;
+            self.probes.set_http(None);
+            self.probes.disconnect();
+            return false;
+        }
+        let port = self.configs["mixed-port"].as_u64().filter(|p| *p > 0).or_else(|| self.configs["port"].as_u64().filter(|p| *p > 0));
+        let key = (self.memory_epoch, port.and_then(|p| u16::try_from(p).ok()).unwrap_or(0), self.proxy_credentials());
+        if self.probes_http.as_ref() != Some(&key) {
+            let client = self.proxy_client().ok();
+            self.probes.set_http(client.clone());
+            if self.probes_http.as_ref().map(|k| k.0) != Some(self.memory_epoch) {
+                match (&self.native, client) {
+                    (Some(core), _) => self.probes.connect(crate::probes::Core::Native(core.clone())),
+                    (None, Some(client)) => self.probes.connect(crate::probes::Core::Http(client)),
+                    (None, None) => {}
+                }
+            }
+            self.probes_http = Some(key);
+        }
+        let shown = self.services_on_card();
+        let listed = if self.services_open {
+            crate::service_probe::enabled(&self.settings.dashboard_view.service_order, &self.settings.dashboard_view.disabled_services)
+        } else {
+            Vec::new()
+        };
+        // Worker tests drive a whole worker; they must not reach the internet.
+        self.probes.watch(self.visible && self.page == 0 && !cfg!(test), &shown, &listed);
+        self.probes.tick()
+    }
+    fn tick_counts(&mut self) -> bool {
+        if !self.visible || self.page != 0 {
+            return false;
+        }
+        let external = self.connected && self.child.is_none() && self.native.is_none();
+        let config = (!external && !self.settings.active_profile.is_empty())
+            .then(|| self.store.dir.join("runtime.yaml"))
+            .filter(|p| p.is_file());
+        let written = config.as_ref().and_then(|p| std::fs::metadata(p).ok()?.modified().ok());
+        let key = crate::dashboard_cards::CountKey { config, written, session: self.memory_epoch, connected: self.connected };
+        self.counter.tick(key, self.api.clone().filter(|_| self.connected))
+    }
+    /// MemoryDetailSheet._release: a forced collection, then a new reading.
+    fn release_memory(&mut self) {
+        let freed = (|| -> Result<i64> {
+            let core = self.native.clone().context("释放内存需要内置内核")?;
+            let before = platform::memory() + self.core_memory.map(|m| m.rss).unwrap_or(0);
+            core.call("core.gc", Value::Null)?;
+            let stats = self.api()?.memory_stats()?;
+            self.core_memory = Some(stats);
+            Ok(before.saturating_sub(platform::memory() + stats.rss) as i64)
+        })();
+        self.memory_release = (self.memory_release.0.wrapping_add(1), freed.unwrap_or(-1));
+    }
     fn tick_memory(&mut self) -> bool {
         let ready = self.memory_rx.as_ref().and_then(|rx| rx.try_recv().ok());
         let mut changed = false;
         if let Some((epoch, value)) = ready {
             self.memory_rx = None;
             if epoch == self.memory_epoch && self.connected {
-                self.core_memory = value.map(bytes).unwrap_or_else(|| "不可用".into());
+                self.core_memory = value;
                 changed = true;
             }
         }
@@ -5571,7 +5689,7 @@ impl Worker {
                 self.memory_rx = Some(rx);
                 self.last_memory = Instant::now();
                 std::thread::spawn(move || {
-                    let value = api.memory().ok();
+                    let value = api.memory_stats().ok();
                     let _ = tx.send((epoch, value));
                 });
             }
@@ -5618,7 +5736,7 @@ impl Worker {
                 None
             }
         };
-        self.traffic_total = native_traffic.map(|(_, _, total)| total);
+        self.traffic_total = native_traffic.map(|[_, _, up, down]| [up, down]);
         let filtered_unavailable = self.settings.only_statistics_proxy && native_traffic.is_none();
         let up = connections["uploadTotal"].as_u64().unwrap_or(0);
         let down = connections["downloadTotal"].as_u64().unwrap_or(0);
@@ -5640,14 +5758,14 @@ impl Worker {
         }
         if let Some((time, prev_up, prev_down)) = self.previous {
             let secs = now.duration_since(time).as_secs_f64().max(0.1);
-            let u = native_traffic.map(|v| v.0).unwrap_or_else(|| {
+            let u = native_traffic.map(|v| v[0]).unwrap_or_else(|| {
                 if filtered_unavailable || self.native.is_some() {
                     0
                 } else {
                     (up.saturating_sub(prev_up) as f64 / secs) as u64
                 }
             });
-            let d = native_traffic.map(|v| v.1).unwrap_or_else(|| {
+            let d = native_traffic.map(|v| v[1]).unwrap_or_else(|| {
                 if filtered_unavailable || self.native.is_some() {
                     0
                 } else {
@@ -5665,7 +5783,7 @@ impl Worker {
                 self.download_bars.push_back(d);
             }
         }
-        if let Some((u, d, _)) = native_traffic {
+        if let Some([u, d, ..]) = native_traffic {
             self.up = format!("{}/s", bytes(u));
             self.down = format!("{}/s", bytes(d));
         } else if filtered_unavailable || self.native.is_some() {
@@ -5870,6 +5988,9 @@ impl Worker {
             changed |= self.connection_log.close_all(chrono::Utc::now());
         }
         if let Some(core) = &self.native {
+            if let Some(route) = core.take_route() {
+                self.probes.route_changed(&route);
+            }
             for data in core.take_delays() {
                 changed |= self.delays.remote(&data);
             }
@@ -5994,6 +6115,24 @@ impl Worker {
         } else {
             Vec::new()
         };
+        let active = profiles.iter().find(|p| p.id == self.settings.active_profile).map(|p| crate::dashboard_cards::ActiveProfile {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            remote: p.remote(),
+            custom: p.custom,
+            updated: p.last_update,
+            subscription: p.subscription.clone(),
+            script: self
+                .settings
+                .config_resources
+                .scripts
+                .iter()
+                .find(|s| s.id == p.extension.script_id)
+                .map(|s| s.name.clone())
+                .unwrap_or_default(),
+            updating: !self.updates.state(&p.id).is_empty(),
+            switchable: profiles.len() > 1,
+        });
         let active_profile = profiles
             .iter()
             .find(|p| p.id == self.settings.active_profile)
@@ -6189,7 +6328,7 @@ impl Worker {
         let connected = self.connected;
         let total = if connected && (self.native.is_some() || self.settings.only_statistics_proxy) {
             self.traffic_total
-                .map(bytes)
+                .map(|[up, down]| bytes(up.saturating_add(down)))
                 .unwrap_or_else(|| "统计不可用".into())
         } else if connected {
             bytes(
@@ -6471,8 +6610,8 @@ impl Worker {
             count,
             active_profile,
             bars: self.bars.iter().map(|b| *b as f32 / max).collect(),
-            upload_bars: normalize(&self.upload_bars),
-            download_bars: normalize(&self.download_bars),
+            upload_bars: self.upload_bars.iter().map(|v| *v as f32).collect(),
+            download_bars: self.download_bars.iter().map(|v| *v as f32).collect(),
             group_summary,
             group_timeouts,
             proxy_port: self.configs["mixed-port"]
@@ -6489,10 +6628,20 @@ impl Worker {
                     format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
                 })
                 .unwrap_or_else(|| "00:00:00".into()),
-            exit_ip: self.exit_ip.clone(),
-            google_delay: self.google_delay.clone(),
-            github_delay: self.github_delay.clone(),
-            core_memory: self.core_memory.clone(),
+            probes: self.probes.view(&self.settings.dashboard_view.service_order, &self.settings.dashboard_view.disabled_services),
+            cards: crate::dashboard_cards::Cards { profile: active, stats: self.counter.stats.clone(), stats_failed: self.counter.failed },
+            app_memory: if self.page == 0 { platform::memory() } else { 0 },
+            core_memory: self.core_memory,
+            memory_release: self.memory_release,
+            traffic_totals: self.traffic_total.unwrap_or_else(|| {
+                // Only an unfiltered controller's own counters stand in.
+                if self.native.is_some() || self.settings.only_statistics_proxy {
+                    [0, 0]
+                } else {
+                    ["uploadTotal", "downloadTotal"].map(|k| self.connections[k].as_u64().unwrap_or(0))
+                }
+            }),
+            traffic_peaks: [&self.upload_bars, &self.download_bars].map(|b| b.iter().copied().max().unwrap_or(0)),
             groups: self.groups(),
             selected_group: self.group.clone(),
             group_testing: self.delays.testing_group(&self.group),
@@ -6521,11 +6670,6 @@ impl Worker {
         let _ = tx.try_send(snapshot);
     }
 }
-fn normalize(values: &VecDeque<u64>) -> Vec<f32> {
-    let max = values.iter().copied().max().unwrap_or(1).max(1024) as f32;
-    values.iter().map(|value| *value as f32 / max).collect()
-}
-
 #[cfg(test)]
 #[path = "worker_mitm_sheet_tests.rs"]
 mod mitm_sheet_tests;
@@ -7500,6 +7644,7 @@ mod tests {
                 "live".into(),
                 std::collections::BTreeMap::from([("source".into(), 196.0)]),
             )]),
+                ..Default::default()
         };
         commands
             .send(Command::Tool(
@@ -7839,6 +7984,8 @@ mod proxy_regressions {
     #[ignore = "isolated loopback controller; verifies cache navigation and background URL-scoped tests"]
     fn cached_navigation_has_every_node_and_probes_do_not_block_group_switching() {
         let f = Fixture::new();
+        // The profile card's counts are read once, in the background.
+        f.until(|s| s.cards.stats.is_some() || s.cards.stats_failed);
         let count = f.requests.load(Ordering::Relaxed);
         let started = Instant::now();
         f.commands.send(Command::Navigate(1)).unwrap();

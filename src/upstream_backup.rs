@@ -556,6 +556,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         close_to_tray: restored.close_to_tray,
         auto_run: restored.auto_run,
         silent_launch: restored.silent_launch,
+        dashboard_view: Some(restored.dashboard_view.clone()),
         proxy_view: Some(crate::proxies::Preferences::from_settings(&restored)),
         proxy_behavior: Some(restored.proxy_behavior.clone()),
         network: Some(restored.network.clone()),
@@ -607,6 +608,15 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     let app = config.get("appSettingProps").filter(|v| v.is_object()).unwrap_or(&empty);
     if let Some(v) = field(app, "onlyStatisticsProxy") {
         settings.only_statistics_proxy = v;
+    }
+    if let Some(v) = field(app, "serviceOrder") {
+        settings.dashboard_view.service_order = v;
+    }
+    if let Some(v) = field(app, "disabledServices") {
+        settings.dashboard_view.disabled_services = v;
+    }
+    if let Some(v) = field(app, "hideIp") {
+        settings.dashboard_view.hide_ip = v;
     }
     if let Some(v) = field(app, "silentLaunch") {
         settings.silent_launch = v;

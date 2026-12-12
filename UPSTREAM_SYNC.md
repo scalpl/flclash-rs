@@ -253,8 +253,8 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入未提供（会与已安装原版争用协议） |
 | 95842ba | 桌面内核生命周期重构 | 不适用：在 Dart 层，本项目由 worker 管理 |
 | a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。（后续：MITM 模块待同意卡片与两卡叠放已迁移；已有更新检查，但按用户 2026-12-05 决定只提示不下载，下载卡片不迁移。）适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
-| aacc062 | 服务状态 / 策略组卡片标题图标 | 不适用：本项目仪表盘卡片标题无图标 |
-| 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧不适用（本项目服务状态 / 出口 IP 只在手动点击时检测，不自动重试，也没有因路由切换保留的失败状态） |
+| aacc062 | 服务状态 / 策略组卡片标题图标 | 已跟进（12-12 重做的卡片；连接表格与策略组标题仍无图标） |
+| 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧 12-12 起由 `routed_probe.rs` 跟进（路由 epoch、`routeChanged` 事件、失败后确认重试） |
 | 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 已跟进：分享链接由事件内核 `shareLink.encode` 生成，`core/FlClashCore.exe` 现由 `scripts/build-core.ps1` 从 v0.9.4 源码（含 Clash.Meta 5b453f8，mihomo v1.19.34）构建，见 core/EVENT-CORE-NOTICE.md；event_core 测试断言 type=httpupgrade 往返 |
 | 49becb3 | 请求页分组默认打开最新组 | 已一致：最近请求倒序后按首次出现分组，列表从顶部（最新组）打开 |
 | 96b405f | gRPC 帧解压超过上限时注明按压缩数据显示 | 已跟进：`mitm/protobuf.rs` 区分“不是 gzip”与“解压超过 8 MB”，后者在十六进制前加“解压后超过 8 MB，显示压缩数据” |
@@ -417,7 +417,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/dashboard/layout.dart:DashboardDensity.of / dashboardColumnsOf`（除以文字缩放后 860 / 1040 宽、824 高的断点）→ `ui/app.slint` 的 `dashboard-room / dashboard-columns / dashboard-compact`。
 - `dashboard.dart:_DesktopDashboard`（行高 208 / 64 / 176，紧凑 176 / 56 / 152；列宽上限 440 并居中；两列顺序；`tablesFit / fills`）→ 仪表盘页 `page` 矩形按坐标排卡片，每张卡片只有一份。
 - `connections_table.dart:connectionsTableMinHeight` → `dashboard-tables-min`；`connection_stats.dart` → `DashboardStat`；`proxy_groups.dart:_GroupsHeader / _GroupsFigure / _IconStack / _GroupsEmpty / _GroupsEmptySummary` → `DashboardGroupsHeader / DashboardGroupsFigure / GroupBadge / DashboardGroupsEmpty`。
-- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154；各卡片内部的字号没有随标准密度放大；服务状态不做双列；标题前没有图标。小于 640 的移动布局不适用（窗口最小宽度 1000）。
+- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局不适用（窗口最小宽度 1000）。
 
 ## 日志正文选择（2026-12-12）
 
@@ -439,3 +439,13 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `theme.dart:_CustomColorPreview` → 自定义颜色对话框的两张 `screen-*` 图。
 - 差异：本程序没有导航栏样式、标签动画与液态玻璃设置，固定画原版默认的悬浮底栏与滑动；换色时没有 300ms 渐变。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
 - ICO：`image` 库开启 `ico`（复用已启用的 PNG / BMP 解码，锁文件不变），取文件中最大的一张，用于策略组图标与图标集。
+
+## 仪表盘卡片（2026-12-12）
+
+- `providers/routed_probe.dart`（RoutedProbe：路由 epoch、有效期、失败确认、并发上限）→ `src/routed_probe.rs`；`common/service_probe.dart` 与服务清单 → `src/service_probe.rs`；`common/ip_quality.dart`（多来源、等级、失败原因）→ `src/ip_quality.rs`；内核调用、可见性与刷新 → `src/probes.rs`，由 `worker.rs:tick_probes` 驱动。
+- 内核事件 `routeChanged` → `event_core.rs:take_route`；内存明细与累计流量 → `api.rs:memory_stats / traffic`。
+- `widgets/card.dart`、`current_outbound.dart`、`traffic.dart`、`outbound_mode.dart`、`network_takeover.dart`、`intranet_ip.dart`、`profiles.dart`、`service_status.dart`、`memory_info.dart` → `ui/dashboard.slint` 的 `OutboundCard / SpeedCard / ModeBar / TakeoverTile / LanCard / ProfileCard / ServiceCard / MemoryCard`；各详情与管理页 → `DashboardSheet`。文字、单位与数量 → `src/dashboard_cards.rs`。
+- 曲线、波浪进度与背景形状在 Rust 生成 SVG（软件渲染只能按直边裁剪，圆角直接画进图形）；图标与形状由 `scripts/make-glyphs.py` 生成，服务图标取自原版 `assets/images/services`（许可见同目录）。
+- 设置 `serviceOrder / disabledServices / hideIp` 随原版格式备份导入导出。
+- 内核运行后策略组 / 代理 / 规则数量取自运行时配置文件；外部控制器取自 API。
+- 检查：`--render-dashboard-preview <目录>`。

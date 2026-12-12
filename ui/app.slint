@@ -7,6 +7,7 @@ import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow, ConnTone, ConnExchange } from "connections.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
+import { Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverTile, Toggle } from "dashboard.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
@@ -21,24 +22,6 @@ global Theme {
     out property <color> on-accent: dark ? Appearance.on-accent-dark : Appearance.on-accent-light;
     out property <color> selected: dark ? Appearance.container-dark : Appearance.container-light;
     out property <color> border: dark ? Appearance.border-dark : Appearance.border-light;
-}
-
-// live_status.dart / live_status_deck.dart container colors.
-global LiveColors {
-    out property <color> error: Theme.dark ? #ffb4ab : #ba1a1a;
-    out property <color> on-error: Theme.dark ? #690005 : #ffffff;
-    out property <color> error-container: Theme.dark ? #93000a : #ffdad6;
-    out property <color> on-error-container: Theme.dark ? #ffdad6 : #410002;
-    out property <color> success: Theme.dark ? #7edc8f : #2e7d43;
-    out property <color> on-success: Theme.dark ? #00391a : #ffffff;
-    out property <color> success-container: Theme.dark ? #1f5130 : #9afa91;
-    out property <color> on-success-container: Theme.dark ? #a6f3b0 : #175b29;
-    out property <color> primary-container: Theme.dark ? #234a78 : #d6e3ff;
-    out property <color> on-primary-container: Theme.dark ? #d6e3ff : #001b3e;
-    out property <color> warning: Theme.dark ? #ffb870 : #a15c00;
-    out property <color> on-warning: Theme.dark ? #4a2800 : #ffffff;
-    out property <color> warning-container: Theme.dark ? #6a3c00 : #ffdcbe;
-    out property <color> on-warning-container: Theme.dark ? #ffdcbe : #351000;
 }
 
 export global ProxyCommands {callback import-node(string);}
@@ -166,24 +149,6 @@ component Card inherits Rectangle {
 }
 component Caption inherits Text { color: Theme.muted; font-size: 13px * Appearance.text-scale; }
 component Heading inherits Text { color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; }
-
-component Toggle inherits Rectangle {
-    in property <bool> checked;
-    in property <bool> enabled: true;
-    callback clicked;
-    width: 49px; height: 29px; border-radius: 15px;
-    background: checked ? Theme.accent : Theme.side.darker(0.08);
-    opacity: enabled ? 1 : 0.5;
-    accessible-role: switch; accessible-checked: checked; accessible-enabled: enabled;
-    Rectangle { width: 22px; height: 22px; y: 3.5px; x: root.checked ? 23px : 4px; border-radius: 11px; background: root.checked ? white : #7a7d87; }
-    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
-}
-component ServiceRow inherits Rectangle {
-    in property <string> name;
-    in property <string> value;
-    height: 29px; border-radius: 15px; background: Theme.side;
-    HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text:root.name; color:Theme.text; font-size: 11px * Appearance.text-scale; vertical-alignment:center; } Caption { text:I18n.t(root.value); font-size: 11px * Appearance.text-scale; vertical-alignment:center; horizontal-alignment:right; } }
-}
 
 // widgets/config_item.dart ConfigToggleItem: a 56px row with its switch.
 component SwitchRow inherits Rectangle {
@@ -319,21 +284,6 @@ component LogCard inherits Rectangle {
     source := LogText {x:16px;y:proxy.y + proxy.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size: 12px * Appearance.text-scale;}
     context := PopupWindow {x:16px;y:36px;width:260px;height:60px;Rectangle {background:Theme.card;border-radius:16px;MenuRow {x:8px;y:8px;width:244px;height:44px;label:@tr("复制完整消息");has-submenu:false;clicked=>{root.copy(root.entry.id);context.close();}}}}
 }
-component SpeedCard inherits Card {
-    in property <string> label;
-    in property <string> value;
-    in property <image> chart;
-    height: 176px;
-    horizontal-stretch: 1;
-    VerticalLayout {
-        padding: 17px; padding-bottom: 5px; spacing: 8px;
-        Text { text: I18n.t(root.label); color: Theme.text; font-size: 14px * Appearance.text-scale; font-weight: 600; }
-        Text { text: root.value; color: Theme.text; font-size: 26px * Appearance.text-scale; font-weight: 650; }
-        Caption { text: @tr("实时速率"); font-size: 11px * Appearance.text-scale; }
-        Image { source: root.chart; min-height: 40px; preferred-height: 58px; vertical-stretch: 1; image-fit: fill; }
-    }
-}
-
 component DelayLabel inherits Rectangle {
     in property <string> phase;
     property <angle> turn;
@@ -832,7 +782,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { ExternalEdit, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { ExternalEdit, Dash, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     // Upstream's runner icon (assets/images/icon.png) on the title bar and taskbar.
@@ -995,7 +945,6 @@ export component AppWindow inherits Window {
     in property <string> download: "—";
     in property <string> upload: "—";
     in property <string> total: "—";
-    in property <string> memory: "—";
     in property <string> connection-count: "—";
     in property <string> active-profile: "未选择配置";
     in property <[float]> traffic-bars;
@@ -1264,15 +1213,9 @@ export component AppWindow inherits Window {
     in property <int> group-timeouts;
     out property <int> summary-columns:1;
     out property <bool> summary-compact:false;
-    in property <image> upload-chart;
-    in property <image> download-chart;
     in property <string> local-ip: "—";
     in property <string> proxy-port: "—";
     in property <string> uptime: "00:00:00";
-    in property <string> exit-ip: "—";
-    in property <string> google-delay: "未检测";
-    in property <string> github-delay: "未检测";
-    in property <string> core-memory: "—";
     in property <string> error-message;
     in property <bool> needs-setup: true;
     in property <string> app-version: "0.31.0";
@@ -2092,64 +2035,34 @@ export component AppWindow inherits Window {
                         init=>{root.dashboard-tables=self.tables;}
                         height:self.lists-y + self.lists-height;
                         Rectangle {x:(page.width - self.width)/2;width:root.dashboard-span;height:page.height;
-                            Card {
-                                x:0px;y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;
-                                Image { source: @image-url("icons/status-background.svg"); colorize: Theme.selected; x: parent.width * 0.55; width: parent.width * 0.45; height: parent.height; image-fit: fill; }
-                                HorizontalLayout {
-                                    padding: 20px; spacing: 10px;
-                                    VerticalLayout {
-                                        spacing: 9px;
-                                        HorizontalLayout { spacing: 8px; Text { text: @tr("状态"); color: Theme.text; font-weight: 600; } Rectangle { width: max(64px, status-chip-text.preferred-width + 16px); height: 24px; border-radius: 12px; background: root.connected && root.on-demand-suspended ? #ffdeaa : root.connected ? #a0fa93 : Theme.side; status-chip-text := Text { text: root.connected && root.on-demand-suspended ? @tr("挂起中…") : root.connected ? @tr("运行中") : @tr("未连接"); color:root.connected && root.on-demand-suspended ? #3e2d00 : root.connected ? #26412b : Theme.text; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } } Rectangle { horizontal-stretch: 1; } }
-                                        Text { text: I18n.t(root.exit-ip); color: Theme.text; font-size: 23px * Appearance.text-scale; font-weight: 650; overflow: elide; }
-                                        Caption { text: I18n.t(root.status); overflow: elide; font-size: 11px * Appearance.text-scale; }
-                                        Rectangle { vertical-stretch: 1; }
-                                        HorizontalLayout { VerticalLayout { Caption { text: @tr("连接时长"); font-size: 11px * Appearance.text-scale; } Text { text: root.uptime; color: Theme.text; font-size: 13px * Appearance.text-scale; } } Action { label:root.needs-setup ? @tr("一键初始化") : root.connected ? @tr("检测出口") : @tr("连接"); enabled: !root.busy; clicked => { root.action(root.needs-setup ? "setup" : root.connected ? "detect-ip" : "connect"); } } }
-                                    }
-                                    Rectangle {
-                                        width: 84px;
-                                        Rectangle {
-                                            width: 76px; height: 76px; y: (parent.height - self.height) / 2;
-                                            Image { source: @image-url("icons/power-badge.svg"); width: parent.width; height: parent.height; colorize: Theme.accent; }
-                                            Image { source: root.connected ? @image-url("icons/pause.svg") : @image-url("icons/power.svg"); width: 28px; height: 28px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: white; }
-                                            TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : "start"); } }
-                                        }
-                                    }
-                                }
+                            OutboundCard {x:0px;y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;compact:root.dashboard-compact;
+                                suspended:root.on-demand-suspended;uptime:root.uptime;enabled:!root.busy;setup:root.needs-setup;
+                                toggle=>{root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : root.needs-setup ? "setup" : "start");}
+                                open-ip=>{Dash.open-ip(Dash.ip,"");}
                             }
-                            SpeedCard { x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top; label: @tr("↑  上传"); value: root.upload; chart: root.upload-chart; }
-                            SpeedCard { x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top; label: @tr("↓  下载"); value: root.download; chart: root.download-chart; }
-                            Card {
-                                x:0px;y:page.control-y;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-control;
-                                HorizontalLayout {
-                                    padding: (root.dashboard-control - 36px) / 2; padding-left: 17px; spacing: 6px;
-                                    Text { text: @tr("出站模式"); color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; }
-                                    for item in [{name:@tr("规则"),value:"rule"},{name:@tr("全局"),value:"global"},{name:@tr("直连"),value:"direct"}]: Action { min-width: 60px; label: item.name; primary: root.mode == item.value; enabled: root.connected && !root.busy; clicked => { root.set-mode(item.value); } }
-                                }
+                            SpeedCard {upload:true;x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
+                            SpeedCard {upload:false;x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
+                            ModeBar {x:0px;y:page.control-y;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-control;compact:root.dashboard-compact;
+                                mode:root.mode;enabled:root.connected && !root.busy;choose(mode)=>{if mode!=root.mode {root.set-mode(mode);}}
                             }
-                            Card {
-                                x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;
-                                HorizontalLayout { padding: (root.dashboard-control - 29px) / 2; spacing: 6px; Text { text: @tr("系统代理"); font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
+                            TakeoverTile {x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
+                                icon:@image-url("icons/shuffle.svg");title:@tr("系统代理");on:root.proxy-port=="—" ? @tr("已开启") : @tr("端口 {}", root.proxy-port);
+                                checked:root.system-proxy;enabled:!root.busy && (root.connected || root.system-proxy);toggled=>{root.action("system-proxy");}
                             }
-                            Card {
-                                x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;
-                                HorizontalLayout { padding: (root.dashboard-control - 29px) / 2; spacing: 6px; Text { text: @tr("虚拟网卡"); font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
+                            TakeoverTile {x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
+                                icon:@image-url("icons/vpn.svg");title:@tr("虚拟网卡");on:@tr("已开启");
+                                checked:root.tun;enabled:root.connected && !root.busy;toggled=>{root.action("tun");}
                             }
-                            Card {
-                                x:0px;y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
-                                VerticalLayout { padding: 18px; spacing: 10px; Text { text:@tr("内网 IP"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.local-ip; color:Theme.text; font-size: 22px * Appearance.text-scale; font-weight:600; overflow:elide; } Rectangle { height:48px * root.dashboard-grow; border-radius:18px; background:Theme.side; VerticalLayout { padding:10px; spacing:3px; Text { text: @tr("本地代理端口"); color:Theme.text; font-size: 12px * Appearance.text-scale; } Caption { text: root.proxy-port; font-size: 11px * Appearance.text-scale; } } } }
+                            LanCard {x:0px;y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;compact:root.dashboard-compact;
+                                ip:root.local-ip;port:root.proxy-port;enabled:!root.busy;allow-lan(on)=>{Dash.tool("save-general",on ? "{\"allow-lan\":true}" : "{\"allow-lan\":false}","","");}
                             }
-                            Card {
-                                x:(root.dashboard-column + root.dashboard-gap)*1;y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
-                                VerticalLayout { padding:18px; spacing:10px; Text { text:@tr("配置"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:I18n.t(root.active-profile); color:Theme.text; font-size: 16px * Appearance.text-scale; overflow:elide; } Caption { text: @tr("{} 个配置", root.profiles.length); font-size: 11px * Appearance.text-scale; } Action { label:@tr("管理配置"); clicked => { root.page=2; root.navigate(2); } } }
+                            ProfileCard {x:(root.dashboard-column + root.dashboard-gap);y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;compact:root.dashboard-compact;busy:root.busy;
+                                open=>{if !Dash.profile-present || Dash.profile-kind==3 {if Dash.profile-present {root.profile-action(Dash.profile-id,"extend");}else{root.page=2;root.navigate(2);}}else{Dash.open("profile");}}
+                                switch=>{root.page=2;root.navigate(2);}
+                                sync=>{root.profile-action(Dash.profile-id,"update");}
                             }
-                            Card {
-                                x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.middle-y + root.dashboard-middle + root.dashboard-gap : page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
-                                VerticalLayout { padding:18px; spacing:10px; Text { text:@tr("服务状态"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } ServiceRow { name:"Google"; value:root.google-delay; } ServiceRow { name:"GitHub"; value:root.github-delay; } TouchArea { height:16px; mouse-cursor:pointer; Text { text:@tr("点击检测服务连通性"); color:Theme.muted; font-size: 10px * Appearance.text-scale; horizontal-alignment:center; } clicked => { root.action("test-services"); } } }
-                            }
-                            Card {
-                                x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.middle-y + root.dashboard-middle + root.dashboard-gap : page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
-                                VerticalLayout { padding:18px; spacing:9px; Text { text:@tr("内存信息"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.memory; color:Theme.text; font-size: 23px * Appearance.text-scale; font-weight:600; } Rectangle { height:5px; border-radius:3px; background:Theme.accent; } Caption { text:@tr("应用 GUI 工作集"); font-size: 11px * Appearance.text-scale; } Caption { text:@tr("内核堆 {}", root.core-memory); font-size: 11px * Appearance.text-scale; } }
-                            }
+                            ServiceCard {x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.middle-y + root.dashboard-middle + root.dashboard-gap : page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;compact:root.dashboard-compact;columns:root.dashboard-columns==2 || root.dashboard-column>=290px*root.dashboard-grow ? 2 : 1;}
+                            MemoryCard {x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.middle-y + root.dashboard-middle + root.dashboard-gap : page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;compact:root.dashboard-compact;}
                             if page.tables: Card {
                                 x:0px;y:page.lists-y;width:page.table-width;height:page.lists-height;
                                 VerticalLayout {
@@ -3172,6 +3085,18 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+    // Cards and sheets open by setting Dash.sheet; the popup follows.
+    property <string> dashboard-open: Dash.sheet;
+    changed dashboard-open => { if root.dashboard-open != "" && !dashboard-sheet.is-open { dashboard-sheet.show(); } }
+    function close-dashboard-sheet() { dashboard-sheet.close(); Dash.sheet = ""; Dash.sheet-back = ""; Dash.watch(); }
+    dashboard-sheet := PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+        DashboardSheet {width:parent.width;height:parent.height;panel:root.desktop-sheet-width;busy:root.busy;
+            close=>{root.close-dashboard-sheet();}
+            sync-profile=>{root.profile-action(Dash.profile-id,"update");}
+            preview-profile=>{root.pending-profile-action-id=Dash.profile-id;root.pending-profile-action="preview";root.close-dashboard-sheet();}
+            update-provider(id)=>{root.tool-action("update-resource",id,"","","");}
         }
     }
     proxy-picker := PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:close-on-click-outside;

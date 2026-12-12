@@ -9,6 +9,10 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 #[serde(default)]
 pub struct Preferences {
     pub widths: BTreeMap<String, BTreeMap<String, f64>>,
+    /// appSetting.serviceOrder, disabledServices and hideIp.
+    pub service_order: Vec<String>,
+    pub disabled_services: Vec<String>,
+    pub hide_ip: bool,
 }
 impl Preferences {
     pub fn validate(&self) -> anyhow::Result<()> {
@@ -25,6 +29,10 @@ impl Preferences {
                                 .all(|v| v.is_finite() && *v >= 1.0 && *v <= 10000.0)
                     ),
             "无效仪表盘列宽"
+        );
+        anyhow::ensure!(
+            self.service_order.len() <= 64 && self.disabled_services.len() <= 64,
+            "无效服务列表"
         );
         Ok(())
     }
@@ -173,6 +181,7 @@ mod tests {
         }
         let prefs = Preferences {
             widths: BTreeMap::from([("live".into(), BTreeMap::from([("source".into(), 180.0)]))]),
+            ..Default::default()
         };
         prefs.validate().unwrap();
         let decoded: Preferences =

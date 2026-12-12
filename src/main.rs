@@ -21,6 +21,7 @@ mod credentials;
 mod custom_import;
 mod custom_profiles;
 mod dashboard;
+mod dashboard_cards;
 mod dashboard_ui;
 mod delay;
 mod event_core;
@@ -72,6 +73,10 @@ mod dns_ui;
 mod http_ui;
 mod request_view;
 mod requests;
+mod ip_quality;
+mod probes;
+mod routed_probe;
+mod service_probe;
 mod rule_sets;
 mod resource_downloads;
 mod selection;
@@ -272,42 +277,6 @@ pub(crate) fn install_port_check(window: &AppWindow) {
 pub(crate) fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     Rc::new(VecModel::from(items)).into()
 }
-fn sparkline(values: &[f32], color: &str) -> slint::Image {
-    let points: Vec<_> = values
-        .iter()
-        .enumerate()
-        .map(|(i, value)| {
-            (
-                i as f32 * 240.0 / (values.len().saturating_sub(1).max(1)) as f32,
-                62.0 - value.clamp(0.0, 1.0) * 58.0,
-            )
-        })
-        .collect();
-    let mut path = String::new();
-    if let Some((x, y)) = points.first() {
-        path.push_str(&format!("M{x:.1},{y:.1}"));
-    }
-    for i in 0..points.len().saturating_sub(1) {
-        let p0 = points[i.saturating_sub(1)];
-        let p1 = points[i];
-        let p2 = points[i + 1];
-        let p3 = points[(i + 2).min(points.len() - 1)];
-        path.push_str(&format!(
-            " C{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}",
-            p1.0 + (p2.0 - p0.0) / 6.0,
-            (p1.1 + (p2.1 - p0.1) / 6.0).clamp(2.0, 62.0),
-            p2.0 - (p3.0 - p1.0) / 6.0,
-            (p2.1 - (p3.1 - p1.1) / 6.0).clamp(2.0, 62.0),
-            p2.0,
-            p2.1
-        ));
-    }
-    let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64"><path d="{path} L240,64 L0,64 Z" fill="{color}" fill-opacity="0.13"/><path d="{path}" fill="none" stroke="{color}" stroke-width="2"/></svg>"#
-    );
-    slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default()
-}
-
 /// The tray's last menu state and what its start / stop item needs.
 #[derive(Default)]
 struct TrayShared {
@@ -360,6 +329,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.get(1).is_some_and(|a| a == "--render-general-preview") {
         return preview::render_general(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-dashboard-preview") {
+        return preview::render_dashboard(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
         ));
     }
@@ -563,6 +537,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let _ = network_tx.try_send(Command::Tool("on-demand-network".into(), Vec::new()));
     });
     on_demand_ui::install(&window);
+    let cards_tx = command_tx.clone();
+    let cards_weak = window.as_weak();
+    dashboard_cards::install(&window, move |action, args| send(&cards_tx, Command::Tool(action.into(), args), &cards_weak));
     let join = std::thread::Builder::new()
         .name("mihomo-controller".into())
         .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
@@ -1215,6 +1192,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         let latest = snapshot_rx.try_iter().last();
         if let Some(s) = latest {
+            dashboard_cards::apply(&window, &s);
             if s.clipboard_revision != clipboard_revision {
                 clipboard_revision = s.clipboard_revision;
                 if let Err(error) = platform::copy_text(&s.clipboard_text) {
@@ -1644,8 +1622,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_group_summary(model(Vec::new()));
                 // Keep the native log model while hidden: a paused reader must
                 // retain its viewport and already-built variable-height rows.
-                window.set_upload_chart(slint::Image::default());
-                window.set_download_chart(slint::Image::default());
+                dashboard_cards::set_samples(&window.global::<Dash>(), &[], &[]);
                 return;
             }
             window.set_traffic_bars(model(s.bars));
@@ -1682,8 +1659,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .borrow_mut()
                     .accept_snapshot(&window, s.log_reset, s.log_entries);
             }
-            window.set_upload_chart(sparkline(&s.upload_bars, "#83baff"));
-            window.set_download_chart(sparkline(&s.download_bars, "#007aff"));
             window.set_group_summary(ui_models::sync(
                 &window.get_group_summary(),
                 s.group_summary,
@@ -1691,11 +1666,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_group_timeouts(s.group_timeouts as i32);
             window.set_proxy_port(s.proxy_port.into());
             window.set_uptime(s.uptime.into());
-            window.set_exit_ip(s.exit_ip.into());
-            window.set_google_delay(s.google_delay.into());
-            window.set_github_delay(s.github_delay.into());
-            window.set_core_memory(s.core_memory.into());
-            window.set_memory(platform::memory().into());
         }
     });
 

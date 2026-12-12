@@ -1,5 +1,5 @@
 //! Developer-only offscreen preview: no desktop windows, controller or worker is started.
-use crate::{sparkline, AppWindow};
+use crate::AppWindow;
 use slint::{
     platform::{
         software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
@@ -2404,9 +2404,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     let (log_commands, _log_receive) = std::sync::mpsc::sync_channel(8);
     let log_controller = crate::log_ui::install(&app, log_commands);
     surface.set_size(PhysicalSize::new(1176, 816));
-    app.set_memory("未测量".into());
-    app.set_upload_chart(sparkline(&[0.0; 60], "#83baff"));
-    app.set_download_chart(sparkline(&[0.0; 60], "#007aff"));
+    dashboard_cards(&app);
     app.show()?;
     // Resources: a core provider, and shared sets (a remote one syncs).
     app.set_connected(true);
@@ -5772,6 +5770,253 @@ rules: ['MATCH,DIRECT']
 }
 /// dashboard.dart _DesktopDashboard: the summary cards of a window too short
 /// for the tables and of two columns, and what larger text makes of both.
+/// What the dashboard previews show: a running core behind a node.
+fn dashboard_sample() -> crate::worker::Snapshot {
+    use crate::{
+        dashboard_cards::{ActiveProfile, Cards, Provider, Stats},
+        ip_quality,
+        probes::{self, Address, Quality},
+        routed_probe::Phase,
+        service_probe::{self as service, Check, Status},
+        store::SubscriptionInfo,
+        worker::Snapshot,
+    };
+    use std::collections::HashMap;
+    let check = |status, delay, node: &str, region: &str, ip: &str| Check { node: node.into(), region: region.into(), ip: ip.into(), ..Check::plain(status, delay) };
+    let checks = [
+        ("google", check(Status::Available, 96, "香港 01", "", "")),
+        ("github", check(Status::Available, 143, "香港 01", "", "")),
+        ("youtube", check(Status::Available, 121, "香港 01", "HK", "")),
+        ("openai", check(Status::UnsupportedRegion, 208, "香港 01", "HK", "203.0.113.7")),
+    ];
+    let address = Address { phase: Phase::Fresh, ip: "203.0.113.7".into(), country: "HK".into() };
+    let order: Vec<String> = checks.iter().map(|c| c.0.to_string()).collect();
+    let services = service::ordered(&order)
+        .into_iter()
+        .map(|target| {
+            let check = checks.iter().find(|c| c.0 == target.id).map(|c| c.1.clone());
+            probes::ServiceRow {
+                target: target.id,
+                label: target.label,
+                icon: target.icon,
+                enabled: target.id != "bilibili",
+                phase: if check.is_some() { Phase::Fresh } else { Phase::Empty },
+                address: if check.is_some() { address.clone() } else { Address::default() },
+                check,
+            }
+        })
+        .collect();
+    let quality = ip_quality::IpQuality {
+        ip: address.ip.clone(),
+        source: ip_quality::Source::IpQuery,
+        kind: ip_quality::Kind::Hosting,
+        organization: Some("Example Networks Limited".into()),
+        asn: Some(64500),
+        is_proxy: false,
+        is_vpn: true,
+        is_tor: false,
+        is_abuser: false,
+    };
+    let samples = |scale: f32| (0..60).map(|i| ((i as f32 / 5.0).sin() + 1.1) * scale * if i % 17 < 5 { 2.0 } else { 0.7 }).collect();
+    Snapshot {
+        connected: true,
+        upload: "38.4 KB/s".into(),
+        download: "2.7 MB/s".into(),
+        upload_bars: samples(24_000.0),
+        download_bars: samples(1_600_000.0),
+        traffic_totals: [48 << 20, 3 << 30],
+        traffic_peaks: [96 << 10, 6 << 20],
+        app_memory: 42 << 20,
+        core_memory: Some(crate::api::MemoryStats { rss: 61 << 20, heap_inuse: 24 << 20, heap_idle: 9 << 20, stack_inuse: 2 << 20, runtime_other: 6 << 20 }),
+        probes: probes::View { outbound: address.clone(), services, qualities: HashMap::from([(address.ip.clone(), Quality::Known(quality))]) },
+        cards: Cards {
+            profile: Some(ActiveProfile {
+                id: "1".into(),
+                name: "示例订阅".into(),
+                remote: true,
+                updated: Some(crate::subscriptions::unix_now() - 1200),
+                subscription: Some(SubscriptionInfo { upload: 6 << 30, download: 58 << 30, total: 200 << 30, expire: crate::subscriptions::unix_now() + 23 * 86_400 + 60 }),
+                switchable: true,
+                ..Default::default()
+            }),
+            stats: Some(Stats {
+                groups: 12,
+                proxies: 86,
+                rules: 14_205,
+                providers: vec![
+                    Provider { id: "proxies:airport".into(), name: "airport".into(), proxies: true, vehicle: "HTTP".into(), count: 42, updated: "5 分钟前".into() },
+                    Provider { id: "rules:ads".into(), name: "ads".into(), proxies: false, vehicle: "HTTP".into(), count: 12_000, updated: "3 小时前".into() },
+                ],
+            }),
+            stats_failed: false,
+        },
+        ..Default::default()
+    }
+}
+
+/// The dashboard's cards with a running core behind them.
+fn dashboard_cards(app: &AppWindow) {
+    crate::dashboard_cards::install(app, |_, _| {});
+    crate::dashboard_cards::apply(app, &dashboard_sample());
+    app.set_local_ip("192.168.1.23".into());
+    app.set_proxy_port("7890".into());
+    app.set_uptime("01:24:07".into());
+}
+
+/// The upper cards in both densities and both layouts, and their sheets.
+pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::{dashboard_cards as cards, ip_quality, probes::Quality, routed_probe::Phase, Dash};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    crate::flags::install(&app);
+    dashboard_cards(&app);
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<(String, Vec<String>)>::new()));
+    let sink = calls.clone();
+    cards::install(&app, move |action, args| sink.borrow_mut().push((action.into(), args)));
+    let dash = app.global::<Dash>();
+    app.set_connected(true);
+    app.set_needs_setup(false);
+    app.set_mode("rule".into());
+    app.set_system_proxy(true);
+    surface.set_size(PhysicalSize::new(1440, 960));
+    app.show()?;
+    frame(&app, &surface, dir, "dashboard-standard")?;
+    for (name, width, height) in [("compact", 1176, 816), ("narrow-four", 1130, 816), ("two-columns", 1060, 1000)] {
+        surface.set_size(PhysicalSize::new(width, height));
+        frame(&app, &surface, dir, &format!("dashboard-{name}"))?;
+    }
+    surface.set_size(PhysicalSize::new(1440, 960));
+    app.set_dark(true);
+    frame(&app, &surface, dir, "dashboard-standard-dark")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(&app, &surface, dir, "dashboard-compact-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(1440, 960));
+
+    // Probing: nothing known yet, then a failure, a hidden address, no
+    // subscription traffic and a nearly used one.
+    let mut s = dashboard_sample();
+    s.probes.outbound = crate::probes::Address { phase: Phase::Probing, ..Default::default() };
+    s.probes.qualities.clear();
+    for service in &mut s.probes.services {
+        service.phase = Phase::Probing;
+        service.check = None;
+    }
+    s.cards.stats = None;
+    s.cards.profile.as_mut().unwrap().subscription = None;
+    cards::apply(&app, &s);
+    frame(&app, &surface, dir, "dashboard-probing")?;
+    s.probes.outbound.phase = Phase::Failed;
+    for service in &mut s.probes.services {
+        service.phase = Phase::Failed;
+    }
+    s.settings.dashboard_view.disabled_services = crate::service_probe::TARGETS.iter().skip(2).map(|t| t.id.to_string()).collect();
+    for service in &mut s.probes.services {
+        service.enabled = service.target == "google" || service.target == "github";
+    }
+    s.cards.stats = dashboard_sample().cards.stats;
+    s.general = serde_json::json!({"allow-lan": true});
+    app.set_on_demand_suspended(true);
+    cards::apply(&app, &s);
+    frame(&app, &surface, dir, "dashboard-failed-suspended")?;
+    app.set_on_demand_suspended(false);
+    let mut s = dashboard_sample();
+    s.settings.dashboard_view.hide_ip = true;
+    s.cards.profile.as_mut().unwrap().subscription = Some(crate::store::SubscriptionInfo { upload: 1 << 30, download: 95 << 30, total: 100 << 30, expire: crate::subscriptions::unix_now() + 3 * 86_400 + 60 });
+    cards::apply(&app, &s);
+    frame(&app, &surface, dir, "dashboard-hidden-nearly-used")?;
+    app.set_connected(false);
+    app.set_local_ip("—".into());
+    app.set_proxy_port("—".into());
+    cards::apply(&app, &crate::worker::Snapshot::default());
+    frame(&app, &surface, dir, "dashboard-stopped")?;
+    app.set_connected(true);
+    app.set_local_ip("192.168.1.23".into());
+    app.set_proxy_port("7890".into());
+    let mut s = dashboard_sample();
+    s.probes.outbound.ip = "2001:db8:85a3:8d3:1319:8a2e:370:7348".into();
+    cards::apply(&app, &s);
+    frame(&app, &surface, dir, "dashboard-ipv6")?;
+
+    // The sheets.
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        let button = slint::platform::PointerEventButton::Left;
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    let s = dashboard_sample();
+    surface.set_size(PhysicalSize::new(1176, 816));
+    cards::apply(&app, &s);
+    for dark in [false, true] {
+        app.set_dark(dark);
+        let tone = if dark { "dark" } else { "light" };
+        for sheet in ["services", "manage", "memory", "profile"] {
+            dash.invoke_open(sheet.into());
+            cards::apply(&app, &s);
+            frame(&app, &surface, dir, &format!("dashboard-sheet-{sheet}-{tone}"))?;
+        }
+        dash.invoke_open_ip("203.0.113.7".into(), "services".into());
+        frame(&app, &surface, dir, &format!("dashboard-sheet-ip-loading-{tone}"))?;
+        cards::apply(&app, &s);
+        frame(&app, &surface, dir, &format!("dashboard-sheet-ip-{tone}"))?;
+    }
+    app.set_dark(false);
+    let mut failed = dashboard_sample();
+    failed.probes.qualities.insert("203.0.113.7".into(), Quality::Failed(vec![(ip_quality::Source::IdentMe, ip_quality::Failure::Timeout), (ip_quality::Source::IpApiCom, ip_quality::Failure::RateLimited)]));
+    cards::apply(&app, &failed);
+    frame(&app, &surface, dir, "dashboard-sheet-ip-failed")?;
+
+    // ServiceManageView: a drag moves a row, a press turns it off.
+    dash.invoke_open("manage".into());
+    cards::apply(&app, &s);
+    frame(&app, &surface, dir, "dashboard-sheet-manage-again")?;
+    calls.borrow_mut().clear();
+    let button = slint::platform::PointerEventButton::Left;
+    let at = |y: f32| slint::LogicalPosition::new(900.0, y);
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: at(110.0) });
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position: at(110.0), button });
+    for y in [130.0, 170.0, 215.0, 240.0] {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: at(y) });
+    }
+    frame(&app, &surface, dir, "dashboard-sheet-manage-dragged")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position: at(240.0), button });
+    assert_eq!(*calls.borrow(), [("dashboard-services".to_string(), vec!["move".to_string(), s.probes.services[0].target.to_string(), "2".to_string()])]);
+    calls.borrow_mut().clear();
+    click(900.0, 110.0);
+    assert_eq!(calls.borrow()[0].1[0], "toggle");
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    frame(&app, &surface, dir, "dashboard-sheet-closed")?;
+    assert_eq!(dash.get_sheet(), "");
+
+    // Text at 120 % and English, whose words run longer.
+    app.global::<crate::Appearance>().set_text_scale(1.2);
+    frame(&app, &surface, dir, "dashboard-large-text")?;
+    app.global::<crate::Appearance>().set_text_scale(1.0);
+    for code in ["en", "ru"] {
+        app.set_locale(code.into());
+        crate::i18n::select(code);
+        slint::select_bundled_translation(code).unwrap();
+        let global = app.global::<crate::I18n>();
+        global.set_revision(global.get_revision() + 1);
+        for (page, width, height) in [("", 1176, 816), ("-wide", 1440, 960)] {
+            surface.set_size(PhysicalSize::new(width, height));
+            cards::apply(&app, &s);
+            frame(&app, &surface, dir, &format!("dashboard-{code}{page}"))?;
+        }
+        for sheet in ["memory", "services"] {
+            dash.invoke_open(sheet.into());
+            frame(&app, &surface, dir, &format!("dashboard-sheet-{sheet}-{code}"))?;
+        }
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    }
+    Ok(())
+}
+
 fn dashboard_summaries(
     app: &AppWindow,
     surface: &MinimalSoftwareWindow,

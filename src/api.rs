@@ -293,7 +293,8 @@ impl Api {
         core.call("dns.clearCache", Value::Null)?;
         Ok(())
     }
-    pub fn traffic(&self, only_proxy: bool) -> Result<Option<(u64, u64, u64)>> {
+    /// The current rates and the totals, upload first.
+    pub fn traffic(&self, only_proxy: bool) -> Result<Option<[u64; 4]>> {
         let Some(core) = &self.event_core else {
             return Ok(None);
         };
@@ -306,11 +307,12 @@ impl Api {
             serde_json::json!({"only-proxy":only_proxy}),
         )?;
         let read = |v: &Value, k: &str| v[k].as_u64().context("内核流量计数无效");
-        Ok(Some((
+        Ok(Some([
             read(&current, "up")?,
             read(&current, "down")?,
-            read(&total, "up")?.saturating_add(read(&total, "down")?),
-        )))
+            read(&total, "up")?,
+            read(&total, "down")?,
+        ]))
     }
     pub fn logs(&self) -> Result<reqwest::blocking::Response> {
         let mut req = self
@@ -321,6 +323,13 @@ impl Api {
             req = req.bearer_auth(&self.secret);
         }
         Ok(req.send()?.error_for_status()?)
+    }
+    /// getMemoryStats; an external controller only tells what it has in use.
+    pub fn memory_stats(&self) -> Result<MemoryStats> {
+        match &self.event_core {
+            Some(core) => Ok(serde_json::from_value(core.call("core.memory", Value::Null)?)?),
+            None => Ok(MemoryStats { rss: self.memory()?, ..MemoryStats::default() }),
+        }
     }
     pub fn memory(&self) -> Result<u64> {
         use std::io::{BufRead, BufReader, Read};
@@ -335,6 +344,22 @@ impl Api {
             .read_until(b'\n', &mut line)?;
         let value: Value = serde_json::from_slice(&line)?;
         value["inuse"].as_u64().context("内核未提供内存数据")
+    }
+}
+
+/// CoreMemoryStats.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct MemoryStats {
+    pub rss: u64,
+    pub heap_inuse: u64,
+    pub heap_idle: u64,
+    pub stack_inuse: u64,
+    pub runtime_other: u64,
+}
+impl MemoryStats {
+    pub fn runtime_total(&self) -> u64 {
+        self.heap_inuse + self.heap_idle + self.stack_inuse + self.runtime_other
     }
 }
 

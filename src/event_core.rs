@@ -208,6 +208,8 @@ mod windows {
         write: Mutex<()>,
         pending: Mutex<HashMap<String, SyncSender<Value>>>,
         delays: Mutex<crate::delay::Events>,
+        /// The latest routeChanged; only the newest counters matter.
+        route: Mutex<Option<Value>>,
         logs: Mutex<LogInbox>,
         quit: AtomicBool,
         sequence: AtomicU64,
@@ -257,6 +259,9 @@ mod windows {
                 .lock()
                 .map(|mut d| d.take())
                 .unwrap_or_default()
+        }
+        pub fn take_route(&self) -> Option<Value> {
+            self.0.inner.route.lock().ok()?.take()
         }
         pub fn dropped(&self) -> u64 {
             self.0.inner.dropped.load(Ordering::Relaxed)
@@ -433,11 +438,17 @@ mod windows {
                     } else if value["method"] == "message" {
                         for message in value["arguments"].as_array().into_iter().flatten() {
                             if let Some(kind) = message["type"].as_str().filter(|s| {
-                                matches!(*s, "request" | "requestTraffic" | "dns" | "delay" | "log")
+                                matches!(*s, "request" | "requestTraffic" | "dns" | "delay" | "log" | "routeChanged")
                             }) {
                                 if kind == "log" {
                                     if let Ok(mut logs) = inner.logs.lock() {
                                         logs.offer(&message["data"]);
+                                    }
+                                    continue;
+                                }
+                                if kind == "routeChanged" {
+                                    if let Ok(mut route) = inner.route.lock() {
+                                        *route = Some(message["data"].clone());
                                     }
                                     continue;
                                 }
@@ -704,6 +715,7 @@ mod windows {
                 write: Mutex::new(()),
                 pending: Mutex::new(HashMap::new()),
                 delays: Default::default(),
+                route: Default::default(),
                 logs: Default::default(),
                 quit: AtomicBool::new(false),
                 sequence: AtomicU64::new(1),
@@ -748,6 +760,9 @@ impl Client {
     }
     pub fn take_logs(&self) -> Vec<String> {
         Vec::new()
+    }
+    pub fn take_route(&self) -> Option<Value> {
+        None
     }
     pub fn dropped(&self) -> u64 {
         0
@@ -874,6 +889,69 @@ mod tests {
         let error = decrypt_config(&core, &home, &fixtures.join("encrypted.yaml"), other.trim()).unwrap_err();
         assert!(!error.message.contains(other.trim()), "error must not echo the key");
         let _ = fs::remove_dir_all(&home);
+    }
+    /// The dashboard's probes against the real core. Every route ends in
+    /// REJECT, so nothing leaves the machine and each answer is a failure.
+    #[test]
+    #[ignore = "requires the locally bundled FlClashCore.exe"]
+    fn native_core_answers_the_dashboard_probes() {
+        use crate::{probes::{Core, Probes}, routed_probe::Phase, service_probe::TARGETS};
+        let home = std::env::temp_dir().join(format!("flclash-probe-test-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+        fs::create_dir_all(&home).unwrap();
+        let free = || TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let (control, mixed) = (free(), free());
+        let runtime = home.join("runtime.yaml");
+        fs::write(&runtime, format!("proxies: []\nproxy-groups:\n  - name: 选择\n    type: select\n    proxies: [REJECT, DIRECT]\nrules: ['MATCH,选择']\nmixed-port: {}\nexternal-controller: {control}\nsecret: fixture-secret\n", mixed.port())).unwrap();
+        let Host { child, client, events: _events } = start(&bundled().expect("event core"), &home, &runtime, &format!("http://{control}"), "fixture-secret", json!({}), crate::delay::TIMEOUT, false).unwrap();
+        struct Guard(CoreChild);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let guard = Guard(child);
+        let api = crate::api::Api::new(&format!("http://{control}"), "fixture-secret").unwrap().with_events(client.clone());
+        let ready = Instant::now();
+        while api.get(&["version"]).is_err() {
+            assert!(ready.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        // The calls themselves: a core without them would fail here.
+        client.call("route.watch", json!({"watch": true})).unwrap();
+        client.call("probe.services", crate::service_probe::check_arguments("google", false)).unwrap();
+        client.call("probe.outboundIp", crate::service_probe::ip_arguments("选择")).unwrap();
+        // Only the core can name an exit, so its own hits go back to it.
+        let routed = client.call("probe.services", crate::service_probe::check_arguments("google", true)).unwrap();
+        let answer = crate::service_probe::check_answer("google", &routed).unwrap();
+        assert!(!answer.hits.is_empty(), "{routed}");
+        let mut moved = answer.hits.clone();
+        moved[0].exit = "elsewhere".into();
+        let held = client.call("route.check", json!({"routes": [answer.hits, moved]})).unwrap();
+        assert_eq!(held["held"], json!([true, false]), "{routed}");
+        let memory = api.memory_stats().unwrap();
+        assert!(memory.rss > memory.heap_inuse && memory.heap_inuse > 0);
+        let mut probes = Probes::new(&home);
+        probes.connect(Core::Native(client.clone()));
+        let shown = [&TARGETS[0], &TARGETS[1]];
+        let begun = Instant::now();
+        loop {
+            probes.watch(true, &shown, &[]);
+            probes.tick();
+            if let Some(route) = client.take_route() {
+                probes.route_changed(&route);
+            }
+            let view = probes.view(&[], &[]);
+            if view.services[..2].iter().all(|s| s.phase == Phase::Failed || s.check.is_some()) && view.outbound.phase == Phase::Failed {
+                assert!(view.outbound.ip.is_empty());
+                assert!(view.services[2].check.is_none(), "an unseen service is not checked");
+                break;
+            }
+            assert!(begun.elapsed() < Duration::from_secs(40), "{:?} {:?}", view.outbound.phase, view.services[..2].iter().map(|s| (s.phase, s.check.is_some())).collect::<Vec<_>>());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        drop(guard);
+        let _ = fs::remove_dir_all(home);
     }
     #[test]
     #[ignore = "requires the locally bundled FlClashCore.exe"]
@@ -1246,11 +1324,11 @@ mod tests {
         let all_traffic = api.traffic(false).unwrap().unwrap();
         let proxy_traffic = api.traffic(true).unwrap().unwrap();
         assert!(
-            all_traffic.2 > 0,
+            all_traffic[2] > 0,
             "direct requests must contribute to all-traffic totals"
         );
         assert_eq!(
-            proxy_traffic.2, 0,
+            proxy_traffic[2], 0,
             "DIRECT traffic must not be counted as proxy traffic"
         );
         // The short connection has already disappeared from the active snapshot, but remains in history.

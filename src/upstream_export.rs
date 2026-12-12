@@ -170,6 +170,9 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "checkCertificate": s.requests.check_certificate,
             "userAgents": s.requests.user_agents,
             "filters": s.config_resources.filters,
+            "serviceOrder": s.dashboard_view.service_order,
+            "disabledServices": s.dashboard_view.disabled_services,
+            "hideIp": s.dashboard_view.hide_ip,
         },
         "themeProps": {
             "primaryColor": a.primary_color,
