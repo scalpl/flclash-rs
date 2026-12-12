@@ -969,9 +969,8 @@ fn mitm_modules<R: std::io::Read + std::io::Seek>(db: &Connection, archive: &mut
             if let Some(bytes) = entry(archive, &format!("mitm/modules/{}.txt", row.id))? {
                 saved.bodies.insert(row.id.to_string(), String::from_utf8(bytes).context("原版 MITM 模块不是 UTF-8")?);
             }
-            // mitmAttachments leaves out an inline resource, which has no file.
-            for (key, name) in row.attachments() {
-                if key.starts_with("inline:") || saved.attachments.contains_key(&name) || name.contains(['/', '\\']) {
+            for name in row.attachments().into_values() {
+                if saved.attachments.contains_key(&name) || name.contains(['/', '\\']) {
                     continue;
                 }
                 if let Some(bytes) = entry(archive, &format!("mitm/resources/{name}"))? {

@@ -4581,8 +4581,8 @@ msgid "模块正文已变化，未应用旧下载结果"
 msgstr "Содержимое модуля изменилось; прежний результат загрузки не применён"
 
 #. mitm/manager.rs:867
-msgid "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入"
-msgstr "Модуль сохранён; обычные правила применяются к ядру программы, перезаписи и скрипты пока не выполняются"
+msgid "模块已保存"
+msgstr "Модуль сохранён"
 
 #. mitm/manager.rs:870
 msgid "模块已保存；{} 项资源下载失败，保留可用的旧缓存"
@@ -4596,7 +4596,7 @@ msgstr "Модуль не является текстом UTF-8"
 msgid "附件名称已存在，请重新打开规则草稿"
 msgstr "Такое имя вложения уже есть; откройте черновик правила снова"
 
-#. mitm/manager.rs:922
+#. mitm/manager.rs:928
 msgid "MITM 文件超过 16 MiB"
 msgstr "Файл MITM больше 16 МиБ"
 
@@ -4644,51 +4644,51 @@ msgstr "Модуль MITM удалён"
 msgid "MITM 模块同步地址已变化，丢弃旧下载结果"
 msgstr "Адрес синхронизации модуля MITM изменился; прежний результат загрузки отброшен"
 
-#. mitm/modules.rs:352
+#. mitm/modules.rs:354
 msgid "MITM 模块顺序与当前列表不一致"
 msgstr "Порядок модулей MITM не совпадает с текущим списком"
 
-#. mitm/modules.rs:361
+#. mitm/modules.rs:363
 msgid "MITM 资源超过 16 MiB"
 msgstr "Ресурс MITM больше 16 МиБ"
 
-#. mitm/modules.rs:367
+#. mitm/modules.rs:369
 msgid "MITM 资源缓存内容与哈希不符"
 msgstr "Кэшированный ресурс MITM не совпадает с хешем"
 
-#. mitm/modules.rs:408
+#. mitm/modules.rs:410
 msgid "MITM 资源地址不是 HTTP/HTTPS"
 msgstr "Адрес ресурса MITM не HTTP/HTTPS"
 
-#. mitm/modules.rs:434
+#. mitm/modules.rs:436
 msgid "远程模块不保存本地附件"
 msgstr "Удалённые модули не хранят локальные вложения"
 
-#. mitm/modules.rs:451
+#. mitm/modules.rs:453
 msgid "MITM 模块同步地址已变化"
 msgstr "Адрес синхронизации модуля MITM изменился"
 
-#. mitm/modules.rs:572
+#. mitm/modules.rs:574
 msgid "MITM 清理路径越界"
 msgstr "Путь очистки MITM вне допустимых пределов"
 
-#. mitm/modules.rs:621
+#. mitm/modules.rs:624
 msgid "MITM 资源缓存文件名无效"
 msgstr "Неверное имя файла кэша ресурса MITM"
 
-#. mitm/modules.rs:680
+#. mitm/modules.rs:683
 msgid "MITM 资源下载失败，请检查网络或证书"
 msgstr "Не удалось загрузить ресурс MITM; проверьте сеть или сертификат"
 
-#. mitm/modules.rs:682
+#. mitm/modules.rs:685
 msgid "MITM 资源下载失败：HTTP {}"
 msgstr "Не удалось загрузить ресурс MITM: HTTP {}"
 
-#. mitm/modules.rs:701
+#. mitm/modules.rs:704
 msgid "MITM 资源使用不支持的响应压缩"
 msgstr "Ресурс MITM использует неподдерживаемое сжатие ответа"
 
-#. mitm/modules.rs:710
+#. mitm/modules.rs:713
 msgid "读取 MITM 资源失败"
 msgstr "Не удалось прочитать ресурс MITM"
 
@@ -7153,8 +7153,8 @@ msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Модули Stash не принимают правила INI напрямую; правило скопировано"
 
 #. worker.rs:2590
-msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
-msgstr "Черновик правила открыт; при сохранении он войдёт в модуль. Перезаписи пока не выполняются"
+msgid "规则草稿已打开，保存后加入模块"
+msgstr "Черновик правила открыт; сохраните его, чтобы добавить в модуль"
 
 #. worker.rs:2606
 msgid "当前交换记录没有可复制的响应内容"
@@ -7867,6 +7867,10 @@ msgstr "Хронология"
 #. runtime
 msgid "信息"
 msgstr "Сведения"
+
+#. runtime
+msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
+msgstr "Черновик правила открыт; при сохранении он войдёт в модуль. Перезаписи пока не выполняются"
 
 #. runtime
 msgid "尚未连接内核，请在设置中填写控制器地址"

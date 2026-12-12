@@ -4581,8 +4581,8 @@ msgid "模块正文已变化，未应用旧下载结果"
 msgstr "모듈 내용이 변경되어 이전 다운로드 결과가 적용되지 않았습니다"
 
 #. mitm/manager.rs:867
-msgid "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入"
-msgstr "모듈이 저장되었습니다. 일반 규칙은 이 프로그램의 코어에 적용되지만 재작성과 스크립트는 아직 실행되지 않습니다"
+msgid "模块已保存"
+msgstr "모듈을 저장했습니다"
 
 #. mitm/manager.rs:870
 msgid "模块已保存；{} 项资源下载失败，保留可用的旧缓存"
@@ -4596,7 +4596,7 @@ msgstr "모듈이 UTF-8 텍스트가 아닙니다"
 msgid "附件名称已存在，请重新打开规则草稿"
 msgstr "이미 있는 첨부 이름입니다. 규칙 초안을 다시 여세요"
 
-#. mitm/manager.rs:922
+#. mitm/manager.rs:928
 msgid "MITM 文件超过 16 MiB"
 msgstr "MITM 파일이 16 MiB를 초과합니다"
 
@@ -4644,51 +4644,51 @@ msgstr "MITM 모듈이 삭제되었습니다"
 msgid "MITM 模块同步地址已变化，丢弃旧下载结果"
 msgstr "MITM 모듈 동기화 주소가 변경되어 이전 다운로드 결과는 버려집니다"
 
-#. mitm/modules.rs:352
+#. mitm/modules.rs:354
 msgid "MITM 模块顺序与当前列表不一致"
 msgstr "MITM 모듈 순서가 현재 목록과 일치하지 않습니다"
 
-#. mitm/modules.rs:361
+#. mitm/modules.rs:363
 msgid "MITM 资源超过 16 MiB"
 msgstr "MITM 리소스가 16 MiB를 초과합니다"
 
-#. mitm/modules.rs:367
+#. mitm/modules.rs:369
 msgid "MITM 资源缓存内容与哈希不符"
 msgstr "캐시된 MITM 리소스가 해시와 일치하지 않습니다"
 
-#. mitm/modules.rs:408
+#. mitm/modules.rs:410
 msgid "MITM 资源地址不是 HTTP/HTTPS"
 msgstr "MITM 리소스 주소가 HTTP/HTTPS가 아닙니다"
 
-#. mitm/modules.rs:434
+#. mitm/modules.rs:436
 msgid "远程模块不保存本地附件"
 msgstr "원격 모듈은 로컬 첨부를 보관하지 않습니다"
 
-#. mitm/modules.rs:451
+#. mitm/modules.rs:453
 msgid "MITM 模块同步地址已变化"
 msgstr "MITM 모듈 동기화 주소가 변경되었습니다"
 
-#. mitm/modules.rs:572
+#. mitm/modules.rs:574
 msgid "MITM 清理路径越界"
 msgstr "MITM 정리 경로가 범위를 벗어났습니다"
 
-#. mitm/modules.rs:621
+#. mitm/modules.rs:624
 msgid "MITM 资源缓存文件名无效"
 msgstr "MITM 리소스 캐시 파일 이름이 잘못되었습니다"
 
-#. mitm/modules.rs:680
+#. mitm/modules.rs:683
 msgid "MITM 资源下载失败，请检查网络或证书"
 msgstr "MITM 리소스 다운로드 실패, 네트워크나 인증서를 확인하세요"
 
-#. mitm/modules.rs:682
+#. mitm/modules.rs:685
 msgid "MITM 资源下载失败：HTTP {}"
 msgstr "MITM 리소스 다운로드 실패: HTTP {}"
 
-#. mitm/modules.rs:701
+#. mitm/modules.rs:704
 msgid "MITM 资源使用不支持的响应压缩"
 msgstr "MITM 리소스가 지원되지 않는 응답 압축을 사용합니다"
 
-#. mitm/modules.rs:710
+#. mitm/modules.rs:713
 msgid "读取 MITM 资源失败"
 msgstr "MITM 리소스 읽기 실패"
 
@@ -7153,8 +7153,8 @@ msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Stash 모듈은 INI 규칙을 직접 받지 않아 규칙을 복사했습니다"
 
 #. worker.rs:2590
-msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
-msgstr "규칙 초안을 열었습니다. 저장하면 모듈에 추가됩니다. 재작성은 아직 실행되지 않습니다"
+msgid "规则草稿已打开，保存后加入模块"
+msgstr "규칙 초안을 열었습니다. 저장하면 모듈에 추가됩니다"
 
 #. worker.rs:2606
 msgid "当前交换记录没有可复制的响应内容"
@@ -7867,6 +7867,10 @@ msgstr "타임라인"
 #. runtime
 msgid "信息"
 msgstr "정보"
+
+#. runtime
+msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
+msgstr "규칙 초안을 열었습니다. 저장하면 모듈에 추가됩니다. 재작성은 아직 실행되지 않습니다"
 
 #. runtime
 msgid "尚未连接内核，请在设置中填写控制器地址"

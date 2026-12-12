@@ -2587,7 +2587,7 @@ impl Worker {
                     self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
                     self.status = "Stash 模块不支持直接追加 INI 规则，规则已复制".into();
                 } else {
-                    self.status = "规则草稿已打开，保存后加入模块；重写执行尚未接入".into();
+                    self.status = "规则草稿已打开，保存后加入模块".into();
                 }
                 return Ok(());
             }

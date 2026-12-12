@@ -864,7 +864,7 @@ impl Manager {
             self.offer(&saved)?;
         }
         self.state().note = if done.failed == 0 {
-            "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入".into()
+            "模块已保存".into()
         } else {
             format!(
                 "模块已保存；{} 项资源下载失败，保留可用的旧缓存",
@@ -893,18 +893,24 @@ fn download(job: Job, data: &std::path::Path, proxy: Option<&str>) -> Result<Dow
         attached.insert(name.clone(), cached);
     }
     let content = module::parse(&text, &job.module.arguments, &known);
-    let urls = if job.resources_only {
+    let urls: BTreeSet<String> = if job.resources_only {
         content
             .resource_urls
             .difference(&job.module.resources.keys().cloned().collect())
             .cloned()
             .collect()
     } else {
-        content.resource_urls
+        content.resource_urls.clone()
     };
     let (mut resources, failed) =
         repo.fetch_resources(&urls, &known, |url| modules::fetch_resource(url, proxy))?;
     resources.extend(attached);
+    // _writeInline: the scripts the module carries in its text.
+    for (key, script) in &content.inline_resources {
+        if !(job.resources_only && job.module.resources.contains_key(key)) {
+            resources.insert(key.clone(), repo.store_resource(key, script.as_bytes())?);
+        }
+    }
     Ok(Download {
         job,
         text,
@@ -944,5 +950,66 @@ fn new_module(name: String, url: Option<String>) -> Module {
         name,
         url,
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod inline_script_tests {
+    use super::*;
+    use crate::profile_ops::tests::Fixture;
+
+    const SOURCE: &str = "name: Inline\narguments:\n  host:\n    type: input\n    default: a.test\nhttp:\n  script:\n    - match: ^https?://a\\.test/list\n      name: inline\n      type: response\nscript-providers:\n  inline:\n    payload: $done({\"host\":\"${args.host}\"})\n";
+
+    fn settle(manager: &mut Manager) {
+        for _ in 0..500 {
+            manager.tick(None, true, &serde_yaml::Value::Null, 0).unwrap();
+            if manager.running.is_none() && manager.queue.is_empty() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the module task did not finish");
+    }
+    fn script(data: &std::path::Path, row: &Module) -> String {
+        let (key, name) = row.resources.first_key_value().unwrap();
+        assert!(key.starts_with(module::INLINE_RESOURCE));
+        std::fs::read_to_string(data.join("mitm/resources").join(name)).unwrap()
+    }
+
+    /// 'a script a module carries in its text is written out', then follows an
+    /// argument and comes back after a restore that leaves it out.
+    #[test]
+    fn a_script_a_module_carries_is_written_out_and_comes_back_after_a_restore() {
+        let fixture = Fixture::new();
+        let data = fixture.0.dir.clone();
+        let mut manager = Manager::new(data.clone());
+        manager.command("module-new", &[]).unwrap();
+        manager.command("module-save", &["".into(), SOURCE.into()]).unwrap();
+        settle(&mut manager);
+        let row = manager.repo().unwrap().list().unwrap().remove(0);
+        assert_eq!(script(&data, &row), r#"$done({"host":"a.test"})"#);
+        assert_eq!(row.scripts, 1);
+        assert!(row.attachments().is_empty(), "it is not one of the user's attachments");
+
+        manager.command("module-argument", &[row.id.to_string(), "host".into(), "b.test".into()]).unwrap();
+        settle(&mut manager);
+        let row = manager.row(row.id).unwrap();
+        assert_eq!(row.resources.len(), 2, "setArguments keeps the earlier one until the module is saved");
+        let content = module::parse(&manager.repo().unwrap().read(row.id).unwrap(), &row.arguments, &row.resources);
+        assert!(content.skipped.is_empty());
+        let current = &row.resources[content.inline_resources.keys().next().unwrap()];
+        assert_eq!(std::fs::read_to_string(data.join("mitm/resources").join(current)).unwrap(), r#"$done({"host":"b.test"})"#);
+
+        let saved = crate::mitm::backup::capture(&data, usize::MAX).unwrap().unwrap();
+        assert!(saved.attachments.is_empty(), "mitmAttachments leaves it out");
+        let other = Fixture::new();
+        let target = other.0.dir.clone();
+        saved.install(&target, false).unwrap().commit();
+        let mut restored = Manager::new(target.clone());
+        restored.request_scan();
+        settle(&mut restored);
+        let row = restored.repo().unwrap().list().unwrap().remove(0);
+        assert_eq!(script(&target, &row), r#"$done({"host":"b.test"})"#);
+        assert_eq!(row.resources.len(), 1);
     }
 }

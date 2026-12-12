@@ -4581,8 +4581,8 @@ msgid "模块正文已变化，未应用旧下载结果"
 msgstr "モジュールの内容が変更されたため、以前のダウンロード結果は適用されませんでした"
 
 #. mitm/manager.rs:867
-msgid "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入"
-msgstr "モジュールを保存しました。通常のルールはこのプログラムのコアに適用されますが、書き換えとスクリプトはまだ実行されません"
+msgid "模块已保存"
+msgstr "モジュールを保存しました"
 
 #. mitm/manager.rs:870
 msgid "模块已保存；{} 项资源下载失败，保留可用的旧缓存"
@@ -4596,7 +4596,7 @@ msgstr "モジュールが UTF-8 テキストではありません"
 msgid "附件名称已存在，请重新打开规则草稿"
 msgstr "添付ファイル名はすでに存在します。ルールの下書きをもう一度開いてください"
 
-#. mitm/manager.rs:922
+#. mitm/manager.rs:928
 msgid "MITM 文件超过 16 MiB"
 msgstr "MITM ファイルが 16 MiB を超えています"
 
@@ -4644,51 +4644,51 @@ msgstr "MITM モジュールは削除されました"
 msgid "MITM 模块同步地址已变化，丢弃旧下载结果"
 msgstr "MITM モジュールの同期先が変更されたため、以前のダウンロード結果は破棄されます"
 
-#. mitm/modules.rs:352
+#. mitm/modules.rs:354
 msgid "MITM 模块顺序与当前列表不一致"
 msgstr "MITM モジュールの並び順が現在の一覧と一致しません"
 
-#. mitm/modules.rs:361
+#. mitm/modules.rs:363
 msgid "MITM 资源超过 16 MiB"
 msgstr "MITM リソースが 16 MiB を超えています"
 
-#. mitm/modules.rs:367
+#. mitm/modules.rs:369
 msgid "MITM 资源缓存内容与哈希不符"
 msgstr "キャッシュされた MITM リソースがハッシュと一致しません"
 
-#. mitm/modules.rs:408
+#. mitm/modules.rs:410
 msgid "MITM 资源地址不是 HTTP/HTTPS"
 msgstr "MITM リソースのアドレスが HTTP/HTTPS ではありません"
 
-#. mitm/modules.rs:434
+#. mitm/modules.rs:436
 msgid "远程模块不保存本地附件"
 msgstr "リモートモジュールはローカルの添付ファイルを保持しません"
 
-#. mitm/modules.rs:451
+#. mitm/modules.rs:453
 msgid "MITM 模块同步地址已变化"
 msgstr "MITM モジュールの同期先が変更されました"
 
-#. mitm/modules.rs:572
+#. mitm/modules.rs:574
 msgid "MITM 清理路径越界"
 msgstr "MITM のクリーンアップパスが範囲外です"
 
-#. mitm/modules.rs:621
+#. mitm/modules.rs:624
 msgid "MITM 资源缓存文件名无效"
 msgstr "MITM リソースのキャッシュファイル名が無効です"
 
-#. mitm/modules.rs:680
+#. mitm/modules.rs:683
 msgid "MITM 资源下载失败，请检查网络或证书"
 msgstr "MITM リソースのダウンロードに失敗しました。ネットワークまたは証明書を確認してください"
 
-#. mitm/modules.rs:682
+#. mitm/modules.rs:685
 msgid "MITM 资源下载失败：HTTP {}"
 msgstr "MITM リソースのダウンロードに失敗しました：HTTP {}"
 
-#. mitm/modules.rs:701
+#. mitm/modules.rs:704
 msgid "MITM 资源使用不支持的响应压缩"
 msgstr "MITM リソースが対応していない応答圧縮を使っています"
 
-#. mitm/modules.rs:710
+#. mitm/modules.rs:713
 msgid "读取 MITM 资源失败"
 msgstr "MITM リソースの読み込みに失敗しました"
 
@@ -7153,8 +7153,8 @@ msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Stash モジュールは INI ルールを直接受け付けないため、ルールをコピーしました"
 
 #. worker.rs:2590
-msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
-msgstr "ルールの下書きを開きました。保存するとモジュールに追加されます。書き換えはまだ実行されません"
+msgid "规则草稿已打开，保存后加入模块"
+msgstr "ルールの下書きを開きました。保存するとモジュールに追加されます"
 
 #. worker.rs:2606
 msgid "当前交换记录没有可复制的响应内容"
@@ -7867,6 +7867,10 @@ msgstr "タイムライン"
 #. runtime
 msgid "信息"
 msgstr "情報"
+
+#. runtime
+msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
+msgstr "ルールの下書きを開きました。保存するとモジュールに追加されます。書き換えはまだ実行されません"
 
 #. runtime
 msgid "尚未连接内核，请在设置中填写控制器地址"

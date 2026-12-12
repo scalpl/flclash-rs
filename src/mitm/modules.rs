@@ -88,7 +88,7 @@ impl Module {
         } else {
             self.resources
                 .iter()
-                .filter(|(key, _)| !resource_url(key))
+                .filter(|(key, _)| !resource_url(key) && !key.starts_with(module::INLINE_RESOURCE))
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect()
         }
@@ -339,7 +339,9 @@ impl Repository {
         row.take_content(&content);
         let missing = content
             .resource_urls
-            .difference(&row.resources.keys().cloned().collect())
+            .iter()
+            .chain(content.inline_resources.keys())
+            .filter(|key| !row.resources.contains_key(*key))
             .cloned()
             .collect();
         self.index(&rows)?;
@@ -583,6 +585,7 @@ fn empty(c: &Content) -> bool {
         && c.mitm == super::MitmRules::default()
         && c.rules.is_empty()
         && c.resource_urls.is_empty()
+        && c.inline_resources.is_empty()
         && c.skipped.is_empty()
         && !c.asks_consent()
 }

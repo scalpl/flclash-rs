@@ -4581,8 +4581,8 @@ msgid "模块正文已变化，未应用旧下载结果"
 msgstr "Le contenu du module a changé ; l'ancien résultat de téléchargement n'a pas été appliqué"
 
 #. mitm/manager.rs:867
-msgid "模块已保存；普通规则会用于自有内核，重写与脚本执行尚未接入"
-msgstr "Module enregistré ; les règles simples s'appliquent au noyau de ce programme, les réécritures et scripts ne s'exécutent pas encore"
+msgid "模块已保存"
+msgstr "Module enregistré"
 
 #. mitm/manager.rs:870
 msgid "模块已保存；{} 项资源下载失败，保留可用的旧缓存"
@@ -4596,7 +4596,7 @@ msgstr "Le module n'est pas du texte UTF-8"
 msgid "附件名称已存在，请重新打开规则草稿"
 msgstr "Le nom de la pièce jointe existe déjà ; rouvrez le brouillon de la règle"
 
-#. mitm/manager.rs:922
+#. mitm/manager.rs:928
 msgid "MITM 文件超过 16 MiB"
 msgstr "Le fichier MITM dépasse 16 Mio"
 
@@ -4644,51 +4644,51 @@ msgstr "Le module MITM a été supprimé"
 msgid "MITM 模块同步地址已变化，丢弃旧下载结果"
 msgstr "L'adresse de synchronisation du module MITM a changé ; l'ancien résultat de téléchargement est abandonné"
 
-#. mitm/modules.rs:352
+#. mitm/modules.rs:354
 msgid "MITM 模块顺序与当前列表不一致"
 msgstr "L'ordre des modules MITM ne correspond pas à la liste actuelle"
 
-#. mitm/modules.rs:361
+#. mitm/modules.rs:363
 msgid "MITM 资源超过 16 MiB"
 msgstr "La ressource MITM dépasse 16 Mio"
 
-#. mitm/modules.rs:367
+#. mitm/modules.rs:369
 msgid "MITM 资源缓存内容与哈希不符"
 msgstr "La ressource MITM en cache ne correspond pas à son hachage"
 
-#. mitm/modules.rs:408
+#. mitm/modules.rs:410
 msgid "MITM 资源地址不是 HTTP/HTTPS"
 msgstr "L'adresse de la ressource MITM n'est pas HTTP/HTTPS"
 
-#. mitm/modules.rs:434
+#. mitm/modules.rs:436
 msgid "远程模块不保存本地附件"
 msgstr "Les modules distants ne conservent pas de pièces jointes locales"
 
-#. mitm/modules.rs:451
+#. mitm/modules.rs:453
 msgid "MITM 模块同步地址已变化"
 msgstr "L'adresse de synchronisation du module MITM a changé"
 
-#. mitm/modules.rs:572
+#. mitm/modules.rs:574
 msgid "MITM 清理路径越界"
 msgstr "Chemin de nettoyage MITM hors limites"
 
-#. mitm/modules.rs:621
+#. mitm/modules.rs:624
 msgid "MITM 资源缓存文件名无效"
 msgstr "Nom de fichier de cache de ressource MITM invalide"
 
-#. mitm/modules.rs:680
+#. mitm/modules.rs:683
 msgid "MITM 资源下载失败，请检查网络或证书"
 msgstr "Échec du téléchargement de la ressource MITM ; vérifiez le réseau ou le certificat"
 
-#. mitm/modules.rs:682
+#. mitm/modules.rs:685
 msgid "MITM 资源下载失败：HTTP {}"
 msgstr "Échec du téléchargement de la ressource MITM : HTTP {}"
 
-#. mitm/modules.rs:701
+#. mitm/modules.rs:704
 msgid "MITM 资源使用不支持的响应压缩"
 msgstr "La ressource MITM utilise une compression de réponse non prise en charge"
 
-#. mitm/modules.rs:710
+#. mitm/modules.rs:713
 msgid "读取 MITM 资源失败"
 msgstr "La lecture de la ressource MITM a échoué"
 
@@ -7153,8 +7153,8 @@ msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Les modules Stash n'acceptent pas directement les règles INI ; la règle a été copiée"
 
 #. worker.rs:2590
-msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
-msgstr "Brouillon de règle ouvert ; il rejoint le module à l'enregistrement. Les réécritures ne s'exécutent pas encore"
+msgid "规则草稿已打开，保存后加入模块"
+msgstr "Brouillon de règle ouvert ; enregistrez-le pour l’ajouter au module"
 
 #. worker.rs:2606
 msgid "当前交换记录没有可复制的响应内容"
@@ -7867,6 +7867,10 @@ msgstr "Chronologie"
 #. runtime
 msgid "信息"
 msgstr "Infos"
+
+#. runtime
+msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
+msgstr "Brouillon de règle ouvert ; il rejoint le module à l'enregistrement. Les réécritures ne s'exécutent pas encore"
 
 #. runtime
 msgid "尚未连接内核，请在设置中填写控制器地址"

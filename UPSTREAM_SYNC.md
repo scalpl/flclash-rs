@@ -425,3 +425,9 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/widgets/record_feed_list.dart:RecordFeedList`（行随 key 移动）→ `src/ui_models.rs:sync_feed`：新记录从顶部插入，已有行连同选区下移。
 - 差异：原版一条路由日志是一段 `SelectableText.rich`，可跨行选择；Slint 的可选文本不支持多种样式，因此目的地、错误、规则、代理、来源各自选择，右键“复制完整消息”仍可用。移动端点按打开的详情（`_showLogDetail`）不适用于桌面。
 
+## 模块自带的脚本（2026-12-12）
+
+- `lib/common/mitm_module.dart:_inline / inlineResources`（Stash `script-providers` 有 `payload` 而无 `url` 时，以 `inline:` + 正文 SHA-256 前 16 位 + `.js` 为键）→ `src/mitm/module.rs:Content::inline / inline_resources`、`src/mitm/module/stash.rs:script`。正文先展开 `${args.*}`。
+- `lib/providers/actions/mitm_modules.dart:_writeInline`（保存、更新、改参数时写出）→ `src/mitm/manager.rs:download`、`src/mitm/modules.rs:set_arguments`。
+- `mitmAttachments`（不算用户附件，不进备份）→ `Module::attachments`；恢复后由 `autoUpdate` 对应的 `Manager::tick` 发现文件缺失并重新写出。和原版一样，这一步需要开启 HTTPS 解密。
+- 在此之前添加的这类模块，需更新一次（远程）或重新保存（本地）才会写出脚本。

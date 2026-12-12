@@ -433,10 +433,15 @@ fn script(
         }
     };
     let name = t("name");
-    let path = get(providers, &name)
-        .and_then(Value::as_mapping)
+    let provider = get(providers, &name).and_then(Value::as_mapping);
+    let mut path = provider
         .map(|m| text(get(m, "url"), args, values))
         .unwrap_or_default();
+    if path.is_empty() {
+        if let Some(payload) = provider.and_then(|m| get(m, "payload")).filter(|v| v.is_string()) {
+            path = out.inline(text(Some(payload), args, values));
+        }
+    }
     let mut fields = vec![("type", kind.into())];
     if let Some(v) = get(item, if cron { "cron" } else { "match" }).filter(|v| !v.is_null()) {
         fields.push((
@@ -467,6 +472,29 @@ fn script(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 'write out a script provider that carries its payload'.
+    #[test]
+    fn writes_out_a_script_provider_that_carries_its_payload() {
+        let source = "name: Inline\nhttp:\n  script:\n    - match: ^https?://a\\.test/list\n      name: inline\n      type: response\nscript-providers:\n  inline:\n    payload: |\n      $done({})\n";
+        let none = BTreeMap::new();
+        let pending = crate::mitm::module::parse(source, &none, &none);
+        let (key, text) = pending.inline_resources.first_key_value().unwrap();
+        assert_eq!(text, "$done({})\n");
+        // mitm_module.dart: sha256 of the text, 16 digits.
+        assert!(key.starts_with("inline:") && key.ends_with(".js") && key.len() == "inline:.js".len() + 16);
+        assert!(pending.resource_urls.is_empty());
+        assert_eq!(pending.skipped.len(), 1);
+        assert_eq!(pending.skipped[0].reason, SkipReason::NotDownloaded);
+        let written = crate::mitm::module::parse(source, &none, &BTreeMap::from([(key.clone(), "in0.js".into())]));
+        assert_eq!(written.mitm.script, [r"inline = type=http-response,pattern=^https?://a\.test/list,script-path=in0.js"]);
+        assert!(written.skipped.is_empty());
+
+        // A provider with an address downloads it, whatever its payload.
+        let remote = source.replace("    payload: |", "    url: https://cdn.example.com/a.js\n    payload: |");
+        let remote = crate::mitm::module::parse(&remote, &none, &none);
+        assert!(remote.inline_resources.is_empty() && remote.resource_urls.contains("https://cdn.example.com/a.js"));
+    }
     // Exact override fixture from test/common/mitm_module_test.dart (be847366).
     const SOURCE: &str = include_str!("../../../tests/fixtures/mitm-stash.yaml");
     #[test]

@@ -91,6 +91,9 @@ pub struct Content {
     pub mitm: MitmRules,
     pub rules: Vec<String>,
     pub resource_urls: BTreeSet<String>,
+    /// What the module writes out itself, by the key its resources name it
+    /// with (inlineResources).
+    pub inline_resources: BTreeMap<String, String>,
     pub skipped: Vec<Skip>,
     /// v0.9.4 5766b05: the DNS, TUN and system proxy settings it changes.
     pub network: super::network::Network,
@@ -111,7 +114,18 @@ pub struct Content {
     /// URL rewrites judged request by request.
     pub request_rules: usize,
 }
+/// Keys of the scripts a module carries in its own text.
+pub const INLINE_RESOURCE: &str = "inline:";
 impl Content {
+    /// _inline: a script the module carries in its own text, under a key that
+    /// changes with it.
+    fn inline(&mut self, text: String) -> String {
+        let digest = ring::digest::digest(&ring::digest::SHA256, text.as_bytes());
+        let hash: String = digest.as_ref()[..8].iter().map(|b| format!("{b:02x}")).collect();
+        let key = format!("{INLINE_RESOURCE}{hash}.js");
+        self.inline_resources.insert(key.clone(), text);
+        key
+    }
     /// MitmModuleContent.asksConsent: turning it on changes what the user
     /// set for traffic it does not itself rewrite.
     pub fn asks_consent(&self) -> bool {
@@ -1637,7 +1651,7 @@ fn add_script(
         out.skip(
             section,
             line,
-            if remote {
+            if remote || path.starts_with(INLINE_RESOURCE) {
                 SkipReason::NotDownloaded
             } else {
                 SkipReason::RelativeData
