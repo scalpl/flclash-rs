@@ -809,6 +809,9 @@ pub struct Surfaces {
     pub page: u32,
     pub card: u32,
     pub side: u32,
+    /// SurfaceLevel.inset, and onSurfaceVariant.
+    pub inset: u32,
+    pub on_variant: u32,
     pub border: u32,
     pub text: u32,
     pub muted: u32,
@@ -846,6 +849,8 @@ pub fn surfaces(seed: u32, dark: bool, style: ColorStyle, pure_black: bool) -> S
         // Light: the inset level; dark: surfaceContainerLow, which keeps the
         // sidebar and tonal fills just under the cards as this app's palette had.
         side: if dark { lower(low) } else { highest.to_int() },
+        inset: if dark { lower(highest) } else { highest.to_int() },
+        on_variant: TonalPalette::of(source.hue, variant).get(if dark { 80.0 } else { 30.0 }),
         border: lower(high),
         text,
         muted,

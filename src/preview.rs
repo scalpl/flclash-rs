@@ -2244,12 +2244,14 @@ ipv6: true
     app.set_dark(false);
     app.set_page(8);
     // The font row, below the theme colours.
-    click(680.0, 637.0);
+    surface.set_size(PhysicalSize::new(1176, 1300));
+    click(680.0, 1125.0);
     frame(app, surface, dir, "theme-font-picker")?;
-    click(20.0, 790.0);
+    click(20.0, 1290.0);
     let face = families.iter().find(|f| f.as_str() == "SimSun" || f.as_str() == "Consolas").cloned().unwrap_or_else(|| families[0].clone());
     app.set_font_family(face.as_str().into());
     frame(app, surface, dir, "theme-font-applied")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     app.set_font_family("".into());
     app.set_text_scale_custom(true);
     app.set_text_scale_value(1.4);
@@ -3567,7 +3569,7 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
     crate::flags::install(&app);
-    surface.set_size(PhysicalSize::new(1176, 816));
+    surface.set_size(PhysicalSize::new(1176, 1300));
     app.show()?;
     app.set_page(8);
     let edits = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
@@ -3596,8 +3598,23 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_dark(false);
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "theme-colors-narrow")?;
-    surface.set_size(PhysicalSize::new(1176, 816));
+    surface.set_size(PhysicalSize::new(1176, 1300));
     std::fs::write(dir.join("theme-colors.txt"), "")?;
+    // The live preview's destinations, then a mode and a pure black choice.
+    for (index, name) in [(1, "proxies"), (2, "profiles"), (3, "tools")] {
+        click(632.0 + 35.7 * index as f32, 399.0);
+        if index == 2 {
+            std::thread::sleep(std::time::Duration::from_millis(90));
+            frame(&app, &surface, dir, "theme-live-sliding")?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        frame(&app, &surface, dir, &format!("theme-live-{name}"))?;
+    }
+    click(680.0, 645.0);
+    click(680.0, 816.0);
+    let picked = edits.borrow().clone();
+    assert_eq!(picked, ["theme-mode 深色 ", "appearance pure-black true"]);
+    edits.borrow_mut().clear();
     // Clicks: a swatch, the style row, a swatch's menu, the add sheet.
     click(SWATCH_X + 52.0 * 2.0, SWATCH_Y);
     pointer(SWATCH_X + 52.0 * 3.0, SWATCH_Y, slint::platform::PointerEventButton::Right);
@@ -3623,7 +3640,7 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "theme-palette-slid")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(&app, &surface, dir, "theme-palette-narrow")?;
-    surface.set_size(PhysicalSize::new(1176, 816));
+    surface.set_size(PhysicalSize::new(1176, 1300));
     app.set_dark(true);
     frame(&app, &surface, dir, "theme-palette-sliders-dark")?;
     app.set_dark(false);
@@ -3897,18 +3914,18 @@ const AUTH_OK_X: f32 = 750.0;
 const AUTH_OK_Y: f32 = 245.0;
 const AUTH_ERROR_SHIFT: f32 = 30.0;
 const SWATCH_X: f32 = 268.0;
-const SWATCH_Y: f32 = 452.0;
+const SWATCH_Y: f32 = 940.0;
 const STYLE_X: f32 = 680.0;
-const STYLE_Y: f32 = 526.0;
+const STYLE_Y: f32 = 1014.0;
 const GRID_X: f32 = 403.0;
-const GRID_Y: f32 = 540.0;
+const GRID_Y: f32 = 782.0;
 const SEGMENT_X: f32 = 455.0;
-const SEGMENT_Y: f32 = 323.0;
+const SEGMENT_Y: f32 = 565.0;
 const SEGMENT_STEP: f32 = 133.0;
 const PAD_X: f32 = 640.0;
-const PAD_Y: f32 = 450.0;
+const PAD_Y: f32 = 692.0;
 const SLIDER_X: f32 = 470.0;
-const SLIDER_Y: f32 = 413.0;
+const SLIDER_Y: f32 = 655.0;
 
 pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use crate::connection_log::Tracker;

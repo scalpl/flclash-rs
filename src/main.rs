@@ -7,6 +7,7 @@ mod app_update;
 mod i18n;
 mod app_icon;
 mod theme_color;
+mod theme_sketch;
 mod bootstrap;
 mod config_script;
 mod configuration;
@@ -1757,20 +1758,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 fn install_theme_picker(window: &AppWindow) {
     let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
     let hex6 = |c: u32| SharedString::from(&theme_color::hex(c)[1..]);
-    // _CustomColorPreview: the draft's light and dark schemes in the current style.
-    window.on_theme_preview(move |hex, style| {
-        let Some(seed) = theme_color::parse_hex(&hex) else { return ThemePreview::default() };
+    window.on_theme_hex_valid(|hex| theme_color::parse_hex(&hex).is_some());
+    window.on_theme_sketch(|what, hex, style, pure_black| {
+        let seed = theme_color::parse_hex(&hex).unwrap_or(theme_color::DEFAULT_PRIMARY_COLOR);
         let style = theme_color::ColorStyle::from_key(&style).unwrap_or_default();
-        let (l, d) = (theme_color::seeded(seed, false, style), theme_color::seeded(seed, true, style));
-        ThemePreview {
-            valid: true,
-            light: argb(l.primary),
-            light_on: argb(l.on_primary),
-            light_container: argb(l.primary_container),
-            dark: argb(d.primary),
-            dark_on: argb(d.on_primary),
-            dark_container: argb(d.primary_container),
-        }
+        theme_sketch::svg(&what, seed, style, pure_black)
+            .and_then(|text| slint::Image::load_from_svg_data(text.as_bytes()).ok())
+            .unwrap_or_default()
     });
     window.set_theme_grid(slint::ModelRc::new(slint::VecModel::from(
         theme_color::palette_grid()

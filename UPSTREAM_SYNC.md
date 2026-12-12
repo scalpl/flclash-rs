@@ -289,7 +289,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 - FlClash `lib/views/theme.dart:_PrimaryColorItem / _ColorSwatches / _ColorSwatch / _AddColorButton / _ResetButton`、`models/config.dart:ThemeProps / _readColorStyle`、`common/constant.dart:defaultPrimaryColor(s)`、`common/migration.dart:_resetThemeColors` → `src/appearance.rs`（primary-color / -add / -edit / -delete、color-style、colors-reset）与 `ui/app.slint` 主题页“主题色彩”节。
 - `plugins/dynamic_color/windows/dynamic_color_plugin.cpp:getAccentColor` → `platform::system_accent_color`（AccentColorMenu，其次 DWM ColorizationColor；未调用未公开的 DwmGetColorizationParameters），与 bootstrap.dart 一样启动时读取一次。
 - `lib/widgets/palette.dart`（_ColorGrid、_Spectrum、_HsvSliders、_GradientSlider、HexColorField）→ `theme_color::{palette_grid, hsv_of, from_hsv, hsl_of, from_hsl, spectrum_color}` 与 `ui/app.slint` 的 ThemeSlider / 自定义颜色对话框；HSV / HSL 换算按 Flutter HSVColor / HSLColor。Slint 软件渲染下渐变不带圆角，滑块两端以纯色圆帽补齐；网格与光谱的 8px 圆角同理未显示。
-- 待迁移：`theme_preview.dart:MiniScreen` 的完整缩略界面（原版为手机样式）；表面配色（tinted 的着色、surface 层级）。
+- `theme_preview.dart` 与表面配色后来已迁移，见“主题预览（2026-12-12）”与“主题表面色（2026-12-03）”。
 
 ## 请求页 HTTP 分段“应用”字段（2026-11-30）
 
@@ -431,3 +431,11 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/providers/actions/mitm_modules.dart:_writeInline`（保存、更新、改参数时写出）→ `src/mitm/manager.rs:download`、`src/mitm/modules.rs:set_arguments`。
 - `mitmAttachments`（不算用户附件，不进备份）→ `Module::attachments`；恢复后由 `autoUpdate` 对应的 `Manager::tick` 发现文件缺失并重新写出。和原版一样，这一步需要开启 HTTPS 解密。
 - 在此之前添加的这类模块，需更新一次（远程）或重新保存（本地）才会写出脚本。
+
+## 主题预览与 ICO 图标（2026-12-12）
+
+- `lib/views/theme_preview.dart:_MiniGeometry / _MiniScreenPainter / _PageSketch / MiniScreenThumb / MiniSplitScreen` → `src/theme_sketch.rs`，按原版的单位（屏宽 / 20）与颜色层级输出 SVG；圆角按 `shape.dart:AppCorner.fit`。`theme_color::Surfaces` 为此增加 `inset`（surfaceContainerHighest）与 `on_variant`（onSurfaceVariant）。
+- `ThemeLivePreview` → `ui/app.slint` 主题页首卡：168 × 9:17，底栏四项可点，300ms 缓出滑动。`PreviewChoiceGroup` → `PreviewChoice` 行，取代原来的下拉框与按钮；“跟随系统”按原版改为“自动”。
+- `theme.dart:_CustomColorPreview` → 自定义颜色对话框的两张 `screen-*` 图。
+- 差异：本程序没有导航栏样式、标签动画与液态玻璃设置，固定画原版默认的悬浮底栏与滑动；换色时没有 300ms 渐变。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
+- ICO：`image` 库开启 `ico`（复用已启用的 PNG / BMP 解码，锁文件不变），取文件中最大的一张，用于策略组图标与图标集。

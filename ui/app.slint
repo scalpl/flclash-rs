@@ -67,7 +67,6 @@ export struct MitmHostRow { text: string, index: int, selected: bool }
 export struct HostsRow { key: string, value: string, detail: string, index: int, selected: bool }
 // theme.dart _ColorSwatches: key "" follows the system; hex labels the fill.
 export struct ThemeSwatch { key: string, hex: string, fill: color, selected: bool, light-check: bool }
-export struct ThemePreview { valid: bool, light: color, light-on: color, light-container: color, dark: color, dark-on: color, dark-container: color }
 component IconAction inherits Rectangle {
     in property <image> icon;
     in property <string> label;
@@ -220,21 +219,19 @@ component ColorSwatch inherits Rectangle {
         pointer-event(e)=>{if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && root.item.key != "" {root.menu(self.mouse-x,self.mouse-y);}}
     }
 }
-// theme_preview.dart MiniScreen, drawn as this app's palette: page, a card
-// with an accent bar and a selected (container) row, and an accent button.
-component ThemeMiniScreen inherits Rectangle {
-    in property <bool> night; in property <color> accent; in property <color> on-accent; in property <color> container;
-    width:72px;height:96px;border-radius:10px;clip:true;
-    background:root.night ? Appearance.page-dark : Appearance.page-light;
-    Rectangle {x:6px;y:8px;width:60px;height:56px;border-radius:8px;background:root.night ? Appearance.card-dark : Appearance.card-light;
-        Rectangle {x:6px;y:8px;width:28px;height:5px;border-radius:2.5px;background:root.accent;}
-        Rectangle {x:6px;y:20px;width:48px;height:12px;border-radius:6px;background:root.container;}
-        Rectangle {x:6px;y:38px;width:40px;height:4px;border-radius:2px;background:root.night ? #4a4a52 : #dedce2;}
-        Rectangle {x:6px;y:46px;width:32px;height:4px;border-radius:2px;background:root.night ? #4a4a52 : #dedce2;}
-    }
-    Rectangle {x:6px;y:72px;width:60px;height:16px;border-radius:8px;background:root.accent;
-        Rectangle {x:22px;y:6px;width:16px;height:4px;border-radius:2px;background:root.on-accent;}
-    }
+// theme_preview.dart PreviewChoiceGroup's rows: a sketch, a label and a check.
+component PreviewChoice inherits Rectangle {
+    in property <image> sketch; in property <string> label; in property <bool> chosen; in property <bool> enabled: true; in property <bool> last;
+    callback clicked();
+    height: max(56px, 34px + 20px * Appearance.text-scale);
+    accessible-role: radio-button; accessible-label: root.label; accessible-checkable: true; accessible-checked: root.chosen;
+    accessible-action-default => { choice-touch.clicked(); }
+    Rectangle { x: 6px; y: 3px; width: root.width - 12px; height: root.height - 6px; border-radius: 22px; background: choice-touch.has-hover ? Theme.side : transparent; }
+    Image { x: 18px; y: (root.height - self.height) / 2; width: 43.636px; height: 30px; source: root.sketch; }
+    Text { x: 76px; width: root.width - 76px - 54px; height: root.height; text: root.label; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
+    if root.chosen: Image { x: root.width - 42px; y: (root.height - 24px) / 2; width: 24px; height: 24px; source: @image-url("icons/check.svg"); colorize: Theme.accent; }
+    if !root.last: Rectangle { x: 76px; y: root.height - 1px; width: root.width - 94px; height: 1px; background: Theme.border; }
+    choice-touch := TouchArea { mouse-cursor: pointer; enabled: root.enabled; clicked => { root.clicked(); } }
 }
 // palette.dart _LabeledSlider / _GradientSlider: a 20px gradient pill with
 // a 14px-radius thumb travelling between its end caps.
@@ -849,7 +846,9 @@ export component AppWindow inherits Window {
     in property <bool> theme-colors-default: true;
     // _handleAdd: the sheet starts from the chosen colour, or the system's.
     in property <string> theme-add-hex: "007AFF";
-    pure callback theme-preview(string, string) -> ThemePreview;
+    // src/theme_sketch.rs: a drawing in a seed colour, style and pure black.
+    pure callback theme-sketch(string, string, string, bool) -> image;
+    pure callback theme-hex-valid(string) -> bool;
     property <string> theme-menu-key;
     property <string> theme-menu-hex;
     property <length> theme-menu-x;
@@ -857,7 +856,7 @@ export component AppWindow inherits Window {
     property <string> theme-confirm;
     property <string> theme-editing;
     property <string> theme-draft;
-    property <ThemePreview> theme-draft-preview: root.theme-preview(root.theme-draft, root.theme-color-style);
+    property <bool> theme-draft-valid: root.theme-hex-valid(root.theme-draft);
     // palette.dart: the mode, the grid's cells, the spectrum's picked point
     // and the sliders' HSV, kept while they make the draft.
     in property <[ThemeSwatch]> theme-grid;
@@ -1521,10 +1520,10 @@ export component AppWindow inherits Window {
         sheet-body := VerticalLayout { padding: 18px; spacing: 14px;
             HorizontalLayout { spacing: 8px; height: 32px;
                 Text { text: @tr("自定义颜色"); color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                Rectangle { width: 32px; height: 32px; border-radius: 16px; background: root.theme-draft-preview.valid ? Theme.accent : Theme.side; opacity: root.theme-draft-preview.valid ? 1 : 0.5;
+                Rectangle { width: 32px; height: 32px; border-radius: 16px; background: root.theme-draft-valid ? Theme.accent : Theme.side; opacity: root.theme-draft-valid ? 1 : 0.5;
                     accessible-role: button; accessible-label: @tr("确定");
-                    Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: root.theme-draft-preview.valid ? Theme.on-accent : Theme.muted; }
-                    TouchArea { mouse-cursor: pointer; enabled: root.theme-draft-preview.valid; clicked => {
+                    Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: root.theme-draft-valid ? Theme.on-accent : Theme.muted; }
+                    TouchArea { mouse-cursor: pointer; enabled: root.theme-draft-valid; clicked => {
                         theme-color-sheet.close();
                         if root.theme-editing == "" { root.tool-action("appearance", "primary-color-add", root.theme-draft, "", ""); } else { root.tool-action("appearance", "primary-color-edit", root.theme-editing + " " + root.theme-draft, "", ""); }
                     } }
@@ -1532,8 +1531,8 @@ export component AppWindow inherits Window {
             }
             Rectangle { border-radius: 20px; background: Theme.side; height: 120px;
                 HorizontalLayout { padding: 12px; spacing: 12px;
-                    ThemeMiniScreen { night: false; accent: root.theme-draft-preview.light; on-accent: root.theme-draft-preview.light-on; container: root.theme-draft-preview.light-container; }
-                    ThemeMiniScreen { night: true; accent: root.theme-draft-preview.dark; on-accent: root.theme-draft-preview.dark-on; container: root.theme-draft-preview.dark-container; }
+                    Image { width: 72px; height: 96px; source: root.theme-sketch("screen-light", root.theme-draft, root.theme-color-style, Appearance.pure-black); }
+                    Image { width: 72px; height: 96px; source: root.theme-sketch("screen-dark", root.theme-draft, root.theme-color-style, Appearance.pure-black); }
                     VerticalLayout { horizontal-stretch: 1; alignment: center; spacing: 6px;
                         Caption { text: @tr("十六进制"); }
                         HorizontalLayout { spacing: 4px;
@@ -1577,7 +1576,7 @@ export component AppWindow inherits Window {
                 background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.667%, #00ff00 33.333%, #00ffff 50%, #0000ff 66.667%, #ff00ff 83.333%, #ff0000 100%);
                 Rectangle { background: @linear-gradient(180deg, #ffffff 0%, #ffffff00 50%, #00000000 50%, #000000 100%); }
                 Rectangle { x: pad.tx * pad.width - 14px; y: pad.ty * pad.height - 14px; width: 28px; height: 28px; border-radius: 14px; background: white; drop-shadow-blur: 5px; drop-shadow-offset-y: 1px; drop-shadow-color: #00000047;
-                    Rectangle { x: 3px; y: 3px; width: 22px; height: 22px; border-radius: 11px; background: root.theme-draft-preview.valid ? root.theme-hsv-color(root.theme-hue, root.theme-saturation, root.theme-value) : transparent; }
+                    Rectangle { x: 3px; y: 3px; width: 22px; height: 22px; border-radius: 11px; background: root.theme-draft-valid ? root.theme-hsv-color(root.theme-hue, root.theme-saturation, root.theme-value) : transparent; }
                 }
                 TouchArea { mouse-cursor: pointer;
                     pointer-event(e) => { if e.kind == PointerEventKind.down { root.theme-pick-spectrum(self.mouse-x / pad.width, self.mouse-y / pad.height); } }
@@ -2460,18 +2459,36 @@ export component AppWindow inherits Window {
             }
             if root.page == 8: theme-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
                 VerticalLayout { width: theme-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
+                    // ThemeLivePreview: the home page as these settings draw it; its
+                    // destinations switch the sketched page.
+                    Card { height: 366px;
+                        phone := Rectangle { x: (parent.width - 168px) / 2; y: 24px; width: 168px; height: 317.333px; clip: true; background: Theme.page;
+                            property <string> night: Theme.dark ? "dark" : "light";
+                            property <int> chosen; property <int> previous; property <bool> sliding; property <duration> since;
+                            property <float> t: self.sliding ? min(1, (animation-tick() - self.since) / 300ms) : 1;
+                            // Curves.easeOut.
+                            property <float> progress: 1 - (1 - self.t) * (1 - self.t);
+                            property <int> side: self.previous > self.chosen ? -1 : 1;
+                            function choose(index: int) { if index != self.chosen { self.previous = self.chosen; self.chosen = index; self.since = animation-tick(); self.sliding = true; } }
+                            Timer { interval: 300ms; running: phone.sliding; triggered => { phone.sliding = false; } }
+                            if phone.sliding: Image { x: -phone.side * phone.width * phone.progress; width: phone.width; height: phone.height; source: root.theme-sketch("page-" + phone.night + "-" + phone.previous, root.theme-add-hex, root.theme-color-style, Appearance.pure-black); }
+                            Image { x: phone.side * phone.width * (1 - phone.progress); width: phone.width; height: phone.height; source: root.theme-sketch("page-" + phone.night + "-" + phone.chosen, root.theme-add-hex, root.theme-color-style, Appearance.pure-black); }
+                            Image { width: phone.width; height: phone.height; source: root.theme-sketch("bar-" + phone.night + "-" + phone.chosen, root.theme-add-hex, root.theme-color-style, Appearance.pure-black); }
+                            for i in 4: TouchArea { x: 12.6px + i * 35.7px; y: phone.height - 39.48px; width: 35.7px; height: 26.88px; mouse-cursor: pointer; clicked => { phone.choose(i); } }
+                            // The software renderer clips to straight edges only.
+                            Image { width: phone.width; height: phone.height; source: @image-url("icons/phone-corners.svg"); colorize: Theme.card; }
+                        }
+                    }
                     Heading { text: @tr("主题模式"); }
-                    Card { height: theme-mode-card.preferred-height; theme-mode-card := VerticalLayout { padding: 18px; spacing: 10px;
-                        ComboBox { model: [@tr("跟随系统"), @tr("浅色"), @tr("深色")]; current-index: root.theme-mode == "浅色" ? 1 : root.theme-mode == "深色" ? 2 : 0; selected(value) => { root.tool-action("theme-mode",["跟随系统", "浅色", "深色"][self.current-index],"","",""); } }
-                        Caption { text: @tr("立即应用并保存，重启后保持所选主题。"); wrap: word-wrap; }
+                    Card { height: theme-modes.preferred-height; theme-modes := VerticalLayout { alignment: start; padding-top: 4px; padding-bottom: 4px;
+                        PreviewChoice { sketch: root.theme-sketch("thumb-system", root.theme-add-hex, root.theme-color-style, Appearance.pure-black); label: @tr("自动"); chosen: root.theme-mode != "浅色" && root.theme-mode != "深色"; enabled: !root.busy; clicked => { root.tool-action("theme-mode", "跟随系统", "", "", ""); } }
+                        PreviewChoice { sketch: root.theme-sketch("thumb-light", root.theme-add-hex, root.theme-color-style, Appearance.pure-black); label: @tr("浅色"); chosen: root.theme-mode == "浅色"; enabled: !root.busy; clicked => { root.tool-action("theme-mode", "浅色", "", "", ""); } }
+                        PreviewChoice { sketch: root.theme-sketch("thumb-dark", root.theme-add-hex, root.theme-color-style, Appearance.pure-black); label: @tr("深色"); chosen: root.theme-mode == "深色"; enabled: !root.busy; last: true; clicked => { root.tool-action("theme-mode", "深色", "", "", ""); } }
                     } }
                     Heading { text: @tr("纯黑模式"); }
-                    Card { height: pure-card.preferred-height; pure-card := VerticalLayout { padding: 18px; spacing: 10px;
-                        HorizontalLayout { spacing: 8px; alignment: start;
-                            Action { label: @tr("标准"); primary: !Appearance.pure-black; enabled: !root.busy; clicked => { root.tool-action("appearance", "pure-black", "false", "", ""); } }
-                            Action { label: @tr("纯黑"); primary: Appearance.pure-black; enabled: !root.busy; clicked => { root.tool-action("appearance", "pure-black", "true", "", ""); } }
-                        }
-                        Caption { text: @tr("纯黑模式用于深色主题，页面背景为纯黑。"); wrap: word-wrap; }
+                    Card { height: pure-blacks.preferred-height; pure-blacks := VerticalLayout { alignment: start; padding-top: 4px; padding-bottom: 4px;
+                        PreviewChoice { sketch: root.theme-sketch("thumb-standard", root.theme-add-hex, root.theme-color-style, Appearance.pure-black); label: @tr("标准"); chosen: !Appearance.pure-black; enabled: !root.busy; clicked => { root.tool-action("appearance", "pure-black", "false", "", ""); } }
+                        PreviewChoice { sketch: root.theme-sketch("thumb-pure", root.theme-add-hex, root.theme-color-style, Appearance.pure-black); label: @tr("纯黑"); chosen: Appearance.pure-black; enabled: !root.busy; last: true; clicked => { root.tool-action("appearance", "pure-black", "true", "", ""); } }
                     } }
                     HorizontalLayout { spacing: 8px; height: 32px;
                         Heading { text: @tr("主题色彩"); horizontal-stretch: 1; vertical-alignment: center; }

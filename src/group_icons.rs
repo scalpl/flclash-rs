@@ -338,6 +338,32 @@ mod tests {
         assert!(decode("https://a.example/a.png", b"nope".to_vec()).is_none());
     }
 
+    /// A site's favicon.ico: the largest picture it holds.
+    #[test]
+    fn an_ico_file_draws_its_largest_picture() {
+        use image::codecs::ico::{IcoEncoder, IcoFrame};
+        let frames: Vec<_> = [16u32, 48]
+            .into_iter()
+            .map(|side| {
+                let pixels = [1u8, 2, 3, 255].repeat((side * side) as usize);
+                IcoFrame::as_png(&pixels, side, side, image::ExtendedColorType::Rgba8).unwrap()
+            })
+            .collect();
+        let mut ico = Vec::new();
+        IcoEncoder::new(&mut ico).encode_images(&frames).unwrap();
+        for source in ["https://a.example/favicon.ico", "https://a.example/icon"] {
+            match decode(source, ico.clone()).unwrap() {
+                Decoded::Rgba { width, height, pixels } => {
+                    assert_eq!((width, height), (48, 48));
+                    assert_eq!(pixels[..4], [1, 2, 3, 255]);
+                }
+                Decoded::Svg(_) => panic!("raster"),
+            }
+        }
+        // The app's own icon holds bitmap pictures as well.
+        assert!(matches!(decode("https://a.example/a.ico", include_bytes!("../ui/icons/app_icon.ico").to_vec()), Some(Decoded::Rgba { .. })));
+    }
+
     #[test]
     fn downloads_land_in_the_cache_once() {
         use std::io::Write;
