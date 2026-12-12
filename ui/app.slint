@@ -333,7 +333,7 @@ component SpeedCard inherits Card {
         Text { text: I18n.t(root.label); color: Theme.text; font-size: 14px * Appearance.text-scale; font-weight: 600; }
         Text { text: root.value; color: Theme.text; font-size: 26px * Appearance.text-scale; font-weight: 650; }
         Caption { text: @tr("实时速率"); font-size: 11px * Appearance.text-scale; }
-        Image { source: root.chart; height: 58px; image-fit: fill; }
+        Image { source: root.chart; min-height: 40px; preferred-height: 58px; vertical-stretch: 1; image-fit: fill; }
     }
 }
 
@@ -488,11 +488,101 @@ component ProtocolChip inherits Rectangle {
     background:root.warning ? (Theme.dark ? #5b4321 : #fff0d5) : Theme.dark ? #35353c : #efedf1;
     chip-text := Text {x:8px;height:24px;text:root.label;color:root.warning ? (Theme.dark ? #ffdb9e : #855400) : Theme.muted;font-size: 11px * Appearance.text-scale;vertical-alignment:center;}
 }
+// proxy_groups.dart _GroupIcon: the group's icon or its monogram, with a ring
+// of the card's colour where icons overlap.
+component GroupBadge inherits Rectangle {
+    in property <SummaryGroup> group;
+    in property <length> size;
+    in property <length> radius;
+    in property <bool> ring:false;
+    property <length> inset:root.size*0.15;
+    property <bool> has-icon:GroupIcons.present(root.group.icon,GroupIcons.revision);
+    width:root.size;height:root.size;
+    if root.ring: Rectangle {x:-3px;y:-3px;width:root.size+6px;height:root.size+6px;border-radius:root.radius+3px;background:Theme.card;}
+    Rectangle {border-radius:root.radius;background:Theme.side;
+        if root.has-icon: Image {x:root.inset;y:root.inset;width:root.size - root.inset*2;height:root.size - root.inset*2;source:GroupIcons.resolve(root.group.icon,GroupIcons.revision);image-fit:contain;}
+        if !root.has-icon && FlagIcons.present(root.group.initial): Image {x:root.size/4;y:root.size/4;width:root.size/2;height:root.size/2;source:FlagIcons.resolve(root.group.initial);image-fit:contain;}
+        if !root.has-icon && !FlagIcons.present(root.group.initial): Text {text:root.group.initial;color:Theme.muted;font-size:root.size*0.434;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}
+    }
+}
+// proxy_groups.dart _GroupsHeader.
+component DashboardGroupsHeader inherits HorizontalLayout {
+    in property <int> count;
+    in property <bool> show-count;
+    in property <int> timeouts;
+    callback open;
+    spacing:8px;
+    Text {text:@tr("策略组");color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:600;vertical-alignment:center;}
+    if root.show-count && root.count>0: ProtocolChip {label:root.count;}
+    if root.timeouts>0: ProtocolChip {label:@tr("{} 超时", root.timeouts);warning:true;}
+    Rectangle {horizontal-stretch:1;}
+    Rectangle {width:24px;height:24px;border-radius:12px;background:more.has-hover && root.count>0 ? Theme.selected : transparent;opacity:root.count>0 ? 1 : 0.4;
+        accessible-role:button;accessible-label:@tr("策略组");accessible-enabled:root.count>0;accessible-action-default=>{if root.count>0 {root.open();}}
+        Image {source:@image-url("icons/chevron-right.svg");x:3px;y:3px;width:18px;height:18px;colorize:Theme.muted;}
+        more := TouchArea {enabled:root.count>0;mouse-cursor:pointer;clicked=>{root.open();}}
+    }
+}
+// proxy_groups.dart _GroupsFigure and _GroupsEmptySummary: how many groups and
+// the first four icons, for a page too short or too narrow for the tiles.
+component DashboardGroupsFigure inherits Rectangle {
+    in property <[SummaryGroup]> groups;
+    in property <bool> compact;
+    in property <bool> connected;
+    property <length> icon:root.compact ? 34px : 40px;
+    property <int> shown:min(4,root.groups.length);
+    property <int> rest:root.groups.length - root.shown;
+    property <int> badges:root.shown+(root.rest>0 ? 1 : 0);
+    if root.groups.length>0: Rectangle {
+        figure := Text {x:0px;y:(parent.height - self.height)/2;text:root.groups.length;color:Theme.text;font-size:(root.compact ? 34px : 40px)*Appearance.text-scale;font-weight:700;}
+        // On the figure's baseline.
+        Text {x:figure.width+5px;y:parent.height/2+figure.font-size*0.415 - self.font-size*1.08;text:@tr("个");color:Theme.muted;font-size: 15px * Appearance.text-scale;font-weight:600;}
+    }
+    for index in root.badges: Rectangle {x:root.width - root.badges*(root.icon - 8px) - 8px + index*(root.icon - 8px);y:(root.height - root.icon)/2;width:root.icon;height:root.icon;
+        if index<root.shown: GroupBadge {group:root.groups[index];size:root.icon;radius:14px;ring:true;}
+        if index>=root.shown: Rectangle {x:-3px;y:-3px;width:root.icon+6px;height:root.icon+6px;border-radius:17px;background:Theme.card;
+            Rectangle {x:3px;y:3px;width:root.icon;height:root.icon;border-radius:14px;background:Theme.dark ? #35353c : #efedf1;
+                Text {text:"+"+root.rest;color:Theme.muted;font-size:12px;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}}
+        }
+    }
+    if root.groups.length==0: VerticalLayout {alignment:center;spacing:2px;
+        Text {text:root.connected ? @tr("暂无策略组") : @tr("内核未运行");color:Theme.text;font-size: 15px * Appearance.text-scale;font-weight:600;overflow:elide;}
+        if !root.connected: Caption {text:@tr("启动后在这里显示策略组");font-size: 12px * Appearance.text-scale;overflow:elide;}
+    }
+}
+// proxy_groups.dart _GroupsEmpty.
+component DashboardGroupsEmpty inherits Rectangle {
+    in property <bool> connected;
+    // Whether the illustration fits above the text.
+    in property <bool> illustrated;
+    vertical-stretch:1;
+    VerticalLayout {alignment:center;spacing:6px;
+        if root.illustrated: Rectangle {height:70px;
+            Image {x:(parent.width - 64px)/2;y:0px;width:64px;height:64px;source:@image-url("icons/power-badge.svg");colorize:Theme.dark ? #35353c : #efedf1;}
+            Image {x:(parent.width - 26px)/2;y:19px;width:26px;height:26px;source:@image-url("icons/proxies.svg");colorize:Theme.muted;}
+        }
+        Text {text:root.connected ? @tr("暂无策略组") : @tr("内核未运行");color:Theme.text;font-size: 15px * Appearance.text-scale;font-weight:600;horizontal-alignment:center;wrap:word-wrap;}
+        if !root.connected: Caption {text:@tr("启动后在这里显示策略组");horizontal-alignment:center;wrap:word-wrap;}
+    }
+}
+// connection_stats.dart: the three feeds' counts, each opening its list.
+component DashboardStat inherits Rectangle {
+    in property <string> count;
+    in property <string> label;
+    callback clicked;
+    horizontal-stretch:1;preferred-width:0px;border-radius:20px;background:touch.has-hover ? Theme.selected : transparent;
+    accessible-role:button;accessible-label:root.label+" "+root.count;accessible-action-default=>{root.clicked();}
+    VerticalLayout {alignment:center;spacing:2px;
+        Text {text:root.count;color:Theme.text;font-size: 22px * Appearance.text-scale;font-weight:700;horizontal-alignment:center;}
+        Caption {text:root.label;font-size: 12px * Appearance.text-scale;horizontal-alignment:center;overflow:elide;}
+    }
+    touch := TouchArea {mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
 component DashboardGroups inherits Rectangle {
     in property <[SummaryGroup]> groups;
     in property <bool> compact;
-    out property <int> column-count:group-list.visible-width >= 344px + root.gap ? 2 : 1;
-    property <length> tile-height:root.compact ? 52px : 60px;
+    in property <float> scale:1;
+    out property <int> column-count:group-list.visible-width >= 344px * root.scale + root.gap ? 2 : 1;
+    property <length> tile-height:(root.compact ? 52px : 60px) * root.scale;
     property <length> gap:root.compact ? 6px : 8px;
     property <length> bottom:root.compact ? 16px : 20px;
     property <int> row-count:ceil(root.groups.length/root.column-count);
@@ -511,12 +601,7 @@ component DashboardGroups inherits Rectangle {
                 property <SummaryGroup> group:root.groups[self.index];
                 x:col*(self.width+root.gap);y:0px;width:(parent.width - (root.column-count - 1)*root.gap)/root.column-count;height:root.tile-height;
                 border-radius:16px;background:touch.has-hover ? Theme.selected : Theme.dark ? #35353c : #efedf1;
-                    Rectangle {x:10px;y:10px;width:root.tile-height - 20px;height:root.tile-height - 20px;border-radius:10px;background:Theme.side;
-                        property <bool> has-icon:GroupIcons.present(tile.group.icon,GroupIcons.revision);
-                        if self.has-icon: Image {x:4px;y:4px;width:parent.width - 8px;height:parent.height - 8px;source:GroupIcons.resolve(tile.group.icon,GroupIcons.revision);image-fit:contain;}
-                        if !self.has-icon && FlagIcons.present(tile.group.initial): Image {x:(parent.width - 20px)/2;y:(parent.height - 20px)/2;width:20px;height:20px;source:FlagIcons.resolve(tile.group.initial);image-fit:contain;}
-                        if !self.has-icon && !FlagIcons.present(tile.group.initial): Text {text:tile.group.initial;color:Theme.muted;font-size:(root.tile-height - 20px)*0.434;font-weight:600;horizontal-alignment:center;vertical-alignment:center;}
-                    }
+                    GroupBadge {x:10px;y:10px;group:tile.group;size:root.tile-height - 20px;radius:10px;}
                     VerticalLayout {x:root.tile-height+2px;y:0px;width:max(0px,parent.width - self.x - 14px);height:parent.height;alignment:center;spacing:3px;
                         NameLabel {text:tile.group.name;font-size: 14px * Appearance.text-scale;weight:600;}
                         NameLabel {text:tile.group.now;text-color:Theme.muted;font-size: 12px * Appearance.text-scale;}
@@ -530,6 +615,10 @@ component DashboardGroups inherits Rectangle {
 component DashboardTable inherits Rectangle {
     in property <[FeedRow]> rows; in property <[RequestColumn]> columns; in property <int> feed;
     in property <bool> interactive:true;
+    in property <bool> compact;
+    in property <float> scale:1;
+    property <length> row-height:(root.compact ? 32px : 34px)*root.scale;
+    property <length> head-height:32px*root.scale;
     callback detail(string); callback event(string,string,float);
     changed width=>{root.event("metrics","",root.width/1px);}
     changed feed=>{root.event(root.interactive ? "feed" : "metrics","",root.width/1px);}
@@ -540,16 +629,16 @@ component DashboardTable inherits Rectangle {
         return id=="time" ? row.a : id=="domain" ? row.b : id=="type" ? row.c : id=="initiator" ? row.d : id=="result" ? row.e : row.f;
     }
     property <length> menu-x;
-    column-menu := PopupWindow {x:root.menu-x;y:32px;width:180px;height:60px;
+    column-menu := PopupWindow {x:root.menu-x;y:root.head-height;width:180px;height:60px;
         Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:@tr("重置列宽");has-submenu:false;clicked=>{root.event("reset-widths","",0);column-menu.close();}}}}
     }
     VerticalLayout {spacing:3px;
-        Rectangle {height:32px;border-radius:12px;background:Theme.dark ? #35353c : #efedf1;
-            for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
-                Text {x:8px;width:max(0px,parent.width - 16px);height:32px;text:I18n.t(col.label)+col.mark;font-size: 12px * Appearance.text-scale;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
+        Rectangle {height:root.head-height;border-radius:12px;background:Theme.dark ? #35353c : #efedf1;
+            for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:root.head-height;
+                Text {x:8px;width:max(0px,parent.width - 16px);height:root.head-height;text:I18n.t(col.label)+col.mark;font-size: 12px * Appearance.text-scale;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
                 if root.interactive: TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}}}
             }
-            for col[i] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;visible:root.interactive && i<root.columns.length - 1;
+            for col[i] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:root.head-height;visible:root.interactive && i<root.columns.length - 1;
                 TouchArea {mouse-cursor:ew-resize;property <length> press-x;
                     pointer-event(e)=>{if e.button==PointerEventButton.left {if e.kind==PointerEventKind.down {self.press-x=self.mouse-x + parent.x;root.event("resize-start",col.id,0);}if e.kind==PointerEventKind.up {root.event("resize-end",col.id,0);}}}
                     moved=>{if self.pressed {root.event("resize-live",col.id,(self.mouse-x + parent.x - self.press-x)/1px);}}
@@ -558,17 +647,17 @@ component DashboardTable inherits Rectangle {
             }
         }
         body := Rectangle {vertical-stretch:1;
-        Flickable {width:parent.width;height:parent.height;content-width:self.width;content-height:root.rows.length*34px;
-            for row[r] in root.rows: Rectangle {y:r*34px;width:parent.width;height:34px;border-radius:12px;background:touch.has-hover ? Theme.selected : mod(r,2)==1 ? (Theme.dark ? #35353c : #efedf1) : transparent;
+        Flickable {width:parent.width;height:parent.height;content-width:self.width;content-height:root.rows.length*root.row-height;
+            for row[r] in root.rows: Rectangle {y:r*root.row-height;width:parent.width;height:root.row-height;border-radius:12px;background:touch.has-hover ? Theme.selected : mod(r,2)==1 ? (Theme.dark ? #35353c : #efedf1) : transparent;
                 touch := TouchArea {mouse-cursor:pointer;clicked=>{root.detail(row.id);}}
-                for col[i] in root.columns: Rectangle {x:col.left*1px+8px;width:max(0px,col.size*1px - 16px);height:34px;
-                    if col.id=="source": Rectangle {x:0px;y:6px;width:22px;height:22px;border-radius:8px;background:Theme.side;Text {text:row.initial;color:Theme.muted;font-size: 11px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}}
-                    NameLabel {x:col.id=="source" ? 30px : 0px;width:max(0px,parent.width - self.x);height:34px;text:root.cell(row,col.id);font-size: 12px * Appearance.text-scale;visible:!col.numeric;}
+                for col[i] in root.columns: Rectangle {x:col.left*1px+8px;width:max(0px,col.size*1px - 16px);height:root.row-height;
+                    if col.id=="source": Rectangle {x:0px;y:(root.row-height - 22px)/2;width:22px;height:22px;border-radius:8px;background:Theme.side;Text {text:row.initial;color:Theme.muted;font-size: 11px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}}
+                    NameLabel {x:col.id=="source" ? 30px : 0px;width:max(0px,parent.width - self.x);height:root.row-height;text:root.cell(row,col.id);font-size: 12px * Appearance.text-scale;visible:!col.numeric;}
                     if col.numeric: Text {text:root.cell(row,col.id);color:Theme.text;font-size: 12px * Appearance.text-scale;horizontal-alignment:right;vertical-alignment:center;overflow:elide;}
                 }
             }
         }
-        if root.interactive && root.rows.length*34px + 2px > body.height: DashboardFade {x:0px;y:parent.height - self.height;width:parent.width;height:min(44px,parent.height);}
+        if root.interactive && root.rows.length*root.row-height + 2px > body.height: DashboardFade {x:0px;y:parent.height - self.height;width:parent.width;height:min(44px,parent.height);}
         }
     }
 }
@@ -822,11 +911,25 @@ export component AppWindow inherits Window {
     default-font-family: root.font-family == "" ? "Segoe UI" : root.font-family;
     default-font-size: 14px * Appearance.text-scale;
     property <length> dashboard-width: root.width - 264px;
-    property <length> dashboard-column: (root.dashboard-width - 42px) / 4;
     // Larger text grows the dashboard's cards (theme.dart text scale);
     // smaller text keeps their design height.
     property <float> dashboard-grow: max(1, Appearance.text-scale);
-    property <length> dashboard-bottom: max(238px, root.height - 540px * root.dashboard-grow);
+    // dashboard/layout.dart: the page's room, its 16 and 24 margins included,
+    // in units of the text scale.
+    property <length> dashboard-room: (root.dashboard-width + 40px) / root.dashboard-grow;
+    out property <int> dashboard-columns: root.dashboard-room < 860px ? 2 : 4;
+    property <bool> dashboard-compact: (root.dashboard-columns == 4 && root.dashboard-room < 1040px) || root.height / root.dashboard-grow < 824px;
+    property <length> dashboard-gap: 14px;
+    property <length> dashboard-column: min((root.dashboard-width - root.dashboard-gap * (root.dashboard-columns - 1)) / root.dashboard-columns, 440px * root.dashboard-grow);
+    property <length> dashboard-span: root.dashboard-column * root.dashboard-columns + root.dashboard-gap * (root.dashboard-columns - 1);
+    property <length> dashboard-top: (root.dashboard-compact ? 176px : 208px) * root.dashboard-grow;
+    property <length> dashboard-control: (root.dashboard-compact ? 56px : 64px) * root.dashboard-grow;
+    property <length> dashboard-middle: (root.dashboard-compact ? 154px : 176px) * root.dashboard-grow;
+    // connectionsTableMinHeight: the tabs, the head and three rows.
+    property <length> dashboard-tables-min: root.dashboard-compact ? 28px + 160px * root.dashboard-grow : 26px + 170px * root.dashboard-grow;
+    property <length> dashboard-summary-min: (root.dashboard-compact ? 112px : 120px) * root.dashboard-grow;
+    // Whether the tables have their room, or the summary cards replace them.
+    out property <bool> dashboard-tables: true;
     in-out property <int> dashboard-feed:0;
     in property <[RequestColumn]> dashboard-live-columns;
     in property <[RequestColumn]> dashboard-recent-columns;
@@ -1972,105 +2075,127 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
             }
 
+            // dashboard.dart _DesktopDashboard: four columns whose tables fill the
+            // window; a window too short for the tables, and every two column one,
+            // gets the summary cards, so no list scrolls inside a page that scrolls.
             if root.page == 0: dashboard-scroll := ScrollView {
                 VerticalLayout {
-                    spacing: 14px;
-                    HorizontalLayout {
-                        spacing: 14px;
-                        Card {
-                            height: 176px * root.dashboard-grow; width:root.dashboard-column * 2 + 14px;
-                            Image { source: @image-url("icons/status-background.svg"); colorize: Theme.selected; x: parent.width * 0.55; width: parent.width * 0.45; height: parent.height; image-fit: fill; }
-                            HorizontalLayout {
-                                padding: 20px; spacing: 10px;
-                                VerticalLayout {
-                                    spacing: 9px;
-                                    HorizontalLayout { spacing: 8px; Text { text: @tr("状态"); color: Theme.text; font-weight: 600; } Rectangle { width: max(64px, status-chip-text.preferred-width + 16px); height: 24px; border-radius: 12px; background: root.connected && root.on-demand-suspended ? #ffdeaa : root.connected ? #a0fa93 : Theme.side; status-chip-text := Text { text: root.connected && root.on-demand-suspended ? @tr("挂起中…") : root.connected ? @tr("运行中") : @tr("未连接"); color:root.connected && root.on-demand-suspended ? #3e2d00 : root.connected ? #26412b : Theme.text; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } } Rectangle { horizontal-stretch: 1; } }
-                                    Text { text: I18n.t(root.exit-ip); color: Theme.text; font-size: 23px * Appearance.text-scale; font-weight: 650; overflow: elide; }
-                                    Caption { text: I18n.t(root.status); overflow: elide; font-size: 11px * Appearance.text-scale; }
-                                    Rectangle { vertical-stretch: 1; }
-                                    HorizontalLayout { VerticalLayout { Caption { text: @tr("连接时长"); font-size: 11px * Appearance.text-scale; } Text { text: root.uptime; color: Theme.text; font-size: 13px * Appearance.text-scale; } } Action { label:root.needs-setup ? @tr("一键初始化") : root.connected ? @tr("检测出口") : @tr("连接"); enabled: !root.busy; clicked => { root.action(root.needs-setup ? "setup" : root.connected ? "detect-ip" : "connect"); } } }
-                                }
-                                Rectangle {
-                                    width: 84px;
+                    page := Rectangle {
+                        property <length> control-y:(root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-top + root.dashboard-gap);
+                        property <length> middle-y:self.control-y + (root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-control + root.dashboard-gap);
+                        property <length> lists-y:self.middle-y + (root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-middle + root.dashboard-gap);
+                        // A pixel short, or rounding shows a scrollbar.
+                        property <length> room:dashboard-scroll.visible-height - self.lists-y - 1px;
+                        property <bool> tables:root.dashboard-columns==4 && self.room>=root.dashboard-tables-min;
+                        property <length> lists-height:self.tables || root.dashboard-columns==4 ? max(root.dashboard-summary-min,self.room) : root.dashboard-summary-min;
+                        property <length> table-width:(root.dashboard-span - root.dashboard-gap)*0.6;
+                        changed tables=>{root.dashboard-tables=self.tables;}
+                        init=>{root.dashboard-tables=self.tables;}
+                        height:self.lists-y + self.lists-height;
+                        Rectangle {x:(page.width - self.width)/2;width:root.dashboard-span;height:page.height;
+                            Card {
+                                x:0px;y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;
+                                Image { source: @image-url("icons/status-background.svg"); colorize: Theme.selected; x: parent.width * 0.55; width: parent.width * 0.45; height: parent.height; image-fit: fill; }
+                                HorizontalLayout {
+                                    padding: 20px; spacing: 10px;
+                                    VerticalLayout {
+                                        spacing: 9px;
+                                        HorizontalLayout { spacing: 8px; Text { text: @tr("状态"); color: Theme.text; font-weight: 600; } Rectangle { width: max(64px, status-chip-text.preferred-width + 16px); height: 24px; border-radius: 12px; background: root.connected && root.on-demand-suspended ? #ffdeaa : root.connected ? #a0fa93 : Theme.side; status-chip-text := Text { text: root.connected && root.on-demand-suspended ? @tr("挂起中…") : root.connected ? @tr("运行中") : @tr("未连接"); color:root.connected && root.on-demand-suspended ? #3e2d00 : root.connected ? #26412b : Theme.text; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } } Rectangle { horizontal-stretch: 1; } }
+                                        Text { text: I18n.t(root.exit-ip); color: Theme.text; font-size: 23px * Appearance.text-scale; font-weight: 650; overflow: elide; }
+                                        Caption { text: I18n.t(root.status); overflow: elide; font-size: 11px * Appearance.text-scale; }
+                                        Rectangle { vertical-stretch: 1; }
+                                        HorizontalLayout { VerticalLayout { Caption { text: @tr("连接时长"); font-size: 11px * Appearance.text-scale; } Text { text: root.uptime; color: Theme.text; font-size: 13px * Appearance.text-scale; } } Action { label:root.needs-setup ? @tr("一键初始化") : root.connected ? @tr("检测出口") : @tr("连接"); enabled: !root.busy; clicked => { root.action(root.needs-setup ? "setup" : root.connected ? "detect-ip" : "connect"); } } }
+                                    }
                                     Rectangle {
-                                        width: 76px; height: 76px; y: (parent.height - self.height) / 2;
-                                        Image { source: @image-url("icons/power-badge.svg"); width: parent.width; height: parent.height; colorize: Theme.accent; }
-                                        Image { source: root.connected ? @image-url("icons/pause.svg") : @image-url("icons/power.svg"); width: 28px; height: 28px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: white; }
-                                        TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : "start"); } }
+                                        width: 84px;
+                                        Rectangle {
+                                            width: 76px; height: 76px; y: (parent.height - self.height) / 2;
+                                            Image { source: @image-url("icons/power-badge.svg"); width: parent.width; height: parent.height; colorize: Theme.accent; }
+                                            Image { source: root.connected ? @image-url("icons/pause.svg") : @image-url("icons/power.svg"); width: 28px; height: 28px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: white; }
+                                            TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : "start"); } }
+                                        }
                                     }
                                 }
                             }
-                        }
-                        SpeedCard { width:root.dashboard-column; label: @tr("↑  上传"); value: root.upload; chart: root.upload-chart; }
-                        SpeedCard { width:root.dashboard-column; label: @tr("↓  下载"); value: root.download; chart: root.download-chart; }
-                    }
-                    HorizontalLayout {
-                        spacing: 14px;
-                        Card {
-                            height: 56px * root.dashboard-grow; width:root.dashboard-column * 2 + 14px;
-                            HorizontalLayout {
-                                padding: 6px; padding-left: 17px; spacing: 6px;
-                                Text { text: @tr("出站模式"); color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: 600; }
-                                for item in [{name:@tr("规则"),value:"rule"},{name:@tr("全局"),value:"global"},{name:@tr("直连"),value:"direct"}]: Action { min-width: 60px; label: item.name; primary: root.mode == item.value; enabled: root.connected && !root.busy; clicked => { root.set-mode(item.value); } }
+                            SpeedCard { x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top; label: @tr("↑  上传"); value: root.upload; chart: root.upload-chart; }
+                            SpeedCard { x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top; label: @tr("↓  下载"); value: root.download; chart: root.download-chart; }
+                            Card {
+                                x:0px;y:page.control-y;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-control;
+                                HorizontalLayout {
+                                    padding: (root.dashboard-control - 36px) / 2; padding-left: 17px; spacing: 6px;
+                                    Text { text: @tr("出站模式"); color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; }
+                                    for item in [{name:@tr("规则"),value:"rule"},{name:@tr("全局"),value:"global"},{name:@tr("直连"),value:"direct"}]: Action { min-width: 60px; label: item.name; primary: root.mode == item.value; enabled: root.connected && !root.busy; clicked => { root.set-mode(item.value); } }
+                                }
                             }
-                        }
-                        Card {
-                            height: 56px * root.dashboard-grow; width:root.dashboard-column;
-                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: @tr("系统代理"); font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
-                        }
-                        Card {
-                            height: 56px * root.dashboard-grow; width:root.dashboard-column;
-                            HorizontalLayout { padding: 14px; spacing: 6px; Text { text: @tr("虚拟网卡"); font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 14px;
-                        Card {
-                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
-                            VerticalLayout { padding: 18px; spacing: 10px; Text { text:@tr("内网 IP"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.local-ip; color:Theme.text; font-size: 22px * Appearance.text-scale; font-weight:600; overflow:elide; } Rectangle { height:48px * root.dashboard-grow; border-radius:18px; background:Theme.side; VerticalLayout { padding:10px; spacing:3px; Text { text: @tr("本地代理端口"); color:Theme.text; font-size: 12px * Appearance.text-scale; } Caption { text: root.proxy-port; font-size: 11px * Appearance.text-scale; } } } }
-                        }
-                        Card {
-                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
-                            VerticalLayout { padding:18px; spacing:10px; Text { text:@tr("配置"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:I18n.t(root.active-profile); color:Theme.text; font-size: 16px * Appearance.text-scale; overflow:elide; } Caption { text: @tr("{} 个配置", root.profiles.length); font-size: 11px * Appearance.text-scale; } Action { label:@tr("管理配置"); clicked => { root.page=2; root.navigate(2); } } }
-                        }
-                        Card {
-                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
-                            VerticalLayout { padding:18px; spacing:10px; Text { text:@tr("服务状态"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } ServiceRow { name:"Google"; value:root.google-delay; } ServiceRow { name:"GitHub"; value:root.github-delay; } TouchArea { height:16px; mouse-cursor:pointer; Text { text:@tr("点击检测服务连通性"); color:Theme.muted; font-size: 10px * Appearance.text-scale; horizontal-alignment:center; } clicked => { root.action("test-services"); } } }
-                        }
-                        Card {
-                            height: 154px * root.dashboard-grow; width:root.dashboard-column;
-                            VerticalLayout { padding:18px; spacing:9px; Text { text:@tr("内存信息"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.memory; color:Theme.text; font-size: 23px * Appearance.text-scale; font-weight:600; } Rectangle { height:5px; border-radius:3px; background:Theme.accent; } Caption { text:@tr("应用 GUI 工作集"); font-size: 11px * Appearance.text-scale; } Caption { text:@tr("内核堆 {}", root.core-memory); font-size: 11px * Appearance.text-scale; } }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing:14px;
-                        Card {
-                            height:root.dashboard-bottom; width:(root.dashboard-width - 14px) * 0.6;
-                            VerticalLayout {
-                                padding:14px; spacing:9px;
-                                HorizontalLayout {spacing:3px;height:32px;
-                                    FeedTab {label:@tr("{} 实时连接", root.connection-count);selected:root.dashboard-feed==0;clicked=>{root.dashboard-feed=0;}}
-                                    FeedTab {label:@tr("{} 最近请求", root.recent-count);selected:root.dashboard-feed==1;clicked=>{root.dashboard-feed=1;}}
-                                    FeedTab {label:@tr("{} DNS查询", root.dns-count);selected:root.dashboard-feed==2;clicked=>{root.dashboard-feed=2;}}
-                                    Rectangle {horizontal-stretch:1;}
-                                    if root.dashboard-feed==0 && root.dashboard-live.length>0 && (root.dashboard-width - 14px)*0.6 - 28px >= 620px: HorizontalLayout {horizontal-stretch:0;spacing:8px;alignment:center;ProtocolChip {label:"TCP "+root.dashboard-tcp;}ProtocolChip {label:"UDP "+root.dashboard-udp;}}
-                                }
-                                DashboardTable {vertical-stretch:1;feed:root.dashboard-feed;columns:root.dashboard-feed==0 ? root.dashboard-live-columns : root.dashboard-feed==1 ? root.dashboard-recent-columns : root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(root.dashboard-feed,kind,id,n);}
-                                    rows:root.dashboard-feed==0 ? root.dashboard-live : root.dashboard-feed==1 ? root.dashboard-recent : root.dashboard-dns;
-                                    detail(id)=>{if root.dashboard-feed==2 {root.page=16;root.navigate(16);root.tool-action("history-detail",id,"","","");}else{root.page=3;root.navigate(3);root.conn-event("open",root.dashboard-feed==0 ? "active" : "all",id);}}
-                                }
+                            Card {
+                                x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;
+                                HorizontalLayout { padding: (root.dashboard-control - 29px) / 2; spacing: 6px; Text { text: @tr("系统代理"); font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
+                            }
+                            Card {
+                                x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;
+                                HorizontalLayout { padding: (root.dashboard-control - 29px) / 2; spacing: 6px; Text { text: @tr("虚拟网卡"); font-size: 14px * Appearance.text-scale; font-weight: 600; color: Theme.text; vertical-alignment: center; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
+                            }
+                            Card {
+                                x:0px;y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
+                                VerticalLayout { padding: 18px; spacing: 10px; Text { text:@tr("内网 IP"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.local-ip; color:Theme.text; font-size: 22px * Appearance.text-scale; font-weight:600; overflow:elide; } Rectangle { height:48px * root.dashboard-grow; border-radius:18px; background:Theme.side; VerticalLayout { padding:10px; spacing:3px; Text { text: @tr("本地代理端口"); color:Theme.text; font-size: 12px * Appearance.text-scale; } Caption { text: root.proxy-port; font-size: 11px * Appearance.text-scale; } } } }
+                            }
+                            Card {
+                                x:(root.dashboard-column + root.dashboard-gap)*1;y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
+                                VerticalLayout { padding:18px; spacing:10px; Text { text:@tr("配置"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:I18n.t(root.active-profile); color:Theme.text; font-size: 16px * Appearance.text-scale; overflow:elide; } Caption { text: @tr("{} 个配置", root.profiles.length); font-size: 11px * Appearance.text-scale; } Action { label:@tr("管理配置"); clicked => { root.page=2; root.navigate(2); } } }
+                            }
+                            Card {
+                                x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.middle-y + root.dashboard-middle + root.dashboard-gap : page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
+                                VerticalLayout { padding:18px; spacing:10px; Text { text:@tr("服务状态"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } ServiceRow { name:"Google"; value:root.google-delay; } ServiceRow { name:"GitHub"; value:root.github-delay; } TouchArea { height:16px; mouse-cursor:pointer; Text { text:@tr("点击检测服务连通性"); color:Theme.muted; font-size: 10px * Appearance.text-scale; horizontal-alignment:center; } clicked => { root.action("test-services"); } } }
+                            }
+                            Card {
+                                x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.middle-y + root.dashboard-middle + root.dashboard-gap : page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;
+                                VerticalLayout { padding:18px; spacing:9px; Text { text:@tr("内存信息"); color:Theme.text; font-size: 14px * Appearance.text-scale; font-weight:600; } Text { text:root.memory; color:Theme.text; font-size: 23px * Appearance.text-scale; font-weight:600; } Rectangle { height:5px; border-radius:3px; background:Theme.accent; } Caption { text:@tr("应用 GUI 工作集"); font-size: 11px * Appearance.text-scale; } Caption { text:@tr("内核堆 {}", root.core-memory); font-size: 11px * Appearance.text-scale; } }
+                            }
+                            if page.tables: Card {
+                                x:0px;y:page.lists-y;width:page.table-width;height:page.lists-height;
+                                VerticalLayout {
+                                    padding:14px; spacing:9px;
+                                    HorizontalLayout {spacing:3px;height:32px * root.dashboard-grow;
+                                        FeedTab {label:@tr("{} 实时连接", root.connection-count);selected:root.dashboard-feed==0;clicked=>{root.dashboard-feed=0;}}
+                                        FeedTab {label:@tr("{} 最近请求", root.recent-count);selected:root.dashboard-feed==1;clicked=>{root.dashboard-feed=1;}}
+                                        FeedTab {label:@tr("{} DNS查询", root.dns-count);selected:root.dashboard-feed==2;clicked=>{root.dashboard-feed=2;}}
+                                        Rectangle {horizontal-stretch:1;}
+                                        if root.dashboard-feed==0 && root.dashboard-live.length>0 && page.table-width - 28px >= 620px * root.dashboard-grow: HorizontalLayout {horizontal-stretch:0;spacing:8px;alignment:center;ProtocolChip {label:"TCP "+root.dashboard-tcp;}ProtocolChip {label:"UDP "+root.dashboard-udp;}}
+                                    }
+                                    DashboardTable {vertical-stretch:1;compact:root.dashboard-compact;scale:root.dashboard-grow;feed:root.dashboard-feed;columns:root.dashboard-feed==0 ? root.dashboard-live-columns : root.dashboard-feed==1 ? root.dashboard-recent-columns : root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(root.dashboard-feed,kind,id,n);}
+                                        rows:root.dashboard-feed==0 ? root.dashboard-live : root.dashboard-feed==1 ? root.dashboard-recent : root.dashboard-dns;
+                                        detail(id)=>{if root.dashboard-feed==2 {root.page=16;root.navigate(16);root.tool-action("history-detail",id,"","","");}else{root.page=3;root.navigate(3);root.conn-event("open",root.dashboard-feed==0 ? "active" : "all",id);}}
+                                    }
 
+                                }
                             }
-                        }
-                        Card {
-                            height:root.dashboard-bottom; width:(root.dashboard-width - 14px) * 0.4;
-                            VerticalLayout {
-                                padding:16px; spacing:12px;
-                                HorizontalLayout {spacing:8px;Text {text:@tr("策略组  {}", root.groups.length);color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:600;vertical-alignment:center;}if root.group-timeouts>0: ProtocolChip {label:@tr("{} 超时", root.group-timeouts);warning:true;}Rectangle {horizontal-stretch:1;}TouchArea {width:24px;height:24px;Text {text:"›";color:Theme.muted;font-size: 25px * Appearance.text-scale;horizontal-alignment:center;}clicked=>{root.open-proxy-picker("");}}}
-                                if root.group-summary.length == 0: Caption { text:@tr("连接内核后显示策略组"); }
-                                DashboardGroups {groups:root.group-summary;compact:(root.dashboard-width>=860px && root.dashboard-width<1040px)||dashboard-scroll.height<824px;
-                                    metrics(cols,compact)=>{root.summary-columns=cols;root.summary-compact=compact;}
-                                    open(name)=>{root.open-proxy-picker(name);}
+                            if page.tables: Card {
+                                x:page.table-width + root.dashboard-gap;y:page.lists-y;width:root.dashboard-span - self.x;height:page.lists-height;
+                                VerticalLayout {
+                                    // The fade ends inside the card's corners.
+                                padding:16px;padding-bottom:root.group-summary.length == 0 ? 16px : 3px;spacing:12px;
+                                    DashboardGroupsHeader {count:root.group-summary.length;show-count:true;timeouts:root.group-timeouts;open=>{root.open-proxy-picker("");}}
+                                    if root.group-summary.length == 0: DashboardGroupsEmpty {connected:root.connected;illustrated:page.lists-height>=140px + 80px*Appearance.text-scale;}
+                                    if root.group-summary.length > 0: DashboardGroups {groups:root.group-summary;compact:root.dashboard-compact;scale:root.dashboard-grow;
+                                        metrics(cols,compact)=>{root.summary-columns=cols;root.summary-compact=compact;}
+                                        open(name)=>{root.open-proxy-picker(name);}
+                                    }
+                                }
+                            }
+                            if !page.tables: Card {
+                                x:0px;y:page.lists-y;width:(root.dashboard-span - root.dashboard-gap)/2;height:page.lists-height;
+                                HorizontalLayout {padding:8px;
+                                    DashboardStat {count:root.connection-count;label:@tr("实时连接");clicked=>{root.page=3;root.navigate(3);root.conn-event("status","active","");}}
+                                    DashboardStat {count:root.recent-count;label:@tr("最近请求");clicked=>{root.page=3;root.navigate(3);root.conn-event("status","all","");}}
+                                    DashboardStat {count:root.dns-count;label:"DNS";clicked=>{root.page=16;root.navigate(16);}}
+                                }
+                            }
+                            if !page.tables: Card {
+                                x:(root.dashboard-span - root.dashboard-gap)/2 + root.dashboard-gap;y:page.lists-y;width:(root.dashboard-span - root.dashboard-gap)/2;height:page.lists-height;
+                                VerticalLayout {
+                                    padding:16px;padding-left:20px;padding-right:20px;
+                                    DashboardGroupsHeader {count:root.group-summary.length;timeouts:root.group-timeouts;open=>{root.open-proxy-picker("");}}
+                                    DashboardGroupsFigure {vertical-stretch:1;groups:root.group-summary;compact:root.dashboard-compact;connected:root.connected;}
                                 }
                             }
                         }

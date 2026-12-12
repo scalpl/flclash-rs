@@ -5407,7 +5407,7 @@ rules: ['MATCH,DIRECT']
         return Err("dashboard DNS tab must switch in place".into());
     }
     frame(app, surface, dir, "dashboard-dns-table-layout")?;
-    surface.set_size(PhysicalSize::new(1000, 740));
+    surface.set_size(PhysicalSize::new(1100, 740));
     app.set_dashboard_feed(0);
     frame(app, surface, dir, "dashboard-narrow-table-layout")?;
     surface.set_size(PhysicalSize::new(1400, 900));
@@ -5415,24 +5415,24 @@ rules: ['MATCH,DIRECT']
     surface.set_size(PhysicalSize::new(1900, 1000));
     frame(app, surface, dir, "dashboard-expanded-table-layout")?;
     // Actual header clicks exercise the upstream three-state cycle.
-    click(280.0, 583.0);
+    click(280.0, 645.0);
     assert_eq!(
         app.get_dashboard_live().row_data(0).unwrap().id,
         "layout-live"
     );
-    click(280.0, 583.0);
+    click(280.0, 645.0);
     assert_eq!(
         app.get_dashboard_live().row_data(0).unwrap().id,
         "layout-live2"
     );
     frame(app, surface, dir, "dashboard-sorted-table-layout")?;
-    click(280.0, 583.0);
+    click(280.0, 645.0);
     assert_eq!(
         app.get_dashboard_live().row_data(0).unwrap().id,
         "layout-live"
     );
     let source_before = app.get_dashboard_live_columns().row_data(0).unwrap().size;
-    let position = slint::LogicalPosition::new(418.0, 583.0);
+    let position = slint::LogicalPosition::new(418.0, 645.0);
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerPressed {
             position,
@@ -5440,7 +5440,7 @@ rules: ['MATCH,DIRECT']
         });
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerMoved {
-            position: slint::LogicalPosition::new(468.0, 583.0),
+            position: slint::LogicalPosition::new(468.0, 645.0),
         });
     assert!(
         saved_widths.borrow().is_empty(),
@@ -5448,7 +5448,7 @@ rules: ['MATCH,DIRECT']
     );
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerReleased {
-            position: slint::LogicalPosition::new(468.0, 583.0),
+            position: slint::LogicalPosition::new(468.0, 645.0),
             button: slint::platform::PointerEventButton::Left,
         });
     assert_eq!(saved_widths.borrow().len(), 1);
@@ -5458,16 +5458,16 @@ rules: ['MATCH,DIRECT']
     // Right-click reset is an explicit native adapter for the header action.
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerPressed {
-            position: slint::LogicalPosition::new(280.0, 583.0),
+            position: slint::LogicalPosition::new(280.0, 645.0),
             button: slint::platform::PointerEventButton::Right,
         });
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerReleased {
-            position: slint::LogicalPosition::new(280.0, 583.0),
+            position: slint::LogicalPosition::new(280.0, 645.0),
             button: slint::platform::PointerEventButton::Right,
         });
     frame(app, surface, dir, "dashboard-reset-widths-menu-layout")?;
-    click(330.0, 629.0);
+    click(330.0, 691.0);
     assert!(!dashboard.borrow().prefs.widths.contains_key("live"));
     assert_eq!(saved_widths.borrow().len(), 2);
     assert!(
@@ -5599,12 +5599,12 @@ rules: ['MATCH,DIRECT']
             picker_fixture_render(&app);
         }
     });
-    // Standard density: row 5 is inside the 44px fade; column 0 is group 10.
-    click(1300.0, 922.0);
+    // Standard density: row 4 reaches into the 44px fade; column 0 is group 8.
+    click(1300.0, 945.0);
     frame(app, surface, dir, "proxy-picker-from-summary")?;
     assert_eq!(app.get_page(), 0, "picker must retain dashboard");
     assert!(app.get_proxy_picker_open());
-    assert_eq!(picker_calls.borrow().last().unwrap().1, "summary-10");
+    assert_eq!(picker_calls.borrow().last().unwrap().1, "summary-8");
     assert!(app.get_search().is_empty());
     app.invoke_close_proxy_picker();
     assert!(!app.get_proxy_picker_open());
@@ -5613,18 +5613,18 @@ rules: ['MATCH,DIRECT']
     assert_eq!(app.get_proxy_scroll_y(), -120.0);
 
     app.set_page(0);
-    surface.set_size(PhysicalSize::new(1000, 740));
+    surface.set_size(PhysicalSize::new(1100, 740));
     frame(app, surface, dir, "dashboard-groups-single-column")?;
     assert_eq!(app.get_summary_columns(), 1);
     assert!(app.get_summary_compact());
-    click(720.0, 580.0);
+    click(850.0, 580.0);
     assert_eq!(app.get_page(), 0);
     assert!(app.get_proxy_picker_open());
     assert_eq!(picker_calls.borrow().last().unwrap().1, "🙂 TAGSS");
     frame(app, surface, dir, "proxy-picker-narrow")?;
     app.invoke_close_proxy_picker();
     app.set_page(0);
-    surface.set_size(PhysicalSize::new(1400, 900));
+    surface.set_size(PhysicalSize::new(1400, 820));
     frame(app, surface, dir, "dashboard-groups-compact-columns")?;
     assert_eq!(app.get_summary_columns(), 2);
     assert!(app.get_summary_compact());
@@ -5650,6 +5650,7 @@ rules: ['MATCH,DIRECT']
             .collect::<Vec<_>>(),
     )));
     frame(app, surface, dir, "dashboard-groups-odd-count")?;
+    dashboard_summaries(app, surface, dir, &complete_summary)?;
 
     app.set_group_summary(ModelRc::new(VecModel::from(complete_summary)));
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -5750,6 +5751,76 @@ rules: ['MATCH,DIRECT']
     assert_eq!(app.get_proxy_page_query(), "sidebar-saved");
     app.set_page(0);
 
+    Ok(())
+}
+/// dashboard.dart _DesktopDashboard: the summary cards of a window too short
+/// for the tables and of two columns, and what larger text makes of both.
+fn dashboard_summaries(
+    app: &AppWindow,
+    surface: &MinimalSoftwareWindow,
+    dir: &Path,
+    groups: &[crate::SummaryGroup],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        let button = slint::platform::PointerEventButton::Left;
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    };
+    let show = |groups: &[crate::SummaryGroup]| app.set_group_summary(ModelRc::new(VecModel::from(groups.to_vec())));
+    let connected = app.get_connected();
+    app.set_connected(true);
+    show(groups);
+    app.set_group_timeouts(3);
+    surface.set_size(PhysicalSize::new(1400, 900));
+    frame(app, surface, dir, "dashboard-standard")?;
+    assert!(app.get_dashboard_tables());
+    surface.set_size(PhysicalSize::new(1176, 660));
+    frame(app, surface, dir, "dashboard-summary-short")?;
+    assert_eq!(app.get_dashboard_columns(), 4);
+    assert!(!app.get_dashboard_tables());
+    let filters = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = filters.clone();
+    app.on_conn_event(move |kind, value, _| seen.borrow_mut().push(format!("{kind}:{value}")));
+    for (x, page) in [(310.0, 3), (460.0, 3), (610.0, 16)] {
+        click(x, 575.0);
+        assert_eq!(app.get_page(), page, "a count opens its list");
+        app.set_page(0);
+        frame(app, surface, dir, "dashboard-summary-short")?;
+    }
+    assert_eq!(*filters.borrow(), ["status:active", "status:all"]);
+    show(&groups[..3]);
+    app.set_group_timeouts(0);
+    app.set_dark(true);
+    frame(app, surface, dir, "dashboard-summary-few-dark")?;
+    app.set_dark(false);
+    show(&[]);
+    app.set_connected(false);
+    frame(app, surface, dir, "dashboard-summary-empty")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "dashboard-groups-empty")?;
+    app.set_connected(true);
+    show(groups);
+    app.set_group_timeouts(3);
+    surface.set_size(PhysicalSize::new(1000, 740));
+    frame(app, surface, dir, "dashboard-two-columns")?;
+    assert_eq!(app.get_dashboard_columns(), 2);
+    assert!(!app.get_dashboard_tables());
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(600.0, 400.0),
+        delta_x: 0.0,
+        delta_y: -5000.0,
+    });
+    frame(app, surface, dir, "dashboard-two-columns-end")?;
+    app.global::<crate::Appearance>().set_text_scale(1.4);
+    surface.set_size(PhysicalSize::new(1900, 1180));
+    frame(app, surface, dir, "dashboard-scale-140")?;
+    assert!(app.get_dashboard_tables());
+    surface.set_size(PhysicalSize::new(2560, 1300));
+    app.global::<crate::Appearance>().set_text_scale(1.0);
+    frame(app, surface, dir, "dashboard-centred")?;
+    app.set_connected(connected);
+    app.set_page(0);
     Ok(())
 }
 fn write_bmp(path: &Path, pixels: &[Rgb8Pixel], width: u32, height: u32) -> std::io::Result<()> {

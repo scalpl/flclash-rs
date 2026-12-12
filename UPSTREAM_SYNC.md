@@ -66,7 +66,7 @@ DNS 缓存清理：views/dns_queries.dart:_clearDnsCache、core/connection.go:ha
 
 仪表盘溢出与协议计数：widgets/card.dart:DashboardFadeOut（height=44）、connections_table.dart:overflows / TCP / UDP、proxy_groups.dart:_GroupGrid.overflows → app.slint:DashboardFade / ProtocolChip / 摘要滚动区域、dashboard_ui.rs:accept。原生软件渲染在统一卡片背景上叠加透明到卡片色的渐变，保持视觉渐隐与事件穿透；仅按总内容是否溢出启用，不随滚动到底而取消。摘要已升级为下方单 / 双列网格，溢出按当前密度的行高、间距和底部留白计算。
 
-策略组摘要：proxy_groups.dart:ProxyGroupsCard / _GroupTiles.columnsFor / _TimeoutChip、dashboard/layout.dart:DashboardDensity.of、widgets/icon.dart:GroupMonogram、providers/state/proxies.dart:delay → app.slint:DashboardGroups（172px 每列最小宽度、52/60px 高度、6/8px 间距、16/20px 底部）、dashboard.rs:group_summary / monogram、worker.rs:emit。桌面密度使用当前正文可用宽高，缩放仍为 1；网格按行复用原生 ListView。超时沿用 delay.rs 按当前选路 / URL 解析的状态，每组分别计数；未知值不算超时。SummaryGroup 模型独立、增量更新，不再将摘要限制在前 1000 组。自定义图标资源、全局缩放、移动 / 低高度摘要仍待迁移；桌面弹层见下方映射。
+策略组摘要：proxy_groups.dart:ProxyGroupsCard / _GroupTiles.columnsFor / _TimeoutChip、dashboard/layout.dart:DashboardDensity.of、widgets/icon.dart:GroupMonogram、providers/state/proxies.dart:delay → app.slint:DashboardGroups（172px 每列最小宽度、52/60px 高度、6/8px 间距、16/20px 底部）、dashboard.rs:group_summary / monogram、worker.rs:emit。桌面密度使用当前正文可用宽高，缩放仍为 1；网格按行复用原生 ListView。超时沿用 delay.rs 按当前选路 / URL 解析的状态，每组分别计数；未知值不算超时。SummaryGroup 模型独立、增量更新，不再将摘要限制在前 1000 组。（后续：图标资源已补；全局缩放与低高度 / 两列摘要见“仪表盘布局”；移动端布局不适用于桌面。）桌面弹层见下方映射。
 
 桌面代理选择弹层：proxy_groups.dart:showProxiesSheet、proxies/proxies.dart:ProxiesView(picker:true)、test/widgets/side_sheet_width_test.dart → app.slint:ProxyPane / proxy-picker、worker.rs:Command::ProxyPicker / proxy_query、main.rs 的弹层快照分发。桌面宽度 clamp(window*0.4,360,560)，满高且随窗口变化；统一模态遮罩拦截底层点击。列表 / 标签页 / 折叠组只保留一份视图实现，复用现有节点选择、测速与保存。打开不改变 Worker.page；搜索暂时独立，统一关闭处理恢复查询、搜索框状态与滚动，跨页关闭保护新页查询。原版移动底部抽屉与路由转场未迁移；原生额外提供关闭按钮。
 
@@ -411,6 +411,13 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `providers/mitm.dart:mitmExchanges`（连接关闭且无进行中请求前每 2 秒刷新）→ `worker.rs:tick_mitm` 在请求页按 `connection_mitm_unsettled` 每 2 秒更新，`connection_exchanges` 生成每条连接的 `MitmExchangeList`。
 - `models/core.dart:MitmExchangeList.capturing / since / closed` → `Proxy::capturing`、`Capture::since`（开启抓包时为当前时间，淘汰记录后移到被淘汰请求的开始时间）与连接是否已关闭；`trackerInfo.start < since` 时显示 httpRequestsMissing。
 - 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。`src/configuration_tests.rs:decrypted_connections_are_matched_in_the_real_core` 用自有事件内核与回环源站验证 IP、域名两种目标。
+
+## 仪表盘布局（2026-12-12）
+
+- `lib/views/dashboard/layout.dart:DashboardDensity.of / dashboardColumnsOf`（除以文字缩放后 860 / 1040 宽、824 高的断点）→ `ui/app.slint` 的 `dashboard-room / dashboard-columns / dashboard-compact`。
+- `dashboard.dart:_DesktopDashboard`（行高 208 / 64 / 176，紧凑 176 / 56 / 152；列宽上限 440 并居中；两列顺序；`tablesFit / fills`）→ 仪表盘页 `page` 矩形按坐标排卡片，每张卡片只有一份。
+- `connections_table.dart:connectionsTableMinHeight` → `dashboard-tables-min`；`connection_stats.dart` → `DashboardStat`；`proxy_groups.dart:_GroupsHeader / _GroupsFigure / _IconStack / _GroupsEmpty / _GroupsEmptySummary` → `DashboardGroupsHeader / DashboardGroupsFigure / GroupBadge / DashboardGroupsEmpty`。
+- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154；各卡片内部的字号没有随标准密度放大；服务状态不做双列；标题前没有图标。小于 640 的移动布局不适用（窗口最小宽度 1000）。
 
 ## 日志正文选择（2026-12-12）
 
