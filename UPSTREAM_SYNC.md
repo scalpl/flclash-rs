@@ -470,8 +470,15 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 - `views/resources.dart`、`providers/actions/geo_resource.dart`、`providers/actions/resources.dart:updateAll` → `src/resources.rs`、worker `update_geo / update_all_resources / resource_rows`：MMDB、ASN、GEOIP、GEOSITE 各自显示更新时间与大小、各自同步（`geo.update`，结果来自 `geoUpdate` 事件）并可编辑下载地址；图标集、规则集、脚本只列远程项；“更新”一次全部更新并把失败合并显示。`common/task.dart` 的 `geox-url` 由应用写入运行配置，原版格式备份一并带上。
 - 差异：MITM 模块未列入资源页；连接外部内核时不提供地理数据库更新；内核自身的代理集合 / 规则集合与原版一样只在配置详情里同步。
-- `views/config/advanced.dart:customItems` → 进阶配置“自定义”标签（附加规则、脚本、规则集、筛选、图标集），替代资源页原来的“规则与脚本”按钮。差异：应用级“代理”仍从自定义配置的“本地节点”进入。
+- `views/config/advanced.dart:customItems` → 进阶配置“自定义”标签（附加规则、脚本、规则集、筛选、图标集），替代资源页原来的“规则与脚本”按钮。应用级“代理”见下一节。
 - `manager/core_manager.dart:onLog / onDialerLoop` → worker `core_banner`：内核错误日志（需开启日志捕获）与拨号回环以提示显示，3 秒内至多一条，6 秒后消失，不覆盖本程序自己的错误。
 - `providers/actions/proxies.dart:changeProxy`、`views/proxies/card.dart:selectGroupProxy` → 切换失败说明已恢复上次选择，不可选的策略组点击后有提示。
 - `views/profiles/custom/groups.dart:_handleSaveProxyGroup` → 保存策略组前由内核校验筛选与排除筛选的正则。差异：原版输入时也会提示，本程序只在保存时检查。
 - `constant.dart:maxConcurrentImports` → `subscriptions.rs:Jobs`：新配置至多 4 个同时导入，列表保持链接顺序；更新仍逐个进行（同原版 `updateProfiles`）。取代上一节“下载仍逐个进行”的差异。
+
+## 共用代理页、窗口快捷键与启动失败页（2026-12-13）
+
+- `views/config/advanced.dart:customItems` 的 `CustomProxiesView` → 进阶配置“自定义”的“代理”：不打开任何配置即可添加、快速编辑、搜索、多选删除、排序共用代理。worker 以空的配置编号表示此状态（`shared_configuration`），只放行代理相关操作；改名与删除仍检查所有自定义配置的引用。`database.dart:customGroupNames` → `custom_group_names`，快速编辑的重名判断改为涵盖所有自定义配置的策略组。
+- `manager/hotkey_manager.dart:_buildCloseShortcuts`、`ui/scaffold/scaffold.dart:_handleSearchShortcut` → `src/hotkeys/ui.rs:shortcut / run_shortcut` 与 `ui/app.slint:escape-back / find-shortcut`：Ctrl+W 关闭窗口（按“退出时最小化”处理），Esc 依次退出选择、搜索、排序和子页面，Ctrl+F 打开或重新聚焦代理、请求、日志、Hosts、主机名页的搜索。差异：有弹窗时两键交给弹窗，点外部不关闭的对话框不响应 Esc；配置编辑弹窗内的搜索不响应 Ctrl+F。判断弹窗使用 Slint 的非公开接口 `WindowInner::active_popups`，升级 Slint 时需核对。
+- `pages/error.dart`、`main.dart:initFailureApp` → `src/startup_error.rs`、`ui/startup-error.slint`：启动失败显示原因，可复制、清除数据或退出；窗口建不起来时仍用系统消息框。差异：列出错误的各层原因，没有堆栈跟踪；另一个客户端占用数据目录时拒绝清除。
+- 验证：共用代理用真实内核测试；Esc / Ctrl+F 的页面动作由预览断言，按键识别由单元测试覆盖。未在真实窗口里按键验证。

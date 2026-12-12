@@ -3,7 +3,7 @@ use crate::{AppWindow, HotKeyRow};
 use slint::winit_030::{
     winit::{
         event::{ElementState, WindowEvent},
-        keyboard::{KeyCode, PhysicalKey},
+        keyboard::{Key as WinitKey, KeyCode, NamedKey, PhysicalKey},
     },
     EventResult, WinitWindowAccessor,
 };
@@ -233,6 +233,56 @@ impl Controller {
         let _ = self.registry.replace(&[]);
     }
 }
+/// hotkey_manager.dart _buildCloseShortcuts and scaffold.dart's search.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+enum Shortcut {
+    Close,
+    Back,
+    Find,
+}
+/// The logical key decides, so a key the input method is using is not taken;
+/// a layout without Latin letters falls back to the key's place.
+fn shortcut(key: &WinitKey, physical: PhysicalKey, control: bool, plain: bool, repeat: bool) -> Option<Shortcut> {
+    if repeat {
+        return None;
+    }
+    if plain && *key == WinitKey::Named(NamedKey::Escape) {
+        return Some(Shortcut::Back);
+    }
+    let WinitKey::Character(text) = key else { return None };
+    let is = |letter: &str, code: KeyCode| text.eq_ignore_ascii_case(letter) || (!text.is_ascii() && physical == PhysicalKey::Code(code));
+    match () {
+        _ if !control => None,
+        _ if is("w", KeyCode::KeyW) => Some(Shortcut::Close),
+        _ if is("f", KeyCode::KeyF) => Some(Shortcut::Find),
+        _ => None,
+    }
+}
+fn run_shortcut(window: &AppWindow, shortcut: Shortcut) -> EventResult {
+    use slint::private_unstable_api::re_exports::WindowInner;
+    let popup = !WindowInner::from_pub(window.window()).active_popups().is_empty();
+    let taken = match shortcut {
+        Shortcut::Close => {
+            // Closing hides the window, which must not happen inside its
+            // own event.
+            let weak = window.as_weak();
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                if let Some(window) = weak.upgrade() {
+                    window.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+                }
+            });
+            true
+        }
+        // A dialog, menu or sheet in front keeps both keys.
+        Shortcut::Back => !popup && window.invoke_escape_back(),
+        Shortcut::Find => (!popup || window.get_proxy_picker_open()) && window.invoke_find_shortcut(),
+    };
+    if taken {
+        EventResult::PreventDefault
+    } else {
+        EventResult::Propagate
+    }
+}
 pub fn install(
     window: &AppWindow,
     bindings: Vec<Binding>,
@@ -333,10 +383,38 @@ pub fn install(
                 if recording {
                     return EventResult::PreventDefault;
                 }
+                if event.state == ElementState::Pressed {
+                    let control = c.modifiers.iter().eq([&Modifier::Control]);
+                    if let Some(shortcut) = shortcut(&event.logical_key, event.physical_key, control, c.modifiers.is_empty(), event.repeat) {
+                        drop(c);
+                        return run_shortcut(&w, shortcut);
+                    }
+                }
             }
             _ => {}
         }
         EventResult::Propagate
     });
     c
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_shortcuts_need_control_alone() {
+        let character = |text: &str| WinitKey::Character(text.into());
+        let at = |code| PhysicalKey::Code(code);
+        assert_eq!(shortcut(&character("w"), at(KeyCode::KeyW), true, false, false), Some(Shortcut::Close));
+        assert_eq!(shortcut(&character("F"), at(KeyCode::KeyF), true, false, false), Some(Shortcut::Find));
+        assert_eq!(shortcut(&character("\u{430}"), at(KeyCode::KeyF), true, false, false), Some(Shortcut::Find));
+        assert_eq!(shortcut(&character("w"), at(KeyCode::KeyW), false, true, false), None);
+        assert_eq!(shortcut(&character("w"), at(KeyCode::KeyW), true, false, true), None, "a held key closes once");
+        let escape = WinitKey::Named(NamedKey::Escape);
+        assert_eq!(shortcut(&escape, at(KeyCode::Escape), false, true, false), Some(Shortcut::Back));
+        assert_eq!(shortcut(&escape, at(KeyCode::Escape), true, false, false), None);
+        // The input method is composing with it.
+        assert_eq!(shortcut(&WinitKey::Named(NamedKey::Process), at(KeyCode::Escape), false, true, false), None);
+    }
 }

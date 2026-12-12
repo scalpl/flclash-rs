@@ -46,6 +46,8 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_page(6);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
+    render_startup_error(&app, &surface, dir)?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     frame(&app, &surface, dir, "language-tools-zh")?;
     app.invoke_show_update_dialog("locale".into());
     frame(&app, &surface, dir, "language-popup-zh")?;
@@ -2424,6 +2426,45 @@ ipv6: true
     );
     hotkeys.shutdown(app);
     let _ = std::fs::remove_dir_all(&icon_set_dir);
+    // Escape steps back and Ctrl+F opens the page's search, then its focus.
+    app.set_page(26);
+    assert!(app.invoke_find_shortcut() && app.get_hosts_searching());
+    frame(app, surface, dir, "shortcut-find-hosts")?;
+    assert!(app.invoke_find_shortcut());
+    assert!(app.invoke_escape_back() && !app.get_hosts_searching());
+    assert_eq!(app.get_page(), 26);
+    for page in [9, 6] {
+        assert!(app.invoke_escape_back());
+        assert_eq!(app.get_page(), page);
+    }
+    assert!(!app.invoke_escape_back() && !app.invoke_find_shortcut(), "a page of the sidebar has nowhere to go");
+    // advanced.dart: the shared proxies, with no profile behind them.
+    app.set_configuration_custom(false);
+    app.set_configuration_profile_id("".into());
+    app.set_configuration_profile_name("".into());
+    app.set_configuration_custom_section("proxies".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxies")?)));
+    app.set_configuration_tab("proxies".into());
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "shared-proxies")?;
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "shared-proxies-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    Ok(())
+}
+fn render_startup_error(app: &AppWindow, surface: &Rc<MinimalSoftwareWindow>, dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    app.set_startup_error("设置文件损坏，请检查 settings.json\nexpected value at line 1 column 1".into());
+    frame(app, surface, dir, "startup-error")?;
+    app.set_startup_error_confirming(true);
+    frame(app, surface, dir, "startup-error-clear")?;
+    app.set_startup_error_confirming(false);
+    app.set_startup_error_notice("复制成功".into());
+    app.set_dark(true);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(app, surface, dir, "startup-error-dark-narrow")?;
+    assert!(!app.invoke_escape_back() && !app.invoke_find_shortcut());
+    app.set_dark(false);
+    app.set_startup_error("".into());
     Ok(())
 }
 fn resource_examples() -> Vec<crate::ResourceRow> {
@@ -3364,7 +3405,7 @@ fn rule_set_examples(
     ])));
     app.invoke_show_configuration();
     frame(app, surface, dir, "rule-sets-probe")?;
-    click(290.0, 120.0);
+    click(371.0, 120.0);
     frame(app, surface, dir, "rule-sets-list")?;
     click(1075.0, 120.0);
     frame(app, surface, dir, "rule-sets-add-menu")?;
@@ -3443,7 +3484,7 @@ fn rule_set_examples(
         crate::ConfigurationFilterRow { label: "香港".into(), regex: r"(?i)hk|hong\s*kong".into() },
         crate::ConfigurationFilterRow { label: "排除高倍率".into(), regex: r"(?i)\b(x[2-9]|[2-9]x)\b".into() },
     ])));
-    click(372.0, 120.0);
+    click(455.0, 120.0);
     frame(app, surface, dir, "filters-list")?;
     click(1075.0, 120.0);
     frame(app, surface, dir, "filters-new")?;
@@ -3525,7 +3566,7 @@ fn rule_set_examples(
     surface.set_size(PhysicalSize::new(1176, 816));
     // icon_sets.dart IconSetsView: rows, the preview, the add menu, options.
     frame(app, surface, dir, "icon-sets-probe")?;
-    click(452.0, 120.0);
+    click(535.0, 120.0);
     frame(app, surface, dir, "icon-sets-list")?;
     click(300.0, 219.0);
     frame(app, surface, dir, "icon-sets-preview")?;

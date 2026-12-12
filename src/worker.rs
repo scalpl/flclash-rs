@@ -259,6 +259,8 @@ struct Worker {
     configuration_targets: Vec<String>,
     configuration_exits: crate::configuration::ExitContext,
     configuration_profile_id: String,
+    /// The custom section to go back to after the shared dialog.
+    configuration_left_section: Option<String>,
     configuration_open: u64,
     configuration_saved: u64,
     document_file_load: bool,
@@ -445,6 +447,7 @@ pub fn run(
         configuration_targets: Vec::new(),
         configuration_exits: Default::default(),
         configuration_profile_id: String::new(),
+        configuration_left_section: None,
         configuration_open: 0,
         configuration_saved: 0,
         document_file_load: false,
@@ -3531,7 +3534,7 @@ impl Worker {
             .profiles()?
             .into_iter()
             .find(|p| p.id == self.configuration_profile_id);
-        if profile.is_some_and(|p| p.custom) {
+        if self.shared_configuration() || profile.is_some_and(|p| p.custom) {
             let raw = self.custom_virtual_raw()?;
             self.configuration_custom_rows = if self.configuration_custom_section == "providers" {
                 crate::custom_profiles::provider_rows(
@@ -3915,7 +3918,16 @@ impl Worker {
             .filter_map(|p| Some((p["name"].as_str()?.to_string(), p["type"].as_str().unwrap_or("").to_string())))
             .collect()
     }
+    /// The dialog opened for the app's own resources rather than a profile.
+    fn shared_configuration(&self) -> bool {
+        self.configuration_profile_id.is_empty()
+    }
     fn custom_virtual_raw(&self) -> Result<Vec<u8>> {
+        if self.shared_configuration() {
+            let mut y: serde_yaml::Value = serde_yaml::from_str("{proxies: [], proxy-groups: [], rules: []}")?;
+            crate::configuration::inject_local(&mut y, &Default::default(), &self.settings.config_resources);
+            return Ok(serde_yaml::to_string(&y)?.into_bytes());
+        }
         let raw = crate::profile_ops::raw(&self.store, &self.configuration_profile_id)?;
         let profile = self
             .store
@@ -3952,16 +3964,21 @@ impl Worker {
                 None,
             )?;
             self.configuration_profile_id = id;
+            self.configuration_left_section = None;
             self.configuration_custom_section = "proxy-groups".into();
             self.refresh_custom_view()?;
             self.configuration_open = self.configuration_open.wrapping_add(1);
             return Ok(());
         }
-        if !self
-            .store
-            .profiles()?
-            .iter()
-            .any(|p| p.id == self.configuration_profile_id && p.custom)
+        // advanced.dart opens CustomProxiesView with no profile behind it.
+        let shared = self.shared_configuration()
+            && matches!(action, "custom-delete" | "custom-delete-preview" | "custom-move" | "custom-save" | "custom-proxies-quick");
+        if !shared
+            && !self
+                .store
+                .profiles()?
+                .iter()
+                .any(|p| p.id == self.configuration_profile_id && p.custom)
         {
             bail!("请先打开自定义配置");
         }
@@ -4640,6 +4657,15 @@ impl Worker {
     }
     /// The raw config with its proxies read back from `text`, or None after
     /// asking about the ones it drops.
+    /// database.dart customGroupNames: every custom profile's groups.
+    fn custom_group_names(&self) -> Result<std::collections::HashSet<String>> {
+        let mut groups = std::collections::HashSet::new();
+        for p in self.store.profiles()?.iter().filter(|p| p.custom) {
+            let y = crate::store::validate_profile(&crate::profile_ops::raw(&self.store, &p.id)?)?;
+            groups.extend(y["proxy-groups"].as_sequence().into_iter().flatten().filter_map(|g| g["name"].as_str().map(str::to_owned)));
+        }
+        Ok(groups)
+    }
     fn quick_proxies(&mut self, raw: &[u8], text: &str, confirmed: bool) -> Result<Option<Vec<u8>>> {
         use crate::proxy_link::{issue_at, mappings, proxies_in, ListEdit};
         use std::collections::HashMap;
@@ -4682,12 +4708,7 @@ impl Worker {
                 }
             }
         }
-        let groups = config["proxy-groups"]
-            .as_sequence()
-            .into_iter()
-            .flatten()
-            .filter_map(|g| g["name"].as_str().map(str::to_owned))
-            .collect();
+        let groups = self.custom_group_names()?.into_iter().collect();
         let (next, removed, added) = edit.apply(&decoded, &linked, groups);
         if !removed.is_empty() && !confirmed {
             let (removed, added) = (removed.join(", "), added.join(", "));
@@ -4791,16 +4812,7 @@ impl Worker {
         if action == "node-import" {
             let name = args.first().context("缺少节点名称")?;
             let definition = serde_yaml::to_value(self.api()?.proxy_definition(name)?)?;
-            let mut groups = std::collections::HashSet::new();
-            for p in self.store.profiles()?.iter().filter(|p| p.custom) {
-                let raw = crate::profile_ops::raw(&self.store, &p.id)?;
-                let y = crate::store::validate_profile(&raw)?;
-                for g in y["proxy-groups"].as_sequence().into_iter().flatten() {
-                    if let Some(n) = g["name"].as_str() {
-                        groups.insert(n.to_string());
-                    }
-                }
-            }
+            let groups = self.custom_group_names()?;
             let mut next = self.settings.clone();
             let (imported, added) = crate::configuration::import_local(
                 &mut next.config_resources,
@@ -4854,6 +4866,14 @@ impl Worker {
             } else {
                 crate::configuration::targets(b"proxies: []")
             };
+            // The shared dialog only ever lists the proxies; a profile
+            // opens where it was left.
+            if id.is_empty() {
+                let left = std::mem::replace(&mut self.configuration_custom_section, "proxies".into());
+                self.configuration_left_section.get_or_insert(left);
+            } else if let Some(left) = self.configuration_left_section.take() {
+                self.configuration_custom_section = left;
+            }
             self.configuration_profile_id = id;
             self.refresh_custom_view()?;
             self.refresh_exits()?;

@@ -4,1835 +4,1835 @@ msgstr ""
 "Language: en\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#. app.slint:72
+#. app.slint:77
 msgid "搜索代理"
 msgstr "Search proxies"
 
-#. app.slint:85
+#. app.slint:92
 msgid "关闭搜索"
 msgstr "Close search"
 
-#. app.slint:176
+#. app.slint:183
 msgid "跟随系统"
 msgstr "Follow system"
 
-#. app.slint:288
+#. app.slint:295
 msgid "复制完整消息"
 msgstr "Copy full message"
 
-#. app.slint:299
+#. app.slint:306
 msgid "测试此节点延迟"
 msgstr "Test this proxy's delay"
 
-#. app.slint:348
+#. app.slint:355
 msgid "首选"
 msgstr "Preferred"
 
-#. app.slint:348
+#. app.slint:355
 msgid "选择"
 msgstr "Select"
 
-#. app.slint:349
+#. app.slint:356
 msgid "添加到本地代理"
 msgstr "Add to local proxies"
 
-#. app.slint:413
+#. app.slint:420
 msgid "没有匹配节点"
 msgstr "No matching proxies"
 
-#. app.slint:465
+#. app.slint:472
 msgid "策略组"
 msgstr "Proxy group"
 
-#. app.slint:467
+#. app.slint:474
 msgid "{} 超时"
 msgstr "{} timed out"
 
-#. app.slint:488
+#. app.slint:495
 msgid "个"
 msgstr "groups"
 
-#. app.slint:498
+#. app.slint:505
 msgid "暂无策略组"
 msgstr "No Proxy group yet"
 
-#. app.slint:498
+#. app.slint:505
 msgid "内核未运行"
 msgstr "Core is not running"
 
-#. app.slint:499
+#. app.slint:506
 msgid "启动后在这里显示策略组"
 msgstr "Groups show up here once the core starts"
 
-#. app.slint:583
+#. app.slint:590
 msgid "重置列宽"
 msgstr "Reset column widths"
 
-#. app.slint:635
+#. app.slint:642
 msgid "复制主机"
 msgstr "Copy host"
 
-#. app.slint:636
+#. app.slint:643
 msgid "复制目标地址"
 msgstr "Copy destination"
 
-#. app.slint:637
+#. app.slint:644
 msgid "关闭连接"
 msgstr "Close connection"
 
-#. app.slint:751
+#. app.slint:758
 msgid "选择策略组"
 msgstr "Select proxy group"
 
-#. app.slint:756
+#. app.slint:763
 msgid "正在加载策略组…"
 msgstr "Loading proxy groups…"
 
-#. app.slint:756
+#. app.slint:763
 msgid "当前模式没有可显示策略组"
 msgstr "No proxy groups to show in this mode"
 
-#. app.slint:756
+#. app.slint:763
 msgid "连接内核后显示策略组"
 msgstr "Proxy groups appear once the core is connected"
 
-#. app.slint:762
+#. app.slint:769
 msgid "当前策略组没有匹配节点"
 msgstr "No matching proxies in this group"
 
-#. app.slint:1057
+#. app.slint:1064
 msgid "连接"
 msgstr "Connections"
 
-#. app.slint:1067
+#. app.slint:1074
 msgid "连接详情"
 msgstr "Connection details"
 
-#. app.slint:1067
+#. app.slint:1074
 msgid "关闭详情"
 msgstr "Close details"
 
-#. app.slint:1380
+#. app.slint:1387
 msgid "字体"
 msgstr "Font family"
 
-#. app.slint:1382
+#. app.slint:1389
 msgid "默认"
 msgstr "Default"
 
-#. app.slint:1385
+#. app.slint:1392
 msgid "未找到已安装字体"
 msgstr "No installed fonts found"
 
-#. app.slint:1385
+#. app.slint:1392
 msgid "已安装字体"
 msgstr "Installed fonts"
 
-#. app.slint:1398
+#. app.slint:1405
 msgid "编辑"
 msgstr "Edit"
 
-#. app.slint:1399
+#. app.slint:1406
 msgid "删除"
 msgstr "Delete"
 
-#. app.slint:1416
+#. app.slint:1423
 msgid "添加"
 msgstr "Add"
 
-#. app.slint:1417
+#. app.slint:1424
 msgid "用户代理"
 msgstr "User-Agent"
 
-#. app.slint:1421
+#. app.slint:1428
 msgid "取消"
 msgstr "Cancel"
 
-#. app.slint:1422
+#. app.slint:1429
 msgid "确定"
 msgstr "Confirm"
 
-#. app.slint:1437
+#. app.slint:1444
 msgid "提示"
 msgstr "Tip"
 
-#. app.slint:1438
+#. app.slint:1445
 msgid "确定删除当前用户代理吗？"
 msgstr "Delete this user agent?"
 
-#. app.slint:1449
+#. app.slint:1456
 msgid "确定要重置吗？"
 msgstr "Are you sure you want to reset?"
 
-#. app.slint:1449
+#. app.slint:1456
 msgid "确定删除当前颜色吗？"
 msgstr "Delete this color?"
 
-#. app.slint:1452
+#. app.slint:1459
 msgid "重置"
 msgstr "Reset"
 
-#. app.slint:1464
+#. app.slint:1471
 msgid "延迟测试超时"
 msgstr "Delay test timeout"
 
-#. app.slint:1475
+#. app.slint:1482
 msgid "配色风格"
 msgstr "Color style"
 
-#. app.slint:1476
+#. app.slint:1483
 msgid "鲜明"
 msgstr "Vivid"
 
-#. app.slint:1476
+#. app.slint:1483
 msgid "氛围"
 msgstr "Tinted"
 
-#. app.slint:1476
+#. app.slint:1483
 msgid "柔和"
 msgstr "Soft"
 
-#. app.slint:1476
+#. app.slint:1483
 msgid "单色"
 msgstr "Monochrome"
 
-#. app.slint:1487
+#. app.slint:1494
 msgid "自定义颜色"
 msgstr "Custom color"
 
-#. app.slint:1502
+#. app.slint:1509
 msgid "十六进制"
 msgstr "Hex"
 
-#. app.slint:1512
+#. app.slint:1519
 msgid "网格"
 msgstr "Grid"
 
-#. app.slint:1512
+#. app.slint:1519
 msgid "光谱"
 msgstr "Spectrum"
 
-#. app.slint:1512
+#. app.slint:1519
 msgid "滑块"
 msgstr "Sliders"
 
-#. app.slint:1554
+#. app.slint:1561
 msgid "色相"
 msgstr "Hue"
 
-#. app.slint:1558
+#. app.slint:1565
 msgid "饱和度"
 msgstr "Saturation"
 
-#. app.slint:1562
+#. app.slint:1569
 msgid "亮度"
 msgstr "Brightness"
 
-#. app.slint:1774
+#. app.slint:1781
 msgid "英语"
 msgstr "English"
 
-#. app.slint:1775
+#. app.slint:1782
 msgid "西班牙语"
 msgstr "Spanish"
 
-#. app.slint:1776
+#. app.slint:1783
 msgid "法语"
 msgstr "French"
 
-#. app.slint:1777
+#. app.slint:1784
 msgid "日语"
 msgstr "Japanese"
 
-#. app.slint:1778
+#. app.slint:1785
 msgid "韩语"
 msgstr "Korean"
 
-#. app.slint:1779
+#. app.slint:1786
 msgid "俄语"
 msgstr "Russian"
 
-#. app.slint:1780
+#. app.slint:1787
 msgid "中文简体"
 msgstr "Simplified Chinese"
 
-#. app.slint:1861
+#. app.slint:1868
 msgid "仪表盘"
 msgstr "Dashboard"
 
-#. app.slint:1861
+#. app.slint:1868
 msgid "代理"
 msgstr "Proxies"
 
-#. app.slint:1861
+#. app.slint:1868
 msgid "配置"
 msgstr "Profiles"
 
-#. app.slint:1861
+#. app.slint:1868
 msgid "请求"
 msgstr "Requests"
 
-#. app.slint:1861
+#. app.slint:1868
 msgid "日志"
 msgstr "Logs"
 
-#. app.slint:1861
+#. app.slint:1868
 msgid "工具"
 msgstr "Tools"
 
-#. app.slint:1872
+#. app.slint:1879
 msgid "内核已连接"
 msgstr "Core connected"
 
-#. app.slint:1872
+#. app.slint:1879
 msgid "内核未连接"
 msgstr "Core not connected"
 
-#. app.slint:1881
+#. app.slint:1888
 msgid "返回进阶配置"
 msgstr "Back to advanced configuration"
 
-#. app.slint:1882
+#. app.slint:1889
 msgid "返回常规"
 msgstr "Back to general"
 
-#. app.slint:1883
+#. app.slint:1890
 msgid "返回选项"
 msgstr "Back to options"
 
-#. app.slint:1884
+#. app.slint:1891
 msgid "返回抓包"
 msgstr "Back to HTTP capture"
 
-#. app.slint:1885
+#. app.slint:1892
 msgid "返回交换记录"
 msgstr "Back to exchanges"
 
-#. app.slint:1886
+#. app.slint:1893
 msgid "返回请求"
 msgstr "Back to requests"
 
-#. app.slint:1886
+#. app.slint:1893
 msgid "返回工具"
 msgstr "Back to tools"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "运行中"
 msgstr "Running"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "规则"
 msgstr "Rule"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "内核连接"
 msgstr "Core connection"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "主题"
 msgstr "Theme"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "常规"
 msgstr "General"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "备份与恢复"
 msgstr "Backup and restore"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "进阶配置"
 msgstr "Advanced configuration"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "资源"
 msgstr "Resources"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "关于"
 msgstr "About"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "免责声明"
 msgstr "Disclaimer"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "最近请求"
 msgstr "Recent requests"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "DNS 查询"
 msgstr "DNS queries"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "快捷键管理"
 msgstr "Hotkey management"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "选项"
 msgstr "Options"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "MITM 交换"
 msgstr "MITM exchange"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "MITM 模块"
 msgstr "MITM modules"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "查看正文"
 msgstr "View body"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "抓包"
 msgstr "HTTP capture"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "主机名"
 msgstr "Hostname"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "按需运行"
 msgstr "On demand"
 
-#. app.slint:1887
+#. app.slint:1894
 msgid "开发者模式"
 msgstr "Developer mode"
 
-#. app.slint:1889
+#. app.slint:1896
 msgid "搜索进程、目标、规则或出口"
 msgstr "Search process, destination, rule or exit"
 
-#. app.slint:1889
+#. app.slint:1896
 msgid "搜索，或 host: path: method: status:"
 msgstr "Search, or host: path: method: status:"
 
-#. app.slint:1889
+#. app.slint:1896
 msgid "搜索，或 domain: type: initiator: upstream:"
 msgstr "Search, or domain: type: initiator: upstream:"
 
-#. app.slint:1889
+#. app.slint:1896
 msgid "搜索，或 host: app: exit: rule: net: ip:"
 msgstr "Search, or host: app: exit: rule: net: ip:"
 
-#. app.slint:1892
+#. app.slint:1899
 msgid "搜索请求"
 msgstr "Search requests"
 
-#. app.slint:1902
+#. app.slint:1909
 msgid "开启"
 msgstr "Turn on"
 
-#. app.slint:1902
+#. app.slint:1909
 msgid "仅保存在内存中"
 msgstr "Kept in memory only"
 
-#. app.slint:1904
+#. app.slint:1911
 msgid "关闭"
 msgstr "Close"
 
-#. app.slint:1906
+#. app.slint:1913
 msgid "最多记录条数"
 msgstr "Maximum records"
 
-#. app.slint:1909
+#. app.slint:1916
 msgid "关闭全部活动连接"
 msgstr "Close all active connections"
 
-#. app.slint:1911
+#. app.slint:1918
 msgid "清除DNS缓存"
 msgstr "Clear DNS cache"
 
-#. app.slint:1914
+#. app.slint:1921
 msgid "分类"
 msgstr "Group by"
 
-#. app.slint:1914
+#. app.slint:1921
 msgid "无"
 msgstr "None"
 
-#. app.slint:1914
+#. app.slint:1921
 msgid "应用"
 msgstr "App"
 
-#. app.slint:1914
+#. app.slint:1921
 msgid "主机"
 msgstr "Host"
 
-#. app.slint:1914
+#. app.slint:1921
 msgid "出口"
 msgstr "Exit"
 
-#. app.slint:1917
+#. app.slint:1924
 msgid "样式"
 msgstr "Style"
 
-#. app.slint:1918
+#. app.slint:1925
 msgid "列表"
 msgstr "List"
 
-#. app.slint:1920
+#. app.slint:1927
 msgid "表格"
 msgstr "Table"
 
-#. app.slint:1928
+#. app.slint:1935
 msgid "‹ 分类"
 msgstr "‹ Group by"
 
-#. app.slint:1938
+#. app.slint:1945
 msgid "‹ 最多记录条数"
 msgstr "‹ Maximum records"
 
-#. app.slint:1948
+#. app.slint:1955
 msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
 msgstr "Close all {} active connections? Apps using them will reconnect on their own; downloads or calls in progress may be interrupted."
 
-#. app.slint:1959
+#. app.slint:1966
 msgid "搜索日志消息或级别"
 msgstr "Search log messages or levels"
 
-#. app.slint:1960
+#. app.slint:1967
 msgid "搜索日志"
 msgstr "Search logs"
 
-#. app.slint:1962
+#. app.slint:1969
 msgid "更多"
 msgstr "More"
 
-#. app.slint:1966
+#. app.slint:1973
 msgid "导出日志"
 msgstr "Export logs"
 
-#. app.slint:1967
+#. app.slint:1974
 msgid "日志级别"
 msgstr "Log level"
 
-#. app.slint:1974
+#. app.slint:1981
 msgid "‹ 日志级别"
 msgstr "‹ Log level"
 
-#. app.slint:1981
+#. app.slint:1988
 msgid "清空日志"
 msgstr "Clear logs"
 
-#. app.slint:1988
+#. app.slint:1995
 msgid "正在测试本组延迟"
 msgstr "Testing this group's delay"
 
-#. app.slint:1988
+#. app.slint:1995
 msgid "测试本组延迟"
 msgstr "Test this group's delay"
 
-#. app.slint:1999
+#. app.slint:2006
 msgid "滚动到已选"
 msgstr "Scroll to selected"
 
-#. app.slint:2001
+#. app.slint:2008
 msgid "图标样式"
 msgstr "Icon style"
 
-#. app.slint:2003
+#. app.slint:2010
 msgid "隐藏超时代理"
 msgstr "Hide timed-out proxies"
 
-#. app.slint:2017
+#. app.slint:2024
 msgid "更新"
 msgstr "Update"
 
-#. app.slint:2019
+#. app.slint:2026
 msgid "更新全部订阅"
 msgstr "Update all subscriptions"
 
-#. app.slint:2020
+#. app.slint:2027
 msgid "配置排序"
 msgstr "Sort profiles"
 
-#. app.slint:2022
+#. app.slint:2029
 msgid "添加配置"
 msgstr "Add profile"
 
-#. app.slint:2024
+#. app.slint:2031
 msgid "处理中…"
 msgstr "Working…"
 
-#. app.slint:2027
+#. app.slint:2034
 msgid "实时状态"
 msgstr "Live status"
 
-#. app.slint:2042
+#. app.slint:2049
 msgid "一键初始化并连接"
 msgstr "Set up and connect"
 
-#. app.slint:2043
+#. app.slint:2050
 msgid "连接设置"
 msgstr "Connection settings"
 
-#. app.slint:2045
+#. app.slint:2052
 msgid "关闭提示"
 msgstr "Dismiss"
 
-#. app.slint:2051
+#. app.slint:2058
 msgid "实时连接"
 msgstr "Live connections"
 
-#. app.slint:2084
+#. app.slint:2091
 msgid "系统代理"
 msgstr "System proxy"
 
-#. app.slint:2084
+#. app.slint:2091
 msgid "已开启"
 msgstr "On"
 
-#. app.slint:2084
+#. app.slint:2091
 msgid "端口 {}"
 msgstr "Port {}"
 
-#. app.slint:2088
+#. app.slint:2095
 msgid "虚拟网卡"
 msgstr "TUN"
 
-#. app.slint:2106
+#. app.slint:2113
 msgid "{} 实时连接"
 msgstr "{} live connections"
 
-#. app.slint:2107
+#. app.slint:2114
 msgid "{} 最近请求"
 msgstr "{} recent requests"
 
-#. app.slint:2108
+#. app.slint:2115
 msgid "{} DNS查询"
 msgstr "{} DNS queries"
 
-#. app.slint:2181
+#. app.slint:2188
 msgid "暂无配置"
 msgstr "No profiles yet"
 
-#. app.slint:2181
+#. app.slint:2188
 msgid "添加一个配置文件后即可开始使用"
 msgstr "Add a profile to get started"
 
-#. app.slint:2198
+#. app.slint:2205
 msgid "更新中…"
 msgstr "Updating…"
 
-#. app.slint:2200
+#. app.slint:2207
 msgid "配置操作（也可右键）"
 msgstr "Profile actions (or right-click)"
 
-#. app.slint:2205
+#. app.slint:2212
 msgid "重命名"
 msgstr "Rename"
 
-#. app.slint:2205
+#. app.slint:2212
 msgid "扩展"
 msgstr "Extend"
 
-#. app.slint:2206
+#. app.slint:2213
 msgid "同步"
 msgstr "Sync"
 
-#. app.slint:2208
+#. app.slint:2215
 msgid "运行配置"
 msgstr "Running configuration"
 
-#. app.slint:2212
+#. app.slint:2219
 msgid "‹ 更多"
 msgstr "‹ More"
 
-#. app.slint:2214
+#. app.slint:2221
 msgid "复制链接"
 msgstr "Copy link"
 
-#. app.slint:2215
+#. app.slint:2222
 msgid "二维码"
 msgstr "QR code"
 
-#. app.slint:2216
+#. app.slint:2223
 msgid "导出文件"
 msgstr "Export file"
 
-#. app.slint:2228
+#. app.slint:2235
 msgid "搜索主机、进程或规则"
 msgstr "Search host, process or rule"
 
-#. app.slint:2228
+#. app.slint:2235
 msgid "搜索规则"
 msgstr "Search rules"
 
-#. app.slint:2229
+#. app.slint:2236
 msgid "关闭全部连接"
 msgstr "Close all connections"
 
-#. app.slint:2231
+#. app.slint:2238
 msgid "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条"
 msgstr "Host / process / chain / traffic · up to 300 shown"
 
-#. app.slint:2231
+#. app.slint:2238
 msgid "类型 / 匹配内容 / 策略 · 最多显示 1000 条"
 msgstr "Type / payload / policy · up to 1000 shown"
 
-#. app.slint:2232
+#. app.slint:2239
 msgid "没有匹配记录"
 msgstr "No matching records"
 
-#. app.slint:2232
+#. app.slint:2239
 msgid "连接内核后显示数据"
 msgstr "Data appears once the core is connected"
 
-#. app.slint:2287
+#. app.slint:2294
 msgid "最近请求需要原版事件内核；通用控制器仅提供活动连接。"
 msgstr "Recent requests need the upstream event core; a generic controller only reports active connections."
 
-#. app.slint:2288
+#. app.slint:2295
 msgid "本地事件队列已丢弃 {} 项，记录可能不完整。"
 msgstr "The local event queue dropped {} items; the records may be incomplete."
 
-#. app.slint:2292
+#. app.slint:2299
 msgid "跟随最新记录"
 msgstr "Follow newest records"
 
-#. app.slint:2295
+#. app.slint:2302
 msgid "同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack"
 msgstr "Conditions on one field match any of them, on different fields all. Search takes the same form, as in host:github.com -app:chrome."
 
-#. app.slint:2307
+#. app.slint:2314
 msgid "域名"
 msgstr "Domain"
 
-#. app.slint:2307
+#. app.slint:2314
 msgid "记录类型"
 msgstr "Record type"
 
-#. app.slint:2307
+#. app.slint:2314
 msgid "发起方"
 msgstr "Initiator"
 
-#. app.slint:2307
+#. app.slint:2314
 msgid "上游"
 msgstr "Upstream"
 
-#. app.slint:2309
+#. app.slint:2316
 msgid "DNS详情"
 msgstr "DNS details"
 
-#. app.slint:2317
+#. app.slint:2324
 msgid "路径"
 msgstr "Path"
 
-#. app.slint:2317
+#. app.slint:2324
 msgid "方法"
 msgstr "Method"
 
-#. app.slint:2317
+#. app.slint:2324
 msgid "状态码"
 msgstr "Status code"
 
-#. app.slint:2331
+#. app.slint:2338
 msgid " · 保留最近 5,000 条"
 msgstr " · keeps the latest 5,000"
 
-#. app.slint:2331
+#. app.slint:2338
 msgid " · 已暂停跟随，滚动到顶部继续"
 msgstr " · Following paused; scroll to the top to resume"
 
-#. app.slint:2331
+#. app.slint:2338
 msgid "重置筛选"
 msgstr "Reset filters"
 
-#. app.slint:2332
+#. app.slint:2339
 msgid "开启日志输出"
 msgstr "Turn on log output"
 
-#. app.slint:2364
+#. app.slint:2371
 msgid "地理数据库、图标集、规则集与脚本"
 msgstr "Geo databases, icon sets, rule sets and scripts"
 
-#. app.slint:2365
+#. app.slint:2372
 msgid "设置"
 msgstr "Settings"
 
-#. app.slint:2368
+#. app.slint:2375
 msgid "语言"
 msgstr "Language"
 
-#. app.slint:2369
+#. app.slint:2376
 msgid "深色"
 msgstr "Dark"
 
-#. app.slint:2369
+#. app.slint:2376
 msgid "浅色"
 msgstr "Light"
 
-#. app.slint:2371
+#. app.slint:2378
 msgid "本地 / WebDAV"
 msgstr "Local / WebDAV"
 
-#. app.slint:2372
+#. app.slint:2379
 msgid "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"
 msgstr "Network, DNS, TUN, core, YAML overrides and MITM"
 
-#. app.slint:2377
+#. app.slint:2384
 msgid "其他"
 msgstr "Other"
 
-#. app.slint:2384
+#. app.slint:2391
 msgid "功能迁移中：完整主题与部分高级交互仍待移植。"
 msgstr "Port in progress: the full theme and some advanced interactions are still to come."
 
-#. app.slint:2391
+#. app.slint:2398
 msgid "控制器地址"
 msgstr "Controller address"
 
-#. app.slint:2393
+#. app.slint:2400
 msgid "Secret（使用 Windows 当前用户加密保存）"
 msgstr "Secret (encrypted for the current Windows user)"
 
-#. app.slint:2395
+#. app.slint:2402
 msgid "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"
 msgstr "Use the upstream event core (recent requests / DNS records; stop and disconnect before switching)"
 
-#. app.slint:2396
+#. app.slint:2403
 msgid "mihomo 可执行文件路径（通用模式与配置校验）"
 msgstr "mihomo executable path (generic mode and config checks)"
 
-#. app.slint:2398
+#. app.slint:2405
 msgid "导入 FlClash 配置副本并启动"
 msgstr "Import a copy of the FlClash profile and start"
 
-#. app.slint:2400
+#. app.slint:2407
 msgid "停止内核"
 msgstr "Stop core"
 
-#. app.slint:2400
+#. app.slint:2407
 msgid "启动内核"
 msgstr "Start core"
 
-#. app.slint:2401
+#. app.slint:2408
 msgid "断开连接"
 msgstr "Disconnect"
 
-#. app.slint:2403
+#. app.slint:2410
 msgid "保存并连接"
 msgstr "Save and connect"
 
-#. app.slint:2430
+#. app.slint:2437
 msgid "主题模式"
 msgstr "Theme mode"
 
-#. app.slint:2432
+#. app.slint:2439
 msgid "自动"
 msgstr "Auto"
 
-#. app.slint:2436
+#. app.slint:2443
 msgid "纯黑模式"
 msgstr "Pure black mode"
 
-#. app.slint:2438
+#. app.slint:2445
 msgid "标准"
 msgstr "Standard"
 
-#. app.slint:2439
+#. app.slint:2446
 msgid "纯黑"
 msgstr "Pure black"
 
-#. app.slint:2442
+#. app.slint:2449
 msgid "主题色彩"
 msgstr "Theme color"
 
-#. app.slint:2491
+#. app.slint:2498
 msgid "文本缩放"
 msgstr "Text scaling"
 
-#. app.slint:2496
+#. app.slint:2503
 msgid "自定义"
 msgstr "Custom"
 
-#. app.slint:2502
+#. app.slint:2509
 msgid "应用内的文字将以这个大小显示"
 msgstr "Text in the app will look like this"
 
-#. app.slint:2519
+#. app.slint:2526
 msgid "启动与后台"
 msgstr "Startup and background"
 
-#. app.slint:2521
+#. app.slint:2528
 msgid "自启动"
 msgstr "Auto launch"
 
-#. app.slint:2522
+#. app.slint:2529
 msgid "静默启动"
 msgstr "Silent launch"
 
-#. app.slint:2523
+#. app.slint:2530
 msgid "自动运行"
 msgstr "Auto run"
 
-#. app.slint:2525
+#. app.slint:2532
 msgid "退出时最小化"
 msgstr "Minimize on exit"
 
-#. app.slint:2527
+#. app.slint:2534
 msgid "自动运行会在打开应用时启动代理。"
 msgstr "Auto run starts the proxy when the app opens."
 
-#. app.slint:2531
+#. app.slint:2538
 msgid "校验 TLS 证书"
 msgstr "Verify TLS certificates"
 
-#. app.slint:2533
+#. app.slint:2540
 msgid "关闭证书校验后，订阅和备份可能遭中间人攻击。"
 msgstr "With TLS verification off, subscriptions and backups are open to man-in-the-middle attacks."
 
-#. app.slint:2534
+#. app.slint:2541
 msgid "入站"
 msgstr "Inbound"
 
-#. app.slint:2536
+#. app.slint:2543
 msgid "端口"
 msgstr "Port"
 
-#. app.slint:2536
+#. app.slint:2543
 msgid "由外部内核决定"
 msgstr "Decided by the external core"
 
-#. app.slint:2538
+#. app.slint:2545
 msgid "局域网代理"
 msgstr "Allow LAN"
 
-#. app.slint:2539
+#. app.slint:2546
 msgid "外部控制器"
 msgstr "External controller"
 
-#. app.slint:2540
+#. app.slint:2547
 msgid "外部控制器密钥"
 msgstr "External controller secret"
 
-#. app.slint:2541
+#. app.slint:2548
 msgid "认证"
 msgstr "Authentication"
 
-#. app.slint:2542
+#. app.slint:2549
 msgid "账号"
 msgstr "Account"
 
-#. app.slint:2543
+#. app.slint:2550
 msgid "密码"
 msgstr "Password"
 
-#. app.slint:2545
+#. app.slint:2552
 msgid "外部控制器监听 9090 端口。"
 msgstr "The external controller listens on port 9090."
 
-#. app.slint:2550
+#. app.slint:2557
 msgid "始终查找进程"
 msgstr "Always find process"
 
-#. app.slint:2551
+#. app.slint:2558
 msgid "自动关闭连接"
 msgstr "Auto close connections"
 
-#. app.slint:2552
+#. app.slint:2559
 msgid "仅统计代理流量"
 msgstr "Only count proxy traffic"
 
-#. app.slint:2554
+#. app.slint:2561
 msgid "内核"
 msgstr "Core"
 
-#. app.slint:2556
+#. app.slint:2563
 msgid "覆写项"
 msgstr "Override entries"
 
-#. app.slint:2556
+#. app.slint:2563
 msgid "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"
 msgstr "Test URL, unified delay, TCP concurrency, IPv6, low-memory geo mode"
 
-#. app.slint:2557
+#. app.slint:2564
 msgid "{} 项"
 msgstr "{} items"
 
-#. app.slint:2558
+#. app.slint:2565
 msgid "追加系统DNS"
 msgstr "Append system DNS"
 
-#. app.slint:2560
+#. app.slint:2567
 msgid "日志与诊断"
 msgstr "Logs and diagnostics"
 
-#. app.slint:2562
+#. app.slint:2569
 msgid "日志捕获"
 msgstr "Logcat"
 
-#. app.slint:2564
+#. app.slint:2571
 msgid "关闭日志捕获会隐藏日志入口。"
 msgstr "Turning off Logcat hides the logs entry."
 
-#. app.slint:2566
+#. app.slint:2573
 msgid "编辑器"
 msgstr "Editor"
 
-#. app.slint:2568
+#. app.slint:2575
 msgid "外部编辑器"
 msgstr "External editor"
 
-#. app.slint:2568
+#. app.slint:2575
 msgid "系统默认程序"
 msgstr "System default"
 
-#. app.slint:2569
+#. app.slint:2576
 msgid "改用系统默认程序"
 msgstr "Use the system default"
 
-#. app.slint:2571
+#. app.slint:2578
 msgid "配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"
 msgstr "Profile, override, script and module editors can open in an external editor. Saving there brings the text back to the editor; save it here to apply."
 
-#. app.slint:2579
+#. app.slint:2586
 msgid "排序"
 msgstr "Sort"
 
-#. app.slint:2597
+#. app.slint:2604
 msgid "上移"
 msgstr "Move up"
 
-#. app.slint:2598
+#. app.slint:2605
 msgid "下移"
 msgstr "Move down"
 
-#. app.slint:2612
+#. app.slint:2619
 msgid "远程"
 msgstr "Remote"
 
-#. app.slint:2618
+#. app.slint:2625
 msgid "暂无信息"
 msgstr "No info"
 
-#. app.slint:2619
+#. app.slint:2626
 msgid "请绑定WebDAV"
 msgstr "Please bind WebDAV"
 
-#. app.slint:2621
+#. app.slint:2628
 msgid "连通性："
 msgstr "Connectivity: "
 
-#. app.slint:2633
+#. app.slint:2640
 msgid "绑定"
 msgstr "Bind"
 
-#. app.slint:2636
+#. app.slint:2643
 msgid "文件"
 msgstr "File"
 
-#. app.slint:2637
+#. app.slint:2644
 msgid "备份"
 msgstr "Backup"
 
-#. app.slint:2638
+#. app.slint:2645
 msgid "恢复"
 msgstr "Restore"
 
-#. app.slint:2640
+#. app.slint:2647
 msgid "本地"
 msgstr "Local"
 
-#. app.slint:2647
+#. app.slint:2654
 msgid "恢复策略"
 msgstr "Restore strategy"
 
-#. app.slint:2647
+#. app.slint:2654
 msgid "覆盖"
 msgstr "Override"
 
-#. app.slint:2647
+#. app.slint:2654
 msgid "兼容"
 msgstr "Compatible"
 
-#. app.slint:2649
+#. app.slint:2656
 msgid "使用原版 FlClash 格式"
 msgstr "Use the upstream FlClash format"
 
-#. app.slint:2651
+#. app.slint:2658
 msgid "原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"
 msgstr "The upstream format restores in upstream FlClash and leaves out settings it lacks, such as icon sets. Restore reads both formats and keeps this machine's controller and secret; stop the core and disconnect first."
 
-#. app.slint:2656
+#. app.slint:2663
 msgid "网络"
 msgstr "Network"
 
-#. app.slint:2659
+#. app.slint:2666
 msgid "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"
 msgstr "Your overrides are saved separately and accept mihomo YAML fields such as DNS, network, rules and proxies. Objects merge recursively and lists replace whole. This program manages the proxy port and controller; added rules and scripts are managed from each profile's \"Extensions\"."
 
-#. app.slint:2660
+#. app.slint:2667
 msgid "用外部编辑器打开"
 msgstr "Open in external editor"
 
-#. app.slint:2664
+#. app.slint:2671
 msgid "附加规则"
 msgstr "Added rules"
 
-#. app.slint:2664
+#. app.slint:2671
 msgid "脚本"
 msgstr "Script"
 
-#. app.slint:2664
+#. app.slint:2671
 msgid "规则集"
 msgstr "Rule providers"
 
-#. app.slint:2664
+#. app.slint:2671
 msgid "筛选"
 msgstr "Filter"
 
-#. app.slint:2664
+#. app.slint:2671
 msgid "图标集"
 msgstr "Icon sets"
 
-#. app.slint:2669
+#. app.slint:2676
 msgid "HTTPS 解密"
 msgstr "HTTPS decryption"
 
-#. app.slint:2670
+#. app.slint:2677
 msgid "模块"
 msgstr "Modules"
 
-#. app.slint:2675
+#. app.slint:2682
 msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
 msgstr "Status: {}. The system proxy points here while it is on and is restored when the core stops or HTTPS decryption is turned off; TUN traffic does not pass through it."
 
-#. app.slint:2678
+#. app.slint:2685
 msgid "系统"
 msgstr "System"
 
-#. app.slint:2683
+#. app.slint:2690
 msgid "PAC 模式"
 msgstr "PAC mode"
 
-#. app.slint:2684
+#. app.slint:2691
 msgid "排除域名"
 msgstr "Bypass domains"
 
-#. app.slint:2688
+#. app.slint:2695
 msgid "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"
 msgstr "Bypass domains apply only while the system proxy is on. One per line; <local> (Windows only) means intranet host names without a dot."
 
-#. app.slint:2692
+#. app.slint:2699
 msgid "保存"
 msgstr "Save"
 
-#. app.slint:2694
+#. app.slint:2701
 msgid "PAC 脚本"
 msgstr "PAC script"
 
-#. app.slint:2696
+#. app.slint:2703
 msgid "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"
 msgstr "The system proxy points to a PAC script this program serves locally; %mixed-port% becomes the proxy port. Save it empty to restore the default script."
 
-#. app.slint:2704
+#. app.slint:2711
 msgid "UWP 回环解锁"
 msgstr "UWP loopback exemption"
 
-#. app.slint:2709
+#. app.slint:2716
 msgid "栈模式"
 msgstr "Stack mode"
 
-#. app.slint:2710
+#. app.slint:2717
 msgid "出站网卡"
 msgstr "Outbound interface"
 
-#. app.slint:2710
+#. app.slint:2717
 msgid "清空"
 msgstr "Clear"
 
-#. app.slint:2710
+#. app.slint:2717
 msgid "跟随配置"
 msgstr "Follow config"
 
-#. app.slint:2711
+#. app.slint:2718
 msgid "网卡名称"
 msgstr "Interface name"
 
-#. app.slint:2712
+#. app.slint:2719
 msgid "虚拟网卡仅在管理员模式生效。"
 msgstr "TUN works only in administrator mode."
 
-#. app.slint:2716
+#. app.slint:2723
 msgid "绕过私有路由地址"
 msgstr "Bypass private addresses"
 
-#. app.slint:2717
+#. app.slint:2724
 msgid "MTU、严格路由、路由地址等"
 msgstr "MTU, strict route, route addresses and more"
 
-#. app.slint:2719
+#. app.slint:2726
 msgid "出站"
 msgstr "Outbound"
 
-#. app.slint:2721
+#. app.slint:2728
 msgid "禁用 TCP 保持活动"
 msgstr "Disable TCP keep-alive"
 
-#. app.slint:2722
+#. app.slint:2729
 msgid "TCP 保持活动空闲时间（秒）"
 msgstr "TCP keep-alive idle (seconds)"
 
-#. app.slint:2723
+#. app.slint:2730
 msgid "TCP保持活动间隔（秒）"
 msgstr "TCP keep-alive interval (seconds)"
 
-#. app.slint:2725
+#. app.slint:2732
 msgid "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"
 msgstr "Press Enter to save numbers and interface names. Settings reload after the core checks them; the system proxy and TUN switches take effect at once."
 
-#. app.slint:2727
+#. app.slint:2734
 msgid "添加的项覆写 URL 和文件配置的 DNS。"
 msgstr "Added entries replace the DNS of URL and file profiles."
 
-#. app.slint:2727
+#. app.slint:2734
 msgid "添加的项覆写所有配置的设置，自定义配置自己的项优先。"
 msgstr "Added entries override every profile; a custom profile’s own entries win."
 
-#. app.slint:2727
+#. app.slint:2734
 msgid "添加的项覆写所有配置的对应设置。"
 msgstr "Added entries replace every profile’s own setting."
 
-#. app.slint:2728
+#. app.slint:2735
 msgid "无法保存："
 msgstr "Cannot save: "
 
-#. app.slint:2734
+#. app.slint:2741
 msgid "验证、保存并应用"
 msgstr "Check, save and apply"
 
-#. app.slint:2743
+#. app.slint:2750
 msgid "自动更新"
 msgstr "Auto update"
 
-#. app.slint:2744
+#. app.slint:2751
 msgid "自动更新间隔"
 msgstr "Auto-update interval"
 
-#. app.slint:2744
+#. app.slint:2751
 msgid "{} 小时"
 msgstr "{} hours"
 
-#. app.slint:2759
+#. app.slint:2766
 msgid "正在更新"
 msgstr "Updating"
 
-#. app.slint:2799
+#. app.slint:2806
 msgid "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"
 msgstr "A native Rust + Slint desktop client ported from chen08209/FlClash, using its own mihomo core. The port is not complete yet; see FUNCTIONAL_PARITY.md for the gaps."
 
-#. app.slint:2801
+#. app.slint:2808
 msgid "正在检查更新…"
 msgstr "Checking for updates…"
 
-#. app.slint:2801
+#. app.slint:2808
 msgid "检查更新"
 msgstr "Check for updates"
 
-#. app.slint:2805
+#. app.slint:2812
 msgid "自动检查更新"
 msgstr "Auto check for updates"
 
-#. app.slint:2806
+#. app.slint:2813
 msgid "更新渠道"
 msgstr "Update channel"
 
-#. app.slint:2806
+#. app.slint:2813
 msgid "预览版"
 msgstr "Prerelease"
 
-#. app.slint:2806
+#. app.slint:2813
 msgid "正式版"
 msgstr "Stable"
 
-#. app.slint:2810
+#. app.slint:2817
 msgid "项目"
 msgstr "Project"
 
-#. app.slint:2811
+#. app.slint:2818
 msgid "原版"
 msgstr "Upstream"
 
-#. app.slint:2816
+#. app.slint:2823
 msgid "其他贡献者"
 msgstr "Other contributors"
 
-#. app.slint:2823
+#. app.slint:2830
 msgid "应用图标设计"
 msgstr "App icon design"
 
-#. app.slint:2840
+#. app.slint:2847
 msgid "日志测试"
 msgstr "Logs test"
 
-#. app.slint:2841
+#. app.slint:2848
 msgid "实时状态卡片测试"
 msgstr "Live status cards test"
 
-#. app.slint:2842
+#. app.slint:2849
 msgid "清除数据"
 msgstr "Clear data"
 
-#. app.slint:2843
+#. app.slint:2850
 msgid "修剪缓存"
 msgstr "Prune cache"
 
-#. app.slint:2851
+#. app.slint:2858
 msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
 msgstr "Global hotkeys work even while the window is hidden. Tap an action to record its key combination."
 
-#. app.slint:2855
+#. app.slint:2862
 msgid "未能注册，可能已被其他应用占用\n{}"
 msgstr "Could not register; another app may be using it\n{}"
 
-#. app.slint:2857
+#. app.slint:2864
 msgid "移除快捷键"
 msgstr "Remove hotkey"
 
-#. app.slint:2864
+#. app.slint:2871
 msgid "生成证书"
 msgstr "Generate certificate"
 
-#. app.slint:2869
+#. app.slint:2876
 msgid "已信任"
 msgstr "Trusted"
 
-#. app.slint:2869
+#. app.slint:2876
 msgid "未安装"
 msgstr "Not installed"
 
-#. app.slint:2871
+#. app.slint:2878
 msgid "导出证书"
 msgstr "Export certificate"
 
-#. app.slint:2875
+#. app.slint:2882
 msgid "重新生成证书"
 msgstr "Regenerate certificate"
 
-#. app.slint:2877
+#. app.slint:2884
 msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
 msgstr "Click to install the certificate in the current user's root store; Windows asks to confirm, and nothing is written if you cancel."
 
-#. app.slint:2878
+#. app.slint:2885
 msgid "已关闭"
 msgstr "Off"
 
-#. app.slint:2880
+#. app.slint:2887
 msgid "跳过服务器证书验证"
 msgstr "Skip server certificate verification"
 
-#. app.slint:2881
+#. app.slint:2888
 msgid "阻止 QUIC"
 msgstr "Block QUIC"
 
-#. app.slint:2883
+#. app.slint:2890
 msgid "本机未信任时也解密"
 msgstr "Decrypt without local trust"
 
-#. app.slint:2885
+#. app.slint:2892
 msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
 msgstr "This program's MITM proxy handles only HTTP/1.1 traffic that arrives through the system proxy; \"Block QUIC\" and \"HTTP/2\" are not available yet."
 
-#. app.slint:2894
+#. app.slint:2901
 msgid "交换记录"
 msgstr "Exchanges"
 
-#. app.slint:2894
+#. app.slint:2901
 msgid "{} 条"
 msgstr "{} records"
 
-#. app.slint:2901
+#. app.slint:2908
 msgid "搜索"
 msgstr "Search"
 
-#. app.slint:2909
+#. app.slint:2916
 msgid "快速编辑"
 msgstr "Quick edit"
 
-#. app.slint:2913
+#. app.slint:2920
 msgid "已选择 {} 项"
 msgstr "{} selected"
 
-#. app.slint:2915
+#. app.slint:2922
 msgid "全选"
 msgstr "Select all"
 
-#. app.slint:2916
+#. app.slint:2923
 msgid "取消选择"
 msgstr "Clear selection"
 
-#. app.slint:2918
+#. app.slint:2925
 msgid "没有匹配的结果"
 msgstr "No matching results"
 
-#. app.slint:2918
+#. app.slint:2925
 msgid "暂无主机名"
 msgstr "No hostnames yet"
 
-#. app.slint:2957
+#. app.slint:2964
 msgid "暂无 Hosts"
 msgstr "No hosts yet"
 
-#. app.slint:2983
+#. app.slint:2990
 msgid "前置条件"
 msgstr "Prerequisites"
 
-#. app.slint:2985
+#. app.slint:2992
 msgid "位置权限"
 msgstr "Location permission"
 
-#. app.slint:2989
+#. app.slint:2996
 msgid "已授权"
 msgstr "Authorized"
 
-#. app.slint:2989
+#. app.slint:2996
 msgid "点击授权"
 msgstr "Tap to authorize"
 
-#. app.slint:2993
+#. app.slint:3000
 msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
 msgstr "The system requires location permission to read the Wi-Fi name. On Android choose \"Allow all the time\", otherwise the Wi-Fi name cannot be read while the app is in the background."
 
-#. app.slint:2995
+#. app.slint:3002
 msgid "排除SSIDs"
 msgstr "Exclude SSIDs"
 
-#. app.slint:3002
+#. app.slint:3009
 msgid "SSIDs为空"
 msgstr "SSIDs are empty"
 
-#. app.slint:3018
+#. app.slint:3025
 msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
 msgstr "When connected to Wi-Fi with an excluded SSID, the app's running state switches automatically."
 
-#. app.slint:3038
+#. app.slint:3045
 msgid "刷新"
 msgstr "Refresh"
 
-#. app.slint:3040
+#. app.slint:3047
 msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
 msgstr "Exchanges are kept only in this machine's memory; click one for details, right-click for the menu."
 
-#. app.slint:3041
+#. app.slint:3048
 msgid "暂无 HTTP 请求"
 msgstr "No HTTP requests yet"
 
-#. app.slint:3041
+#. app.slint:3048
 msgid "抓包未开启"
 msgstr "Capture is off"
 
-#. app.slint:3055
+#. app.slint:3062
 msgid "查找正文"
 msgstr "Find in body"
 
-#. app.slint:3056
+#. app.slint:3063
 msgid "复制 Base64"
 msgstr "Copy Base64"
 
-#. app.slint:3059
+#. app.slint:3066
 msgid "完整文本"
 msgstr "Full text"
 
-#. app.slint:3060
+#. app.slint:3067
 msgid "图片"
 msgstr "Image"
 
-#. app.slint:3064
+#. app.slint:3071
 msgid "{} · {} 字节"
 msgstr "{} · {} bytes"
 
-#. app.slint:3064
+#. app.slint:3071
 msgid " · 每行 {} 字节"
 msgstr " · {} bytes per row"
 
-#. app.slint:3066
+#. app.slint:3073
 msgid "正文已清理，请返回交换记录重新选择。"
 msgstr "The body was cleared; go back to the exchanges and select it again."
 
-#. app.slint:3080
+#. app.slint:3087
 msgid "无法预览图片，可切换十六进制查看原始字节。"
 msgstr "Cannot preview the image; switch to hex to see the raw bytes."
 
-#. app.slint:3097
+#. app.slint:3104
 msgid "按下组合键，Esc 取消"
 msgstr "Press a key combination, Esc to cancel"
 
-#. app.slint:3100
+#. app.slint:3107
 msgid "移除"
 msgstr "Remove"
 
-#. app.slint:3113
+#. app.slint:3120
 msgid "请求详情"
 msgstr "Request details"
 
-#. app.slint:3114
+#. app.slint:3121
 msgid "复制 / 导出"
 msgstr "Copy / export"
 
-#. app.slint:3116
+#. app.slint:3123
 msgid "关闭请求详情"
 msgstr "Close request details"
 
-#. app.slint:3119
+#. app.slint:3126
 msgid "概览"
 msgstr "Overview"
 
-#. app.slint:3121
+#. app.slint:3128
 msgid "响应"
 msgstr "Response"
 
-#. app.slint:3126
+#. app.slint:3133
 msgid "正在加载…"
 msgstr "Loading…"
 
-#. app.slint:3159
+#. app.slint:3166
 msgid "关闭代理选择器"
 msgstr "Close proxy picker"
 
-#. app.slint:3195
+#. app.slint:3202
 msgid "删除配置"
 msgstr "Delete profile"
 
-#. app.slint:3196
+#. app.slint:3203
 msgid "确定删除配置“{}”吗？"
 msgstr "Delete the profile \"{}\"?"
 
-#. app.slint:3197
+#. app.slint:3204
 msgid "删除后会选择第一份剩余配置。"
 msgstr "The first remaining profile is selected afterwards."
 
-#. app.slint:3197
+#. app.slint:3204
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "This is the last profile; deleting it stops the core this program started."
 
-#. app.slint:3206
+#. app.slint:3213
 msgid "复制为 cURL（POSIX）"
 msgstr "Copy as cURL (POSIX)"
 
-#. app.slint:3207
+#. app.slint:3214
 msgid "复制请求"
 msgstr "Copy request"
 
-#. app.slint:3208
+#. app.slint:3215
 msgid "复制响应"
 msgstr "Copy response"
 
-#. app.slint:3209
+#. app.slint:3216
 msgid "复制响应正文"
 msgstr "Copy response body"
 
-#. app.slint:3210
+#. app.slint:3217
 msgid "导出 HAR"
 msgstr "Export HAR"
 
-#. app.slint:3211
+#. app.slint:3218
 msgid "添加拒绝规则"
 msgstr "Add a reject rule"
 
-#. app.slint:3212
+#. app.slint:3219
 msgid "添加 map-local 规则"
 msgstr "Add a map-local rule"
 
-#. app.slint:3217
+#. app.slint:3224
 msgid "新建模块"
 msgstr "New module"
 
-#. app.slint:3224
+#. app.slint:3231
 msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
 msgstr "FlClash will be able to read everything sent to the decrypted hosts, cookies and passwords included. Turn this on only for hosts you mean to rewrite."
 
-#. app.slint:3245
+#. app.slint:3252
 msgid "确定删除选中的主机名吗？"
 msgstr "Delete the selected hostnames?"
 
-#. app.slint:3255
+#. app.slint:3262
 msgid "必填"
 msgstr "Required"
 
-#. app.slint:3267
+#. app.slint:3274
 msgid "确定要清除所有数据？"
 msgstr "Are you sure you want to clear all data?"
 
-#. app.slint:3315
+#. app.slint:3322
 msgid "发现新版本"
 msgstr "New version found"
 
-#. app.slint:3321
+#. app.slint:3328
 msgid "不再提示"
 msgstr "Don't remind me again"
 
-#. app.slint:3322
+#. app.slint:3329
 msgid "前往下载"
 msgstr "Download"
 
-#. app.slint:3350
+#. app.slint:3357
 msgid "WebDAV配置"
 msgstr "WebDAV configuration"
 
-#. app.slint:3351
+#. app.slint:3358
 msgid "地址"
 msgstr "Address"
 
-#. app.slint:3381
+#. app.slint:3388
 msgid "键"
 msgstr "Key"
 
-#. app.slint:3382
+#. app.slint:3389
 msgid "值"
 msgstr "Value"
 
-#. app.slint:3393
+#. app.slint:3400
 msgid "确定删除选中的 Hosts 吗？"
 msgstr "Delete the selected hosts?"
 
-#. app.slint:3397
+#. app.slint:3404
 msgid "添加SSID"
 msgstr "Add SSID"
 
-#. app.slint:3397
+#. app.slint:3404
 msgid "编辑SSID"
 msgstr "Edit SSID"
 
-#. app.slint:3404
+#. app.slint:3411
 msgid "需要位置权限"
 msgstr "Location permission required"
 
-#. app.slint:3405
+#. app.slint:3412
 msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
 msgstr "Location permission was denied, so the current Wi-Fi name cannot be read. Please enable location permission manually in system settings."
 
-#. app.slint:3406
+#. app.slint:3413
 msgid "前往"
 msgstr "Go"
 
-#. app.slint:3409
+#. app.slint:3416
 msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
 msgstr "The new certificate replaces the current one, which FlClash takes out of this device's trusted roots where it can. Every other device that trusts the current one has to install the new one."
 
-#. app.slint:3412
+#. app.slint:3419
 msgid "有效期至 {}\n\nSHA-256\n{}"
 msgstr "Valid until {}\n\nSHA-256\n{}"
 
-#. app.slint:3412
+#. app.slint:3419
 msgid "移除证书"
 msgstr "Remove certificate"
 
-#. app.slint:3415
+#. app.slint:3422
 msgid "导出请求数据"
 msgstr "Export request data"
 
-#. app.slint:3415
+#. app.slint:3422
 msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
 msgstr "Requests and responses may contain passwords, cookies, tokens and other private information. Keep anything you copy or export safe."
 
-#. app.slint:3415
+#. app.slint:3422
 msgid "继续"
 msgstr "Continue"
 
-#. app.slint:3425
+#. app.slint:3432
 msgid "{} · 配置文件"
 msgstr "{} · profile file"
 
-#. app.slint:3427
+#. app.slint:3434
 msgid "上传：从文件替换当前草稿"
 msgstr "Upload: replace the draft from a file"
 
-#. app.slint:3429
+#. app.slint:3436
 msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
 msgstr "Edit the raw YAML. A subscription update replaces this file; use overrides for lasting changes."
 
-#. app.slint:3434
+#. app.slint:3441
 msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
 msgstr "There are unsaved changes. Choosing a file replaces the draft; cancelling keeps it."
 
-#. app.slint:3434
+#. app.slint:3441
 msgid "是否缓存修改"
 msgstr "Cache the changes?"
 
-#. app.slint:3436
+#. app.slint:3443
 msgid "未保存"
 msgstr "Unsaved"
 
-#. app.slint:3436
+#. app.slint:3443
 msgid "未修改"
 msgstr "Unchanged"
 
-#. app.slint:3438
+#. app.slint:3445
 msgid "继续编辑"
 msgstr "Keep editing"
 
-#. app.slint:3439
+#. app.slint:3446
 msgid "选择文件"
 msgstr "Choose file"
 
-#. app.slint:3443
+#. app.slint:3450
 msgid "正在处理…"
 msgstr "Working…"
 
-#. app.slint:3450
+#. app.slint:3457
 msgid "{} · 运行配置"
 msgstr "{} · running configuration"
 
-#. app.slint:3459
+#. app.slint:3466
 msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
 msgstr "Scan with FlClash on another device to import this profile."
 
-#. app.slint:3489
+#. app.slint:3496
 msgid "模块已关闭"
 msgstr "Modules turned off"
 
-#. app.slint:3490
+#. app.slint:3497
 msgid "{} 的更新带来了你未同意过的脚本或网络改动"
 msgstr "An update to {} brings script or network changes you have not agreed to"
 
-#. app.slint:3490
+#. app.slint:3497
 msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
 msgstr "Updates to {} modules bring script or network changes you have not agreed to"
 
-#. app.slint:3492
+#. app.slint:3499
 msgid "查看"
 msgstr "View"
 
-#. app.slint:3512
+#. app.slint:3519
 msgid "核心"
 msgstr "Core"
 
-#. app.slint:3517
+#. app.slint:3524
 msgid "强制重启核心？"
 msgstr "Force restart the core?"
 
-#. app.slint:3517
+#. app.slint:3524
 msgid "核心已停止"
 msgstr "Core stopped"
 
-#. app.slint:3517
+#. app.slint:3524
 msgid "正在启动核心"
 msgstr "Starting core"
 
-#. app.slint:3517
+#. app.slint:3524
 msgid "核心运行中"
 msgstr "Core running"
 
-#. app.slint:3518
+#. app.slint:3525
 msgid "进行中的连接会断开"
 msgstr "Connections in progress will drop"
 
-#. app.slint:3518
+#. app.slint:3525
 msgid "应用与核心的连接已断开"
 msgstr "The app lost its connection to the core"
 
-#. app.slint:3518
+#. app.slint:3525
 msgid "应用与核心的连接已断开：{}"
 msgstr "The app lost its connection to the core: {}"
 
-#. app.slint:3518
+#. app.slint:3525
 msgid "正在连接核心"
 msgstr "Connecting to the core"
 
-#. app.slint:3518
+#. app.slint:3525
 msgid "应用已连接到核心"
 msgstr "The app is connected to the core"
 
-#. app.slint:3518
+#. app.slint:3525
 msgid "应用已连接到核心（外部内核，由其自身管理）"
 msgstr "The app is connected to the core (an external core that manages itself)"
 
-#. app.slint:3521
+#. app.slint:3528
 msgid "重启核心"
 msgstr "Restart core"
 
-#. app.slint:3524
+#. app.slint:3531
 msgid "强制重启"
 msgstr "Force restart"
 
-#. app.slint:3528
+#. app.slint:3535
 msgid "重启"
 msgstr "Restart"
 
-#. app.slint:3538
+#. app.slint:3545
 msgid "批量导入"
 msgstr "Batch import"
 
-#. app.slint:3539
+#. app.slint:3546
 msgid "单条导入"
 msgstr "Single import"
 
-#. app.slint:3540
+#. app.slint:3547
 msgid "名称"
 msgstr "Name"
 
-#. app.slint:3541
+#. app.slint:3548
 msgid "可选"
 msgstr "Optional"
 
-#. app.slint:3542
+#. app.slint:3549
 msgid "订阅链接、代理分享链接或本地 YAML 路径"
 msgstr "Subscription link, proxy share link or local YAML path"
 
-#. app.slint:3544
+#. app.slint:3551
 msgid "age 私钥"
 msgstr "Age secret key"
 
-#. app.slint:3546
+#. app.slint:3553
 msgid "每行一个链接"
 msgstr "One link per line"
 
-#. app.slint:3549
+#. app.slint:3556
 msgid "自定义配置"
 msgstr "Custom profile"
 
-#. app.slint:3550
+#. app.slint:3557
 msgid "正在导入…"
 msgstr "Importing…"
 
-#. app.slint:3550
+#. app.slint:3557
 msgid "导入"
 msgstr "Import"
 
-#. app.slint:3558
+#. app.slint:3565
 msgid "配置已加密"
 msgstr "Encrypted profile"
 
-#. app.slint:3559
+#. app.slint:3566
 msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
 msgstr "{}: this profile is age-encrypted and needs an age private key to decrypt"
 
-#. app.slint:3571
+#. app.slint:3578
 msgid "拖动右侧手柄调整顺序，保存后生效"
 msgstr "Drag the handles on the right to reorder; takes effect when saved"
 
-#. app.slint:3588
+#. app.slint:3595
 msgid "重命名配置"
 msgstr "Rename profile"
 
-#. app.slint:3588
+#. app.slint:3595
 msgid "编辑配置"
 msgstr "Edit profile"
 
-#. app.slint:3597
+#. app.slint:3604
 msgid "本地配置"
 msgstr "Local profile"
 
-#. app.slint:3598
+#. app.slint:3605
 msgid "配置文件（已修改）"
 msgstr "Profile file (modified)"
 
-#. app.slint:3598
+#. app.slint:3605
 msgid "配置文件"
 msgstr "Profile file"
 
-#. app.slint:3600
+#. app.slint:3607
 msgid "自动更新间隔（分钟）"
 msgstr "Auto update interval (minutes)"
 
-#. app.slint:3606
+#. app.slint:3613
 msgid "配置文件已经修改，是否关闭自动更新？"
 msgstr "The profile has been modified. Turn off auto update?"
 
-#. app.slint:3606
+#. app.slint:3613
 msgid "文件有修改，是否保存修改"
 msgstr "The file has been modified. Save the changes?"
 
@@ -1924,339 +1924,339 @@ msgstr "This page has changes. Are you sure you want to reset?"
 msgid "每行一项：键: 值"
 msgstr "One per line: key: value"
 
-#. configuration.slint:309
+#. configuration.slint:312
 msgid "本地节点"
 msgstr "Local proxies"
 
-#. configuration.slint:309
+#. configuration.slint:312
 msgid "拨号代理"
 msgstr "Dialer proxy"
 
-#. configuration.slint:309
+#. configuration.slint:312
 msgid "域名嗅探"
 msgstr "Sniffer"
 
-#. configuration.slint:309
+#. configuration.slint:312
 msgid "外部资源"
 msgstr "External resources"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "屏蔽 QUIC"
 msgstr "Block QUIC"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "屏蔽 STUN"
 msgstr "Block STUN"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "屏蔽 DNS over TLS"
 msgstr "Block DNS over TLS"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "防止代理回环"
 msgstr "Block proxy loopback"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "局域网直连"
 msgstr "LAN direct"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "Apple 与 Microsoft 直连"
 msgstr "Apple and Microsoft direct"
 
-#. configuration.slint:348
+#. configuration.slint:351
 msgid "BT 下载直连"
 msgstr "BitTorrent direct"
 
-#. configuration.slint:447
-msgid "规则与脚本"
-msgstr "Rules and scripts"
-
-#. configuration.slint:447
+#. configuration.slint:450
 msgid " · 编辑"
 msgstr " · edit"
 
-#. configuration.slint:447
+#. configuration.slint:450
 msgid " · 扩展"
 msgstr " · extensions"
 
-#. configuration.slint:453
+#. configuration.slint:456
 msgid "‹ 返回"
 msgstr "‹ Back"
 
-#. configuration.slint:454
+#. configuration.slint:457
 msgid "编辑全局规则"
 msgstr "Edit global rules"
 
-#. configuration.slint:456
+#. configuration.slint:459
 msgid "同步全部远程脚本"
 msgstr "Sync all remote scripts"
 
-#. configuration.slint:457
+#. configuration.slint:460
 msgid "新脚本"
 msgstr "New script"
 
-#. configuration.slint:461
+#. configuration.slint:465
 msgid "全局规则"
 msgstr "Global rules"
 
-#. configuration.slint:463
+#. configuration.slint:467
 msgid "规则集合"
 msgstr "Rule providers"
 
-#. configuration.slint:478
+#. configuration.slint:482
 msgid "确定删除选中的规则吗？"
 msgstr "Delete the selected rules?"
 
-#. configuration.slint:482
+#. configuration.slint:486
 msgid "全局附加规则。每份配置可分别禁用这些规则。"
 msgstr "Rules added to every profile. Each profile can turn them off on its own."
 
-#. configuration.slint:483
+#. configuration.slint:487
 msgid "共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。"
 msgstr "Shared rule providers for custom profiles' rules, DNS and sniffing. Click a local provider to edit it, others to preview."
 
-#. configuration.slint:484
+#. configuration.slint:488
 msgid "暂无规则集"
 msgstr "No rule providers yet"
 
-#. configuration.slint:493
+#. configuration.slint:497
 msgid " · 正在更新…"
 msgstr " · updating…"
 
-#. configuration.slint:500
+#. configuration.slint:504
 msgid "预览"
 msgstr "Preview"
 
-#. configuration.slint:510
+#. configuration.slint:514
 msgid "确定删除选中的筛选吗？"
 msgstr "Delete the selected filters?"
 
-#. configuration.slint:514
+#. configuration.slint:518
 msgid "命名的正则筛选，可在策略组和代理集合的筛选中选用。"
 msgstr "Named regex filters to pick in proxy group and proxy provider filters."
 
-#. configuration.slint:516
+#. configuration.slint:520
 msgid "暂无筛选"
 msgstr "No filters yet"
 
-#. configuration.slint:532
+#. configuration.slint:536
 msgid "图标集供策略组选择图标，支持 Quantumult X / Loon 图标订阅格式。点击图标集预览其中的图标。"
 msgstr "Icon sets provide icons for proxy groups, in the Quantumult X / Loon subscription format. Click a set to preview its icons."
 
-#. configuration.slint:533
+#. configuration.slint:537
 msgid "暂无图标集"
 msgstr "No icon sets yet"
 
-#. configuration.slint:562
+#. configuration.slint:566
 msgid "暂无规则"
 msgstr "No rules yet"
 
-#. configuration.slint:569
+#. configuration.slint:573
 msgid "编辑规则"
 msgstr "Edit rule"
 
-#. configuration.slint:570
+#. configuration.slint:574
 msgid "删除规则"
 msgstr "Delete rule"
 
-#. configuration.slint:581
+#. configuration.slint:585
 msgid "扩展脚本"
 msgstr "Extend script"
 
-#. configuration.slint:591
+#. configuration.slint:595
 msgid "前往配置脚本"
 msgstr "Go to script configuration"
 
-#. configuration.slint:599
+#. configuration.slint:603
 msgid "在脚本之后插入，排在配置规则前面"
 msgstr "Inserted after the script runs, ahead of the profile's rules"
 
-#. configuration.slint:604
+#. configuration.slint:608
 msgid "快捷操作"
 msgstr "Quick actions"
 
-#. configuration.slint:620
+#. configuration.slint:624
 msgid "控制全局附加规则"
 msgstr "Control global added rules"
 
-#. configuration.slint:634
+#. configuration.slint:638
 msgid "前往配置附加规则"
 msgstr "Go to added rules configuration"
 
-#. configuration.slint:648
+#. configuration.slint:652
 msgid "共享脚本资源。可新建、编辑、同步、排序和删除。"
 msgstr "Shared scripts. Create, edit, sync, reorder and delete them here."
 
-#. configuration.slint:648
+#. configuration.slint:652
 msgid "共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。"
 msgstr "Shared scripts. Pick the one this profile runs under \"Extension script\" on the extensions page."
 
-#. configuration.slint:652
+#. configuration.slint:656
 msgid "同步脚本"
 msgstr "Sync script"
 
-#. configuration.slint:653
+#. configuration.slint:657
 msgid "编辑脚本"
 msgstr "Edit script"
 
-#. configuration.slint:654
+#. configuration.slint:658
 msgid "删除脚本"
 msgstr "Delete script"
 
-#. configuration.slint:672
+#. configuration.slint:676
 msgid "新集合"
 msgstr "New provider"
 
-#. configuration.slint:674
+#. configuration.slint:678
+msgid "各自定义配置共用的代理，改动会应用到引用它们的配置。"
+msgstr "Proxies shared by every custom profile. Changes apply to the profiles that use them."
+
+#. configuration.slint:678
 msgid "仅作用于当前配置，未添加的项使用默认值。"
 msgstr "Applies to this profile only; anything not added uses its default."
 
-#. configuration.slint:674
+#. configuration.slint:678
 msgid "策略组引用的本地节点经所选节点或策略组拨号，仅作用于当前配置。"
 msgstr "Local proxies used by proxy groups dial through the chosen proxy or group, in this profile only."
 
-#. configuration.slint:674
+#. configuration.slint:678
 msgid "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。"
 msgstr "Proxy providers referenced by groups' use and rule providers referenced by rules. Proxy providers can set health checks, name prefixes and suffixes, connection options and filters."
 
-#. configuration.slint:674
+#. configuration.slint:678
 msgid "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。"
 msgstr "Proxy groups / proxies / rules / providers. A group's use may name a subscription profile. Advanced fields are kept through code editing."
 
-#. configuration.slint:677
+#. configuration.slint:681
 msgid "暂无外部资源"
 msgstr "No providers yet"
 
-#. configuration.slint:678
+#. configuration.slint:682
 msgid "暂无本地代理"
 msgstr "No local proxies"
 
-#. configuration.slint:696
+#. configuration.slint:700
 msgid "复制"
 msgstr "Copy"
 
-#. configuration.slint:706
+#. configuration.slint:710
 msgid "正在验证并保存…"
 msgstr "Checking and saving…"
 
-#. configuration.slint:710
+#. configuration.slint:714
 msgid "自定义配置 · {}"
 msgstr "Custom profile · {}"
 
-#. configuration.slint:710
+#. configuration.slint:714
 msgid "代码"
 msgstr "Code"
 
-#. configuration.slint:710
+#. configuration.slint:714
 msgid "表单"
 msgstr "Form"
 
-#. configuration.slint:737
+#. configuration.slint:741
 msgid "放弃修改"
 msgstr "Discard changes"
 
-#. configuration.slint:788
+#. configuration.slint:792
 msgid "脚本运行失败：{}"
 msgstr "Script failed: {}"
 
-#. configuration.slint:806
+#. configuration.slint:810
 msgid "添加规则"
 msgstr "Add rule"
 
-#. configuration.slint:808
+#. configuration.slint:812
 msgid "类型"
 msgstr "Type"
 
-#. configuration.slint:809
+#. configuration.slint:813
 msgid "内容"
 msgstr "Content"
 
-#. configuration.slint:812
+#. configuration.slint:816
 msgid "分流策略"
 msgstr "Split strategy"
 
-#. configuration.slint:816
+#. configuration.slint:820
 msgid "输入出口名称"
 msgstr "Enter the exit name"
 
-#. configuration.slint:817
+#. configuration.slint:821
 msgid "不解析 IP（no-resolve）"
 msgstr "Do not resolve IP (no-resolve)"
 
-#. configuration.slint:818
+#. configuration.slint:822
 msgid "匹配来源（src）"
 msgstr "Match source (src)"
 
-#. configuration.slint:829
+#. configuration.slint:833
 msgid "脚本名称"
 msgstr "Script name"
 
-#. configuration.slint:830
+#. configuration.slint:834
 msgid "远程脚本 URL（可留空）"
 msgstr "Remote script URL (optional)"
 
-#. configuration.slint:833
+#. configuration.slint:837
 msgid "有未保存的修改，确定放弃？"
 msgstr "Discard unsaved changes?"
 
-#. configuration.slint:843
+#. configuration.slint:847
 msgid "通过URL导入"
 msgstr "Import from URL"
 
-#. configuration.slint:844
+#. configuration.slint:848
 msgid "通过文件导入"
 msgstr "Import from file"
 
-#. configuration.slint:860
+#. configuration.slint:864
 msgid "替换"
 msgstr "Replace"
 
-#. configuration.slint:892
+#. configuration.slint:896
 msgid "从零开始"
 msgstr "Start from scratch"
 
-#. configuration.slint:901
+#. configuration.slint:905
 msgid "预览 · {}"
 msgstr "Preview · {}"
 
-#. configuration.slint:901
+#. configuration.slint:905
 msgid "新建规则集"
 msgstr "New rule provider"
 
-#. configuration.slint:901
+#. configuration.slint:905
 msgid "编辑规则集"
 msgstr "Edit rule provider"
 
-#. configuration.slint:916
+#. configuration.slint:920
 msgid "单个导入"
 msgstr "Import one"
 
-#. configuration.slint:921
+#. configuration.slint:925
 msgid "每行一个URL，已存在的会跳过"
 msgstr "One URL per line; existing ones are skipped"
 
-#. configuration.slint:974
+#. configuration.slint:978
 msgid "快速编辑 · 本地节点"
 msgstr "Quick edit · Local proxies"
 
-#. configuration.slint:974
+#. configuration.slint:978
 msgid "快速编辑 · 规则"
 msgstr "Quick edit · rules"
 
-#. configuration.slint:975
+#. configuration.slint:979
 msgid "每行一条分享链接，没有分享链接的节点不在其中，保持不变"
 msgstr "One share link per line. Proxies that have no share link are not listed and stay as they are"
 
-#. configuration.slint:975
+#. configuration.slint:979
 msgid "YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT"
 msgstr "A YAML list with one rule per item, e.g. - DOMAIN,example.com,DIRECT"
 
-#. configuration.slint:985
+#. configuration.slint:989
 msgid "标签"
 msgstr "Label"
 
-#. configuration.slint:987
+#. configuration.slint:991
 msgid "正则"
 msgstr "Regex"
 
@@ -2811,6 +2811,22 @@ msgstr "Delete \"{}\"?"
 #. mitm-modules.slint:148
 msgid "立即运行"
 msgstr "Run now"
+
+#. startup-error.slint:40
+msgid "启动失败"
+msgstr "Startup failed"
+
+#. startup-error.slint:42
+msgid "FlClash 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。"
+msgstr "FlClash ran into an error while starting and can't continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again."
+
+#. startup-error.slint:44
+msgid "错误详情"
+msgstr "Error details"
+
+#. startup-error.slint:68
+msgid "将删除所有配置、设置和本地数据，随后关闭应用。重新打开即可从头开始。"
+msgstr "This deletes all profiles, settings, and local data, then closes the app. Open it again to start fresh."
 
 #. api.rs:20
 msgid "读取完整节点定义需要原版事件内核"
@@ -4608,59 +4624,59 @@ msgstr "No logs"
 msgid "没有匹配的日志"
 msgstr "No matching logs"
 
-#. main.rs:145
+#. main.rs:146
 msgid "标签页"
 msgstr "Tab"
 
-#. main.rs:230
+#. main.rs:231
 msgid "操作队列忙，请稍后重试：{}"
 msgstr "The action queue is busy; try again later: {}"
 
-#. main.rs:261
+#. main.rs:262
 msgid "外部控制器密钥最多 {} 个字符"
 msgstr "The external controller secret can be at most {} characters"
 
-#. main.rs:391
+#. main.rs:395
 msgid "恢复旧版系统代理记录失败：{}"
 msgstr "Restoring the old system proxy record failed: {}"
 
-#. main.rs:423
+#. main.rs:427
 msgid "已有客户端在运行，请先退出后执行后台自检"
 msgstr "A client is already running; quit it before running the background self-check"
 
-#. main.rs:461
+#. main.rs:465
 msgid "正在连接内核…"
 msgstr "Connecting to the core…"
 
-#. main.rs:870
+#. main.rs:874
 msgid "链接已复制"
 msgstr "Link copied"
 
-#. main.rs:873
+#. main.rs:877
 msgid "复制链接失败，请稍后重试"
 msgstr "Could not copy the link; try again later"
 
-#. main.rs:1232
+#. main.rs:1236
 msgid "复制环境变量失败：{}"
 msgstr "Copying the environment variables failed: {}"
 
-#. main.rs:1534
+#. main.rs:1538
 msgid "已被模块 {} 覆盖"
 msgstr "Overridden by module {}"
 
-#. main.rs:1740
+#. main.rs:1744
 msgid "清除数据失败：{}"
 msgstr "Couldn't clear the data: {}"
 
-#. main.rs:1746
+#. main.rs:1750
 msgid "后台会话没有成功连接内核"
 msgstr "The background session did not connect to the core"
 
-#. main.rs:1749
+#. main.rs:1753
 msgid "后台会话未连接原版事件内核"
 msgstr "The background session is not connected to the upstream event core"
 
-#. main.rs:1766
+#. main.rs:1770
 msgid "将添加 {} 项，跳过 {} 项已存在"
 msgstr "{} to add, {} skipped as existing"
 
@@ -6840,6 +6856,14 @@ msgstr "Coming soon"
 msgid "需要内置内核"
 msgstr "Needs the built-in core"
 
+#. startup_error.rs:24
+msgid "已有客户端在运行，请先退出后再清除数据"
+msgstr "Another client is still running. Exit it before clearing the data."
+
+#. startup_error.rs:53
+msgid "复制成功"
+msgstr "Copied successfully"
+
 #. store.rs:264
 msgid "无法确定程序目录"
 msgstr "Cannot determine the program folder"
@@ -7200,1235 +7224,1235 @@ msgstr "Invalid file name"
 msgid "远程备份超过 64 MiB"
 msgstr "The remote backup exceeds 64 MiB"
 
-#. worker.rs:524
+#. worker.rs:527
 msgid "未连接"
 msgstr "Not connected"
 
-#. worker.rs:525
+#. worker.rs:528
 msgid "请导入配置并启动内核，或在设置中连接已有内核"
 msgstr "Import a profile and start the core, or connect to an existing core in settings"
 
-#. worker.rs:551
+#. worker.rs:554
 msgid "未启动"
 msgstr "Not started"
 
-#. worker.rs:573
+#. worker.rs:576
 msgid "自动运行已关闭，内核未启动"
 msgstr "Auto run is off; the core was not started"
 
-#. worker.rs:606
+#. worker.rs:609
 msgid "更新开机启动路径失败：{}"
 msgstr "Updating the launch-at-startup path failed: {}"
 
-#. worker.rs:751
+#. worker.rs:754
 msgid "[客户端] {}"
 msgstr "[Client] {}"
 
-#. worker.rs:806
+#. worker.rs:809
 msgid "本客户端启动的内核已退出 ({})，请检查 data/core.log"
 msgstr "The core started by this client exited ({}); check data/core.log"
 
-#. worker.rs:808
+#. worker.rs:811
 msgid "内核已退出 ({})"
 msgstr "The core exited ({})"
 
-#. worker.rs:823
+#. worker.rs:826
 msgid "{}；关闭系统代理失败"
 msgstr "{}; turning off the system proxy failed"
 
-#. worker.rs:872
+#. worker.rs:875
 msgid "提交待选代理失败：{}"
 msgstr "Submitting the pending proxy selection failed: {}"
 
-#. worker.rs:883
+#. worker.rs:886
 msgid "关闭系统代理失败"
 msgstr "Turning off the system proxy failed"
 
-#. worker.rs:900
+#. worker.rs:903
 msgid "等待更新配置：{}"
 msgstr "Waiting to update profile: {}"
 
-#. worker.rs:902
+#. worker.rs:905
 msgid "配置正在更新：{}"
 msgstr "Profile updating: {}"
 
-#. worker.rs:945
+#. worker.rs:948
 msgid "{} 项导入失败"
 msgstr "{} imports failed"
 
-#. worker.rs:1034
+#. worker.rs:1037
 msgid "来源已修改，已跳过旧下载"
 msgstr "The source changed; the old download was skipped"
 
-#. worker.rs:1051
+#. worker.rs:1054
 msgid "下载期间配置设置发生变化，已保留旧配置，请重新更新"
 msgstr "The profile settings changed during the download; the old profile is kept, update again"
 
-#. worker.rs:1067
+#. worker.rs:1070
 msgid "更新内核失败且恢复失败，请重新应用旧配置"
 msgstr "Updating the core failed and so did restoring it; apply the old profile again"
 
-#. worker.rs:1070
+#. worker.rs:1073
 msgid "更新未生效，已保留旧配置"
 msgstr "The update did not take effect; the old profile is kept"
 
-#. worker.rs:1082
+#. worker.rs:1085
 msgid "保存更新失败且恢复内核失败，请重新应用旧配置"
 msgstr "Saving the update failed and so did restoring the core; apply the old profile again"
 
-#. worker.rs:1091
+#. worker.rs:1094
 msgid "已更新并应用配置：{}"
 msgstr "Updated and applied profile: {}"
 
-#. worker.rs:1093
+#. worker.rs:1096
 msgid "配置已更新；外部内核需手动点击应用"
 msgstr "Profile updated; an external core needs Apply clicked manually"
 
-#. worker.rs:1095
+#. worker.rs:1098
 msgid "已更新配置：{}"
 msgstr "Updated profile: {}"
 
-#. worker.rs:1100
+#. worker.rs:1103
 msgid "配置已更新，内核状态暂未刷新"
 msgstr "Profile updated; core state not refreshed yet"
 
-#. worker.rs:1129
+#. worker.rs:1132
 msgid "缺少校验内核"
 msgstr "Missing the checking core"
 
-#. worker.rs:1149
+#. worker.rs:1152
 msgid "切换失败，恢复旧内核配置也失败"
 msgstr "Switching failed, and restoring the old core profile failed too"
 
-#. worker.rs:1151
+#. worker.rs:1154
 msgid "切换配置失败，未删除原配置"
 msgstr "Switching profiles failed; the profile was not deleted"
 
-#. worker.rs:1169
+#. worker.rs:1172
 msgid "删除失败，恢复旧内核也失败"
 msgstr "Deleting failed, and restoring the old core failed too"
 
-#. worker.rs:1171
+#. worker.rs:1174
 msgid "删除失败，重启旧内核也失败"
 msgstr "Deleting failed, and restarting the old core failed too"
 
-#. worker.rs:1188
+#. worker.rs:1191
 msgid "[客户端] 配置已删除，内核关联缓存清理失败：{}"
 msgstr "[Client] Profile deleted, but clearing the core's related cache failed: {}"
 
-#. worker.rs:1195
+#. worker.rs:1198
 msgid "已删除配置；外部内核保持运行，切换需手动应用"
 msgstr "Profile deleted; the external core keeps running, apply a switch manually"
 
-#. worker.rs:1198
+#. worker.rs:1201
 msgid "已删除最后一份配置并停止自有内核"
 msgstr "Deleted the last profile and stopped this program's core"
 
-#. worker.rs:1200
+#. worker.rs:1203
 msgid "已删除最后一份配置"
 msgstr "Deleted the last profile"
 
-#. worker.rs:1203
+#. worker.rs:1206
 msgid "已删除配置：{}"
 msgstr "Deleted profile: {}"
 
-#. worker.rs:1213
+#. worker.rs:1216
 msgid "请先连接内核"
 msgstr "Connect to the core first"
 
-#. worker.rs:1261
+#. worker.rs:1264
 msgid "当前代理组无法选中"
 msgstr "The current proxy group cannot be selected"
 
-#. worker.rs:1267
+#. worker.rs:1270
 msgid "节点已不存在，请刷新策略组"
 msgstr "The proxy no longer exists; refresh the proxy group"
 
-#. worker.rs:1302
+#. worker.rs:1305
 msgid "当前策略组不支持手动选择"
 msgstr "This proxy group does not support manual selection"
 
-#. worker.rs:1331
+#. worker.rs:1334
 msgid "[客户端] 切换代理失败：{}"
 msgstr "[Client] Failed to switch proxy: {}"
 
-#. worker.rs:1332
+#. worker.rs:1335
 msgid "切换代理失败，已恢复上一次的选择"
 msgstr "Failed to switch proxy; the previous selection has been restored"
 
-#. worker.rs:1342
+#. worker.rs:1345
 msgid "保存选择失败，恢复内核选择也失败"
 msgstr "Saving the selection failed, and restoring the core's selection failed too"
 
-#. worker.rs:1343
+#. worker.rs:1346
 msgid "保存选择失败，已恢复旧选择"
 msgstr "Saving the selection failed; the old selection was restored"
 
-#. worker.rs:1354
+#. worker.rs:1357
 msgid "[客户端] 节点选择已生效，连接处理失败：{}"
 msgstr "[Client] The proxy selection took effect, but handling connections failed: {}"
 
-#. worker.rs:1428
+#. worker.rs:1431
 msgid "编辑会话已失效，请重新打开配置文件"
 msgstr "The editing session expired; open the profile file again"
 
-#. worker.rs:1474
+#. worker.rs:1477
 msgid "配置名称与已有订阅重复，请使用不同名称"
 msgstr "The profile name matches an existing subscription; use a different name"
 
-#. worker.rs:1511
+#. worker.rs:1514
 msgid "已保存配置设置"
 msgstr "Profile settings saved"
 
-#. worker.rs:1518
+#. worker.rs:1521
 msgid "更改控制器地址或密钥前，请先停止本客户端的内核"
 msgstr "Stop this client's core before changing the controller address or secret"
 
-#. worker.rs:1542
+#. worker.rs:1545
 msgid "已连接 mihomo 内核"
 msgstr "Connected to the mihomo core"
 
-#. worker.rs:1620
+#. worker.rs:1623
 msgid "无效出站模式"
 msgstr "Invalid outbound mode"
 
-#. worker.rs:1624
+#. worker.rs:1627
 msgid "出站模式已更新"
 msgstr "Outbound mode updated"
 
-#. worker.rs:1637
+#. worker.rs:1640
 msgid "已选择 {}"
 msgstr "Selected {}"
 
-#. worker.rs:1641
+#. worker.rs:1644
 msgid "该导入已结束，请重新添加配置"
 msgstr "This import has ended; add the profile again"
 
-#. worker.rs:1644
+#. worker.rs:1647
 msgid "已取消导入加密配置"
 msgstr "Encrypted profile import cancelled"
 
-#. worker.rs:1687
+#. worker.rs:1690
 msgid "正在导入 {} 个配置"
 msgstr "Importing {} profiles"
 
-#. worker.rs:1702
+#. worker.rs:1705
 msgid "正在从分享链接导入配置"
 msgstr "Importing a profile from the share link"
 
-#. worker.rs:1757
+#. worker.rs:1760
 msgid "本地配置不能应用到远程内核"
 msgstr "A local profile cannot be applied to a remote core"
 
-#. worker.rs:1774
+#. worker.rs:1777
 msgid "应用失败，恢复旧内核配置也失败"
 msgstr "Applying failed, and restoring the old core profile failed too"
 
-#. worker.rs:1782
+#. worker.rs:1785
 msgid "已应用配置：{}"
 msgstr "Applied profile: {}"
 
-#. worker.rs:1820
+#. worker.rs:1823
 msgid "内核未启用本地代理端口"
 msgstr "The core has no local proxy port enabled"
 
-#. worker.rs:1823
+#. worker.rs:1826
 msgid "代理环境变量已复制"
 msgstr "Proxy environment variables copied"
 
-#. worker.rs:1849
+#. worker.rs:1852
 msgid "已安排全部策略组测速"
 msgstr "Delay tests scheduled for all groups"
 
-#. worker.rs:1861
+#. worker.rs:1864
 msgid "DNS 缓存已清除"
 msgstr "DNS cache cleared"
 
-#. worker.rs:1871
+#. worker.rs:1874
 msgid "请先断开外部控制器；事件内核需要由本客户端独立启动"
 msgstr "Disconnect the external controller first; the event core must be started by this client on its own"
 
-#. worker.rs:1880
+#. worker.rs:1883
 msgid "请先停止本程序已经启动的内核"
 msgstr "Stop the core this program started first"
 
-#. worker.rs:1888
+#. worker.rs:1891
 msgid "独立内核已启动；系统代理和虚拟网卡需手动开启"
 msgstr "Standalone core started; turn on the system proxy and TUN yourself"
 
-#. worker.rs:1911
+#. worker.rs:1914
 msgid "界面已断开连接，内核继续运行"
 msgstr "The interface disconnected; the core keeps running"
 
-#. worker.rs:1916
+#. worker.rs:1919
 msgid "已刷新"
 msgstr "Refreshed"
 
-#. worker.rs:1918
+#. worker.rs:1921
 msgid "配置列表已刷新，内核尚未连接"
 msgstr "Profile list refreshed; the core is not connected yet"
 
-#. worker.rs:1927
+#. worker.rs:1930
 msgid "本客户端已经启动过内核，请先连接或检查 core.log"
 msgstr "This client already started a core; connect to it or check core.log"
 
-#. worker.rs:1932
+#. worker.rs:1935
 msgid "此地址已有内核运行，请直接点击连接内核"
 msgstr "A core is already running at this address; click Connect to core"
 
-#. worker.rs:1949
+#. worker.rs:1952
 msgid "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
 msgstr "The controller port is in use. For an existing core, use \"Connect\" and check the Secret, or change the controller address."
 
-#. worker.rs:1954
+#. worker.rs:1957
 msgid "缺少 core/FlClashCore.exe 事件内核，请检查程序包"
 msgstr "The core/FlClashCore.exe event core is missing; check the program package"
 
-#. worker.rs:1989
+#. worker.rs:1992
 msgid "内核启动后退出，请检查数据目录 core.log"
 msgstr "The core exited after starting; check core.log in the data folder"
 
-#. worker.rs:1993
+#. worker.rs:1996
 msgid "内核未在 15 秒内就绪，请检查 core.log"
 msgstr "The core was not ready within 15 seconds; check core.log"
 
-#. worker.rs:2002
+#. worker.rs:2005
 msgid "独立内核已连接，系统代理和虚拟网卡需手动开启"
 msgstr "Standalone core connected; turn on the system proxy and TUN yourself"
 
-#. worker.rs:2015
+#. worker.rs:2018
 msgid "只能重启本客户端启动的内核"
 msgstr "Only a core started by this client can be restarted"
 
-#. worker.rs:2026
+#. worker.rs:2029
 msgid "只能停止本客户端启动的内核"
 msgstr "Only a core started by this client can be stopped"
 
-#. worker.rs:2027
+#. worker.rs:2030
 msgid "停止内核失败"
 msgstr "Stopping the core failed"
 
-#. worker.rs:2035
+#. worker.rs:2038
 msgid "已停止本客户端启动的内核"
 msgstr "Stopped the core this client started"
 
-#. worker.rs:2049
+#. worker.rs:2052
 msgid "虚拟网卡授权失败，已关闭。{}"
 msgstr "TUN authorization failed and TUN is off. {}"
 
-#. worker.rs:2057
+#. worker.rs:2060
 msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
 msgstr "TUN authorization failed and TUN is off. The helper service could not start the core"
 
-#. worker.rs:2072
+#. worker.rs:2075
 msgid "虚拟网卡授权失败，已关闭。"
 msgstr "TUN could not be authorized, so it was turned off."
 
-#. worker.rs:2074
+#. worker.rs:2077
 msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
 msgstr "TUN authorization failed and TUN is off. A custom mihomo core needs this program run as administrator"
 
-#. worker.rs:2078
+#. worker.rs:2081
 msgid "虚拟网卡已开启，内核已经由助手服务重启"
 msgstr "TUN is on; the helper service restarted the core"
 
-#. worker.rs:2079
+#. worker.rs:2082
 msgid "虚拟网卡已开启"
 msgstr "TUN is on"
 
-#. worker.rs:2080
+#. worker.rs:2083
 msgid "虚拟网卡已关闭"
 msgstr "TUN is off"
 
-#. worker.rs:2087
+#. worker.rs:2090
 msgid "系统代理已关闭"
 msgstr "System proxy turned off"
 
-#. worker.rs:2090
+#. worker.rs:2093
 msgid "请先连接正在运行的内核"
 msgstr "Connect to the running core first"
 
-#. worker.rs:2094
+#. worker.rs:2097
 msgid "当前版本仅为本地内核设置系统代理"
 msgstr "This version sets the system proxy only for a local core"
 
-#. worker.rs:2098
+#. worker.rs:2101
 msgid "内核没有启用 HTTP 或 mixed 代理端口"
 msgstr "The core has no HTTP or mixed proxy port enabled"
 
-#. worker.rs:2100
+#. worker.rs:2103
 msgid "系统代理已开启，退出时关闭"
 msgstr "System proxy on; turned off on exit"
 
-#. worker.rs:2107
+#. worker.rs:2110
 msgid "已关闭全部连接"
 msgstr "All connections closed"
 
-#. worker.rs:2119
+#. worker.rs:2122
 msgid "已安排更新全部订阅"
 msgstr "Update of all subscriptions scheduled"
 
-#. worker.rs:2126
+#. worker.rs:2129
 msgid "请先选择策略组"
 msgstr "Choose a proxy group first"
 
-#. worker.rs:2145
+#. worker.rs:2148
 msgid "已安排策略组测速"
 msgstr "Group delay test scheduled"
 
-#. worker.rs:2200
+#. worker.rs:2203
 msgid "设置系统代理失败"
 msgstr "Setting the system proxy failed"
 
-#. worker.rs:2311
+#. worker.rs:2314
 msgid "未启用"
 msgstr "Not enabled"
 
-#. worker.rs:2320
+#. worker.rs:2323
 msgid "未启动：{}"
 msgstr "Not started: {}"
 
-#. worker.rs:2346
+#. worker.rs:2349
 msgid "已启动 · 127.0.0.1:{}"
 msgstr "Started · 127.0.0.1:{}"
 
-#. worker.rs:2448
+#. worker.rs:2451
 msgid "已连接到排除的 Wi-Fi，挂起中…"
 msgstr "On an excluded Wi-Fi; suspended…"
 
-#. worker.rs:2475
+#. worker.rs:2478
 msgid "已离开排除的 Wi-Fi，恢复运行"
 msgstr "Left the excluded Wi-Fi; running again"
 
-#. worker.rs:2484
+#. worker.rs:2487
 msgid "HTTPS 解密未开启"
 msgstr "HTTPS decryption is off"
 
-#. worker.rs:2485
+#. worker.rs:2488
 msgid "没有找到这个脚本；模块可能已关闭"
 msgstr "This script was not found; the module may be off"
 
-#. worker.rs:2492
+#. worker.rs:2495
 msgid "MITM 模块已保存"
 msgstr "MITM module saved"
 
-#. worker.rs:2502
+#. worker.rs:2505
 msgid "无效的 MITM 开关"
 msgstr "Invalid MITM switch"
 
-#. worker.rs:2526
+#. worker.rs:2529
 msgid "无效的最多记录条数"
 msgstr "Invalid maximum record count"
 
-#. worker.rs:2535
+#. worker.rs:2538
 msgid "未知的 MITM 选项"
 msgstr "Unknown MITM option"
 
-#. worker.rs:2541
+#. worker.rs:2544
 msgid "MITM 抓包已开启"
 msgstr "MITM capture is on"
 
-#. worker.rs:2541
+#. worker.rs:2544
 msgid "MITM 抓包已关闭；已有记录保留"
 msgstr "MITM capture is off; existing records are kept"
 
-#. worker.rs:2552
+#. worker.rs:2555
 msgid "证书已生成"
 msgstr "Certificate generated"
 
-#. worker.rs:2556
+#. worker.rs:2559
 msgid "尚未生成证书"
 msgstr "No certificate generated yet"
 
-#. worker.rs:2558
+#. worker.rs:2561
 msgid "证书已导出"
 msgstr "Certificate exported"
 
-#. worker.rs:2584
+#. worker.rs:2587
 msgid "无法移除旧证书 {}，请自行从信任的根证书中移除。"
 msgstr "Cannot remove the old certificate {}; remove it from the trusted root certificates yourself."
 
-#. worker.rs:2586
+#. worker.rs:2589
 msgid "已重新生成证书"
 msgstr "Certificate regenerated"
 
-#. worker.rs:2601
+#. worker.rs:2604
 msgid "CA 已安装到当前用户的根证书库"
 msgstr "CA installed in the current user's root certificate store"
 
-#. worker.rs:2603
+#. worker.rs:2606
 msgid "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认"
 msgstr "certutil returned, but the CA is still not in the current user's root store; the system prompt may have been cancelled"
 
-#. worker.rs:2617
+#. worker.rs:2620
 msgid "根证书库中仍存在该 CA，请检查 certutil 输出"
 msgstr "The CA is still in the root certificate store; check certutil's output"
 
-#. worker.rs:2619
+#. worker.rs:2622
 msgid "已从当前用户的根证书库移除 CA"
 msgstr "CA removed from the current user's root certificate store"
 
-#. worker.rs:2630
+#. worker.rs:2633
 msgid "无效的交换记录 ID"
 msgstr "Invalid exchange ID"
 
-#. worker.rs:2634
+#. worker.rs:2637
 msgid "无效的正文方向"
 msgstr "Invalid body direction"
 
-#. worker.rs:2636
+#. worker.rs:2639
 msgid "MITM 代理未启动"
 msgstr "The MITM proxy is not running"
 
-#. worker.rs:2637
+#. worker.rs:2640
 msgid "交换记录已被清理，请重新选择"
 msgstr "The exchange was cleared; choose again"
 
-#. worker.rs:2643
+#. worker.rs:2646
 msgid "无效的正文显示方式"
 msgstr "Invalid body display mode"
 
-#. worker.rs:2655
+#. worker.rs:2658
 msgid "正文已清理，请重新打开"
 msgstr "The body was cleared; open it again"
 
-#. worker.rs:2658
+#. worker.rs:2661
 msgid "正文已复制为 Base64"
 msgstr "Body copied as Base64"
 
-#. worker.rs:2664
+#. worker.rs:2667
 msgid "无效的模块 ID"
 msgstr "Invalid module ID"
 
-#. worker.rs:2670
+#. worker.rs:2673
 msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Stash modules cannot take INI rules directly; the rule was copied"
 
-#. worker.rs:2672
+#. worker.rs:2675
 msgid "规则草稿已打开，保存后加入模块"
 msgstr "Rule draft opened; save it to add it to the module"
 
-#. worker.rs:2688
+#. worker.rs:2691
 msgid "当前交换记录没有可复制的响应内容"
 msgstr "This exchange has no response content to copy"
 
-#. worker.rs:2692
+#. worker.rs:2695
 msgid "请选择 HAR 文件保存位置"
 msgstr "Choose where to save the HAR file"
 
-#. worker.rs:2701
+#. worker.rs:2704
 msgid "HAR 已导出"
 msgstr "HAR exported"
 
-#. worker.rs:2712
+#. worker.rs:2715
 msgid "未知的交换记录复制格式"
 msgstr "Unknown exchange copy format"
 
-#. worker.rs:2718
+#. worker.rs:2721
 msgid "已复制；抓包正文存在截断"
 msgstr "Copied; the captured body is truncated"
 
-#. worker.rs:2720
+#. worker.rs:2723
 msgid "已复制"
 msgstr "Copied"
 
-#. worker.rs:2728
+#. worker.rs:2731
 msgid "MITM 交换记录 {} 条"
 msgstr "{} MITM exchanges"
 
-#. worker.rs:2744
+#. worker.rs:2747
 msgid "未知的快捷键动作"
 msgstr "Unknown hotkey action"
 
-#. worker.rs:2753
+#. worker.rs:2756
 msgid "快捷键设置已保存"
 msgstr "Hotkey settings saved"
 
-#. worker.rs:2761
+#. worker.rs:2764
 msgid "无效的开机启动选项"
 msgstr "Invalid launch-at-startup option"
 
-#. worker.rs:2766
+#. worker.rs:2769
 msgid "设置开机启动失败"
 msgstr "Setting launch at startup failed"
 
-#. worker.rs:2772
+#. worker.rs:2775
 msgid "保存失败，恢复启动项也失败：{}"
 msgstr "Saving failed, and restoring the startup entry failed too: {}"
 
-#. worker.rs:2785
+#. worker.rs:2788
 msgid "无效的启动选项"
 msgstr "Invalid startup option"
 
-#. worker.rs:2790
+#. worker.rs:2793
 msgid "缺少静默启动选项"
 msgstr "Missing silent start option"
 
-#. worker.rs:2798
+#. worker.rs:2801
 msgid "外部编辑器程序不存在"
 msgstr "The external editor program does not exist"
 
-#. worker.rs:2813
+#. worker.rs:2816
 msgid "无效的统计范围"
 msgstr "Invalid statistics range"
 
-#. worker.rs:2833
+#. worker.rs:2836
 msgid "端口只适用于本程序启动的内核"
 msgstr "Ports apply only to a core this program starts"
 
-#. worker.rs:2876
+#. worker.rs:2879
 msgid "无效的 Hosts"
 msgstr "Invalid hosts"
 
-#. worker.rs:2881
+#. worker.rs:2884
 msgid "无效的追加系统DNS设置"
 msgstr "Invalid append-system-DNS setting"
 
-#. worker.rs:2911
+#. worker.rs:2914
 msgid "无法打开位置设置"
 msgstr "Cannot open location settings"
 
-#. worker.rs:2916
+#. worker.rs:2919
 msgid "无法定位程序目录"
 msgstr "Cannot locate the program folder"
 
-#. worker.rs:2918
+#. worker.rs:2921
 msgid "未找到 EnableLoopback.exe，请将其放在程序目录"
 msgstr "EnableLoopback.exe not found; put it in the program folder"
 
-#. worker.rs:2945
+#. worker.rs:2948
 msgid "无效的主题模式"
 msgstr "Invalid theme mode"
 
-#. worker.rs:2963
+#. worker.rs:2966
 msgid "无效的日志输出设置"
 msgstr "Invalid log output setting"
 
-#. worker.rs:2997
+#. worker.rs:3000
 msgid "无效的关闭连接选项"
 msgstr "Invalid close-connections option"
 
-#. worker.rs:3001
+#. worker.rs:3004
 msgid "缺少测速超时"
 msgstr "Missing delay test timeout"
 
-#. worker.rs:3004
+#. worker.rs:3007
 msgid "无效的测速超时"
 msgstr "Invalid delay test timeout"
 
-#. worker.rs:3013
+#. worker.rs:3016
 msgid "保存失败，恢复测速超时也失败"
 msgstr "Saving failed, and restoring the delay test timeout failed too"
 
-#. worker.rs:3018
+#. worker.rs:3021
 msgid "连接与测速偏好已保存"
 msgstr "Connection and delay test preferences saved"
 
-#. worker.rs:3026
+#. worker.rs:3029
 msgid "缺少配置 ID"
 msgstr "Missing profile ID"
 
-#. worker.rs:3027
+#. worker.rs:3030
 msgid "请选择导出位置"
 msgstr "Choose an export location"
 
-#. worker.rs:3029
+#. worker.rs:3032
 msgid "配置已导出"
 msgstr "Profile exported"
 
-#. worker.rs:3041
+#. worker.rs:3044
 msgid "已保存配置顺序"
 msgstr "Profile order saved"
 
-#. worker.rs:3049
+#. worker.rs:3052
 msgid "切换内核前请先停止内核并断开连接"
 msgstr "Stop the core and disconnect before switching cores"
 
-#. worker.rs:3054
+#. worker.rs:3057
 msgid "已保存内核选择，下次启动生效"
 msgstr "Core choice saved; takes effect at the next start"
 
-#. worker.rs:3057
+#. worker.rs:3060
 msgid "缺少选项值"
 msgstr "Missing option value"
 
-#. worker.rs:3060
+#. worker.rs:3063
 msgid "风格"
 msgstr "Style"
 
-#. worker.rs:3066
+#. worker.rs:3069
 msgid "布局"
 msgstr "Layout"
 
-#. worker.rs:3069
+#. worker.rs:3072
 msgid "尺寸"
 msgstr "Size"
 
-#. worker.rs:3076
+#. worker.rs:3079
 msgid "无效的代理显示选项"
 msgstr "Invalid proxy display option"
 
-#. worker.rs:3099
+#. worker.rs:3102
 msgid "缺少节点名称"
 msgstr "Missing proxy name"
 
-#. worker.rs:3122
+#. worker.rs:3125
 msgid "缺少节点名"
 msgstr "Missing proxy name"
 
-#. worker.rs:3139
+#. worker.rs:3142
 msgid "服务数量无效"
 msgstr "Invalid service count"
 
-#. worker.rs:3152
+#. worker.rs:3155
 msgid "未知服务"
 msgstr "Unknown service"
 
-#. worker.rs:3163
+#. worker.rs:3166
 msgid "目标位置无效"
 msgstr "Invalid target position"
 
-#. worker.rs:3168
+#. worker.rs:3171
 msgid "未知服务操作"
 msgstr "Unknown service action"
 
-#. worker.rs:3237
+#. worker.rs:3240
 msgid "已备份到 WebDAV"
 msgstr "Backed up to WebDAV"
 
-#. worker.rs:3237
+#. worker.rs:3240
 msgid "已备份到 {}"
 msgstr "Backed up to {}"
 
-#. worker.rs:3240
+#. worker.rs:3243
 msgid "备份成功"
 msgstr "Backup successful"
 
-#. worker.rs:3240
+#. worker.rs:3243
 msgid "备份成功\n\n{}"
 msgstr "Backup succeeded\n\n{}"
 
-#. worker.rs:3247
+#. worker.rs:3250
 msgid "恢复前请停止本程序的内核并断开连接，恢复后再启动"
 msgstr "Stop this program's core and disconnect before restoring, and start it again afterwards"
 
-#. worker.rs:3278
+#. worker.rs:3281
 msgid "已恢复 {} 个配置{}{}"
 msgstr "Restored {} profiles{}{}"
 
-#. worker.rs:3279
+#. worker.rs:3282
 msgid "，并替换了原有内容"
 msgstr ", replacing the existing content"
 
-#. worker.rs:3282
+#. worker.rs:3285
 msgid "恢复成功"
 msgstr "Restore successful"
 
-#. worker.rs:3282
+#. worker.rs:3285
 msgid "恢复成功\n\n{}"
 msgstr "Restore succeeded\n\n{}"
 
-#. worker.rs:3356
+#. worker.rs:3359
 msgid "开发者模式已启用。"
 msgstr "Developer mode is enabled."
 
-#. worker.rs:3361
+#. worker.rs:3364
 msgid "未知更新渠道"
 msgstr "Unknown update channel"
 
-#. worker.rs:3371
+#. worker.rs:3374
 msgid "未知语言"
 msgstr "Unknown language"
 
-#. worker.rs:3382
+#. worker.rs:3385
 msgid "未知链接"
 msgstr "Unknown link"
 
-#. worker.rs:3387
+#. worker.rs:3390
 msgid "未知恢复策略"
 msgstr "Unknown restore strategy"
 
-#. worker.rs:3398
+#. worker.rs:3401
 msgid "未知覆写页"
 msgstr "Unknown override page"
 
-#. worker.rs:3403
+#. worker.rs:3406
 msgid "{}覆写已验证、保存并重新加载"
 msgstr "{} override verified, saved and reloaded"
 
-#. worker.rs:3405
+#. worker.rs:3408
 msgid "{}覆写已验证并保存，下次启动内核时生效"
 msgstr "{} override verified and saved; takes effect the next time the core starts"
 
-#. worker.rs:3411
+#. worker.rs:3414
 msgid "覆写配置已验证、保存并重新加载"
 msgstr "Override verified, saved and reloaded"
 
-#. worker.rs:3413
+#. worker.rs:3416
 msgid "覆写配置已验证并保存，下次启动内核时生效"
 msgstr "Override verified and saved; takes effect the next time the core starts"
 
-#. worker.rs:3422
+#. worker.rs:3425
 msgid "日志已导出（全部已收集记录）"
 msgstr "Logs exported (all collected records)"
 
-#. worker.rs:3436
+#. worker.rs:3439
 msgid "常规设置已验证并保存"
 msgstr "General settings verified and saved"
 
-#. worker.rs:3452
+#. worker.rs:3455
 msgid "自动更新设置已保存"
 msgstr "Auto-update settings saved"
 
-#. worker.rs:3456
+#. worker.rs:3459
 msgid "未知地理资源"
 msgstr "Unknown geo resource"
 
-#. worker.rs:3467
+#. worker.rs:3470
 msgid "{} 的下载地址已保存"
 msgstr "Download link for {} saved"
 
-#. worker.rs:3477
+#. worker.rs:3480
 msgid "无效资源"
 msgstr "Invalid resource"
 
-#. worker.rs:3482
+#. worker.rs:3485
 msgid "正在更新 {}"
 msgstr "Updating {}"
 
-#. worker.rs:3489
+#. worker.rs:3492
 msgid "正在同步脚本：{}"
 msgstr "Syncing script: {}"
 
-#. worker.rs:3497
+#. worker.rs:3500
 msgid "正在同步图标集：{}"
 msgstr "Syncing icon set: {}"
 
-#. worker.rs:3509
+#. worker.rs:3512
 msgid "规则集合已删除"
 msgstr "Rule set deleted"
 
-#. worker.rs:3511
+#. worker.rs:3514
 msgid "正在同步规则集合：{}"
 msgstr "Syncing rule set: {}"
 
-#. worker.rs:3517
+#. worker.rs:3520
 msgid "该资源不能通过控制接口更新"
 msgstr "This resource cannot be updated through the controller"
 
-#. worker.rs:3521
+#. worker.rs:3524
 msgid "资源已更新：{}"
 msgstr "Resource updated: {}"
 
-#. worker.rs:3523
+#. worker.rs:3526
 msgid "未知工具操作"
 msgstr "Unknown tools action"
 
-#. worker.rs:3626
+#. worker.rs:3629
 msgid "无法读取所选文件"
 msgstr "Cannot read the chosen file"
 
-#. worker.rs:3627
+#. worker.rs:3630
 msgid "文件超过 4 MiB"
 msgstr "The file exceeds 4 MiB"
 
-#. worker.rs:3634
+#. worker.rs:3637
 msgid "正在导入，请稍候"
 msgstr "Importing; please wait"
 
-#. worker.rs:3654
+#. worker.rs:3657
 msgid "正在下载导入配置…"
 msgstr "Downloading the profile to import…"
 
-#. worker.rs:3663
+#. worker.rs:3666
 msgid "该导入已失效，请重新导入"
 msgstr "This import expired; import again"
 
-#. worker.rs:3666
+#. worker.rs:3669
 msgid "已取消导入"
 msgstr "Import cancelled"
 
-#. worker.rs:3671
+#. worker.rs:3674
 msgid "未知导入操作"
 msgstr "Unknown import action"
 
-#. worker.rs:3678
+#. worker.rs:3681
 msgid "配置已变化，请重新打开此配置后导入"
 msgstr "The profile changed; open it again before importing"
 
-#. worker.rs:3689
+#. worker.rs:3692
 msgid "导入下载异常结束"
 msgstr "The import download ended abnormally"
 
-#. worker.rs:3700
+#. worker.rs:3703
 msgid "导入：{}"
 msgstr "Import: {}"
 
-#. worker.rs:3772
+#. worker.rs:3775
 msgid "导入会替换此配置现有的策略组、规则和设置"
 msgstr "Importing replaces the proxy groups, rules and settings this profile has now"
 
-#. worker.rs:3824
+#. worker.rs:3827
 msgid "无法添加代理集合 {}"
 msgstr "Cannot add proxy provider {}"
 
-#. worker.rs:3892
+#. worker.rs:3895
 msgid "已导入 {} 个策略组、{} 条规则"
 msgstr "Imported {} proxy groups and {} rules"
 
-#. worker.rs:3900
+#. worker.rs:3903
 msgid "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则"
 msgstr "Custom profiles do not support sub-rules; {} SUB-RULE rules were dropped"
 
-#. worker.rs:3966
+#. worker.rs:3983
 msgid "请先打开自定义配置"
 msgstr "Open a custom profile first"
 
-#. worker.rs:3973
+#. worker.rs:3990
 msgid "未知分类"
 msgstr "Unknown section"
 
-#. worker.rs:3986
+#. worker.rs:4003
 msgid "配置已变化，请关闭编辑器并重新打开此项目"
 msgstr "The profile changed; close the editor and open this item again"
 
-#. worker.rs:3995
+#. worker.rs:4012
 msgid "该节点未被策略组引用"
 msgstr "This proxy is not referenced by any proxy group"
 
-#. worker.rs:4001
+#. worker.rs:4018
 msgid "{} 会回到 {}，不能作为它的拨号代理"
 msgstr "{} leads back to {} and cannot be its dialer proxy"
 
-#. worker.rs:4064
+#. worker.rs:4081
 msgid "未知自定义配置操作"
 msgstr "Unknown custom profile action"
 
-#. worker.rs:4199
+#. worker.rs:4216
 msgid "图标集已更新：{}"
 msgstr "Icon set updated: {}"
 
-#. worker.rs:4227
+#. worker.rs:4244
 msgid "正在导入图标集…"
 msgstr "Importing icon set…"
 
-#. worker.rs:4232
+#. worker.rs:4249
 msgid "无法读取文件"
 msgstr "Cannot read the file"
 
-#. worker.rs:4239
+#. worker.rs:4256
 msgid "已导入图标集：{}"
 msgstr "Imported icon set: {}"
 
-#. worker.rs:4283
+#. worker.rs:4300
 msgid "已删除图标集：{}"
 msgstr "Deleted icon set: {}"
 
-#. worker.rs:4296
+#. worker.rs:4313
 msgid "未知图标集操作"
 msgstr "Unknown icon set action"
 
-#. worker.rs:4424
+#. worker.rs:4441
 msgid "当前应用已经是最新版了"
 msgstr "The app is already up to date"
 
-#. worker.rs:4425
+#. worker.rs:4442
 msgid "检查更新失败：{}"
 msgstr "Checking for updates failed: {}"
 
-#. worker.rs:4498
+#. worker.rs:4515
 msgid "模块已保存，但规则校验失败；旧内核配置保留"
 msgstr "Module saved, but the rule check failed; the old core profile is kept"
 
-#. worker.rs:4511
+#. worker.rs:4528
 msgid "模块规则应用失败，恢复旧内核配置也失败"
 msgstr "Applying the module rules failed, and restoring the old core profile failed too"
 
-#. worker.rs:4512
+#. worker.rs:4529
 msgid "模块已保存，但规则应用失败；旧内核配置已恢复"
 msgstr "Module saved, but applying the rules failed; the old core profile was restored"
 
-#. worker.rs:4580
+#. worker.rs:4597
 msgid "配置已保存，关联代理集合刷新失败：{}"
 msgstr "Profile saved, but refreshing the related proxy providers failed: {}"
 
-#. worker.rs:4601
+#. worker.rs:4618
 msgid "筛选不是有效的正则：{}"
 msgstr "Filter is not a valid regex: {}"
 
-#. worker.rs:4602
+#. worker.rs:4619
 msgid "排除筛选不是有效的正则：{}"
 msgstr "Exclude filter is not a valid regex: {}"
 
-#. worker.rs:4659
+#. worker.rs:4685
 msgid "第 {} 行：无法从链接中读取代理"
 msgstr "Line {}: No proxy could be read from the links"
 
-#. worker.rs:4695
+#. worker.rs:4716
 msgid "以下代理将被删除：{}。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？"
 msgstr "These proxies will be deleted: {}. A line whose name changed counts as a new proxy, and custom profiles naming the deleted ones will flag them as missing. Apply anyway?"
 
-#. worker.rs:4697
+#. worker.rs:4718
 msgid "以下代理将被删除：{}。以下代理将新增：{}。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？"
 msgstr "These proxies will be deleted: {}. These will be added: {}. A line whose name changed counts as a new proxy, and custom profiles naming the deleted ones will flag them as missing. Apply anyway?"
 
-#. worker.rs:4711
+#. worker.rs:4732
 msgid "节点代码不是 YAML 对象"
 msgstr "The proxy code is not a YAML object"
 
-#. worker.rs:4750
+#. worker.rs:4771
 msgid "未知节点操作"
 msgstr "Unknown proxy action"
 
-#. worker.rs:4788
+#. worker.rs:4809
 msgid "脚本已被同步或其它操作修改，请保留草稿并重新打开脚本"
 msgstr "The script was changed by a sync or another action; keep your draft and open the script again"
 
-#. worker.rs:4815
+#. worker.rs:4827
 msgid "已加入本地节点：{}"
 msgstr "Added to local proxies: {}"
 
-#. worker.rs:4817
+#. worker.rs:4829
 msgid "本地节点已包含：{}"
 msgstr "Already in local proxies: {}"
 
-#. worker.rs:4932
+#. worker.rs:4952
 msgid "规则集合无效：{}"
 msgstr "Invalid rule set: {}"
 
-#. worker.rs:4967
+#. worker.rs:4987
 msgid "规则集合已被同步或其它操作修改，请重新打开"
 msgstr "The rule set was changed by a sync or another action; open it again"
 
-#. worker.rs:4979
+#. worker.rs:4999
 msgid "规则集合尚未下载，请先同步"
 msgstr "The rule set is not downloaded yet; sync it first"
 
-#. worker.rs:4980
+#. worker.rs:5000
 msgid "无法读取规则集合"
 msgstr "Cannot read the rule set"
 
-#. worker.rs:4986
+#. worker.rs:5006
 msgid "内核返回了非文本规则集合：{}"
 msgstr "The core returned a non-text rule set: {}"
 
-#. worker.rs:5017
+#. worker.rs:5037
 msgid "已保存规则集合：{}"
 msgstr "Saved rule set: {}"
 
-#. worker.rs:5032
+#. worker.rs:5052
 msgid "已导入规则集合：{}"
 msgstr "Imported rule set: {}"
 
-#. worker.rs:5064
+#. worker.rs:5084
 msgid "第 {} 行：{}（{}）"
 msgstr "Line {}: {} ({})"
 
-#. worker.rs:5088
+#. worker.rs:5108
 msgid "正在下载 {} 个规则集合，已跳过 {} 个已存在的 URL"
 msgstr "Downloading {} rule sets; skipped {} URLs that already exist"
 
-#. worker.rs:5090
+#. worker.rs:5110
 msgid "正在下载 {} 个规则集合"
 msgstr "Downloading {} rule sets"
 
-#. worker.rs:5143
+#. worker.rs:5163
 msgid "已删除规则集合：{}"
 msgstr "Deleted rule set: {}"
 
-#. worker.rs:5157
+#. worker.rs:5177
 msgid "未知规则集合操作"
 msgstr "Unknown rule set action"
 
-#. worker.rs:5195
+#. worker.rs:5215
 msgid "未知筛选操作"
 msgstr "Unknown filter action"
 
-#. worker.rs:5223
+#. worker.rs:5243
 msgid "集合定义已变化"
 msgstr "The provider definition changed"
 
-#. worker.rs:5229
+#. worker.rs:5249
 msgid "[客户端] 重新加载规则集合 {} 失败：{}"
 msgstr "[Client] Reloading rule set {} failed: {}"
 
-#. worker.rs:5236
+#. worker.rs:5256
 msgid "[客户端] 重新应用配置失败：{}"
 msgstr "[Client] Reapplying the profile failed: {}"
 
-#. worker.rs:5327
+#. worker.rs:5347
 msgid "已更新规则集合：{}"
 msgstr "Updated rule set: {}"
 
-#. worker.rs:5425
+#. worker.rs:5445
 msgid "应用失败且恢复旧配置失败"
 msgstr "Applying failed, and restoring the old profile failed too"
 
-#. worker.rs:5437
+#. worker.rs:5457
 msgid "保存失败且恢复旧内核失败"
 msgstr "Saving failed, and restoring the old core failed too"
 
-#. worker.rs:5455
+#. worker.rs:5475
 msgid "配置扩展已保存并应用"
 msgstr "Profile extension saved and applied"
 
-#. worker.rs:5457
+#. worker.rs:5477
 msgid "配置扩展已保存；应用配置后生效"
 msgstr "Profile extension saved; takes effect when the profile is applied"
 
-#. worker.rs:5465
+#. worker.rs:5485
 msgid "订阅正在更新，请等待完成后重新打开配置文件"
 msgstr "The subscription is updating; open the profile file again when it finishes"
 
-#. worker.rs:5498
+#. worker.rs:5518
 msgid "保存未生效，恢复旧内核配置也失败"
 msgstr "The save did not take effect, and restoring the old core profile failed too"
 
-#. worker.rs:5499
+#. worker.rs:5519
 msgid "内核拒绝配置，已保留旧文件"
 msgstr "The core rejected the profile; the old file is kept"
 
-#. worker.rs:5509
+#. worker.rs:5529
 msgid "文件保存失败，恢复旧内核配置也失败"
 msgstr "Saving the file failed, and restoring the old core profile failed too"
 
-#. worker.rs:5517
+#. worker.rs:5537
 msgid "配置文件已保存并应用到自有内核"
 msgstr "Profile file saved and applied to this program's core"
 
-#. worker.rs:5519
+#. worker.rs:5539
 msgid "配置文件已保存；外部内核需手动应用"
 msgstr "Profile file saved; an external core needs it applied manually"
 
-#. worker.rs:5521
+#. worker.rs:5541
 msgid "配置文件已保存"
 msgstr "Profile file saved"
 
-#. worker.rs:5536
+#. worker.rs:5556
 msgid "已连接外部内核，外部控制器由该内核自身配置决定"
 msgstr "Connected to an external core; its own profile decides the external controller"
 
-#. worker.rs:5543
+#. worker.rs:5563
 msgid "无效的外部控制器设置"
 msgstr "Invalid external controller setting"
 
-#. worker.rs:5555
+#. worker.rs:5575
 msgid "未知外部控制器设置"
 msgstr "Unknown external controller setting"
 
-#. worker.rs:5562
+#. worker.rs:5582
 msgid "{} 端口已被占用，无法开启外部控制器"
 msgstr "Port {} is in use; the external controller cannot be turned on"
 
-#. worker.rs:5591
+#. worker.rs:5611
 msgid "外部控制器设置未生效，已恢复"
 msgstr "The external controller setting did not take effect and was restored"
 
-#. worker.rs:5644
+#. worker.rs:5664
 msgid "保存网络设置失败，恢复旧内核也失败"
 msgstr "Saving the network settings failed, and restoring the old core failed too"
 
-#. worker.rs:5658
+#. worker.rs:5678
 msgid "网络设置已验证、保存并重新加载"
 msgstr "Network settings verified, saved and reloaded"
 
-#. worker.rs:5660
+#. worker.rs:5680
 msgid "网络设置已保存"
 msgstr "Network settings saved"
 
-#. worker.rs:5696
+#. worker.rs:5716
 msgid "保存{}失败，恢复旧内核也失败"
 msgstr "Saving {} failed, and restoring the old core failed too"
 
-#. worker.rs:5704
+#. worker.rs:5724
 msgid "{}已验证、保存并重新加载"
 msgstr "{} verified, saved and reloaded"
 
-#. worker.rs:5704
+#. worker.rs:5724
 msgid "{}已保存"
 msgstr "{} saved"
 
-#. worker.rs:5713
+#. worker.rs:5733
 msgid "覆写配置仅能应用到本地内核"
 msgstr "The override can be applied only to a local core"
 
-#. worker.rs:5719
+#. worker.rs:5739
 msgid "请先导入并选择配置，再保存内核设置"
 msgstr "Import and select a profile before saving core settings"
 
-#. worker.rs:5748
+#. worker.rs:5768
 msgid "保存覆写失败，恢复旧内核也失败"
 msgstr "Saving the override failed, and restoring the old core failed too"
 
-#. worker.rs:5784
+#. worker.rs:5804
 msgid "外部内核的地理数据库由该内核自行更新"
 msgstr "An external core updates its own geo databases"
 
-#. worker.rs:5814
+#. worker.rs:5834
 msgid "正在更新全部资源"
 msgstr "Updating all resources"
 
-#. worker.rs:5841
+#. worker.rs:5861
 msgid "资源已更新"
 msgstr "Resources updated"
 
-#. worker.rs:5844
+#. worker.rs:5864
 msgid "{} 项失败"
 msgstr "{} items failed"
 
-#. worker.rs:5917
+#. worker.rs:5937
 msgid "释放内存需要内置内核"
 msgstr "Releasing memory needs the built-in core"
 
-#. worker.rs:5991
+#. worker.rs:6011
 msgid "[客户端] 流量统计不可用：{}"
 msgstr "[Client] Traffic statistics unavailable: {}"
 
-#. worker.rs:6072
+#. worker.rs:6092
 msgid "当前检测仅支持本地内核"
 msgstr "This check supports only a local core"
 
-#. worker.rs:6078
+#. worker.rs:6098
 msgid "内核未启用 HTTP 代理端口"
 msgstr "The core has no HTTP proxy port enabled"
 
-#. worker.rs:6301
+#. worker.rs:6321
 msgid "经 {} 拨号会绕回使用它的代理，连接已中止"
 msgstr "Dialing through {} leads back to the proxy that uses it, so the connection was stopped"
 
-#. worker.rs:6355
+#. worker.rs:6375
 msgid "[客户端] 启动日志订阅失败：{}"
 msgstr "[Client] Starting the log subscription failed: {}"
 
-#. worker.rs:6459
+#. worker.rs:6479
 msgid "未选择配置"
 msgstr "No profile selected"
 
-#. worker.rs:6468
+#. worker.rs:6488
 msgid "订阅配置"
 msgstr "Subscription profile"
 
-#. worker.rs:6505
+#. worker.rs:6525
 msgid "已到期"
 msgstr "Expired"
 
-#. worker.rs:6651
+#. worker.rs:6671
 msgid "统计不可用"
 msgstr "Statistics unavailable"
 
-#. worker.rs:6721
+#. worker.rs:6741
 msgid "新配置"
 msgstr "New profile"
 
-#. worker.rs:6888
+#. worker.rs:6908
 msgid "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。"
 msgstr "No hosts are listed, so nothing is recorded. Add them under MITM \"Hostnames\"."
 
-#. worker.rs:6890
+#. worker.rs:6910
 msgid "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。"
 msgstr "Records requests to the hosts listed in \"Hostnames\"; view them in Exchanges. Records are kept only in memory."
 
-#. worker.rs:6893
+#. worker.rs:6913
 msgid "达到此条数或占满 {} 内存后，先丢弃最早的记录。每段内容只保留前 {}。"
 msgstr "At this count or once {} of memory is used, the oldest records are dropped first. Only the first {} of each body is kept."
 

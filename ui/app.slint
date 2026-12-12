@@ -7,6 +7,7 @@ import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow, ConnTone, ConnExchange } from "connections.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
+import { StartupErrorView } from "startup-error.slint";
 import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint";
 import { Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverTile, Toggle } from "dashboard.slint";
 import { RuleTypes, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
@@ -67,6 +68,10 @@ component IconAction inherits Rectangle {
     Tooltip { text: @markdown("\{root.label}"); }
 }
 
+// scaffold.dart _handleSearchShortcut: an open search takes the focus again
+// with its text selected.
+global SearchFocus { in-out property <int> nonce; }
+
 component ProxySearchBox inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder: @tr("搜索代理");
@@ -78,6 +83,8 @@ component ProxySearchBox inherits Rectangle {
     Image { x: 12px; y: 11px; width: 22px; height: 22px; source: @image-url("icons/search.svg"); colorize: Theme.text; }
     input := TextInput { x: 42px; y: 0px; width: parent.width - 84px; height: parent.height; text <=> root.text; single-line: true; font-size: 15px * Appearance.text-scale; color: Theme.text; vertical-alignment: center;
         init => { self.focus(); }
+        property <int> focus-nonce: SearchFocus.nonce;
+        changed focus-nonce => { self.focus(); self.select-all(); }
         edited => { root.edited(self.text); }
         key-pressed(event) => { if event.text == Key.Escape { root.closed(); return accept; } return reject; }
     }
@@ -1886,7 +1893,7 @@ export component AppWindow inherits Window {
                 if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27: Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
                 if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
-                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else if root.request-table-style {root.request-event("search","","",0);}else{root.conn-event("search","","");}}}
+                if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.close-request-search();}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:@tr("搜索请求");clicked=>{root.request-search-open=true;}}
@@ -2661,7 +2668,7 @@ export component AppWindow inherits Window {
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
                 // advanced.dart customItems: the app's own shared resources.
                 if root.app-override-page == "custom": Card { height: custom-resources.preferred-height; custom-resources := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                    for entry in [{id:"global",name:@tr("附加规则")},{id:"scripts",name:@tr("脚本")},{id:"rule-sets",name:@tr("规则集")},{id:"filters",name:@tr("筛选")},{id:"icon-sets",name:@tr("图标集")}]: MenuRow { label: entry.name; clicked => { if !root.busy { root.configuration-tab = entry.id; root.configuration-action("open","","","",""); } } }
+                    for entry in [{id:"proxies",name:@tr("代理")},{id:"global",name:@tr("附加规则")},{id:"scripts",name:@tr("脚本")},{id:"rule-sets",name:@tr("规则集")},{id:"filters",name:@tr("筛选")},{id:"icon-sets",name:@tr("图标集")}]: MenuRow { label: entry.name; clicked => { if !root.busy { root.configuration-tab = entry.id; root.configuration-action("open","","","",""); } } }
                 } }
                 if root.app-override-page == "custom": Rectangle { vertical-stretch: 1; }
                 if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
@@ -2898,7 +2905,7 @@ export component AppWindow inherits Window {
             // long press does upstream.
             if root.page == 23: VerticalLayout { spacing: 12px;
                 HorizontalLayout { height: 40px; spacing: 8px;
-                    if root.mitm-host-selected == 0 && root.mitm-host-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.mitm-host-query; changed text => { root.mitm-host("search", self.text, ""); } }
+                    if root.mitm-host-selected == 0 && root.mitm-host-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.mitm-host-query; changed text => { root.mitm-host("search", self.text, ""); } init => { self.focus(); } property <int> focus-nonce: SearchFocus.nonce; changed focus-nonce => { self.focus(); self.select-all(); } }
                     if root.mitm-host-selected == 0 && !root.mitm-host-searching: Rectangle { horizontal-stretch: 1; }
                     if root.mitm-host-selected == 0: IconAction { y: 2px; icon: root.mitm-host-searching ? @image-url("icons/close.svg") : @image-url("icons/search.svg"); label: @tr("搜索"); clicked => { if root.mitm-host-searching { root.mitm-host-query = ""; root.mitm-host("search", "", ""); } root.mitm-host-searching = !root.mitm-host-searching; } }
                     if root.mitm-host-selected == 0 && root.mitm-host-count > 1 && root.mitm-host-query == "": IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.mitm-host-sorting; clicked => { root.mitm-host-sorting = !root.mitm-host-sorting; } }
@@ -2937,7 +2944,7 @@ export component AppWindow inherits Window {
             // features/form/map_edit_view.dart on ListEditorPage: the hosts.
             if root.page == 26: VerticalLayout { spacing: 12px;
                 HorizontalLayout { height: 40px; spacing: 8px;
-                    if root.hosts-selected == 0 && root.hosts-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.hosts-query; changed text => { root.hosts("search", self.text, ""); } }
+                    if root.hosts-selected == 0 && root.hosts-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.hosts-query; changed text => { root.hosts("search", self.text, ""); } init => { self.focus(); } property <int> focus-nonce: SearchFocus.nonce; changed focus-nonce => { self.focus(); self.select-all(); } }
                     if root.hosts-selected == 0 && !root.hosts-searching: Rectangle { horizontal-stretch: 1; }
                     if root.hosts-selected == 0: IconAction { y: 2px; icon: root.hosts-searching ? @image-url("icons/close.svg") : @image-url("icons/search.svg"); label: @tr("搜索"); clicked => { if root.hosts-searching { root.hosts-query = ""; root.hosts("search", "", ""); } root.hosts-searching = !root.hosts-searching; } }
                     if root.hosts-selected == 0 && root.hosts-count > 1 && root.hosts-query == "": IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.hosts-sorting; clicked => { root.hosts-sorting = !root.hosts-sorting; } }
@@ -3415,7 +3422,7 @@ export component AppWindow inherits Window {
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("导出请求数据");}Caption {text:@tr("请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-export-confirm.close();}}Action {label:@tr("继续");primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
-        configuration-view:=ConfigurationView {open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
+        configuration-view:=ConfigurationView {open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom-profile:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
             group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
         }
     }
@@ -3621,6 +3628,59 @@ export component AppWindow inherits Window {
             }
         }
     }
+
+    function close-request-search() {root.request-search-open=false;root.request-query="";if root.page==16 {root.dns-event("search","","");}else if root.page==24 {root.http-event("search","","");}else if root.request-table-style {root.request-event("search","","",0);}else{root.conn-event("search","","");}}
+    // keyboard.dart / hotkey_manager.dart EscapeBackIntent: one step back, the
+    // selection and the search before the page. False leaves the key alone.
+    function go-to(target: int) { root.page = target; root.navigate(target); }
+    public function escape-back() -> bool {
+        if root.consent-open || root.startup-error != "" || root.hotkey-recording || root.proxy-picker-open { return false; }
+        if root.page == 1 && root.proxy-search-open { root.proxy-search-open = false; root.search = ""; root.search-changed(""); return true; }
+        if (root.page == 3 || root.page == 15 || root.page == 16 || root.page == 24) && root.request-search-open { root.close-request-search(); return true; }
+        if root.page == 5 && root.log-search-open { root.log-query = ""; root.log-search-open = false; root.log-event("search", ""); return true; }
+        if root.page == 21 && root.mitm-find-open { return false; }
+        if root.page == 23 && root.mitm-host-selected > 0 { root.mitm-host("clear", "", ""); return true; }
+        if root.page == 23 && root.mitm-host-searching { root.mitm-host-query = ""; root.mitm-host("search", "", ""); root.mitm-host-searching = false; return true; }
+        if root.page == 23 && root.mitm-host-sorting { root.mitm-host-sorting = false; return true; }
+        if root.page == 26 && root.hosts-selected > 0 { root.hosts("clear", "", ""); return true; }
+        if root.page == 26 && root.hosts-searching { root.hosts-query = ""; root.hosts("search", "", ""); root.hosts-searching = false; return true; }
+        if root.page == 26 && root.hosts-sorting { root.hosts-sorting = false; return true; }
+        if root.page == 25 && root.ua-sorting { root.ua-sorting = false; return true; }
+        if root.page == 18 || root.page == 20 || root.page == 23 { root.app-override-page = "mitm"; root.go-to(11); return true; }
+        if root.page == 25 || root.page == 26 || root.page == 27 { root.go-to(9); return true; }
+        if root.page == 22 { root.go-to(18); return true; }
+        if root.page == 19 { root.go-to(22); return true; }
+        if root.page == 21 { root.go-to(19); return true; }
+        if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 { root.go-to(6); return true; }
+        return false;
+    }
+    // scaffold.dart _handleSearchShortcut.
+    public function find-shortcut() -> bool {
+        if root.consent-open || root.startup-error != "" || root.hotkey-recording { return false; }
+        if root.page == 1 || root.proxy-picker-open {
+            if root.proxy-search-open { SearchFocus.nonce += 1; } else { root.proxy-search-open = true; }
+            return true;
+        }
+        if root.page == 3 || root.page == 15 || root.page == 16 || root.page == 24 {
+            if root.request-search-open { SearchFocus.nonce += 1; } else { root.request-search-open = true; }
+            return true;
+        }
+        if root.page == 5 {
+            if root.log-search-open { SearchFocus.nonce += 1; } else { root.log-search-open = true; }
+            return true;
+        }
+        if root.page == 21 && root.mitm-body-kind == 1 && root.mitm-body-mode == 1 { root.mitm-find-open = true; root.mitm-find-focus-nonce += 1; root.mitm-find-event("query"); return true; }
+        if root.page == 23 && root.mitm-host-selected == 0 && !root.mitm-host-sorting { root.mitm-host-searching = true; SearchFocus.nonce += 1; return true; }
+        if root.page == 26 && root.hosts-selected == 0 && !root.hosts-sorting { root.hosts-searching = true; SearchFocus.nonce += 1; return true; }
+        return false;
+    }
+
+    // error.dart InitErrorScreen: the start failed and nothing else runs.
+    in property <string> startup-error;
+    in property <string> startup-error-notice;
+    in-out property <bool> startup-error-confirming;
+    callback startup-error-action(string);
+    if root.startup-error != "": StartupErrorView { x: 0px; y: 0px; width: root.width; height: root.height; detail: root.startup-error; notice: root.startup-error-notice; confirming <=> root.startup-error-confirming; copy => { root.startup-error-action("copy"); } clear-data => { root.startup-error-action("clear"); } exit => { root.startup-error-action("exit"); } }
 
     // bootstrap.dart _handlerDisclaimer: nothing runs before it is accepted.
     in-out property <bool> consent-open;

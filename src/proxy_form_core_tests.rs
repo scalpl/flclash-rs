@@ -88,6 +88,37 @@ fn the_list_quick_edit_keeps_edits_and_asks_before_removing() {
     assert_eq!(s.error_message, "第 2 行：无法从链接中读取代理");
 }
 
+/// advanced.dart customItems: the shared proxies open without a profile, and
+/// a custom profile comes back to the section it was left at.
+#[test]
+#[ignore = "owned event core; shared proxies edited outside any profile"]
+fn shared_proxies_are_edited_without_a_profile() {
+    let h = Harness::new();
+    h.open("2");
+    h.section("rules");
+    let s = h.open("");
+    assert_eq!(s.configuration_custom_section, "proxies");
+    assert!(s.configuration_custom_rows.is_empty() && !s.configuration_custom_token.is_empty());
+    let node = |name: &str| format!("{{name: {name}, type: trojan, server: a.invalid, port: 443, password: fixture}}");
+    h.command("custom-save", &["", &node("Shared"), &s.configuration_custom_token]);
+    let s = h.wait(|s| s.configuration_custom_rows.len() == 1 || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    let row = s.configuration_custom_rows[0].clone();
+    h.command("custom-save", &[&row.key, &node("Renamed"), &row.token]);
+    let s = h.wait(|s| s.configuration_custom_rows.iter().any(|r| r.name == "Renamed") || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty(), "{}", s.error_message);
+    assert_eq!(s.settings.config_resources.local_proxies.len(), 1);
+    let row = s.configuration_custom_rows[0].clone();
+    h.command("custom-delete-preview", &[&row.key, &row.token, "t"]);
+    let s = h.wait(|s| s.configuration_delete_revision > 0 || !s.error_message.is_empty());
+    assert_eq!(&s.configuration_delete[..2], &["", "proxies"]);
+    h.command("custom-delete", &[&row.key, &row.token]);
+    let s = h.wait(|s| s.configuration_custom_rows.is_empty() || !s.error_message.is_empty());
+    assert!(s.error_message.is_empty() && s.settings.config_resources.local_proxies.is_empty());
+    h.fail("custom-section", &["rules"]);
+    assert_eq!(h.open("2").configuration_custom_section, "rules");
+}
+
 /// profiles.dart addProfilesFromLinks: share links make one profile, and a
 /// link that fails leaves the others.
 #[test]

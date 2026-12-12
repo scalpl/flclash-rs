@@ -1,0 +1,76 @@
+// pages/error.dart InitErrorScreen: what stopped the start, with the ways out.
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Appearance } from "appearance.slint";
+import { I18n } from "i18n.slint";
+import { Colors } from "configuration.slint";
+
+component ErrorButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> destructive;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 40px * max(1, Appearance.text-scale); border-radius: self.height / 2; min-width: 96px;
+    background: root.primary ? Colors.accent : touch.has-hover ? Colors.side : transparent;
+    border-width: root.primary || root.destructive ? 0px : 1px; border-color: Colors.muted.with-alpha(0.5);
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    HorizontalLayout { padding-left: 20px; padding-right: 20px; Text { text: root.label; color: root.primary ? Colors.on-accent : root.destructive ? (Colors.dark ? #ffb4ab : #ba1a1a) : Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; } }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component StartupErrorView inherits Rectangle {
+    in property <string> detail;
+    in property <string> notice;
+    in-out property <bool> confirming;
+    callback copy;
+    callback clear-data;
+    callback exit;
+    property <length> column: min(720px, root.width - 48px);
+    background: Colors.dark ? Appearance.page-dark : Appearance.page-light;
+    TouchArea { }
+    VerticalLayout {
+        body := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: body.visible-width; padding-left: (self.width - root.column) / 2; padding-right: self.padding-left; padding-top: 32px; padding-bottom: 24px; alignment: start;
+                HorizontalLayout { alignment: start; Rectangle { width: 56px; height: 56px; border-radius: 28px; background: Colors.dark ? #93000a : #ffdad6; Image { width: 28px; height: 28px; source: @image-url("icons/error.svg"); colorize: Colors.dark ? #ffdad6 : #410002; } } }
+                Rectangle { height: 20px; }
+                Text { text: @tr("启动失败"); color: Colors.text; font-size: 22px * Appearance.text-scale; font-weight: 700; }
+                Rectangle { height: 8px; }
+                Text { text: @tr("FlClash 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。"); color: Colors.muted; font-size: 15px * Appearance.text-scale; wrap: word-wrap; }
+                Rectangle { height: 28px; }
+                Text { text: @tr("错误详情"); color: Colors.muted; font-size: 13px * Appearance.text-scale; font-weight: 600; }
+                Rectangle { height: 8px; }
+                Rectangle {
+                    border-radius: 16px; background: Colors.dark ? #93000a : #ffdad6;
+                    VerticalLayout { padding: 16px; Text { text: I18n.t(root.detail); color: Colors.dark ? #ffdad6 : #410002; font-size: 15px * Appearance.text-scale; font-weight: 600; wrap: word-wrap; } }
+                }
+            }
+        }
+        if root.notice != "": HorizontalLayout { padding-left: (root.width - root.column) / 2; padding-right: self.padding-left; Text { text: I18n.t(root.notice); color: Colors.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; horizontal-alignment: center; } }
+        HorizontalLayout {
+            padding-left: (root.width - root.column) / 2; padding-right: self.padding-left; padding-top: 12px; padding-bottom: 12px; spacing: 12px; alignment: end;
+            ErrorButton { label: @tr("清除数据"); destructive: true; clicked => { root.confirming = true; } }
+            ErrorButton { label: @tr("复制"); clicked => { root.copy(); } }
+            ErrorButton { label: @tr("退出"); primary: true; clicked => { root.exit(); } }
+        }
+    }
+    if root.confirming: Rectangle {
+        background: #0006;
+        TouchArea { }
+        Rectangle {
+            width: min(420px, root.width - 48px); height: min(root.height - 48px, dialog.preferred-height); border-radius: 28px; background: Colors.card;
+            dialog := VerticalLayout {
+                padding: 24px; spacing: 14px;
+                Text { text: @tr("清除数据"); color: Colors.text; font-size: 20px * Appearance.text-scale; font-weight: 700; }
+                Text { text: @tr("将删除所有配置、设置和本地数据，随后关闭应用。重新打开即可从头开始。"); color: Colors.muted; font-size: 15px * Appearance.text-scale; wrap: word-wrap; }
+                HorizontalLayout { spacing: 12px; alignment: end;
+                    ErrorButton { label: @tr("取消"); clicked => { root.confirming = false; } }
+                    ErrorButton { label: @tr("确定"); primary: true; clicked => { root.confirming = false; root.clear-data(); } }
+                }
+            }
+        }
+    }
+}

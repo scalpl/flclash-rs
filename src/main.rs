@@ -2,6 +2,7 @@
 
 mod api;
 mod developer;
+mod startup_error;
 mod external_editor;
 mod app_update;
 mod i18n;
@@ -296,8 +297,11 @@ struct TrayShared {
 fn main() {
     if let Err(error) = run() {
         eprintln!("{error:#}");
-        if !std::env::args().any(|arg| arg.starts_with("--")) {
-            platform::show_error(&error.to_string());
+        if !std::env::args().any(|arg| arg.starts_with("--") && arg != "--background") {
+            let detail = startup_error::detail(error.as_ref());
+            if startup_error::show(&detail).is_err() {
+                platform::show_error(&detail);
+            }
         }
         std::process::exit(1);
     }
