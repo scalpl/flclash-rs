@@ -2761,6 +2761,51 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.set_dark(true);
     frame(&app, &surface, dir, "logs-enabled-dark")?;
     app.set_dark(false);
+    // Dragging over a log's text selects it in place, and the selection moves
+    // down with its record when a newer one arrives.
+    let drag = |from: (f32, f32), to: (f32, f32)| {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let button = PointerEventButton::Left;
+        let at = |p: (f32, f32)| slint::LogicalPosition::new(p.0, p.1);
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(from) });
+        app.window().dispatch_event(WindowEvent::PointerPressed { position: at(from), button });
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(to) });
+        app.window().dispatch_event(WindowEvent::PointerReleased { position: at(to), button });
+    };
+    drag((300.0, 238.0), (420.0, 238.0));
+    frame(&app, &surface, dir, "logs-text-selected")?;
+    let mut later = log_fixture.clone();
+    later.push(crate::logs::Entry::new(5, "[info] 选中后到达的新日志"));
+    log_controller.borrow_mut().accept(&app, later);
+    frame(&app, &surface, dir, "logs-text-selected-after-append")?;
+    log_controller.borrow_mut().navigate(&app, 5);
+    log_controller.borrow_mut().accept(&app, log_fixture.clone());
+    frame(&app, &surface, dir, "logs-after-selection")?;
+    // The right button reaches the card through the text it lies over.
+    for pressed in [true, false] {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let (position, button) = (slint::LogicalPosition::new(300.0, 238.0), PointerEventButton::Right);
+        app.window().dispatch_event(if pressed {
+            WindowEvent::PointerPressed { position, button }
+        } else {
+            WindowEvent::PointerReleased { position, button }
+        });
+    }
+    frame(&app, &surface, dir, "logs-text-context-menu")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {
+        text: slint::platform::Key::Escape.into(),
+    });
+    surface.set_size(PhysicalSize::new(620, 740));
+    log_controller.borrow_mut().navigate(&app, 5);
+    log_controller.borrow_mut().accept(&app, vec![crate::logs::Entry::new(
+        1,
+        "[info] [TCP] 127.0.0.1:123(chrome.exe) --> example.test:443 match RuleSet(a-fairly-long-rule-provider-name) using Proxy[香港 IEPL 专线 高速节点 01]",
+    )]);
+    frame(&app, &surface, dir, "logs-long-rule-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    log_controller.borrow_mut().navigate(&app, 5);
+    log_controller.borrow_mut().accept(&app, log_fixture.clone());
+    frame(&app, &surface, dir, "logs-after-narrow")?;
     click(430.0, 208.0);
     assert_eq!(
         app.get_log_rows().row_count(),

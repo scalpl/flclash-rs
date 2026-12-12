@@ -47,6 +47,9 @@ impl Harness {
         Self::with_mitm(false)
     }
     fn with_mitm(mitm: bool) -> Self {
+        Self::with_mitm_settings(crate::mitm::Mitm { enable: mitm, ..Default::default() })
+    }
+    fn with_mitm_settings(mitm: crate::mitm::Mitm) -> Self {
         use std::net::TcpListener;
         let fixture = Fixture::new();
         for (id,custom,yaml) in [
@@ -62,7 +65,7 @@ impl Harness {
             secret: "configuration-regression".into(),
             active_profile: "1".into(),
             event_core: true,
-            mitm: crate::mitm::Mitm { enable: mitm, ..Default::default() },
+            mitm,
             auto_run: Some(true),
             ..Default::default()
         };
@@ -778,6 +781,97 @@ fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rule
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     assert_eq!(live()[0]["payload"], "repaired.example");
     assert!(!h.fixture.0.dir.join("proxy-backup.json").exists());
+}
+
+/// The core's own record of a decrypted session's connection carries the
+/// port, target and time its link is matched by, for an address and a name.
+#[test]
+#[ignore = "owned event core and a loopback origin; decrypted connections matched to their requests"]
+fn decrypted_connections_are_matched_in_the_real_core() {
+    use rustls::pki_types::{pem::PemObject, CertificateDer, ServerName};
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    let h = Harness::with_mitm_settings(crate::mitm::Mitm {
+        enable: true,
+        capture: true,
+        decrypt_untrusted: true,
+        hostname: vec!["127.0.0.1".into(), "localhost".into()],
+        ..Default::default()
+    });
+    h.tx.send(Command::Navigate(3)).unwrap();
+    let address = h.wait(|s| !s.mitm_address.is_empty()).mitm_address;
+    let proxy = address.rsplit('/').next().unwrap().to_string();
+    let ca = CertificateDer::from_pem_file(h.fixture.0.dir.join("mitm/ca.pem")).unwrap();
+    for host in ["127.0.0.1", "localhost"] {
+        // The origin answers no TLS: the request stays in progress while it
+        // holds the connection and fails once it lets go.
+        let origin = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = origin.local_addr().unwrap().port();
+        let (release, held) = mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = origin.accept().unwrap();
+            let _ = socket.read(&mut [0u8; 64]);
+            let _ = held.recv_timeout(Duration::from_secs(15));
+        });
+        let (proxy, ca) = (proxy.clone(), ca.clone());
+        let client = std::thread::spawn(move || {
+            let mut socket = TcpStream::connect(proxy).unwrap();
+            socket.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+            socket.write_all(format!("CONNECT {host}:{port} HTTP/1.1\r\n\r\n").as_bytes()).unwrap();
+            let mut head = Vec::new();
+            while !head.ends_with(b"\r\n\r\n") {
+                let mut byte = [0u8];
+                socket.read_exact(&mut byte).unwrap();
+                head.push(byte[0]);
+            }
+            let mut roots = rustls::RootCertStore::empty();
+            roots.add(ca).unwrap();
+            let config = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+            let session = rustls::ClientConnection::new(Arc::new(config), ServerName::try_from(host).unwrap()).unwrap();
+            let mut tls = rustls::StreamOwned::new(session, socket);
+            tls.write_all(format!("GET /held HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n").as_bytes()).unwrap();
+            let mut answer = Vec::new();
+            let _ = tls.read_to_end(&mut answer);
+            String::from_utf8_lossy(&answer).into_owned()
+        });
+        // The log and its context are each sent once a change, so every
+        // snapshot counts, busy or not.
+        let mut trackers = Arc::new(Vec::new());
+        let mut until = |done: &dyn Fn(&crate::mitm::MitmExchangeList) -> bool| {
+            let started = Instant::now();
+            loop {
+                let s = h.rx.recv_timeout(Duration::from_secs(20)).unwrap();
+                if let Some(log) = s.connection_log {
+                    trackers = log;
+                }
+                if let Some(context) = s.connection_context {
+                    let found = trackers.iter().find(|t| {
+                        t.metadata["destinationPort"].as_str() == Some(port.to_string().as_str())
+                    });
+                    if let Some(list) = found.and_then(|t| context.mitm.get(&t.id)) {
+                        if done(list) {
+                            assert_eq!(found.unwrap().metadata["mitm"], true);
+                            return list.clone();
+                        }
+                    }
+                }
+                assert!(
+                    started.elapsed() < Duration::from_secs(15),
+                    "{host}: {:?}",
+                    trackers.iter().map(|t| &t.metadata).collect::<Vec<_>>()
+                );
+            }
+        };
+        let open = until(&|l| l.exchanges.iter().any(|e| e.pending) && !l.closed);
+        assert!(open.capturing && open.since.is_some());
+        assert_eq!(open.exchanges.len(), 1);
+        assert!(open.exchanges[0].url.ends_with("/held"), "{}", open.exchanges[0].url);
+        release.send(()).unwrap();
+        let settled = until(&|l| l.closed && l.exchanges.iter().all(|e| !e.pending));
+        assert!(!settled.exchanges[0].error.is_empty());
+        assert!(client.join().unwrap().contains("502"));
+        server.join().unwrap();
+    }
 }
 
 #[test]

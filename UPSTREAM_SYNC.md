@@ -86,7 +86,7 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 导出沿用原版对全部已收集 Log.toString 按换行连接的格式，含接收时本地时间、LogLevel 和已保存消息，默认 `FlClash_yyyy-MM-dd.log`。文件选择器自带覆盖确认，取消不发送导出命令；文件 I/O 在 worker；操作失败保留日志。导出不受 UI 查询或级别过滤影响。regex 为缓存中已有依赖，锁定 1.13.1 直接使用，许可见 licenses/regex-MIT.txt。
 
-未迁移：`retainTrimmedHead` 的 10,000 条暂停视图、自动跟随到底部、浮动滚动时间提示及行转场；这些不以普通 ListView 的当前位置声称等价。（2026-12-06 起改为最新在上、跟随停在顶部，见 6c77ece。）
+未迁移：`retainTrimmedHead` 的 10,000 条暂停视图、自动跟随到底部、浮动滚动时间提示及行转场；这些不以普通 ListView 的当前位置声称等价。（2026-12-06 起改为最新在上、跟随停在顶部，见 6c77ece；浮动时间提示已于 0.26.0 补齐；v0.9.5 的 RecordFeedList 没有行转场。）
 
 ## 0.25.0 日志暂停保留与滚动跟随
 
@@ -98,7 +98,7 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 原版也通过 post-frame jump 完成初次尾部定位。Slint 虚拟列表会在布局中修正范围并调整偏移，所以初次定位和尾部追加在必要时以 16ms 布局完成步骤收敛到真实尾部；仅跟随状态或用户明确滚至尾部且仍有偏差时运行，空闲 / 暂停时不轮询。内部范围修正不作为用户暂停输入；用户滚动回调与程序定位分开。暂停时不主动改写阅读位置；不引入手动可见区域裁剪。
 
-隐藏窗口不再丢弃原生日志行模型，避免相同快照被去重后无法恢复及暂停行几何丢失；仍保留有界实时 / 阅读列表。浮动时间提示、文字选择细节及行转场尚未移植。
+隐藏窗口不再丢弃原生日志行模型，避免相同快照被去重后无法恢复及暂停行几何丢失；仍保留有界实时 / 阅读列表。（后续：浮动时间提示见 0.26.0，文字选择见“日志正文选择”。）
 
 清空是本项目异步 worker 的独立重置边界：`clear-logs` 递增日志 reset 标记，UI 清空后在确认到达前忽略旧快照；确认到达时先清除暂停前缀，再接收同轮新日志。更旧的 reset 快照也被忽略。该标记只存在于本机状态，不改变上游内核协议，避免把“清空后刚收到新消息”的非空快照误当作普通队列裁剪而复活旧记录。
 
@@ -410,5 +410,11 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `tracker_timeline.dart:trackerTimelineEvents` 的解密与 HTTP 步骤 → `connection_detail::timeline`（`RailRow` 的 `action` 为 `requests` 时可点击）。`mitmCertificateRefused` 与 `timing.decrypted` 依赖原版内核，未提供。
 - `providers/mitm.dart:mitmExchanges`（连接关闭且无进行中请求前每 2 秒刷新）→ `worker.rs:tick_mitm` 在请求页按 `connection_mitm_unsettled` 每 2 秒更新，`connection_exchanges` 生成每条连接的 `MitmExchangeList`。
 - `models/core.dart:MitmExchangeList.capturing / since / closed` → `Proxy::capturing`、`Capture::since`（开启抓包时为当前时间，淘汰记录后移到被淘汰请求的开始时间）与连接是否已关闭；`trackerInfo.start < since` 时显示 httpRequestsMissing。
-- 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。
+- 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。`src/configuration_tests.rs:decrypted_connections_are_matched_in_the_real_core` 用自有事件内核与回环源站验证 IP、域名两种目标。
+
+## 日志正文选择（2026-12-12）
+
+- `lib/views/logs.dart:_LogBody`（桌面 `SelectableText`）→ `ui/app.slint:LogText`（只读 TextInput）。规则与代理分开显示，代理用主题色加粗；错误文字按 `RecordTone.accentColor` 区分 error / warning。
+- `lib/widgets/record_feed_list.dart:RecordFeedList`（行随 key 移动）→ `src/ui_models.rs:sync_feed`：新记录从顶部插入，已有行连同选区下移。
+- 差异：原版一条路由日志是一段 `SelectableText.rich`，可跨行选择；Slint 的可选文本不支持多种样式，因此目的地、错误、规则、代理、来源各自选择，右键“复制完整消息”仍可用。移动端点按打开的详情（`_showLogDetail`）不适用于桌面。
 

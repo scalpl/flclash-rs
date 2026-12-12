@@ -105,7 +105,7 @@ component ProxySearchBox inherits Rectangle {
 export struct NodeRow { pinned:bool, can-pin:bool, importable:bool, name: string, kind: string, delay: string, phase:string, selected: bool }
 export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:string,e:string,f:string, protocol:string, rule:string, duration:string, timestamp:string, download-bytes:string, upload-bytes:string, elapsed-millis:string }
 export struct ProfileRow { age-key:string, custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
-export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,route:string,source:string}
+export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,rule:string,proxy:string,source:string}
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
 export struct MitmRow { id: string, title: string, subtitle: string, tail: string, failed: bool, url:string, can-response:bool,can-body:bool,can-map-local:bool }
 export struct HotKeyRow {id:int,section:string,label:string,combination:string,bound:bool,failure:string}
@@ -291,6 +291,12 @@ component MenuRow inherits Rectangle {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// logs.dart _LogBody SelectableText: read-only text selected in place, whose
+// wheel and right button reach the card behind it.
+component LogText inherits TextInput {
+    read-only:true;single-line:false;wrap:word-wrap;
+    selection-background-color:Theme.accent.with-alpha(0.35);selection-foreground-color:self.color;
+}
 component LogCard inherits Rectangle {
     in property <LogDisplay> entry;
     callback level(string);
@@ -304,11 +310,17 @@ component LogCard inherits Rectangle {
         Text {text:I18n.t(root.entry.level);color:Theme.text;font-size: 12px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
         TouchArea {mouse-cursor:pointer;clicked=>{root.level(root.entry.level);}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
     }
-    title := Text {x:16px;y:40px;width:parent.width - 32px;height:self.preferred-height;text:I18n.t(root.entry.title);color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:root.entry.route!="" ? 600 : 400;wrap:word-wrap;}
-    message := Text {x:16px;y:title.y + title.height + (root.entry.message!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.message!="" ? self.preferred-height : 0px;text:root.entry.message;color:root.entry.level=="error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.muted;font-size: 12px * Appearance.text-scale;wrap:word-wrap;}
-    route := Text {x:16px;y:message.y + message.height + (root.entry.route!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.route!="" ? self.preferred-height : 0px;text:root.entry.route;color:Theme.accent;font-size: 12px * Appearance.text-scale;wrap:word-wrap;}
-    source := Text {x:16px;y:route.y + route.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size: 12px * Appearance.text-scale;wrap:word-wrap;}
-    context := PopupWindow {x:16px;y:36px;width:180px;height:60px;Rectangle {background:Theme.card;border-radius:16px;MenuRow {x:8px;y:8px;width:164px;height:44px;label:@tr("复制完整消息");has-submenu:false;clicked=>{root.copy(root.entry.id);context.close();}}}}
+    title := LogText {x:16px;y:40px;width:parent.width - 32px;height:self.preferred-height;text:I18n.t(root.entry.title);color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:root.entry.proxy!="" ? 600 : 400;}
+    message := LogText {x:16px;y:title.y + title.height + (root.entry.message!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.message!="" ? self.preferred-height : 0px;text:root.entry.message;color:root.entry.level=="error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : root.entry.level=="warning" ? (Theme.dark ? #f0c048 : #7a5900) : Theme.muted;font-size: 12px * Appearance.text-scale;}
+    // The rule, then the proxy it picked in the primary colour, which takes
+    // a line of its own when both do not fit on one.
+    rule-measure := Text {visible:false;text:root.entry.rule;font-size: 12px * Appearance.text-scale;}
+    proxy-measure := Text {visible:false;text:root.entry.proxy;font-size: 12px * Appearance.text-scale;font-weight:600;}
+    property <bool> one-line:root.entry.rule=="" || rule-measure.preferred-width + proxy-measure.preferred-width + 2px <= root.width - 32px;
+    rule := LogText {x:16px;y:message.y + message.height + (root.entry.proxy!="" ? 6px : 0px);width:root.one-line ? rule-measure.preferred-width + 1px : parent.width - 32px;height:root.entry.rule=="" ? 0px : root.one-line ? rule-measure.preferred-height : self.preferred-height;text:root.entry.rule;color:Theme.muted;font-size: 12px * Appearance.text-scale;}
+    proxy := LogText {x:root.one-line && root.entry.rule!="" ? rule.x + rule.width : 16px;y:root.one-line ? rule.y : rule.y + rule.height;width:parent.width - self.x - 16px;height:root.entry.proxy=="" ? 0px : self.preferred-height;text:root.entry.proxy;color:Theme.accent;font-size: 12px * Appearance.text-scale;font-weight:600;}
+    source := LogText {x:16px;y:proxy.y + proxy.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size: 12px * Appearance.text-scale;}
+    context := PopupWindow {x:16px;y:36px;width:260px;height:60px;Rectangle {background:Theme.card;border-radius:16px;MenuRow {x:8px;y:8px;width:244px;height:44px;label:@tr("复制完整消息");has-submenu:false;clicked=>{root.copy(root.entry.id);context.close();}}}}
 }
 component SpeedCard inherits Card {
     in property <string> label;
@@ -2262,7 +2274,7 @@ export component AppWindow inherits Window {
                     changed content-y=>{if root.log-scroll-active {root.log-event("scroll-position","");}}
                     for row[index] in root.log-rows: Rectangle {height:card.height + 8px + (index==root.log-rows.length - 1 ? 16px : 0px);
                         TouchArea {scroll-event(e)=>{if e.delta-y!=0px {root.log-wheel(e.delta-y/1px);return accept;}return reject;}}
-                        card := LogCard {width:parent.width - 12px;entry:row;level(value)=>{root.log-event("add-level",value);}copy(id)=>{root.log-event("copy",id);}scroll(delta)=>{root.log-wheel(delta);}}}
+                        card := LogCard {y:4px;width:parent.width - 12px;entry:row;level(value)=>{root.log-event("add-level",value);}copy(id)=>{root.log-event("copy",id);}scroll(delta)=>{root.log-wheel(delta);}}}
                     }
                     LogScrollbar {width:parent.width;height:parent.height;extent:-root.log-end-y;offset:root.log-scroll-y;present:root.log-bar-visible;hint-visible:root.log-hint-visible;hint:root.log-hint;ink:Theme.text;surface:Theme.card;dark:Theme.dark;
                         dragging <=> root.log-bar-held;metrics(top,size)=>{root.log-bar-top=top*1px;root.log-bar-size=size*1px;}

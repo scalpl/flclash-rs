@@ -291,15 +291,12 @@ impl Controller {
             .rev()
             .map(|e| {
                 let p = &e.parsed;
-                let (title, message, route, source) = if let Some(r) = &p.route {
+                let (title, message, rule, proxy, source) = if let Some(r) = &p.route {
                     (
                         r.destination.clone(),
                         r.error.clone(),
-                        [r.rule.as_str(), r.proxy.as_str()]
-                            .into_iter()
-                            .filter(|s| !s.is_empty())
-                            .collect::<Vec<_>>()
-                            .join(" → "),
+                        if r.rule.is_empty() { String::new() } else { format!("{} → ", r.rule) },
+                        r.proxy.clone(),
                         [p.tag.as_str(), r.source.as_str(), r.source_detail.as_str()]
                             .into_iter()
                             .filter(|s| !s.is_empty())
@@ -311,6 +308,7 @@ impl Controller {
                         p.message.clone(),
                         String::new(),
                         String::new(),
+                        String::new(),
                         p.tag.clone(),
                     )
                 };
@@ -320,12 +318,13 @@ impl Controller {
                     level: e.level.clone().into(),
                     title: title.into(),
                     message: message.into(),
-                    route: route.into(),
+                    rule: rule.into(),
+                    proxy: proxy.into(),
                     source: source.into(),
                 }
             })
             .collect();
-        w.set_log_rows(crate::ui_models::sync(&w.get_log_rows(), rows));
+        w.set_log_rows(crate::ui_models::sync_feed(&w.get_log_rows(), rows, |row| row.id.clone()));
         if visible.is_empty() {
             self.scroll_settle.stop();
             w.set_log_scroll_active(false);

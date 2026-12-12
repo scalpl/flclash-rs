@@ -5731,6 +5731,7 @@ impl Worker {
     /// mitmExchanges(connectionId) for each decrypted connection the log holds.
     fn connection_exchanges(&self) -> std::collections::HashMap<String, crate::mitm::MitmExchangeList> {
         let mut lists = std::collections::HashMap::new();
+        self.connection_mitm_unsettled.set(false);
         let Some(proxy) = self.mitm.as_ref() else { return lists };
         let decrypted: Vec<_> = self.connection_log.iter().filter(|t| t.metadata["mitm"].as_bool() == Some(true)).collect();
         if decrypted.is_empty() {
