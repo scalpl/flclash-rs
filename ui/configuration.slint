@@ -361,6 +361,32 @@ export component ConfigurationView inherits Rectangle {
     property <string> custom-key;property <string> custom-code;property <string> custom-token;property <string> custom-name;property <string> custom-kind:"select";property <string> custom-members;property <string> custom-providers;property <bool> custom-form;
     in property <int> open-nonce;in property <int> save-nonce;
     init=>{root.opened();}
+    // Escape: the front dialog's cancel. A changed draft is asked about, and
+    // the question itself goes back to editing.
+    in property <int> escape-nonce;
+    changed escape-nonce=>{root.escape();}
+    function escape() {
+        if root.busy || custom-editor.is-open {}
+        else if delete-popup.is-open {root.delete-visible=false;delete-popup.close();}
+        else if exit-picker.is-open {root.exit-visible=false;exit-picker.close();}
+        else if rs-options.is-open {root.rs-options-visible=false;rs-options.close();}
+        else if filter-editor.is-open {root.filter-visible=false;filter-editor.close();}
+        else if is-dialog.is-open {root.is-visible=false;is-dialog.close();}
+        else if icon-preview.is-open {icon-preview.close();}
+        else if rs-url-popup.is-open {root.rs-url-visible=false;rs-url-popup.close();}
+        else if presets-popup.is-open {root.presets-visible=false;presets-popup.close();}
+        else if import-url-popup.is-open {import-url-popup.close();}
+        else if import-popup.is-open {if root.import-kind=="confirm" {root.request("custom-import-cancel",root.import-nonce,"","","");}root.import-visible=false;import-popup.close();}
+        else if quick-popup.is-open {root.quick-confirm="";}
+        else if rule-editor.is-open {rule-editor.close();}
+        else if script-editor.is-open {if root.discard-code {root.discard-code=false;}else if root.script-dirty {root.discard-code=true;}else{ExternalEdit.stop("script");script-editor.close();}}
+        else if rs-editor.is-open {if root.rs-discard {root.rs-discard=false;}else if root.rs-editable && root.rs-dirty {root.rs-discard=true;}else{root.rs-editor-visible=false;rs-editor.close();}}
+        else if root.picks!="" {root.picks="";}
+        else if root.rule-picks!="" {root.rule-picks="";}
+        else if root.filter-picks!="" {root.filter-picks="";}
+        else if root.profile-id!="" && !root.custom && root.tab!="rules" {root.tab=root.tab=="global-edit" ? "global" : "rules";root.global-query="";}
+        else {root.delete-pending=false;root.closed();}
+    }
     changed open-nonce=>{root.opened();}
     changed save-nonce=>{root.saved();}
     in property <bool> dark;in property <bool> busy;in property <string> error;
@@ -710,6 +736,15 @@ export component ConfigurationView inherits Rectangle {
         if root.busy: Label {text:@tr("正在验证并保存…");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
     }
     custom-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
+        property <int> escape-nonce:root.escape-nonce;
+        changed escape-nonce=>{
+            if root.busy || field-page.is-open {}
+            else if editor-delete-popup.is-open {root.editor-delete-visible=false;editor-delete-popup.close();}
+            else if icon-picker.is-open {icon-picker.close();}
+            else if root.custom-discard {root.custom-discard=false;}
+            else if root.custom-dirty {root.custom-discard=true;}
+            else {root.editor-visible=false;root.field-visible=false;root.proxy-form("close","","");custom-editor.close();}
+        }
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
             HorizontalLayout {Label {text:root.shared ? @tr("代理") : @tr("自定义配置 · {}", root.section-label);font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}if root.custom-section=="proxies" && root.custom-form: Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.link-serial+=1;root.link-ticket="link-"+root.link-serial;root.request("share-link-encode",root.link-ticket,root.custom-code,"","");}}if root.custom-section=="proxies": Button {label:root.custom-form ? @tr("代码") : @tr("表单");enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{root.open-proxy-form();}}}if root.override-section: Button {label:root.custom-form ? @tr("代码") : @tr("表单");enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{let code=root.override-form("open",root.custom-section,root.custom-code);if code!="" {root.custom-code=code;root.custom-form=true;}}}}if root.custom-section=="rules": Button {label:root.custom-form ? @tr("代码") : @tr("表单");enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{root.custom-code=root.rule-form("open","",root.custom-code);root.custom-form=true;}}}if root.custom-section=="proxy-groups": Button {label:root.custom-form ? @tr("代码") : @tr("表单");enabled:!root.busy;clicked=>{if root.custom-form {root.custom-form=false;}else{let code=root.group-form("open",root.custom-name,root.custom-code);if code!="" {root.custom-code=code;root.custom-form=true;}}}}}
             if root.custom-form && root.custom-section=="proxies" && (root.proxy-issues!="" || root.proxy-core-issue!=""): Label {text:(root.save-blocked ? @tr("无法保存：") : "")+root.proxy-issues+(root.proxy-issues!="" && root.proxy-core-issue!="" ? "；" : "")+root.proxy-core-issue;color:#c85858;wrap:word-wrap;}

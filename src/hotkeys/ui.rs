@@ -260,7 +260,9 @@ fn shortcut(key: &WinitKey, physical: PhysicalKey, control: bool, plain: bool, r
 }
 fn run_shortcut(window: &AppWindow, shortcut: Shortcut) -> EventResult {
     use slint::private_unstable_api::re_exports::WindowInner;
-    let popup = !WindowInner::from_pub(window.window()).active_popups().is_empty();
+    use slint::private_unstable_api::re_exports::PopupClosePolicy;
+    let policy = WindowInner::from_pub(window.window()).active_popups().last().map(|p| p.close_policy);
+    let popup = policy.is_some();
     let taken = match shortcut {
         Shortcut::Close => {
             // Closing hides the window, which must not happen inside its
@@ -273,7 +275,8 @@ fn run_shortcut(window: &AppWindow, shortcut: Shortcut) -> EventResult {
             });
             true
         }
-        // A dialog, menu or sheet in front keeps both keys.
+        // Slint closes a menu on Escape by itself, but not a dialog.
+        Shortcut::Back if policy == Some(PopupClosePolicy::NoAutoClose) => window.invoke_escape_dialog(),
         Shortcut::Back => !popup && window.invoke_escape_back(),
         Shortcut::Find => (!popup || window.get_proxy_picker_open()) && window.invoke_find_shortcut(),
     };

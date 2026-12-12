@@ -2427,6 +2427,8 @@ ipv6: true
     hotkeys.shutdown(app);
     let _ = std::fs::remove_dir_all(&icon_set_dir);
     // Escape steps back and Ctrl+F opens the page's search, then its focus.
+    assert!(app.invoke_escape_dialog(), "the geo link's dialog was still open");
+    assert!(!app.invoke_escape_dialog());
     app.set_page(26);
     assert!(app.invoke_find_shortcut() && app.get_hosts_searching());
     frame(app, surface, dir, "shortcut-find-hosts")?;
@@ -2445,6 +2447,21 @@ ipv6: true
     app.set_configuration_custom_section("proxies".into());
     app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxies")?)));
     app.set_configuration_tab("proxies".into());
+    let same = |a: &str, b: &str| -> std::io::Result<bool> {
+        Ok(std::fs::read(dir.join(format!("{a}.bmp")))? == std::fs::read(dir.join(format!("{b}.bmp")))?)
+    };
+    frame(app, surface, dir, "escape-page")?;
+    app.invoke_show_configuration();
+    frame(app, surface, dir, "shared-proxies")?;
+    // Escape leaves the editor, then the dialog under it.
+    click(969.0, 313.0);
+    frame(app, surface, dir, "escape-editor")?;
+    assert!(!same("escape-editor", "shared-proxies")?, "the editor opened");
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "escape-editor-left")?;
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "escape-dialog-left")?;
+    assert!(same("escape-dialog-left", "escape-page")?);
     app.invoke_show_configuration();
     frame(app, surface, dir, "shared-proxies")?;
     surface.set_size(PhysicalSize::new(620, 740));
