@@ -320,7 +320,7 @@ export component ConfigurationView inherits Rectangle {
     // The list's links (custom_proxies.dart _handleQuickEdit), and the
     // question about the proxies an edit of them removes.
     property <bool> quick-proxies;property <string> quick-confirm;property <string> quick-error;property <bool> quick-show;
-    Timer {interval:1ms;running:root.quick-show;triggered=>{root.quick-show=false;root.quick-visible=true;quick-popup.show();}}
+    Timer {interval:1ms;running:root.quick-show;triggered=>{root.quick-show=false;root.quick-visible=true;root.present-quick-popup();}}
     changed link-response=>{if root.link-response.length==4 && root.link-response[0]=="list" {
         if root.link-response[1]=="links" {root.quick-proxies=true;root.quick-confirm="";root.quick-error=root.link-response[3];root.quick-text=root.link-response[2];root.quick-show=true;}
         if root.link-response[1]=="replaced" {root.quick-confirm=root.link-response[2];}
@@ -361,6 +361,23 @@ export component ConfigurationView inherits Rectangle {
     property <string> custom-key;property <string> custom-code;property <string> custom-token;property <string> custom-name;property <string> custom-kind:"select";property <string> custom-members;property <string> custom-providers;property <bool> custom-form;
     in property <int> open-nonce;in property <int> save-nonce;
     init=>{root.opened();}
+    // Slint resets a popup's is-open through the element that called show().
+    // A menu or row is gone by then, so every dialog opens from the root.
+    function present-delete-popup() { delete-popup.show(); }
+    function present-exit-picker() { exit-picker.show(); }
+    function present-rs-options() { rs-options.show(); }
+    function present-filter-editor() { filter-editor.show(); }
+    function present-is-dialog() { is-dialog.show(); }
+    function present-icon-preview() { icon-preview.show(); }
+    function present-rs-url-popup() { rs-url-popup.show(); }
+    function present-presets-popup() { presets-popup.show(); }
+    function present-import-url-popup() { import-url-popup.show(); }
+    function present-import-popup() { import-popup.show(); }
+    function present-quick-popup() { quick-popup.show(); }
+    function present-rule-editor() { rule-editor.show(); }
+    function present-script-editor() { script-editor.show(); }
+    function present-rs-editor() { rs-editor.show(); }
+    function present-custom-editor() { custom-editor.show(); }
     // Escape: the front dialog's cancel. A changed draft is asked about, and
     // the question itself goes back to editing.
     in property <int> escape-nonce;
@@ -404,27 +421,27 @@ export component ConfigurationView inherits Rectangle {
     property <bool> rs-url-batch;property <string> rs-url-label;property <string> rs-url;property <string> rs-urls;property <bool> rs-url-visible;
     property <string> rs-option-label;property <string> rs-option-url;property <bool> rs-option-remote;property <bool> rs-options-visible;
     callback rs-request(string,string);rs-request(kind,id)=>{root.rs-serial+=1;root.rs-ticket="rs-"+root.rs-serial;root.request(kind,root.rs-ticket,id,"","");}
-    callback rs-show-editor(string,string,string,bool,string);rs-show-editor(id,label,text,editable,token)=>{root.rs-id=id;root.rs-label=label;root.rs-text=text;root.rs-editable=editable;root.rs-token=token;root.rs-original-label=label;root.rs-original-text=text;root.rs-discard=false;root.rs-editor-visible=true;rs-editor.show();}
+    callback rs-show-editor(string,string,string,bool,string);rs-show-editor(id,label,text,editable,token)=>{root.rs-id=id;root.rs-label=label;root.rs-text=text;root.rs-editable=editable;root.rs-token=token;root.rs-original-label=label;root.rs-original-text=text;root.rs-discard=false;root.rs-editor-visible=true;root.present-rs-editor();}
     changed rule-set-response=>{if root.rule-set-response.length>=4 && root.rule-set-response[0]==root.rs-ticket {
         if root.rule-set-response[1]=="open" && root.rule-set-response.length==7 {root.rs-show-editor(root.rule-set-response[2],root.rule-set-response[3],root.rule-set-response[4],root.rule-set-response[5]=="true",root.rule-set-response[6]);}
-        if root.rule-set-response[1]=="delete" {root.delete-action="rule-set-delete";root.delete-a=root.rule-set-response[2];root.delete-b="";root.delete-name=root.rule-set-response[3];root.delete-visible=true;delete-popup.show();}
+        if root.rule-set-response[1]=="delete" {root.delete-action="rule-set-delete";root.delete-a=root.rule-set-response[2];root.delete-b="";root.delete-name=root.rule-set-response[3];root.delete-visible=true;root.present-delete-popup();}
     }}
     // filters.dart _FilterForm.
     in property <[ConfigurationFilterRow]> filters;
     property <string> filter-except;property <string> filter-label;property <string> filter-regex;property <bool> filter-visible;
     // icon_sets.dart: the url import / options dialog.
     property <string> is-mode;property <string> is-id;property <string> is-name;property <string> is-url;property <bool> is-remote;property <bool> is-visible;
-    callback filter-open(string,string);filter-open(label,regex)=>{root.filter-except=label;root.filter-label=label;root.filter-regex=regex;root.filter-visible=true;filter-editor.show();}
+    callback filter-open(string,string);filter-open(label,regex)=>{root.filter-except=label;root.filter-label=label;root.filter-regex=regex;root.filter-visible=true;root.present-filter-editor();}
     callback rs-close;rs-close=>{root.presets-visible=false;presets-popup.close();root.quick-visible=false;quick-popup.close();root.filter-visible=false;filter-editor.close();root.is-visible=false;is-dialog.close();is-add-menu.close();icon-preview.close();root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();rs-url-popup.close();rs-options.close();rs-add-menu.close();}
     callback opened;opened=>{root.picks="";root.custom-query="";root.rule-picks="";root.rs-close();root.exit-visible=false;exit-picker.close();root.editor-visible=false;root.field-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom-profile ? "custom" : root.profile-id=="" ? root.open-tab : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     callback saved;saved=>{root.picks="";root.rs-close();root.editor-visible=false;root.field-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;
-    callback pick-exit(ConfigurationExitRow);pick-exit(exit)=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;exit-picker.show();}
+    callback pick-exit(ConfigurationExitRow);pick-exit(exit)=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;root.present-exit-picker();}
     property <bool> draft-no-resolve;property <bool> draft-src;
     property <bool> rule-params:root.draft-action=="GEOIP" || root.draft-action=="IP-ASN" || root.draft-action=="IP-CIDR" || root.draft-action=="IP-CIDR6" || root.draft-action=="IP-SUFFIX" || root.draft-action=="RULE-SET";
     property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
-    callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;root.editor-visible=true;custom-editor.show();}
+    callback open-custom-editor;open-custom-editor=>{root.custom-discard=false;root.custom-original-key=root.custom-key;root.custom-original-code=root.custom-code;root.custom-original-name=root.custom-name;root.custom-original-kind=root.custom-kind;root.custom-original-members=root.custom-members;root.custom-original-providers=root.custom-providers;root.editor-visible=true;root.present-custom-editor();}
     property <bool> delete-visible;property <bool> delete-pending;property <int> delete-serial;property <string> delete-ticket;
     changed custom-section=>{root.picks="";root.custom-query="";root.delete-visible=false;root.delete-pending=false;delete-popup.close();}
     property <string> picks;
@@ -453,19 +470,19 @@ export component ConfigurationView inherits Rectangle {
     in property <bool> importing;
     in property <[string]> import-response;
     property <string> import-kind;property <string> import-message;property <string> import-nonce;property <string> import-url;property <bool> import-visible;
-    changed import-response=>{if root.import-response.length==3 {root.import-kind=root.import-response[0];root.import-message=root.import-response[1];root.import-nonce=root.import-response[2];root.import-visible=true;import-popup.show();}}
+    changed import-response=>{if root.import-response.length==3 {root.import-kind=root.import-response[0];root.import-message=root.import-response[1];root.import-nonce=root.import-response[2];root.import-visible=true;root.present-import-popup();}}
     property <bool> editor-visible;
     // The parent popup moves after this view's width changes, so re-anchor
     // the open child popups one tick later, against its new position.
     property <bool> reanchor;
     changed width=>{root.reanchor=true;}
-    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;if root.editor-visible {custom-editor.close();custom-editor.show();if root.editor-delete-visible {root.editor-delete-show=true;}if root.field-visible {root.field-show=true;}}if root.delete-visible {delete-popup.close();delete-popup.show();}if root.import-visible {import-popup.close();import-popup.show();}if root.rs-editor-visible {rs-editor.close();rs-editor.show();}if root.rs-url-visible {rs-url-popup.close();rs-url-popup.show();}if root.rs-options-visible {rs-options.close();rs-options.show();}if root.filter-visible {filter-editor.close();filter-editor.show();}if root.presets-visible {presets-popup.close();presets-popup.show();}if root.quick-visible {quick-popup.close();quick-popup.show();}if root.exit-visible {exit-picker.close();exit-picker.show();}}}
+    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;if root.editor-visible {custom-editor.close();root.open-custom-editor();if root.editor-delete-visible {root.editor-delete-show=true;}if root.field-visible {root.field-show=true;}}if root.delete-visible {delete-popup.close();root.present-delete-popup();}if root.import-visible {import-popup.close();root.present-import-popup();}if root.rs-editor-visible {rs-editor.close();root.present-rs-editor();}if root.rs-url-visible {rs-url-popup.close();root.present-rs-url-popup();}if root.rs-options-visible {rs-options.close();root.present-rs-options();}if root.filter-visible {filter-editor.close();root.present-filter-editor();}if root.presets-visible {presets-popup.close();root.present-presets-popup();}if root.quick-visible {quick-popup.close();root.present-quick-popup();}if root.exit-visible {exit-picker.close();root.present-exit-picker();}}}
     callback delete-handled(bool);
     changed delete-response=>{if root.delete-response.length==6 {root.delete-handled(root.delete-ready(root.delete-response[0],root.delete-response[1],root.delete-response[2],root.delete-response[3],root.delete-response[4],root.delete-response[5]));}}
     callback delete-ready(string,string,string,string,string,string)->bool;
     delete-ready(profile,section,key,token,ticket,message)=>{
         if !root.delete-pending || profile!=root.profile-id || section!=root.custom-section || key!=root.delete-a || token!=root.delete-b || ticket!=root.delete-ticket {return false;}
-        root.delete-pending=false;root.delete-name=message;if root.editor-visible {root.editor-delete-show=true;}else{root.delete-visible=true;delete-popup.show();}return true;
+        root.delete-pending=false;root.delete-name=message;if root.editor-visible {root.editor-delete-show=true;}else{root.delete-visible=true;root.present-delete-popup();}return true;
     }
     property <string> delete-action;property <string> delete-a;property <string> delete-b;property <string> delete-name;
     property <int> external-revision: ExternalEdit.revision;
@@ -483,8 +500,8 @@ export component ConfigurationView inherits Rectangle {
             Label {text:root.tab=="scripts" ? @tr("脚本") : root.tab=="global" ? @tr("编辑全局规则") : @tr("附加规则");font-size: 18px * Appearance.text-scale;font-weight:700;vertical-alignment:center;}
             Rectangle {horizontal-stretch:1;}
             if root.tab=="scripts": IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步全部远程脚本");enabled:!root.busy;clicked=>{root.request("script-update-all","","","","");}}
-            if root.tab=="scripts": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-script-token="";root.draft-script-id="";root.draft-name=@tr("新脚本");root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;script-editor.show();}}
-            if root.tab=="global-edit" && root.rule-picks=="": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}}
+            if root.tab=="scripts": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-script-token="";root.draft-script-id="";root.draft-name=@tr("新脚本");root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;root.present-script-editor();}}
+            if root.tab=="global-edit" && root.rule-picks=="": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}}
         }
         if root.profile-id=="": HorizontalLayout {spacing:8px;
             Button {label:@tr("代理");primary:root.shared;clicked=>{root.tab="proxies";root.picks="";root.custom-query="";}}
@@ -499,13 +516,13 @@ export component ConfigurationView inherits Rectangle {
                 if root.tab=="rule-sets" {rs-add-menu.show();}
                 else if root.tab=="filters" {root.filter-open("","");}
                 else if root.tab=="icon-sets" {is-add-menu.show();}
-                else if root.tab=="scripts" {root.draft-script-token="";root.draft-script-id="";root.draft-name=@tr("新脚本");root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;script-editor.show();}
-                else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}
+                else if root.tab=="scripts" {root.draft-script-token="";root.draft-script-id="";root.draft-name=@tr("新脚本");root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;root.present-script-editor();}
+                else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}
             }}
         }
         if ((root.tab=="global" && root.profile-id=="") || root.tab=="global-edit") && !root.custom && root.rule-picks!="": HorizontalLayout {spacing:8px;height:36px;
             Label {text:@tr("已选择 {} 项", CustomPick.count(root.rule-picks));vertical-alignment:center;horizontal-stretch:1;}
-            IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="global";root.delete-b=CustomPick.visible(root.rule-picks,root.global-rules,root.rules-query);root.delete-name=@tr("确定删除选中的规则吗？");root.delete-visible=true;delete-popup.show();}}
+            IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="global";root.delete-b=CustomPick.visible(root.rule-picks,root.global-rules,root.rules-query);root.delete-name=@tr("确定删除选中的规则吗？");root.delete-visible=true;root.present-delete-popup();}}
             IconButton {icon:@image-url("icons/check.svg");label:@tr("全选");clicked=>{root.rule-picks=CustomPick.select-all(root.rule-picks,root.global-rules,root.rules-query);}}
             IconButton {icon:@image-url("icons/close.svg");label:@tr("取消选择");clicked=>{root.rule-picks="";}}
         }
@@ -529,7 +546,7 @@ export component ConfigurationView inherits Rectangle {
                 if set.editable: IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑");enabled:!root.busy;clicked=>{root.rs-request("rule-set-open",set.id);}}
                 if !set.text: IconButton {icon:@image-url("icons/search.svg");label:@tr("预览");enabled:!root.busy;clicked=>{root.rs-request("rule-set-open",set.id);}}
                 if set.remote: IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步");enabled:!root.busy && !set.updating;clicked=>{root.request("rule-set-sync",set.id,"","","");}}
-                IconButton {icon:@image-url("icons/ellipsis.svg");label:@tr("选项");enabled:!root.busy;clicked=>{root.rs-id=set.id;root.rs-token=set.token;root.rs-option-label=set.label;root.rs-option-url=set.url;root.rs-option-remote=set.remote;root.rs-options-visible=true;rs-options.show();}}
+                IconButton {icon:@image-url("icons/ellipsis.svg");label:@tr("选项");enabled:!root.busy;clicked=>{root.rs-id=set.id;root.rs-token=set.token;root.rs-option-label=set.label;root.rs-option-url=set.url;root.rs-option-remote=set.remote;root.rs-options-visible=true;root.present-rs-options();}}
                 IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.rs-request("rule-set-delete-preview",set.id);}}
                 }}
                 if root.rule-sets.length>1: Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-set-move",i,max(0,min(root.rule-sets.length - 1,i+round((self.mouse-y - self.start)/78px))),"","");}}}}
@@ -537,7 +554,7 @@ export component ConfigurationView inherits Rectangle {
         }}
         if root.tab=="filters" && root.filter-picks!="": HorizontalLayout {spacing:8px;height:36px;
             Label {text:@tr("已选择 {} 项", CustomPick.count(root.filter-picks));vertical-alignment:center;horizontal-stretch:1;}
-            IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="filter-delete";root.delete-a=FilterPick.labels(root.filter-picks,root.filters,root.filter-query);root.delete-b="";root.delete-name=@tr("确定删除选中的筛选吗？");root.delete-visible=true;delete-popup.show();}}
+            IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="filter-delete";root.delete-a=FilterPick.labels(root.filter-picks,root.filters,root.filter-query);root.delete-b="";root.delete-name=@tr("确定删除选中的筛选吗？");root.delete-visible=true;root.present-delete-popup();}}
             IconButton {icon:@image-url("icons/check.svg");label:@tr("全选");clicked=>{root.filter-picks=FilterPick.select-all(root.filter-picks,root.filters,root.filter-query);}}
             IconButton {icon:@image-url("icons/close.svg");label:@tr("取消选择");clicked=>{root.filter-picks="";}}
         }
@@ -553,7 +570,7 @@ export component ConfigurationView inherits Rectangle {
                 }
                 if root.filter-picks=="": VerticalLayout {alignment:center;horizontal-stretch:0;HorizontalLayout {spacing:8px;
                     IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑");enabled:!root.busy;clicked=>{root.filter-open(filter.label,filter.regex);}}
-                    IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="filter-delete";root.delete-a=filter.label;root.delete-b="";root.delete-name=@tr("确定删除当前{}吗？", filter.label);root.delete-visible=true;delete-popup.show();}}
+                    IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="filter-delete";root.delete-a=filter.label;root.delete-b="";root.delete-name=@tr("确定删除当前{}吗？", filter.label);root.delete-visible=true;root.present-delete-popup();}}
                 }}
                 if root.filter-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.filter-picks,i) ? Colors.accent : Colors.muted;background:CustomPick.has(root.filter-picks,i) ? Colors.accent : transparent;}}
                 if root.filters.length>1 && root.filter-picks=="" && root.filter-query=="": Rectangle {width:32px;Image {x:6px;y:12px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("filter-move",i,max(0,min(root.filters.length - 1,i+round((self.mouse-y - self.start)/66px))),"","");}}}}
@@ -576,12 +593,12 @@ export component ConfigurationView inherits Rectangle {
                         }
                         Label {text:(set.remote ? @tr("远程") : @tr("本地"))+(set.updating ? @tr(" · 正在更新…") : "");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
                     }
-                    TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{IconPicker.open-preview(set.id);icon-preview.show();}}
+                    TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{IconPicker.open-preview(set.id);root.present-icon-preview();}}
                 }
                 VerticalLayout {alignment:center;horizontal-stretch:0;HorizontalLayout {spacing:8px;
                     if set.remote: IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步");enabled:!root.busy && !set.updating;clicked=>{root.request("icon-set-sync",set.id,"","","");}}
-                    IconButton {icon:@image-url("icons/ellipsis.svg");label:@tr("选项");enabled:!root.busy;clicked=>{root.is-mode="options";root.is-id=set.id;root.is-name=set.name;root.is-url=set.url;root.is-remote=set.remote;root.is-visible=true;is-dialog.show();}}
-                    IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="icon-set-delete";root.delete-a=set.id;root.delete-b="";root.delete-name=@tr("确定删除当前{}吗？", set.name);root.delete-visible=true;delete-popup.show();}}
+                    IconButton {icon:@image-url("icons/ellipsis.svg");label:@tr("选项");enabled:!root.busy;clicked=>{root.is-mode="options";root.is-id=set.id;root.is-name=set.name;root.is-url=set.url;root.is-remote=set.remote;root.is-visible=true;root.present-is-dialog();}}
+                    IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="icon-set-delete";root.delete-a=set.id;root.delete-b="";root.delete-name=@tr("确定删除当前{}吗？", set.name);root.delete-visible=true;root.present-delete-popup();}}
                 }}
                 if IconPicker.sets.length>1: Rectangle {width:32px;Image {x:6px;y:12px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("icon-set-move",i,max(0,min(IconPicker.sets.length - 1,i+round((self.mouse-y - self.start)/66px))),"","");}}}}
             }
@@ -596,8 +613,8 @@ export component ConfigurationView inherits Rectangle {
                 HorizontalLayout {padding:10px;spacing:8px;
                     if root.rule-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : Colors.muted;background:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : transparent;}}
                     VerticalLayout {spacing:4px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
-                    if root.rule-picks=="": IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑规则");enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;rule-editor.show();}}
-                    if root.rule-picks=="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除规则");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="global";root.delete-b=rule.id;root.delete-name=rule.raw;delete-popup.show();}}
+                    if root.rule-picks=="": IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑规则");enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;root.present-rule-editor();}}
+                    if root.rule-picks=="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除规则");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="global";root.delete-b=rule.id;root.delete-name=rule.raw;root.present-delete-popup();}}
                     if root.rule-picks=="" && root.rules-query=="": Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move","global",i,max(0,min(root.global-rules.length - 1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
                 }
             }}}
@@ -628,19 +645,19 @@ export component ConfigurationView inherits Rectangle {
                     Label {text:root.rule-picks!="" ? @tr("已选择 {} 项", CustomPick.count(root.rule-picks)) : @tr("附加规则");font-weight:700;}
                     Label {text:@tr("在脚本之后插入，排在配置规则前面");font-size: 12px * Appearance.text-scale;color:Colors.muted;wrap:word-wrap;}
                 }
-                if root.rule-picks!="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="profile";root.delete-b=root.rule-picks;root.delete-name=@tr("确定删除选中的规则吗？");root.delete-visible=true;delete-popup.show();}}
+                if root.rule-picks!="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="profile";root.delete-b=root.rule-picks;root.delete-name=@tr("确定删除选中的规则吗？");root.delete-visible=true;root.present-delete-popup();}}
                 if root.rule-picks!="": IconButton {icon:@image-url("icons/check.svg");label:@tr("全选");clicked=>{root.rule-picks=CustomPick.select-all(root.rule-picks,root.rules,"");}}
                 if root.rule-picks!="": IconButton {icon:@image-url("icons/close.svg");label:@tr("取消选择");clicked=>{root.rule-picks="";}}
-                if root.rule-picks=="": IconButton {icon:@image-url("icons/bolt.svg");label:@tr("快捷操作");enabled:!root.busy;clicked=>{root.presets-scope="profile";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
-                if root.rule-picks=="": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;rule-editor.show();}}
+                if root.rule-picks=="": IconButton {icon:@image-url("icons/bolt.svg");label:@tr("快捷操作");enabled:!root.busy;clicked=>{root.presets-scope="profile";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;root.present-presets-popup();}}
+                if root.rule-picks=="": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}}
             }
             for rule[i] in root.rules: Rectangle {height:78px;border-radius:18px;background:root.rule-pick-scope=="profile" && CustomPick.has(root.rule-picks,rule.id) ? Colors.selected : Colors.side;
                 TouchArea {enabled:!root.busy;clicked=>{if root.rule-picks!="" && root.rule-pick-scope=="profile" {root.rule-pick("profile",rule.id);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.rule-pick("profile",rule.id);}}}
                 HorizontalLayout {padding:10px;spacing:8px;
                     if root.rule-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : Colors.muted;background:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : transparent;}}
                     VerticalLayout {spacing:4px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
-                    if root.rule-picks=="": IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑规则");enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;rule-editor.show();}}
-                    if root.rule-picks=="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除规则");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="profile";root.delete-b=rule.id;root.delete-name=rule.raw;delete-popup.show();}}
+                    if root.rule-picks=="": IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑规则");enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;root.present-rule-editor();}}
+                    if root.rule-picks=="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除规则");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="profile";root.delete-b=rule.id;root.delete-name=rule.raw;root.present-delete-popup();}}
                     if root.rule-picks=="": Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("rule-move","profile",i,max(0,min(root.rules.length - 1,i+round((self.mouse-y - self.start)/78px))),"");}}}}
                 }
             }
@@ -680,8 +697,8 @@ export component ConfigurationView inherits Rectangle {
             HorizontalLayout {padding:10px;spacing:8px;
                 Rectangle {horizontal-stretch:1;VerticalLayout {Label {text:(root.script-id==script.id ? "✓ " : "")+script.name;font-weight:600;}Label {text:I18n.t(script.detail);font-size: 12px * Appearance.text-scale;color:Colors.muted;}}}
                 if script.url!="": IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步脚本");enabled:!root.busy && !script.updating;clicked=>{root.request("script-update",script.id,"","","");}}
-                IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑脚本");enabled:!root.busy;clicked=>{root.draft-script-token=script.token;root.draft-script-id=script.id;root.draft-name=script.name;root.draft-url=script.url;root.draft-code=script.content;root.original-name=script.name;root.original-url=script.url;root.original-code=script.content;root.discard-code=false;script-editor.show();}}
-                IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除脚本");enabled:!root.busy;clicked=>{root.delete-action="script-delete";root.delete-a=script.id;root.delete-b="";root.delete-name=script.name;delete-popup.show();}}
+                IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑脚本");enabled:!root.busy;clicked=>{root.draft-script-token=script.token;root.draft-script-id=script.id;root.draft-name=script.name;root.draft-url=script.url;root.draft-code=script.content;root.original-name=script.name;root.original-url=script.url;root.original-code=script.content;root.discard-code=false;root.present-script-editor();}}
+                IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除脚本");enabled:!root.busy;clicked=>{root.delete-action="script-delete";root.delete-a=script.id;root.delete-b="";root.delete-name=script.name;root.present-delete-popup();}}
                 Rectangle {width:32px;Image {x:6px;y:18px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Colors.muted;}TouchArea {property <length> start;enabled:!root.busy;mouse-cursor:grab;pointer-event(e)=>{if e.kind==PointerEventKind.down {self.start=self.mouse-y;}if e.kind==PointerEventKind.up {root.request("script-move",i,max(0,min(root.scripts.length - 1,i+round((self.mouse-y - self.start)/86px))),"","");}}}}
             }
         }}
@@ -695,9 +712,9 @@ export component ConfigurationView inherits Rectangle {
         if root.custom && root.picks=="": HorizontalLayout {spacing:10px;
             if !root.shared: ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:[@tr("策略组"),@tr("本地节点"),@tr("规则"),@tr("外部资源"),"DNS",@tr("拨号代理"),"NTP",@tr("域名嗅探"),@tr("虚拟网卡")];current-index:root.custom-section=="proxy-groups" ? 0 : root.custom-section=="proxies" ? 1 : root.custom-section=="rules" ? 2 : root.custom-section=="dns" ? 4 : root.custom-section=="dialers" ? 5 : root.custom-section=="ntp" ? 6 : root.custom-section=="sniffer" ? 7 : root.custom-section=="tun" ? 8 : 3;selected(value)=>{root.request("custom-section",["proxy-groups","proxies","rules","providers","dns","dialers","ntp","sniffer","tun"][self.current-index],"","","");}}
             Rectangle {horizontal-stretch:1;}
-            if root.custom-section=="rules": Button {label:@tr("快捷操作");enabled:!root.busy;clicked=>{root.presets-scope="custom";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;presets-popup.show();}}
+            if root.custom-section=="rules": Button {label:@tr("快捷操作");enabled:!root.busy;clicked=>{root.presets-scope="custom";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;root.present-presets-popup();}}
             if root.custom-section=="proxies": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.request("custom-proxies-links","","","","");}}
-            if root.custom-section=="rules": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.quick-proxies=false;root.quick-confirm="";root.quick-error="";root.quick-text=root.rules-text();root.quick-visible=true;quick-popup.show();}}
+            if root.custom-section=="rules": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.quick-proxies=false;root.quick-confirm="";root.quick-error="";root.quick-text=root.rules-text();root.quick-visible=true;root.present-quick-popup();}}
             if !root.shared: Button {label:root.importing ? @tr("正在导入…") : @tr("导入");enabled:!root.busy && !root.importing;clicked=>{import-menu.show();}}
             if root.custom-section!="providers" && root.custom-section!="dialers" && !root.override-section: Button {label:@tr("添加");enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name=@tr("新集合");root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
         }
@@ -736,6 +753,7 @@ export component ConfigurationView inherits Rectangle {
         if root.busy: Label {text:@tr("正在验证并保存…");font-size: 12px * Appearance.text-scale;color:Colors.muted;}
     }
     custom-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
+        function open-icon-picker() {icon-picker.show();}
         property <int> escape-nonce:root.escape-nonce;
         changed escape-nonce=>{
             if root.busy || field-page.is-open {}
@@ -767,7 +785,7 @@ export component ConfigurationView inherits Rectangle {
             }}
             if root.custom-form && root.custom-section=="proxy-groups" && root.group-issues!="": Label {text:(root.save-blocked ? @tr("无法保存：") : "")+root.group-issues;color:#c85858;wrap:word-wrap;}
             if root.custom-form && root.custom-section=="proxy-groups": ScrollView {vertical-stretch:1;VerticalLayout {spacing:2px;padding-right:12px;
-                for row in root.group-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{if a=="icon-pick" {root.group-form("icon-pick","","");icon-picker.show();}else if a=="delete" {root.delete-action="custom-delete";root.delete-a=root.custom-key;root.delete-b=root.custom-token;root.delete-name=root.custom-name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",root.custom-key,root.custom-token,root.delete-ticket,"");}else{root.save-blocked=false;root.custom-code=root.group-form(a,k,v);}}}
+                for row in root.group-rows: ProxyFormRowView {entry:row;busy:root.busy;edit(a,k,v)=>{if a=="icon-pick" {root.group-form("icon-pick","","");custom-editor.open-icon-picker();}else if a=="delete" {root.delete-action="custom-delete";root.delete-a=root.custom-key;root.delete-b=root.custom-token;root.delete-name=root.custom-name;root.delete-serial+=1;root.delete-ticket=root.delete-serial;root.delete-pending=true;root.request("custom-delete-preview",root.custom-key,root.custom-token,root.delete-ticket,"");}else{root.save-blocked=false;root.custom-code=root.group-form(a,k,v);}}}
             }}
             if !root.custom-form: VerticalLayout {spacing:8px;
                 TextEdit {vertical-stretch:1;text<=>root.custom-code;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
@@ -879,7 +897,7 @@ export component ConfigurationView inherits Rectangle {
     import-menu:=PopupWindow {x:max(8px,root.width - 236px);y:112px;width:220px;height:104px;close-policy:close-on-click-outside;
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
-                Rectangle {height:46px;border-radius:12px;background:url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.import-url="";import-menu.close();import-url-popup.show();}}}
+                Rectangle {height:46px;border-radius:12px;background:url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.import-url="";import-menu.close();root.present-import-url-popup();}}}
                 Rectangle {height:46px;border-radius:12px;background:file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}file-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.request("custom-import-file","",root.custom-base-token,"","");import-menu.close();}}}
             }
         }
@@ -904,7 +922,7 @@ export component ConfigurationView inherits Rectangle {
     is-add-menu:=PopupWindow {x:max(8px,root.width - 236px);y:96px;width:220px;height:104px;close-policy:close-on-click-outside;
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
-                Rectangle {height:46px;border-radius:12px;background:is-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}is-url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{is-add-menu.close();root.is-mode="import";root.is-id="";root.is-name="";root.is-url="";root.is-remote=true;root.is-visible=true;is-dialog.show();}}}
+                Rectangle {height:46px;border-radius:12px;background:is-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}is-url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{is-add-menu.close();root.is-mode="import";root.is-id="";root.is-name="";root.is-url="";root.is-remote=true;root.is-visible=true;root.present-is-dialog();}}}
                 Rectangle {height:46px;border-radius:12px;background:is-file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}is-file-touch:=TouchArea {mouse-cursor:pointer;clicked=>{is-add-menu.close();root.request("icon-set-import-file","","","","");}}}
             }
         }
@@ -929,7 +947,7 @@ export component ConfigurationView inherits Rectangle {
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
                 Rectangle {height:46px;border-radius:12px;background:rs-new-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("从零开始");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-new-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.rs-show-editor("","","",true,"");}}}
-                Rectangle {height:46px;border-radius:12px;background:rs-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.rs-url-batch=false;root.rs-url-label="";root.rs-url="";root.rs-urls="";root.rs-url-visible=true;rs-url-popup.show();}}}
+                Rectangle {height:46px;border-radius:12px;background:rs-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.rs-url-batch=false;root.rs-url-label="";root.rs-url="";root.rs-urls="";root.rs-url-visible=true;root.present-rs-url-popup();}}}
                 Rectangle {height:46px;border-radius:12px;background:rs-file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-file-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.request("rule-set-import-file","","","","");}}}
             }
         }

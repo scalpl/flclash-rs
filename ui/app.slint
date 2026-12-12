@@ -1208,10 +1208,10 @@ export component AppWindow inherits Window {
     property <string> pending-profile-action-id;
     Timer { interval:1ms; running:root.pending-profile-popup!="" || root.pending-profile-action!="";
         triggered=>{let target=root.pending-profile-popup;let action=root.pending-profile-action;let id=root.pending-profile-action-id;root.pending-profile-popup="";root.pending-profile-action="";root.pending-profile-action-id="";
-            if target=="editor" {profile-editor.show();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}if target=="age-key" {profile-age-key-popup.show();}
+            if target=="editor" {root.open-profile-editor();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}if target=="age-key" {root.open-profile-age-key-popup();}
             if action!="" {root.profile-action(id,action);}
-            if target=="file" {profile-file-popup.show();}
-            if target=="configuration" {root.configuration-open-nonce+=1;configuration-popup.show();}
+            if target=="file" {root.open-profile-file-popup();}
+            if target=="configuration" {root.configuration-open-nonce+=1;root.open-configuration-popup();}
         }
     }
     callback show-profile-document;
@@ -1300,7 +1300,7 @@ export component AppWindow inherits Window {
     function ask-general-input(key: string, title: string, value: string, resource: string) {
         root.general-input-key = key; root.general-input-title = title; root.general-input-value = value; root.general-input-error = "";
         root.general-input-default = resource == "" ? "" : root.resource-default(resource);
-        general-input.show();
+        root.open-general-input();
     }
     function commit-general-input() -> bool {
         root.general-input-error = root.general-input-check(root.general-input-key, root.general-input-value);
@@ -1412,7 +1412,7 @@ export component AppWindow inherits Window {
     ua-menu := PopupWindow { x: max(16px, root.width - 236px); y: min(root.ua-menu-y, root.height - 120px); width: 180px; height: 104px; close-policy: close-on-click-outside;
         Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 14px; drop-shadow-color: #0003;
             VerticalLayout { padding: 8px;
-                MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { ua-menu.close(); root.ua-edit-value = root.ua-edit-old; root.ua-error = ""; ua-entry.show(); } }
+                MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { ua-menu.close(); root.ua-edit-value = root.ua-edit-old; root.ua-error = ""; root.open-ua-entry(); } }
                 MenuRow { height: 44px; label: @tr("删除"); danger: true; has-submenu: false; clicked => { ua-menu.close(); ua-delete.show(); } }
             }
         }
@@ -1577,7 +1577,7 @@ export component AppWindow inherits Window {
     }
     hex-measure:=Text {text:"0";font-family:"Consolas";font-size: 12px * Appearance.text-scale;visible:false;}
     callback mitm-body-copy-request;
-    mitm-body-copy-request()=>{root.mitm-export-format="body64";root.mitm-export-id=root.mitm-body-sequence;if root.mitm-export-accepted {root.tool-action("mitm-body-copy64",root.mitm-export-id,"","","");}else{mitm-export-confirm.show();}}
+    mitm-body-copy-request()=>{root.mitm-export-format="body64";root.mitm-export-id=root.mitm-body-sequence;if root.mitm-export-accepted {root.tool-action("mitm-body-copy64",root.mitm-export-id,"","","");}else{root.open-mitm-export-confirm();}}
     out property <bool> mitm-detail-opened:mitm-detail-sheet.is-open;
     in-out property <string> mitm-sheet-id;
     property <string> mitm-sheet-url;
@@ -1664,7 +1664,7 @@ export component AppWindow inherits Window {
     callback mitm-menu-open(string,string,bool,bool,bool,length,length);
     mitm-menu-open(id,url,response,body,map-local,x,y)=>{root.mitm-menu-id=id;root.mitm-menu-url=url;root.mitm-menu-response=response;root.mitm-menu-body=body;root.mitm-menu-map-local=map-local;root.mitm-menu-x=x;root.mitm-menu-y=y;mitm-export-menu.show();}
     callback mitm-export-request(string);
-    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-menu-id!="" ? root.mitm-menu-id : root.mitm-detail-id;root.mitm-export-url=root.mitm-menu-id!="" ? root.mitm-menu-url : root.mitm-detail-url;root.mitm-menu-id="";root.mitm-export-format=format;mitm-export-menu.close();if format=="link" && root.mitm-export-url!="" {root.tool-action("mitm-copy-link",root.mitm-export-url,"","","");}else if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{mitm-export-confirm.show();}}
+    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-menu-id!="" ? root.mitm-menu-id : root.mitm-detail-id;root.mitm-export-url=root.mitm-menu-id!="" ? root.mitm-menu-url : root.mitm-detail-url;root.mitm-menu-id="";root.mitm-export-format=format;mitm-export-menu.close();if format=="link" && root.mitm-export-url!="" {root.tool-action("mitm-copy-link",root.mitm-export-url,"","","");}else if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{root.open-mitm-export-confirm();}}
     property <string> mitm-rule-exchange;
     property <string> mitm-rule-kind;
     property <string> mitm-rule-target;
@@ -1796,7 +1796,7 @@ export component AppWindow inherits Window {
     callback show-update-dialog(string);
     show-update-dialog(name) => { if name == "close" { update-dialog.close(); update-channel-popup.close(); locale-popup.close(); } else if name == "channel" { update-channel-popup.show(); } else if name == "locale" { locale-popup.show(); } else { update-dialog.show(); } }
     callback show-backup-popup(string);
-    show-backup-popup(name) => { if name == "close" { backup-alert.close(); dav-form.close(); restore-option-popup.close(); restore-strategy-popup.close(); general-input.close(); } else if name == "alert" { backup-alert.show(); } else if name == "form" { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; dav-form.show(); } else if name == "option" { restore-option-popup.show(); } else if name == "strategy" { restore-strategy-popup.show(); } else if name == "file" { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
+    show-backup-popup(name) => { if name == "close" { backup-alert.close(); dav-form.close(); restore-option-popup.close(); restore-strategy-popup.close(); general-input.close(); } else if name == "alert" { backup-alert.show(); } else if name == "form" { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; root.open-dav-form(); } else if name == "option" { restore-option-popup.show(); } else if name == "strategy" { restore-strategy-popup.show(); } else if name == "file" { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; root.open-general-input(); } }
     in-out property <string> override-text;
     in-out property <bool> allow-lan;
     // general/overrides.dart, dns.dart DnsView(), network.dart TunSection:
@@ -2039,7 +2039,7 @@ export component AppWindow inherits Window {
                     if !root.live-top-consent && root.core-phase != "starting": Image { source:root.core-phase == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.core-phase == "stopped" ? LiveColors.on-error-container : LiveColors.on-success-container; width:24px; height:24px; x:10px; y:10px; }
                     // _LiveStatusPill: how many statuses there are beside others.
                     if root.live-pill-count > 1: Text { x:38px; height:parent.height; text:root.live-pill-count; vertical-alignment:center; font-weight:600; color:root.core-phase == "stopped" ? LiveColors.on-error-container : white; }
-                    TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; live-status.show(); } }
+                    TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
                 }
             }
             if root.error-message != "" && root.page != 20: Card {
@@ -2542,13 +2542,13 @@ export component AppWindow inherits Window {
                     Heading { text: @tr("入站"); }
                     Card { height: inbound-rows.preferred-height; inbound-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         MenuRow { label: @tr("端口"); detail: root.port-mixed > 0 ? "" + root.port-mixed : @tr("由外部内核决定"); has-submenu: false; opacity: root.port-mixed > 0 ? 1 : 0.6;
-                            clicked => { if root.port-mixed > 0 { root.port-edit = [root.port-mixed, root.port-others[0], root.port-others[1], root.port-others[2], root.port-others[3]]; root.port-issue = ""; root.port-issue-index = -1; port-form.show(); } } }
+                            clicked => { if root.port-mixed > 0 { root.port-edit = [root.port-mixed, root.port-others[0], root.port-others[1], root.port-others[2], root.port-others[3]]; root.port-issue = ""; root.port-issue-index = -1; root.open-port-form(); } } }
                         SwitchRow { label: @tr("局域网代理"); checked: root.allow-lan; enabled: !root.busy; toggled => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
                         SwitchRow { label: @tr("外部控制器"); checked: root.external-controller; enabled: !root.busy && (root.owned-core || !root.connected); toggled => { root.tool-action("controller", "enable", root.external-controller ? "false" : "true", "", ""); } }
-                        if root.external-controller: MenuRow { label: @tr("外部控制器密钥"); detail: root.controller-secret; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "controller-secret"; root.general-input-title = "外部控制器密钥"; root.general-input-value = root.controller-secret; root.general-input-error = ""; general-input.show(); } }
+                        if root.external-controller: MenuRow { label: @tr("外部控制器密钥"); detail: root.controller-secret; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "controller-secret"; root.general-input-title = "外部控制器密钥"; root.general-input-value = root.controller-secret; root.general-input-error = ""; root.open-general-input(); } }
                         SwitchRow { label: @tr("认证"); checked: root.auth-enabled; enabled: !root.busy; toggled => { root.tool-action("network", "authentication", root.auth-enabled ? "false" : "true", "", ""); } }
-                        if root.auth-enabled: MenuRow { label: @tr("账号"); detail: root.auth-username; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; general-input.show(); } }
-                        if root.auth-enabled: MenuRow { label: @tr("密码"); detail: root.auth-password; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; general-input.show(); } }
+                        if root.auth-enabled: MenuRow { label: @tr("账号"); detail: root.auth-username; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; root.open-general-input(); } }
+                        if root.auth-enabled: MenuRow { label: @tr("密码"); detail: root.auth-password; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; root.open-general-input(); } }
                     } }
                     Caption { text: @tr("外部控制器监听 9090 端口。"); wrap: word-wrap; }
                     Heading { text: @tr("连接"); }
@@ -2585,7 +2585,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout { height: 40px; spacing: 8px;
                     Rectangle { horizontal-stretch: 1; }
                     if root.ua-entries.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
-                    IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; ua-entry.show(); } }
+                    IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; root.open-ua-entry(); } }
                 }
                 ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: ua-scroll.visible-width; alignment: start;
                     Rectangle { height: 58px;
@@ -2604,7 +2604,7 @@ export component AppWindow inherits Window {
                                 VerticalLayout { horizontal-stretch: 1; alignment: center; Rectangle { clip: true; height: min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale); ua-text := Text { y: 0px; width: parent.width; text: ua; color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; } } }
                                 if root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-up.svg"); label: @tr("上移"); enabled: index > 0 && !root.busy; clicked => { root.tool-action("requests","move",index + " " + (index - 1),"",""); } }
                                 if root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: index < root.ua-entries.length - 1 && !root.busy; clicked => { root.tool-action("requests","move",index + " " + (index + 1),"",""); } }
-                                if !root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/edit.svg"); label: @tr("编辑"); clicked => { root.ua-edit-old = ua; root.ua-edit-value = ua; root.ua-error = ""; ua-entry.show(); } }
+                                if !root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/edit.svg"); label: @tr("编辑"); clicked => { root.ua-edit-old = ua; root.ua-edit-value = ua; root.ua-error = ""; root.open-ua-entry(); } }
                             }
                             ua-touch := TouchArea { width: parent.width - (root.ua-sorting ? 104px : 56px); x: 0px; mouse-cursor: pointer;
                                 clicked => { root.tool-action("requests","select",ua,"",""); }
@@ -2638,10 +2638,10 @@ export component AppWindow inherits Window {
                                 }
                             }
                             VerticalLayout { alignment: center;
-                                Action { label: root.dav-bound ? @tr("编辑") : @tr("绑定"); least: 72px; clicked => { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; root.dav-error = ""; dav-form.show(); } }
+                                Action { label: root.dav-bound ? @tr("编辑") : @tr("绑定"); least: 72px; clicked => { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; root.dav-error = ""; root.open-dav-form(); } }
                             }
                         }
-                        if root.dav-bound: MenuRow { label: @tr("文件"); detail: root.dav-file; has-submenu: false; clicked => { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; general-input.show(); } }
+                        if root.dav-bound: MenuRow { label: @tr("文件"); detail: root.dav-file; has-submenu: false; clicked => { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; root.open-general-input(); } }
                         if root.dav-bound: MenuRow { label: @tr("备份"); has-submenu: false; clicked => { root.tool-action(root.backup-upstream ? "dav-backup-upstream" : "dav-backup", "", "", "", ""); } }
                         if root.dav-bound: MenuRow { label: @tr("恢复"); has-submenu: false; clicked => { root.restore-target = "dav"; restore-option-popup.show(); } }
                     } }
@@ -2674,7 +2674,7 @@ export component AppWindow inherits Window {
                 if root.app-override-page == "custom": Rectangle { vertical-stretch: 1; }
                 if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                     Card { height: mitm-section.preferred-height; mitm-section := VerticalLayout { spacing: 0px;
-                        HorizontalLayout { padding-left: 22px; padding-right: 22px; height: 56px; spacing: 12px; Text { text: @tr("HTTPS 解密"); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; } Toggle { y: (56px - self.height) / 2; checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { mitm-enable-confirm.show(); } } } }
+                        HorizontalLayout { padding-left: 22px; padding-right: 22px; height: 56px; spacing: 12px; Text { text: @tr("HTTPS 解密"); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; } Toggle { y: (56px - self.height) / 2; checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } } }
                         MenuRow { label: @tr("模块"); detail: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.page = 20; root.navigate(20); } }
                         MenuRow { label: @tr("主机名"); detail: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.page = 23; root.navigate(23); } }
                         MenuRow { label: @tr("选项"); clicked => { root.page = 18; root.navigate(18); } }
@@ -2846,7 +2846,7 @@ export component AppWindow inherits Window {
                     Heading { text: @tr("选项"); }
                     Card { height: developer-rows.preferred-height; developer-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         MenuRow { label: @tr("日志测试"); has-submenu: false; clicked => { root.tool-action("logs-test", "", "", "", ""); } }
-                        MenuRow { label: @tr("实时状态卡片测试"); has-submenu: false; clicked => { root.live-asking = false; root.live-front = 0; root.live-preview = true; live-status.show(); } }
+                        MenuRow { label: @tr("实时状态卡片测试"); has-submenu: false; clicked => { root.live-asking = false; root.live-front = 0; root.live-preview = true; root.open-live-status(); } }
                         MenuRow { label: @tr("清除数据"); has-submenu: false; clicked => { clear-data-confirm.show(); } }
                         MenuRow { label: @tr("修剪缓存"); has-submenu: false; clicked => { root.tool-action("prune-cache", "", "", "", ""); } }
                     } }
@@ -2880,7 +2880,7 @@ export component AppWindow inherits Window {
                         }
                         cert-touch := TouchArea { x: 0px; width: parent.width - 150px; mouse-cursor: pointer; clicked => { if root.mitm-trusted { mitm-cert-details.show(); } else { root.tool-action("mitm-trust", "", "", "", ""); } } }
                     }
-                    if root.mitm-fingerprint != "": MenuRow { label: @tr("重新生成证书"); danger: true; has-submenu: false; clicked => { mitm-regenerate-confirm.show(); } }
+                    if root.mitm-fingerprint != "": MenuRow { label: @tr("重新生成证书"); danger: true; has-submenu: false; clicked => { root.open-mitm-regenerate-confirm(); } }
                 } }
                 if root.mitm-fingerprint != "" && !root.mitm-trusted: Caption { text: @tr("点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"); wrap: word-wrap; }
                 Card { height: 56px; MenuRow { label: @tr("抓包"); detail: root.mitm-enabled && root.mitm-capture ? @tr("已开启") : @tr("已关闭"); clicked => { root.page = 22; root.navigate(22); } } }
@@ -2913,13 +2913,13 @@ export component AppWindow inherits Window {
                     if root.mitm-host-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { host-add-menu.show(); }
                         host-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
-                                MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { host-add-menu.close(); root.mitm-host-edit-index = -1; root.mitm-host-edit-value = ""; root.mitm-host-error = ""; mitm-host-entry.show(); } }
+                                MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { host-add-menu.close(); root.mitm-host-edit-index = -1; root.mitm-host-edit-value = ""; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
                                 MenuRow { height: 44px; label: @tr("快速编辑"); has-submenu: false; clicked => { host-add-menu.close(); root.mitm-host-quick-text = root.mitm-hosts; mitm-host-quick.show(); } }
                             } }
                         }
                     }
                     if root.mitm-host-selected > 0: Text { horizontal-stretch: 1; text: @tr("已选择 {} 项", root.mitm-host-selected); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; }
-                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { mitm-host-delete.show(); } }
+                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.open-mitm-host-delete(); } }
                     if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.mitm-host("select-all", "", ""); } }
                     if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.mitm-host("clear", "", ""); } }
                 }
@@ -2934,7 +2934,7 @@ export component AppWindow inherits Window {
                                 if root.mitm-host-sorting && root.mitm-host-selected == 0: IconAction { y: 8px; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: row.index < root.mitm-host-count - 1 && !root.busy; clicked => { root.mitm-host("move", row.index, "down"); } }
                             }
                             host-touch := TouchArea { width: root.mitm-host-sorting && root.mitm-host-selected == 0 ? parent.width - 96px : parent.width; x: 0px; mouse-cursor: pointer;
-                                clicked => { if root.mitm-host-selected > 0 { root.mitm-host("toggle", row.index, ""); } else { root.mitm-host-edit-index = row.index; root.mitm-host-edit-value = row.text; root.mitm-host-error = ""; mitm-host-entry.show(); } }
+                                clicked => { if root.mitm-host-selected > 0 { root.mitm-host("toggle", row.index, ""); } else { root.mitm-host-edit-index = row.index; root.mitm-host-edit-value = row.text; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.mitm-host("toggle", row.index, ""); } }
                             }
                         }
@@ -2952,13 +2952,13 @@ export component AppWindow inherits Window {
                     if root.hosts-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { hosts-add-menu.show(); }
                         hosts-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
-                                MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { hosts-add-menu.close(); root.hosts-edit-index = -1; root.hosts-edit-key = ""; root.hosts-edit-value = ""; root.hosts-error = ""; hosts-entry.show(); } }
+                                MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { hosts-add-menu.close(); root.hosts-edit-index = -1; root.hosts-edit-key = ""; root.hosts-edit-value = ""; root.hosts-error = ""; root.open-hosts-entry(); } }
                                 MenuRow { height: 44px; label: @tr("快速编辑"); has-submenu: false; clicked => { hosts-add-menu.close(); root.hosts-quick-text = root.hosts("text", "", ""); root.hosts-quick-error = ""; hosts-quick.show(); } }
                             } }
                         }
                     }
                     if root.hosts-selected > 0: Text { horizontal-stretch: 1; text: @tr("已选择 {} 项", root.hosts-selected); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; }
-                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { hosts-delete.show(); } }
+                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.open-hosts-delete(); } }
                     if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.hosts("select-all", "", ""); } }
                     if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.hosts("clear", "", ""); } }
                 }
@@ -2976,7 +2976,7 @@ export component AppWindow inherits Window {
                                 if root.hosts-sorting && root.hosts-selected == 0: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: row.index < root.hosts-count - 1 && !root.busy; clicked => { root.hosts("move", row.index, "down"); } }
                             }
                             hosts-touch := TouchArea { width: root.hosts-sorting && root.hosts-selected == 0 ? parent.width - 96px : parent.width; x: 0px; mouse-cursor: pointer;
-                                clicked => { if root.hosts-selected > 0 { root.hosts("toggle", row.index, ""); } else { root.hosts-edit-index = row.index; root.hosts-edit-key = row.key; root.hosts-edit-value = row.value; root.hosts-error = ""; hosts-entry.show(); } }
+                                clicked => { if root.hosts-selected > 0 { root.hosts("toggle", row.index, ""); } else { root.hosts-edit-index = row.index; root.hosts-edit-key = row.key; root.hosts-edit-value = row.value; root.hosts-error = ""; root.open-hosts-entry(); } }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.hosts("toggle", row.index, ""); } }
                             }
                         }
@@ -3005,7 +3005,7 @@ export component AppWindow inherits Window {
                         if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.on-demand("select-all", "", ""); } }
                         if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.on-demand("clear", "", ""); } }
                         if root.on-demand-selected == 0 && root.on-demand-rows.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.on-demand-sorting; clicked => { root.on-demand-sorting = !root.on-demand-sorting; } }
-                        if root.on-demand-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.on-demand-edit-old = ""; root.on-demand-edit-value = ""; root.on-demand-error = ""; on-demand-entry.show(); } }
+                        if root.on-demand-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.on-demand-edit-old = ""; root.on-demand-edit-value = ""; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                     }
                     if root.on-demand-rows.length == 0: Rectangle { height: 120px; Caption { text: @tr("SSIDs为空"); horizontal-alignment: center; vertical-alignment: center; } }
                     for row in root.on-demand-rows: Rectangle { height: 58px;
@@ -3017,7 +3017,7 @@ export component AppWindow inherits Window {
                                 if root.on-demand-sorting && root.on-demand-selected == 0: IconAction { y: 8px; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: row.index < root.on-demand-rows.length - 1 && !root.busy; clicked => { root.on-demand("move", row.index, row.index + 1); } }
                             }
                             od-touch := TouchArea { width: root.on-demand-sorting && root.on-demand-selected == 0 ? parent.width - 96px : parent.width; x: 0px; mouse-cursor: pointer;
-                                clicked => { if root.on-demand-selected > 0 { root.on-demand("toggle", row.index, ""); } else { root.on-demand-edit-old = row.text; root.on-demand-edit-value = row.text; root.on-demand-error = ""; on-demand-entry.show(); } }
+                                clicked => { if root.on-demand-selected > 0 { root.on-demand("toggle", row.index, ""); } else { root.on-demand-edit-old = row.text; root.on-demand-edit-value = row.text; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                                 // SelectedDecorationListItem's long press: a right click here.
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.on-demand("toggle", row.index, ""); } }
                             }
@@ -3657,6 +3657,25 @@ export component AppWindow inherits Window {
     }
     // The same for the dialog in front, as its cancel button; the quick
     // editors keep their text.
+    // Slint resets a popup's is-open through the element that called show().
+    // A menu or row is gone by then, so every dialog opens from the root.
+    function open-ua-entry() { ua-entry.show(); }
+    function open-mitm-enable-confirm() { mitm-enable-confirm.show(); }
+    function open-mitm-host-entry() { mitm-host-entry.show(); }
+    function open-mitm-host-delete() { mitm-host-delete.show(); }
+    function open-port-form() { port-form.show(); }
+    function open-dav-form() { dav-form.show(); }
+    function open-general-input() { general-input.show(); }
+    function open-hosts-entry() { hosts-entry.show(); }
+    function open-hosts-delete() { hosts-delete.show(); }
+    function open-on-demand-entry() { on-demand-entry.show(); }
+    function open-mitm-regenerate-confirm() { mitm-regenerate-confirm.show(); }
+    function open-mitm-export-confirm() { mitm-export-confirm.show(); }
+    function open-live-status() { live-status.show(); }
+    function open-profile-age-key-popup() { profile-age-key-popup.show(); }
+    function open-profile-file-popup() { profile-file-popup.show(); }
+    function open-profile-editor() { profile-editor.show(); }
+    function open-configuration-popup() { configuration-popup.show(); }
     public function escape-dialog() -> bool {
         if ua-entry.is-open { ua-entry.close(); return true; }
         if mitm-enable-confirm.is-open { mitm-enable-confirm.close(); return true; }

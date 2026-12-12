@@ -2427,7 +2427,14 @@ ipv6: true
     hotkeys.shutdown(app);
     let _ = std::fs::remove_dir_all(&icon_set_dir);
     // Escape steps back and Ctrl+F opens the page's search, then its focus.
-    assert!(app.invoke_escape_dialog(), "the geo link's dialog was still open");
+    // Escape closes one open dialog at a time, and no more than are open.
+    let dialogs = || slint::private_unstable_api::re_exports::WindowInner::from_pub(app.window()).active_popups().len();
+    let open = dialogs();
+    assert!(open > 0, "the geo link's dialog was still open");
+    for left in (0..open).rev() {
+        assert!(app.invoke_escape_dialog());
+        assert_eq!(dialogs(), left);
+    }
     assert!(!app.invoke_escape_dialog());
     app.set_page(26);
     assert!(app.invoke_find_shortcut() && app.get_hosts_searching());
