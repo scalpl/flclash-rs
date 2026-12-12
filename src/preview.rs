@@ -1577,6 +1577,11 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     }
     click(925.0, 263.0);
     frame(app, surface, dir, "configuration-custom-rule-form")?;
+    // rules.dart _handleSelectedType: the types over what they match.
+    click(600.0, 157.0);
+    frame(app, surface, dir, "configuration-custom-rule-types")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: slint::platform::Key::Escape.into() });
     app.invoke_configuration_rule_form("choice".into(), "action".into(), "RULE-SET".into());
     app.invoke_configuration_rule_form("choice".into(), "rule-set".into(), "ads".into());
     let code = app.invoke_configuration_rule_form("toggle".into(), "src".into(), "true".into());
@@ -3648,6 +3653,9 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 
 /// general.dart (v0.9.5): the six sections, the 用户代理 list and the logs
 /// page's menu with 日志级别.
+/// disclaimerNoServiceStatement.
+const STATEMENT: &str = "本软件自身不提供任何代理服务器、节点、订阅、机场或网络接入服务，也不与任何此类服务的提供者存在合作、代理或担保关系。";
+
 pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
@@ -3657,6 +3665,23 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
+    // The first start's consent, and the statement to restate.
+    crate::disclaimer::install(&app);
+    app.set_consent_open(true);
+    frame(&app, &surface, dir, "consent")?;
+    for (typed, name) in [("", "consent-restate"), ("别的内容", "consent-mismatch"), (STATEMENT, "consent-restated")] {
+        app.set_consent_restating(true);
+        app.set_consent_typed(typed.into());
+        frame(&app, &surface, dir, name)?;
+    }
+    app.set_dark(true);
+    frame(&app, &surface, dir, "consent-restated-dark")?;
+    app.set_consent_restating(false);
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "consent-narrow-dark")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_dark(false);
+    app.set_consent_open(false);
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let sink = calls.clone();
     app.on_tool_action(move |action, a, b, _, _| sink.borrow_mut().push(format!("{action} {a} {b}")));
@@ -3987,6 +4012,10 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     use slint::platform::PointerEventButton::{Left, Right};
     press(1011.0, 160.0, Left);
     frame(&app, &surface, dir, "connections-detail-info")?;
+    // trackerDetailMenuItems behind the head's ⋯.
+    press(1120.0, 114.0, Left);
+    frame(&app, &surface, dir, "connections-detail-menu")?;
+    press(700.0, 700.0, Left);
     press(774.0, 160.0, Left);
     press(275.0, 154.0, Left);
     frame(&app, &surface, dir, "connections-status-menu")?;

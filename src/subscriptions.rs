@@ -122,22 +122,6 @@ pub fn disposition_name(value: &str) -> Option<String> {
         .filter(|s| !s.trim().is_empty())
         .or_else(|| plain.filter(|s| !s.trim().is_empty()))
 }
-fn network_error(error: reqwest::Error) -> anyhow::Error {
-    #[cfg(test)]
-    let error = {
-        let clean = error.without_url();
-        eprintln!("subscription test transport: {clean:?}");
-        clean
-    };
-    // Never put subscription URLs or proxy credentials into UI errors or logs.
-    anyhow::anyhow!(if error.is_timeout() {
-        "订阅下载超时"
-    } else if error.is_connect() {
-        "订阅连接失败，请检查网络"
-    } else {
-        "订阅下载失败，请检查网络、证书或服务器响应"
-    })
-}
 fn wait<T>(
     runtime: &tokio::runtime::Runtime,
     cancel: &AtomicBool,
@@ -151,7 +135,7 @@ fn wait<T>(
         if let Ok(result) = runtime.block_on(async {
             tokio::time::timeout(Duration::from_millis(100), future.as_mut()).await
         }) {
-            return result.map_err(network_error);
+            return result.map_err(crate::network_error::transport);
         }
     }
 }
@@ -382,10 +366,9 @@ pub fn download_import(url: &str, proxy: Option<&str>) -> Result<Vec<u8>> {
         .get(parsed)
         .header("User-Agent", crate::http_prefs::user_agent())
         .send()
-        // Never echo the URL, which may carry a token.
-        .map_err(|_| anyhow::anyhow!("下载失败，请检查网络、证书或地址"))?;
+        .map_err(crate::network_error::transport)?;
     if !response.status().is_success() {
-        bail!("服务器返回 HTTP {}", response.status().as_u16());
+        return Err(crate::network_error::status(response.status().as_u16()));
     }
     let mut bytes = Vec::new();
     response
@@ -514,7 +497,7 @@ fn fetch(
         }
         let client = runtime
             .block_on(async { builder.build() })
-            .map_err(network_error)?;
+            .map_err(crate::network_error::transport)?;
         let mut response = wait(
             &runtime,
             cancel,
@@ -524,7 +507,7 @@ fn fetch(
                 .send(),
         )?;
         if !response.status().is_success() {
-            bail!("订阅服务器返回 HTTP {}", response.status().as_u16());
+            return Err(crate::network_error::status(response.status().as_u16()));
         }
         let suggested_name = response
             .headers()

@@ -21,7 +21,7 @@ GLYPHS = {
     "radar": "radar", "memory": "memory", "swap": "swap", "sliders": "sliders",
     "wifi": "wifi", "wifiOff": "wifi-off", "target": "target", "rules": "rules",
     "arrowUp": "arrow-up", "arrowDown": "arrow-down", "sync": "sync",
-    "copy": "copy", "eye": "eye",
+    "copy": "copy", "eye": "eye", "gavel": "gavel",
 }
 
 

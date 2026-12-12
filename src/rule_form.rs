@@ -272,7 +272,7 @@ impl RuleForm {
         let header = |title: &str| Row { kind: "header".into(), title: title.into(), ..Default::default() };
         let mut rows = vec![header("基础信息")];
         let actions: Vec<String> = crate::configuration::ACTIONS.iter().filter(|a| **a != "SUB-RULE").map(|a| a.to_string()).collect();
-        rows.push(Row { kind: "choice".into(), key: "action".into(), title: "代理类型".into(), value: r.action.clone(), choices: actions, ..Default::default() });
+        rows.push(Row { kind: "rule-type".into(), key: "action".into(), title: "代理类型".into(), value: r.action.clone(), choices: actions, ..Default::default() });
         if r.action == "RULE-SET" {
             let mut choices = vec!["请选择规则集".to_string()];
             choices.extend(self.context.rule_sets.iter().cloned());

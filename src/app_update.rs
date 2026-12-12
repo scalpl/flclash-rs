@@ -278,12 +278,12 @@ pub fn latest_release(site: &str) -> Result<Release> {
     }
     let response = client(false)?
         .get(format!("{}/{REPOSITORY}/releases/latest", site.trim_end_matches('/')))
-        .send()?;
+        .send().map_err(crate::network_error::transport)?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         bail!("还没有发布版本");
     }
     if response.status().is_client_error() || response.status().is_server_error() {
-        bail!("无法读取最新发布：HTTP {}", response.status().as_u16());
+        return Err(crate::network_error::status(response.status().as_u16()));
     }
     let location = response
         .headers()
@@ -329,9 +329,10 @@ pub fn newest_of_all(site: &str) -> Result<Release> {
     }
     let feed = client(true)?
         .get(format!("{}/{REPOSITORY}/releases.atom", site.trim_end_matches('/')))
-        .send()?
-        .error_for_status()?
-        .text()?;
+        .send()
+        .and_then(|response| response.error_for_status())
+        .and_then(|response| response.text())
+        .map_err(crate::network_error::transport)?;
     let tags = feed_tags(&feed);
     let tag = tags_newest_first(tags.iter().map(String::as_str)).into_iter().next().context("还没有发布版本")?;
     Ok(Release { tag, body: None })

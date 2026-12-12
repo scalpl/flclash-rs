@@ -1,0 +1,104 @@
+// disclaimer.dart: the terms, and on first start the consent that asks for
+// the key statement to be typed out.
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Appearance } from "appearance.slint";
+import { Colors } from "configuration.slint";
+
+// 2 the whole statement, 1 a part of it so far, 0 something else.
+export global Disclaimer { pure callback restated(string, string) -> int; }
+
+component DisclaimerTerm inherits VerticalLayout {
+    in property <int> index;
+    in property <string> title;
+    in property <string> content;
+    padding-top: 28px; spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Colors.card; Text { text: root.index; color: Colors.muted; font-size: 12px * Appearance.text-scale; font-weight: 600; } }
+        Text { text: root.title; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+    }
+    Text { text: root.content; color: Colors.muted; font-size: 15px * Appearance.text-scale; wrap: word-wrap; }
+}
+
+export component DisclaimerTerms inherits VerticalLayout {
+    out property <string> statement: @tr("本软件自身不提供任何代理服务器、节点、订阅、机场或网络接入服务，也不与任何此类服务的提供者存在合作、代理或担保关系。");
+    Rectangle {
+        border-radius: 24px; background: Colors.card;
+        HorizontalLayout {
+            padding: 20px; spacing: 16px;
+            VerticalLayout { alignment: start; Image { width: 28px; height: 28px; source: @image-url("icons/gavel.svg"); colorize: Colors.accent; } }
+            Text { text: @tr("在使用 FlClash（以下简称“本软件”）前，请仔细阅读并充分理解本声明。点击“同意”表示你已阅读并理解以下内容；如不想继续，可点击“退出”。"); color: Colors.muted; font-size: 15px * Appearance.text-scale; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+    }
+    DisclaimerTerm { index: 1; title: @tr("软件性质"); content: @tr("本软件是基于 Clash.Meta（mihomo）内核的开源网络代理客户端，仅提供配置管理、规则分流与流量转发等本地工具功能。") + "\n\n" + root.statement; }
+    DisclaimerTerm { index: 2; title: @tr("使用说明"); content: @tr("任何人基于本软件开展的商业活动，包括付费分发、捆绑销售或作为商业服务的组成部分，均与本软件的开发者无关，开发者不为其提供背书、支持或担保。\n\n你须自行遵守所在国家或地区的法律法规，因违法使用本软件产生的后果由你自行承担。"); }
+    DisclaimerTerm { index: 3; title: @tr("用户责任"); content: @tr("你应自行确认使用本软件在你所在国家或地区是合法的，并对使用本软件的全部行为及其后果独立承担法律责任。\n\n你导入的订阅、节点与配置由你自行选择和判断，其来源是否合法、内容是否安全、服务是否稳定，均由你与相关提供者自行负责。"); }
+    DisclaimerTerm { index: 4; title: @tr("第三方内容"); content: @tr("订阅链接、配置文件、规则集、脚本、外部资源及外部链接均由第三方提供，开发者无法也不会对其合法性、准确性、安全性和可用性进行审查或担保。\n\n因使用第三方内容导致的数据泄露、财产损失、账号封禁或其他任何损失，由你与第三方自行解决，开发者不承担任何责任。"); }
+    DisclaimerTerm { index: 5; title: @tr("无担保声明"); content: @tr("本软件按“现状”和“可用”的原则提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途适用性、不侵权以及持续可用、无错误、无安全漏洞的担保。\n\n开发者不保证本软件能满足你的需求，也不保证本软件的运行不会中断或不会出现错误。"); }
+    DisclaimerTerm { index: 6; title: @tr("责任限制"); content: @tr("在适用法律允许的最大范围内，开发者及所有贡献者均不对因使用或无法使用本软件而产生的任何直接、间接、偶然、特殊、惩罚性或后果性损害承担责任，包括但不限于数据丢失、设备损坏、网络异常、业务中断、利润损失或因此引起的任何法律纠纷，即使已被告知发生此类损害的可能性。"); }
+    DisclaimerTerm { index: 7; title: @tr("数据收集与隐私"); content: @tr("本软件不会收集或上传你的订阅地址、节点信息、配置内容、访问的网站、连接记录、流量内容和日志，这些数据仅保存在你的设备本地，开发者无法获取。\n\n本软件只会在你使用相应功能时访问外部网络，例如更新订阅时访问你提供的订阅地址、检查更新时访问本项目的发布页。\n\n本软件在所有平台上均未集成任何数据统计或崩溃上报服务。"); }
+    DisclaimerTerm { index: 8; title: @tr("开源协议"); content: @tr("本软件以 GPL-3.0 协议开源，你可以依该协议运行、研究、修改和分发本软件；分发本软件或其修改版本时，须同样以 GPL-3.0 协议提供源代码并保留原有的版权声明。\n\n本软件包含的第三方组件（包括 Clash.Meta 内核）分别遵循其各自的开源协议。基于本软件修改或分发的版本所产生的任何问题，与原作者无关。"); }
+    DisclaimerTerm { index: 9; title: @tr("声明变更"); content: @tr("本声明可能随版本更新而修订，以每个版本附带的内容为准。"); }
+    DisclaimerTerm { index: 10; title: @tr("与开源协议的关系"); content: @tr("本声明是对软件性质、风险与责任的说明，不是 GPL-3.0 之外的附加条款，也不限制该协议授予你的运行、复制、修改和分发等任何权利；两者不一致时，以 GPL-3.0 为准。"); }
+}
+
+component ConsentButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 40px * max(1, Appearance.text-scale); border-radius: self.height / 2; min-width: 96px;
+    background: root.primary ? Colors.accent : touch.has-hover ? Colors.side : transparent;
+    border-width: root.primary ? 0px : 1px; border-color: Colors.muted.with-alpha(0.5);
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    HorizontalLayout { padding-left: 20px; padding-right: 20px; Text { text: root.label; color: root.primary ? Colors.on-accent : Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; } }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component DisclaimerConsent inherits Rectangle {
+    callback agree;
+    callback decline;
+    in-out property <bool> restating;
+    in-out property <string> typed;
+    property <int> match: Disclaimer.restated(root.typed, terms.statement);
+    property <length> column: min(720px, root.width - 48px);
+    background: Colors.dark ? Appearance.page-dark : Appearance.page-light;
+    TouchArea { }
+    VerticalLayout {
+        body := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: body.visible-width; padding-left: (self.width - root.column) / 2; padding-right: self.padding-left; padding-top: 48px; padding-bottom: 32px; spacing: 20px; alignment: start;
+                Text { text: @tr("免责声明"); color: Colors.text; font-size: 22px * Appearance.text-scale; font-weight: 700; }
+                terms := DisclaimerTerms { }
+            }
+        }
+        HorizontalLayout {
+            padding-left: (root.width - root.column) / 2; padding-right: self.padding-left; padding-top: 12px; padding-bottom: 12px; spacing: 12px; alignment: end;
+            ConsentButton { label: @tr("退出"); clicked => { root.decline(); } }
+            ConsentButton { label: @tr("同意"); primary: true; clicked => { root.typed = ""; root.restating = true; } }
+        }
+    }
+    if root.restating: Rectangle {
+        background: #0006;
+        TouchArea { }
+        Rectangle {
+            width: min(480px, root.width - 48px); height: min(root.height - 48px, dialog.preferred-height); border-radius: 28px; background: Colors.card;
+            dialog := VerticalLayout {
+                padding: 24px; spacing: 14px;
+                Text { text: @tr("复述声明"); color: Colors.text; font-size: 20px * Appearance.text-scale; font-weight: 700; }
+                Text { text: @tr("为确认你已知悉，请在下方输入框中完整复述以下声明："); color: Colors.muted; font-size: 15px * Appearance.text-scale; wrap: word-wrap; }
+                Rectangle { border-radius: 16px; background: Colors.dark ? Colors.card.mix(white, 94%) : Appearance.page-light; VerticalLayout { padding: 12px; padding-left: 16px; padding-right: 16px; Text { text: terms.statement; color: Colors.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; } } }
+                field := TextEdit { height: 112px * max(1, Appearance.text-scale); text <=> root.typed; font-size: 15px * Appearance.text-scale; placeholder-text: @tr("在此输入上述声明"); init => { self.focus(); } }
+                Text { text: root.match == 0 ? @tr("与声明内容不一致") : ""; color: Colors.dark ? #ffb4ab : #ba1a1a; font-size: 13px * Appearance.text-scale; }
+                HorizontalLayout {
+                    spacing: 12px; alignment: end;
+                    ConsentButton { label: @tr("取消"); clicked => { root.restating = false; } }
+                    ConsentButton { label: @tr("确定"); primary: true; enabled: root.match == 2; clicked => { root.agree(); } }
+                }
+            }
+        }
+    }
+}

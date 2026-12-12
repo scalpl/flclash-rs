@@ -95,16 +95,9 @@ pub fn fetch(url: &str, proxy: Option<&str>) -> Result<String> {
         .get(url)
         .header("User-Agent", crate::http_prefs::user_agent())
         .send()
-        .map_err(|error| {
-            // Only test diagnostics: never print the resource URL or query.
-            #[cfg(test)]
-            eprintln!("script transport: {:?}", error.without_url());
-            #[cfg(not(test))]
-            let _ = error;
-            anyhow::anyhow!("脚本下载失败，请检查网络、证书或地址")
-        })?;
+        .map_err(crate::network_error::transport)?;
     if !response.status().is_success() {
-        bail!("脚本下载失败：HTTP {}", response.status().as_u16());
+        return Err(crate::network_error::status(response.status().as_u16()));
     }
     if response
         .content_length()

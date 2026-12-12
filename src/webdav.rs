@@ -335,7 +335,7 @@ impl Transport {
             if let Some(bytes) = &body {
                 request = request.header(reqwest::header::CONTENT_TYPE, "application/octet-stream").body(bytes.clone());
             }
-            let response = request.send().with_context(|| format!("WebDAV {method} {path} failed: no response"))?;
+            let response = request.send().map_err(crate::network_error::transport)?;
             let status = response.status().as_u16();
             if accept.contains(&status) {
                 return Ok(response);
@@ -367,8 +367,7 @@ impl Transport {
                     continue;
                 }
             }
-            let reason = response.status().canonical_reason().unwrap_or("");
-            bail!("WebDAV {method} {path} failed: {status} {reason}");
+            return Err(crate::network_error::status(status));
         }
     }
 }

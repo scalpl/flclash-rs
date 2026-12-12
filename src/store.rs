@@ -28,6 +28,8 @@ pub struct Settings {
     pub auto_run: Option<bool>,
     pub silent_launch: bool,
     pub auto_launch: bool,
+    /// appSetting.acceptedDisclaimerVersion.
+    pub accepted_disclaimer: u32,
     pub event_core: bool,
     pub proxy_layout: String,
     pub proxy_sort: String,
@@ -101,6 +103,7 @@ impl Default for Settings {
             auto_run: Some(false),
             silent_launch: false,
             auto_launch: false,
+            accepted_disclaimer: 0,
             event_core: true,
             proxy_layout: "列表".into(),
             proxy_sort: "默认".into(),
@@ -414,8 +417,9 @@ impl Store {
                 .build()?
                 .get(source)
                 .header("User-Agent", crate::http_prefs::user_agent())
-                .send()?
-                .error_for_status()?;
+                .send()
+                .and_then(|response| response.error_for_status())
+                .map_err(crate::network_error::transport)?;
             let mut content = Vec::new();
             response
                 .take(4 * 1024 * 1024 + 1)

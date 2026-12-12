@@ -43,6 +43,39 @@ component IconButton inherits Rectangle {
     touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;min-width:0px;}
+// rules.dart _handleSelectedType: every rule type over what it matches.
+export global RuleTypes {pure callback describe(string) -> string;pure callback index([string],string) -> int;}
+component RuleTypePicker inherits Rectangle {
+    in property <[string]> types;in property <string> value;in property <bool> enabled:true;callback selected(string);
+    property <length> row-height:20px + 36px * Appearance.text-scale;
+    // The choice rebuilds the rows around this one, so the popup closes first.
+    property <string> pending;
+    Timer {interval:1ms;running:root.pending!="";triggered=>{let type=root.pending;root.pending="";root.selected(type);}}
+    height:36px;border-radius:10px;background:touch.has-hover && root.enabled ? Colors.selected : Colors.side;
+    accessible-role:combobox;accessible-label:@tr("代理类型");accessible-value:root.value;accessible-enabled:root.enabled;accessible-action-default=>{if root.enabled {list.show();}}
+    HorizontalLayout {padding-left:12px;padding-right:10px;spacing:6px;
+        Text {text:root.value;color:Colors.text;font-size:14px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;overflow:elide;min-width:0px;}
+        Image {width:18px;source:@image-url("icons/chevron-down.svg");colorize:Colors.muted;image-fit:contain;}
+    }
+    touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{list.show();}}
+    list:=PopupWindow {x:0px;y:root.height + 4px;width:max(root.width,320px);height:min(400px,root.types.length * root.row-height + 16px);
+        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:14px;drop-shadow-color:#0003;
+            rows:=ScrollView {x:8px;y:8px;width:parent.width - 16px;height:parent.height - 16px;viewport-y:-clamp((root.index-of(root.value) - 2) * root.row-height,0px,max(0px,root.types.length * root.row-height - self.height));
+                VerticalLayout {width:rows.visible-width;alignment:start;
+                    for type in root.types: Rectangle {height:root.row-height;border-radius:12px;background:type==root.value ? Colors.selected : row-touch.has-hover ? Colors.side : transparent;
+                        accessible-role:list-item;accessible-label:type;accessible-item-selected:type==root.value;accessible-action-default=>{row-touch.clicked();}
+                        VerticalLayout {padding-left:12px;padding-right:12px;alignment:center;spacing:2px;
+                            Text {text:type;color:Colors.text;font-size:14px * Appearance.text-scale;font-weight:600;overflow:elide;}
+                            Text {text:I18n.t(RuleTypes.describe(type));color:Colors.muted;font-size:12px * Appearance.text-scale;overflow:elide;}
+                        }
+                        row-touch:=TouchArea {mouse-cursor:pointer;clicked=>{list.close();if type!=root.value {root.pending=type;}}}
+                    }
+                }
+            }
+        }
+    }
+    pure function index-of(type:string) -> int {return RuleTypes.index(root.types,type);}
+}
 /// custom_proxies.dart _EditCustomProxyView rows; edits go back to Rust.
 export component ProxyFormRowView inherits Rectangle {
     in property <ProxyFormRow> entry;in property <bool> busy;callback edit(string,string,string);
@@ -77,6 +110,7 @@ export component ProxyFormRowView inherits Rectangle {
             }
             icon-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.edit("icon-pick",root.entry.key,root.entry.value);}}
         }
+        if root.entry.kind=="rule-type": RuleTypePicker {horizontal-stretch:1;enabled:!root.busy;types:root.entry.choices;value:root.entry.value;selected(v)=>{root.edit("choice",root.entry.key,v);}}
         if root.entry.kind=="choice": ComboBox {min-height:32px;max-height:32px;horizontal-stretch:1;enabled:!root.busy;model:root.entry.choices;current-value:root.entry.value;selected(v)=>{root.edit("choice",root.entry.key,v);}}
         if (root.entry.kind=="list" || root.entry.kind=="map") && root.subpages: field-row:=Rectangle {horizontal-stretch:1;height:36px;border-radius:10px;background:field-touch.has-hover ? Colors.side : transparent;
             HorizontalLayout {padding-left:8px;padding-right:6px;spacing:6px;alignment:end;
@@ -761,7 +795,7 @@ export component ConfigurationView inherits Rectangle {
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;
             Label {text:root.draft-rule-id=="" ? @tr("添加规则") : @tr("编辑规则");font-size: 20px * Appearance.text-scale;font-weight:700;}
             ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
-                Label {text:@tr("类型");}ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:root.actions;current-value<=>root.draft-action;}
+                Label {text:@tr("类型");}RuleTypePicker {enabled:!root.busy;types:root.actions;value:root.draft-action;selected(v)=>{root.draft-action=v;}}
                 Label {text:@tr("内容");}LineEdit {min-height:36px;max-height:36px;text<=>root.draft-content;enabled:!root.busy && root.draft-action!="MATCH";}
                 // RuleForm (v0.9.4 c8b34f2): basic targets, the known custom
                 // exits, then 自定义出口 with a name field of its own.

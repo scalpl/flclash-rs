@@ -327,9 +327,9 @@ pub fn download(url: &str, proxy: Option<&str>) -> Result<String> {
     if let Some(proxy) = proxy {
         client = client.proxy(reqwest::Proxy::all(proxy)?);
     }
-    let response = client.build()?.get(url).send().map_err(|_| anyhow::anyhow!("图标集下载失败"))?;
+    let response = client.build()?.get(url).send().map_err(crate::network_error::transport)?;
     if !response.status().is_success() {
-        bail!("图标集下载失败：HTTP {}", response.status().as_u16());
+        return Err(crate::network_error::status(response.status().as_u16()));
     }
     let mut bytes = Vec::new();
     response.take(MAX_DOCUMENT as u64 + 1).read_to_end(&mut bytes).context("读取图标集失败")?;

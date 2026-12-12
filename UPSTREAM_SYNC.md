@@ -449,3 +449,11 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 设置 `serviceOrder / disabledServices / hideIp` 随原版格式备份导入导出。
 - 内核运行后策略组 / 代理 / 规则数量取自运行时配置文件；外部控制器取自 API。
 - 检查：`--render-dashboard-preview <目录>`。
+
+## 错误说明、规则类型说明与首次确认（2026-12-13）
+
+- `common/network_error.dart` → `src/network_error.rs`：超时、域名解析、连接、TLS 与 HTTP 状态各有说明，用于订阅、资源、图标、更新检查与 WebDAV；说明里不出现链接（可能带令牌）。MITM 模块下载沿用原有文字。
+- `enum.dart:RuleAction.getDesc`、`views/profiles/custom/rules.dart:_handleSelectedType` → `configuration.rs:describe` 与 `ui/configuration.slint:RuleTypePicker`，自定义规则与附加规则共用；原版为滑入的选择页，这里是下拉列表。
+- `views/disclaimer.dart`、`bootstrap.dart:_handlerDisclaimer` → `ui/disclaimer.slint`、`src/disclaimer.rs`；设置 `accepted_disclaimer` 对应 `acceptedDisclaimerVersion`，不随备份往返。旧版本升级后首次启动也会询问一次，`--smoke-test` 与 `--verify-session` 不询问。
+- `features/connection/tracker_menu.dart:trackerDetailMenuItems`、`tracker_texts.dart:trackerSummaryText` → 连接详情右上角菜单（复制主机 / 目标地址 / 摘要）与 `connections_ui.rs:summary_text`。
+- 快捷键缺少修饰键与重复占用的提示改用原版措辞。

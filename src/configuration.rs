@@ -101,6 +101,48 @@ pub const ACTIONS: &[&str] = &[
     "SUB-RULE",
     "MATCH",
 ];
+/// RuleAction.getDesc, under each type in the picker.
+pub fn describe(action: &str) -> &'static str {
+    match action {
+        "DOMAIN" => "匹配完整域名",
+        "DOMAIN-SUFFIX" => "匹配域名后缀",
+        "DOMAIN-KEYWORD" => "匹配域名关键字",
+        "DOMAIN-REGEX" => "使用域名正则表达式匹配",
+        "DOMAIN-WILDCARD" => "通配符匹配，仅支持*和?通配符",
+        "GEOSITE" => "匹配 Geosite 内的域名",
+        "IP-CIDR" => "匹配 IP 地址范围",
+        "IP-CIDR6" => "匹配 IP 地址范围，IP-CIDR6 只是一个别名",
+        "IP-SUFFIX" => "匹配 IP 后缀范围",
+        "IP-ASN" => "匹配 IP 所属 ASN",
+        "GEOIP" => "匹配 IP 所属国家代码",
+        "SRC-GEOIP" => "匹配来源 IP 所属国家代码",
+        "SRC-IP-ASN" => "匹配来源 IP 所属 ASN",
+        "SRC-IP-CIDR" => "匹配来源 IP 地址范围",
+        "SRC-IP-SUFFIX" => "匹配来源 IP 后缀范围",
+        "DST-PORT" => "匹配请求目标端口范围",
+        "SRC-PORT" => "匹配请求来源端口范围",
+        "IN-PORT" => "匹配入站端口",
+        "IN-TYPE" => "匹配入站类型",
+        "IN-USER" => "匹配入站用户名，支持使用 / 分隔多个用户名",
+        "IN-NAME" => "匹配入站名称",
+        "REMATCH-NAME" => "匹配重匹配名称，多个名称用/分隔",
+        "PROCESS-PATH" => "使用完整进程路径匹配",
+        "PROCESS-PATH-REGEX" => "使用进程路径正则表达式匹配",
+        "PROCESS-PATH-WILDCARD" => "使用进程路径通配符匹配，仅支持*和?通配符",
+        "PROCESS-NAME" => "使用进程匹配，在Android平台可以匹配包名",
+        "PROCESS-NAME-REGEX" => "使用进程名称正则表达式匹配，在Android平台可以匹配包名",
+        "PROCESS-NAME-WILDCARD" => "使用进程名称通配符匹配，仅支持*和?通配符",
+        "UID" => "匹配 Linux USER ID",
+        "NETWORK" => "匹配TCP或者UDP",
+        "DSCP" => "匹配DSCP标记（仅限 tproxy udp 入站）",
+        "RULE-SET" => "引用规则集合，需配置rule-providers",
+        "AND" => "逻辑规则 AND",
+        "OR" => "逻辑规则 OR",
+        "NOT" => "逻辑规则 NOT",
+        "MATCH" => "匹配所有请求，无需条件",
+        _ => "",
+    }
+}
 #[derive(Clone, Default, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(default)]
 pub struct Rule {

@@ -119,14 +119,14 @@ impl Controller {
         let note = if d.unsupported {
             "此按键不能注册为全局快捷键".into()
         } else if binding.is_some() && !valid {
-            "快捷键必须包含 Ctrl、Alt、Shift 或 Win".into()
+            "至少包含 Ctrl, Alt, Shift, Win 中的一个".into()
         } else if let Some(conflict) = binding.as_ref().and_then(|next| {
             self.bindings
                 .iter()
                 .find(|b| b.action != next.action && b.same_combination(next))
         }) {
             format!(
-                "此组合已用于“{}”，保存后将转移到当前操作。",
+                "已被“{}”使用，保存后将移到这里",
                 conflict.action.label()
             )
         } else {

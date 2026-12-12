@@ -43,7 +43,9 @@ mod logs;
 mod mitm;
 mod mitm_ui;
 mod mitm_hosts_ui;
+mod disclaimer;
 mod network;
+mod network_error;
 mod on_demand;
 mod on_demand_ui;
 mod appearance;
@@ -441,6 +443,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let _mitm_find_controller = mitm_find_ui::Controller::install(&window);
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     flags::install(&window);
+    disclaimer::install(&window);
     mitm_hosts_ui::install(&window);
     hosts_ui::install(&window);
     group_icons::install(&window, store.dir.clone());
@@ -464,6 +467,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.set_close_to_tray(settings.close_to_tray);
     window.set_local_ip(platform::local_ip().into());
     window.set_override_text(tools::overrides(&store)?.into());
+    if !verify_session && !smoke && !disclaimer::accepted(&settings) {
+        apply_appearance(&window, &settings.appearance);
+        if !disclaimer::request(&window)? {
+            return Ok(());
+        }
+        settings.accepted_disclaimer = disclaimer::VERSION;
+        store.save_settings(&settings)?;
+    }
     let (command_tx, command_rx) = mpsc::sync_channel(32);
     let (snapshot_tx, snapshot_rx) = mpsc::sync_channel(4);
     let hotkey_tx = command_tx.clone();

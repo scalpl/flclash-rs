@@ -226,7 +226,8 @@ export component ConnectionsView inherits Rectangle {
     in property <[ConnConditionRow]> conditions;
     in property <string> selected-id;
     in property <string> detail-title;
-    in property <string> detail-text;
+    in property <bool> detail-host;
+    in property <bool> detail-destination;
     /// The DNS segment: its rows, menu and detail.
     in property <bool> dns;
     /// HttpRequestRow has no menu.
@@ -394,7 +395,7 @@ export component ConnectionsView inherits Rectangle {
     if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.card;
         if root.selected-id == "": Text {text:root.dns ? @tr("选择一条 DNS 查询查看详情") : @tr("选择一条连接查看详情");color:root.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
-            Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}
+            HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=TouchArea {mouse-cursor:pointer;clicked=>{detail-menu.show();}}}}
             if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
@@ -410,6 +411,7 @@ export component ConnectionsView inherits Rectangle {
             TouchArea {}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;vertical-alignment:center;}
+                    if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=TouchArea {mouse-cursor:pointer;clicked=>{detail-menu.show();}}}
                     Rectangle {width:36px;height:36px;border-radius:18px;
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
                         TouchArea {mouse-cursor:pointer;clicked=>{root.event("select","","");}}
@@ -429,6 +431,16 @@ export component ConnectionsView inherits Rectangle {
             VerticalLayout {padding:8px;
                 for s in root.statuses: MenuItem {label:s.label;detail:s.count;checked:s.key == root.status;ink:root.ink;muted:root.muted;hover:root.hover;
                     clicked=>{root.event("status",s.key,"");status-menu.close();}}
+            }
+        }
+    }
+    // tracker_menu.dart trackerDetailMenuItems: the ⋯ at the detail's head.
+    detail-menu := PopupWindow {x:root.width - self.width - 20px;y:60px;width:210px;height:detail-items.preferred-height;
+        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+            detail-items := VerticalLayout {padding:8px;
+                if root.detail-host: MenuItem {label:@tr("复制主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy",root.selected-id,"");}}
+                if root.detail-destination: MenuItem {label:@tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-destination",root.selected-id,"");}}
+                MenuItem {label:@tr("复制摘要");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-summary",root.selected-id,"");}}
             }
         }
     }

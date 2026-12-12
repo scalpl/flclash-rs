@@ -98,38 +98,32 @@ pub fn lifetime_text(t: &Tracker, now: DateTime<Utc>) -> String {
     }
 }
 
-/// The detail's text: the connection's headline and each part it has.
-pub fn detail_text(t: &Tracker, now: DateTime<Utc>) -> String {
-    let process = meta(t, "process");
-    let mut lines = vec![format!(
-        "{}{}",
-        if process.is_empty() { String::new() } else { format!("{process} · ") },
-        t.chains.first().cloned().unwrap_or_default()
-    )];
-    lines.push(format!(
-        "{} · {}",
-        if t.is_active() { "活动" } else if t.failure.is_some() { "失败" } else { "已关闭" },
-        lifetime_text(t, now)
-    ));
-    let start = t.start.with_timezone(&Local).format("%Y-%m-%d %H:%M:%S").to_string();
+/// trackerSummaryText: what 复制摘要 puts on the clipboard, in the language
+/// shown.
+pub fn summary_text(t: &Tracker, now: DateTime<Utc>) -> String {
+    let lifetime = lifetime_text(t, now);
+    let mut headline = vec![meta(t, "process").trim().to_string(), t.chains.first().cloned().unwrap_or_default()];
+    if t.failure.is_some() {
+        headline.extend([crate::i18n::t("失败").into_owned(), lifetime]);
+    } else if t.is_active() {
+        headline.push(format!("{} {lifetime}", crate::i18n::t("活动")));
+    } else {
+        headline.push(crate::i18n::t("已关闭").into_owned());
+    }
+    headline.retain(|part| !part.is_empty());
+    let mut lines = vec![filter::title(t), headline.join(" · ")];
+    let failure = t.failure.as_ref();
     for (label, value) in [
-        ("开始时间", start),
         ("来源", endpoint(meta(t, "sourceIP"), &port(t, "sourcePort"))),
         ("目标地址", endpoint(meta(t, "destinationIP"), &port(t, "destinationPort"))),
-        ("主机", meta(t, "host").to_string()),
-        ("协议", meta(t, "network").to_uppercase()),
         ("进程路径", meta(t, "processPath").to_string()),
-        ("规则", filter::rule_text(t)),
+        ("规则", crate::i18n::t(&filter::rule_text(t)).into_owned()),
         ("链路", t.chains.iter().rev().cloned().collect::<Vec<_>>().join(" → ")),
-        ("上传", crate::api::bytes(t.upload)),
-        ("下载", crate::api::bytes(t.download)),
+        (failure.map_or("", |f| failure_label(f.kind)), failure.map(|f| f.message.clone()).unwrap_or_default()),
     ] {
         if !value.is_empty() {
-            lines.push(format!("{label}: {value}"));
+            lines.push(format!("{}: {value}", crate::i18n::t(label)));
         }
-    }
-    if let Some(failure) = &t.failure {
-        lines.push(format!("{}: {}", failure_label(failure.kind), failure.message));
     }
     lines.join("\n")
 }
@@ -304,7 +298,8 @@ impl Controller {
         }
         let selected = self.selected.as_ref().and_then(|id| self.tracker(id));
         w.set_conn_selected(self.selected.clone().unwrap_or_default().into());
-        w.set_conn_detail(selected.map(|t| detail_text(t, now)).unwrap_or_default().into());
+        w.set_conn_detail_host(selected.is_some_and(|t| !meta(t, "host").is_empty()));
+        w.set_conn_detail_destination(selected.is_some_and(|t| !meta(t, "destinationIP").is_empty()));
         // TrackerInfoDetailView.
         use crate::connection_detail as d;
         let context = self.context.clone();
@@ -445,6 +440,16 @@ impl Controller {
                     sink(Effect::Copy(copy_text(t)));
                 }
             }
+            "copy-destination" => {
+                if let Some(t) = self.tracker(a) {
+                    sink(Effect::Copy(endpoint(meta(t, "destinationIP"), &port(t, "destinationPort"))));
+                }
+            }
+            "copy-summary" => {
+                if let Some(t) = self.tracker(a) {
+                    sink(Effect::Copy(summary_text(t, Utc::now())));
+                }
+            }
             "close" => sink(Effect::Close(a.into())),
             "only-app" => {
                 if let Some(process) = self.tracker(a).map(|t| meta(t, "process").to_string()) {
@@ -495,5 +500,24 @@ mod tests {
         assert_eq!(endpoint("1.2.3.4", ""), "1.2.3.4");
         assert_eq!(group_digits(1234567), "1,234,567");
         assert_eq!(group_digits(12), "12");
+    }
+
+    #[test]
+    fn a_summary_names_what_the_connection_has() {
+        let mut data = serde_json::json!({
+            "id": "a", "start": "2026-12-01T00:00:00Z", "closedAt": "2026-12-01T00:00:05Z",
+            "metadata": {"host": "example.com", "process": "app.exe", "destinationIP": "203.0.113.7", "destinationPort": "443"},
+            "chains": ["香港 01", "Proxy"], "rule": "DOMAIN", "rulePayload": "example.com",
+        });
+        let now = Utc::now();
+        assert_eq!(
+            summary_text(&Tracker::from_json(&data).unwrap(), now).lines().skip(1).collect::<Vec<_>>(),
+            ["app.exe · 香港 01 · 已关闭", "目标地址: 203.0.113.7:443", "规则: DOMAIN(example.com)", "链路: Proxy → 香港 01"],
+            "what it lacks is left out"
+        );
+        data["failure"] = serde_json::json!({"kind": "timeout", "message": "i/o timeout"});
+        let text = summary_text(&Tracker::from_json(&data).unwrap(), now);
+        assert!(text.contains("app.exe · 香港 01 · 失败 · 5 s"), "{text}");
+        assert!(text.ends_with("超时: i/o timeout"), "{text}");
     }
 }

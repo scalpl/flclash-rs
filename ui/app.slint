@@ -7,8 +7,9 @@ import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow, ConnTone, ConnExchange } from "connections.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
+import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint";
 import { Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverTile, Toggle } from "dashboard.slint";
-import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
+import { RuleTypes, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
 global Theme {
@@ -782,7 +783,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { ExternalEdit, Dash, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { ExternalEdit, Dash, Disclaimer, RuleTypes, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     // Upstream's runner icon (assets/images/icon.png) on the title bar and taskbar.
@@ -1028,7 +1029,7 @@ export component AppWindow inherits Window {
     // requests.dart: the connections segment.
     in property <[ConnRow]> conn-rows; in property <[ConnStatus]> conn-statuses; in property <string> conn-status; in property <string> conn-status-label; in property <string> conn-status-count;
     in property <[ConnConditionRow]> conn-conditions; in property <[ConnSegment]> conn-segments;
-    in property <string> conn-selected; in property <string> conn-detail;
+    in property <string> conn-selected; in property <bool> conn-detail-host; in property <bool> conn-detail-destination;
     in property <[ConnRail]> conn-timeline; in property <[ConnRail]> conn-path; in property <[ConnInfoRow]> conn-addresses;
     in property <bool> conn-http; in property <string> conn-http-label; in property <[ConnExchange]> conn-exchanges;
     in property <string> conn-http-empty; in property <string> conn-http-hint; in property <string> conn-http-footer;
@@ -2259,7 +2260,7 @@ export component AppWindow inherits Window {
             if (root.page == 3 || root.page == 15) && !root.request-table-style: ConnectionsView {vertical-stretch:1;suggestions:root.conn-suggestions;values-in:root.conn-values-in;shows:root.conn-shows;
                 condition-tip:@tr("同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack");
                 segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
-                conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:@tr("连接详情");detail-text:root.conn-detail;
+                conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:@tr("连接详情");detail-host:root.conn-detail-host;detail-destination:root.conn-detail-destination;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
                 detail-http:root.conn-http;detail-http-label:root.conn-http-label;detail-exchanges:root.conn-exchanges;detail-http-empty:root.conn-http-empty;detail-http-hint:root.conn-http-hint;detail-http-footer:root.conn-http-footer;
                 detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
@@ -2795,13 +2796,8 @@ export component AppWindow inherits Window {
                     } }
                 }
             }
-            if root.page == 14: VerticalLayout {
-                Card { height: 210px; VerticalLayout { padding: 26px; spacing: 16px;
-                    Heading { text: @tr("免责声明"); }
-                    Caption { text: @tr("本软件依照 GNU GPL v3 或更新版本分发。软件按现状提供，不附带适销性或特定用途适用性保证。完整许可条款见随附 LICENSE。"); wrap: word-wrap; }
-                    Caption { text: @tr("备份文件包含订阅与代理配置，请自行妥善保存。"); wrap: word-wrap; }
-                } }
-                Rectangle { vertical-stretch: 1; }
+            if root.page == 14: disclaimer-scroll := ScrollView {
+                VerticalLayout { width: disclaimer-scroll.visible-width; padding-left: max(0px, (self.width - 720px) / 2); padding-right: self.padding-left; padding-bottom: 32px; alignment: start; DisclaimerTerms { } }
             }
             if root.page == 17: ScrollView {VerticalLayout {spacing:16px;
                 Card {height:84px;HorizontalLayout {padding:20px;Caption {text:@tr("全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。");wrap:word-wrap;vertical-alignment:center;}}}
@@ -3564,5 +3560,11 @@ export component AppWindow inherits Window {
         }
     }
 
+    // bootstrap.dart _handlerDisclaimer: nothing runs before it is accepted.
+    in-out property <bool> consent-open;
+    in-out property <bool> consent-restating;
+    in-out property <string> consent-typed;
+    callback consent(bool);
+    if root.consent-open: DisclaimerConsent { x: 0px; y: 0px; width: root.width; height: root.height; restating <=> root.consent-restating; typed <=> root.consent-typed; agree => { root.consent(true); } decline => { root.consent(false); } }
 }
 

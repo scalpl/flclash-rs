@@ -105,6 +105,8 @@ pub fn accept(
 /// term, case-insensitively.
 pub fn install_rule_search(w: &AppWindow) {
     use slint::ComponentHandle;
+    w.global::<crate::RuleTypes>().on_describe(|action| crate::configuration::describe(&action).into());
+    w.global::<crate::RuleTypes>().on_index(|types, value| slint::Model::iter(&types).position(|t| t == value).unwrap_or(0) as i32);
     w.global::<crate::RuleSearch>().on_matches(|text, query| rule_matches(&text, &query));
     let picks = w.global::<crate::CustomPick>();
     picks.on_has(|keys, key| pick_keys(&keys).contains(&key.as_str()));
