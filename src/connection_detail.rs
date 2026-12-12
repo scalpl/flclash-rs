@@ -51,6 +51,8 @@ pub struct Rail {
     pub trailing: String,
     /// "step", "end" or "error".
     pub mark: &'static str,
+    /// "requests" opens the HTTP requests tab.
+    pub action: &'static str,
 }
 
 fn notes(parts: &[Option<String>]) -> Vec<(String, bool)> {
@@ -72,11 +74,12 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
             notes: notes(&[dns_mode.clone(), q.cached.then(|| "缓存".to_string()), Some(format!("{} ms", q.delay))]),
             trailing: String::new(),
             mark: if q.failed { "error" } else { "step" },
+            action: "",
         });
     }
     let host = meta(t, "host");
     if queries.is_empty() && !host.is_empty() && dns_mode.is_some() {
-        events.push(Rail { kind: "DNS".into(), title: host.into(), notes: notes(&[dns_mode.clone()]), trailing: String::new(), mark: "step" });
+        events.push(Rail { kind: "DNS".into(), title: host.into(), notes: notes(&[dns_mode.clone()]), trailing: String::new(), mark: "step", action: "" });
     }
     events.push(Rail {
         kind: "规则".into(),
@@ -87,11 +90,12 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
         ]),
         trailing: String::new(),
         mark: "step",
+        action: "",
     });
     if t.chains.len() > 1 {
         let picked = context.hops.get(&t.chains[1]).filter(|h| h.group).map(|h| h.kind.clone());
         let delay = context.hops.get(&t.chains[0]).and_then(|h| h.delay).map(|d| format!("延迟 {d} ms"));
-        events.push(Rail { kind: "节点".into(), title: t.chains[0].clone(), notes: notes(&[picked, delay]), trailing: String::new(), mark: "step" });
+        events.push(Rail { kind: "节点".into(), title: t.chains[0].clone(), notes: notes(&[picked, delay]), trailing: String::new(), mark: "step", action: "" });
     }
     let address = if meta(t, "destinationIP").is_empty() { host } else { meta(t, "destinationIP") };
     let target = endpoint(address, &port(t, "destinationPort"));
@@ -108,10 +112,46 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
         },
         trailing: String::new(),
         mark: if t.failure.is_some() { "error" } else { "step" },
+        action: "",
     });
+    // The decryption and the requests on it: upstream's core marks the
+    // connection itself; here the MITM proxy's own connection to mihomo is
+    // the one marked (`proxy::Link`).
+    if t.metadata["mitm"].as_bool() == Some(true) {
+        events.push(Rail {
+            kind: "解密".into(),
+            title: crate::i18n::t("已解密").into_owned(),
+            notes: Vec::new(),
+            trailing: String::new(),
+            mark: "step",
+            action: "",
+        });
+    }
+    let exchanges = context.mitm.get(&t.id).filter(|l| l.capturing).map(|l| l.exchanges.as_slice()).unwrap_or_default();
+    let first = exchanges.iter().min_by(|a, b| a.start.cmp(&b.start));
+    let latest = exchanges.iter().rev().max_by(|a, b| a.start.cmp(&b.start));
+    if let (Some(_), Some(latest)) = (first, latest) {
+        let mut request = vec![latest.method.clone(), crate::mitm::list::path(&latest.url)];
+        if latest.status > 0 {
+            request.push(latest.status.to_string());
+        }
+        events.push(Rail {
+            kind: "HTTP".into(),
+            // httpRequestCount's plural: one request reads on its own.
+            title: if exchanges.len() == 1 {
+                crate::i18n::t("1 个 HTTP 请求").into_owned()
+            } else {
+                crate::i18n::tf("{} 个 HTTP 请求", &[&exchanges.len()])
+            },
+            notes: vec![(crate::i18n::tf("最近一次 {}", &[&request.join(" ")]), false)],
+            trailing: String::new(),
+            mark: "step",
+            action: "requests",
+        });
+    }
     let lifetime = lifetime_text(t, now);
     events.push(if t.is_active() {
-        Rail { kind: "状态".into(), title: format!("活动 {lifetime}"), notes: notes(&traffic), trailing: "现在".into(), mark: "end" }
+        Rail { kind: "状态".into(), title: format!("活动 {lifetime}"), notes: notes(&traffic), trailing: "现在".into(), mark: "end", action: "" }
     } else {
         Rail {
             kind: "状态".into(),
@@ -119,6 +159,7 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
             notes: notes(&traffic),
             trailing: String::new(),
             mark: if t.failure.is_some() { "error" } else { "end" },
+            action: "",
         }
     });
     events
@@ -137,10 +178,11 @@ pub fn path(t: &Tracker, context: &Context) -> Vec<Rail> {
             notes: if uid != 0 { vec![(format!("UID {uid}"), false)] } else { Vec::new() },
             trailing: String::new(),
             mark: "step",
+            action: "",
         });
     }
     let hops: Vec<&String> = t.chains.iter().rev().collect();
-    rows.push(Rail { kind: "规则".into(), title: rule_line(t), notes: Vec::new(), trailing: String::new(), mark: if hops.is_empty() { "end" } else { "step" } });
+    rows.push(Rail { kind: "规则".into(), title: rule_line(t), notes: Vec::new(), trailing: String::new(), mark: if hops.is_empty() { "end" } else { "step" }, action: "" });
     for (step, name) in hops.iter().enumerate() {
         let hop = context.hops.get(*name).cloned().unwrap_or_default();
         let last = step == hops.len() - 1;
@@ -150,6 +192,7 @@ pub fn path(t: &Tracker, context: &Context) -> Vec<Rail> {
             notes: if hop.kind.is_empty() { Vec::new() } else { vec![(hop.kind.clone(), false)] },
             trailing: hop.delay.map(|d| format!("{d} ms")).unwrap_or_default(),
             mark: if last { "end" } else { "step" },
+            action: "",
         });
     }
     rows
@@ -192,8 +235,89 @@ pub fn rail_rows(rails: Vec<Rail>) -> ModelRc<ConnRail> {
                 labels: model(r.notes.into_iter().map(|(text, error)| ConnLabel { text: text.into(), error }).collect()),
                 trailing: r.trailing.into(),
                 mark: r.mark.into(),
+                action: r.action.into(),
                 first: i == 0,
                 last: i + 1 == n,
+            })
+            .collect(),
+    )
+}
+
+/// MitmExchangesView: the tab's label, its rows, and what it says without
+/// rows or below them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Requests {
+    pub label: String,
+    pub rows: Vec<Exchange>,
+    pub empty: String,
+    pub hint: String,
+    pub footer: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Exchange {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    pub method: String,
+    /// outcomeLabels: (text, tone).
+    pub labels: Vec<(String, &'static str)>,
+}
+
+/// TrackerInfoDetailView's requests tab: shown for a decrypted connection
+/// while capture is on.
+pub fn requests(t: &Tracker, context: &Context) -> Option<Requests> {
+    let list = context.mitm.get(&t.id).filter(|l| l.capturing && t.metadata["mitm"].as_bool() == Some(true))?;
+    let since = list.since.as_deref().and_then(|s| DateTime::parse_from_rfc3339(s).ok());
+    let missing = since.is_some_and(|since| t.start < since);
+    let rows: Vec<Exchange> = list.exchanges.iter().map(exchange_row).collect();
+    let n = rows.len();
+    let name = crate::i18n::t("HTTP 请求").into_owned();
+    Some(Requests {
+        label: if n == 0 { name } else { format!("{name} {n}") },
+        rows,
+        empty: if missing { "抓包开启前发出或已被清除的请求不在列表中。" } else { "还没有请求" }.into(),
+        hint: if missing { "" } else { "这条连接已经解密，上面的 HTTP 请求会出现在这里" }.into(),
+        footer: if missing { "抓包开启前发出或已被清除的请求不在列表中。" } else { "" }.into(),
+    })
+}
+
+/// _MitmExchangeItem: the path; the method, then its status, and its error,
+/// or that it is in progress, or its size, time and mark.
+fn exchange_row(e: &crate::mitm::MitmExchangeSummary) -> Exchange {
+    let mut labels = Vec::new();
+    if e.status != 0 {
+        labels.push((e.status.to_string(), crate::http_ui::status_tone(e.status)));
+    }
+    if !e.error.is_empty() {
+        labels.push((e.error.clone(), "error"));
+    } else if e.pending {
+        labels.push(("进行中".to_string(), ""));
+    } else {
+        labels.push((crate::api::bytes(e.response_size.max(0) as u64), ""));
+        labels.push((crate::http_ui::millis_text(e.duration), ""));
+        if let Some(mark) = crate::http_ui::mark(e) {
+            labels.push((mark, ""));
+        }
+    }
+    Exchange {
+        id: e.id.to_string(),
+        url: e.url.clone(),
+        title: crate::mitm::list::path(&e.url),
+        method: e.method.clone(),
+        labels,
+    }
+}
+
+pub fn exchange_rows(rows: Vec<Exchange>) -> ModelRc<crate::ConnExchange> {
+    model(
+        rows.into_iter()
+            .map(|e| crate::ConnExchange {
+                id: e.id.into(),
+                url: e.url.into(),
+                title: e.title.into(),
+                method: e.method.into(),
+                labels: model(e.labels.into_iter().map(|(text, tone)| crate::ConnTone { text: text.into(), tone: tone.into() }).collect()),
             })
             .collect(),
     )
@@ -254,6 +378,56 @@ mod tests {
         let connection = failed.iter().find(|e| e.kind == "连接").unwrap();
         assert_eq!((connection.mark, connection.notes[0].clone()), ("error", ("连接被拒绝".to_string(), true)));
         assert_eq!(failed.last().unwrap().title, "已关闭 3 s");
+    }
+
+    fn exchange(id: i64, start: &str, status: i64, pending: bool, error: &str) -> crate::mitm::MitmExchangeSummary {
+        serde_json::from_value(json!({
+            "id": id, "start": start, "pending": pending, "duration": 1234, "method": "GET",
+            "url": format!("https://api.example.com/v{id}?q=1"), "status": status, "response-size": 2048, "error": error,
+        }))
+        .unwrap()
+    }
+
+    /// TrackerTimeline and MitmExchangesView over a decrypted connection.
+    #[test]
+    fn a_decrypted_connection_shows_its_requests() {
+        let now = DateTime::parse_from_rfc3339("2027-01-15T08:01:05Z").unwrap().with_timezone(&Utc);
+        let mut tracker = sample(false);
+        let list = |exchanges, since: Option<&str>, capturing| crate::mitm::MitmExchangeList { capturing, since: since.map(String::from), exchanges, closed: false };
+        let mut c = context();
+        c.mitm.insert("1".into(), list(vec![exchange(2, "2027-01-15T08:00:01Z", 200, false, ""), exchange(3, "2027-01-15T08:00:02Z", 0, true, "")], None, true));
+        // Not marked decrypted: no step and no tab, whatever the list says.
+        assert!(requests(&tracker, &c).is_none());
+        assert!(!timeline(&tracker, &c, now).iter().any(|e| e.kind == "解密"));
+        tracker.metadata["mitm"] = true.into();
+        let events = timeline(&tracker, &c, now);
+        let kinds: Vec<_> = events.iter().map(|e| e.kind.as_str()).collect();
+        assert_eq!(kinds, ["DNS", "规则", "节点", "连接", "解密", "HTTP", "状态"]);
+        let http = &events[5];
+        assert_eq!((http.title.as_str(), http.action), ("2 个 HTTP 请求", "requests"));
+        assert_eq!(http.notes, [("最近一次 GET /v3?q=1".to_string(), false)]);
+        let tab = requests(&tracker, &c).unwrap();
+        assert_eq!(tab.label, "HTTP 请求 2");
+        assert_eq!((tab.footer.as_str(), tab.hint.is_empty()), ("", false));
+        assert_eq!(tab.rows[0].title, "/v2?q=1");
+        assert_eq!(tab.rows[0].labels, [("200".to_string(), "success"), ("2.0 KB".into(), ""), ("1.2 s".into(), "")]);
+        assert_eq!(tab.rows[1].labels, [("进行中".to_string(), "")]);
+        // A failed one leads with its error; capture opened after the
+        // connection did, so the earlier requests are missing.
+        c.mitm.insert("1".into(), list(vec![exchange(4, "2027-01-15T08:00:04Z", 502, false, "MITM 转发失败")], Some("2027-01-15T08:00:03Z"), true));
+        let tab = requests(&tracker, &c).unwrap();
+        assert_eq!(tab.rows[0].labels, [("502".to_string(), "error"), ("MITM 转发失败".into(), "error")]);
+        assert_eq!(tab.footer, "抓包开启前发出或已被清除的请求不在列表中。");
+        c.mitm.insert("1".into(), list(Vec::new(), Some("2027-01-15T08:00:03Z"), true));
+        let tab = requests(&tracker, &c).unwrap();
+        assert_eq!((tab.label.as_str(), tab.empty.as_str(), tab.hint.as_str()), ("HTTP 请求", "抓包开启前发出或已被清除的请求不在列表中。", ""));
+        c.mitm.insert("1".into(), list(Vec::new(), None, true));
+        assert_eq!(requests(&tracker, &c).unwrap().empty, "还没有请求");
+        // Capture off: the decryption step stays, the tab and HTTP step go.
+        c.mitm.insert("1".into(), list(vec![exchange(2, "2027-01-15T08:00:01Z", 200, false, "")], None, false));
+        assert!(requests(&tracker, &c).is_none());
+        let kinds: Vec<_> = timeline(&tracker, &c, now).iter().map(|e| e.kind.clone()).collect();
+        assert!(kinds.contains(&"解密".to_string()) && !kinds.contains(&"HTTP".to_string()));
     }
 
     #[test]

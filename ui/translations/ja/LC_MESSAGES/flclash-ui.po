@@ -80,1827 +80,1827 @@ msgstr "コアに接続するとプロキシグループが表示されます"
 msgid "当前策略组没有匹配节点"
 msgstr "このグループに一致するプロキシはありません"
 
-#. app.slint:989
+#. app.slint:991
 msgid "连接"
 msgstr "接続"
 
-#. app.slint:999
+#. app.slint:1001
 msgid "连接详情"
 msgstr "接続の詳細"
 
-#. app.slint:999
+#. app.slint:1001
 msgid "关闭详情"
 msgstr "詳細を閉じる"
 
-#. app.slint:1299
+#. app.slint:1301
 msgid "字体"
 msgstr "フォント"
 
-#. app.slint:1301
+#. app.slint:1303
 msgid "默认"
 msgstr "デフォルト"
 
-#. app.slint:1304
+#. app.slint:1306
 msgid "未找到已安装字体"
 msgstr "インストール済みのフォントが見つかりません"
 
-#. app.slint:1304
+#. app.slint:1306
 msgid "已安装字体"
 msgstr "インストール済みのフォント"
 
-#. app.slint:1317
+#. app.slint:1319
 msgid "编辑"
 msgstr "編集"
 
-#. app.slint:1318
+#. app.slint:1320
 msgid "删除"
 msgstr "削除"
 
-#. app.slint:1335
+#. app.slint:1337
 msgid "添加"
 msgstr "追加"
 
-#. app.slint:1336
+#. app.slint:1338
 msgid "用户代理"
 msgstr "User-Agent"
 
-#. app.slint:1340
+#. app.slint:1342
 msgid "取消"
 msgstr "キャンセル"
 
-#. app.slint:1341
+#. app.slint:1343
 msgid "确定"
 msgstr "OK"
 
-#. app.slint:1356
+#. app.slint:1358
 msgid "提示"
 msgstr "ヒント"
 
-#. app.slint:1357
+#. app.slint:1359
 msgid "确定删除当前用户代理吗？"
 msgstr "このユーザーエージェントを削除しますか？"
 
-#. app.slint:1368
+#. app.slint:1370
 msgid "确定要重置吗？"
 msgstr "リセットしてもよろしいですか？"
 
-#. app.slint:1368
+#. app.slint:1370
 msgid "确定删除当前颜色吗？"
 msgstr "この色を削除しますか？"
 
-#. app.slint:1371
+#. app.slint:1373
 msgid "重置"
 msgstr "リセット"
 
-#. app.slint:1383
+#. app.slint:1385
 msgid "延迟测试超时"
 msgstr "遅延テストのタイムアウト"
 
-#. app.slint:1394
+#. app.slint:1396
 msgid "配色风格"
 msgstr "配色スタイル"
 
-#. app.slint:1395
+#. app.slint:1397
 msgid "鲜明"
 msgstr "ビビッド"
 
-#. app.slint:1395
+#. app.slint:1397
 msgid "氛围"
 msgstr "ティント"
 
-#. app.slint:1395
+#. app.slint:1397
 msgid "柔和"
 msgstr "ソフト"
 
-#. app.slint:1395
+#. app.slint:1397
 msgid "单色"
 msgstr "モノクローム"
 
-#. app.slint:1406
+#. app.slint:1408
 msgid "自定义颜色"
 msgstr "カスタムカラー"
 
-#. app.slint:1421
+#. app.slint:1423
 msgid "十六进制"
 msgstr "16進数"
 
-#. app.slint:1431
+#. app.slint:1433
 msgid "网格"
 msgstr "グリッド"
 
-#. app.slint:1431
+#. app.slint:1433
 msgid "光谱"
 msgstr "スペクトル"
 
-#. app.slint:1431
+#. app.slint:1433
 msgid "滑块"
 msgstr "スライダ"
 
-#. app.slint:1473
+#. app.slint:1475
 msgid "色相"
 msgstr "色相"
 
-#. app.slint:1477
+#. app.slint:1479
 msgid "饱和度"
 msgstr "彩度"
 
-#. app.slint:1481
+#. app.slint:1483
 msgid "亮度"
 msgstr "明度"
 
-#. app.slint:1689
+#. app.slint:1691
 msgid "英语"
 msgstr "英語"
 
-#. app.slint:1690
+#. app.slint:1692
 msgid "西班牙语"
 msgstr "スペイン語"
 
-#. app.slint:1691
+#. app.slint:1693
 msgid "法语"
 msgstr "フランス語"
 
-#. app.slint:1692
+#. app.slint:1694
 msgid "日语"
 msgstr "日本語"
 
-#. app.slint:1693
+#. app.slint:1695
 msgid "韩语"
 msgstr "韓国語"
 
-#. app.slint:1694
+#. app.slint:1696
 msgid "俄语"
 msgstr "ロシア語"
 
-#. app.slint:1695
+#. app.slint:1697
 msgid "中文简体"
 msgstr "簡体字中国語"
 
-#. app.slint:1768
+#. app.slint:1770
 msgid "仪表盘"
 msgstr "ダッシュボード"
 
-#. app.slint:1768
+#. app.slint:1770
 msgid "代理"
 msgstr "プロキシ"
 
-#. app.slint:1768
+#. app.slint:1770
 msgid "配置"
 msgstr "プロファイル"
 
-#. app.slint:1768
+#. app.slint:1770
 msgid "请求"
 msgstr "リクエスト"
 
-#. app.slint:1768
+#. app.slint:1770
 msgid "日志"
 msgstr "ログ"
 
-#. app.slint:1768
+#. app.slint:1770
 msgid "工具"
 msgstr "ツール"
 
-#. app.slint:1779
+#. app.slint:1781
 msgid "内核已连接"
 msgstr "コア接続済み"
 
-#. app.slint:1779
+#. app.slint:1781
 msgid "内核未连接"
 msgstr "コア未接続"
 
-#. app.slint:1788
+#. app.slint:1790
 msgid "返回进阶配置"
 msgstr "詳細設定に戻る"
 
-#. app.slint:1789
+#. app.slint:1791
 msgid "返回常规"
 msgstr "一般に戻る"
 
-#. app.slint:1790
+#. app.slint:1792
 msgid "返回选项"
 msgstr "オプションに戻る"
 
-#. app.slint:1791
+#. app.slint:1793
 msgid "返回抓包"
 msgstr "HTTP キャプチャに戻る"
 
-#. app.slint:1792
+#. app.slint:1794
 msgid "返回交换记录"
 msgstr "交換一覧に戻る"
 
-#. app.slint:1793
+#. app.slint:1795
 msgid "返回请求"
 msgstr "リクエストに戻る"
 
-#. app.slint:1793
+#. app.slint:1795
 msgid "返回工具"
 msgstr "ツールに戻る"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "运行中"
 msgstr "実行中"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "规则"
 msgstr "ルール"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "内核连接"
 msgstr "コア接続"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "主题"
 msgstr "テーマ"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "常规"
 msgstr "一般"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "备份与恢复"
 msgstr "バックアップと復元"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "进阶配置"
 msgstr "詳細設定"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "资源"
 msgstr "リソース"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "关于"
 msgstr "アプリについて"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "免责声明"
 msgstr "免責事項"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "最近请求"
 msgstr "最近のリクエスト"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "DNS 查询"
 msgstr "DNSクエリ"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "快捷键管理"
 msgstr "ホットキー管理"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "选项"
 msgstr "オプション"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "MITM 交换"
 msgstr "MITM 交換"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "MITM 模块"
 msgstr "MITM モジュール"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "查看正文"
 msgstr "ボディを表示"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "抓包"
 msgstr "HTTP キャプチャ"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "主机名"
 msgstr "ホスト名"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "按需运行"
 msgstr "オンデマンド"
 
-#. app.slint:1794
+#. app.slint:1796
 msgid "开发者模式"
 msgstr "開発者モード"
 
-#. app.slint:1796
+#. app.slint:1798
 msgid "搜索进程、目标、规则或出口"
 msgstr "プロセス、宛先、ルール、出口を検索"
 
-#. app.slint:1796
+#. app.slint:1798
 msgid "搜索，或 host: path: method: status:"
 msgstr "検索、または host: path: method: status:"
 
-#. app.slint:1796
+#. app.slint:1798
 msgid "搜索，或 domain: type: initiator: upstream:"
 msgstr "検索、または domain: type: initiator: upstream:"
 
-#. app.slint:1796
+#. app.slint:1798
 msgid "搜索，或 host: app: exit: rule: net: ip:"
 msgstr "検索、または host: app: exit: rule: net: ip:"
 
-#. app.slint:1799
+#. app.slint:1801
 msgid "搜索请求"
 msgstr "リクエストを検索"
 
-#. app.slint:1809
+#. app.slint:1811
 msgid "开启"
 msgstr "オンにする"
 
-#. app.slint:1809
+#. app.slint:1811
 msgid "仅保存在内存中"
 msgstr "メモリにのみ保存"
 
-#. app.slint:1811
+#. app.slint:1813
 msgid "关闭"
 msgstr "オフにする"
 
-#. app.slint:1813
+#. app.slint:1815
 msgid "最多记录条数"
 msgstr "最大記録数"
 
-#. app.slint:1816
+#. app.slint:1818
 msgid "关闭全部活动连接"
 msgstr "アクティブな接続をすべて閉じる"
 
-#. app.slint:1818
+#. app.slint:1820
 msgid "清除DNS缓存"
 msgstr "DNSキャッシュをクリア"
 
-#. app.slint:1821
+#. app.slint:1823
 msgid "分类"
 msgstr "グループ化"
 
-#. app.slint:1821
+#. app.slint:1823
 msgid "无"
 msgstr "なし"
 
-#. app.slint:1821
+#. app.slint:1823
 msgid "应用"
 msgstr "アプリ"
 
-#. app.slint:1821
+#. app.slint:1823
 msgid "主机"
 msgstr "ホスト"
 
-#. app.slint:1821
+#. app.slint:1823
 msgid "出口"
 msgstr "出口"
 
-#. app.slint:1824
+#. app.slint:1826
 msgid "样式"
 msgstr "スタイル"
 
-#. app.slint:1825
+#. app.slint:1827
 msgid "列表"
 msgstr "リスト"
 
-#. app.slint:1827
+#. app.slint:1829
 msgid "表格"
 msgstr "テーブル"
 
-#. app.slint:1835
+#. app.slint:1837
 msgid "‹ 分类"
 msgstr "‹ グループ化"
 
-#. app.slint:1845
+#. app.slint:1847
 msgid "‹ 最多记录条数"
 msgstr "‹ 最大記録数"
 
-#. app.slint:1855
+#. app.slint:1857
 msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
 msgstr "アクティブな {} 件の接続をすべて閉じますか？使用中のアプリは自動で再接続しますが、進行中のダウンロードや通話は中断される場合があります。"
 
-#. app.slint:1866
+#. app.slint:1868
 msgid "搜索日志消息或级别"
 msgstr "ログのメッセージやレベルを検索"
 
-#. app.slint:1867
+#. app.slint:1869
 msgid "搜索日志"
 msgstr "ログを検索"
 
-#. app.slint:1869
+#. app.slint:1871
 msgid "更多"
 msgstr "その他"
 
-#. app.slint:1873
+#. app.slint:1875
 msgid "导出日志"
 msgstr "ログをエクスポート"
 
-#. app.slint:1874
+#. app.slint:1876
 msgid "日志级别"
 msgstr "ログレベル"
 
-#. app.slint:1881
+#. app.slint:1883
 msgid "‹ 日志级别"
 msgstr "‹ ログレベル"
 
-#. app.slint:1888
+#. app.slint:1890
 msgid "清空日志"
 msgstr "ログを消去"
 
-#. app.slint:1895
+#. app.slint:1897
 msgid "正在测试本组延迟"
 msgstr "このグループの遅延をテスト中"
 
-#. app.slint:1895
+#. app.slint:1897
 msgid "测试本组延迟"
 msgstr "このグループの遅延をテスト"
 
-#. app.slint:1906
+#. app.slint:1908
 msgid "滚动到已选"
 msgstr "選択項目へスクロール"
 
-#. app.slint:1908
+#. app.slint:1910
 msgid "图标样式"
 msgstr "アイコンスタイル"
 
-#. app.slint:1910
+#. app.slint:1912
 msgid "隐藏超时代理"
 msgstr "タイムアウトしたプロキシを隠す"
 
-#. app.slint:1925
+#. app.slint:1927
 msgid "更新全部订阅"
 msgstr "すべての購読を更新"
 
-#. app.slint:1926
+#. app.slint:1928
 msgid "配置排序"
 msgstr "プロファイルの並べ替え"
 
-#. app.slint:1928
+#. app.slint:1930
 msgid "添加配置"
 msgstr "プロファイルを追加"
 
-#. app.slint:1930
+#. app.slint:1932
 msgid "处理中…"
 msgstr "処理中…"
 
-#. app.slint:1933
+#. app.slint:1935
 msgid "实时状态"
 msgstr "リアルタイムの状態"
 
-#. app.slint:1948
+#. app.slint:1950
 msgid "一键初始化并连接"
 msgstr "設定して接続"
 
-#. app.slint:1949
+#. app.slint:1951
 msgid "连接设置"
 msgstr "接続設定"
 
-#. app.slint:1951
+#. app.slint:1953
 msgid "关闭提示"
 msgstr "閉じる"
 
-#. app.slint:1957
+#. app.slint:1959
 msgid "实时连接"
 msgstr "リアルタイム接続"
 
-#. app.slint:1973
+#. app.slint:1975
 msgid "状态"
 msgstr "状態"
 
-#. app.slint:1973
+#. app.slint:1975
 msgid "挂起中…"
 msgstr "一時停止中…"
 
-#. app.slint:1973
+#. app.slint:1975
 msgid "未连接"
 msgstr "未接続"
 
-#. app.slint:1977
+#. app.slint:1979
 msgid "连接时长"
 msgstr "接続時間"
 
-#. app.slint:1977
+#. app.slint:1979
 msgid "一键初始化"
 msgstr "設定"
 
-#. app.slint:1977
+#. app.slint:1979
 msgid "检测出口"
 msgstr "出口 IP を確認"
 
-#. app.slint:1990
+#. app.slint:1992
 msgid "↑  上传"
 msgstr "↑  アップロード"
 
-#. app.slint:1991
+#. app.slint:1993
 msgid "↓  下载"
 msgstr "↓  ダウンロード"
 
-#. app.slint:1999
+#. app.slint:2001
 msgid "出站模式"
 msgstr "アウトバウンドモード"
 
-#. app.slint:2000
+#. app.slint:2002
 msgid "全局"
 msgstr "グローバル"
 
-#. app.slint:2000
+#. app.slint:2002
 msgid "直连"
 msgstr "ダイレクト"
 
-#. app.slint:2005
+#. app.slint:2007
 msgid "系统代理"
 msgstr "システムプロキシ"
 
-#. app.slint:2009
+#. app.slint:2011
 msgid "虚拟网卡"
 msgstr "TUN"
 
-#. app.slint:2016
+#. app.slint:2018
 msgid "内网 IP"
 msgstr "イントラネットIP"
 
-#. app.slint:2016
+#. app.slint:2018
 msgid "本地代理端口"
 msgstr "ローカルプロキシポート"
 
-#. app.slint:2020
+#. app.slint:2022
 msgid "{} 个配置"
 msgstr "{} 個のプロファイル"
 
-#. app.slint:2020
+#. app.slint:2022
 msgid "管理配置"
 msgstr "プロファイルを管理"
 
-#. app.slint:2024
+#. app.slint:2026
 msgid "服务状态"
 msgstr "サービスの状態"
 
-#. app.slint:2024
+#. app.slint:2026
 msgid "点击检测服务连通性"
 msgstr "クリックして接続性をテスト"
 
-#. app.slint:2028
+#. app.slint:2030
 msgid "内存信息"
 msgstr "メモリ情報"
 
-#. app.slint:2028
+#. app.slint:2030
 msgid "应用 GUI 工作集"
 msgstr "GUI のワーキングセット"
 
-#. app.slint:2028
+#. app.slint:2030
 msgid "内核堆 {}"
 msgstr "コアヒープ {}"
 
-#. app.slint:2038
+#. app.slint:2040
 msgid "{} 实时连接"
 msgstr "アクティブな接続 {} 件"
 
-#. app.slint:2039
+#. app.slint:2041
 msgid "{} 最近请求"
 msgstr "最近のリクエスト {} 件"
 
-#. app.slint:2040
+#. app.slint:2042
 msgid "{} DNS查询"
 msgstr "DNS クエリ {} 件"
 
-#. app.slint:2055
+#. app.slint:2057
 msgid "策略组  {}"
 msgstr "プロキシグループ  {}"
 
-#. app.slint:2055
+#. app.slint:2057
 msgid "{} 超时"
 msgstr "{} 件タイムアウト"
 
-#. app.slint:2095
+#. app.slint:2097
 msgid "暂无配置"
 msgstr "プロファイルはまだありません"
 
-#. app.slint:2095
+#. app.slint:2097
 msgid "添加订阅 URL 或本地 YAML 配置"
 msgstr "購読 URL またはローカル YAML プロファイルを追加してください"
 
-#. app.slint:2112
+#. app.slint:2114
 msgid "更新中…"
 msgstr "更新中…"
 
-#. app.slint:2114
+#. app.slint:2116
 msgid "配置操作（也可右键）"
 msgstr "プロファイルの操作（右クリックでも可）"
 
-#. app.slint:2119
+#. app.slint:2121
 msgid "重命名"
 msgstr "名前を変更"
 
-#. app.slint:2119
+#. app.slint:2121
 msgid "扩展"
 msgstr "拡張"
 
-#. app.slint:2120
+#. app.slint:2122
 msgid "同步"
 msgstr "同期"
 
-#. app.slint:2122
+#. app.slint:2124
 msgid "运行配置"
 msgstr "実行中の設定"
 
-#. app.slint:2126
+#. app.slint:2128
 msgid "‹ 更多"
 msgstr "‹ その他"
 
-#. app.slint:2128
+#. app.slint:2130
 msgid "复制链接"
 msgstr "リンクをコピー"
 
-#. app.slint:2129
+#. app.slint:2131
 msgid "二维码"
 msgstr "QRコード"
 
-#. app.slint:2130
+#. app.slint:2132
 msgid "导出文件"
 msgstr "ファイルをエクスポート"
 
-#. app.slint:2142
+#. app.slint:2144
 msgid "搜索主机、进程或规则"
 msgstr "ホスト、プロセス、ルールを検索"
 
-#. app.slint:2142
+#. app.slint:2144
 msgid "搜索规则"
 msgstr "ルールを検索"
 
-#. app.slint:2143
+#. app.slint:2145
 msgid "关闭全部连接"
 msgstr "すべての接続を閉じる"
 
-#. app.slint:2145
+#. app.slint:2147
 msgid "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条"
 msgstr "ホスト / プロセス / チェーン / 通信量 · 最大 300 件表示"
 
-#. app.slint:2145
+#. app.slint:2147
 msgid "类型 / 匹配内容 / 策略 · 最多显示 1000 条"
 msgstr "タイプ / ペイロード / ポリシー · 最大 1000 件表示"
 
-#. app.slint:2146
+#. app.slint:2148
 msgid "没有匹配记录"
 msgstr "一致する記録はありません"
 
-#. app.slint:2146
+#. app.slint:2148
 msgid "连接内核后显示数据"
 msgstr "コアに接続するとデータが表示されます"
 
-#. app.slint:2201
+#. app.slint:2203
 msgid "最近请求需要原版事件内核；通用控制器仅提供活动连接。"
 msgstr "最近のリクエストには上流のイベントコアが必要です。汎用コントローラーはアクティブな接続のみを報告します。"
 
-#. app.slint:2202
+#. app.slint:2204
 msgid "本地事件队列已丢弃 {} 项，记录可能不完整。"
 msgstr "ローカルのイベントキューが {} 件を破棄しました。記録が不完全な可能性があります。"
 
-#. app.slint:2206
+#. app.slint:2208
 msgid "跟随最新记录"
 msgstr "最新の記録を追従"
 
-#. app.slint:2209
+#. app.slint:2211
 msgid "同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack"
 msgstr "同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。検索欄でも同じ書き方が使えます（例：host:github.com -app:chrome）。"
 
-#. app.slint:2220
+#. app.slint:2223
 msgid "域名"
 msgstr "ドメイン"
 
-#. app.slint:2220
+#. app.slint:2223
 msgid "记录类型"
 msgstr "レコードタイプ"
 
-#. app.slint:2220
+#. app.slint:2223
 msgid "发起方"
 msgstr "発信元"
 
-#. app.slint:2220
+#. app.slint:2223
 msgid "上游"
 msgstr "アップストリーム"
 
-#. app.slint:2222
+#. app.slint:2225
 msgid "DNS详情"
 msgstr "DNS の詳細"
 
-#. app.slint:2230
+#. app.slint:2233
 msgid "路径"
 msgstr "パス"
 
-#. app.slint:2230
+#. app.slint:2233
 msgid "方法"
 msgstr "メソッド"
 
-#. app.slint:2230
+#. app.slint:2233
 msgid "状态码"
 msgstr "ステータスコード"
 
-#. app.slint:2244
+#. app.slint:2247
 msgid " · 保留最近 5,000 条"
 msgstr " · 最新 5,000 件を保持"
 
-#. app.slint:2244
+#. app.slint:2247
 msgid " · 已暂停跟随，滚动到顶部继续"
 msgstr " · 追従を一時停止中。上端までスクロールすると再開します"
 
-#. app.slint:2244
+#. app.slint:2247
 msgid "重置筛选"
 msgstr "フィルターをリセット"
 
-#. app.slint:2245
+#. app.slint:2248
 msgid "开启日志输出"
 msgstr "ログ出力を有効化"
 
-#. app.slint:2277
+#. app.slint:2280
 msgid "规则集合、代理集合与地理数据库"
 msgstr "ルールプロバイダー、プロキシプロバイダー、Geo データベース"
 
-#. app.slint:2278
+#. app.slint:2281
 msgid "设置"
 msgstr "設定"
 
-#. app.slint:2281
+#. app.slint:2284
 msgid "语言"
 msgstr "言語"
 
-#. app.slint:2282
+#. app.slint:2285
 msgid "深色"
 msgstr "ダーク"
 
-#. app.slint:2282
+#. app.slint:2285
 msgid "浅色"
 msgstr "ライト"
 
-#. app.slint:2284
+#. app.slint:2287
 msgid "本地 / WebDAV"
 msgstr "ローカル / WebDAV"
 
-#. app.slint:2285
+#. app.slint:2288
 msgid "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"
 msgstr "ネットワーク、DNS、TUN、コア、YAML 上書き、MITM"
 
-#. app.slint:2290
+#. app.slint:2293
 msgid "其他"
 msgstr "その他"
 
-#. app.slint:2297
+#. app.slint:2300
 msgid "功能迁移中：完整主题与部分高级交互仍待移植。"
 msgstr "移植作業中：完全なテーマと一部の高度な操作はまだ対応していません。"
 
-#. app.slint:2304
+#. app.slint:2307
 msgid "控制器地址"
 msgstr "コントローラーのアドレス"
 
-#. app.slint:2306
+#. app.slint:2309
 msgid "Secret（使用 Windows 当前用户加密保存）"
 msgstr "シークレット（現在の Windows ユーザー用に暗号化）"
 
-#. app.slint:2308
+#. app.slint:2311
 msgid "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"
 msgstr "上流のイベントコアを使用（最近のリクエスト / DNS 記録。切り替え前に停止して切断してください）"
 
-#. app.slint:2309
+#. app.slint:2312
 msgid "mihomo 可执行文件路径（通用模式与配置校验）"
 msgstr "mihomo 実行ファイルのパス（汎用モードと設定チェック）"
 
-#. app.slint:2311
+#. app.slint:2314
 msgid "导入 FlClash 配置副本并启动"
 msgstr "FlClash のプロファイルのコピーをインポートして起動"
 
-#. app.slint:2313
+#. app.slint:2316
 msgid "停止内核"
 msgstr "コアを停止"
 
-#. app.slint:2313
+#. app.slint:2316
 msgid "启动内核"
 msgstr "コアを起動"
 
-#. app.slint:2314
+#. app.slint:2317
 msgid "断开连接"
 msgstr "切断"
 
-#. app.slint:2316
+#. app.slint:2319
 msgid "保存并连接"
 msgstr "保存して接続"
 
-#. app.slint:2323
+#. app.slint:2326
 msgid "主题模式"
 msgstr "テーマモード"
 
-#. app.slint:2326
+#. app.slint:2329
 msgid "立即应用并保存，重启后保持所选主题。"
 msgstr "すぐに適用・保存され、再起動後もテーマは維持されます。"
 
-#. app.slint:2328
+#. app.slint:2331
 msgid "纯黑模式"
 msgstr "ピュアブラックモード"
 
-#. app.slint:2331
+#. app.slint:2334
 msgid "标准"
 msgstr "標準"
 
-#. app.slint:2332
+#. app.slint:2335
 msgid "纯黑"
 msgstr "ピュアブラック"
 
-#. app.slint:2334
+#. app.slint:2337
 msgid "纯黑模式用于深色主题，页面背景为纯黑。"
 msgstr "純黒はダークテーマに適用され、ページの背景を黒にします。"
 
-#. app.slint:2337
+#. app.slint:2340
 msgid "主题色彩"
 msgstr "テーマカラー"
 
-#. app.slint:2386
+#. app.slint:2389
 msgid "文本缩放"
 msgstr "テキストの拡大縮小"
 
-#. app.slint:2391
+#. app.slint:2394
 msgid "自定义"
 msgstr "カスタム"
 
-#. app.slint:2397
+#. app.slint:2400
 msgid "应用内的文字将以这个大小显示"
 msgstr "アプリ内の文字はこの大きさで表示されます"
 
-#. app.slint:2414
+#. app.slint:2417
 msgid "启动与后台"
 msgstr "起動とバックグラウンド"
 
-#. app.slint:2416
+#. app.slint:2419
 msgid "自启动"
 msgstr "自動起動"
 
-#. app.slint:2417
+#. app.slint:2420
 msgid "静默启动"
 msgstr "サイレント起動"
 
-#. app.slint:2418
+#. app.slint:2421
 msgid "自动运行"
 msgstr "自動実行"
 
-#. app.slint:2420
+#. app.slint:2423
 msgid "退出时最小化"
 msgstr "終了時に最小化"
 
-#. app.slint:2422
+#. app.slint:2425
 msgid "自动运行会在打开应用时启动代理。"
 msgstr "自動実行はアプリを開いたときにプロキシを開始します。"
 
-#. app.slint:2426
+#. app.slint:2429
 msgid "校验 TLS 证书"
 msgstr "TLS証明書を検証"
 
-#. app.slint:2428
+#. app.slint:2431
 msgid "关闭证书校验后，订阅和备份可能遭中间人攻击。"
 msgstr "TLS 証明書の検証を無効にすると、サブスクリプションとバックアップが中間者攻撃にさらされます。"
 
-#. app.slint:2429
+#. app.slint:2432
 msgid "入站"
 msgstr "インバウンド"
 
-#. app.slint:2431
+#. app.slint:2434
 msgid "端口"
 msgstr "ポート"
 
-#. app.slint:2431
+#. app.slint:2434
 msgid "由外部内核决定"
 msgstr "外部コアが決定"
 
-#. app.slint:2433
+#. app.slint:2436
 msgid "局域网代理"
 msgstr "LANプロキシ"
 
-#. app.slint:2434
+#. app.slint:2437
 msgid "外部控制器"
 msgstr "外部コントローラー"
 
-#. app.slint:2435
+#. app.slint:2438
 msgid "外部控制器密钥"
 msgstr "外部コントローラーのシークレット"
 
-#. app.slint:2436
+#. app.slint:2439
 msgid "认证"
 msgstr "認証"
 
-#. app.slint:2437
+#. app.slint:2440
 msgid "账号"
 msgstr "アカウント"
 
-#. app.slint:2438
+#. app.slint:2441
 msgid "密码"
 msgstr "パスワード"
 
-#. app.slint:2440
+#. app.slint:2443
 msgid "外部控制器监听 9090 端口。"
 msgstr "外部コントローラーはポート 9090 で待ち受けます。"
 
-#. app.slint:2445
+#. app.slint:2448
 msgid "始终查找进程"
 msgstr "常にプロセスを検出"
 
-#. app.slint:2446
+#. app.slint:2449
 msgid "自动关闭连接"
 msgstr "接続を自動的に閉じる"
 
-#. app.slint:2447
+#. app.slint:2450
 msgid "仅统计代理流量"
 msgstr "プロキシトラフィックのみ集計"
 
-#. app.slint:2449
+#. app.slint:2452
 msgid "内核"
 msgstr "コア"
 
-#. app.slint:2451
+#. app.slint:2454
 msgid "覆写项"
 msgstr "上書き項目"
 
-#. app.slint:2451
+#. app.slint:2454
 msgid "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"
 msgstr "テスト URL、統一遅延、TCP 同時接続、IPv6、低メモリ Geo モード"
 
-#. app.slint:2452
+#. app.slint:2455
 msgid "{} 项"
 msgstr "{} 項目"
 
-#. app.slint:2453
+#. app.slint:2456
 msgid "追加系统DNS"
 msgstr "システムDNSを追加"
 
-#. app.slint:2455
+#. app.slint:2458
 msgid "日志与诊断"
 msgstr "ログと診断"
 
-#. app.slint:2457
+#. app.slint:2460
 msgid "日志捕获"
 msgstr "ログキャプチャ"
 
-#. app.slint:2459
+#. app.slint:2462
 msgid "关闭日志捕获会隐藏日志入口。"
 msgstr "ログキャプチャを無効にすると、ログの入り口が非表示になります。"
 
-#. app.slint:2461
+#. app.slint:2464
 msgid "编辑器"
 msgstr "エディター"
 
-#. app.slint:2463
+#. app.slint:2466
 msgid "外部编辑器"
 msgstr "外部エディター"
 
-#. app.slint:2463
+#. app.slint:2466
 msgid "系统默认程序"
 msgstr "システムの既定"
 
-#. app.slint:2464
+#. app.slint:2467
 msgid "改用系统默认程序"
 msgstr "システムの既定を使う"
 
-#. app.slint:2466
+#. app.slint:2469
 msgid "配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"
 msgstr "プロファイル、上書き、スクリプト、モジュールの編集画面は外部エディターで開けます。外部で保存すると内容が編集画面に戻ります。適用するにはこのアプリで保存してください。"
 
-#. app.slint:2474
+#. app.slint:2477
 msgid "排序"
 msgstr "並べ替え"
 
-#. app.slint:2492
+#. app.slint:2495
 msgid "上移"
 msgstr "上へ移動"
 
-#. app.slint:2493
+#. app.slint:2496
 msgid "下移"
 msgstr "下へ移動"
 
-#. app.slint:2507
+#. app.slint:2510
 msgid "远程"
 msgstr "リモート"
 
-#. app.slint:2513
+#. app.slint:2516
 msgid "暂无信息"
 msgstr "情報がありません"
 
-#. app.slint:2514
+#. app.slint:2517
 msgid "请绑定WebDAV"
 msgstr "WebDAVを連携してください"
 
-#. app.slint:2516
+#. app.slint:2519
 msgid "连通性："
 msgstr "接続状態："
 
-#. app.slint:2528
+#. app.slint:2531
 msgid "绑定"
 msgstr "連携"
 
-#. app.slint:2531
+#. app.slint:2534
 msgid "文件"
 msgstr "ファイル"
 
-#. app.slint:2532
+#. app.slint:2535
 msgid "备份"
 msgstr "バックアップ"
 
-#. app.slint:2533
+#. app.slint:2536
 msgid "恢复"
 msgstr "復元"
 
-#. app.slint:2535
+#. app.slint:2538
 msgid "本地"
 msgstr "ローカル"
 
-#. app.slint:2542
+#. app.slint:2545
 msgid "恢复策略"
 msgstr "復元方式"
 
-#. app.slint:2542
+#. app.slint:2545
 msgid "覆盖"
 msgstr "上書き"
 
-#. app.slint:2542
+#. app.slint:2545
 msgid "兼容"
 msgstr "互換"
 
-#. app.slint:2544
+#. app.slint:2547
 msgid "使用原版 FlClash 格式"
 msgstr "上流の FlClash 形式を使用"
 
-#. app.slint:2546
+#. app.slint:2549
 msgid "原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"
 msgstr "上流形式は上流の FlClash で復元でき、アイコンセットなど上流にない設定は含まれません。復元は両方の形式を読み込み、このマシンのコントローラーとシークレットを保持します。先にコアを停止して切断してください。"
 
-#. app.slint:2551
+#. app.slint:2554
 msgid "网络"
 msgstr "ネットワーク"
 
-#. app.slint:2554
+#. app.slint:2557
 msgid "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"
 msgstr "上書き設定は別に保存され、DNS、ネットワーク、ルール、プロキシなど mihomo の YAML フィールドを受け付けます。オブジェクトは再帰的にマージされ、リストは丸ごと置き換えられます。プロキシポートとコントローラーはこのプログラムが管理します。追加したルールとスクリプトは各プロファイルの「拡張」で管理します。"
 
-#. app.slint:2555
+#. app.slint:2558
 msgid "用外部编辑器打开"
 msgstr "外部エディターで開く"
 
-#. app.slint:2559
+#. app.slint:2562
 msgid "HTTPS 解密"
 msgstr "HTTPS 復号"
 
-#. app.slint:2560
+#. app.slint:2563
 msgid "模块"
 msgstr "モジュール"
 
-#. app.slint:2565
+#. app.slint:2568
 msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
 msgstr "状態：{}。有効な間はシステムプロキシがここを指し、コアの停止または HTTPS 復号の無効化で元に戻ります。TUN の通信はここを通りません。"
 
-#. app.slint:2568
+#. app.slint:2571
 msgid "系统"
 msgstr "システム"
 
-#. app.slint:2573
+#. app.slint:2576
 msgid "PAC 模式"
 msgstr "PACモード"
 
-#. app.slint:2574
+#. app.slint:2577
 msgid "排除域名"
 msgstr "除外ドメイン"
 
-#. app.slint:2578
+#. app.slint:2581
 msgid "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"
 msgstr "バイパスドメインはシステムプロキシが有効な間のみ適用されます。1 行に 1 つ。<local>（Windows のみ）はドットを含まないイントラネットのホスト名を意味します。"
 
-#. app.slint:2582
+#. app.slint:2585
 msgid "保存"
 msgstr "保存"
 
-#. app.slint:2584
+#. app.slint:2587
 msgid "PAC 脚本"
 msgstr "PACスクリプト"
 
-#. app.slint:2586
+#. app.slint:2589
 msgid "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"
 msgstr "システムプロキシは、このプログラムがローカルで提供する PAC スクリプトを指します。%mixed-port% はプロキシポートに置き換わります。空で保存すると既定のスクリプトに戻ります。"
 
-#. app.slint:2594
+#. app.slint:2597
 msgid "UWP 回环解锁"
 msgstr "UWP ループバック解除"
 
-#. app.slint:2599
+#. app.slint:2602
 msgid "栈模式"
 msgstr "スタックモード"
 
-#. app.slint:2600
+#. app.slint:2603
 msgid "出站网卡"
 msgstr "アウトバウンドインターフェース"
 
-#. app.slint:2600
+#. app.slint:2603
 msgid "清空"
 msgstr "クリア"
 
-#. app.slint:2600
+#. app.slint:2603
 msgid "跟随配置"
 msgstr "設定に従う"
 
-#. app.slint:2601
+#. app.slint:2604
 msgid "网卡名称"
 msgstr "インターフェース名"
 
-#. app.slint:2602
+#. app.slint:2605
 msgid "虚拟网卡仅在管理员模式生效。"
 msgstr "TUN は管理者モードでのみ有効です。"
 
-#. app.slint:2606
+#. app.slint:2609
 msgid "绕过私有路由地址"
 msgstr "プライベートアドレスをバイパス"
 
-#. app.slint:2607
+#. app.slint:2610
 msgid "MTU、严格路由、路由地址等"
 msgstr "MTU、厳格なルート、ルートアドレスなど"
 
-#. app.slint:2609
+#. app.slint:2612
 msgid "出站"
 msgstr "アウトバウンド"
 
-#. app.slint:2611
+#. app.slint:2614
 msgid "禁用 TCP 保持活动"
 msgstr "TCP キープアライブを無効化"
 
-#. app.slint:2612
+#. app.slint:2615
 msgid "TCP 保持活动空闲时间（秒）"
 msgstr "TCP キープアライブのアイドル時間（秒）"
 
-#. app.slint:2613
+#. app.slint:2616
 msgid "TCP保持活动间隔（秒）"
 msgstr "TCP キープアライブの間隔（秒）"
 
-#. app.slint:2615
+#. app.slint:2618
 msgid "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"
 msgstr "数値やインターフェース名は Enter で保存します。設定はコアのチェック後に再読み込みされ、システムプロキシと TUN のスイッチはすぐに反映されます。"
 
-#. app.slint:2617
+#. app.slint:2620
 msgid "添加的项会覆写所有 URL 和文件配置的 DNS，未添加的项沿用配置自身的设置。自定义配置的 DNS 在其内容中设置。"
 msgstr "追加した項目はすべての URL・ファイルプロファイルの DNS を上書きします。追加していない項目は各プロファイルの設定のままです。カスタムプロファイルは自身の内容で DNS を設定します。"
 
-#. app.slint:2617
+#. app.slint:2620
 msgid "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。"
 msgstr "追加した項目はすべてのプロファイルの TUN 設定を上書きします。追加していない項目は各プロファイルの設定のままです。カスタムプロファイル自身が追加した項目が優先されます。"
 
-#. app.slint:2617
+#. app.slint:2620
 msgid "添加的项会覆写所有配置的对应设置，未添加的项沿用配置自身的设置，配置未设置时使用内核默认值。"
 msgstr "追加した項目はすべてのプロファイルでその設定を上書きします。追加していない項目は各プロファイルの設定、なければコアの既定値になります。"
 
-#. app.slint:2618
+#. app.slint:2621
 msgid "无法保存："
 msgstr "保存できません："
 
-#. app.slint:2624
+#. app.slint:2627
 msgid "验证、保存并应用"
 msgstr "チェックして保存・適用"
 
-#. app.slint:2631
+#. app.slint:2634
 msgid "刷新"
 msgstr "更新"
 
-#. app.slint:2632
+#. app.slint:2635
 msgid "规则与脚本"
 msgstr "ルールとスクリプト"
 
-#. app.slint:2633
+#. app.slint:2636
 msgid "更新地理数据库"
 msgstr "Geo データベースを更新"
 
-#. app.slint:2636
+#. app.slint:2639
 msgid "显示当前内核的代理集合、规则集合、本机地理数据库与远程图标集。共享规则、脚本、规则集合与图标集在“规则与脚本”中管理。"
 msgstr "現在のコアのプロキシプロバイダー、ルールプロバイダー、ローカル Geo データベース、リモートアイコンセットを表示します。共有ルール、スクリプト、ルールプロバイダー、アイコンセットは「ルールとスクリプト」で管理します。"
 
-#. app.slint:2638
+#. app.slint:2641
 msgid "自动更新"
 msgstr "自動更新"
 
-#. app.slint:2640
+#. app.slint:2643
 msgid "自动更新间隔"
 msgstr "自動更新間隔"
 
-#. app.slint:2642
+#. app.slint:2645
 msgid "小时"
 msgstr "時間"
 
-#. app.slint:2646
+#. app.slint:2649
 msgid "当前没有资源，请刷新"
 msgstr "リソースはまだありません。更新してください"
 
-#. app.slint:2646
+#. app.slint:2649
 msgid "连接内核后加载资源"
 msgstr "コアに接続するとリソースを読み込みます"
 
-#. app.slint:2651
+#. app.slint:2654
 msgid "更新"
 msgstr "更新"
 
-#. app.slint:2651
+#. app.slint:2654
 msgid "正在更新"
 msgstr "更新中"
 
-#. app.slint:2680
+#. app.slint:2683
 msgid "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"
 msgstr "chen08209/FlClash から移植したネイティブの Rust + Slint デスクトップクライアントで、独自の mihomo コアを使用します。移植はまだ完了していません。不足点は FUNCTIONAL_PARITY.md を参照してください。"
 
-#. app.slint:2682
+#. app.slint:2685
 msgid "正在检查更新…"
 msgstr "アップデートを確認中…"
 
-#. app.slint:2682
+#. app.slint:2685
 msgid "检查更新"
 msgstr "更新を確認"
 
-#. app.slint:2686
+#. app.slint:2689
 msgid "自动检查更新"
 msgstr "更新の自動チェック"
 
-#. app.slint:2687
+#. app.slint:2690
 msgid "更新渠道"
 msgstr "アップデートチャンネル"
 
-#. app.slint:2687
+#. app.slint:2690
 msgid "预览版"
 msgstr "プレリリース版"
 
-#. app.slint:2687
+#. app.slint:2690
 msgid "正式版"
 msgstr "安定版"
 
-#. app.slint:2691
+#. app.slint:2694
 msgid "项目"
 msgstr "プロジェクト"
 
-#. app.slint:2692
+#. app.slint:2695
 msgid "原版"
 msgstr "アップストリーム"
 
-#. app.slint:2697
+#. app.slint:2700
 msgid "其他贡献者"
 msgstr "その他の貢献者"
 
-#. app.slint:2704
+#. app.slint:2707
 msgid "应用图标设计"
 msgstr "アプリアイコンのデザイン"
 
-#. app.slint:2721
+#. app.slint:2724
 msgid "日志测试"
 msgstr "ログテスト"
 
-#. app.slint:2722
+#. app.slint:2725
 msgid "实时状态卡片测试"
 msgstr "ライブステータスカードのテスト"
 
-#. app.slint:2723
+#. app.slint:2726
 msgid "清除数据"
 msgstr "データを消去"
 
-#. app.slint:2724
+#. app.slint:2727
 msgid "修剪缓存"
 msgstr "キャッシュを整理"
 
-#. app.slint:2731
+#. app.slint:2734
 msgid "本软件依照 GNU GPL v3 或更新版本分发。软件按现状提供，不附带适销性或特定用途适用性保证。完整许可条款见随附 LICENSE。"
 msgstr "本ソフトウェアは GNU GPL v3 以降のもとで配布されます。商品性や特定目的への適合性を含め、いかなる保証もなく現状のまま提供されます。全文は同梱の LICENSE を参照してください。"
 
-#. app.slint:2732
+#. app.slint:2735
 msgid "备份文件包含订阅与代理配置，请自行妥善保存。"
 msgstr "バックアップには購読とプロキシ設定が含まれます。安全に保管してください。"
 
-#. app.slint:2737
+#. app.slint:2740
 msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
 msgstr "グローバルホットキーはウィンドウが非表示でも有効です。アクションをタップしてキーの組み合わせを記録します。"
 
-#. app.slint:2741
+#. app.slint:2744
 msgid "未能注册，可能已被其他应用占用\n{}"
 msgstr "登録できません。別のアプリが使用している可能性があります\n{}"
 
-#. app.slint:2743
+#. app.slint:2746
 msgid "移除快捷键"
 msgstr "ホットキーを削除"
 
-#. app.slint:2750
+#. app.slint:2753
 msgid "生成证书"
 msgstr "証明書を生成"
 
-#. app.slint:2755
+#. app.slint:2758
 msgid "已信任"
 msgstr "信頼済み"
 
-#. app.slint:2755
+#. app.slint:2758
 msgid "未安装"
 msgstr "未インストール"
 
-#. app.slint:2757
+#. app.slint:2760
 msgid "导出证书"
 msgstr "証明書をエクスポート"
 
-#. app.slint:2761
+#. app.slint:2764
 msgid "重新生成证书"
 msgstr "証明書を再生成"
 
-#. app.slint:2763
+#. app.slint:2766
 msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
 msgstr "クリックすると証明書を現在のユーザーのルートストアにインストールします。Windows が確認を求め、キャンセルした場合は何も書き込まれません。"
 
-#. app.slint:2764
+#. app.slint:2767
 msgid "已开启"
 msgstr "有効"
 
-#. app.slint:2764
+#. app.slint:2767
 msgid "已关闭"
 msgstr "終了済み"
 
-#. app.slint:2766
+#. app.slint:2769
 msgid "跳过服务器证书验证"
 msgstr "サーバー証明書の検証をスキップ"
 
-#. app.slint:2767
+#. app.slint:2770
 msgid "阻止 QUIC"
 msgstr "QUIC をブロック"
 
-#. app.slint:2769
+#. app.slint:2772
 msgid "本机未信任时也解密"
 msgstr "ローカルで信頼されていなくても復号"
 
-#. app.slint:2771
+#. app.slint:2774
 msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
 msgstr "このプログラムの MITM プロキシは、システムプロキシ経由の HTTP/1.1 通信のみを処理します。「QUIC をブロック」と「HTTP/2」はまだ利用できません。"
 
-#. app.slint:2780
+#. app.slint:2783
 msgid "交换记录"
 msgstr "交換"
 
-#. app.slint:2780
+#. app.slint:2783
 msgid "{} 条"
 msgstr "{} 件の記録"
 
-#. app.slint:2787
+#. app.slint:2790
 msgid "搜索"
 msgstr "検索"
 
-#. app.slint:2795
+#. app.slint:2798
 msgid "快速编辑"
 msgstr "クイック編集"
 
-#. app.slint:2799
+#. app.slint:2802
 msgid "已选择 {} 项"
 msgstr "{} 件選択"
 
-#. app.slint:2801
+#. app.slint:2804
 msgid "全选"
 msgstr "すべて選択"
 
-#. app.slint:2802
+#. app.slint:2805
 msgid "取消选择"
 msgstr "選択を解除"
 
-#. app.slint:2804
+#. app.slint:2807
 msgid "没有匹配的结果"
 msgstr "一致する結果はありません"
 
-#. app.slint:2804
+#. app.slint:2807
 msgid "暂无主机名"
 msgstr "ホスト名はまだありません"
 
-#. app.slint:2843
+#. app.slint:2846
 msgid "暂无 Hosts"
 msgstr "ホストはまだありません"
 
-#. app.slint:2869
+#. app.slint:2872
 msgid "前置条件"
 msgstr "前提条件"
 
-#. app.slint:2871
+#. app.slint:2874
 msgid "位置权限"
 msgstr "位置情報の権限"
 
-#. app.slint:2875
+#. app.slint:2878
 msgid "已授权"
 msgstr "許可済み"
 
-#. app.slint:2875
+#. app.slint:2878
 msgid "点击授权"
 msgstr "タップして許可"
 
-#. app.slint:2879
+#. app.slint:2882
 msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
 msgstr "システムの要件により、Wi-Fi 名の取得には位置情報の権限が必要です。Android では「常に許可」を選択してください。そうしないと、アプリがバックグラウンドにあるときに Wi-Fi 名を取得できません。"
 
-#. app.slint:2881
+#. app.slint:2884
 msgid "排除SSIDs"
 msgstr "除外SSID"
 
-#. app.slint:2888
+#. app.slint:2891
 msgid "SSIDs为空"
 msgstr "SSIDが空です"
 
-#. app.slint:2904
+#. app.slint:2907
 msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
 msgstr "除外した SSID の Wi-Fi に接続すると、アプリの実行状態が自動的に切り替わります。"
 
-#. app.slint:2926
+#. app.slint:2929
 msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
 msgstr "交換はこのマシンのメモリにのみ保存されます。クリックで詳細、右クリックでメニューを表示します。"
 
-#. app.slint:2927
+#. app.slint:2930
 msgid "暂无 HTTP 请求"
 msgstr "HTTP リクエストはまだありません"
 
-#. app.slint:2927
+#. app.slint:2930
 msgid "抓包未开启"
 msgstr "キャプチャはオフです"
 
-#. app.slint:2941
+#. app.slint:2944
 msgid "查找正文"
 msgstr "ボディ内を検索"
 
-#. app.slint:2942
+#. app.slint:2945
 msgid "复制 Base64"
 msgstr "Base64 をコピー"
 
-#. app.slint:2945
+#. app.slint:2948
 msgid "完整文本"
 msgstr "全文"
 
-#. app.slint:2946
+#. app.slint:2949
 msgid "图片"
 msgstr "画像"
 
-#. app.slint:2950
+#. app.slint:2953
 msgid "{} · {} 字节"
 msgstr "{} · {} バイト"
 
-#. app.slint:2950
+#. app.slint:2953
 msgid " · 每行 {} 字节"
 msgstr " · 1 行 {} バイト"
 
-#. app.slint:2952
+#. app.slint:2955
 msgid "正文已清理，请返回交换记录重新选择。"
 msgstr "ボディは消去されました。交換一覧に戻ってもう一度選択してください。"
 
-#. app.slint:2966
+#. app.slint:2969
 msgid "无法预览图片，可切换十六进制查看原始字节。"
 msgstr "画像をプレビューできません。16 進表示に切り替えると生のバイトを確認できます。"
 
-#. app.slint:2983
+#. app.slint:2986
 msgid "按下组合键，Esc 取消"
 msgstr "キーの組み合わせを押してください（Esc でキャンセル）"
 
-#. app.slint:2986
+#. app.slint:2989
 msgid "移除"
 msgstr "削除"
 
-#. app.slint:2999
+#. app.slint:3002
 msgid "请求详情"
 msgstr "リクエストの詳細"
 
-#. app.slint:3000
+#. app.slint:3003
 msgid "复制 / 导出"
 msgstr "コピー / エクスポート"
 
-#. app.slint:3002
+#. app.slint:3005
 msgid "关闭请求详情"
 msgstr "リクエストの詳細を閉じる"
 
-#. app.slint:3005
+#. app.slint:3008
 msgid "概览"
 msgstr "概要"
 
-#. app.slint:3007
+#. app.slint:3010
 msgid "响应"
 msgstr "レスポンス"
 
-#. app.slint:3012
+#. app.slint:3015
 msgid "正在加载…"
 msgstr "読み込み中…"
 
-#. app.slint:3033
+#. app.slint:3036
 msgid "关闭代理选择器"
 msgstr "プロキシ選択を閉じる"
 
-#. app.slint:3069
+#. app.slint:3072
 msgid "删除配置"
 msgstr "プロファイルを削除"
 
-#. app.slint:3070
+#. app.slint:3073
 msgid "确定删除配置“{}”吗？"
 msgstr "プロファイル「{}」を削除しますか？"
 
-#. app.slint:3071
+#. app.slint:3074
 msgid "删除后会选择第一份剩余配置。"
 msgstr "削除後は残った最初のプロファイルが選択されます。"
 
-#. app.slint:3071
+#. app.slint:3074
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "これは最後のプロファイルです。削除するとこのプログラムが起動したコアが停止します。"
 
-#. app.slint:3080
+#. app.slint:3083
 msgid "复制为 cURL（POSIX）"
 msgstr "cURL（POSIX）としてコピー"
 
-#. app.slint:3081
+#. app.slint:3084
 msgid "复制请求"
 msgstr "リクエストをコピー"
 
-#. app.slint:3082
+#. app.slint:3085
 msgid "复制响应"
 msgstr "レスポンスをコピー"
 
-#. app.slint:3083
+#. app.slint:3086
 msgid "复制响应正文"
 msgstr "レスポンス本文をコピー"
 
-#. app.slint:3084
+#. app.slint:3087
 msgid "导出 HAR"
 msgstr "HAR をエクスポート"
 
-#. app.slint:3085
+#. app.slint:3088
 msgid "添加拒绝规则"
 msgstr "拒否ルールを追加"
 
-#. app.slint:3086
+#. app.slint:3089
 msgid "添加 map-local 规则"
 msgstr "ローカルマップのルールを追加"
 
-#. app.slint:3091
+#. app.slint:3094
 msgid "新建模块"
 msgstr "モジュールを新規作成"
 
-#. app.slint:3098
+#. app.slint:3101
 msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
 msgstr "オンにすると、FlClash は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。"
 
-#. app.slint:3119
+#. app.slint:3122
 msgid "确定删除选中的主机名吗？"
 msgstr "選択したホスト名を削除しますか？"
 
-#. app.slint:3129
+#. app.slint:3132
 msgid "必填"
 msgstr "必須"
 
-#. app.slint:3141
+#. app.slint:3144
 msgid "确定要清除所有数据？"
 msgstr "すべてのデータを消去してもよろしいですか？"
 
-#. app.slint:3189
+#. app.slint:3192
 msgid "发现新版本"
 msgstr "新しいバージョンが見つかりました"
 
-#. app.slint:3195
+#. app.slint:3198
 msgid "不再提示"
 msgstr "今後表示しない"
 
-#. app.slint:3196
+#. app.slint:3199
 msgid "前往下载"
 msgstr "ダウンロードへ"
 
-#. app.slint:3224
+#. app.slint:3227
 msgid "WebDAV配置"
 msgstr "WebDAV設定"
 
-#. app.slint:3225
+#. app.slint:3228
 msgid "地址"
 msgstr "アドレス"
 
-#. app.slint:3255
+#. app.slint:3258
 msgid "键"
 msgstr "キー"
 
-#. app.slint:3256
+#. app.slint:3259
 msgid "值"
 msgstr "値"
 
-#. app.slint:3267
+#. app.slint:3270
 msgid "确定删除选中的 Hosts 吗？"
 msgstr "選択したホストを削除しますか？"
 
-#. app.slint:3271
+#. app.slint:3274
 msgid "添加SSID"
 msgstr "SSIDを追加"
 
-#. app.slint:3271
+#. app.slint:3274
 msgid "编辑SSID"
 msgstr "SSIDを編集"
 
-#. app.slint:3278
+#. app.slint:3281
 msgid "需要位置权限"
 msgstr "位置情報の権限が必要です"
 
-#. app.slint:3279
+#. app.slint:3282
 msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
 msgstr "位置情報の権限が拒否されたため、現在の Wi-Fi 名を取得できません。システム設定で位置情報の権限を手動で有効にしてください。"
 
-#. app.slint:3280
+#. app.slint:3283
 msgid "前往"
 msgstr "開く"
 
-#. app.slint:3283
+#. app.slint:3286
 msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
 msgstr "新しい証明書が現在の証明書を置き換えます。FlClash は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。"
 
-#. app.slint:3286
+#. app.slint:3289
 msgid "有效期至 {}\n\nSHA-256\n{}"
 msgstr "有効期限 {}\n\nSHA-256\n{}"
 
-#. app.slint:3286
+#. app.slint:3289
 msgid "移除证书"
 msgstr "証明書を削除"
 
-#. app.slint:3289
+#. app.slint:3292
 msgid "导出请求数据"
 msgstr "リクエストデータをエクスポート"
 
-#. app.slint:3289
+#. app.slint:3292
 msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
 msgstr "リクエストとレスポンスにはパスワード、Cookie、トークンなどの個人情報が含まれる場合があります。コピーやエクスポートした内容は安全に保管してください。"
 
-#. app.slint:3289
+#. app.slint:3292
 msgid "继续"
 msgstr "続行"
 
-#. app.slint:3299
+#. app.slint:3302
 msgid "{} · 配置文件"
 msgstr "{} · プロファイルファイル"
 
-#. app.slint:3301
+#. app.slint:3304
 msgid "上传：从文件替换当前草稿"
 msgstr "アップロード：ファイルで下書きを置き換える"
 
-#. app.slint:3303
+#. app.slint:3306
 msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
 msgstr "生の YAML を編集します。購読を更新するとこのファイルは置き換えられるため、恒久的な変更には上書きを使ってください。"
 
-#. app.slint:3308
+#. app.slint:3311
 msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
 msgstr "未保存の変更があります。ファイルを選ぶと下書きが置き換わり、キャンセルすると保持されます。"
 
-#. app.slint:3308
+#. app.slint:3311
 msgid "是否缓存修改"
 msgstr "変更をキャッシュしますか？"
 
-#. app.slint:3310
+#. app.slint:3313
 msgid "未保存"
 msgstr "未保存"
 
-#. app.slint:3310
+#. app.slint:3313
 msgid "未修改"
 msgstr "変更なし"
 
-#. app.slint:3312
+#. app.slint:3315
 msgid "继续编辑"
 msgstr "編集を続ける"
 
-#. app.slint:3313
+#. app.slint:3316
 msgid "选择文件"
 msgstr "ファイルを選択"
 
-#. app.slint:3317
+#. app.slint:3320
 msgid "正在处理…"
 msgstr "処理中…"
 
-#. app.slint:3324
+#. app.slint:3327
 msgid "{} · 运行配置"
 msgstr "{} · 実行中の設定"
 
-#. app.slint:3333
+#. app.slint:3336
 msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
 msgstr "別のデバイスの FlClash でスキャンすると、このプロファイルをインポートできます。"
 
-#. app.slint:3363
+#. app.slint:3366
 msgid "模块已关闭"
 msgstr "モジュールをオフにしました"
 
-#. app.slint:3364
+#. app.slint:3367
 msgid "{} 的更新带来了你未同意过的脚本或网络改动"
 msgstr "{} の更新に、同意していないスクリプトまたはネットワークの変更が含まれています"
 
-#. app.slint:3364
+#. app.slint:3367
 msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
 msgstr "{} 個のモジュールの更新に、同意していないスクリプトまたはネットワークの変更が含まれています"
 
-#. app.slint:3366
+#. app.slint:3369
 msgid "查看"
 msgstr "表示"
 
-#. app.slint:3386
+#. app.slint:3389
 msgid "核心"
 msgstr "コア"
 
-#. app.slint:3391
+#. app.slint:3394
 msgid "强制重启核心？"
 msgstr "コアを強制再起動しますか？"
 
-#. app.slint:3391
+#. app.slint:3394
 msgid "核心已停止"
 msgstr "コアが停止しました"
 
-#. app.slint:3391
+#. app.slint:3394
 msgid "正在启动核心"
 msgstr "コアを起動中"
 
-#. app.slint:3391
+#. app.slint:3394
 msgid "核心运行中"
 msgstr "コアは実行中"
 
-#. app.slint:3392
+#. app.slint:3395
 msgid "进行中的连接会断开"
 msgstr "進行中の接続は切断されます"
 
-#. app.slint:3392
+#. app.slint:3395
 msgid "应用与核心的连接已断开"
 msgstr "アプリとコアの接続が切れました"
 
-#. app.slint:3392
+#. app.slint:3395
 msgid "应用与核心的连接已断开：{}"
 msgstr "アプリとコアの接続が切れました：{}"
 
-#. app.slint:3392
+#. app.slint:3395
 msgid "正在连接核心"
 msgstr "コアに接続しています"
 
-#. app.slint:3392
+#. app.slint:3395
 msgid "应用已连接到核心"
 msgstr "アプリはコアに接続されています"
 
-#. app.slint:3392
+#. app.slint:3395
 msgid "应用已连接到核心（外部内核，由其自身管理）"
 msgstr "アプリはコアに接続されています（自己管理の外部コア）"
 
-#. app.slint:3395
+#. app.slint:3398
 msgid "重启核心"
 msgstr "コアを再起動"
 
-#. app.slint:3398
+#. app.slint:3401
 msgid "强制重启"
 msgstr "強制再起動"
 
-#. app.slint:3402
+#. app.slint:3405
 msgid "重启"
 msgstr "再起動"
 
-#. app.slint:3411
+#. app.slint:3414
 msgid "名称"
 msgstr "名前"
 
-#. app.slint:3411
+#. app.slint:3414
 msgid "配置名称"
 msgstr "プロファイル名"
 
-#. app.slint:3412
+#. app.slint:3415
 msgid "订阅 URL 或本地 YAML 路径"
 msgstr "購読 URL またはローカル YAML のパス"
 
-#. app.slint:3413
+#. app.slint:3416
 msgid "自定义配置"
 msgstr "カスタムプロファイル"
 
-#. app.slint:3413
+#. app.slint:3416
 msgid "正在导入…"
 msgstr "インポート中…"
 
-#. app.slint:3413
+#. app.slint:3416
 msgid "导入"
 msgstr "インポート"
 
-#. app.slint:3418
+#. app.slint:3421
 msgid "配置已加密"
 msgstr "暗号化されたプロファイル"
 
-#. app.slint:3419
+#. app.slint:3422
 msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
 msgstr "{}：このプロファイルは age で暗号化されており、復号には age の秘密鍵が必要です"
 
-#. app.slint:3420
+#. app.slint:3423
 msgid "age 私钥"
 msgstr "age 秘密鍵"
 
-#. app.slint:3431
+#. app.slint:3434
 msgid "拖动右侧手柄调整顺序，保存后生效"
 msgstr "右側のハンドルをドラッグして並べ替え。保存時に反映されます"
 
-#. app.slint:3448
+#. app.slint:3451
 msgid "重命名配置"
 msgstr "プロファイル名を変更"
 
-#. app.slint:3448
+#. app.slint:3451
 msgid "编辑配置"
 msgstr "プロファイルを編集"
 
-#. app.slint:3456
+#. app.slint:3459
 msgid "可选"
 msgstr "任意"
 
-#. app.slint:3457
+#. app.slint:3460
 msgid "本地配置"
 msgstr "ローカルプロファイル"
 
-#. app.slint:3458
+#. app.slint:3461
 msgid "配置文件（已修改）"
 msgstr "プロファイルファイル（変更済み）"
 
-#. app.slint:3458
+#. app.slint:3461
 msgid "配置文件"
 msgstr "プロファイルファイル"
 
-#. app.slint:3460
+#. app.slint:3463
 msgid "自动更新间隔（分钟）"
 msgstr "自動更新の間隔（分）"
 
-#. app.slint:3466
+#. app.slint:3469
 msgid "配置文件已经修改，是否关闭自动更新？"
 msgstr "プロファイルが変更されています。自動更新を無効にしますか？"
 
-#. app.slint:3466
+#. app.slint:3469
 msgid "文件有修改，是否保存修改"
 msgstr "ファイルが変更されています。変更を保存しますか？"
 
@@ -2336,123 +2336,123 @@ msgstr "ラベル"
 msgid "正则"
 msgstr "正規表現"
 
-#. connections.slint:94
+#. connections.slint:144
 msgid "失败"
 msgstr "失敗"
 
-#. connections.slint:99
+#. connections.slint:149
 msgid "链路"
 msgstr "経路"
 
-#. connections.slint:102
+#. connections.slint:152
 msgid "流量"
 msgstr "通信量"
 
-#. connections.slint:104
+#. connections.slint:154
 msgid "下载"
 msgstr "ダウンロード"
 
-#. connections.slint:104
+#. connections.slint:154
 msgid "上传"
 msgstr "アップロード"
 
-#. connections.slint:140
+#. connections.slint:190
 msgid "错误"
 msgstr "エラー"
 
-#. connections.slint:145
+#. connections.slint:195
 msgid "应答 0"
 msgstr "応答 0"
 
-#. connections.slint:146
+#. connections.slint:196
 msgid "应答 {}"
 msgstr "応答 {}"
 
-#. connections.slint:150
+#. connections.slint:200
 msgid "复制 {}"
 msgstr "{} をコピー"
 
-#. connections.slint:152
+#. connections.slint:202
 msgid "相关的连接 {}"
 msgstr "関連する接続 {}"
 
-#. connections.slint:160
+#. connections.slint:210
 msgid "查询"
 msgstr "クエリ"
 
-#. connections.slint:185
+#. connections.slint:235
 msgid "同一字段的条件满足其一即可，不同字段的都要满足。"
 msgstr "同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。"
 
-#. connections.slint:189
+#. connections.slint:239
 msgid "协议"
 msgstr "プロトコル"
 
-#. connections.slint:232
+#. connections.slint:284
 msgid "状态 {}"
 msgstr "状態 {}"
 
-#. connections.slint:238
+#. connections.slint:290
 msgid "添加条件"
 msgstr "条件を追加"
 
-#. connections.slint:248
+#. connections.slint:300
 msgid "或"
 msgstr "または"
 
-#. connections.slint:262
+#. connections.slint:314
 msgid "同一行满足其一，各行都要满足"
 msgstr "同じ行はいずれか、各行はすべて一致"
 
-#. connections.slint:263
+#. connections.slint:315
 msgid "清除全部"
 msgstr "すべてクリア"
 
-#. connections.slint:269
+#. connections.slint:321
 msgid "回到最新"
 msgstr "最新に戻る"
 
-#. connections.slint:343
+#. connections.slint:395
 msgid "选择一条 DNS 查询查看详情"
 msgstr "DNS クエリを選択すると詳細が表示されます"
 
-#. connections.slint:343
+#. connections.slint:395
 msgid "选择一条连接查看详情"
 msgstr "接続を選択すると詳細が表示されます"
 
-#. connections.slint:382
+#. connections.slint:438
 msgid "复制域名"
 msgstr "ドメインをコピー"
 
-#. connections.slint:383
+#. connections.slint:439
 msgid "复制应答"
 msgstr "応答をコピー"
 
-#. connections.slint:384
+#. connections.slint:440
 msgid "只看此域名"
 msgstr "このドメインのみ表示"
 
-#. connections.slint:387
+#. connections.slint:443
 msgid "只看此应用"
 msgstr "このアプリのみ表示"
 
-#. connections.slint:388
+#. connections.slint:444
 msgid "隐藏此主机"
 msgstr "このホストを非表示"
 
-#. connections.slint:405
+#. connections.slint:461
 msgid "包含"
 msgstr "含む"
 
-#. connections.slint:405
+#. connections.slint:461
 msgid "不包含"
 msgstr "含まない"
 
-#. connections.slint:405
+#. connections.slint:461
 msgid "等于"
 msgstr "等しい"
 
-#. connections.slint:405
+#. connections.slint:461
 msgid "不等于"
 msgstr "等しくない"
 
@@ -2980,85 +2980,125 @@ msgstr "fake-ip マッピング"
 msgid "来自 hosts"
 msgstr "hosts から"
 
-#. connection_detail.rs:64
+#. connection_detail.rs:66
 msgid "下载 {}"
 msgstr "ダウンロード {}"
 
-#. connection_detail.rs:64
+#. connection_detail.rs:66
 msgid "上传 {}"
 msgstr "アップロード {}"
 
-#. connection_detail.rs:72
+#. connection_detail.rs:74
 msgid "缓存"
 msgstr "キャッシュ"
 
-#. connection_detail.rs:85
+#. connection_detail.rs:88
 msgid "第 {} 条"
 msgstr "No. {}"
 
-#. connection_detail.rs:93
+#. connection_detail.rs:97
 msgid "延迟 {} ms"
 msgstr "遅延 {} ms"
 
-#. connection_detail.rs:94
+#. connection_detail.rs:98
 msgid "节点"
 msgstr "ノード"
 
-#. connection_detail.rs:114
+#. connection_detail.rs:122
+msgid "解密"
+msgstr "復号"
+
+#. connection_detail.rs:123
+msgid "已解密"
+msgstr "復号済み"
+
+#. connection_detail.rs:142
+msgid "1 个 HTTP 请求"
+msgstr "HTTP リクエスト 1 件"
+
+#. connection_detail.rs:144
+msgid "{} 个 HTTP 请求"
+msgstr "HTTP リクエスト {} 件"
+
+#. connection_detail.rs:146
+msgid "最近一次 {}"
+msgstr "直近 {}"
+
+#. connection_detail.rs:154
 msgid "活动 {}"
 msgstr "アクティブ {}"
 
-#. connection_detail.rs:114
+#. connection_detail.rs:154
 msgid "现在"
 msgstr "現在"
 
-#. connection_detail.rs:118
+#. connection_detail.rs:158
 msgid "已关闭 {}"
 msgstr "終了 {}"
 
-#. connection_detail.rs:135
+#. connection_detail.rs:176
 msgid "进程"
 msgstr "プロセス"
 
-#. connection_detail.rs:165
+#. connection_detail.rs:208
 msgid "目标地址"
 msgstr "宛先"
 
-#. connection_detail.rs:166
+#. connection_detail.rs:209
 msgid "远程目标"
 msgstr "リモート宛先"
 
-#. connection_detail.rs:168
+#. connection_detail.rs:211
 msgid "目标地理定位"
 msgstr "宛先GeoIP"
 
-#. connection_detail.rs:169
+#. connection_detail.rs:212
 msgid "目标IP ASN"
 msgstr "宛先IP ASN"
 
-#. connection_detail.rs:170
+#. connection_detail.rs:213
 msgid "网络类型"
 msgstr "ネットワーク種別"
 
-#. connection_detail.rs:171
+#. connection_detail.rs:214
 msgid "DNS模式"
 msgstr "DNSモード"
 
-#. connection_detail.rs:172
+#. connection_detail.rs:215
 msgid "特殊代理"
 msgstr "特殊プロキシ"
 
-#. connection_detail.rs:173
+#. connection_detail.rs:216
 msgid "特殊规则"
 msgstr "特殊ルール"
 
-#. connection_detail.rs:174
+#. connection_detail.rs:217
 msgid "创建时间"
 msgstr "作成日時"
 
-#. connection_detail.rs:175
+#. connection_detail.rs:218
 msgid "关闭时间"
 msgstr "終了時刻"
+
+#. connection_detail.rs:275
+msgid "HTTP 请求"
+msgstr "HTTP リクエスト"
+
+#. connection_detail.rs:279
+msgid "抓包开启前发出或已被清除的请求不在列表中。"
+msgstr "キャプチャをオンにする前のリクエストや、消去済みのリクエストは表示されません。"
+
+#. connection_detail.rs:279
+msgid "还没有请求"
+msgstr "リクエストはまだありません"
+
+#. connection_detail.rs:280
+msgid "这条连接已经解密，上面的 HTTP 请求会出现在这里"
+msgstr "この接続は復号済みです。その上の HTTP リクエストがここに表示されます"
+
+#. connection_detail.rs:295
+msgid "进行中"
+msgstr "進行中"
 
 #. connection_filter.rs:31
 msgid "全部"
@@ -3120,11 +3160,11 @@ msgstr "開始時刻"
 msgid "进程路径"
 msgstr "プロセスのパス"
 
-#. connections_ui.rs:431
+#. connections_ui.rs:439
 msgid "当前连接里的{}"
 msgstr "現在の接続中 {}"
 
-#. connections_ui.rs:432
+#. connections_ui.rs:440
 msgid "将筛出 {} 条连接"
 msgstr "{} 件の接続を表示します"
 
@@ -3988,10 +4028,6 @@ msgstr "失敗した HTTP リクエストはありません"
 msgid "暂无改写过的 HTTP 请求"
 msgstr "書き換えられた HTTP リクエストはありません"
 
-#. http_ui.rs:279
-msgid "进行中"
-msgstr "進行中"
-
 #. http_ui.rs:426
 msgid "当前请求里的{}"
 msgstr "現在のリクエスト中 {}"
@@ -4676,255 +4712,255 @@ msgstr "{}：モジュール {} により上書き"
 msgid "解压后超过 {} MB，显示压缩数据"
 msgstr "展開すると {} MB を超えるため、圧縮データを表示しています"
 
-#. mitm/proxy.rs:81
+#. mitm/proxy.rs:103
 msgid "无法监听 MITM 端口 {}"
 msgstr "MITM ポート {} で待ち受けできません"
 
-#. mitm/proxy.rs:130
+#. mitm/proxy.rs:153
 msgid "无法启动 MITM 线程"
 msgstr "MITM スレッドを開始できません"
 
-#. mitm/proxy.rs:188
+#. mitm/proxy.rs:228
 msgid "MITM 主机列表状态不可用"
 msgstr "MITM ホストリストの状態を取得できません"
 
-#. mitm/proxy.rs:194
+#. mitm/proxy.rs:234
 msgid "MITM 模块设置状态不可用"
 msgstr "MITM モジュール設定の状態を取得できません"
 
-#. mitm/proxy.rs:321
+#. mitm/proxy.rs:392
 msgid "没有可用的上游根证书，无法验证目标服务器"
 msgstr "サーバーを検証する上流のルート証明書がありません"
 
-#. mitm/proxy.rs:330
+#. mitm/proxy.rs:401
 msgid "客户端未发送请求"
 msgstr "クライアントがリクエストを送信しませんでした"
 
-#. mitm/proxy.rs:372
+#. mitm/proxy.rs:443
 msgid "TLS 内没有请求"
 msgstr "TLS 内にリクエストがありません"
 
-#. mitm/proxy.rs:420
+#. mitm/proxy.rs:491
 msgid "MITM 转发失败：{}"
 msgstr "MITM の転送に失敗しました：{}"
 
-#. mitm/proxy.rs:474
+#. mitm/proxy.rs:545
 msgid "HTTP 代理请求目标无效：{}"
 msgstr "HTTP プロキシのリクエスト先が無効です：{}"
 
-#. mitm/proxy.rs:479
+#. mitm/proxy.rs:550
 msgid "非 CONNECT 的 HTTPS 请求不受支持"
 msgstr "CONNECT 以外の HTTPS リクエストには対応していません"
 
-#. mitm/proxy.rs:516
+#. mitm/proxy.rs:587
 msgid "改写后的 URL 不是 HTTP，无法在明文连接上转发"
 msgstr "書き換え後の URL が HTTP ではないため、平文の接続では転送できません"
 
-#. mitm/proxy.rs:550
+#. mitm/proxy.rs:621
 msgid "无法连接上游代理 {}"
 msgstr "上流プロキシ {} に接続できません"
 
-#. mitm/proxy.rs:555
+#. mitm/proxy.rs:626
 msgid "无法解析上游主机"
 msgstr "上流ホストを解決できません"
 
-#. mitm/proxy.rs:598
+#. mitm/proxy.rs:669
 msgid "上游转发失败"
 msgstr "上流への転送に失敗しました"
 
-#. mitm/proxy.rs:689
+#. mitm/proxy.rs:763
 msgid "无效的上游主机名"
 msgstr "上流のホスト名が無効です"
 
-#. mitm/proxy.rs:696
+#. mitm/proxy.rs:770
 msgid "上游 TLS 握手失败"
 msgstr "上流との TLS ハンドシェイクに失敗しました"
 
-#. mitm/proxy.rs:714
+#. mitm/proxy.rs:788
 msgid "上游未返回响应"
 msgstr "上流から応答がありませんでした"
 
-#. mitm/proxy.rs:735
+#. mitm/proxy.rs:809
 msgid "改写后的 URL 不是 HTTPS，无法在解密的连接上转发"
 msgstr "書き換え後の URL が HTTPS ではないため、復号した接続では転送できません"
 
-#. mitm/proxy.rs:831
+#. mitm/proxy.rs:905
 msgid "{}：无法读取脚本文件"
 msgstr "{}：スクリプトファイルを読み込めません"
 
-#. mitm/proxy.rs:1121
+#. mitm/proxy.rs:1195
 msgid "读取响应 body 失败"
 msgstr "応答ボディの読み込みに失敗しました"
 
-#. mitm/proxy.rs:1123
+#. mitm/proxy.rs:1197
 msgid "上游响应 body 提前结束"
 msgstr "上流の応答ボディが途中で終了しました"
 
-#. mitm/proxy.rs:1185
+#. mitm/proxy.rs:1259
 msgid "chunk 长度行提前结束"
 msgstr "チャンク長の行が途中で終了しました"
 
-#. mitm/proxy.rs:1188
+#. mitm/proxy.rs:1262
 msgid "无效的 chunk 长度"
 msgstr "チャンク長が無効です"
 
-#. mitm/proxy.rs:1206
+#. mitm/proxy.rs:1280
 msgid "chunk body 提前结束"
 msgstr "チャンクのボディが途中で終了しました"
 
-#. mitm/proxy.rs:1213
+#. mitm/proxy.rs:1287
 msgid "chunk 结束符无效"
 msgstr "チャンクの終端が無効です"
 
-#. mitm/proxy.rs:1250
+#. mitm/proxy.rs:1324
 msgid "请求传输编码冲突或不受支持"
 msgstr "リクエストの転送エンコードが競合しているか、対応していません"
 
-#. mitm/proxy.rs:1255
+#. mitm/proxy.rs:1329
 msgid "重复的 Content-Length"
 msgstr "Content-Length が重複しています"
 
-#. mitm/proxy.rs:1259
+#. mitm/proxy.rs:1333
 msgid "无效的 Content-Length"
 msgstr "Content-Length が無効です"
 
-#. mitm/proxy.rs:1315
+#. mitm/proxy.rs:1389
 msgid "上传 chunk 长度行提前结束"
 msgstr "アップロードのチャンク長の行が途中で終了しました"
 
-#. mitm/proxy.rs:1326
+#. mitm/proxy.rs:1400
 msgid "上传 trailers 无效"
 msgstr "アップロードのトレーラーが無効です"
 
-#. mitm/proxy.rs:1339
+#. mitm/proxy.rs:1413
 msgid "上传大小溢出"
 msgstr "アップロードサイズがオーバーフローしました"
 
-#. mitm/proxy.rs:1343
+#. mitm/proxy.rs:1417
 msgid "上传 chunk 结束符无效"
 msgstr "アップロードのチャンク終端が無効です"
 
-#. mitm/proxy.rs:1403
+#. mitm/proxy.rs:1477
 msgid "trailers 过长"
 msgstr "トレーラーが長すぎます"
 
-#. mitm/proxy.rs:1406
+#. mitm/proxy.rs:1480
 msgid "trailers 提前结束"
 msgstr "トレーラーが途中で終了しました"
 
-#. mitm/proxy.rs:1429
+#. mitm/proxy.rs:1503
 msgid "响应长度溢出"
 msgstr "応答の長さがオーバーフローしました"
 
-#. mitm/proxy.rs:1448
+#. mitm/proxy.rs:1522
 msgid "响应转发中断：{}"
 msgstr "応答の転送が中断されました：{}"
 
-#. mitm/proxy.rs:1587
+#. mitm/proxy.rs:1676
 msgid "上游代理没有响应"
 msgstr "上流プロキシが応答しませんでした"
 
-#. mitm/proxy.rs:1596
+#. mitm/proxy.rs:1685
 msgid "上游代理拒绝 CONNECT {}:{}：{}"
 msgstr "上流プロキシが CONNECT {}:{} を拒否しました：{}"
 
-#. mitm/proxy.rs:1621
+#. mitm/proxy.rs:1714
 msgid "上游没有最终响应"
 msgstr "上流から最終応答がありませんでした"
 
-#. mitm/proxy.rs:1627
+#. mitm/proxy.rs:1720
 msgid "上游状态行无效"
 msgstr "上流のステータス行が無効です"
 
-#. mitm/proxy.rs:1629
+#. mitm/proxy.rs:1722
 msgid "当前 MITM 不支持连接升级"
 msgstr "MITM はまだ接続のアップグレードに対応していません"
 
-#. mitm/proxy.rs:1635
+#. mitm/proxy.rs:1728
 msgid "上游状态码无效"
 msgstr "上流のステータスコードが無効です"
 
-#. mitm/proxy.rs:1638
+#. mitm/proxy.rs:1731
 msgid "上游中间响应过多"
 msgstr "上流の暫定応答が多すぎます"
 
-#. mitm/proxy.rs:1651
+#. mitm/proxy.rs:1744
 msgid "请求头超过 64 KiB"
 msgstr "リクエストヘッダーが 64 KiB を超えています"
 
-#. mitm/proxy.rs:1662
+#. mitm/proxy.rs:1755
 msgid "请求头意外结束"
 msgstr "リクエストヘッダーが予期せず終了しました"
 
-#. mitm/proxy.rs:1697
+#. mitm/proxy.rs:1790
 msgid "body 超过 {} 字节上限"
 msgstr "ボディが {} バイトの上限を超えています"
 
-#. mitm/proxy.rs:1729
+#. mitm/proxy.rs:1822
 msgid "chunk 长度行过长"
 msgstr "チャンク長の行が長すぎます"
 
-#. mitm/proxy.rs:1768
+#. mitm/proxy.rs:1861
 msgid "行超过 64 KiB"
 msgstr "1 行が 64 KiB を超えています"
 
-#. mitm/proxy.rs:2113
+#. mitm/proxy.rs:2209
 msgid "交换中断（客户端或上游连接未正常完成）"
 msgstr "交換が中断されました（クライアントまたは上流の接続が正常に終了しませんでした）"
 
-#. mitm/proxy.rs:2282
+#. mitm/proxy.rs:2399
 msgid "记录已不在缓存中（可能已被数量或字节上限清理）。"
 msgstr "記録はもうキャッシュにありません（件数またはバイト数の上限で消去された可能性があります）。"
 
-#. mitm/proxy.rs:2287
+#. mitm/proxy.rs:2404
 msgid "状态 {} · 耗时 {} ms · 请求 {} B · 响应 {} B\n"
 msgstr "ステータス {} · {} ms · リクエスト {} B · レスポンス {} B\n"
 
-#. mitm/proxy.rs:2291
+#. mitm/proxy.rs:2408
 msgid "错误 {}\n"
 msgstr "エラー {}\n"
 
-#. mitm/proxy.rs:2294
+#. mitm/proxy.rs:2411
 msgid "连接 {}\n"
 msgstr "接続 {}\n"
 
-#. mitm/proxy.rs:2298
+#. mitm/proxy.rs:2415
 msgid "动作 {}{}{}\n"
 msgstr "操作 {}{}{}\n"
 
-#. mitm/proxy.rs:2312
+#. mitm/proxy.rs:2429
 msgid "\n请求头\n"
 msgstr "リクエストヘッダー"
 
-#. mitm/proxy.rs:2314
+#. mitm/proxy.rs:2431
 msgid "\n请求 body\n"
 msgstr "リクエストボディ"
 
-#. mitm/proxy.rs:2316
+#. mitm/proxy.rs:2433
 msgid "\n响应头\n"
 msgstr "レスポンスヘッダー"
 
-#. mitm/proxy.rs:2318
+#. mitm/proxy.rs:2435
 msgid "\n响应 body\n"
 msgstr "レスポンスボディ"
 
-#. mitm/proxy.rs:2344
+#. mitm/proxy.rs:2461
 msgid "（空）\n"
 msgstr "（空）\n"
 
-#. mitm/proxy.rs:2357
+#. mitm/proxy.rs:2474
 msgid "（图片，{} 字节）\n"
 msgstr "（画像、{} バイト）\n"
 
-#. mitm/proxy.rs:2362
+#. mitm/proxy.rs:2479
 msgid "（未解码的 {}，{} 字节）\n"
 msgstr "（未デコードの {}、{} バイト）\n"
 
-#. mitm/proxy.rs:2368
+#. mitm/proxy.rs:2485
 msgid "（二进制，{} 字节）\n"
 msgstr "（バイナリ、{} バイト）\n"
 
-#. mitm/proxy.rs:2379
+#. mitm/proxy.rs:2496
 msgid "（body 已截断）\n"
 msgstr "（ボディ切り詰め）\n"
 
@@ -6544,31 +6580,31 @@ msgstr "プロファイル「{}」のファイルがバックアップにない�
 msgid "{} 条全局规则无法识别，未恢复"
 msgstr "{} 件のグローバルルールを認識できず、復元されませんでした"
 
-#. upstream_backup.rs:590
+#. upstream_backup.rs:591
 msgid "原版的{}设置无效，沿用本程序当前设置"
 msgstr "上流の {} 設定が無効なため、このプログラムの現在の設定を保持します"
 
-#. upstream_backup.rs:639
+#. upstream_backup.rs:640
 msgid "原版的语言（{}）尚未移植，沿用本程序当前语言"
 msgstr "上流の言語（{}）はまだ移植されていないため、このプログラムの現在の言語を保持します"
 
-#. upstream_backup.rs:648
+#. upstream_backup.rs:649
 msgid "原版的 WebDAV 账号无效，沿用本程序当前账号"
 msgstr "上流の WebDAV アカウントが無効なため、このプログラムの現在のアカウントを保持します"
 
-#. upstream_backup.rs:660
+#. upstream_backup.rs:661
 msgid "延迟测试"
 msgstr "遅延テスト"
 
-#. upstream_backup.rs:816
+#. upstream_backup.rs:817
 msgid "按需连接"
 msgstr "オンデマンド接続"
 
-#. upstream_backup.rs:823
+#. upstream_backup.rs:824
 msgid "快捷键"
 msgstr "ホットキー"
 
-#. upstream_backup.rs:969
+#. upstream_backup.rs:970
 msgid "原版 MITM 模块不是 UTF-8"
 msgstr "上流の MITM モジュールが UTF-8 ではありません"
 
@@ -6608,1199 +6644,1199 @@ msgstr "ファイル名が無効です"
 msgid "远程备份超过 64 MiB"
 msgstr "リモートのバックアップが 64 MiB を超えています"
 
-#. worker.rs:489
+#. worker.rs:493
 msgid "请导入配置并启动内核，或在设置中连接已有内核"
 msgstr "プロファイルをインポートしてコアを起動するか、設定で既存のコアに接続してください"
 
-#. worker.rs:498
+#. worker.rs:502
 msgid "未检测"
 msgstr "未検査"
 
-#. worker.rs:512
+#. worker.rs:516
 msgid "未启动"
 msgstr "未起動"
 
-#. worker.rs:534
+#. worker.rs:538
 msgid "自动运行已关闭，内核未启动"
 msgstr "自動実行がオフのため、コアは起動されませんでした"
 
-#. worker.rs:567
+#. worker.rs:571
 msgid "更新开机启动路径失败：{}"
 msgstr "自動起動のパスの更新に失敗しました：{}"
 
-#. worker.rs:706
+#. worker.rs:710
 msgid "[客户端] {}"
 msgstr "[クライアント] {}"
 
-#. worker.rs:761
+#. worker.rs:765
 msgid "本客户端启动的内核已退出 ({})，请检查 data/core.log"
 msgstr "このクライアントが起動したコアが終了しました（{}）。data/core.log を確認してください"
 
-#. worker.rs:763
+#. worker.rs:767
 msgid "内核已退出 ({})"
 msgstr "コアが終了しました（{}）"
 
-#. worker.rs:778
+#. worker.rs:782
 msgid "{}；关闭系统代理失败"
 msgstr "{}。システムプロキシをオフにできませんでした"
 
-#. worker.rs:822
+#. worker.rs:826
 msgid "提交待选代理失败：{}"
 msgstr "保留中のプロキシ選択の送信に失敗しました：{}"
 
-#. worker.rs:833
+#. worker.rs:837
 msgid "关闭系统代理失败"
 msgstr "システムプロキシをオフにできませんでした"
 
-#. worker.rs:849
+#. worker.rs:853
 msgid "等待更新配置：{}"
 msgstr "プロファイルの更新待ち：{}"
 
-#. worker.rs:851
+#. worker.rs:855
 msgid "配置正在更新：{}"
 msgstr "プロファイルを更新中：{}"
 
-#. worker.rs:971
+#. worker.rs:975
 msgid "来源已修改，已跳过旧下载"
 msgstr "取得元が変更されたため、以前のダウンロードはスキップされました"
 
-#. worker.rs:988
+#. worker.rs:992
 msgid "下载期间配置设置发生变化，已保留旧配置，请重新更新"
 msgstr "ダウンロード中にプロファイルの設定が変更されました。以前のプロファイルを保持します。もう一度更新してください"
 
-#. worker.rs:1004
+#. worker.rs:1008
 msgid "更新内核失败且恢复失败，请重新应用旧配置"
 msgstr "コアの更新に失敗し、復元にも失敗しました。以前のプロファイルをもう一度適用してください"
 
-#. worker.rs:1007
+#. worker.rs:1011
 msgid "更新未生效，已保留旧配置"
 msgstr "更新が反映されませんでした。以前のプロファイルを保持します"
 
-#. worker.rs:1019
+#. worker.rs:1023
 msgid "保存更新失败且恢复内核失败，请重新应用旧配置"
 msgstr "更新の保存に失敗し、コアの復元にも失敗しました。以前のプロファイルをもう一度適用してください"
 
-#. worker.rs:1028
+#. worker.rs:1032
 msgid "已更新并应用配置：{}"
 msgstr "プロファイルを更新して適用しました：{}"
 
-#. worker.rs:1030
+#. worker.rs:1034
 msgid "配置已更新；外部内核需手动点击应用"
 msgstr "プロファイルを更新しました。外部コアでは手動で「適用」をクリックする必要があります"
 
-#. worker.rs:1032
+#. worker.rs:1036
 msgid "已更新配置：{}"
 msgstr "プロファイルを更新しました：{}"
 
-#. worker.rs:1037
+#. worker.rs:1041
 msgid "配置已更新，内核状态暂未刷新"
 msgstr "プロファイルを更新しました。コアの状態はまだ更新されていません"
 
-#. worker.rs:1066
+#. worker.rs:1070
 msgid "缺少校验内核"
 msgstr "チェック用のコアがありません"
 
-#. worker.rs:1086
+#. worker.rs:1090
 msgid "切换失败，恢复旧内核配置也失败"
 msgstr "切り替えに失敗し、コアの以前のプロファイルの復元にも失敗しました"
 
-#. worker.rs:1088
+#. worker.rs:1092
 msgid "切换配置失败，未删除原配置"
 msgstr "プロファイルの切り替えに失敗しました。プロファイルは削除されていません"
 
-#. worker.rs:1106
+#. worker.rs:1110
 msgid "删除失败，恢复旧内核也失败"
 msgstr "削除に失敗し、以前のコアの復元にも失敗しました"
 
-#. worker.rs:1108
+#. worker.rs:1112
 msgid "删除失败，重启旧内核也失败"
 msgstr "削除に失敗し、以前のコアの再起動にも失敗しました"
 
-#. worker.rs:1125
+#. worker.rs:1129
 msgid "[客户端] 配置已删除，内核关联缓存清理失败：{}"
 msgstr "[クライアント] プロファイルを削除しましたが、コアの関連キャッシュの消去に失敗しました：{}"
 
-#. worker.rs:1132
+#. worker.rs:1136
 msgid "已删除配置；外部内核保持运行，切换需手动应用"
 msgstr "プロファイルを削除しました。外部コアは実行を続けています。手動で切り替えを適用してください"
 
-#. worker.rs:1135
+#. worker.rs:1139
 msgid "已删除最后一份配置并停止自有内核"
 msgstr "最後のプロファイルを削除し、このプログラムのコアを停止しました"
 
-#. worker.rs:1137
+#. worker.rs:1141
 msgid "已删除最后一份配置"
 msgstr "最後のプロファイルを削除しました"
 
-#. worker.rs:1140
+#. worker.rs:1144
 msgid "已删除配置：{}"
 msgstr "プロファイルを削除しました：{}"
 
-#. worker.rs:1150
+#. worker.rs:1154
 msgid "请先连接内核"
 msgstr "先にコアに接続してください"
 
-#. worker.rs:1198
+#. worker.rs:1202
 msgid "当前策略组不支持手动选择"
 msgstr "このプロキシグループは手動選択に対応していません"
 
-#. worker.rs:1204
+#. worker.rs:1208
 msgid "节点已不存在，请刷新策略组"
 msgstr "プロキシはもう存在しません。プロキシグループを更新してください"
 
-#. worker.rs:1272
+#. worker.rs:1276
 msgid "保存选择失败，恢复内核选择也失败"
 msgstr "選択の保存に失敗し、コアの選択の復元にも失敗しました"
 
-#. worker.rs:1273
+#. worker.rs:1277
 msgid "保存选择失败，已恢复旧选择"
 msgstr "選択の保存に失敗しました。以前の選択に戻しました"
 
-#. worker.rs:1283
+#. worker.rs:1287
 msgid "[客户端] 节点选择已生效，连接处理失败：{}"
 msgstr "[クライアント] プロキシの選択は反映されましたが、接続の処理に失敗しました：{}"
 
-#. worker.rs:1357
+#. worker.rs:1361
 msgid "编辑会话已失效，请重新打开配置文件"
 msgstr "編集セッションの有効期限が切れました。プロファイルファイルをもう一度開いてください"
 
-#. worker.rs:1403
+#. worker.rs:1407
 msgid "配置名称与已有订阅重复，请使用不同名称"
 msgstr "プロファイル名が既存の購読と同じです。別の名前を使ってください"
 
-#. worker.rs:1440
+#. worker.rs:1444
 msgid "已保存配置设置"
 msgstr "プロファイルの設定を保存しました"
 
-#. worker.rs:1447
+#. worker.rs:1451
 msgid "更改控制器地址或密钥前，请先停止本客户端的内核"
 msgstr "コントローラーのアドレスやシークレットを変更する前に、このクライアントのコアを停止してください"
 
-#. worker.rs:1471
+#. worker.rs:1475
 msgid "已连接 mihomo 内核"
 msgstr "mihomo コアに接続しました"
 
-#. worker.rs:1553
+#. worker.rs:1557
 msgid "无效出站模式"
 msgstr "送信モードが無効です"
 
-#. worker.rs:1557
+#. worker.rs:1561
 msgid "出站模式已更新"
 msgstr "送信モードを更新しました"
 
-#. worker.rs:1570
+#. worker.rs:1574
 msgid "已选择 {}"
 msgstr "{} を選択しました"
 
-#. worker.rs:1574
+#. worker.rs:1578
 msgid "该导入已结束，请重新添加配置"
 msgstr "このインポートは終了しました。プロファイルをもう一度追加してください"
 
-#. worker.rs:1577
+#. worker.rs:1581
 msgid "已取消导入加密配置"
 msgstr "暗号化プロファイルのインポートをキャンセルしました"
 
-#. worker.rs:1639
+#. worker.rs:1643
 msgid "本地配置不能应用到远程内核"
 msgstr "ローカルプロファイルはリモートのコアに適用できません"
 
-#. worker.rs:1656
+#. worker.rs:1660
 msgid "应用失败，恢复旧内核配置也失败"
 msgstr "適用に失敗し、コアの以前のプロファイルの復元にも失敗しました"
 
-#. worker.rs:1664
+#. worker.rs:1668
 msgid "已应用配置：{}"
 msgstr "プロファイルを適用しました：{}"
 
-#. worker.rs:1702
+#. worker.rs:1706
 msgid "内核未启用本地代理端口"
 msgstr "コアでローカルのプロキシポートが有効になっていません"
 
-#. worker.rs:1705
+#. worker.rs:1709
 msgid "代理环境变量已复制"
 msgstr "プロキシの環境変数をコピーしました"
 
-#. worker.rs:1731
+#. worker.rs:1735
 msgid "已安排全部策略组测速"
 msgstr "すべてのグループの遅延テストを予約しました"
 
-#. worker.rs:1743
+#. worker.rs:1747
 msgid "DNS 缓存已清除"
 msgstr "DNSキャッシュをクリアしました"
 
-#. worker.rs:1753
+#. worker.rs:1757
 msgid "请先断开外部控制器；事件内核需要由本客户端独立启动"
 msgstr "先に外部コントローラーを切断してください。イベントコアはこのクライアント自身が起動する必要があります"
 
-#. worker.rs:1762
+#. worker.rs:1766
 msgid "请先停止本程序已经启动的内核"
 msgstr "先にこのプログラムが起動したコアを停止してください"
 
-#. worker.rs:1770
+#. worker.rs:1774
 msgid "独立内核已启动；系统代理和虚拟网卡需手动开启"
 msgstr "スタンドアロンのコアを起動しました。システムプロキシと TUN は手動でオンにしてください"
 
-#. worker.rs:1781
+#. worker.rs:1785
 msgid "出口检测未返回 IP"
 msgstr "出口チェックで IP が返されませんでした"
 
-#. worker.rs:1784
+#. worker.rs:1788
 msgid "已通过当前代理检测出口 IP"
 msgstr "現在のプロキシ経由で出口 IP を確認しました"
 
-#. worker.rs:1795
+#. worker.rs:1799
 msgid "连接失败"
 msgstr "接続に失敗しました"
 
-#. worker.rs:1803
+#. worker.rs:1807
 msgid "服务连通性检测完成"
 msgstr "接続性チェックが完了しました"
 
-#. worker.rs:1825
+#. worker.rs:1829
 msgid "界面已断开连接，内核继续运行"
 msgstr "インターフェースは切断されましたが、コアは実行を続けています"
 
-#. worker.rs:1830
+#. worker.rs:1834
 msgid "已刷新"
 msgstr "更新しました"
 
-#. worker.rs:1832
+#. worker.rs:1836
 msgid "配置列表已刷新，内核尚未连接"
 msgstr "プロファイル一覧を更新しました。コアはまだ接続されていません"
 
-#. worker.rs:1841
+#. worker.rs:1845
 msgid "本客户端已经启动过内核，请先连接或检查 core.log"
 msgstr "このクライアントはすでにコアを起動しています。そのコアに接続するか core.log を確認してください"
 
-#. worker.rs:1846
+#. worker.rs:1850
 msgid "此地址已有内核运行，请直接点击连接内核"
 msgstr "このアドレスではすでにコアが実行中です。「コアに接続」をクリックしてください"
 
-#. worker.rs:1863
+#. worker.rs:1867
 msgid "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
 msgstr "コントローラーのポートは使用中です。既存のコアの場合は「接続」を使ってシークレットを確認するか、コントローラーのアドレスを変更してください。"
 
-#. worker.rs:1868
+#. worker.rs:1872
 msgid "缺少 core/FlClashCore.exe 事件内核，请检查程序包"
 msgstr "イベントコア core/FlClashCore.exe がありません。プログラムのパッケージを確認してください"
 
-#. worker.rs:1903
+#. worker.rs:1907
 msgid "内核启动后退出，请检查数据目录 core.log"
 msgstr "コアは起動後に終了しました。データフォルダーの core.log を確認してください"
 
-#. worker.rs:1907
+#. worker.rs:1911
 msgid "内核未在 15 秒内就绪，请检查 core.log"
 msgstr "コアの準備が 15 秒以内に完了しませんでした。core.log を確認してください"
 
-#. worker.rs:1916
+#. worker.rs:1920
 msgid "独立内核已连接，系统代理和虚拟网卡需手动开启"
 msgstr "スタンドアロンのコアに接続しました。システムプロキシと TUN は手動でオンにしてください"
 
-#. worker.rs:1929
+#. worker.rs:1933
 msgid "只能重启本客户端启动的内核"
 msgstr "再起動できるのはこのクライアントが起動したコアのみです"
 
-#. worker.rs:1940
+#. worker.rs:1944
 msgid "只能停止本客户端启动的内核"
 msgstr "停止できるのはこのクライアントが起動したコアのみです"
 
-#. worker.rs:1941
+#. worker.rs:1945
 msgid "停止内核失败"
 msgstr "コアの停止に失敗しました"
 
-#. worker.rs:1949
+#. worker.rs:1953
 msgid "已停止本客户端启动的内核"
 msgstr "このクライアントが起動したコアを停止しました"
 
-#. worker.rs:1963
+#. worker.rs:1967
 msgid "虚拟网卡授权失败，已关闭。{}"
 msgstr "TUN の承認に失敗したため、TUN はオフです。{}"
 
-#. worker.rs:1971
+#. worker.rs:1975
 msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
 msgstr "TUN の承認に失敗したため、TUN はオフです。ヘルパーサービスがコアを起動できませんでした"
 
-#. worker.rs:1986
+#. worker.rs:1990
 msgid "虚拟网卡授权失败，已关闭。"
 msgstr "TUN の権限を取得できなかったため、オフにしました。"
 
-#. worker.rs:1988
+#. worker.rs:1992
 msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
 msgstr "TUN の承認に失敗したため、TUN はオフです。カスタムの mihomo コアではこのプログラムを管理者として実行する必要があります"
 
-#. worker.rs:1992
+#. worker.rs:1996
 msgid "虚拟网卡已开启，内核已经由助手服务重启"
 msgstr "TUN をオンにしました。ヘルパーサービスがコアを再起動しました"
 
-#. worker.rs:1993
+#. worker.rs:1997
 msgid "虚拟网卡已开启"
 msgstr "TUN オン"
 
-#. worker.rs:1994
+#. worker.rs:1998
 msgid "虚拟网卡已关闭"
 msgstr "TUN オフ"
 
-#. worker.rs:2001
+#. worker.rs:2005
 msgid "系统代理已关闭"
 msgstr "システムプロキシをオフにしました"
 
-#. worker.rs:2004
+#. worker.rs:2008
 msgid "请先连接正在运行的内核"
 msgstr "先に実行中のコアに接続してください"
 
-#. worker.rs:2008
+#. worker.rs:2012
 msgid "当前版本仅为本地内核设置系统代理"
 msgstr "このバージョンではローカルのコアに対してのみシステムプロキシを設定します"
 
-#. worker.rs:2012
+#. worker.rs:2016
 msgid "内核没有启用 HTTP 或 mixed 代理端口"
 msgstr "コアで HTTP または mixed のプロキシポートが有効になっていません"
 
-#. worker.rs:2014
+#. worker.rs:2018
 msgid "系统代理已开启，退出时关闭"
 msgstr "システムプロキシをオンにしました。終了時にオフになります"
 
-#. worker.rs:2021
+#. worker.rs:2025
 msgid "已关闭全部连接"
 msgstr "すべての接続を閉じました"
 
-#. worker.rs:2033
+#. worker.rs:2037
 msgid "已安排更新全部订阅"
 msgstr "すべての購読の更新を予約しました"
 
-#. worker.rs:2040
+#. worker.rs:2044
 msgid "请先选择策略组"
 msgstr "先にプロキシグループを選んでください"
 
-#. worker.rs:2059
+#. worker.rs:2063
 msgid "已安排策略组测速"
 msgstr "グループの遅延テストを予約しました"
 
-#. worker.rs:2114
+#. worker.rs:2118
 msgid "设置系统代理失败"
 msgstr "システムプロキシの設定に失敗しました"
 
-#. worker.rs:2215
+#. worker.rs:2229
 msgid "未启用"
 msgstr "無効"
 
-#. worker.rs:2224
+#. worker.rs:2238
 msgid "未启动：{}"
 msgstr "未起動：{}"
 
-#. worker.rs:2250
+#. worker.rs:2264
 msgid "已启动 · 127.0.0.1:{}"
 msgstr "起動済み · 127.0.0.1:{}"
 
-#. worker.rs:2352
+#. worker.rs:2366
 msgid "已连接到排除的 Wi-Fi，挂起中…"
 msgstr "除外された Wi-Fi に接続中のため一時停止中…"
 
-#. worker.rs:2379
+#. worker.rs:2393
 msgid "已离开排除的 Wi-Fi，恢复运行"
 msgstr "除外された Wi-Fi から離れたため再開しました"
 
-#. worker.rs:2388
+#. worker.rs:2402
 msgid "HTTPS 解密未开启"
 msgstr "HTTPS 復号はオフです"
 
-#. worker.rs:2389
+#. worker.rs:2403
 msgid "没有找到这个脚本；模块可能已关闭"
 msgstr "このスクリプトが見つかりません。モジュールがオフになっている可能性があります"
 
-#. worker.rs:2396
+#. worker.rs:2410
 msgid "MITM 模块已保存"
 msgstr "MITM モジュールを保存しました"
 
-#. worker.rs:2406
+#. worker.rs:2420
 msgid "无效的 MITM 开关"
 msgstr "MITM のスイッチが無効です"
 
-#. worker.rs:2430
+#. worker.rs:2444
 msgid "无效的最多记录条数"
 msgstr "最大記録数が無効です"
 
-#. worker.rs:2439
+#. worker.rs:2453
 msgid "未知的 MITM 选项"
 msgstr "不明な MITM オプション"
 
-#. worker.rs:2445
+#. worker.rs:2459
 msgid "MITM 抓包已开启"
 msgstr "MITM キャプチャをオンにしました"
 
-#. worker.rs:2445
+#. worker.rs:2459
 msgid "MITM 抓包已关闭；已有记录保留"
 msgstr "MITM キャプチャをオフにしました。既存の記録は保持されます"
 
-#. worker.rs:2456
+#. worker.rs:2470
 msgid "证书已生成"
 msgstr "証明書を生成しました"
 
-#. worker.rs:2460
+#. worker.rs:2474
 msgid "尚未生成证书"
 msgstr "証明書はまだ生成されていません"
 
-#. worker.rs:2462
+#. worker.rs:2476
 msgid "证书已导出"
 msgstr "証明書をエクスポートしました"
 
-#. worker.rs:2488
+#. worker.rs:2502
 msgid "无法移除旧证书 {}，请自行从信任的根证书中移除。"
 msgstr "以前の証明書 {} を削除できません。信頼されたルート証明書から手動で削除してください。"
 
-#. worker.rs:2490
+#. worker.rs:2504
 msgid "已重新生成证书"
 msgstr "証明書を再生成しました"
 
-#. worker.rs:2505
+#. worker.rs:2519
 msgid "CA 已安装到当前用户的根证书库"
 msgstr "CA を現在のユーザーのルート証明書ストアにインストールしました"
 
-#. worker.rs:2507
+#. worker.rs:2521
 msgid "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认"
 msgstr "certutil は終了しましたが、CA はまだ現在のユーザーのルートストアにありません。システムの確認がキャンセルされた可能性があります"
 
-#. worker.rs:2521
+#. worker.rs:2535
 msgid "根证书库中仍存在该 CA，请检查 certutil 输出"
 msgstr "CA はまだルート証明書ストアにあります。certutil の出力を確認してください"
 
-#. worker.rs:2523
+#. worker.rs:2537
 msgid "已从当前用户的根证书库移除 CA"
 msgstr "CA を現在のユーザーのルート証明書ストアから削除しました"
 
-#. worker.rs:2534
+#. worker.rs:2548
 msgid "无效的交换记录 ID"
 msgstr "交換 ID が無効です"
 
-#. worker.rs:2538
+#. worker.rs:2552
 msgid "无效的正文方向"
 msgstr "ボディの方向が無効です"
 
-#. worker.rs:2540
+#. worker.rs:2554
 msgid "MITM 代理未启动"
 msgstr "MITM プロキシが実行されていません"
 
-#. worker.rs:2541
+#. worker.rs:2555
 msgid "交换记录已被清理，请重新选择"
 msgstr "交換は消去されました。もう一度選択してください"
 
-#. worker.rs:2547
+#. worker.rs:2561
 msgid "无效的正文显示方式"
 msgstr "ボディの表示モードが無効です"
 
-#. worker.rs:2559
+#. worker.rs:2573
 msgid "正文已清理，请重新打开"
 msgstr "ボディは消去されました。もう一度開いてください"
 
-#. worker.rs:2562
+#. worker.rs:2576
 msgid "正文已复制为 Base64"
 msgstr "ボディを Base64 としてコピーしました"
 
-#. worker.rs:2568
+#. worker.rs:2582
 msgid "无效的模块 ID"
 msgstr "モジュール ID が無効です"
 
-#. worker.rs:2574
+#. worker.rs:2588
 msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Stash モジュールは INI ルールを直接受け付けないため、ルールをコピーしました"
 
-#. worker.rs:2576
+#. worker.rs:2590
 msgid "规则草稿已打开，保存后加入模块；重写执行尚未接入"
 msgstr "ルールの下書きを開きました。保存するとモジュールに追加されます。書き換えはまだ実行されません"
 
-#. worker.rs:2592
+#. worker.rs:2606
 msgid "当前交换记录没有可复制的响应内容"
 msgstr "この交換にはコピーできる応答内容がありません"
 
-#. worker.rs:2596
+#. worker.rs:2610
 msgid "请选择 HAR 文件保存位置"
 msgstr "HAR ファイルの保存先を選んでください"
 
-#. worker.rs:2605
+#. worker.rs:2619
 msgid "HAR 已导出"
 msgstr "HAR をエクスポートしました"
 
-#. worker.rs:2616
+#. worker.rs:2630
 msgid "未知的交换记录复制格式"
 msgstr "不明な交換のコピー形式です"
 
-#. worker.rs:2622
+#. worker.rs:2636
 msgid "已复制；抓包正文存在截断"
 msgstr "コピーしました。キャプチャしたボディは切り詰められています"
 
-#. worker.rs:2624
+#. worker.rs:2638
 msgid "已复制"
 msgstr "コピーしました"
 
-#. worker.rs:2632
+#. worker.rs:2646
 msgid "MITM 交换记录 {} 条"
 msgstr "MITM 交換 {} 件"
 
-#. worker.rs:2648
+#. worker.rs:2662
 msgid "未知的快捷键动作"
 msgstr "不明なホットキー操作です"
 
-#. worker.rs:2657
+#. worker.rs:2671
 msgid "快捷键设置已保存"
 msgstr "ホットキーの設定を保存しました"
 
-#. worker.rs:2665
+#. worker.rs:2679
 msgid "无效的开机启动选项"
 msgstr "自動起動のオプションが無効です"
 
-#. worker.rs:2670
+#. worker.rs:2684
 msgid "设置开机启动失败"
 msgstr "自動起動の設定に失敗しました"
 
-#. worker.rs:2676
+#. worker.rs:2690
 msgid "保存失败，恢复启动项也失败：{}"
 msgstr "保存に失敗し、スタートアップ項目の復元にも失敗しました：{}"
 
-#. worker.rs:2689
+#. worker.rs:2703
 msgid "无效的启动选项"
 msgstr "起動オプションが無効です"
 
-#. worker.rs:2694
+#. worker.rs:2708
 msgid "缺少静默启动选项"
 msgstr "サイレント起動のオプションがありません"
 
-#. worker.rs:2702
+#. worker.rs:2716
 msgid "外部编辑器程序不存在"
 msgstr "外部エディターのプログラムが存在しません"
 
-#. worker.rs:2717
+#. worker.rs:2731
 msgid "无效的统计范围"
 msgstr "統計の範囲が無効です"
 
-#. worker.rs:2737
+#. worker.rs:2751
 msgid "端口只适用于本程序启动的内核"
 msgstr "ポートはこのプログラムが起動するコアにのみ適用されます"
 
-#. worker.rs:2780
+#. worker.rs:2794
 msgid "无效的 Hosts"
 msgstr "hosts が無効です"
 
-#. worker.rs:2785
+#. worker.rs:2799
 msgid "无效的追加系统DNS设置"
 msgstr "システム DNS の追加設定が無効です"
 
-#. worker.rs:2815
+#. worker.rs:2829
 msgid "无法打开位置设置"
 msgstr "位置情報の設定を開けません"
 
-#. worker.rs:2820
+#. worker.rs:2834
 msgid "无法定位程序目录"
 msgstr "プログラムのフォルダーが見つかりません"
 
-#. worker.rs:2822
+#. worker.rs:2836
 msgid "未找到 EnableLoopback.exe，请将其放在程序目录"
 msgstr "EnableLoopback.exe が見つかりません。プログラムのフォルダーに置いてください"
 
-#. worker.rs:2849
+#. worker.rs:2863
 msgid "无效的主题模式"
 msgstr "テーマモードが無効です"
 
-#. worker.rs:2867
+#. worker.rs:2881
 msgid "无效的日志输出设置"
 msgstr "ログ出力の設定が無効です"
 
-#. worker.rs:2901
+#. worker.rs:2915
 msgid "无效的关闭连接选项"
 msgstr "接続を閉じるオプションが無効です"
 
-#. worker.rs:2905
+#. worker.rs:2919
 msgid "缺少测速超时"
 msgstr "遅延テストのタイムアウトがありません"
 
-#. worker.rs:2908
+#. worker.rs:2922
 msgid "无效的测速超时"
 msgstr "遅延テストのタイムアウトが無効です"
 
-#. worker.rs:2917
+#. worker.rs:2931
 msgid "保存失败，恢复测速超时也失败"
 msgstr "保存に失敗し、遅延テストのタイムアウトの復元にも失敗しました"
 
-#. worker.rs:2922
+#. worker.rs:2936
 msgid "连接与测速偏好已保存"
 msgstr "接続と遅延テストの設定を保存しました"
 
-#. worker.rs:2930
+#. worker.rs:2944
 msgid "缺少配置 ID"
 msgstr "プロファイル ID がありません"
 
-#. worker.rs:2931
+#. worker.rs:2945
 msgid "请选择导出位置"
 msgstr "エクスポート先を選んでください"
 
-#. worker.rs:2933
+#. worker.rs:2947
 msgid "配置已导出"
 msgstr "プロファイルをエクスポートしました"
 
-#. worker.rs:2945
+#. worker.rs:2959
 msgid "已保存配置顺序"
 msgstr "プロファイルの並び順を保存しました"
 
-#. worker.rs:2953
+#. worker.rs:2967
 msgid "切换内核前请先停止内核并断开连接"
 msgstr "コアを切り替える前にコアを停止して切断してください"
 
-#. worker.rs:2958
+#. worker.rs:2972
 msgid "已保存内核选择，下次启动生效"
 msgstr "コアの選択を保存しました。次回の起動時に反映されます"
 
-#. worker.rs:2961
+#. worker.rs:2975
 msgid "缺少选项值"
 msgstr "オプションの値がありません"
 
-#. worker.rs:2964
+#. worker.rs:2978
 msgid "风格"
 msgstr "スタイル"
 
-#. worker.rs:2970
+#. worker.rs:2984
 msgid "布局"
 msgstr "レイアウト"
 
-#. worker.rs:2973
+#. worker.rs:2987
 msgid "尺寸"
 msgstr "サイズ"
 
-#. worker.rs:2980
+#. worker.rs:2994
 msgid "无效的代理显示选项"
 msgstr "プロキシの表示オプションが無効です"
 
-#. worker.rs:3003
+#. worker.rs:3017
 msgid "缺少节点名称"
 msgstr "プロキシ名がありません"
 
-#. worker.rs:3026
+#. worker.rs:3040
 msgid "缺少节点名"
 msgstr "プロキシ名がありません"
 
-#. worker.rs:3080
+#. worker.rs:3094
 msgid "已备份到 WebDAV"
 msgstr "WebDAV にバックアップしました"
 
-#. worker.rs:3080
+#. worker.rs:3094
 msgid "已备份到 {}"
 msgstr "{} にバックアップしました"
 
-#. worker.rs:3083
+#. worker.rs:3097
 msgid "备份成功"
 msgstr "バックアップが完了しました"
 
-#. worker.rs:3083
+#. worker.rs:3097
 msgid "备份成功\n\n{}"
 msgstr "バックアップに成功しました\n\n{}"
 
-#. worker.rs:3090
+#. worker.rs:3104
 msgid "恢复前请停止本程序的内核并断开连接，恢复后再启动"
 msgstr "復元する前にこのプログラムのコアを停止して切断し、復元後に再度起動してください"
 
-#. worker.rs:3121
+#. worker.rs:3135
 msgid "已恢复 {} 个配置{}{}"
 msgstr "{} 件のプロファイルを復元しました{}{}"
 
-#. worker.rs:3122
+#. worker.rs:3136
 msgid "，并替换了原有内容"
 msgstr "（既存の内容を置き換えました）"
 
-#. worker.rs:3125
+#. worker.rs:3139
 msgid "恢复成功"
 msgstr "復元が完了しました"
 
-#. worker.rs:3125
+#. worker.rs:3139
 msgid "恢复成功\n\n{}"
 msgstr "復元に成功しました\n\n{}"
 
-#. worker.rs:3199
+#. worker.rs:3213
 msgid "开发者模式已启用。"
 msgstr "開発者モードが有効になりました。"
 
-#. worker.rs:3204
+#. worker.rs:3218
 msgid "未知更新渠道"
 msgstr "不明な更新チャンネル"
 
-#. worker.rs:3214
+#. worker.rs:3228
 msgid "未知语言"
 msgstr "不明な言語"
 
-#. worker.rs:3225
+#. worker.rs:3239
 msgid "未知链接"
 msgstr "不明なリンク"
 
-#. worker.rs:3230
+#. worker.rs:3244
 msgid "未知恢复策略"
 msgstr "不明な復元方法"
 
-#. worker.rs:3241
+#. worker.rs:3255
 msgid "未知覆写页"
 msgstr "不明な上書きページ"
 
-#. worker.rs:3246
+#. worker.rs:3260
 msgid "{}覆写已验证、保存并重新加载"
 msgstr "{} の上書きを検証・保存し、再読み込みしました"
 
-#. worker.rs:3248
+#. worker.rs:3262
 msgid "{}覆写已验证并保存，下次启动内核时生效"
 msgstr "{} の上書きを検証して保存しました。次回コアの起動時に反映されます"
 
-#. worker.rs:3254
+#. worker.rs:3268
 msgid "覆写配置已验证、保存并重新加载"
 msgstr "上書きを検証・保存し、再読み込みしました"
 
-#. worker.rs:3256
+#. worker.rs:3270
 msgid "覆写配置已验证并保存，下次启动内核时生效"
 msgstr "上書きを検証して保存しました。次回コアの起動時に反映されます"
 
-#. worker.rs:3265
+#. worker.rs:3279
 msgid "日志已导出（全部已收集记录）"
 msgstr "ログをエクスポートしました（収集したすべての記録）"
 
-#. worker.rs:3279
+#. worker.rs:3293
 msgid "常规设置已验证并保存"
 msgstr "一般設定を検証して保存しました"
 
-#. worker.rs:3283
+#. worker.rs:3297
 msgid "自动更新间隔必须是数字"
 msgstr "自動更新の間隔は数値である必要があります"
 
-#. worker.rs:3285
+#. worker.rs:3299
 msgid "自动更新间隔必须大于0"
 msgstr "自動更新間隔は0より大きくしてください"
 
-#. worker.rs:3294
+#. worker.rs:3308
 msgid "自动更新设置已保存"
 msgstr "自動更新の設定を保存しました"
 
-#. worker.rs:3298
+#. worker.rs:3312
 msgid "资源列表已刷新"
 msgstr "リソース一覧を更新しました"
 
-#. worker.rs:3301
+#. worker.rs:3315
 msgid "无效资源"
 msgstr "リソースが無効です"
 
-#. worker.rs:3305
+#. worker.rs:3319
 msgid "正在同步图标集：{}"
 msgstr "アイコンセットを同期中：{}"
 
-#. worker.rs:3319
+#. worker.rs:3333
 msgid "规则集合已删除"
 msgstr "ルールセットを削除しました"
 
-#. worker.rs:3321
+#. worker.rs:3335
 msgid "正在同步规则集合：{}"
 msgstr "ルールセットを同期中：{}"
 
-#. worker.rs:3327
+#. worker.rs:3341
 msgid "该资源不能通过控制接口更新"
 msgstr "このリソースはコントローラー経由で更新できません"
 
-#. worker.rs:3332
+#. worker.rs:3346
 msgid "资源已更新：{}"
 msgstr "リソースを更新しました：{}"
 
-#. worker.rs:3338
+#. worker.rs:3352
 msgid "地理数据库已更新"
 msgstr "Geo データベースを更新しました"
 
-#. worker.rs:3340
+#. worker.rs:3354
 msgid "未知工具操作"
 msgstr "不明なツール操作です"
 
-#. worker.rs:3443
+#. worker.rs:3457
 msgid "无法读取所选文件"
 msgstr "選択したファイルを読み込めません"
 
-#. worker.rs:3444
+#. worker.rs:3458
 msgid "文件超过 4 MiB"
 msgstr "ファイルが 4 MiB を超えています"
 
-#. worker.rs:3451
+#. worker.rs:3465
 msgid "正在导入，请稍候"
 msgstr "インポート中です。お待ちください"
 
-#. worker.rs:3471
+#. worker.rs:3485
 msgid "正在下载导入配置…"
 msgstr "インポートするプロファイルをダウンロード中…"
 
-#. worker.rs:3480
+#. worker.rs:3494
 msgid "该导入已失效，请重新导入"
 msgstr "このインポートは期限切れです。もう一度インポートしてください"
 
-#. worker.rs:3483
+#. worker.rs:3497
 msgid "已取消导入"
 msgstr "インポートをキャンセルしました"
 
-#. worker.rs:3488
+#. worker.rs:3502
 msgid "未知导入操作"
 msgstr "不明なインポート操作です"
 
-#. worker.rs:3495
+#. worker.rs:3509
 msgid "配置已变化，请重新打开此配置后导入"
 msgstr "プロファイルが変更されました。インポートする前にもう一度開いてください"
 
-#. worker.rs:3506
+#. worker.rs:3520
 msgid "导入下载异常结束"
 msgstr "インポートのダウンロードが異常終了しました"
 
-#. worker.rs:3517
+#. worker.rs:3531
 msgid "导入：{}"
 msgstr "インポート：{}"
 
-#. worker.rs:3589
+#. worker.rs:3603
 msgid "导入会替换此配置现有的策略组、规则和设置"
 msgstr "インポートすると、このプロファイルの現在のプロキシグループ、ルール、設定が置き換えられます"
 
-#. worker.rs:3641
+#. worker.rs:3655
 msgid "无法添加代理集合 {}"
 msgstr "プロキシプロバイダー {} を追加できません"
 
-#. worker.rs:3709
+#. worker.rs:3723
 msgid "已导入 {} 个策略组、{} 条规则"
 msgstr "{} 個のプロキシグループと {} 件のルールをインポートしました"
 
-#. worker.rs:3717
+#. worker.rs:3731
 msgid "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则"
 msgstr "カスタムプロファイルはサブルールに対応していないため、{} 件の SUB-RULE ルールを破棄しました"
 
-#. worker.rs:3783
+#. worker.rs:3797
 msgid "请先打开自定义配置"
 msgstr "先にカスタムプロファイルを開いてください"
 
-#. worker.rs:3790
+#. worker.rs:3804
 msgid "未知分类"
 msgstr "不明なセクション"
 
-#. worker.rs:3803
+#. worker.rs:3817
 msgid "配置已变化，请关闭编辑器并重新打开此项目"
 msgstr "プロファイルが変更されました。エディターを閉じてこの項目をもう一度開いてください"
 
-#. worker.rs:3812
+#. worker.rs:3826
 msgid "该节点未被策略组引用"
 msgstr "このプロキシはどのプロキシグループからも参照されていません"
 
-#. worker.rs:3818
+#. worker.rs:3832
 msgid "{} 会回到 {}，不能作为它的拨号代理"
 msgstr "{} は {} に戻るため、そのダイヤラープロキシにはできません"
 
-#. worker.rs:3866
+#. worker.rs:3880
 msgid "未知自定义配置操作"
 msgstr "不明なカスタムプロファイル操作です"
 
-#. worker.rs:3996
+#. worker.rs:4010
 msgid "图标集已更新：{}"
 msgstr "アイコンセットを更新しました：{}"
 
-#. worker.rs:4024
+#. worker.rs:4038
 msgid "正在导入图标集…"
 msgstr "アイコンセットをインポート中…"
 
-#. worker.rs:4029
+#. worker.rs:4043
 msgid "无法读取文件"
 msgstr "ファイルを読み込めません"
 
-#. worker.rs:4036
+#. worker.rs:4050
 msgid "已导入图标集：{}"
 msgstr "アイコンセットをインポートしました：{}"
 
-#. worker.rs:4080
+#. worker.rs:4094
 msgid "已删除图标集：{}"
 msgstr "アイコンセットを削除しました：{}"
 
-#. worker.rs:4093
+#. worker.rs:4107
 msgid "未知图标集操作"
 msgstr "不明なアイコンセット操作です"
 
-#. worker.rs:4216
+#. worker.rs:4230
 msgid "当前应用已经是最新版了"
 msgstr "すでに最新バージョンです"
 
-#. worker.rs:4217
+#. worker.rs:4231
 msgid "检查更新失败：{}"
 msgstr "アップデートの確認に失敗しました：{}"
 
-#. worker.rs:4290
+#. worker.rs:4304
 msgid "模块已保存，但规则校验失败；旧内核配置保留"
 msgstr "モジュールを保存しましたが、ルールのチェックに失敗しました。コアの以前のプロファイルを保持します"
 
-#. worker.rs:4303
+#. worker.rs:4317
 msgid "模块规则应用失败，恢复旧内核配置也失败"
 msgstr "モジュールのルールの適用に失敗し、コアの以前のプロファイルの復元にも失敗しました"
 
-#. worker.rs:4304
+#. worker.rs:4318
 msgid "模块已保存，但规则应用失败；旧内核配置已恢复"
 msgstr "モジュールを保存しましたが、ルールの適用に失敗しました。コアの以前のプロファイルに戻しました"
 
-#. worker.rs:4372
+#. worker.rs:4386
 msgid "配置已保存，关联代理集合刷新失败：{}"
 msgstr "プロファイルを保存しましたが、関連するプロキシプロバイダーの更新に失敗しました：{}"
 
-#. worker.rs:4405
+#. worker.rs:4419
 msgid "节点代码不是 YAML 对象"
 msgstr "プロキシのコードが YAML オブジェクトではありません"
 
-#. worker.rs:4444
+#. worker.rs:4458
 msgid "未知节点操作"
 msgstr "不明なプロキシ操作です"
 
-#. worker.rs:4470
+#. worker.rs:4484
 msgid "脚本已被同步或其它操作修改，请保留草稿并重新打开脚本"
 msgstr "同期または別の操作でスクリプトが変更されました。下書きを残してスクリプトをもう一度開いてください"
 
-#. worker.rs:4497
+#. worker.rs:4511
 msgid "已加入本地节点：{}"
 msgstr "ローカルプロキシに追加しました：{}"
 
-#. worker.rs:4499
+#. worker.rs:4513
 msgid "本地节点已包含：{}"
 msgstr "すでにローカルプロキシにあります：{}"
 
-#. worker.rs:4614
+#. worker.rs:4628
 msgid "规则集合无效：{}"
 msgstr "無効なルールセット：{}"
 
-#. worker.rs:4649
+#. worker.rs:4663
 msgid "规则集合已被同步或其它操作修改，请重新打开"
 msgstr "同期または別の操作でルールセットが変更されました。もう一度開いてください"
 
-#. worker.rs:4661
+#. worker.rs:4675
 msgid "规则集合尚未下载，请先同步"
 msgstr "ルールセットはまだダウンロードされていません。先に同期してください"
 
-#. worker.rs:4662
+#. worker.rs:4676
 msgid "无法读取规则集合"
 msgstr "ルールセットを読み込めません"
 
-#. worker.rs:4668
+#. worker.rs:4682
 msgid "内核返回了非文本规则集合：{}"
 msgstr "コアがテキストでないルールセットを返しました：{}"
 
-#. worker.rs:4699
+#. worker.rs:4713
 msgid "已保存规则集合：{}"
 msgstr "ルールセットを保存しました：{}"
 
-#. worker.rs:4714
+#. worker.rs:4728
 msgid "已导入规则集合：{}"
 msgstr "ルールセットをインポートしました：{}"
 
-#. worker.rs:4746
+#. worker.rs:4760
 msgid "第 {} 行：{}（{}）"
 msgstr "{} 行目：{}（{}）"
 
-#. worker.rs:4750
+#. worker.rs:4764
 msgid "这些 URL 均已存在"
 msgstr "これらの URL はすべてすでに存在します"
 
-#. worker.rs:4770
+#. worker.rs:4784
 msgid "正在下载 {} 个规则集合，已跳过 {} 个已存在的 URL"
 msgstr "{} 個のルールセットをダウンロード中。既存の URL {} 件はスキップしました"
 
-#. worker.rs:4772
+#. worker.rs:4786
 msgid "正在下载 {} 个规则集合"
 msgstr "{} 個のルールセットをダウンロード中"
 
-#. worker.rs:4825
+#. worker.rs:4839
 msgid "已删除规则集合：{}"
 msgstr "ルールセットを削除しました：{}"
 
-#. worker.rs:4839
+#. worker.rs:4853
 msgid "未知规则集合操作"
 msgstr "不明なルールセット操作です"
 
-#. worker.rs:4877
+#. worker.rs:4891
 msgid "未知筛选操作"
 msgstr "不明なフィルター操作です"
 
-#. worker.rs:4905
+#. worker.rs:4919
 msgid "集合定义已变化"
 msgstr "プロバイダーの定義が変更されました"
 
-#. worker.rs:4911
+#. worker.rs:4925
 msgid "[客户端] 重新加载规则集合 {} 失败：{}"
 msgstr "[クライアント] ルールセット {} の再読み込みに失敗しました：{}"
 
-#. worker.rs:4918
+#. worker.rs:4932
 msgid "[客户端] 重新应用配置失败：{}"
 msgstr "[クライアント] プロファイルの再適用に失敗しました：{}"
 
-#. worker.rs:5011
+#. worker.rs:5025
 msgid "已更新规则集合：{}"
 msgstr "ルールセットを更新しました：{}"
 
-#. worker.rs:5104
+#. worker.rs:5118
 msgid "应用失败且恢复旧配置失败"
 msgstr "適用に失敗し、以前のプロファイルの復元にも失敗しました"
 
-#. worker.rs:5116
+#. worker.rs:5130
 msgid "保存失败且恢复旧内核失败"
 msgstr "保存に失敗し、以前のコアの復元にも失敗しました"
 
-#. worker.rs:5134
+#. worker.rs:5148
 msgid "配置扩展已保存并应用"
 msgstr "プロファイルの拡張を保存して適用しました"
 
-#. worker.rs:5136
+#. worker.rs:5150
 msgid "配置扩展已保存；应用配置后生效"
 msgstr "プロファイルの拡張を保存しました。プロファイルの適用時に反映されます"
 
-#. worker.rs:5144
+#. worker.rs:5158
 msgid "订阅正在更新，请等待完成后重新打开配置文件"
 msgstr "購読を更新中です。完了後にプロファイルファイルをもう一度開いてください"
 
-#. worker.rs:5177
+#. worker.rs:5191
 msgid "保存未生效，恢复旧内核配置也失败"
 msgstr "保存が反映されず、コアの以前のプロファイルの復元にも失敗しました"
 
-#. worker.rs:5178
+#. worker.rs:5192
 msgid "内核拒绝配置，已保留旧文件"
 msgstr "コアがプロファイルを拒否しました。以前のファイルを保持します"
 
-#. worker.rs:5188
+#. worker.rs:5202
 msgid "文件保存失败，恢复旧内核配置也失败"
 msgstr "ファイルの保存に失敗し、コアの以前のプロファイルの復元にも失敗しました"
 
-#. worker.rs:5196
+#. worker.rs:5210
 msgid "配置文件已保存并应用到自有内核"
 msgstr "プロファイルファイルを保存し、このプログラムのコアに適用しました"
 
-#. worker.rs:5198
+#. worker.rs:5212
 msgid "配置文件已保存；外部内核需手动应用"
 msgstr "プロファイルファイルを保存しました。外部コアでは手動で適用する必要があります"
 
-#. worker.rs:5200
+#. worker.rs:5214
 msgid "配置文件已保存"
 msgstr "プロファイルファイルを保存しました"
 
-#. worker.rs:5215
+#. worker.rs:5229
 msgid "已连接外部内核，外部控制器由该内核自身配置决定"
 msgstr "外部コアに接続しています。外部コントローラーはそのコア自身のプロファイルで決まります"
 
-#. worker.rs:5222
+#. worker.rs:5236
 msgid "无效的外部控制器设置"
 msgstr "外部コントローラーの設定が無効です"
 
-#. worker.rs:5234
+#. worker.rs:5248
 msgid "未知外部控制器设置"
 msgstr "不明な外部コントローラーの設定です"
 
-#. worker.rs:5241
+#. worker.rs:5255
 msgid "{} 端口已被占用，无法开启外部控制器"
 msgstr "ポート {} は使用中のため、外部コントローラーをオンにできません"
 
-#. worker.rs:5270
+#. worker.rs:5284
 msgid "外部控制器设置未生效，已恢复"
 msgstr "外部コントローラーの設定が反映されなかったため、元に戻しました"
 
-#. worker.rs:5323
+#. worker.rs:5337
 msgid "保存网络设置失败，恢复旧内核也失败"
 msgstr "ネットワーク設定の保存に失敗し、以前のコアの復元にも失敗しました"
 
-#. worker.rs:5337
+#. worker.rs:5351
 msgid "网络设置已验证、保存并重新加载"
 msgstr "ネットワーク設定を検証・保存し、再読み込みしました"
 
-#. worker.rs:5339
+#. worker.rs:5353
 msgid "网络设置已保存"
 msgstr "ネットワーク設定を保存しました"
 
-#. worker.rs:5375
+#. worker.rs:5389
 msgid "保存{}失败，恢复旧内核也失败"
 msgstr "{} の保存に失敗し、以前のコアの復元にも失敗しました"
 
-#. worker.rs:5383
+#. worker.rs:5397
 msgid "{}已验证、保存并重新加载"
 msgstr "{} を検証・保存し、再読み込みしました"
 
-#. worker.rs:5383
+#. worker.rs:5397
 msgid "{}已保存"
 msgstr "{} を保存しました"
 
-#. worker.rs:5392
+#. worker.rs:5406
 msgid "覆写配置仅能应用到本地内核"
 msgstr "上書きはローカルのコアにのみ適用できます"
 
-#. worker.rs:5398
+#. worker.rs:5412
 msgid "请先导入并选择配置，再保存内核设置"
 msgstr "コアの設定を保存する前にプロファイルをインポートして選択してください"
 
-#. worker.rs:5427
+#. worker.rs:5441
 msgid "保存覆写失败，恢复旧内核也失败"
 msgstr "上書きの保存に失敗し、以前のコアの復元にも失敗しました"
 
-#. worker.rs:5455
+#. worker.rs:5469
 msgid "代理集合"
 msgstr "プロキシプロバイダー"
 
-#. worker.rs:5467
+#. worker.rs:5481
 msgid " · 正在更新"
 msgstr " · 更新中"
 
-#. worker.rs:5472
+#. worker.rs:5486
 msgid "{} · 应用{} · {} 项{}"
 msgstr "{} · {} に適用 · {} 項目{}"
 
-#. worker.rs:5485
+#. worker.rs:5499
 msgid "{} · {} · {} 项"
 msgstr "{} · {} · {} 項目"
 
-#. worker.rs:5504
+#. worker.rs:5518
 msgid "地理数据库 · {}"
 msgstr "Geo データベース · {}"
 
-#. worker.rs:5515
+#. worker.rs:5529
 msgid "图标集 · {} 项 · {}{}"
 msgstr "アイコンセット · {} 項目 · {}{}"
 
-#. worker.rs:5603
+#. worker.rs:5617
 msgid "[客户端] 流量统计不可用：{}"
 msgstr "[クライアント] 通信量の統計を取得できません：{}"
 
-#. worker.rs:5681
+#. worker.rs:5698
 msgid "当前检测仅支持本地内核"
 msgstr "このチェックはローカルのコアのみ対応しています"
 
-#. worker.rs:5687
+#. worker.rs:5704
 msgid "内核未启用 HTTP 代理端口"
 msgstr "コアで HTTP プロキシポートが有効になっていません"
 
-#. worker.rs:5845
+#. worker.rs:5914
 msgid "[客户端] 启动日志订阅失败：{}"
 msgstr "[クライアント] ログの購読の開始に失敗しました：{}"
 
-#. worker.rs:5931
+#. worker.rs:6000
 msgid "未选择配置"
 msgstr "プロファイルが選択されていません"
 
-#. worker.rs:5940
+#. worker.rs:6009
 msgid "订阅配置"
 msgstr "購読プロファイル"
 
-#. worker.rs:5977
+#. worker.rs:6046
 msgid "已到期"
 msgstr "期限切れ"
 
-#. worker.rs:5980
+#. worker.rs:6049
 msgid "剩余 {} 天"
 msgstr "残り {} 日"
 
-#. worker.rs:6123
+#. worker.rs:6192
 msgid "统计不可用"
 msgstr "統計を取得できません"
 
-#. worker.rs:6193
+#. worker.rs:6262
 msgid "新配置"
 msgstr "新しいプロファイル"
 
-#. worker.rs:6360
+#. worker.rs:6429
 msgid "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。"
 msgstr "ホストが登録されていないため、何も記録されません。MITM の「ホスト名」で追加してください。"
 
-#. worker.rs:6362
+#. worker.rs:6431
 msgid "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。"
 msgstr "「ホスト名」に登録したホストへのリクエストを記録し、「交換」で確認できます。記録はメモリにのみ保存されます。"
 
-#. worker.rs:6365
+#. worker.rs:6434
 msgid "达到此条数或占满 {} 内存后，先丢弃最早的记录。每段内容只保留前 {}。"
 msgstr "この件数に達するか、メモリ使用量が {} になると、古い記録から削除されます。各ボディは先頭の {} のみ保持されます。"
 

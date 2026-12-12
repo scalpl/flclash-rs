@@ -310,6 +310,14 @@ impl Controller {
         let context = self.context.clone();
         w.set_conn_timeline(d::rail_rows(selected.map(|t| d::timeline(t, &context, now)).unwrap_or_default()));
         w.set_conn_path(d::rail_rows(selected.map(|t| d::path(t, &context)).unwrap_or_default()));
+        let requests = selected.and_then(|t| d::requests(t, &context));
+        w.set_conn_http(requests.is_some());
+        let requests = requests.unwrap_or_default();
+        w.set_conn_http_label(requests.label.into());
+        w.set_conn_exchanges(d::exchange_rows(requests.rows));
+        w.set_conn_http_empty(requests.empty.into());
+        w.set_conn_http_hint(requests.hint.into());
+        w.set_conn_http_footer(requests.footer.into());
         w.set_conn_addresses(d::info_rows(selected.map(d::addresses).unwrap_or_default()));
         let failure = selected.and_then(|t| t.failure.as_ref());
         w.set_conn_failure_title(failure.map(|f| failure_label(f.kind)).unwrap_or("").into());

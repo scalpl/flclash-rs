@@ -140,6 +140,8 @@ pub struct Context {
     pub icons: std::collections::HashMap<String, String>,
     /// The connections whose rule still stands at its index in the rules in force.
     pub standing: std::collections::HashSet<String>,
+    /// mitmExchanges: each decrypted connection's captured requests.
+    pub mitm: std::collections::HashMap<String, crate::mitm::MitmExchangeList>,
 }
 
 /// Start, then the order the log learned of it.
@@ -328,6 +330,11 @@ impl ConnectionLog {
                         next.dns_queries = std::mem::take(&mut known.dns_queries);
                     }
                     next.start = known.start;
+                    // metadata.mitm is the app's mark from the opening
+                    // event; a snapshot does not carry it.
+                    if known.metadata["mitm"].as_bool() == Some(true) && next.metadata.is_object() {
+                        next.metadata["mitm"] = true.into();
+                    }
                     if *known != next {
                         *known = next;
                         changed = true;

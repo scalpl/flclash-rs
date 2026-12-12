@@ -4049,6 +4049,80 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_page(3);
     frame(&app, &surface, dir, "connections-three-segments")?;
+    // TrackerInfoDetailView over a decrypted connection: the MITM proxy's
+    // connection to mihomo, marked by the worker (proxy::Link).
+    {
+        let mut decrypted = tracker("g", "api.example.invalid", "flclash-rs.exe", &["香港 01", "Proxy"], 40, None, None, 4_000, 96_000);
+        decrypted.metadata["mitm"] = true.into();
+        decrypted.metadata["sourceIP"] = "127.0.0.1".into();
+        let mut with_mitm: Vec<Tracker> = vec![
+            tracker("d", "api.github.com", "Code.exe", &["香港 01", "Proxy"], 150, Some(30), None, 48_000, 1_200_000),
+            decrypted,
+        ];
+        let mut context = crate::connection_log::Context::default();
+        context.hops.insert("Proxy".into(), crate::connection_log::Hop { group: true, kind: "Selector".into(), delay: None });
+        context.hops.insert("香港 01".into(), crate::connection_log::Hop { group: false, kind: "Trojan".into(), delay: Some(86) });
+        let summary = |id: i64, url: &str, status: i64, pending: bool, error: &str, ago: i64| crate::mitm::MitmExchangeSummary {
+            id,
+            start: (now - chrono::Duration::seconds(ago)).to_rfc3339(),
+            pending,
+            duration: 120 * id,
+            method: "GET".into(),
+            url: url.into(),
+            status,
+            response_size: 3_000 * id,
+            error: error.into(),
+            ..Default::default()
+        };
+        let list = |exchanges: Vec<crate::mitm::MitmExchangeSummary>, since: Option<i64>, capturing: bool| crate::mitm::MitmExchangeList {
+            capturing,
+            since: since.map(|s| (now - chrono::Duration::seconds(s)).to_rfc3339()),
+            exchanges,
+            closed: false,
+        };
+        context.mitm.insert("g".into(), list(vec![
+            summary(7, "https://api.example.invalid/v2/profile?fields=name", 200, false, "", 38),
+            summary(8, "https://api.example.invalid/v2/upload", 0, false, "MITM 转发失败：上游 TLS 握手失败", 30),
+            summary(9, "https://api.example.invalid/v2/stream", 0, true, "", 4),
+        ], None, true));
+        let opened = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let log = opened.clone();
+        app.on_tool_action(move |kind, a, b, _, _| log.borrow_mut().push(format!("{kind}:{a}:{b}")));
+        controller.accept(&app, Some(std::sync::Arc::new(with_mitm.clone())), Some(std::sync::Arc::new(context.clone())));
+        controller.event(&app, "select", "g", "", &sink);
+        assert!(app.get_conn_http(), "a decrypted connection gets the requests tab while capture is on");
+        assert_eq!(app.get_conn_http_label().as_str(), "HTTP 请求 3");
+        frame(&app, &surface, dir, "connections-mitm-timeline")?;
+        // The timeline's HTTP step opens the requests tab.
+        press(700.0, MITM_HTTP_STEP_Y, Left);
+        frame(&app, &surface, dir, "connections-mitm-requests")?;
+        press(700.0, MITM_FIRST_REQUEST_Y, Left);
+        assert_eq!(opened.borrow().last().map(String::as_str), Some("mitm-exchange:7:https://api.example.invalid/v2/profile?fields=name"));
+        frame(&app, &surface, dir, "connections-mitm-request-sheet")?;
+        app.invoke_mitm_detail_close();
+        app.set_dark(true);
+        frame(&app, &surface, dir, "connections-mitm-requests-dark")?;
+        app.set_dark(false);
+        // Capture opened after the connection did: the footer says so.
+        context.mitm.insert("g".into(), list(vec![summary(9, "https://api.example.invalid/v2/stream", 204, false, "", 4)], Some(10), true));
+        controller.accept(&app, None, Some(std::sync::Arc::new(context.clone())));
+        frame(&app, &surface, dir, "connections-mitm-requests-missing")?;
+        context.mitm.insert("g".into(), list(Vec::new(), None, true));
+        controller.accept(&app, None, Some(std::sync::Arc::new(context.clone())));
+        assert_eq!(app.get_conn_http_label().as_str(), "HTTP 请求");
+        frame(&app, &surface, dir, "connections-mitm-requests-empty")?;
+        // Capture off: no tab, so the detail falls back to the timeline.
+        context.mitm.insert("g".into(), list(Vec::new(), None, false));
+        controller.accept(&app, None, Some(std::sync::Arc::new(context.clone())));
+        assert!(!app.get_conn_http());
+        frame(&app, &surface, dir, "connections-mitm-capture-off")?;
+        context.mitm.insert("g".into(), list(vec![summary(7, "https://api.example.invalid/v2/profile?fields=name", 200, false, "", 38)], None, true));
+        surface.set_size(PhysicalSize::new(760, 740));
+        controller.accept(&app, Some(std::sync::Arc::new(std::mem::take(&mut with_mitm))), Some(std::sync::Arc::new(context)));
+        frame(&app, &surface, dir, "connections-mitm-narrow-sheet")?;
+        controller.event(&app, "select", "", "", &sink);
+        surface.set_size(PhysicalSize::new(1176, 816));
+    }
     // RecordFeedView's FloatingScrollbar: dragging shows the record's time.
     let many: Vec<Tracker> = (0..150)
         .map(|i| tracker(&format!("m{i}"), &format!("host{i}.example.invalid"), "app.exe", &["DIRECT"], 3600 - i * 20, Some(3590 - i * 20), None, 100, 200))
@@ -4133,6 +4207,10 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     Ok(())
 }
 
+/// The decrypted connection's HTTP step on its timeline, and its first request
+/// on the requests tab, in the wide connections layout.
+const MITM_HTTP_STEP_Y: f32 = 466.0;
+const MITM_FIRST_REQUEST_Y: f32 = 214.0;
 const REQUEST_TABLE_X: f32 = 1000.0;
 const REQUEST_TABLE_Y: f32 = 390.0;
 const FEED_X: f32 = 280.0;

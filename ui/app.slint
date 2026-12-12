@@ -5,7 +5,7 @@ import { LogScrollbar } from "log-scrollbar.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
-import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow } from "connections.slint";
+import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow, ConnTone, ConnExchange } from "connections.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
 import { ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
@@ -967,6 +967,8 @@ export component AppWindow inherits Window {
     in property <[ConnConditionRow]> conn-conditions; in property <[ConnSegment]> conn-segments;
     in property <string> conn-selected; in property <string> conn-detail;
     in property <[ConnRail]> conn-timeline; in property <[ConnRail]> conn-path; in property <[ConnInfoRow]> conn-addresses;
+    in property <bool> conn-http; in property <string> conn-http-label; in property <[ConnExchange]> conn-exchanges;
+    in property <string> conn-http-empty; in property <string> conn-http-hint; in property <string> conn-http-footer;
     in property <string> conn-failure-title; in property <string> conn-failure;
     in property <string> conn-down; in property <string> conn-up; in property <string> conn-down-speed; in property <string> conn-up-speed; in property <string> conn-empty;
     in property <bool> conn-searching; in property <bool> conn-following:true; in property <int> conn-active-count;
@@ -2210,10 +2212,11 @@ export component AppWindow inherits Window {
                 segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:@tr("连接详情");detail-text:root.conn-detail;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
+                detail-http:root.conn-http;detail-http-label:root.conn-http-label;detail-exchanges:root.conn-exchanges;detail-http-empty:root.conn-http-empty;detail-http-hint:root.conn-http-hint;detail-http-footer:root.conn-http-footer;
                 detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
                 empty-text:I18n.t(root.conn-empty);searching:root.conn-searching;following:root.conn-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
-                event(kind,a,b)=>{if kind == "segment" {if a != "connections" {root.page=a == "dns" ? 16 : 24;root.navigate(root.page);}}else{root.conn-event(kind,a,b);}}
+                event(kind,a,b)=>{if kind == "segment" {if a != "connections" {root.page=a == "dns" ? 16 : 24;root.navigate(root.page);}}else if kind == "exchange" {root.mitm-detail-open(a,b);}else{root.conn-event(kind,a,b);}}
             }
             if root.page == 16: ConnectionsView {vertical-stretch:1;dns:true;suggestions:root.dns-suggestions;values-in:root.dns-values-in;shows:root.dns-shows;
                 segments:root.request-segments;segment:"dns";

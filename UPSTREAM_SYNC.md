@@ -29,7 +29,7 @@
 | MITM 设置（进阶配置分组、选项、抓包、证书） | `lib/views/config/advanced.dart`（MITM 分组）、`lib/views/config/mitm.dart`、`lib/common/mitm_trust.dart` | `ui/app.slint`（进阶配置 MITM 标签、第 18 / 22 / 23 页及确认弹窗）、`src/worker.rs:apply_mitm / mitm_module_settings`、`src/mitm/ca.rs:read_info / remove`、`src/mitm/proxy.rs:ModuleSettings.pass_tls`；阻止 QUIC / HTTP/2 仅保存；主机名列表 `src/mitm_hosts_ui.rs`（ListEditorPage、list_edit_view.dart showListEntryDialog、quick_edit.dart、input_entries.dart parseListInput、search.dart SearchQuery） |
 | 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/MITM_MODULE_ROUTING.md |
 | MITM 交换导出及生成规则 | `lib/features/connection/mitm_exchange_menu.dart`、`lib/features/mitm/module_editor.dart`、`lib/common/mitm_export.dart` | `src/mitm/export.rs`、`src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule`、`ui/app.slint`；详情菜单、规则草稿与附件保存见 docs/MITM_EXCHANGE_RULES.md，重写执行仍未完成 |
-| MITM 交换列表 | `lib/features/connection/mitm_exchanges.dart:_pathOf / _millis / _MitmExchangeItem / MitmExchangesView` | `src/mitm/list.rs`、`src/mitm_ui.rs:exchange_row`、`src/worker.rs:mitm_rows`、`ui/mitm-exchange-item.slint`；列表规则 / 空态已接，桌面详情侧栏见 docs/MITM_DETAIL_SHEET.md；连接级生命周期仍待迁移，见 docs/MITM_EXCHANGE_LIST.md |
+| MITM 交换列表 | `lib/features/connection/mitm_exchanges.dart:_pathOf / _millis / _MitmExchangeItem / MitmExchangesView` | `src/mitm/list.rs`、`src/mitm_ui.rs:exchange_row`、`src/worker.rs:mitm_rows`、`ui/mitm-exchange-item.slint`；列表规则 / 空态已接，桌面详情侧栏见 docs/MITM_DETAIL_SHEET.md；连接级请求标签见下文“解密连接的 HTTP 请求（2026-12-12）” |
 | MITM 桌面详情弹层 | `mitm_exchanges.dart:showInSheet / MitmExchangeView`；Prism 63450c0 的 `paged_sheet.dart / sheet.dart / side_sheet.dart`；`test/widgets/side_sheet_width_test.dart` | `ui/app.slint:desktop-sheet-width / mitm-detail-sheet`、`src/main.rs`、`src/worker.rs`、`src/mitm/hex.rs:ticket`；宽度 / 返回 / 取消、独立 popup parent 与剩余差异见 docs/MITM_DETAIL_SHEET.md |
 | MITM 交换详情标签 | `lib/features/connection/mitm_exchanges.dart:_MitmExchangeDetail / _MitmSideView`、`detail_tabs.dart` | `src/mitm/detail.rs`、`src/worker.rs:load_mitm_detail`、`src/main.rs`、`ui/app.slint`；概览 / 请求 / 响应、重复头与 pending 状态，原生文本控件适配范围和缺口见 docs/MITM_DETAIL_TABS.md |
 | MITM 正文十六进制 | `lib/features/connection/mitm_body.dart:_MitmHexView`、`lib/common/mitm_body.dart` | `src/mitm/hex.rs`、`src/mitm_ui.rs:HexRows / body`、`src/worker.rs:mitm-body / mitm-body-copy64`、`ui/app.slint`；全量已捕获字节、字体宽度自适应列数及冻结快照 Base64，见 docs/MITM_HEX_VIEW.md |
@@ -403,3 +403,12 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
   - 修剪缓存：`StoreAction.shakingStore` / `task.dart:shakeOrphanFiles` → `developer::orphan_files / prune`。扫描 `profiles/` 与共享规则集合 `providers/rules/` 中不属于现存配置 / 集合的文件，不动文件夹。
   - 清除数据：`StoreAction.handleClear` / `app_data.dart:clearAppData` / 内核 `profile.clearEffect` → `developer::CLEARED / clear`。确认后关闭窗口，等 worker 与自有内核停止后删除设置、密钥、配置索引与文件、运行配置、应用覆写、图标集、MITM 模块索引、各配置的 provider 缓存和外部编辑草稿；Geo 数据、内核缓存、MITM 模块文件与证书、日志和规则集合文件保留（对应原版保留的 home 目录）。失败时弹出 clearDataFailed。
 - 未迁移：消息测试（无分级横幅）、崩溃测试（原版仅 debug / dev 构建）、更新下载测试（只提示不下载）。
+
+## 解密连接的 HTTP 请求（2026-12-12）
+
+- `tracker_info_detail.dart:TrackerInfoDetailView` 的“HTTP 请求 N”标签（`rsFeature && metadata.mitm && mitm.enable && mitm.capture`）与 `mitm_exchanges.dart:MitmExchangesView / _MitmExchangeItem` → `src/connection_detail.rs:requests / exchange_row`、`ui/connections.slint:ConnDetail / ExchangeRow`；标签按 时间线 / HTTP 请求 / 信息 排列，点击请求打开现有请求详情弹层。
+- `tracker_timeline.dart:trackerTimelineEvents` 的解密与 HTTP 步骤 → `connection_detail::timeline`（`RailRow` 的 `action` 为 `requests` 时可点击）。`mitmCertificateRefused` 与 `timing.decrypted` 依赖原版内核，未提供。
+- `providers/mitm.dart:mitmExchanges`（连接关闭且无进行中请求前每 2 秒刷新）→ `worker.rs:tick_mitm` 在请求页按 `connection_mitm_unsettled` 每 2 秒更新，`connection_exchanges` 生成每条连接的 `MitmExchangeList`。
+- `models/core.dart:MitmExchangeList.capturing / since / closed` → `Proxy::capturing`、`Capture::since`（开启抓包时为当前时间，淘汰记录后移到被淘汰请求的开始时间）与连接是否已关闭；`trackerInfo.start < since` 时显示 httpRequestsMissing。
+- 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。
+

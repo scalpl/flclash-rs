@@ -33,6 +33,23 @@ use std::{
 const MAX_HEAD: usize = 64 * 1024;
 const MAX_SESSIONS: usize = 256;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// How many decrypted upstream connections the request page can still match.
+const MAX_LINKS: usize = 4096;
+
+/// A decrypted session's connection to mihomo. mihomo records it as a
+/// connection from `127.0.0.1:port`, which is how the request page finds the
+/// requests that went over it (upstream's core records them on the
+/// connection itself, `mitm.exchanges(connectionId)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    /// The local port of the socket to mihomo.
+    pub port: u16,
+    pub host: String,
+    pub target_port: u16,
+    pub at: chrono::DateTime<chrono::Utc>,
+    /// The captured request it carried, when capture was on.
+    pub exchange: Option<i64>,
+}
 
 #[derive(Clone)]
 pub struct Config {
@@ -61,6 +78,7 @@ pub struct Proxy {
     capturing: Arc<AtomicBool>,
     decrypt: Arc<Mutex<Vec<String>>>,
     module: Arc<Mutex<ModuleSettings>>,
+    links: Arc<Mutex<VecDeque<Link>>>,
     certificate: super::MitmCertificate,
     scripts: Arc<script::Env>,
     /// Cron and event scripts; dropped before the listener stops.
@@ -74,6 +92,10 @@ impl Proxy {
         let roots = Arc::new(root_store(&config.extra_roots)?);
         let capture = Arc::new(Capture::new(config.capture_entries, config.capture_bytes));
         let capturing = Arc::new(AtomicBool::new(config.capture));
+        if config.capture {
+            capture.restart();
+        }
+        let links = Arc::new(Mutex::new(VecDeque::new()));
         let decrypt = Arc::new(Mutex::new(config.decrypt.clone()));
         let module = Arc::new(Mutex::new(ModuleSettings::default()));
         let scripts = Arc::new(script::Env::new(config.data.join("mitm/script-store.json"), config.upstream));
@@ -92,6 +114,7 @@ impl Proxy {
             decrypt: decrypt.clone(),
             module: module.clone(),
             scripts: scripts.clone(),
+            links: links.clone(),
         });
         let thread_stop = stop.clone();
         let thread = thread::Builder::new()
@@ -136,6 +159,7 @@ impl Proxy {
             capturing,
             decrypt,
             module,
+            links,
             certificate,
             scripts,
             tasks: None,
@@ -182,7 +206,23 @@ impl Proxy {
     }
 
     pub fn set_capture(&self, enabled: bool) {
+        // MitmExchangeList.since: turning capture on starts a new window.
+        if enabled && !self.capturing.swap(true, Ordering::Relaxed) {
+            self.capture.restart();
+        }
         self.capturing.store(enabled, Ordering::Relaxed);
+    }
+
+    pub fn capturing(&self) -> bool {
+        self.capturing.load(Ordering::Relaxed)
+    }
+
+    /// The decrypted connection mihomo lists as opened from loopback
+    /// `source_port` to `host:target_port` at `start`: the link of that port
+    /// and target dialled nearest before it, within the dial timeout.
+    pub fn link(&self, source_port: u16, host: &str, target_port: u16, start: chrono::DateTime<chrono::Utc>) -> Option<Link> {
+        let links = self.links.lock().ok()?;
+        find_link(links.iter(), source_port, host, target_port, start).cloned()
     }
     pub fn set_decrypt(&self, hosts: Vec<String>) -> Result<()> {
         *self.decrypt.lock().map_err(|_| anyhow::anyhow!("MITM 主机列表状态不可用"))? = hosts;
@@ -306,6 +346,37 @@ struct Shared {
     decrypt: Arc<Mutex<Vec<String>>>,
     module: Arc<Mutex<ModuleSettings>>,
     scripts: Arc<script::Env>,
+    links: Arc<Mutex<VecDeque<Link>>>,
+}
+
+impl Shared {
+    fn link(&self, link: Link) {
+        if let Ok(mut links) = self.links.lock() {
+            if links.len() >= MAX_LINKS {
+                links.pop_front();
+            }
+            links.push_back(link);
+        }
+    }
+}
+
+/// [`Proxy::link`]: mihomo opens its connection after reading the CONNECT the
+/// link is recorded before, so it starts no earlier than a second before
+/// (clock steps) and no later than the dial timeout after.
+pub fn find_link<'a>(
+    links: impl DoubleEndedIterator<Item = &'a Link>,
+    source_port: u16,
+    host: &str,
+    target_port: u16,
+    start: chrono::DateTime<chrono::Utc>,
+) -> Option<&'a Link> {
+    let early = chrono::Duration::seconds(1);
+    let late = chrono::Duration::from_std(CONNECT_TIMEOUT).unwrap_or_default();
+    links
+        .rev()
+        .filter(|l| l.port == source_port && l.target_port == target_port && l.host.eq_ignore_ascii_case(host))
+        .filter(|l| start >= l.at - early && start <= l.at + late)
+        .min_by_key(|l| (start - l.at).num_milliseconds().abs())
 }
 
 fn root_store(extra: &[CertificateDer<'static>]) -> Result<RootCertStore> {
@@ -669,8 +740,11 @@ fn client_tls(
     host: &str,
     port: u16,
     shared: &Shared,
+    exchange: Option<i64>,
 ) -> Result<StreamOwned<ClientConnection, TcpStream>> {
-    let stream = connect_target(shared.config.upstream, shared.config.upstream_auth.as_deref(), host, port)?;
+    let stream = connect_target_with(shared.config.upstream, shared.config.upstream_auth.as_deref(), host, port, |local| {
+        shared.link(Link { port: local, host: host.to_string(), target_port: port, at: chrono::Utc::now(), exchange });
+    })?;
     let _ = stream.set_nodelay(true);
     let skip_verify = shared.module.lock().is_ok_and(|m| decrypts(&m.skip_verify, host));
     let mut config = if skip_verify {
@@ -742,7 +816,7 @@ fn forward<W: Read + Write>(
         Some(body) if !body.is_empty() || !matches!(framing, RequestFraming::Empty) => RequestFraming::Fixed(body.len()),
         _ => framing,
     };
-    let tls = client_tls(host, port, shared)?;
+    let tls = client_tls(host, port, shared, live.and_then(|l| l.id))?;
     let mut upstream = Buffered::new(tls);
     let mut lines = Vec::new();
     lines.push(format!("{method} {path} HTTP/1.1"));
@@ -1567,10 +1641,25 @@ fn respond_error<W: Write>(stream: &mut W, status: u16, message: &str) -> Result
 }
 
 fn connect_target(proxy: Option<SocketAddr>, auth: Option<&str>, host: &str, port: u16) -> Result<TcpStream> {
+    connect_target_with(proxy, auth, host, port, |_| {})
+}
+
+/// `opened` gets the socket's local port once connected and before the
+/// CONNECT is sent, so it runs before mihomo knows of the connection.
+fn connect_target_with(
+    proxy: Option<SocketAddr>,
+    auth: Option<&str>,
+    host: &str,
+    port: u16,
+    opened: impl FnOnce(u16),
+) -> Result<TcpStream> {
     let mut stream = match proxy {
         Some(proxy) => {
             let mut stream = TcpStream::connect_timeout(&proxy, CONNECT_TIMEOUT)
                 .with_context(|| format!("无法连接上游代理 {proxy}"))?;
+            if let Ok(local) = stream.local_addr() {
+                opened(local.port());
+            }
             stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
             stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
             // inboundConfigOf's authentication: Basic over user:pass.
@@ -1602,7 +1691,11 @@ fn connect_target(proxy: Option<SocketAddr>, auth: Option<&str>, host: &str, por
                 .to_socket_addrs()?
                 .next()
                 .context("无法解析上游主机")?;
-            TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?
+            let stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?;
+            if let Ok(local) = stream.local_addr() {
+                opened(local.port());
+            }
+            stream
         }
     };
     stream.set_read_timeout(Some(Duration::from_secs(30)))?;
@@ -2052,6 +2145,9 @@ struct Captured {
     order: VecDeque<i64>,
     records: HashMap<i64, Record>,
     bytes: usize,
+    /// MitmExchangeList.since: when this capture window opened, moved on to
+    /// the start of each request let go since.
+    since: Option<String>,
 }
 
 struct Record {
@@ -2138,6 +2234,12 @@ impl Record {
         }
     }
 }
+/// Whether RFC 3339 time `a` is after `b`; an unreadable one is not.
+fn later(a: &str, b: &str) -> bool {
+    let at = |s: &str| chrono::DateTime::parse_from_rfc3339(s).ok();
+    matches!((at(a), at(b)), (Some(a), Some(b)) if a > b)
+}
+
 impl Capture {
     fn new(entries: usize, bytes: usize) -> Self {
         Self {
@@ -2145,6 +2247,7 @@ impl Capture {
                 order: VecDeque::new(),
                 records: HashMap::new(),
                 bytes: 0,
+                since: None,
             }),
             next: AtomicI64::new(1),
             entries: entries.max(1),
@@ -2189,8 +2292,22 @@ impl Capture {
             };
             if let Some(removed) = inner.records.remove(&oldest) {
                 inner.bytes = inner.bytes.saturating_sub(removed.stored);
+                if inner.since.as_deref().is_none_or(|since| later(&removed.detail.start, since)) {
+                    inner.since = Some(removed.detail.start);
+                }
             }
         }
+    }
+
+    /// Capture turned on: requests before now were never recorded.
+    fn restart(&self) {
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.since = Some(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+        }
+    }
+
+    pub fn since(&self) -> Option<String> {
+        self.inner.lock().ok()?.since.clone()
     }
 
     pub fn summaries(&self) -> Vec<MitmExchangeSummary> {
@@ -2724,6 +2841,48 @@ mod tests {
         assert_eq!(capture.inner.lock().unwrap().bytes, 0);
     }
 
+    /// MitmExchangeList.since: turning capture on opens a window, and a
+    /// request let go moves it on to that request's start.
+    #[test]
+    fn capture_since_starts_with_capture_and_follows_eviction() {
+        let capture = Capture::new(1, 1 << 20);
+        assert_eq!(capture.since(), None);
+        capture.restart();
+        let opened = capture.since().unwrap();
+        let mut first = live_fixture();
+        first.start = "2999-01-01T00:00:00.000Z".into();
+        capture.push(first.finish(200, &[], Vec::new(), ""), 1024);
+        assert_eq!(capture.since().as_deref(), Some(opened.as_str()));
+        capture.push(live_fixture().finish(200, &[], Vec::new(), ""), 1024);
+        assert_eq!(capture.since().as_deref(), Some("2999-01-01T00:00:00.000Z"));
+        // An earlier request let go later does not move it back.
+        let mut early = live_fixture();
+        early.start = "2000-01-01T00:00:00.000Z".into();
+        capture.push(early.finish(200, &[], Vec::new(), ""), 1024);
+        capture.push(live_fixture().finish(200, &[], Vec::new(), ""), 1024);
+        assert_eq!(capture.since().as_deref(), Some("2999-01-01T00:00:00.000Z"));
+    }
+
+    /// The connection mihomo lists from a link's port to its target, opened
+    /// within the dial window, is that link's; the nearest wins a reused port.
+    #[test]
+    fn a_link_matches_its_port_target_and_dial_window() {
+        let at = |s: i64| chrono::DateTime::<chrono::Utc>::from_timestamp(1_800_000_000 + s, 0).unwrap();
+        let link = |port: u16, host: &str, s: i64, exchange: i64| Link { port, host: host.into(), target_port: 443, at: at(s), exchange: Some(exchange) };
+        let links = vec![link(50000, "a.example", 0, 1), link(50001, "a.example", 0, 2), link(50000, "a.example", 100, 3)];
+        let find = |port: u16, host: &str, target: u16, s: i64| find_link(links.iter(), port, host, target, at(s)).and_then(|l| l.exchange);
+        assert_eq!(find(50000, "a.example", 443, 0), Some(1));
+        assert_eq!(find(50000, "A.Example", 443, 1), Some(1));
+        assert_eq!(find(50001, "a.example", 443, 0), Some(2));
+        assert_eq!(find(50000, "a.example", 443, 101), Some(3));
+        assert_eq!(find(50000, "b.example", 443, 0), None);
+        assert_eq!(find(50000, "a.example", 80, 0), None);
+        assert_eq!(find(50002, "a.example", 443, 0), None);
+        // Before the dial (beyond clock slack) or after its timeout: not it.
+        assert_eq!(find(50000, "a.example", 443, -5), None);
+        assert_eq!(find(50000, "a.example", 443, 50), None);
+    }
+
     #[test]
     fn an_inflight_http_exchange_is_visible_and_finishes_after_capture_is_disabled() {
         let origin = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -3108,7 +3267,7 @@ mod tests {
         let origin = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin_port = origin.local_addr().unwrap().port();
         let origin_thread = thread::spawn(move || {
-            let (stream, _) = origin.accept().unwrap();
+            let (stream, peer) = origin.accept().unwrap();
             let config = ServerConfig::builder()
                 .with_no_client_auth()
                 .with_single_cert(
@@ -3127,6 +3286,7 @@ mod tests {
                 .unwrap();
             reader.get_mut().flush().unwrap();
             thread::sleep(Duration::from_millis(50));
+            peer.port()
         });
         let info = authority.info();
         let proxy = Proxy::start(Config {
@@ -3184,10 +3344,16 @@ mod tests {
         let answer = read_all(&mut tls);
         assert!(answer.contains("200 OK"), "{answer}");
         assert!(answer.ends_with("hello"), "{answer}");
-        origin_thread.join().unwrap();
+        let source = origin_thread.join().unwrap();
 
         let summaries = proxy.capture().summaries();
         assert_eq!(summaries.len(), 1);
+        // The upstream sees the request come from the port the link holds,
+        // as mihomo lists it, and the link names the request.
+        let link = proxy.link(source, "127.0.0.1", origin_port, chrono::Utc::now()).expect("decrypted connection recorded");
+        assert_eq!(link.exchange, Some(summaries[0].id));
+        assert!(proxy.link(source, "127.0.0.1", origin_port.wrapping_add(1), chrono::Utc::now()).is_none());
+        assert!(proxy.capture().since().is_some(), "capture on from the start opens the window");
         assert_eq!(summaries[0].status, 200);
         assert_eq!(summaries[0].method, "GET");
         assert!(summaries[0].url.ends_with("/hello"));

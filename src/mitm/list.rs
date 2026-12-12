@@ -9,23 +9,25 @@ pub struct Item {
     pub failed: bool,
 }
 
+/// exchangePathOf: the path and query of a URL with an authority, else the
+/// URL as it is.
+pub fn path(url: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .filter(url::Url::has_authority)
+        .map(|url| {
+            let path = if url.path().is_empty() { "/" } else { url.path() };
+            match url.query() {
+                Some(query) => format!("{path}?{query}"),
+                None => path.to_owned(),
+            }
+        })
+        .unwrap_or_else(|| url.to_string())
+}
+
 impl Item {
     pub fn from_summary(summary: &MitmExchangeSummary) -> Self {
-        let path = url::Url::parse(&summary.url)
-            .ok()
-            .filter(url::Url::has_authority)
-            .map(|url| {
-                let path = if url.path().is_empty() {
-                    "/"
-                } else {
-                    url.path()
-                };
-                match url.query() {
-                    Some(query) => format!("{path}?{query}"),
-                    None => path.to_owned(),
-                }
-            })
-            .unwrap_or_else(|| summary.url.clone());
+        let path = path(&summary.url);
         let failed = !summary.error.is_empty();
         Self {
             title: format!("{} {path}", summary.method),

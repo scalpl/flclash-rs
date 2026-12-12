@@ -289,7 +289,10 @@ struct Worker {
     connection_log: crate::connection_log::ConnectionLog,
     /// The log revision the requests page last took.
     connection_log_sent: std::cell::Cell<Option<u64>>,
-    connection_context_sent: std::cell::Cell<Option<u64>>,
+    connection_context_sent: std::cell::Cell<Option<(u64, u64)>>,
+    /// Whether a decrypted connection is open or has a request in progress,
+    /// so the request page keeps refreshing its requests.
+    connection_mitm_unsettled: std::cell::Cell<bool>,
     /// app_icon_file results by process path, so each is extracted once.
     app_icons: std::cell::RefCell<std::collections::HashMap<String, Option<String>>>,
     rules_stale: std::cell::Cell<bool>,
@@ -448,6 +451,7 @@ pub fn run(
         connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
         connection_log_sent: std::cell::Cell::new(None),
         connection_context_sent: std::cell::Cell::new(None),
+        connection_mitm_unsettled: std::cell::Cell::new(false),
         app_icons: Default::default(),
         rules_stale: std::cell::Cell::new(false),
         dns_sent: std::cell::Cell::new(None),
@@ -2162,6 +2166,16 @@ impl Worker {
     }
 
     fn tick_mitm(&mut self) -> bool {
+        // mitmExchangesProvider: a connection's requests are read again every
+        // two seconds until it has closed with none in progress.
+        if matches!(self.page, 3 | 15) && self.mitm.is_some() && self.connection_mitm_unsettled.get() {
+            if self.last_mitm.elapsed() < Duration::from_secs(2) {
+                return false;
+            }
+            self.mitm_revision = self.mitm_revision.wrapping_add(1);
+            self.last_mitm = Instant::now();
+            return true;
+        }
         if !matches!(self.page, 18 | 19 | 24) || self.mitm.is_none() {
             return false;
         }
@@ -5618,6 +5632,9 @@ impl Worker {
                     tracker.upload_speed = Some(up);
                     tracker.download_speed = Some(down);
                 }
+                if self.mitm_link(&tracker.metadata, tracker.start).is_some() {
+                    tracker.metadata["mitm"] = true.into();
+                }
             }
             self.connection_log.sync(open, requested_at);
         }
@@ -5696,6 +5713,51 @@ impl Worker {
             .timeout(Duration::from_secs(6))
             .build()?)
     }
+    /// TrackerInfo.metadata.mitm: a connection mihomo lists from loopback is
+    /// a decrypted one when the MITM proxy dialled it (`proxy::Link`).
+    fn mitm_link(&self, metadata: &Value, start: chrono::DateTime<chrono::Utc>) -> Option<crate::mitm::proxy::Link> {
+        let proxy = self.mitm.as_ref()?;
+        let source: std::net::IpAddr = metadata["sourceIP"].as_str()?.parse().ok()?;
+        if !source.is_loopback() {
+            return None;
+        }
+        let port = |v: &Value| v.as_u64().or_else(|| v.as_str()?.parse().ok()).and_then(|p| u16::try_from(p).ok());
+        let host = match metadata["host"].as_str() {
+            Some(host) if !host.is_empty() => host,
+            _ => metadata["destinationIP"].as_str()?,
+        };
+        proxy.link(port(&metadata["sourcePort"])?, host, port(&metadata["destinationPort"])?, start)
+    }
+    /// mitmExchanges(connectionId) for each decrypted connection the log holds.
+    fn connection_exchanges(&self) -> std::collections::HashMap<String, crate::mitm::MitmExchangeList> {
+        let mut lists = std::collections::HashMap::new();
+        let Some(proxy) = self.mitm.as_ref() else { return lists };
+        let decrypted: Vec<_> = self.connection_log.iter().filter(|t| t.metadata["mitm"].as_bool() == Some(true)).collect();
+        if decrypted.is_empty() {
+            return lists;
+        }
+        let capture = proxy.capture();
+        let summaries = capture.summaries();
+        let since = capture.since();
+        let capturing = proxy.capturing();
+        let mut unsettled = false;
+        for tracker in decrypted {
+            let link = self.mitm_link(&tracker.metadata, tracker.start);
+            let exchanges: Vec<_> = link
+                .and_then(|l| l.exchange)
+                .and_then(|id| summaries.iter().find(|e| e.id == id).cloned())
+                .into_iter()
+                .collect();
+            let closed = !tracker.is_active();
+            unsettled |= !closed || exchanges.iter().any(|e| e.pending);
+            lists.insert(
+                tracker.id.clone(),
+                crate::mitm::MitmExchangeList { capturing, since: since.clone(), exchanges, closed },
+            );
+        }
+        self.connection_mitm_unsettled.set(unsettled);
+        lists
+    }
     /// tracker_timeline.dart / TrackerPathSection: the DNS queries the
     /// connections' addresses came from and each chain hop's type and delay.
     fn connection_context(&self) -> crate::connection_log::Context {
@@ -5764,6 +5826,7 @@ impl Worker {
             hops,
             icons,
             standing,
+            mitm: self.connection_exchanges(),
         }
     }
     fn groups(&self) -> Vec<String> {
@@ -5811,7 +5874,13 @@ impl Worker {
             }
         }
         if let Some(rx) = &self.event_rx {
-            for event in rx.try_iter().take(2048) {
+            for mut event in rx.try_iter().take(2048) {
+                if event.kind == "request" {
+                    let start = event.data["start"].as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok());
+                    if start.is_some_and(|s| self.mitm_link(&event.data["metadata"], s.with_timezone(&chrono::Utc)).is_some()) {
+                        event.data["metadata"]["mitm"] = true.into();
+                    }
+                }
                 changed |= if event.kind == "delay" {
                     self.delays.remote(&event.data)
                 } else {
@@ -6236,8 +6305,8 @@ impl Worker {
                 None
             },
             active_connections: self.connection_log.active_count(),
-            connection_context: if matches!(self.page, 3 | 15) && self.connection_context_sent.get() != Some(self.connection_log.revision()) {
-                self.connection_context_sent.set(Some(self.connection_log.revision()));
+            connection_context: if matches!(self.page, 3 | 15) && self.connection_context_sent.get() != Some((self.connection_log.revision(), self.mitm_revision)) {
+                self.connection_context_sent.set(Some((self.connection_log.revision(), self.mitm_revision)));
                 Some(std::sync::Arc::new(self.connection_context()))
             } else {
                 None

@@ -103,3 +103,11 @@ YAML 配置 (*.yaml;*.yml)
 # developer.dart: the developer mode tip (worker status) and 清除数据's failure (after the window closed).
 开发者模式已启用。
 清除数据失败：{}
+# Requests page: a decrypted connection's timeline steps and requests tab.
+已解密
+1 个 HTTP 请求
+{} 个 HTTP 请求
+最近一次 {}
+还没有请求
+这条连接已经解密，上面的 HTTP 请求会出现在这里
+抓包开启前发出或已被清除的请求不在列表中。

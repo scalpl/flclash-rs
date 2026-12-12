@@ -110,3 +110,18 @@ fn a_snapshot_settles_what_the_events_missed() {
     log.clear();
     assert!(log.is_empty());
 }
+
+/// metadata.mitm comes with the opening event; a later snapshot, which the
+/// app does not mark again, keeps it.
+#[test]
+fn a_snapshot_keeps_the_decrypted_mark() {
+    let mut log = ConnectionLog::new(10);
+    let mut decrypted = tracker("d", 0);
+    decrypted.metadata["mitm"] = true.into();
+    log.open(decrypted);
+    let mut snapshot = tracker("d", 0);
+    snapshot.upload = 5;
+    log.sync(vec![snapshot], at(1));
+    let kept = log.get("d").unwrap();
+    assert_eq!((kept.upload, kept.metadata["mitm"].as_bool()), (5, Some(true)));
+}

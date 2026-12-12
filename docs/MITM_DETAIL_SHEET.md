@@ -39,4 +39,4 @@
 
 现有 MITM 主窗口最小宽度仍为 1000px；700px 是与上游测试相同的组件离屏验证，不表示应用最小窗口宽度已改变。正文查看页仍有自己的最小宽度规则。
 
-仍是全局捕获列表，连接级 TrackerInfo 分组 / closed / since 尚未完成。HTTP/2、WebSocket / QUIC、重写 / map-local / 脚本执行和回环传输异常不因详情弹层完成而解决。工作继续保存在 port/mitm-live-capture，不合并 main、不替换 dist，不操作系统代理 / TUN / 证书库或原版配置。测试及失败证据见 PROGRESS_2026-11-18.md。
+交换记录页仍是全局捕获列表；连接级 TrackerInfo 分组 / closed / since 已于 2026-12-12 在请求页连接详情的“HTTP 请求”标签接入。HTTP/2、WebSocket / QUIC、重写 / map-local / 脚本执行和回环传输异常不因详情弹层完成而解决。工作继续保存在 port/mitm-live-capture，不合并 main、不替换 dist，不操作系统代理 / TUN / 证书库或原版配置。测试及失败证据见 PROGRESS_2026-11-18.md。

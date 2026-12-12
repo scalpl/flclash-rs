@@ -16,7 +16,12 @@ export struct ConnChip { key:string, operator:string, value:string }
 export struct ConnConditionRow { title:string, chips:[ConnChip] }
 export struct ConnSegment { key:string, label:string }
 /// A row on a rail: a timeline step or a hop of the path.
-export struct ConnRail { kind:string, title:string, labels:[ConnLabel], trailing:string, mark:string, first:bool, last:bool }
+/// `action` makes it a button: "requests" opens the HTTP requests tab.
+export struct ConnRail { kind:string, title:string, labels:[ConnLabel], trailing:string, mark:string, first:bool, last:bool, action:string }
+/// RecordLabel: a label of a record line in its tone ("error", "success" or neutral).
+export struct ConnTone { text:string, tone:string }
+/// _MitmExchangeItem: a request captured on a decrypted connection.
+export struct ConnExchange { id:string, url:string, title:string, method:string, labels:[ConnTone] }
 export struct ConnInfoRow { title:string, value:string }
 
 component Chip inherits Rectangle {
@@ -43,7 +48,12 @@ component MenuItem inherits Rectangle {
 // on through the rows above and below.
 component RailRow inherits Rectangle {
     in property <ConnRail> item; in property <color> ink; in property <color> muted; in property <color> line; in property <color> accent; in property <color> raised; in property <bool> dark;
+    callback pressed(string);
     height:max(52px,body.preferred-height);
+    border-radius:10px;
+    background:root.item.action != "" && press.has-hover ? root.raised : transparent;
+    press := TouchArea {enabled:root.item.action != "";mouse-cursor:root.item.action != "" ? pointer : default;clicked=>{root.pressed(root.item.action);}}
+    if root.item.action != "": Rectangle {accessible-role:button;accessible-label:root.item.title;accessible-action-default=>{root.pressed(root.item.action);}}
     if !root.item.first: Rectangle {x:21px;y:0px;width:1.5px;height:12px;background:root.line;}
     if !root.item.last: Rectangle {x:21px;y:30px;width:1.5px;height:parent.height - 30px;background:root.line;}
     Rectangle {x:16px;y:16px;width:11px;height:11px;border-radius:5.5px;border-width:1.7px;
@@ -59,6 +69,28 @@ component RailRow inherits Rectangle {
             for l in root.item.labels: Chip {label:l.text;fill:l.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:l.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
         }
     }
+    if root.item.action != "": Text {x:parent.width - 22px;width:14px;text:"›";color:root.muted;vertical-alignment:center;font-size: 18px * Appearance.text-scale;}
+}
+
+// _MitmExchangeItem: the path, then the method and how it ended, and a
+// chevron; it opens the request.
+component ExchangeRow inherits Rectangle {
+    in property <ConnExchange> item; in property <color> ink; in property <color> muted; in property <color> hover; in property <bool> dark;
+    callback opened;
+    height:max(56px,body.preferred-height);
+    border-radius:10px;
+    background:touch.has-hover ? root.hover : transparent;
+    touch := TouchArea {mouse-cursor:pointer;clicked=>{root.opened();}}
+    accessible-role:button;accessible-label:root.item.method + " " + root.item.title;accessible-action-default=>{root.opened();}
+    body := VerticalLayout {x:12px;width:parent.width - 12px - 32px;padding-top:9px;padding-bottom:9px;spacing:3px;alignment:center;
+        Text {text:root.item.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
+        HorizontalLayout {spacing:8px;alignment:start;
+            Text {text:root.item.method;color:root.muted;font-size: 12px * Appearance.text-scale;}
+            for l in root.item.labels: Text {text:I18n.t(l.text);overflow:elide;font-size: 12px * Appearance.text-scale;
+                color:l.tone == "error" ? (root.dark ? #ffb4ab : #ba1a1a) : l.tone == "success" ? (root.dark ? #7bd88f : #1e8e3e) : root.muted;}
+        }
+    }
+    Text {x:parent.width - 26px;width:14px;text:"›";color:root.muted;vertical-alignment:center;font-size: 18px * Appearance.text-scale;}
 }
 
 component Section inherits VerticalLayout {
@@ -69,28 +101,46 @@ component Section inherits VerticalLayout {
         inner := VerticalLayout {padding-top:4px;padding-bottom:4px;@children}}
 }
 
-/// TrackerInfoDetailView: a timeline tab and an info tab.
+/// TrackerInfoDetailView: the timeline, a decrypted connection's HTTP
+/// requests while capture is on, and the info. `tab` is 0 for the timeline,
+/// 1 for the info and 2 for the requests, whatever order they show in.
 export component ConnDetail inherits Rectangle {
     in property <[ConnRail]> timeline; in property <[ConnRail]> path; in property <[ConnInfoRow]> addresses;
     in property <string> failure-title; in property <string> failure;
     in property <string> down; in property <string> up; in property <string> down-speed; in property <string> up-speed;
+    /// MitmExchangesView.
+    in property <bool> http; in property <string> http-label; in property <[ConnExchange]> exchanges;
+    in property <string> http-empty; in property <string> http-hint; in property <string> http-footer;
     in-out property <int> tab;
-    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> chosen; in property <color> raised; in property <color> line; in property <bool> dark;
+    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> chosen; in property <color> raised; in property <color> line; in property <color> hover; in property <bool> dark;
+    callback event(string,string,string);
+    property <int> shown:root.tab == 2 && !root.http ? 0 : root.tab;
     VerticalLayout {spacing:12px;
         Rectangle {height:32px;border-radius:16px;background:root.raised;
             HorizontalLayout {padding:2px;spacing:2px;
-                for label[i] in ["时间线","信息"]: Rectangle {border-radius:14px;background:root.tab == i ? root.chosen : transparent;
-                    Text {text:I18n.t(label);color:root.tab == i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.tab == i ? 600 : 400;}
-                    TouchArea {mouse-cursor:pointer;clicked=>{root.tab=i;}}
-                    accessible-role:AccessibleRole.tab;accessible-label:label;}
+                for t in root.http ? [{i:0,label:"时间线"},{i:2,label:root.http-label},{i:1,label:"信息"}] : [{i:0,label:"时间线"},{i:1,label:"信息"}]: Rectangle {border-radius:14px;background:root.shown == t.i ? root.chosen : transparent;
+                    Text {text:I18n.t(t.label);color:root.shown == t.i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.shown == t.i ? 600 : 400;}
+                    TouchArea {mouse-cursor:pointer;clicked=>{root.tab=t.i;}}
+                    accessible-role:AccessibleRole.tab;accessible-label:t.label;}
             }
         }
-        if root.tab == 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
+        if root.shown == 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
             Section {muted:root.muted;fill:root.raised;
-                for r in root.timeline: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
+                for r in root.timeline: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;
+                    pressed(action)=>{if action == "requests" && root.http {root.tab=2;}}}
             }
         }}
-        if root.tab == 1: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
+        if root.shown == 2 && root.exchanges.length == 0: VerticalLayout {vertical-stretch:1;alignment:center;spacing:6px;padding:24px;
+            Text {text:I18n.t(root.http-empty);color:root.ink;horizontal-alignment:center;wrap:word-wrap;font-size: 15px * Appearance.text-scale;font-weight:600;}
+            if root.http-hint != "": Text {text:I18n.t(root.http-hint);color:root.muted;horizontal-alignment:center;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}
+        }
+        if root.shown == 2 && root.exchanges.length > 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:8px;
+            Section {muted:root.muted;fill:root.raised;
+                for e in root.exchanges: ExchangeRow {item:e;ink:root.ink;muted:root.muted;hover:root.hover;dark:root.dark;opened=>{root.event("exchange",e.id,e.url);}}
+            }
+            if root.http-footer != "": Text {text:I18n.t(root.http-footer);color:root.muted;wrap:word-wrap;font-size: 12px * Appearance.text-scale;}
+        }}
+        if root.shown == 1: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
             if root.failure-title != "": Section {title:@tr("失败");muted:root.muted;fill:root.raised;
                 VerticalLayout {padding:12px;spacing:4px;
                     Text {text:I18n.t(root.failure-title);color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
@@ -191,6 +241,8 @@ export component ConnectionsView inherits Rectangle {
     in property <string> dns-error-title; in property <string> dns-error; in property <[string]> dns-answers;
     in property <[ConnRow]> dns-related; in property <[ConnInfoRow]> dns-fields;
     in property <[ConnRail]> detail-timeline; in property <[ConnRail]> detail-path; in property <[ConnInfoRow]> detail-addresses;
+    in property <bool> detail-http; in property <string> detail-http-label; in property <[ConnExchange]> detail-exchanges;
+    in property <string> detail-http-empty; in property <string> detail-http-hint; in property <string> detail-http-footer;
     in property <string> detail-failure-title; in property <string> detail-failure;
     in property <string> detail-down; in property <string> detail-up; in property <string> detail-down-speed; in property <string> detail-up-speed;
     property <int> detail-tab;
@@ -345,6 +397,8 @@ export component ConnectionsView inherits Rectangle {
             Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}
             if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
+                http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
+                event(kind,a,b)=>{root.event(kind,a,b);}
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
                 if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
@@ -362,6 +416,8 @@ export component ConnectionsView inherits Rectangle {
                         accessible-role:button;accessible-label:@tr("关闭");}}
                 if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
+                http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
+                event(kind,a,b)=>{root.event(kind,a,b);}
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
                 if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
