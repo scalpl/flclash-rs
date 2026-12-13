@@ -1848,399 +1848,399 @@ msgstr "다음 결과"
 msgid "关闭查找"
 msgstr "찾기 닫기"
 
-#. configuration.slint:56
+#. configuration.slint:57
 msgid "代理类型"
 msgstr "프록시 유형"
 
-#. configuration.slint:91
+#. configuration.slint:92
 msgid "移除 {}"
 msgstr "{} 제거"
 
-#. configuration.slint:122
+#. configuration.slint:123
 msgid "每行一项：名称: 值"
 msgstr "한 줄에 하나씩: 이름: 값"
 
-#. configuration.slint:122
+#. configuration.slint:123
 msgid "每行一项"
 msgstr "한 줄에 한 항목"
 
-#. configuration.slint:164
+#. configuration.slint:165
 msgid "图标链接"
 msgstr "아이콘 URL"
 
-#. configuration.slint:180
+#. configuration.slint:181
 msgid "确定删除当前{}吗？"
 msgstr "이 {}을(를) 삭제할까요?"
 
-#. configuration.slint:255
+#. configuration.slint:256
 msgid "返回"
 msgstr "뒤로"
 
-#. configuration.slint:269
+#. configuration.slint:270
 msgid "暂无{}"
 msgstr "아직 {}이(가) 없습니다"
 
-#. configuration.slint:269
+#. configuration.slint:270
 msgid "暂无数据"
 msgstr "데이터 없음"
 
-#. configuration.slint:287
+#. configuration.slint:288
 msgid "快速编辑 · {}"
 msgstr "빠른 편집 · {}"
 
-#. configuration.slint:287
+#. configuration.slint:288
 msgid "确定删除？"
 msgstr "삭제할까요?"
 
-#. configuration.slint:288
+#. configuration.slint:289
 msgid "确定删除选中的{}吗？"
 msgstr "선택한 {}을(를) 삭제할까요?"
 
-#. configuration.slint:289
+#. configuration.slint:290
 msgid "是否保存更改？"
 msgstr "변경 사항을 저장하시겠습니까?"
 
-#. configuration.slint:290
+#. configuration.slint:291
 msgid "当前页面存在更改，确定重置吗？"
 msgstr "이 페이지에 변경 사항이 있습니다. 초기화하시겠습니까?"
 
-#. configuration.slint:295
+#. configuration.slint:296
 msgid "每行一项：键: 值"
 msgstr "한 줄에 하나씩: 키: 값"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "本地节点"
 msgstr "로컬 프록시"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "拨号代理"
 msgstr "다이얼러 프록시"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "域名嗅探"
 msgstr "스니퍼"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "外部资源"
 msgstr "외부 리소스"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "屏蔽 QUIC"
 msgstr "QUIC 차단"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "屏蔽 STUN"
 msgstr "STUN 차단"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "屏蔽 DNS over TLS"
 msgstr "DNS over TLS 차단"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "防止代理回环"
 msgstr "프록시 루프백 차단"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "局域网直连"
 msgstr "LAN 직접 연결"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "Apple 与 Microsoft 直连"
 msgstr "Apple 및 Microsoft 직접 연결"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "BT 下载直连"
 msgstr "BitTorrent 직접 연결"
 
-#. configuration.slint:494
+#. configuration.slint:499
 msgid " · 编辑"
 msgstr " · 편집"
 
-#. configuration.slint:494
+#. configuration.slint:499
 msgid " · 扩展"
 msgstr " · 확장"
 
-#. configuration.slint:500
+#. configuration.slint:505
 msgid "‹ 返回"
 msgstr "‹ 뒤로"
 
-#. configuration.slint:501
+#. configuration.slint:506
 msgid "编辑全局规则"
 msgstr "전역 규칙 편집"
 
-#. configuration.slint:503
+#. configuration.slint:508
 msgid "同步全部远程脚本"
 msgstr "모든 원격 스크립트 동기화"
 
-#. configuration.slint:504
+#. configuration.slint:509
 msgid "新脚本"
 msgstr "새 스크립트"
 
-#. configuration.slint:509
+#. configuration.slint:514
 msgid "全局规则"
 msgstr "전역 규칙"
 
-#. configuration.slint:511
+#. configuration.slint:516
 msgid "规则集合"
 msgstr "규칙 공급자"
 
-#. configuration.slint:526
+#. configuration.slint:531
 msgid "确定删除选中的规则吗？"
 msgstr "선택한 규칙을 삭제할까요?"
 
-#. configuration.slint:530
+#. configuration.slint:535
 msgid "全局附加规则。每份配置可分别禁用这些规则。"
 msgstr "모든 프로필에 추가되는 규칙입니다. 프로필마다 따로 끌 수 있습니다."
 
-#. configuration.slint:531
+#. configuration.slint:536
 msgid "共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。"
 msgstr "사용자 지정 프로필의 규칙, DNS, 스니핑에 쓰는 공유 규칙 제공자입니다. 로컬 제공자는 클릭하면 편집, 그 외는 미리 보기입니다."
 
-#. configuration.slint:532
+#. configuration.slint:537
 msgid "暂无规则集"
 msgstr "아직 규칙 제공자가 없습니다"
 
-#. configuration.slint:541
+#. configuration.slint:546
 msgid " · 正在更新…"
 msgstr " · 업데이트 중…"
 
-#. configuration.slint:548
+#. configuration.slint:553
 msgid "预览"
 msgstr "미리보기"
 
-#. configuration.slint:558
+#. configuration.slint:563
 msgid "确定删除选中的筛选吗？"
 msgstr "선택한 필터를 삭제할까요?"
 
-#. configuration.slint:562
+#. configuration.slint:567
 msgid "命名的正则筛选，可在策略组和代理集合的筛选中选用。"
 msgstr "프록시 그룹과 프록시 제공자 필터에서 고를 수 있는 이름 있는 정규식 필터입니다."
 
-#. configuration.slint:564
+#. configuration.slint:569
 msgid "暂无筛选"
 msgstr "아직 필터가 없습니다"
 
-#. configuration.slint:580
+#. configuration.slint:585
 msgid "图标集供策略组选择图标，支持 Quantumult X / Loon 图标订阅格式。点击图标集预览其中的图标。"
 msgstr "아이콘 세트는 Quantumult X / Loon 구독 형식으로 프록시 그룹에 아이콘을 제공합니다. 세트를 클릭하면 아이콘을 미리 볼 수 있습니다."
 
-#. configuration.slint:581
+#. configuration.slint:586
 msgid "暂无图标集"
 msgstr "아직 아이콘 세트가 없습니다"
 
-#. configuration.slint:610
+#. configuration.slint:615
 msgid "暂无规则"
 msgstr "아직 규칙이 없습니다"
 
-#. configuration.slint:617
+#. configuration.slint:622
 msgid "编辑规则"
 msgstr "규칙 편집"
 
-#. configuration.slint:618
+#. configuration.slint:623
 msgid "删除规则"
 msgstr "규칙 삭제"
 
-#. configuration.slint:629
+#. configuration.slint:634
 msgid "扩展脚本"
 msgstr "확장 스크립트"
 
-#. configuration.slint:639
+#. configuration.slint:644
 msgid "前往配置脚本"
 msgstr "스크립트 구성으로 이동"
 
-#. configuration.slint:647
+#. configuration.slint:652
 msgid "在脚本之后插入，排在配置规则前面"
 msgstr "스크립트 실행 후 프로필 규칙 앞에 삽입됩니다"
 
-#. configuration.slint:652
+#. configuration.slint:657
 msgid "快捷操作"
 msgstr "빠른 작업"
 
-#. configuration.slint:668
+#. configuration.slint:673
 msgid "控制全局附加规则"
 msgstr "전역 추가 규칙 관리"
 
-#. configuration.slint:682
+#. configuration.slint:687
 msgid "前往配置附加规则"
 msgstr "추가한 규칙 구성으로 이동"
 
-#. configuration.slint:696
+#. configuration.slint:701
 msgid "共享脚本资源。可新建、编辑、同步、排序和删除。"
 msgstr "공유 스크립트입니다. 여기에서 만들기, 편집, 동기화, 순서 변경, 삭제를 할 수 있습니다."
 
-#. configuration.slint:696
+#. configuration.slint:701
 msgid "共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。"
 msgstr "공유 스크립트입니다. 이 프로필이 실행할 스크립트는 확장 페이지의 \"확장 스크립트\"에서 고릅니다."
 
-#. configuration.slint:700
+#. configuration.slint:705
 msgid "同步脚本"
 msgstr "스크립트 동기화"
 
-#. configuration.slint:701
+#. configuration.slint:706
 msgid "编辑脚本"
 msgstr "스크립트 편집"
 
-#. configuration.slint:702
+#. configuration.slint:707
 msgid "删除脚本"
 msgstr "스크립트 삭제"
 
-#. configuration.slint:720
+#. configuration.slint:725
 msgid "新集合"
 msgstr "새 제공자"
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "各自定义配置共用的代理，改动会应用到引用它们的配置。"
 msgstr "모든 사용자 지정 프로필이 공유하는 프록시입니다. 변경 사항은 이를 사용하는 프로필에 적용됩니다."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "仅作用于当前配置，未添加的项使用默认值。"
 msgstr "이 프로필에만 적용되며, 추가하지 않은 항목은 기본값을 사용합니다."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "策略组引用的本地节点经所选节点或策略组拨号，仅作用于当前配置。"
 msgstr "프록시 그룹이 사용하는 로컬 프록시는 이 프로필에서만 선택한 프록시나 그룹을 거쳐 연결합니다."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。"
 msgstr "그룹의 use가 참조하는 프록시 제공자와 규칙이 참조하는 규칙 제공자입니다. 프록시 제공자는 상태 확인, 이름 접두사·접미사, 연결 옵션, 필터를 설정할 수 있습니다."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。"
 msgstr "프록시 그룹 / 프록시 / 규칙 / 제공자. 그룹의 use에 구독 프로필을 지정할 수 있습니다. 고급 필드는 코드 편집 시에도 유지됩니다."
 
-#. configuration.slint:725
+#. configuration.slint:730
 msgid "暂无外部资源"
 msgstr "아직 제공자가 없습니다"
 
-#. configuration.slint:726
+#. configuration.slint:731
 msgid "暂无本地代理"
 msgstr "로컬 프록시 없음"
 
-#. configuration.slint:744
+#. configuration.slint:749
 msgid "复制"
 msgstr "복사"
 
-#. configuration.slint:754
+#. configuration.slint:759
 msgid "正在验证并保存…"
 msgstr "확인 및 저장 중…"
 
-#. configuration.slint:768
+#. configuration.slint:773
 msgid "自定义配置 · {}"
 msgstr "사용자 지정 프로필 · {}"
 
-#. configuration.slint:768
+#. configuration.slint:773
 msgid "代码"
 msgstr "코드"
 
-#. configuration.slint:768
+#. configuration.slint:773
 msgid "表单"
 msgstr "양식"
 
-#. configuration.slint:796
+#. configuration.slint:801
 msgid "放弃修改"
 msgstr "변경 사항 버리기"
 
-#. configuration.slint:847
+#. configuration.slint:852
 msgid "脚本运行失败：{}"
 msgstr "스크립트 실패: {}"
 
-#. configuration.slint:865
+#. configuration.slint:870
 msgid "添加规则"
 msgstr "규칙 추가"
 
-#. configuration.slint:867
+#. configuration.slint:872
 msgid "类型"
 msgstr "유형"
 
-#. configuration.slint:868
+#. configuration.slint:873
 msgid "内容"
 msgstr "내용"
 
-#. configuration.slint:871
+#. configuration.slint:876
 msgid "分流策略"
 msgstr "분할 전략"
 
-#. configuration.slint:875
+#. configuration.slint:880
 msgid "输入出口名称"
 msgstr "출구 이름을 입력하세요"
 
-#. configuration.slint:876
+#. configuration.slint:881
 msgid "不解析 IP（no-resolve）"
 msgstr "IP 확인 안 함 (no-resolve)"
 
-#. configuration.slint:877
+#. configuration.slint:882
 msgid "匹配来源（src）"
 msgstr "출발지 일치 (src)"
 
-#. configuration.slint:888
+#. configuration.slint:893
 msgid "脚本名称"
 msgstr "스크립트 이름"
 
-#. configuration.slint:889
+#. configuration.slint:894
 msgid "远程脚本 URL（可留空）"
 msgstr "원격 스크립트 URL (선택)"
 
-#. configuration.slint:892
+#. configuration.slint:897
 msgid "有未保存的修改，确定放弃？"
 msgstr "저장하지 않은 변경 사항을 버릴까요?"
 
-#. configuration.slint:902
+#. configuration.slint:907
 msgid "通过URL导入"
 msgstr "URL에서 가져오기"
 
-#. configuration.slint:903
+#. configuration.slint:908
 msgid "通过文件导入"
 msgstr "파일에서 가져오기"
 
-#. configuration.slint:919
+#. configuration.slint:924
 msgid "替换"
 msgstr "바꾸기"
 
-#. configuration.slint:951
+#. configuration.slint:956
 msgid "从零开始"
 msgstr "처음부터 시작"
 
-#. configuration.slint:960
+#. configuration.slint:965
 msgid "预览 · {}"
 msgstr "미리 보기 · {}"
 
-#. configuration.slint:960
+#. configuration.slint:965
 msgid "新建规则集"
 msgstr "새 규칙 제공자"
 
-#. configuration.slint:960
+#. configuration.slint:965
 msgid "编辑规则集"
 msgstr "규칙 제공자 편집"
 
-#. configuration.slint:975
+#. configuration.slint:980
 msgid "单个导入"
 msgstr "가져오기"
 
-#. configuration.slint:980
+#. configuration.slint:985
 msgid "每行一个URL，已存在的会跳过"
 msgstr "한 줄에 URL 하나, 이미 있는 것은 건너뜁니다"
 
-#. configuration.slint:1033
+#. configuration.slint:1038
 msgid "快速编辑 · 本地节点"
 msgstr "빠른 편집 · 로컬 프록시"
 
-#. configuration.slint:1033
+#. configuration.slint:1038
 msgid "快速编辑 · 规则"
 msgstr "빠른 편집 · 규칙"
 
-#. configuration.slint:1034
+#. configuration.slint:1039
 msgid "每行一条分享链接，没有分享链接的节点不在其中，保持不变"
 msgstr "한 줄에 공유 링크 하나씩. 공유 링크가 없는 프록시는 표시되지 않으며 그대로 유지됩니다"
 
-#. configuration.slint:1034
+#. configuration.slint:1039
 msgid "YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT"
 msgstr "항목당 규칙 하나인 YAML 목록, 예: - DOMAIN,example.com,DIRECT"
 
-#. configuration.slint:1044
+#. configuration.slint:1049
 msgid "标签"
 msgstr "레이블"
 
-#. configuration.slint:1046
+#. configuration.slint:1051
 msgid "正则"
 msgstr "정규식"
 
@@ -3348,23 +3348,23 @@ msgstr "로컬 스크립트"
 msgid "远程 · {}"
 msgstr "원격 · {}"
 
-#. configuration_ui.rs:267
+#. configuration_ui.rs:296
 msgid "来自模块：{}"
 msgstr "모듈에서: {}"
 
-#. configuration_ui.rs:285
+#. configuration_ui.rs:314
 msgid "基础策略"
 msgstr "기본 전략"
 
-#. configuration_ui.rs:286
+#. configuration_ui.rs:315
 msgid "规则目标"
 msgstr "규칙 대상"
 
-#. configuration_ui.rs:295
+#. configuration_ui.rs:324
 msgid "自定义出口"
 msgstr "사용자 지정 출구"
 
-#. configuration_ui.rs:323
+#. configuration_ui.rs:352
 msgid "内核无法解析该代理：{}"
 msgstr "코어가 이 프록시를 해석할 수 없습니다: {}"
 

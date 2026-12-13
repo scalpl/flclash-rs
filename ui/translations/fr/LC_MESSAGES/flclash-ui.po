@@ -1848,399 +1848,399 @@ msgstr "Résultat suivant"
 msgid "关闭查找"
 msgstr "Fermer la recherche"
 
-#. configuration.slint:56
+#. configuration.slint:57
 msgid "代理类型"
 msgstr "Type de proxy"
 
-#. configuration.slint:91
+#. configuration.slint:92
 msgid "移除 {}"
 msgstr "Supprimer {}"
 
-#. configuration.slint:122
+#. configuration.slint:123
 msgid "每行一项：名称: 值"
 msgstr "Un par ligne : nom: valeur"
 
-#. configuration.slint:122
+#. configuration.slint:123
 msgid "每行一项"
 msgstr "Un élément par ligne"
 
-#. configuration.slint:164
+#. configuration.slint:165
 msgid "图标链接"
 msgstr "URL de l’icône"
 
-#. configuration.slint:180
+#. configuration.slint:181
 msgid "确定删除当前{}吗？"
 msgstr "Supprimer cet élément ({}) ?"
 
-#. configuration.slint:255
+#. configuration.slint:256
 msgid "返回"
 msgstr "Retour"
 
-#. configuration.slint:269
+#. configuration.slint:270
 msgid "暂无{}"
 msgstr "Aucun {} pour l'instant"
 
-#. configuration.slint:269
+#. configuration.slint:270
 msgid "暂无数据"
 msgstr "Aucune donnée"
 
-#. configuration.slint:287
+#. configuration.slint:288
 msgid "快速编辑 · {}"
 msgstr "Modification rapide · {}"
 
-#. configuration.slint:287
+#. configuration.slint:288
 msgid "确定删除？"
 msgstr "Supprimer ?"
 
-#. configuration.slint:288
+#. configuration.slint:289
 msgid "确定删除选中的{}吗？"
 msgstr "Supprimer les {} sélectionnés ?"
 
-#. configuration.slint:289
+#. configuration.slint:290
 msgid "是否保存更改？"
 msgstr "Enregistrer les modifications ?"
 
-#. configuration.slint:290
+#. configuration.slint:291
 msgid "当前页面存在更改，确定重置吗？"
 msgstr "Cette page contient des modifications. Voulez-vous vraiment réinitialiser ?"
 
-#. configuration.slint:295
+#. configuration.slint:296
 msgid "每行一项：键: 值"
 msgstr "Un par ligne : clé: valeur"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "本地节点"
 msgstr "Proxys locaux"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "拨号代理"
 msgstr "Proxy de connexion"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "域名嗅探"
 msgstr "Sniffer"
 
-#. configuration.slint:312
+#. configuration.slint:313
 msgid "外部资源"
 msgstr "Ressources externes"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "屏蔽 QUIC"
 msgstr "Bloquer QUIC"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "屏蔽 STUN"
 msgstr "Bloquer STUN"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "屏蔽 DNS over TLS"
 msgstr "Bloquer DNS over TLS"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "防止代理回环"
 msgstr "Bloquer le bouclage du proxy"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "局域网直连"
 msgstr "LAN en direct"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "Apple 与 Microsoft 直连"
 msgstr "Apple et Microsoft en direct"
 
-#. configuration.slint:352
+#. configuration.slint:353
 msgid "BT 下载直连"
 msgstr "BitTorrent en direct"
 
-#. configuration.slint:494
+#. configuration.slint:499
 msgid " · 编辑"
 msgstr " · modifier"
 
-#. configuration.slint:494
+#. configuration.slint:499
 msgid " · 扩展"
 msgstr " · extensions"
 
-#. configuration.slint:500
+#. configuration.slint:505
 msgid "‹ 返回"
 msgstr "‹ Retour"
 
-#. configuration.slint:501
+#. configuration.slint:506
 msgid "编辑全局规则"
 msgstr "Modifier les règles globales"
 
-#. configuration.slint:503
+#. configuration.slint:508
 msgid "同步全部远程脚本"
 msgstr "Synchroniser tous les scripts distants"
 
-#. configuration.slint:504
+#. configuration.slint:509
 msgid "新脚本"
 msgstr "Nouveau script"
 
-#. configuration.slint:509
+#. configuration.slint:514
 msgid "全局规则"
 msgstr "Règles globales"
 
-#. configuration.slint:511
+#. configuration.slint:516
 msgid "规则集合"
 msgstr "Fournisseurs de règles"
 
-#. configuration.slint:526
+#. configuration.slint:531
 msgid "确定删除选中的规则吗？"
 msgstr "Supprimer les règles sélectionnées ?"
 
-#. configuration.slint:530
+#. configuration.slint:535
 msgid "全局附加规则。每份配置可分别禁用这些规则。"
 msgstr "Règles ajoutées à tous les profils. Chaque profil peut les désactiver individuellement."
 
-#. configuration.slint:531
+#. configuration.slint:536
 msgid "共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。"
 msgstr "Fournisseurs de règles partagés pour les règles, le DNS et le sniffing des profils personnalisés. Cliquez sur un fournisseur local pour le modifier, sur les autres pour un aperçu."
 
-#. configuration.slint:532
+#. configuration.slint:537
 msgid "暂无规则集"
 msgstr "Aucun fournisseur de règles pour l'instant"
 
-#. configuration.slint:541
+#. configuration.slint:546
 msgid " · 正在更新…"
 msgstr " · mise à jour…"
 
-#. configuration.slint:548
+#. configuration.slint:553
 msgid "预览"
 msgstr "Aperçu"
 
-#. configuration.slint:558
+#. configuration.slint:563
 msgid "确定删除选中的筛选吗？"
 msgstr "Supprimer les filtres sélectionnés ?"
 
-#. configuration.slint:562
+#. configuration.slint:567
 msgid "命名的正则筛选，可在策略组和代理集合的筛选中选用。"
 msgstr "Filtres regex nommés à choisir dans les filtres des groupes et fournisseurs de proxys."
 
-#. configuration.slint:564
+#. configuration.slint:569
 msgid "暂无筛选"
 msgstr "Aucun filtre pour l'instant"
 
-#. configuration.slint:580
+#. configuration.slint:585
 msgid "图标集供策略组选择图标，支持 Quantumult X / Loon 图标订阅格式。点击图标集预览其中的图标。"
 msgstr "Les jeux d'icônes fournissent des icônes aux groupes de proxys, au format d'abonnement Quantumult X / Loon. Cliquez sur un jeu pour prévisualiser ses icônes."
 
-#. configuration.slint:581
+#. configuration.slint:586
 msgid "暂无图标集"
 msgstr "Aucun jeu d'icônes pour l'instant"
 
-#. configuration.slint:610
+#. configuration.slint:615
 msgid "暂无规则"
 msgstr "Aucune règle pour l'instant"
 
-#. configuration.slint:617
+#. configuration.slint:622
 msgid "编辑规则"
 msgstr "Modifier la règle"
 
-#. configuration.slint:618
+#. configuration.slint:623
 msgid "删除规则"
 msgstr "Supprimer la règle"
 
-#. configuration.slint:629
+#. configuration.slint:634
 msgid "扩展脚本"
 msgstr "Script d’extension"
 
-#. configuration.slint:639
+#. configuration.slint:644
 msgid "前往配置脚本"
 msgstr "Aller à la configuration du script"
 
-#. configuration.slint:647
+#. configuration.slint:652
 msgid "在脚本之后插入，排在配置规则前面"
 msgstr "Insérées après l'exécution du script, avant les règles du profil"
 
-#. configuration.slint:652
+#. configuration.slint:657
 msgid "快捷操作"
 msgstr "Actions rapides"
 
-#. configuration.slint:668
+#. configuration.slint:673
 msgid "控制全局附加规则"
 msgstr "Gérer les règles ajoutées globales"
 
-#. configuration.slint:682
+#. configuration.slint:687
 msgid "前往配置附加规则"
 msgstr "Aller à la configuration des règles ajoutées"
 
-#. configuration.slint:696
+#. configuration.slint:701
 msgid "共享脚本资源。可新建、编辑、同步、排序和删除。"
 msgstr "Scripts partagés. Créez, modifiez, synchronisez, réorganisez et supprimez-les ici."
 
-#. configuration.slint:696
+#. configuration.slint:701
 msgid "共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。"
 msgstr "Scripts partagés. Choisissez celui que ce profil exécute dans « Script d'extension » sur la page des extensions."
 
-#. configuration.slint:700
+#. configuration.slint:705
 msgid "同步脚本"
 msgstr "Synchroniser le script"
 
-#. configuration.slint:701
+#. configuration.slint:706
 msgid "编辑脚本"
 msgstr "Modifier le script"
 
-#. configuration.slint:702
+#. configuration.slint:707
 msgid "删除脚本"
 msgstr "Supprimer le script"
 
-#. configuration.slint:720
+#. configuration.slint:725
 msgid "新集合"
 msgstr "Nouveau fournisseur"
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "各自定义配置共用的代理，改动会应用到引用它们的配置。"
 msgstr "Proxys partagés par tous les profils personnalisés. Les modifications s’appliquent aux profils qui les utilisent."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "仅作用于当前配置，未添加的项使用默认值。"
 msgstr "S’applique uniquement à ce profil ; tout ce qui n’est pas ajouté utilise la valeur par défaut."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "策略组引用的本地节点经所选节点或策略组拨号，仅作用于当前配置。"
 msgstr "Les proxys locaux utilisés par les groupes passent par le proxy ou groupe choisi, dans ce profil uniquement."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。"
 msgstr "Fournisseurs de proxys référencés par le use des groupes et fournisseurs de règles référencés par les règles. Les fournisseurs de proxys peuvent définir des contrôles de santé, préfixes et suffixes de nom, options de connexion et filtres."
 
-#. configuration.slint:722
+#. configuration.slint:727
 msgid "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。"
 msgstr "Groupes de proxys / proxys / règles / fournisseurs. Le use d'un groupe peut nommer un profil d'abonnement. Les champs avancés sont conservés lors de la modification du code."
 
-#. configuration.slint:725
+#. configuration.slint:730
 msgid "暂无外部资源"
 msgstr "Aucun fournisseur pour l'instant"
 
-#. configuration.slint:726
+#. configuration.slint:731
 msgid "暂无本地代理"
 msgstr "Aucun proxy local"
 
-#. configuration.slint:744
+#. configuration.slint:749
 msgid "复制"
 msgstr "Copier"
 
-#. configuration.slint:754
+#. configuration.slint:759
 msgid "正在验证并保存…"
 msgstr "Vérification et enregistrement…"
 
-#. configuration.slint:768
+#. configuration.slint:773
 msgid "自定义配置 · {}"
 msgstr "Profil personnalisé · {}"
 
-#. configuration.slint:768
+#. configuration.slint:773
 msgid "代码"
 msgstr "Code"
 
-#. configuration.slint:768
+#. configuration.slint:773
 msgid "表单"
 msgstr "Formulaire"
 
-#. configuration.slint:796
+#. configuration.slint:801
 msgid "放弃修改"
 msgstr "Abandonner les modifications"
 
-#. configuration.slint:847
+#. configuration.slint:852
 msgid "脚本运行失败：{}"
 msgstr "Échec du script : {}"
 
-#. configuration.slint:865
+#. configuration.slint:870
 msgid "添加规则"
 msgstr "Ajouter une règle"
 
-#. configuration.slint:867
+#. configuration.slint:872
 msgid "类型"
 msgstr "Type"
 
-#. configuration.slint:868
+#. configuration.slint:873
 msgid "内容"
 msgstr "Contenu"
 
-#. configuration.slint:871
+#. configuration.slint:876
 msgid "分流策略"
 msgstr "Stratégie de répartition"
 
-#. configuration.slint:875
+#. configuration.slint:880
 msgid "输入出口名称"
 msgstr "Saisissez le nom de la sortie"
 
-#. configuration.slint:876
+#. configuration.slint:881
 msgid "不解析 IP（no-resolve）"
 msgstr "Ne pas résoudre l'IP (no-resolve)"
 
-#. configuration.slint:877
+#. configuration.slint:882
 msgid "匹配来源（src）"
 msgstr "Correspondre à la source (src)"
 
-#. configuration.slint:888
+#. configuration.slint:893
 msgid "脚本名称"
 msgstr "Nom du script"
 
-#. configuration.slint:889
+#. configuration.slint:894
 msgid "远程脚本 URL（可留空）"
 msgstr "URL du script distant (facultatif)"
 
-#. configuration.slint:892
+#. configuration.slint:897
 msgid "有未保存的修改，确定放弃？"
 msgstr "Abandonner les modifications non enregistrées ?"
 
-#. configuration.slint:902
+#. configuration.slint:907
 msgid "通过URL导入"
 msgstr "Importer depuis une URL"
 
-#. configuration.slint:903
+#. configuration.slint:908
 msgid "通过文件导入"
 msgstr "Importer depuis un fichier"
 
-#. configuration.slint:919
+#. configuration.slint:924
 msgid "替换"
 msgstr "Remplacer"
 
-#. configuration.slint:951
+#. configuration.slint:956
 msgid "从零开始"
 msgstr "Partir de zéro"
 
-#. configuration.slint:960
+#. configuration.slint:965
 msgid "预览 · {}"
 msgstr "Aperçu · {}"
 
-#. configuration.slint:960
+#. configuration.slint:965
 msgid "新建规则集"
 msgstr "Nouveau fournisseur de règles"
 
-#. configuration.slint:960
+#. configuration.slint:965
 msgid "编辑规则集"
 msgstr "Modifier le fournisseur de règles"
 
-#. configuration.slint:975
+#. configuration.slint:980
 msgid "单个导入"
 msgstr "En importer un"
 
-#. configuration.slint:980
+#. configuration.slint:985
 msgid "每行一个URL，已存在的会跳过"
 msgstr "Une URL par ligne ; celles déjà présentes sont ignorées"
 
-#. configuration.slint:1033
+#. configuration.slint:1038
 msgid "快速编辑 · 本地节点"
 msgstr "Édition rapide · Proxys locaux"
 
-#. configuration.slint:1033
+#. configuration.slint:1038
 msgid "快速编辑 · 规则"
 msgstr "Modification rapide · règles"
 
-#. configuration.slint:1034
+#. configuration.slint:1039
 msgid "每行一条分享链接，没有分享链接的节点不在其中，保持不变"
 msgstr "Un lien de partage par ligne. Les proxys sans lien ne figurent pas ici et restent inchangés"
 
-#. configuration.slint:1034
+#. configuration.slint:1039
 msgid "YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT"
 msgstr "Une liste YAML avec une règle par élément, par ex. - DOMAIN,example.com,DIRECT"
 
-#. configuration.slint:1044
+#. configuration.slint:1049
 msgid "标签"
 msgstr "Libellé"
 
-#. configuration.slint:1046
+#. configuration.slint:1051
 msgid "正则"
 msgstr "Regex"
 
@@ -3348,23 +3348,23 @@ msgstr "Script local"
 msgid "远程 · {}"
 msgstr "Distant · {}"
 
-#. configuration_ui.rs:267
+#. configuration_ui.rs:296
 msgid "来自模块：{}"
 msgstr "Du module : {}"
 
-#. configuration_ui.rs:285
+#. configuration_ui.rs:314
 msgid "基础策略"
 msgstr "Stratégies de base"
 
-#. configuration_ui.rs:286
+#. configuration_ui.rs:315
 msgid "规则目标"
 msgstr "Cible de la règle"
 
-#. configuration_ui.rs:295
+#. configuration_ui.rs:324
 msgid "自定义出口"
 msgstr "Sortie personnalisée"
 
-#. configuration_ui.rs:323
+#. configuration_ui.rs:352
 msgid "内核无法解析该代理：{}"
 msgstr "Le noyau ne peut pas analyser ce proxy : {}"
 

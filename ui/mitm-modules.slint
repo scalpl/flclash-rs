@@ -2,7 +2,7 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import {LineEdit,TextEdit,ScrollView,ListView,ComboBox} from "std-widgets.slint";
 import { ExternalEdit } from "external-edit.slint";
-import { DragSort, SortHandle } from "sort.slint";
+import { DragSort, SortHandle, SortScroll } from "sort.slint";
 export struct ModuleRow {id:string,name:string,subtitle:string,enabled:bool,remote:bool,updating:bool}
 export struct ModuleArgumentRow {name:string,label:string,value:string,kind:string,options:[string]}
 export struct ModuleLine {text:string,issue:string,task:string,running:bool,runnable:bool}
@@ -70,8 +70,8 @@ export component MitmModulesView inherits Rectangle {
         if root.error!="": Label {text:I18n.t(root.error);color:#d94e5a;}
         if root.note!="": Label {text:I18n.t(root.note);}
         if root.selected-id=="" && root.rows.length==0: Rectangle {vertical-stretch:1;Label {text:@tr("暂无 MITM 模块，点击右上角添加");horizontal-alignment:center;vertical-alignment:center;}}
-        if root.selected-id=="" && root.rows.length>0: ListView {
-            for row[index] in root.rows: Rectangle {height:84px;Rectangle {y:DragSort.shift("mitm-modules",index);height:parent.height;border-radius:22px;background:Colors.card;
+        if root.selected-id=="" && root.rows.length>0: Rectangle {z:1;vertical-stretch:1;sorted-12:=ListView {
+            for row[index] in root.rows: Rectangle {height:84px;Rectangle {y:DragSort.shift("mitm-modules",index);animate y {duration:DragSort.glide("mitm-modules",index);easing:ease-in-out;}height:parent.height;border-radius:22px;background:Colors.card;
                 Rectangle {x:16px;y:12px;width:parent.width - (root.sorting ? 180px : 150px);height:60px;
                     Text {text:row.name;color:Colors.text;font-size: 17px * Appearance.text-scale;font-weight:550;overflow:elide;y:3px;height:25px;width:parent.width;}
                     Label {text:row.updating ? @tr("正在更新…") : row.subtitle;y:32px;height:20px;width:parent.width;overflow:elide;wrap:no-wrap;}
@@ -79,9 +79,9 @@ export component MitmModulesView inherits Rectangle {
                 }
                 Switch {x:parent.width - 108px;y:27px;checked:row.enabled;enabled:!row.updating;clicked=>{root.request("module-enabled",row.id,row.enabled ? "false" : "true","");}}
                 Icon {x:parent.width - 49px;y:24px;label:@tr("模块操作");icon:@image-url("icons/ellipsis.svg");enabled:!row.updating;clicked=>{root.action-id=row.id;root.action-name=row.name;root.action-remote=row.remote;actions.show();}}
-                if root.sorting: SortHandle {x:parent.width - 160px;height:parent.height;list:"mitm-modules";index:index;count:root.rows.length;step:84px;key:row.id;reach:self.x;tint:Colors.muted;accent:Colors.accent;moved(to)=>{root.request("module-move",row.id,to,"");}}
+                if root.sorting: SortHandle {x:parent.width - 160px;height:parent.height;list:"mitm-modules";title:row.name;index:index;count:root.rows.length;step:84px;key:row.id;reach:self.x;tint:Colors.muted;accent:Colors.accent;moved(to)=>{root.request("module-move",row.id,to,"");}}
             }}
-        }
+        }SortScroll {list:"mitm-modules";viewport-y<=>sorted-12.content-y;viewport-height:sorted-12.content-height;card:Colors.card;tint:Colors.muted;text:Colors.text;moved(from,to)=>{root.request("module-move",root.rows[from].id,to,"");}}}
         if root.selected-id!="": ScrollView {VerticalLayout {spacing:16px;
             Rectangle {height:74px;border-radius:22px;background:Colors.card;HorizontalLayout {padding:18px;Text {text:@tr("启用");color:Colors.text;font-size: 16px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;}Switch {checked:root.selected-enabled;enabled:!root.selected-updating;clicked=>{root.request("module-enabled",root.selected-id,root.selected-enabled ? "false" : "true","");}}}}
             if root.description!="": Label {text:I18n.t(root.description);}

@@ -135,6 +135,7 @@ pub fn install_rule_search(w: &AppWindow) {
         let removed = pick_keys(&removed);
         pick_keys(&keys).into_iter().filter(|k| !removed.contains(k)).collect::<Vec<_>>().join(",").into()
     });
+    picks.on_keep(|keys, gone, indexes| keep_picks(&keys, &gone, indexes).into());
     picks.on_matching(|rows, query| visible_rule_ids(&rows, &query).len() as i32);
     // ListEditorPage / custom_proxies.dart: the same over the custom rows.
     picks.on_rows_select_all(|keys, rows, query| {
@@ -160,6 +161,16 @@ pub fn install_rule_search(w: &AppWindow) {
         let picked = pick_keys(&keys);
         if visible.iter().all(|k| picked.contains(&k.as_str())) { "".into() } else { visible.join(",").into() }
     });
+    filters.on_visible(|keys, rows, query| {
+        let picked = pick_keys(&keys);
+        visible_filters(&rows, &query)
+            .into_iter()
+            .map(|(i, _)| i.to_string())
+            .filter(|i| picked.contains(&i.as_str()))
+            .collect::<Vec<_>>()
+            .join(",")
+            .into()
+    });
     filters.on_labels(|keys, rows, query| {
         let picked = pick_keys(&keys);
         visible_filters(&rows, &query)
@@ -184,6 +195,10 @@ pub fn install_rule_search(w: &AppWindow) {
     fields.on_issue(|kind, key, text, index, k, v| field_list::issue(&kind, &key, &text, index, &k, &v).into());
     fields.on_put(|kind, text, index, k, v| field_list::put(&kind, &text, index, &k, &v).into());
     fields.on_remove(|kind, text, picks, query| field_list::remove(&kind, &text, &picks, &query).into());
+    fields.on_kept(|kind, text, picks, query| {
+        let gone: Vec<String> = field_list::visible(&kind, &text, &query).into_iter().map(|(i, _)| i.to_string()).collect();
+        keep_picks(&picks, &gone.join(","), true).into()
+    });
     fields.on_select_all(|kind, text, picks, query| field_list::select_all(&kind, &text, &picks, &query).into());
     fields.on_shift(|kind, text, from, to| field_list::shift(&kind, &text, from, to).into());
     fields.on_quick(|kind, key, input| {
@@ -221,6 +236,20 @@ fn visible_row_keys(rows: &slint::ModelRc<crate::ConfigurationCustomRow>, query:
 /// comma-joined keys of the selected rows.
 fn pick_keys(keys: &str) -> Vec<&str> {
     keys.split(',').filter(|k| !k.is_empty()).collect()
+}
+/// ListEditorPage._handleDelete's `kept`: the picks left once `gone` is
+/// deleted. Rows known by their place close up over the deleted ones.
+fn keep_picks(keys: &str, gone: &str, indexes: bool) -> String {
+    let gone = pick_keys(gone);
+    let left = pick_keys(keys).into_iter().filter(|k| !gone.contains(k));
+    if !indexes {
+        return left.collect::<Vec<_>>().join(",");
+    }
+    let deleted: Vec<usize> = gone.iter().filter_map(|k| k.parse().ok()).collect();
+    left.filter_map(|k| k.parse::<usize>().ok())
+        .map(|i| (i - deleted.iter().filter(|d| **d < i).count()).to_string())
+        .collect::<Vec<_>>()
+        .join(",")
 }
 /// addOrRemove, keeping the rows' order.
 fn toggle_pick(keys: &str, key: &str) -> String {
@@ -801,6 +830,10 @@ mod pick_tests {
         assert_eq!(toggle_pick("3", "1"), "1,3");
         assert_eq!(toggle_pick("1,3", "3"), "1");
         assert_eq!(toggle_pick("a-1", "b-2"), "a-1,b-2");
+        // What a search hides stays selected past a deletion.
+        assert_eq!(keep_picks("1,4,7", "4", true), "1,6");
+        assert_eq!(keep_picks("2,9", "2,9", true), "");
+        assert_eq!(keep_picks("a,b,c", "b", false), "a,c");
         // SearchQuery: every term, case-insensitively, over the raw rule.
         assert!(rule_matches("DOMAIN-SUFFIX,example.invalid,MATCH", "suffix EXAMPLE"));
         assert!(!rule_matches("DOMAIN-SUFFIX,example.invalid,MATCH", "suffix nomatch"));

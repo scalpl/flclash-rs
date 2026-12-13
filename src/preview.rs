@@ -1668,6 +1668,73 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
             app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: backspace.clone() });
         }
         frame(app, surface, dir, "configuration-custom-rules-search-cleared")?;
+        // EdgeDraggingAutoScroller: a row held past the list's edge scrolls
+        // it, and the drag outlives the row the long list unloads.
+        let rows = app.get_configuration_custom_rows();
+        let mut raw = String::from("proxies: []\nproxy-groups: [{name: Main, type: select, proxies: [DIRECT]}]\nrules:\n");
+        for i in 0..60 {
+            raw.push_str(&format!("  - DOMAIN,host-{i}.invalid,Main\n"));
+        }
+        app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw.as_bytes(), "rules")?)));
+        frame(app, surface, dir, "configuration-custom-rules-long")?;
+        let sorting = app.global::<crate::DragSort>();
+        let pointer = |kind: &str, y: f32| {
+            use slint::platform::{PointerEventButton, WindowEvent};
+            let position = slint::LogicalPosition::new(1065.0, y);
+            app.window().dispatch_event(match kind {
+                "down" => WindowEvent::PointerPressed { position, button: PointerEventButton::Left },
+                "up" => WindowEvent::PointerReleased { position, button: PointerEventButton::Left },
+                _ => WindowEvent::PointerMoved { position },
+            });
+        };
+        let wait = |until: &dyn Fn() -> bool| {
+            for _ in 0..400 {
+                if until() {
+                    return true;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                slint::platform::update_timers_and_animations();
+                surface.request_redraw();
+                let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(1176, 816);
+                surface.draw_if_needed(|renderer| {
+                    renderer.render(pixels.make_mut_slice(), 1176);
+                });
+            }
+            false
+        };
+        pointer("move", 273.0);
+        pointer("down", 273.0);
+        pointer("move", 790.0);
+        assert_eq!(sorting.get_list(), "custom", "the handle was pressed");
+        assert!(wait(&|| sorting.get_to() >= 20), "the held row scrolls the list");
+        frame(app, surface, dir, "configuration-custom-rules-long-dragging")?;
+        pointer("move", 500.0);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        frame(app, surface, dir, "configuration-custom-rules-long-held")?;
+        let to = sorting.get_to();
+        frame(app, surface, dir, "configuration-custom-rules-long-still")?;
+        assert_eq!(sorting.get_to(), to, "away from the edge the list rests");
+        pointer("up", 500.0);
+        let request = calls.borrow().last().unwrap().clone();
+        assert_eq!(&request[..3], ["custom-move", "0", &to.to_string()], "the unloaded row still moves");
+        assert!(!request[3].is_empty(), "with its token");
+        assert!(wait(&|| sorting.get_list().is_empty()), "a refused move puts the row back");
+        pointer("down", 500.0);
+        pointer("move", 100.0);
+        assert!(wait(&|| sorting.get_to() == 0), "and up again");
+        assert!(app.invoke_escape_dialog(), "Escape lets go of it");
+        pointer("up", 100.0);
+        assert_eq!(calls.borrow().last().unwrap()[..3], request[..3], "nothing more is sent");
+        // _SortHandleState.didUpdateWidget: a row the keys move stays in view.
+        sorting.set_reveal_step(76.0);
+        sorting.set_reveal_top(900.0);
+        sorting.set_lifted_index(12);
+        sorting.set_lifted_list("custom".into());
+        sorting.set_reveal(sorting.get_reveal() + 1);
+        frame(app, surface, dir, "configuration-custom-rules-long-revealed")?;
+        sorting.set_lifted_list("".into());
+        app.set_configuration_custom_rows(rows);
+        frame(app, surface, dir, "configuration-custom-rules-short")?;
     }
     click(925.0, 263.0);
     frame(app, surface, dir, "configuration-custom-rule-form")?;
@@ -3619,6 +3686,11 @@ fn rule_set_examples(
     let delete = last("filter-delete").expect("bulk filter delete dispatches");
     assert_eq!(delete[1], "香港\n排除高倍率");
     app.invoke_configuration_saved();
+    // The worker's shorter list ends the selection.
+    let both = app.get_configuration_filters();
+    app.set_configuration_filters(ModelRc::new(VecModel::from(Vec::new())));
+    frame(app, surface, dir, "filters-picked-gone")?;
+    app.set_configuration_filters(both.clone());
     frame(app, surface, dir, "filters-picked-cleared")?;
     // ListEditorPage search over label and regex; select all takes only the
     // rows it shows, and sorting hides while searching.
@@ -3637,6 +3709,9 @@ fn rule_set_examples(
     let delete = last("filter-delete").unwrap();
     assert_eq!(delete[1], "香港", "select all keeps to the search");
     app.invoke_configuration_saved();
+    app.set_configuration_filters(ModelRc::new(VecModel::from(both.iter().skip(1).collect::<Vec<_>>())));
+    frame(app, surface, dir, "filters-search-hidden")?;
+    app.set_configuration_filters(both);
     frame(app, surface, dir, "filters-search-deleted")?;
     for _ in 0..4 {
         let text: slint::SharedString = slint::platform::Key::Backspace.into();

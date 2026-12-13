@@ -2,7 +2,7 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
-import { DragSort, SortHandle } from "sort.slint";
+import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
@@ -2589,7 +2589,7 @@ export component AppWindow inherits Window {
                     if root.ua-entries.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
                     IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; root.open-ua-entry(); } }
                 }
-                ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: ua-scroll.visible-width; alignment: start;
+                Rectangle {z:1;vertical-stretch:1;ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: ua-scroll.visible-width; alignment: start;
                     Rectangle { height: 58px;
                         Rectangle { y: 3px; height: 52px; border-radius: 16px; background: root.ua-selected == "" ? Theme.selected : ua-default-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
@@ -2600,7 +2600,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     for ua[index] in root.ua-entries: Rectangle { height: max(58px, min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale) + 30px);
-                        Rectangle { y: 3px + DragSort.shift("user-agents", index); height: parent.height - 6px; border-radius: 16px; background: ua == root.ua-selected ? Theme.selected : ua-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("user-agents", index);animate y {duration:DragSort.glide("user-agents",index);easing:ease-in-out;} height: parent.height - 6px; border-radius: 16px; background: ua == root.ua-selected ? Theme.selected : ua-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 14px; padding-right: 8px; spacing: 10px;
                                 Rectangle { width: 24px; if ua == root.ua-selected: Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
                                 VerticalLayout { horizontal-stretch: 1; alignment: center; Rectangle { clip: true; height: min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale); ua-text := Text { y: 0px; width: parent.width; text: ua; color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; } } }
@@ -2613,7 +2613,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                } }
+                } }SortScroll {list:"user-agents";viewport-y<=>ua-scroll.content-y;viewport-height:ua-scroll.content-height;lazy:false;card:Theme.card;tint:Theme.muted;text:Theme.text;}}
             }
             // views/backup_and_restore.dart (v0.9.5): 远程, 本地 and 选项.
             if root.page == 10: backup-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
@@ -2925,13 +2925,13 @@ export component AppWindow inherits Window {
                     if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.mitm-host("clear", "", ""); } }
                 }
                 if root.mitm-host-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.mitm-host-query != "" ? @tr("没有匹配的结果") : @tr("暂无主机名"); horizontal-alignment: center; vertical-alignment: center; } }
-                if root.mitm-host-rows.length > 0: ListView { vertical-stretch: 1;
+                if root.mitm-host-rows.length > 0: Rectangle {z:1;vertical-stretch:1;sorted-10:=ListView { vertical-stretch: 1;
                     for row in root.mitm-host-rows: Rectangle { height: 58px;
-                        Rectangle { y: 3px + DragSort.shift("mitm-hosts", row.index); height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : host-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("mitm-hosts", row.index);animate y {duration:DragSort.glide("mitm-hosts",row.index);easing:ease-in-out;} height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : host-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.mitm-host-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
                                 Text { text: row.text; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                                if root.mitm-host-sorting && root.mitm-host-selected == 0: SortHandle { list: "mitm-hosts"; index: row.index; count: root.mitm-host-count; step: 58px; key: row.text; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.mitm-host("move", row.index, to); } }
+                                if root.mitm-host-sorting && root.mitm-host-selected == 0: SortHandle { list: "mitm-hosts"; title: row.text; index: row.index; count: root.mitm-host-count; step: 58px; key: row.text; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.mitm-host("move", row.index, to); } }
                             }
                             host-touch := TouchArea { enabled: !root.mitm-host-sorting || root.mitm-host-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.mitm-host-selected > 0 { root.mitm-host("toggle", row.index, ""); } else { root.mitm-host-edit-index = row.index; root.mitm-host-edit-value = row.text; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
@@ -2939,7 +2939,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                }
+                }SortScroll {list:"mitm-hosts";viewport-y<=>sorted-10.content-y;viewport-height:sorted-10.content-height;card:Theme.card;tint:Theme.muted;text:Theme.text;moved(from,to)=>{root.mitm-host("move", from, to);}}}
             }
 
             // features/form/map_edit_view.dart on ListEditorPage: the hosts.
@@ -2963,9 +2963,9 @@ export component AppWindow inherits Window {
                     if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.hosts("clear", "", ""); } }
                 }
                 if root.hosts-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.hosts-query != "" ? @tr("没有匹配的结果") : @tr("暂无 Hosts"); horizontal-alignment: center; vertical-alignment: center; } }
-                if root.hosts-rows.length > 0: hosts-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: hosts-scroll.visible-width; alignment: start;
+                if root.hosts-rows.length > 0: Rectangle {z:1;vertical-stretch:1;hosts-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: hosts-scroll.visible-width; alignment: start;
                     for row in root.hosts-rows: Rectangle { height: hosts-text.preferred-height + 30px;
-                        Rectangle { y: 3px + DragSort.shift("hosts", row.index); height: parent.height - 6px; border-radius: 16px; background: row.selected ? Theme.selected : hosts-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("hosts", row.index);animate y {duration:DragSort.glide("hosts",row.index);easing:ease-in-out;} height: parent.height - 6px; border-radius: 16px; background: row.selected ? Theme.selected : hosts-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.hosts-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
                                 hosts-text := VerticalLayout { horizontal-stretch: 1; alignment: center; spacing: 2px;
@@ -2980,12 +2980,12 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                } }
+                } }SortScroll {list:"hosts";viewport-y<=>hosts-scroll.content-y;viewport-height:hosts-scroll.content-height;lazy:false;card:Theme.card;tint:Theme.muted;text:Theme.text;}}
             }
 
             // views/config/on_demand.dart: the prerequisites, then the
             // excluded SSIDs.
-            if root.page == 27: od-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+            if root.page == 27: Rectangle {z:1;od-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
                 VerticalLayout { width: od-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Heading { text: @tr("前置条件"); }
                     Card { height: 64px; HorizontalLayout { padding-left: 22px; padding-right: 14px; spacing: 12px;
@@ -3008,7 +3008,7 @@ export component AppWindow inherits Window {
                     }
                     if root.on-demand-rows.length == 0: Rectangle { height: 120px; Caption { text: @tr("SSIDs为空"); horizontal-alignment: center; vertical-alignment: center; } }
                     for row in root.on-demand-rows: Rectangle { height: 58px;
-                        Rectangle { y: 3px + DragSort.shift("on-demand", row.index); height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : od-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("on-demand", row.index);animate y {duration:DragSort.glide("on-demand",row.index);easing:ease-in-out;} height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : od-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.on-demand-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
                                 Text { text: row.text; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
@@ -3023,7 +3023,7 @@ export component AppWindow inherits Window {
                     }
                     Caption { text: @tr("连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"); wrap: word-wrap; }
                 }
-            }
+            }SortScroll {list:"on-demand";viewport-y<=>od-scroll.content-y;viewport-height:od-scroll.content-height;lazy:false;card:Theme.card;tint:Theme.muted;text:Theme.text;}}
 
             if root.page == 20: MitmModulesView {
                 dark:root.dark;busy:root.mitm-module-busy;error:I18n.t(root.error-message);note:root.mitm-module-note;
@@ -3575,10 +3575,10 @@ export component AppWindow inherits Window {
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
             Heading {text:@tr("配置排序");}
             Caption {text:@tr("拖动右侧手柄调整顺序，保存后生效");}
-            ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;Rectangle {y:DragSort.shift("profiles",i);height:parent.height;
+            Rectangle {z:1;vertical-stretch:1;sorted-11:=ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;Rectangle {y:DragSort.shift("profiles",i);animate y {duration:DragSort.glide("profiles",i);easing:ease-in-out;}height:parent.height;
                 Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size: 15px * Appearance.text-scale;overflow:elide;vertical-alignment:center;}
-                SortHandle {x:parent.width - 40px;height:52px;list:"profiles";index:i;count:root.reorder-profiles.length;step:52px;key:profile.id;reach:self.x;tint:Theme.muted;accent:Theme.accent;moved(to)=>{root.profile-order-move(i,to);}}
-            }}}
+                SortHandle {x:parent.width - 40px;height:52px;list:"profiles";title:profile.name;index:i;count:root.reorder-profiles.length;step:52px;key:profile.id;reach:self.x;tint:Theme.muted;accent:Theme.accent;moved(to)=>{root.profile-order-move(i,to);}}
+            }}}SortScroll {list:"profiles";viewport-y<=>sorted-11.content-y;viewport-height:sorted-11.content-height;card:Theme.card;tint:Theme.muted;text:Theme.text;moved(from,to)=>{root.profile-order-move(from,to);}}}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-sort.close();}}Action {label:@tr("保存");primary:true;clicked=>{root.profile-order-save();}}}
         }}
     }

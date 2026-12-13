@@ -487,4 +487,6 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 - prism_ui `sortable.dart:SortHandle / ReorderDragStartListener / SortModeScope` → `ui/sort.slint`（`DragSort` 共享状态、`SortHandle` 手柄）：拖动的行跟随鼠标，其余行让位，Esc 放回原处；手柄有焦点时空格或回车提起，上下方向键移动，焦点跟随该行。
 - 使用处：策略组成员与筛选、代理集筛选（整行可拖）；规则集合、筛选、图标集、全局 / 附加规则、脚本、自定义配置各段、字段列表、配置排序（拖手柄）；用户代理、Hosts、主机名、按需运行 SSID 与 MITM 模块在排序模式下整行可拖，取代原来的上移 / 下移按钮。按需运行页的 Esc 先退出选择与排序。
-- 差异：没有让位动画；拖到列表边缘不会自动滚动；行高不一的列表（Hosts、用户代理）按被拖行的高度换算目标位置；策略组成员只在同一段内移动。
+- `EdgeDraggingAutoScroller`、`_SortHandleState.didUpdateWidget` → `ui/sort.slint:SortScroll`（每个列表上盖一层）：被拖的行伸出列表边缘时自动滚动，伸出越多越快；其余行以 250ms 动画让位；键盘移动时该行保持可见。长列表只保留可见的行，起拖的行滚出后由 `SortScroll` 接手指针，并以一张只含名称的卡片代替原行。
+- 差异：行高不一的列表（Hosts、用户代理）按被拖行的高度换算目标位置；策略组成员只在同一段内移动。
+- 验证：60 条规则的长列表在离屏画面里拖出边缘滚动、起拖行被卸载后继续拖动并提交、拒绝后归位、Esc 取消、键盘移动后滚入可见（`--render-configuration-preview`）。未在真实窗口里用鼠标试过。
