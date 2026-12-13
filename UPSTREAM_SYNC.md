@@ -453,7 +453,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 错误说明、规则类型说明与首次确认（2026-12-13）
 
 - `common/network_error.dart` → `src/network_error.rs`：超时、域名解析、连接、TLS 与 HTTP 状态各有说明，用于订阅、资源、图标、更新检查与 WebDAV；说明里不出现链接（可能带令牌）。MITM 模块下载沿用原有文字。
-- `enum.dart:RuleAction.getDesc`、`views/profiles/custom/rules.dart:_handleSelectedType` → `configuration.rs:describe` 与 `ui/configuration.slint:RuleTypePicker`，自定义规则与附加规则共用；原版为滑入的选择页，这里是下拉列表。
+- `enum.dart:RuleAction.getDesc`、`views/profiles/custom/rules.dart:_handleSelectedType` → `configuration.rs:describe` 与 `ui/configuration.slint:RuleTypePicker`，附加规则与原版一样用下拉列表；自定义规则的选择页见“窗口置顶、选择页与弹窗按键”。
 - `views/disclaimer.dart`、`bootstrap.dart:_handlerDisclaimer` → `ui/disclaimer.slint`、`src/disclaimer.rs`；设置 `accepted_disclaimer` 对应 `acceptedDisclaimerVersion`，不随备份往返。旧版本升级后首次启动也会询问一次，`--smoke-test` 与 `--verify-session` 不询问。
 - `features/connection/tracker_menu.dart:trackerDetailMenuItems`、`tracker_texts.dart:trackerSummaryText` → 连接详情右上角菜单（复制主机 / 目标地址 / 摘要）与 `connections_ui.rs:summary_text`。
 - 快捷键缺少修饰键与重复占用的提示改用原版措辞。
@@ -479,7 +479,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 ## 共用代理页、窗口快捷键与启动失败页（2026-12-13）
 
 - `views/config/advanced.dart:customItems` 的 `CustomProxiesView` → 进阶配置“自定义”的“代理”：不打开任何配置即可添加、快速编辑、搜索、多选删除、排序共用代理。worker 以空的配置编号表示此状态（`shared_configuration`），只放行代理相关操作；改名与删除仍检查所有自定义配置的引用。`database.dart:customGroupNames` → `custom_group_names`，快速编辑的重名判断改为涵盖所有自定义配置的策略组。
-- `manager/hotkey_manager.dart:_buildCloseShortcuts`、`ui/scaffold/scaffold.dart:_handleSearchShortcut` → `src/hotkeys/ui.rs:shortcut / run_shortcut` 与 `ui/app.slint:escape-back / find-shortcut`：Ctrl+W 关闭窗口（按“退出时最小化”处理），Esc 依次退出选择、搜索、排序和子页面，Ctrl+F 打开或重新聚焦代理、请求、日志、Hosts、主机名页的搜索。有弹窗时 Esc 等同于最上层对话框的“取消”（`escape-dialog`、`configuration.slint:escape`）：有改动的草稿先询问，询问中再按则继续编辑。差异：快速编辑、字段子页和“关闭全部连接”确认框不响应 Esc，以免丢失输入；配置编辑弹窗内的搜索不响应 Ctrl+F。判断弹窗使用 Slint 的非公开接口 `WindowInner::active_popups`，升级 Slint 时需核对。Slint 通过调用 `show()` 的元素回写 `is-open`，从菜单或列表行打开的对话框关闭后会一直算作打开，所以这些对话框都从根组件的 `open-*` / `present-*` 函数打开。
+- `manager/hotkey_manager.dart:_buildCloseShortcuts`、`ui/scaffold/scaffold.dart:_handleSearchShortcut` → `src/hotkeys/ui.rs:shortcut / run_shortcut` 与 `ui/app.slint:escape-back / find-shortcut`：Ctrl+W 关闭窗口（按“退出时最小化”处理），Esc 依次退出选择、搜索、排序和子页面，Ctrl+F 打开或重新聚焦代理、请求、日志、Hosts、主机名页的搜索。有弹窗时 Esc 等同于最上层对话框的“取消”（`escape-dialog`、`configuration.slint:escape`）：有改动的草稿先询问，询问中再按则继续编辑。快速编辑、字段子页与配置编辑弹窗内的 Ctrl+F 见“窗口置顶、选择页与弹窗按键”。判断弹窗使用 Slint 的非公开接口 `WindowInner::active_popups`，升级 Slint 时需核对。Slint 通过调用 `show()` 的元素回写 `is-open`，从菜单或列表行打开的对话框关闭后会一直算作打开，所以这些对话框都从根组件的 `open-*` / `present-*` 函数打开；编译器会把只用一次的私有函数并入调用处，因此 `open-*` 必须是 `public`。
 - `pages/error.dart`、`main.dart:initFailureApp` → `src/startup_error.rs`、`ui/startup-error.slint`：启动失败显示原因，可复制、清除数据或退出；窗口建不起来时仍用系统消息框。差异：列出错误的各层原因，没有堆栈跟踪；另一个客户端占用数据目录时拒绝清除。
 - 验证：共用代理用真实内核测试；Esc / Ctrl+F 的页面动作由预览断言，按键识别由单元测试覆盖。未在真实窗口里按键验证。
 
@@ -500,3 +500,14 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `common/protocol.dart`、`common/link.dart:LinkManager`、`application.dart:_initLink`、rust_api `launch` 与 `window/link.rs` → `src/app_links.rs`：注册 `clash` / `clashmeta` / `flclash`，收到链接后显示窗口、列出完整地址并询问，确认后才下载。已在运行时，第二次启动把链接写入数据目录 `links/` 交给前者，读出即删（原版用 WM_COPYDATA）。
 - 差异：原版每次启动都重新占用这三个协议；这里若协议已属于另一个仍存在的程序（尤其是原版 FlClash）就保持不变，只在未注册、原程序已不存在或属于本程序旧版本时注册。链接地址只接受 http / https。
 - 不适用：`link_receiver.dart`（从手机发送）只在电视端显示，`pages/scan.dart`（摄像头扫描）只在移动端使用。
+
+## 窗口置顶、选择页与弹窗按键（2026-12-13）
+
+窗口置顶此前没有移植，也没有列为缺口，属于漏记。
+
+- `manager/window_manager.dart:WindowHeaderActions / togglePin` → `ui/app.slint:window-pinned`：侧栏顶部右侧的“窗口置顶 / 取消置顶”按钮，与原版一样不保存，重启后恢复普通窗口。最小化、最大化和关闭仍用系统标题栏。
+- `features/form/selection_sheet.dart:SelectionSheet` → `ui/configuration.slint:SelectionPanel` 与 `configuration_ui.rs:choice_rows`：自定义规则的类型、分流策略与规则集，节点、策略组、代理集和覆写表单的选项，以及“添加设置项 / 添加覆写项”改为选择页。选项分段并带说明，满 10 项出现搜索，打开时滚到当前项；添加项时选过的从列表移走，可以连续添加，选完自动关闭。网络覆写里的选项和附加规则表单在原版就是下拉菜单，保持不变。
+- `NestedFormSheet`、`quick_edit.dart:showQuickEdit` → 规则 / 代理、Hosts、MITM 主机名与字段的快速编辑、字段子页的 Esc：有改动先问是否放弃，再按一次继续编辑；字段子页依次退出对话框、多选、搜索，最后询问是否保存。“关闭全部连接”确认框也响应 Esc。“取消”按钮仍直接关闭。
+- `scaffold.dart:_handleSearchShortcut` → `app.slint:find-dialog`、`configuration.slint:FindField`：Ctrl+F 在配置编辑弹窗内聚焦最上层页面的搜索框（选择页、字段页、图标选择或当前列表）；没有搜索框的对话框不响应。
+- 修正：几个从菜单或列表行打开的对话框关闭后仍可能被当作打开，使随后的 Esc 没有反应。
+- 验证：选择页的分段、搜索、连续添加，各级 Esc 与 Ctrl+F，置顶按钮状态均由 `--render-configuration-preview` 断言。未在真实窗口里验证置顶和按键。

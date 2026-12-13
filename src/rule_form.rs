@@ -289,14 +289,20 @@ impl RuleForm {
         let mut choices = vec!["请选择分流策略".to_string()];
         let groups: Vec<&String> = self.context.groups.iter().map(|(n, _, _)| n).collect();
         choices.extend(crate::group_form::RESERVED.iter().chain(&["GLOBAL"]).filter(|n| !groups.iter().any(|g| g == *n)).map(|n| n.to_string()));
+        let mut heads = vec!["基础策略".to_string(); choices.len()];
+        let mut notes = vec![String::new(); choices.len()];
         choices.extend(groups.iter().map(|g| g.to_string()));
+        heads.resize(choices.len(), "规则目标".into());
+        notes.extend(self.context.groups.iter().map(|(_, kind, _)| kind.clone()));
         choices.extend(self.context.nodes.iter().map(|(n, _)| n.clone()));
+        heads.resize(choices.len(), "本地代理".into());
+        notes.extend(self.context.nodes.iter().map(|(_, kind)| kind.clone()));
         let invalid = !r.target.is_empty() && !valid_target(&r.target, &self.context);
         if invalid {
             choices.push(r.target.clone());
         }
         let value = if r.target.is_empty() { choices[0].clone() } else { r.target.clone() };
-        rows.push(Row { kind: "choice".into(), key: "target".into(), title: "分流策略".into(), value, choices, invalid, ..Default::default() });
+        rows.push(Row { kind: "choice".into(), key: "target".into(), title: "分流策略".into(), value, choices, heads, notes, invalid, ..Default::default() });
         if PARAMS.contains(&r.action.as_str()) {
             rows.push(header("附加参数"));
             // The core turns no-resolve on with src, so the switch shows it on.

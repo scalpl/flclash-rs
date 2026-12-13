@@ -521,6 +521,7 @@ impl OverrideForm {
             rows.push(Row {
                 kind: "add".into(),
                 title: add,
+                notes: std::iter::once(String::new()).chain(remaining.iter().map(|k| k.description.to_string())).collect(),
                 choices,
                 keys: remaining.iter().map(|k| k.path.to_string()).collect(),
                 ..Default::default()

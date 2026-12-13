@@ -173,6 +173,10 @@ pub struct Row {
     pub choices: Vec<String>,
     /// For `add`: the field key of each choice.
     pub keys: Vec<String>,
+    /// The section and the subtitle of each choice; an `add` choice names its
+    /// section as "section · label" instead.
+    pub heads: Vec<String>,
+    pub notes: Vec<String>,
     pub removable: bool,
     pub invalid: bool,
     /// The list this row drags within ("" for none), its place and length.
@@ -190,6 +194,8 @@ impl From<Row> for crate::ProxyFormRow {
             hint: r.hint.into(),
             choices: strings(r.choices),
             keys: strings(r.keys),
+            heads: strings(r.heads),
+            notes: strings(r.notes),
             removable: r.removable,
             invalid: r.invalid,
             sort_list: r.sort.0.into(),
@@ -379,12 +385,12 @@ impl ProxyForm {
         for field in options.iter().copied().filter(|f| self.shown.contains(f)) {
             rows.push(self.field_row(field, true));
         }
-        // The drop-down opens on a prompt entry; `keys[i]` belongs to `choices[i + 1]`.
+        // The first entry is the title; `keys[i]` belongs to `choices[i + 1]`.
         let mut add = Row {
             kind: "add".into(),
             key: "add".into(),
             title: "添加设置项".into(),
-            choices: vec!["添加设置项…".into()],
+            choices: vec!["添加设置项".into()],
             ..Default::default()
         };
         for group in SECTIONS {

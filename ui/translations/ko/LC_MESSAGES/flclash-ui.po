@@ -100,1739 +100,1755 @@ msgstr "코어가 연결되면 프록시 그룹이 표시됩니다"
 msgid "当前策略组没有匹配节点"
 msgstr "이 그룹에 일치하는 프록시 없음"
 
-#. app.slint:1065
+#. app.slint:1068
 msgid "连接"
 msgstr "연결"
 
-#. app.slint:1075
+#. app.slint:1078
 msgid "连接详情"
 msgstr "연결 세부 정보"
 
-#. app.slint:1075
+#. app.slint:1078
 msgid "关闭详情"
 msgstr "세부 정보 닫기"
 
-#. app.slint:1390
+#. app.slint:1394
 msgid "字体"
 msgstr "글꼴"
 
-#. app.slint:1392
+#. app.slint:1396
 msgid "默认"
 msgstr "기본값"
 
-#. app.slint:1395
+#. app.slint:1399
 msgid "未找到已安装字体"
 msgstr "설치된 글꼴을 찾을 수 없음"
 
-#. app.slint:1395
+#. app.slint:1399
 msgid "已安装字体"
 msgstr "설치된 글꼴"
 
-#. app.slint:1408
+#. app.slint:1412
 msgid "编辑"
 msgstr "편집"
 
-#. app.slint:1409
+#. app.slint:1413
 msgid "删除"
 msgstr "삭제"
 
-#. app.slint:1426
+#. app.slint:1430
 msgid "添加"
 msgstr "추가"
 
-#. app.slint:1427
+#. app.slint:1431
 msgid "用户代理"
 msgstr "User-Agent"
 
-#. app.slint:1431
+#. app.slint:1435
 msgid "取消"
 msgstr "취소"
 
-#. app.slint:1432
+#. app.slint:1436
 msgid "确定"
 msgstr "확인"
 
-#. app.slint:1447
+#. app.slint:1451
 msgid "提示"
 msgstr "안내"
 
-#. app.slint:1448
+#. app.slint:1452
 msgid "确定删除当前用户代理吗？"
 msgstr "이 사용자 에이전트를 삭제할까요?"
 
-#. app.slint:1459
+#. app.slint:1463
 msgid "确定要重置吗？"
 msgstr "초기화하시겠습니까?"
 
-#. app.slint:1459
+#. app.slint:1463
 msgid "确定删除当前颜色吗？"
 msgstr "이 색상을 삭제할까요?"
 
-#. app.slint:1462
+#. app.slint:1466
 msgid "重置"
 msgstr "초기화"
 
-#. app.slint:1474
+#. app.slint:1478
 msgid "延迟测试超时"
 msgstr "지연 테스트 시간 제한"
 
-#. app.slint:1485
+#. app.slint:1489
 msgid "配色风格"
 msgstr "색상 스타일"
 
-#. app.slint:1486
+#. app.slint:1490
 msgid "鲜明"
 msgstr "선명"
 
-#. app.slint:1486
+#. app.slint:1490
 msgid "氛围"
 msgstr "틴트"
 
-#. app.slint:1486
+#. app.slint:1490
 msgid "柔和"
 msgstr "부드러움"
 
-#. app.slint:1486
+#. app.slint:1490
 msgid "单色"
 msgstr "모노크롬"
 
-#. app.slint:1497
+#. app.slint:1501
 msgid "自定义颜色"
 msgstr "사용자 지정 색상"
 
-#. app.slint:1512
+#. app.slint:1516
 msgid "十六进制"
 msgstr "16진수"
 
-#. app.slint:1522
+#. app.slint:1526
 msgid "网格"
 msgstr "격자"
 
-#. app.slint:1522
+#. app.slint:1526
 msgid "光谱"
 msgstr "스펙트럼"
 
-#. app.slint:1522
+#. app.slint:1526
 msgid "滑块"
 msgstr "슬라이더"
 
-#. app.slint:1564
+#. app.slint:1568
 msgid "色相"
 msgstr "색조"
 
-#. app.slint:1568
+#. app.slint:1572
 msgid "饱和度"
 msgstr "채도"
 
-#. app.slint:1572
+#. app.slint:1576
 msgid "亮度"
 msgstr "밝기"
 
-#. app.slint:1784
+#. app.slint:1788
 msgid "英语"
 msgstr "영어"
 
-#. app.slint:1785
+#. app.slint:1789
 msgid "西班牙语"
 msgstr "스페인어"
 
-#. app.slint:1786
+#. app.slint:1790
 msgid "法语"
 msgstr "프랑스어"
 
-#. app.slint:1787
+#. app.slint:1791
 msgid "日语"
 msgstr "일본어"
 
-#. app.slint:1788
+#. app.slint:1792
 msgid "韩语"
 msgstr "한국어"
 
-#. app.slint:1789
+#. app.slint:1793
 msgid "俄语"
 msgstr "러시아어"
 
-#. app.slint:1790
+#. app.slint:1794
 msgid "中文简体"
 msgstr "중국어 간체"
 
-#. app.slint:1875
+#. app.slint:1880
+msgid "取消置顶"
+msgstr "창 고정 해제"
+
+#. app.slint:1880
+msgid "窗口置顶"
+msgstr "창 고정"
+
+#. app.slint:1882
 msgid "仪表盘"
 msgstr "대시보드"
 
-#. app.slint:1875
+#. app.slint:1882
 msgid "代理"
 msgstr "프록시"
 
-#. app.slint:1875
+#. app.slint:1882
 msgid "配置"
 msgstr "프로필"
 
-#. app.slint:1875
+#. app.slint:1882
 msgid "请求"
 msgstr "요청"
 
-#. app.slint:1875
+#. app.slint:1882
 msgid "日志"
 msgstr "로그"
 
-#. app.slint:1875
+#. app.slint:1882
 msgid "工具"
 msgstr "도구"
 
-#. app.slint:1886
+#. app.slint:1893
 msgid "内核已连接"
 msgstr "코어 연결됨"
 
-#. app.slint:1886
+#. app.slint:1893
 msgid "内核未连接"
 msgstr "코어 연결 안 됨"
 
-#. app.slint:1895
+#. app.slint:1902
 msgid "返回进阶配置"
 msgstr "고급 설정으로 돌아가기"
 
-#. app.slint:1896
+#. app.slint:1903
 msgid "返回常规"
 msgstr "일반으로 돌아가기"
 
-#. app.slint:1897
+#. app.slint:1904
 msgid "返回选项"
 msgstr "옵션으로 돌아가기"
 
-#. app.slint:1898
+#. app.slint:1905
 msgid "返回抓包"
 msgstr "HTTP 캡처로 돌아가기"
 
-#. app.slint:1899
+#. app.slint:1906
 msgid "返回交换记录"
 msgstr "교환 목록으로 돌아가기"
 
-#. app.slint:1900
+#. app.slint:1907
 msgid "返回请求"
 msgstr "요청으로 돌아가기"
 
-#. app.slint:1900
+#. app.slint:1907
 msgid "返回工具"
 msgstr "도구로 돌아가기"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "运行中"
 msgstr "실행 중"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "规则"
 msgstr "규칙"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "内核连接"
 msgstr "코어 연결"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "主题"
 msgstr "테마"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "常规"
 msgstr "일반"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "备份与恢复"
 msgstr "백업 및 복원"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "进阶配置"
 msgstr "고급 구성"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "资源"
 msgstr "리소스"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "关于"
 msgstr "정보"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "免责声明"
 msgstr "면책 조항"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "最近请求"
 msgstr "최근 요청"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "DNS 查询"
 msgstr "DNS 쿼리"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "快捷键管理"
 msgstr "단축키 관리"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "选项"
 msgstr "옵션"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "MITM 交换"
 msgstr "MITM 교환"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "MITM 模块"
 msgstr "MITM 모듈"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "查看正文"
 msgstr "본문 보기"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "抓包"
 msgstr "HTTP 캡처"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "主机名"
 msgstr "호스트 이름"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "按需运行"
 msgstr "필요 시 실행"
 
-#. app.slint:1901
+#. app.slint:1908
 msgid "开发者模式"
 msgstr "개발자 모드"
 
-#. app.slint:1903
+#. app.slint:1910
 msgid "搜索进程、目标、规则或出口"
 msgstr "프로세스, 대상, 규칙 또는 출구 검색"
 
-#. app.slint:1903
+#. app.slint:1910
 msgid "搜索，或 host: path: method: status:"
 msgstr "검색 또는 host: path: method: status:"
 
-#. app.slint:1903
+#. app.slint:1910
 msgid "搜索，或 domain: type: initiator: upstream:"
 msgstr "검색 또는 domain: type: initiator: upstream:"
 
-#. app.slint:1903
+#. app.slint:1910
 msgid "搜索，或 host: app: exit: rule: net: ip:"
 msgstr "검색 또는 host: app: exit: rule: net: ip:"
 
-#. app.slint:1906
+#. app.slint:1913
 msgid "搜索请求"
 msgstr "요청 검색"
 
-#. app.slint:1916
+#. app.slint:1923
 msgid "开启"
 msgstr "켜기"
 
-#. app.slint:1916
+#. app.slint:1923
 msgid "仅保存在内存中"
 msgstr "메모리에만 보관"
 
-#. app.slint:1918
+#. app.slint:1925
 msgid "关闭"
 msgstr "끄기"
 
-#. app.slint:1920
+#. app.slint:1927
 msgid "最多记录条数"
 msgstr "최대 기록 수"
 
-#. app.slint:1923
+#. app.slint:1930
 msgid "关闭全部活动连接"
 msgstr "활성 연결 모두 닫기"
 
-#. app.slint:1925
+#. app.slint:1932
 msgid "清除DNS缓存"
 msgstr "DNS 캐시 지우기"
 
-#. app.slint:1928
+#. app.slint:1935
 msgid "分类"
 msgstr "그룹 기준"
 
-#. app.slint:1928
+#. app.slint:1935
 msgid "无"
 msgstr "없음"
 
-#. app.slint:1928
+#. app.slint:1935
 msgid "应用"
 msgstr "앱"
 
-#. app.slint:1928
+#. app.slint:1935
 msgid "主机"
 msgstr "호스트"
 
-#. app.slint:1928
+#. app.slint:1935
 msgid "出口"
 msgstr "출구"
 
-#. app.slint:1931
+#. app.slint:1938
 msgid "样式"
 msgstr "스타일"
 
-#. app.slint:1932
+#. app.slint:1939
 msgid "列表"
 msgstr "목록"
 
-#. app.slint:1934
+#. app.slint:1941
 msgid "表格"
 msgstr "표"
 
-#. app.slint:1942
+#. app.slint:1949
 msgid "‹ 分类"
 msgstr "‹ 그룹 기준"
 
-#. app.slint:1952
+#. app.slint:1959
 msgid "‹ 最多记录条数"
 msgstr "‹ 최대 기록 수"
 
-#. app.slint:1962
-msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
-msgstr "활성 연결 {}개를 모두 닫을까요? 이를 사용하는 앱은 스스로 다시 연결하지만, 진행 중인 다운로드나 통화가 끊길 수 있습니다."
-
-#. app.slint:1973
+#. app.slint:1968
 msgid "搜索日志消息或级别"
 msgstr "로그 메시지 또는 수준 검색"
 
-#. app.slint:1974
+#. app.slint:1969
 msgid "搜索日志"
 msgstr "로그 검색"
 
-#. app.slint:1976
+#. app.slint:1971
 msgid "更多"
 msgstr "더 보기"
 
-#. app.slint:1980
+#. app.slint:1975
 msgid "导出日志"
 msgstr "로그 내보내기"
 
-#. app.slint:1981
+#. app.slint:1976
 msgid "日志级别"
 msgstr "로그 수준"
 
-#. app.slint:1988
+#. app.slint:1983
 msgid "‹ 日志级别"
 msgstr "‹ 로그 수준"
 
-#. app.slint:1995
+#. app.slint:1990
 msgid "清空日志"
 msgstr "로그 지우기"
 
-#. app.slint:2002
+#. app.slint:1997
 msgid "正在测试本组延迟"
 msgstr "이 그룹의 지연 테스트 중"
 
-#. app.slint:2002
+#. app.slint:1997
 msgid "测试本组延迟"
 msgstr "이 그룹의 지연 테스트"
 
-#. app.slint:2013
+#. app.slint:2008
 msgid "滚动到已选"
 msgstr "선택 항목으로 스크롤"
 
-#. app.slint:2015
+#. app.slint:2010
 msgid "图标样式"
 msgstr "아이콘 스타일"
 
-#. app.slint:2017
+#. app.slint:2012
 msgid "隐藏超时代理"
 msgstr "시간 초과된 프록시 숨기기"
 
-#. app.slint:2031
+#. app.slint:2026
 msgid "更新"
 msgstr "업데이트"
 
-#. app.slint:2033
+#. app.slint:2028
 msgid "更新全部订阅"
 msgstr "모든 구독 업데이트"
 
-#. app.slint:2034
+#. app.slint:2029
 msgid "配置排序"
 msgstr "프로필 정렬"
 
-#. app.slint:2036
+#. app.slint:2031
 msgid "添加配置"
 msgstr "프로필 추가"
 
-#. app.slint:2038
+#. app.slint:2033
 msgid "处理中…"
 msgstr "처리 중…"
 
-#. app.slint:2041
+#. app.slint:2036
 msgid "实时状态"
 msgstr "실시간 상태"
 
-#. app.slint:2056
+#. app.slint:2051
 msgid "一键初始化并连接"
 msgstr "설정 후 연결"
 
-#. app.slint:2057
+#. app.slint:2052
 msgid "连接设置"
 msgstr "연결 설정"
 
-#. app.slint:2059
+#. app.slint:2054
 msgid "关闭提示"
 msgstr "닫기"
 
-#. app.slint:2065
+#. app.slint:2060
 msgid "实时连接"
 msgstr "실시간 연결"
 
-#. app.slint:2098
+#. app.slint:2093
 msgid "系统代理"
 msgstr "시스템 프록시"
 
-#. app.slint:2098
+#. app.slint:2093
 msgid "已开启"
 msgstr "사용"
 
-#. app.slint:2098
+#. app.slint:2093
 msgid "端口 {}"
 msgstr "포트 {}"
 
-#. app.slint:2102
+#. app.slint:2097
 msgid "虚拟网卡"
 msgstr "TUN"
 
-#. app.slint:2120
+#. app.slint:2115
 msgid "{} 实时连接"
 msgstr "활성 연결 {}개"
 
-#. app.slint:2121
+#. app.slint:2116
 msgid "{} 最近请求"
 msgstr "최근 요청 {}개"
 
-#. app.slint:2122
+#. app.slint:2117
 msgid "{} DNS查询"
 msgstr "DNS 쿼리 {}개"
 
-#. app.slint:2195
+#. app.slint:2190
 msgid "暂无配置"
 msgstr "아직 프로필이 없습니다"
 
-#. app.slint:2195
+#. app.slint:2190
 msgid "添加一个配置文件后即可开始使用"
 msgstr "프로필을 추가하여 시작하세요"
 
-#. app.slint:2212
+#. app.slint:2207
 msgid "更新中…"
 msgstr "업데이트 중…"
 
-#. app.slint:2214
+#. app.slint:2209
 msgid "配置操作（也可右键）"
 msgstr "프로필 작업 (또는 오른쪽 클릭)"
 
-#. app.slint:2219
+#. app.slint:2214
 msgid "重命名"
 msgstr "이름 변경"
 
-#. app.slint:2219
+#. app.slint:2214
 msgid "扩展"
 msgstr "확장"
 
-#. app.slint:2220
+#. app.slint:2215
 msgid "同步"
 msgstr "동기화"
 
-#. app.slint:2222
+#. app.slint:2217
 msgid "运行配置"
 msgstr "실행 중인 구성"
 
-#. app.slint:2226
+#. app.slint:2221
 msgid "‹ 更多"
 msgstr "‹ 더 보기"
 
-#. app.slint:2228
+#. app.slint:2223
 msgid "复制链接"
 msgstr "링크 복사"
 
-#. app.slint:2229
+#. app.slint:2224
 msgid "二维码"
 msgstr "QR 코드"
 
-#. app.slint:2230
+#. app.slint:2225
 msgid "导出文件"
 msgstr "파일 내보내기"
 
-#. app.slint:2242
+#. app.slint:2237
 msgid "搜索主机、进程或规则"
 msgstr "호스트, 프로세스 또는 규칙 검색"
 
-#. app.slint:2242
+#. app.slint:2237
 msgid "搜索规则"
 msgstr "규칙 검색"
 
-#. app.slint:2243
+#. app.slint:2238
 msgid "关闭全部连接"
 msgstr "모든 연결 닫기"
 
-#. app.slint:2245
+#. app.slint:2240
 msgid "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条"
 msgstr "호스트 / 프로세스 / 체인 / 트래픽 · 최대 300개 표시"
 
-#. app.slint:2245
+#. app.slint:2240
 msgid "类型 / 匹配内容 / 策略 · 最多显示 1000 条"
 msgstr "유형 / 페이로드 / 정책 · 최대 1000개 표시"
 
-#. app.slint:2246
+#. app.slint:2241
 msgid "没有匹配记录"
 msgstr "일치하는 기록 없음"
 
-#. app.slint:2246
+#. app.slint:2241
 msgid "连接内核后显示数据"
 msgstr "코어가 연결되면 데이터가 표시됩니다"
 
-#. app.slint:2301
+#. app.slint:2296
 msgid "最近请求需要原版事件内核；通用控制器仅提供活动连接。"
 msgstr "최근 요청에는 원본 이벤트 코어가 필요합니다. 일반 컨트롤러는 활성 연결만 보고합니다."
 
-#. app.slint:2302
+#. app.slint:2297
 msgid "本地事件队列已丢弃 {} 项，记录可能不完整。"
 msgstr "로컬 이벤트 대기열에서 {}개 항목이 버려졌습니다. 기록이 불완전할 수 있습니다."
 
-#. app.slint:2306
+#. app.slint:2301
 msgid "跟随最新记录"
 msgstr "최신 기록 따라가기"
 
-#. app.slint:2309
+#. app.slint:2304
 msgid "同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack"
 msgstr "같은 필드의 조건은 하나만 맞으면 되고, 다른 필드의 조건은 모두 맞아야 합니다. 검색창도 같은 형식을 씁니다. 예: host:github.com -app:chrome"
 
-#. app.slint:2321
+#. app.slint:2316
 msgid "域名"
 msgstr "도메인"
 
-#. app.slint:2321
+#. app.slint:2316
 msgid "记录类型"
 msgstr "레코드 유형"
 
-#. app.slint:2321
+#. app.slint:2316
 msgid "发起方"
 msgstr "요청자"
 
-#. app.slint:2321
+#. app.slint:2316
 msgid "上游"
 msgstr "업스트림"
 
-#. app.slint:2323
+#. app.slint:2318
 msgid "DNS详情"
 msgstr "DNS 세부 정보"
 
-#. app.slint:2331
+#. app.slint:2326
 msgid "路径"
 msgstr "경로"
 
-#. app.slint:2331
+#. app.slint:2326
 msgid "方法"
 msgstr "메서드"
 
-#. app.slint:2331
+#. app.slint:2326
 msgid "状态码"
 msgstr "상태 코드"
 
-#. app.slint:2345
+#. app.slint:2340
 msgid " · 保留最近 5,000 条"
 msgstr " · 최근 5,000개 보관"
 
-#. app.slint:2345
+#. app.slint:2340
 msgid " · 已暂停跟随，滚动到顶部继续"
 msgstr " · 따라가기 일시 중지됨. 맨 위로 스크롤하면 계속됩니다"
 
-#. app.slint:2345
+#. app.slint:2340
 msgid "重置筛选"
 msgstr "필터 초기화"
 
-#. app.slint:2346
+#. app.slint:2341
 msgid "开启日志输出"
 msgstr "로그 출력 켜기"
 
-#. app.slint:2378
+#. app.slint:2373
 msgid "地理数据库、图标集、规则集与脚本"
 msgstr "지리 데이터베이스, 아이콘 세트, 규칙 세트, 스크립트"
 
-#. app.slint:2379
+#. app.slint:2374
 msgid "设置"
 msgstr "설정"
 
-#. app.slint:2382
+#. app.slint:2377
 msgid "语言"
 msgstr "언어"
 
-#. app.slint:2383
+#. app.slint:2378
 msgid "深色"
 msgstr "다크"
 
-#. app.slint:2383
+#. app.slint:2378
 msgid "浅色"
 msgstr "라이트"
 
-#. app.slint:2385
+#. app.slint:2380
 msgid "本地 / WebDAV"
 msgstr "로컬 / WebDAV"
 
-#. app.slint:2386
+#. app.slint:2381
 msgid "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"
 msgstr "네트워크, DNS, TUN, 코어, YAML 재정의 및 MITM"
 
-#. app.slint:2391
+#. app.slint:2386
 msgid "其他"
 msgstr "기타"
 
-#. app.slint:2398
+#. app.slint:2393
 msgid "功能迁移中：完整主题与部分高级交互仍待移植。"
 msgstr "이식 진행 중: 전체 테마와 일부 고급 상호 작용은 아직 지원되지 않습니다."
 
-#. app.slint:2405
+#. app.slint:2400
 msgid "控制器地址"
 msgstr "컨트롤러 주소"
 
-#. app.slint:2407
+#. app.slint:2402
 msgid "Secret（使用 Windows 当前用户加密保存）"
 msgstr "시크릿 (현재 Windows 사용자용으로 암호화)"
 
-#. app.slint:2409
+#. app.slint:2404
 msgid "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"
 msgstr "원본 이벤트 코어 사용 (최근 요청 / DNS 기록, 전환 전에 중지하고 연결 해제)"
 
-#. app.slint:2410
+#. app.slint:2405
 msgid "mihomo 可执行文件路径（通用模式与配置校验）"
 msgstr "mihomo 실행 파일 경로 (일반 모드 및 구성 검사)"
 
-#. app.slint:2412
+#. app.slint:2407
 msgid "导入 FlClash 配置副本并启动"
 msgstr "FlClash 프로필 사본을 가져와서 시작"
 
-#. app.slint:2414
+#. app.slint:2409
 msgid "停止内核"
 msgstr "코어 중지"
 
-#. app.slint:2414
+#. app.slint:2409
 msgid "启动内核"
 msgstr "코어 시작"
 
-#. app.slint:2415
+#. app.slint:2410
 msgid "断开连接"
 msgstr "연결 해제"
 
-#. app.slint:2417
+#. app.slint:2412
 msgid "保存并连接"
 msgstr "저장 후 연결"
 
-#. app.slint:2444
+#. app.slint:2439
 msgid "主题模式"
 msgstr "테마 모드"
 
-#. app.slint:2446
+#. app.slint:2441
 msgid "自动"
 msgstr "자동"
 
-#. app.slint:2450
+#. app.slint:2445
 msgid "纯黑模式"
 msgstr "퓨어 블랙 모드"
 
-#. app.slint:2452
+#. app.slint:2447
 msgid "标准"
 msgstr "표준"
 
-#. app.slint:2453
+#. app.slint:2448
 msgid "纯黑"
 msgstr "퓨어 블랙"
 
-#. app.slint:2456
+#. app.slint:2451
 msgid "主题色彩"
 msgstr "테마 색상"
 
-#. app.slint:2505
+#. app.slint:2500
 msgid "文本缩放"
 msgstr "글자 크기 조절"
 
-#. app.slint:2510
+#. app.slint:2505
 msgid "自定义"
 msgstr "사용자 지정"
 
-#. app.slint:2516
+#. app.slint:2511
 msgid "应用内的文字将以这个大小显示"
 msgstr "앱의 글자가 이렇게 표시됩니다"
 
-#. app.slint:2533
+#. app.slint:2528
 msgid "启动与后台"
 msgstr "시작 및 백그라운드"
 
-#. app.slint:2535
+#. app.slint:2530
 msgid "自启动"
 msgstr "자동 실행"
 
-#. app.slint:2536
+#. app.slint:2531
 msgid "静默启动"
 msgstr "백그라운드 실행"
 
-#. app.slint:2537
+#. app.slint:2532
 msgid "自动运行"
 msgstr "자동 시작"
 
-#. app.slint:2539
+#. app.slint:2534
 msgid "退出时最小化"
 msgstr "종료 시 최소화"
 
-#. app.slint:2541
+#. app.slint:2536
 msgid "自动运行会在打开应用时启动代理。"
 msgstr "자동 시작은 앱을 열 때 프록시를 시작합니다."
 
-#. app.slint:2545
+#. app.slint:2540
 msgid "校验 TLS 证书"
 msgstr "TLS 인증서 검증"
 
-#. app.slint:2547
+#. app.slint:2542
 msgid "关闭证书校验后，订阅和备份可能遭中间人攻击。"
 msgstr "TLS 검증을 끄면 구독과 백업이 중간자 공격에 노출됩니다."
 
-#. app.slint:2548
+#. app.slint:2543
 msgid "入站"
 msgstr "인바운드"
 
-#. app.slint:2550
+#. app.slint:2545
 msgid "端口"
 msgstr "포트"
 
-#. app.slint:2550
+#. app.slint:2545
 msgid "由外部内核决定"
 msgstr "외부 코어가 결정"
 
-#. app.slint:2552
+#. app.slint:2547
 msgid "局域网代理"
 msgstr "LAN 허용"
 
-#. app.slint:2553
+#. app.slint:2548
 msgid "外部控制器"
 msgstr "외부 컨트롤러"
 
-#. app.slint:2554
+#. app.slint:2549
 msgid "外部控制器密钥"
 msgstr "외부 컨트롤러 시크릿"
 
-#. app.slint:2555
+#. app.slint:2550
 msgid "认证"
 msgstr "인증"
 
-#. app.slint:2556
+#. app.slint:2551
 msgid "账号"
 msgstr "계정"
 
-#. app.slint:2557
+#. app.slint:2552
 msgid "密码"
 msgstr "비밀번호"
 
-#. app.slint:2559
+#. app.slint:2554
 msgid "外部控制器监听 9090 端口。"
 msgstr "외부 컨트롤러는 9090 포트에서 수신합니다."
 
-#. app.slint:2564
+#. app.slint:2559
 msgid "始终查找进程"
 msgstr "항상 프로세스 찾기"
 
-#. app.slint:2565
+#. app.slint:2560
 msgid "自动关闭连接"
 msgstr "연결 자동 종료"
 
-#. app.slint:2566
+#. app.slint:2561
 msgid "仅统计代理流量"
 msgstr "프록시 트래픽만 집계"
 
-#. app.slint:2568
+#. app.slint:2563
 msgid "内核"
 msgstr "코어"
 
-#. app.slint:2570
+#. app.slint:2565
 msgid "覆写项"
 msgstr "덮어쓰기 항목"
 
-#. app.slint:2570
+#. app.slint:2565
 msgid "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"
 msgstr "테스트 URL, 통합 지연, TCP 동시성, IPv6, 저메모리 Geo 모드"
 
-#. app.slint:2571
+#. app.slint:2566
 msgid "{} 项"
 msgstr "{}개 항목"
 
-#. app.slint:2572
+#. app.slint:2567
 msgid "追加系统DNS"
 msgstr "시스템 DNS 추가"
 
-#. app.slint:2574
+#. app.slint:2569
 msgid "日志与诊断"
 msgstr "로그 및 진단"
 
-#. app.slint:2576
+#. app.slint:2571
 msgid "日志捕获"
 msgstr "Logcat"
 
-#. app.slint:2578
+#. app.slint:2573
 msgid "关闭日志捕获会隐藏日志入口。"
 msgstr "Logcat을 끄면 로그 항목이 숨겨집니다."
 
-#. app.slint:2580
+#. app.slint:2575
 msgid "编辑器"
 msgstr "편집기"
 
-#. app.slint:2582
+#. app.slint:2577
 msgid "外部编辑器"
 msgstr "외부 편집기"
 
-#. app.slint:2582
+#. app.slint:2577
 msgid "系统默认程序"
 msgstr "시스템 기본값"
 
-#. app.slint:2583
+#. app.slint:2578
 msgid "改用系统默认程序"
 msgstr "시스템 기본값 사용"
 
-#. app.slint:2585
+#. app.slint:2580
 msgid "配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"
 msgstr "프로필, 덮어쓰기, 스크립트, 모듈 편집 화면을 외부 편집기로 열 수 있습니다. 외부에서 저장하면 내용이 편집 화면으로 돌아오며, 적용하려면 이 앱에서 저장해야 합니다."
 
-#. app.slint:2593
+#. app.slint:2588
 msgid "排序"
 msgstr "정렬"
 
-#. app.slint:2625
+#. app.slint:2620
 msgid "远程"
 msgstr "원격"
 
-#. app.slint:2631
+#. app.slint:2626
 msgid "暂无信息"
 msgstr "정보 없음"
 
-#. app.slint:2632
+#. app.slint:2627
 msgid "请绑定WebDAV"
 msgstr "WebDAV를 연결하세요"
 
-#. app.slint:2634
+#. app.slint:2629
 msgid "连通性："
 msgstr "연결 상태: "
 
-#. app.slint:2646
+#. app.slint:2641
 msgid "绑定"
 msgstr "연결"
 
-#. app.slint:2649
+#. app.slint:2644
 msgid "文件"
 msgstr "파일"
 
-#. app.slint:2650
+#. app.slint:2645
 msgid "备份"
 msgstr "백업"
 
-#. app.slint:2651
+#. app.slint:2646
 msgid "恢复"
 msgstr "복원"
 
-#. app.slint:2653
+#. app.slint:2648
 msgid "本地"
 msgstr "로컬"
 
-#. app.slint:2660
+#. app.slint:2655
 msgid "恢复策略"
 msgstr "복원 방식"
 
-#. app.slint:2660
+#. app.slint:2655
 msgid "覆盖"
 msgstr "덮어쓰기"
 
-#. app.slint:2660
+#. app.slint:2655
 msgid "兼容"
 msgstr "호환"
 
-#. app.slint:2662
+#. app.slint:2657
 msgid "使用原版 FlClash 格式"
 msgstr "원본 FlClash 형식 사용"
 
-#. app.slint:2664
+#. app.slint:2659
 msgid "原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"
 msgstr "원본 형식은 원본 FlClash에서 복원되며 아이콘 세트처럼 원본에 없는 설정은 빠집니다. 복원은 두 형식을 모두 읽고 이 컴퓨터의 컨트롤러와 시크릿을 유지합니다. 먼저 코어를 중지하고 연결을 해제하세요."
 
-#. app.slint:2669
+#. app.slint:2664
 msgid "网络"
 msgstr "네트워크"
 
-#. app.slint:2672
+#. app.slint:2667
 msgid "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"
 msgstr "재정의는 따로 저장되며 DNS, 네트워크, 규칙, 프록시 등 mihomo YAML 필드를 받습니다. 객체는 재귀적으로 병합되고 목록은 통째로 교체됩니다. 프록시 포트와 컨트롤러는 이 프로그램이 관리하며, 추가한 규칙과 스크립트는 각 프로필의 \"확장\"에서 관리합니다."
 
-#. app.slint:2673
+#. app.slint:2668
 msgid "用外部编辑器打开"
 msgstr "외부 편집기로 열기"
 
-#. app.slint:2677
+#. app.slint:2672
 msgid "附加规则"
 msgstr "추가한 규칙"
 
-#. app.slint:2677
+#. app.slint:2672
 msgid "脚本"
 msgstr "스크립트"
 
-#. app.slint:2677
+#. app.slint:2672
 msgid "规则集"
 msgstr "규칙 공급자"
 
-#. app.slint:2677
+#. app.slint:2672
 msgid "筛选"
 msgstr "필터"
 
-#. app.slint:2677
+#. app.slint:2672
 msgid "图标集"
 msgstr "아이콘 세트"
 
-#. app.slint:2682
+#. app.slint:2677
 msgid "HTTPS 解密"
 msgstr "HTTPS 복호화"
 
-#. app.slint:2683
+#. app.slint:2678
 msgid "模块"
 msgstr "모듈"
 
-#. app.slint:2688
+#. app.slint:2683
 msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
 msgstr "상태: {}. 켜져 있는 동안 시스템 프록시가 여기를 가리키며, 코어가 중지되거나 HTTPS 복호화를 끄면 복원됩니다. TUN 트래픽은 이곳을 거치지 않습니다."
 
-#. app.slint:2691
+#. app.slint:2686
 msgid "系统"
 msgstr "시스템"
 
-#. app.slint:2696
+#. app.slint:2691
 msgid "PAC 模式"
 msgstr "PAC 모드"
 
-#. app.slint:2697
+#. app.slint:2692
 msgid "排除域名"
 msgstr "우회 도메인"
 
-#. app.slint:2701
+#. app.slint:2696
 msgid "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"
 msgstr "우회 도메인은 시스템 프록시가 켜져 있을 때만 적용됩니다. 한 줄에 하나씩, <local>(Windows 전용)은 점이 없는 인트라넷 호스트 이름을 뜻합니다."
 
-#. app.slint:2705
+#. app.slint:2700
 msgid "保存"
 msgstr "저장"
 
-#. app.slint:2707
+#. app.slint:2702
 msgid "PAC 脚本"
 msgstr "PAC 스크립트"
 
-#. app.slint:2709
+#. app.slint:2704
 msgid "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"
 msgstr "시스템 프록시는 이 프로그램이 로컬에서 제공하는 PAC 스크립트를 가리킵니다. %mixed-port%는 프록시 포트로 바뀝니다. 비워서 저장하면 기본 스크립트로 복원됩니다."
 
-#. app.slint:2717
+#. app.slint:2712
 msgid "UWP 回环解锁"
 msgstr "UWP 루프백 예외"
 
-#. app.slint:2722
+#. app.slint:2717
 msgid "栈模式"
 msgstr "스택 모드"
 
-#. app.slint:2723
+#. app.slint:2718
 msgid "出站网卡"
 msgstr "아웃바운드 인터페이스"
 
-#. app.slint:2723
+#. app.slint:2718
 msgid "清空"
 msgstr "지정 안 함"
 
-#. app.slint:2723
+#. app.slint:2718
 msgid "跟随配置"
 msgstr "구성 따르기"
 
-#. app.slint:2724
+#. app.slint:2719
 msgid "网卡名称"
 msgstr "인터페이스 이름"
 
-#. app.slint:2725
+#. app.slint:2720
 msgid "虚拟网卡仅在管理员模式生效。"
 msgstr "TUN은 관리자 모드에서만 작동합니다."
 
-#. app.slint:2729
+#. app.slint:2724
 msgid "绕过私有路由地址"
 msgstr "사설 주소 우회"
 
-#. app.slint:2730
+#. app.slint:2725
 msgid "MTU、严格路由、路由地址等"
 msgstr "MTU, 엄격한 라우팅, 라우팅 주소 등"
 
-#. app.slint:2732
+#. app.slint:2727
 msgid "出站"
 msgstr "아웃바운드"
 
-#. app.slint:2734
+#. app.slint:2729
 msgid "禁用 TCP 保持活动"
 msgstr "TCP 킵얼라이브 사용 안 함"
 
-#. app.slint:2735
+#. app.slint:2730
 msgid "TCP 保持活动空闲时间（秒）"
 msgstr "TCP keep-alive 유휴 시간(초)"
 
-#. app.slint:2736
+#. app.slint:2731
 msgid "TCP保持活动间隔（秒）"
 msgstr "TCP keep-alive 간격(초)"
 
-#. app.slint:2738
+#. app.slint:2733
 msgid "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"
 msgstr "숫자와 인터페이스 이름은 Enter로 저장합니다. 설정은 코어가 확인한 뒤 다시 불러오며, 시스템 프록시와 TUN 스위치는 즉시 적용됩니다."
 
-#. app.slint:2740
+#. app.slint:2735
 msgid "添加的项覆写 URL 和文件配置的 DNS。"
 msgstr "추가한 항목은 URL 및 파일 프로필의 DNS를 대체합니다."
 
-#. app.slint:2740
+#. app.slint:2735
 msgid "添加的项覆写所有配置的设置，自定义配置自己的项优先。"
 msgstr "추가한 항목은 모든 프로필을 덮어쓰며, 사용자 지정 프로필 자체 항목이 우선합니다."
 
-#. app.slint:2740
+#. app.slint:2735
 msgid "添加的项覆写所有配置的对应设置。"
 msgstr "추가한 항목은 모든 프로필의 해당 설정을 대체합니다."
 
-#. app.slint:2741
+#. app.slint:2736
 msgid "无法保存："
 msgstr "저장할 수 없음: "
 
-#. app.slint:2747
+#. app.slint:2742
 msgid "验证、保存并应用"
 msgstr "확인, 저장 및 적용"
 
-#. app.slint:2756
+#. app.slint:2751
 msgid "自动更新"
 msgstr "자동 업데이트"
 
-#. app.slint:2757
+#. app.slint:2752
 msgid "自动更新间隔"
 msgstr "자동 업데이트 간격"
 
-#. app.slint:2757
+#. app.slint:2752
 msgid "{} 小时"
 msgstr "{}시간"
 
-#. app.slint:2772
+#. app.slint:2767
 msgid "正在更新"
 msgstr "업데이트 중"
 
-#. app.slint:2812
+#. app.slint:2807
 msgid "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"
 msgstr "chen08209/FlClash에서 이식한 네이티브 Rust + Slint 데스크톱 클라이언트로, 자체 mihomo 코어를 사용합니다. 이식은 아직 완료되지 않았으며, 부족한 부분은 FUNCTIONAL_PARITY.md를 참고하세요."
 
-#. app.slint:2814
+#. app.slint:2809
 msgid "正在检查更新…"
 msgstr "업데이트 확인 중…"
 
-#. app.slint:2814
+#. app.slint:2809
 msgid "检查更新"
 msgstr "업데이트 확인"
 
-#. app.slint:2818
+#. app.slint:2813
 msgid "自动检查更新"
 msgstr "업데이트 자동 확인"
 
-#. app.slint:2819
+#. app.slint:2814
 msgid "更新渠道"
 msgstr "업데이트 채널"
 
-#. app.slint:2819
+#. app.slint:2814
 msgid "预览版"
 msgstr "프리릴리스"
 
-#. app.slint:2819
+#. app.slint:2814
 msgid "正式版"
 msgstr "정식 버전"
 
-#. app.slint:2823
+#. app.slint:2818
 msgid "项目"
 msgstr "프로젝트"
 
-#. app.slint:2824
+#. app.slint:2819
 msgid "原版"
 msgstr "업스트림"
 
-#. app.slint:2829
+#. app.slint:2824
 msgid "其他贡献者"
 msgstr "기타 기여자"
 
-#. app.slint:2836
+#. app.slint:2831
 msgid "应用图标设计"
 msgstr "앱 아이콘 디자인"
 
-#. app.slint:2853
+#. app.slint:2848
 msgid "日志测试"
 msgstr "로그 테스트"
 
-#. app.slint:2854
+#. app.slint:2849
 msgid "实时状态卡片测试"
 msgstr "실시간 상태 카드 테스트"
 
-#. app.slint:2855
+#. app.slint:2850
 msgid "清除数据"
 msgstr "데이터 지우기"
 
-#. app.slint:2856
+#. app.slint:2851
 msgid "修剪缓存"
 msgstr "캐시 정리"
 
-#. app.slint:2864
+#. app.slint:2859
 msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
 msgstr "전역 단축키는 창이 숨겨져 있어도 작동합니다. 동작을 눌러 키 조합을 기록하세요."
 
-#. app.slint:2868
+#. app.slint:2863
 msgid "未能注册，可能已被其他应用占用\n{}"
 msgstr "등록할 수 없습니다. 다른 앱이 사용 중일 수 있습니다\n{}"
 
-#. app.slint:2870
+#. app.slint:2865
 msgid "移除快捷键"
 msgstr "단축키 제거"
 
-#. app.slint:2877
+#. app.slint:2872
 msgid "生成证书"
 msgstr "인증서 생성"
 
-#. app.slint:2882
+#. app.slint:2877
 msgid "已信任"
 msgstr "신뢰됨"
 
-#. app.slint:2882
+#. app.slint:2877
 msgid "未安装"
 msgstr "설치되지 않음"
 
-#. app.slint:2884
+#. app.slint:2879
 msgid "导出证书"
 msgstr "인증서 내보내기"
 
-#. app.slint:2888
+#. app.slint:2883
 msgid "重新生成证书"
 msgstr "인증서 다시 생성"
 
-#. app.slint:2890
+#. app.slint:2885
 msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
 msgstr "클릭하면 현재 사용자의 루트 저장소에 인증서를 설치합니다. Windows가 확인을 요청하며, 취소하면 아무것도 기록되지 않습니다."
 
-#. app.slint:2891
+#. app.slint:2886
 msgid "已关闭"
 msgstr "종료됨"
 
-#. app.slint:2893
+#. app.slint:2888
 msgid "跳过服务器证书验证"
 msgstr "서버 인증서 검증 건너뛰기"
 
-#. app.slint:2894
+#. app.slint:2889
 msgid "阻止 QUIC"
 msgstr "QUIC 차단"
 
-#. app.slint:2896
+#. app.slint:2891
 msgid "本机未信任时也解密"
 msgstr "로컬 신뢰 없이 복호화"
 
-#. app.slint:2898
+#. app.slint:2893
 msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
 msgstr "이 프로그램의 MITM 프록시는 시스템 프록시를 통해 들어오는 HTTP/1.1 트래픽만 처리합니다. \"QUIC 차단\"과 \"HTTP/2\"는 아직 사용할 수 없습니다."
 
-#. app.slint:2907
+#. app.slint:2902
 msgid "交换记录"
 msgstr "교환"
 
-#. app.slint:2907
+#. app.slint:2902
 msgid "{} 条"
 msgstr "기록 {}개"
 
-#. app.slint:2914
+#. app.slint:2909
 msgid "搜索"
 msgstr "검색"
 
-#. app.slint:2922
+#. app.slint:2917
 msgid "快速编辑"
 msgstr "빠른 편집"
 
-#. app.slint:2926
+#. app.slint:2921
 msgid "已选择 {} 项"
 msgstr "{}개 선택됨"
 
-#. app.slint:2928
+#. app.slint:2923
 msgid "全选"
 msgstr "모두 선택"
 
-#. app.slint:2929
+#. app.slint:2924
 msgid "取消选择"
 msgstr "선택 해제"
 
-#. app.slint:2931
+#. app.slint:2926
 msgid "没有匹配的结果"
 msgstr "일치하는 결과 없음"
 
-#. app.slint:2931
+#. app.slint:2926
 msgid "暂无主机名"
 msgstr "아직 호스트 이름이 없습니다"
 
-#. app.slint:2969
+#. app.slint:2964
 msgid "暂无 Hosts"
 msgstr "아직 호스트가 없습니다"
 
-#. app.slint:2994
+#. app.slint:2989
 msgid "前置条件"
 msgstr "사전 요건"
 
-#. app.slint:2996
+#. app.slint:2991
 msgid "位置权限"
 msgstr "위치 권한"
 
-#. app.slint:3000
+#. app.slint:2995
 msgid "已授权"
 msgstr "허용됨"
 
-#. app.slint:3000
+#. app.slint:2995
 msgid "点击授权"
 msgstr "눌러서 허용"
 
-#. app.slint:3004
+#. app.slint:2999
 msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
 msgstr "시스템에서 Wi-Fi 이름을 읽으려면 위치 권한이 필요합니다. Android에서는 “항상 허용”을 선택해야 하며, 그렇지 않으면 앱이 백그라운드에 있을 때 Wi-Fi 이름을 읽을 수 없습니다."
 
-#. app.slint:3006
+#. app.slint:3001
 msgid "排除SSIDs"
 msgstr "제외할 SSID"
 
-#. app.slint:3013
+#. app.slint:3008
 msgid "SSIDs为空"
 msgstr "SSID가 비어 있습니다"
 
-#. app.slint:3028
+#. app.slint:3023
 msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
 msgstr "제외 SSID의 Wi-Fi에 연결되면 앱의 실행 상태가 자동으로 전환됩니다."
 
-#. app.slint:3048
+#. app.slint:3043
 msgid "刷新"
 msgstr "새로 고침"
 
-#. app.slint:3050
+#. app.slint:3045
 msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
 msgstr "교환은 이 컴퓨터의 메모리에만 보관됩니다. 클릭하면 세부 정보, 오른쪽 클릭하면 메뉴가 열립니다."
 
-#. app.slint:3051
+#. app.slint:3046
 msgid "暂无 HTTP 请求"
 msgstr "아직 HTTP 요청이 없습니다"
 
-#. app.slint:3051
+#. app.slint:3046
 msgid "抓包未开启"
 msgstr "캡처가 꺼져 있습니다"
 
-#. app.slint:3065
+#. app.slint:3060
 msgid "查找正文"
 msgstr "본문에서 찾기"
 
-#. app.slint:3066
+#. app.slint:3061
 msgid "复制 Base64"
 msgstr "Base64 복사"
 
-#. app.slint:3069
+#. app.slint:3064
 msgid "完整文本"
 msgstr "전체 텍스트"
 
-#. app.slint:3070
+#. app.slint:3065
 msgid "图片"
 msgstr "이미지"
 
-#. app.slint:3074
+#. app.slint:3069
 msgid "{} · {} 字节"
 msgstr "{} · {}바이트"
 
-#. app.slint:3074
+#. app.slint:3069
 msgid " · 每行 {} 字节"
 msgstr " · 행당 {}바이트"
 
-#. app.slint:3076
+#. app.slint:3071
 msgid "正文已清理，请返回交换记录重新选择。"
 msgstr "본문이 지워졌습니다. 교환 목록으로 돌아가 다시 선택하세요."
 
-#. app.slint:3090
+#. app.slint:3085
 msgid "无法预览图片，可切换十六进制查看原始字节。"
 msgstr "이미지를 미리 볼 수 없습니다. 16진수로 전환하면 원시 바이트를 볼 수 있습니다."
 
-#. app.slint:3107
+#. app.slint:3102
 msgid "按下组合键，Esc 取消"
 msgstr "키 조합을 누르세요. Esc를 누르면 취소"
 
-#. app.slint:3110
+#. app.slint:3105
 msgid "移除"
 msgstr "제거"
 
-#. app.slint:3123
+#. app.slint:3118
 msgid "请求详情"
 msgstr "요청 세부 정보"
 
-#. app.slint:3124
+#. app.slint:3119
 msgid "复制 / 导出"
 msgstr "복사 / 내보내기"
 
-#. app.slint:3126
+#. app.slint:3121
 msgid "关闭请求详情"
 msgstr "요청 세부 정보 닫기"
 
-#. app.slint:3129
+#. app.slint:3124
 msgid "概览"
 msgstr "개요"
 
-#. app.slint:3131
+#. app.slint:3126
 msgid "响应"
 msgstr "응답"
 
-#. app.slint:3136
+#. app.slint:3131
 msgid "正在加载…"
 msgstr "로드 중…"
 
-#. app.slint:3169
+#. app.slint:3164
 msgid "关闭代理选择器"
 msgstr "프록시 선택기 닫기"
 
-#. app.slint:3205
+#. app.slint:3200
 msgid "删除配置"
 msgstr "프로필 삭제"
 
-#. app.slint:3206
+#. app.slint:3201
 msgid "确定删除配置“{}”吗？"
 msgstr "프로필 \"{}\"을(를) 삭제할까요?"
 
-#. app.slint:3207
+#. app.slint:3202
 msgid "删除后会选择第一份剩余配置。"
 msgstr "삭제 후 남은 첫 번째 프로필이 선택됩니다."
 
-#. app.slint:3207
+#. app.slint:3202
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "마지막 프로필입니다. 삭제하면 이 프로그램이 시작한 코어가 중지됩니다."
 
-#. app.slint:3216
+#. app.slint:3211
 msgid "复制为 cURL（POSIX）"
 msgstr "cURL(POSIX)로 복사"
 
-#. app.slint:3217
+#. app.slint:3212
 msgid "复制请求"
 msgstr "요청 복사"
 
-#. app.slint:3218
+#. app.slint:3213
 msgid "复制响应"
 msgstr "응답 복사"
 
-#. app.slint:3219
+#. app.slint:3214
 msgid "复制响应正文"
 msgstr "응답 본문 복사"
 
-#. app.slint:3220
+#. app.slint:3215
 msgid "导出 HAR"
 msgstr "HAR 내보내기"
 
-#. app.slint:3221
+#. app.slint:3216
 msgid "添加拒绝规则"
 msgstr "거부 규칙 추가"
 
-#. app.slint:3222
+#. app.slint:3217
 msgid "添加 map-local 规则"
 msgstr "로컬 매핑 규칙 추가"
 
-#. app.slint:3227
+#. app.slint:3222
 msgid "新建模块"
 msgstr "새 모듈"
 
-#. app.slint:3234
+#. app.slint:3229
 msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
 msgstr "켜면 FlClash가 복호화되는 호스트로 보내는 모든 내용을 읽을 수 있습니다(쿠키와 비밀번호 포함). 재작성이 필요한 호스트에만 켜세요."
 
-#. app.slint:3255
-msgid "确定删除选中的主机名吗？"
-msgstr "선택한 호스트 이름을 삭제할까요?"
+#. app.slint:3261
+msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
+msgstr "활성 연결 {}개를 모두 닫을까요? 이를 사용하는 앱은 스스로 다시 연결하지만, 진행 중인 다운로드나 통화가 끊길 수 있습니다."
 
-#. app.slint:3265
-msgid "必填"
-msgstr "필수"
+#. app.slint:3271
+msgid "有未保存的修改，确定放弃？"
+msgstr "저장하지 않은 변경 사항을 버릴까요?"
 
-#. app.slint:3277
-msgid "确定要清除所有数据？"
-msgstr "모든 데이터를 지우시겠습니까?"
-
-#. app.slint:3325
-msgid "发现新版本"
-msgstr "새 버전 발견"
-
-#. app.slint:3331
-msgid "不再提示"
-msgstr "다시 알리지 않음"
-
-#. app.slint:3332
-msgid "前往下载"
-msgstr "다운로드"
-
-#. app.slint:3360
-msgid "WebDAV配置"
-msgstr "WebDAV 구성"
-
-#. app.slint:3361
-msgid "地址"
-msgstr "주소"
-
-#. app.slint:3391
-msgid "键"
-msgstr "키"
-
-#. app.slint:3392
-msgid "值"
-msgstr "값"
-
-#. app.slint:3403
-msgid "确定删除选中的 Hosts 吗？"
-msgstr "선택한 호스트를 삭제할까요?"
-
-#. app.slint:3407
-msgid "添加SSID"
-msgstr "SSID 추가"
-
-#. app.slint:3407
-msgid "编辑SSID"
-msgstr "SSID 편집"
-
-#. app.slint:3414
-msgid "需要位置权限"
-msgstr "위치 권한 필요"
-
-#. app.slint:3415
-msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
-msgstr "위치 권한이 거부되어 현재 Wi-Fi 이름을 읽을 수 없습니다. 시스템 설정에서 위치 권한을 직접 켜 주세요."
-
-#. app.slint:3416
-msgid "前往"
-msgstr "이동"
-
-#. app.slint:3419
-msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
-msgstr "새 인증서가 현재 인증서를 대체하며, FlClash는 가능한 경우 현재 인증서를 이 기기의 신뢰할 수 있는 루트에서 제거합니다. 현재 인증서를 신뢰하는 다른 모든 기기에는 새 인증서를 설치해야 합니다."
-
-#. app.slint:3422
-msgid "有效期至 {}\n\nSHA-256\n{}"
-msgstr "유효 기간 {}\n\nSHA-256\n{}"
-
-#. app.slint:3422
-msgid "移除证书"
-msgstr "인증서 제거"
-
-#. app.slint:3425
-msgid "导出请求数据"
-msgstr "요청 데이터 내보내기"
-
-#. app.slint:3425
-msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
-msgstr "요청과 응답에는 비밀번호, 쿠키, 토큰 등 개인 정보가 포함될 수 있습니다. 복사하거나 내보낸 내용은 안전하게 보관하세요."
-
-#. app.slint:3425
-msgid "继续"
-msgstr "계속"
-
-#. app.slint:3435
-msgid "{} · 配置文件"
-msgstr "{} · 프로필 파일"
-
-#. app.slint:3437
-msgid "上传：从文件替换当前草稿"
-msgstr "업로드: 파일로 초안 교체"
-
-#. app.slint:3439
-msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
-msgstr "원시 YAML을 편집합니다. 구독을 업데이트하면 이 파일이 교체되므로, 지속적인 변경에는 재정의를 사용하세요."
-
-#. app.slint:3444
-msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
-msgstr "저장하지 않은 변경 사항이 있습니다. 파일을 선택하면 초안이 교체되고, 취소하면 유지됩니다."
-
-#. app.slint:3444
-msgid "是否缓存修改"
-msgstr "변경 사항을 캐시하시겠습니까?"
-
-#. app.slint:3446
-msgid "未保存"
-msgstr "저장 안 됨"
-
-#. app.slint:3446
-msgid "未修改"
-msgstr "변경 없음"
-
-#. app.slint:3448
+#. app.slint:3272
 msgid "继续编辑"
 msgstr "계속 편집"
 
-#. app.slint:3449
+#. app.slint:3272
+msgid "放弃修改"
+msgstr "변경 사항 버리기"
+
+#. app.slint:3276
+msgid "确定删除选中的主机名吗？"
+msgstr "선택한 호스트 이름을 삭제할까요?"
+
+#. app.slint:3286
+msgid "必填"
+msgstr "필수"
+
+#. app.slint:3298
+msgid "确定要清除所有数据？"
+msgstr "모든 데이터를 지우시겠습니까?"
+
+#. app.slint:3346
+msgid "发现新版本"
+msgstr "새 버전 발견"
+
+#. app.slint:3352
+msgid "不再提示"
+msgstr "다시 알리지 않음"
+
+#. app.slint:3353
+msgid "前往下载"
+msgstr "다운로드"
+
+#. app.slint:3381
+msgid "WebDAV配置"
+msgstr "WebDAV 구성"
+
+#. app.slint:3382
+msgid "地址"
+msgstr "주소"
+
+#. app.slint:3412
+msgid "键"
+msgstr "키"
+
+#. app.slint:3413
+msgid "值"
+msgstr "값"
+
+#. app.slint:3426
+msgid "确定删除选中的 Hosts 吗？"
+msgstr "선택한 호스트를 삭제할까요?"
+
+#. app.slint:3430
+msgid "添加SSID"
+msgstr "SSID 추가"
+
+#. app.slint:3430
+msgid "编辑SSID"
+msgstr "SSID 편집"
+
+#. app.slint:3437
+msgid "需要位置权限"
+msgstr "위치 권한 필요"
+
+#. app.slint:3438
+msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
+msgstr "위치 권한이 거부되어 현재 Wi-Fi 이름을 읽을 수 없습니다. 시스템 설정에서 위치 권한을 직접 켜 주세요."
+
+#. app.slint:3439
+msgid "前往"
+msgstr "이동"
+
+#. app.slint:3442
+msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
+msgstr "새 인증서가 현재 인증서를 대체하며, FlClash는 가능한 경우 현재 인증서를 이 기기의 신뢰할 수 있는 루트에서 제거합니다. 현재 인증서를 신뢰하는 다른 모든 기기에는 새 인증서를 설치해야 합니다."
+
+#. app.slint:3445
+msgid "有效期至 {}\n\nSHA-256\n{}"
+msgstr "유효 기간 {}\n\nSHA-256\n{}"
+
+#. app.slint:3445
+msgid "移除证书"
+msgstr "인증서 제거"
+
+#. app.slint:3448
+msgid "导出请求数据"
+msgstr "요청 데이터 내보내기"
+
+#. app.slint:3448
+msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
+msgstr "요청과 응답에는 비밀번호, 쿠키, 토큰 등 개인 정보가 포함될 수 있습니다. 복사하거나 내보낸 내용은 안전하게 보관하세요."
+
+#. app.slint:3448
+msgid "继续"
+msgstr "계속"
+
+#. app.slint:3458
+msgid "{} · 配置文件"
+msgstr "{} · 프로필 파일"
+
+#. app.slint:3460
+msgid "上传：从文件替换当前草稿"
+msgstr "업로드: 파일로 초안 교체"
+
+#. app.slint:3462
+msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
+msgstr "원시 YAML을 편집합니다. 구독을 업데이트하면 이 파일이 교체되므로, 지속적인 변경에는 재정의를 사용하세요."
+
+#. app.slint:3467
+msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
+msgstr "저장하지 않은 변경 사항이 있습니다. 파일을 선택하면 초안이 교체되고, 취소하면 유지됩니다."
+
+#. app.slint:3467
+msgid "是否缓存修改"
+msgstr "변경 사항을 캐시하시겠습니까?"
+
+#. app.slint:3469
+msgid "未保存"
+msgstr "저장 안 됨"
+
+#. app.slint:3469
+msgid "未修改"
+msgstr "변경 없음"
+
+#. app.slint:3472
 msgid "选择文件"
 msgstr "파일 선택"
 
-#. app.slint:3453
+#. app.slint:3476
 msgid "正在处理…"
 msgstr "처리 중…"
 
-#. app.slint:3460
+#. app.slint:3483
 msgid "{} · 运行配置"
 msgstr "{} · 실행 중인 구성"
 
-#. app.slint:3469
+#. app.slint:3492
 msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
 msgstr "다른 기기의 FlClash로 스캔하면 이 프로필을 가져올 수 있습니다."
 
-#. app.slint:3499
+#. app.slint:3522
 msgid "模块已关闭"
 msgstr "모듈이 꺼졌습니다"
 
-#. app.slint:3500
+#. app.slint:3523
 msgid "{} 的更新带来了你未同意过的脚本或网络改动"
 msgstr "{} 업데이트에 동의하지 않은 스크립트 또는 네트워크 변경이 포함되어 있습니다"
 
-#. app.slint:3500
+#. app.slint:3523
 msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
 msgstr "모듈 {}개의 업데이트에 동의하지 않은 스크립트 또는 네트워크 변경이 포함되어 있습니다"
 
-#. app.slint:3502
+#. app.slint:3525
 msgid "查看"
 msgstr "보기"
 
-#. app.slint:3522
+#. app.slint:3545
 msgid "核心"
 msgstr "코어"
 
-#. app.slint:3527
+#. app.slint:3550
 msgid "强制重启核心？"
 msgstr "코어를 강제로 다시 시작할까요?"
 
-#. app.slint:3527
+#. app.slint:3550
 msgid "核心已停止"
 msgstr "코어가 중지됨"
 
-#. app.slint:3527
+#. app.slint:3550
 msgid "正在启动核心"
 msgstr "코어 시작 중"
 
-#. app.slint:3527
+#. app.slint:3550
 msgid "核心运行中"
 msgstr "코어 실행 중"
 
-#. app.slint:3528
+#. app.slint:3551
 msgid "进行中的连接会断开"
 msgstr "진행 중인 연결이 끊어집니다"
 
-#. app.slint:3528
+#. app.slint:3551
 msgid "应用与核心的连接已断开"
 msgstr "앱과 코어의 연결이 끊어졌습니다"
 
-#. app.slint:3528
+#. app.slint:3551
 msgid "应用与核心的连接已断开：{}"
 msgstr "앱과 코어의 연결이 끊겼습니다: {}"
 
-#. app.slint:3528
+#. app.slint:3551
 msgid "正在连接核心"
 msgstr "코어에 연결하는 중"
 
-#. app.slint:3528
+#. app.slint:3551
 msgid "应用已连接到核心"
 msgstr "앱이 코어에 연결되어 있습니다"
 
-#. app.slint:3528
+#. app.slint:3551
 msgid "应用已连接到核心（外部内核，由其自身管理）"
 msgstr "앱이 코어에 연결되어 있습니다 (자체 관리되는 외부 코어)"
 
-#. app.slint:3531
+#. app.slint:3554
 msgid "重启核心"
 msgstr "코어 다시 시작"
 
-#. app.slint:3534
+#. app.slint:3557
 msgid "强制重启"
 msgstr "강제 다시 시작"
 
-#. app.slint:3538
+#. app.slint:3561
 msgid "重启"
 msgstr "다시 시작"
 
-#. app.slint:3549
+#. app.slint:3572
 msgid "链接"
 msgstr "링크"
 
-#. app.slint:3572
+#. app.slint:3597
 msgid "批量导入"
 msgstr "일괄 가져오기"
 
-#. app.slint:3572
+#. app.slint:3597
 msgid "从链接导入"
 msgstr "링크에서 가져오기"
 
-#. app.slint:3573
+#. app.slint:3598
 msgid "单条导入"
 msgstr "개별 가져오기"
 
-#. app.slint:3574
+#. app.slint:3599
 msgid "名称"
 msgstr "이름"
 
-#. app.slint:3575
+#. app.slint:3600
 msgid "可选"
 msgstr "선택 사항"
 
-#. app.slint:3577
+#. app.slint:3602
 msgid "订阅链接或代理分享链接"
 msgstr "구독 링크 또는 프록시 공유 링크"
 
-#. app.slint:3578
+#. app.slint:3603
 msgid "age 私钥"
 msgstr "age 비밀 키"
 
-#. app.slint:3581
+#. app.slint:3606
 msgid "每行一个链接"
 msgstr "한 줄에 링크 하나씩"
 
-#. app.slint:3585
+#. app.slint:3610
 msgid "正在导入…"
 msgstr "가져오는 중…"
 
-#. app.slint:3585
+#. app.slint:3610
 msgid "导入"
 msgstr "가져오기"
 
-#. app.slint:3592
+#. app.slint:3617
 msgid "是否要通过这个链接创建配置？"
 msgstr "이 링크로 프로필을 만드시겠습니까?"
 
-#. app.slint:3606
+#. app.slint:3631
 msgid "配置已加密"
 msgstr "암호화된 프로필"
 
-#. app.slint:3607
+#. app.slint:3632
 msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
 msgstr "{}: 이 프로필은 age로 암호화되어 있어 복호화하려면 age 개인 키가 필요합니다"
 
-#. app.slint:3619
+#. app.slint:3644
 msgid "拖动右侧手柄调整顺序，保存后生效"
 msgstr "오른쪽 핸들을 끌어 순서를 바꾸세요. 저장하면 적용됩니다"
 
-#. app.slint:3631
+#. app.slint:3656
 msgid "重命名配置"
 msgstr "프로필 이름 바꾸기"
 
-#. app.slint:3631
+#. app.slint:3656
 msgid "编辑配置"
 msgstr "프로필 편집"
 
-#. app.slint:3640
+#. app.slint:3665
 msgid "本地配置"
 msgstr "로컬 프로필"
 
-#. app.slint:3641
+#. app.slint:3666
 msgid "配置文件（已修改）"
 msgstr "프로필 파일 (수정됨)"
 
-#. app.slint:3641
+#. app.slint:3666
 msgid "配置文件"
 msgstr "프로필 파일"
 
-#. app.slint:3643
+#. app.slint:3668
 msgid "自动更新间隔（分钟）"
 msgstr "자동 업데이트 간격(분)"
 
-#. app.slint:3649
+#. app.slint:3674
 msgid "配置文件已经修改，是否关闭自动更新？"
 msgstr "프로필이 수정되었습니다. 자동 업데이트를 끄시겠습니까?"
 
-#. app.slint:3649
+#. app.slint:3674
 msgid "文件有修改，是否保存修改"
 msgstr "파일이 수정되었습니다. 변경 사항을 저장하시겠습니까?"
 
@@ -1860,395 +1876,387 @@ msgstr "찾기 닫기"
 msgid "代理类型"
 msgstr "프록시 유형"
 
-#. configuration.slint:92
-msgid "移除 {}"
-msgstr "{} 제거"
-
-#. configuration.slint:123
-msgid "每行一项：名称: 值"
-msgstr "한 줄에 하나씩: 이름: 값"
-
-#. configuration.slint:123
-msgid "每行一项"
-msgstr "한 줄에 한 항목"
-
-#. configuration.slint:165
-msgid "图标链接"
-msgstr "아이콘 URL"
-
-#. configuration.slint:181
-msgid "确定删除当前{}吗？"
-msgstr "이 {}을(를) 삭제할까요?"
-
-#. configuration.slint:256
+#. configuration.slint:126
 msgid "返回"
 msgstr "뒤로"
 
-#. configuration.slint:270
-msgid "暂无{}"
-msgstr "아직 {}이(가) 없습니다"
-
-#. configuration.slint:270
+#. configuration.slint:130
 msgid "暂无数据"
 msgstr "데이터 없음"
 
-#. configuration.slint:288
+#. configuration.slint:159
+msgid "移除 {}"
+msgstr "{} 제거"
+
+#. configuration.slint:197
+msgid "每行一项：名称: 值"
+msgstr "한 줄에 하나씩: 이름: 값"
+
+#. configuration.slint:197
+msgid "每行一项"
+msgstr "한 줄에 한 항목"
+
+#. configuration.slint:242
+msgid "图标链接"
+msgstr "아이콘 URL"
+
+#. configuration.slint:258
+msgid "确定删除当前{}吗？"
+msgstr "이 {}을(를) 삭제할까요?"
+
+#. configuration.slint:361
+msgid "暂无{}"
+msgstr "아직 {}이(가) 없습니다"
+
+#. configuration.slint:379
 msgid "快速编辑 · {}"
 msgstr "빠른 편집 · {}"
 
-#. configuration.slint:288
+#. configuration.slint:379
 msgid "确定删除？"
 msgstr "삭제할까요?"
 
-#. configuration.slint:289
+#. configuration.slint:380
 msgid "确定删除选中的{}吗？"
 msgstr "선택한 {}을(를) 삭제할까요?"
 
-#. configuration.slint:290
+#. configuration.slint:381
 msgid "是否保存更改？"
 msgstr "변경 사항을 저장하시겠습니까?"
 
-#. configuration.slint:291
+#. configuration.slint:382
 msgid "当前页面存在更改，确定重置吗？"
 msgstr "이 페이지에 변경 사항이 있습니다. 초기화하시겠습니까?"
 
-#. configuration.slint:296
+#. configuration.slint:387
 msgid "每行一项：键: 值"
 msgstr "한 줄에 하나씩: 키: 값"
 
-#. configuration.slint:313
+#. configuration.slint:409
 msgid "本地节点"
 msgstr "로컬 프록시"
 
-#. configuration.slint:313
+#. configuration.slint:409
 msgid "拨号代理"
 msgstr "다이얼러 프록시"
 
-#. configuration.slint:313
+#. configuration.slint:409
 msgid "域名嗅探"
 msgstr "스니퍼"
 
-#. configuration.slint:313
+#. configuration.slint:409
 msgid "外部资源"
 msgstr "외부 리소스"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "屏蔽 QUIC"
 msgstr "QUIC 차단"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "屏蔽 STUN"
 msgstr "STUN 차단"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "屏蔽 DNS over TLS"
 msgstr "DNS over TLS 차단"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "防止代理回环"
 msgstr "프록시 루프백 차단"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "局域网直连"
 msgstr "LAN 직접 연결"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "Apple 与 Microsoft 直连"
 msgstr "Apple 및 Microsoft 직접 연결"
 
-#. configuration.slint:353
+#. configuration.slint:449
 msgid "BT 下载直连"
 msgstr "BitTorrent 직접 연결"
 
-#. configuration.slint:499
+#. configuration.slint:615
 msgid " · 编辑"
 msgstr " · 편집"
 
-#. configuration.slint:499
+#. configuration.slint:615
 msgid " · 扩展"
 msgstr " · 확장"
 
-#. configuration.slint:505
+#. configuration.slint:621
 msgid "‹ 返回"
 msgstr "‹ 뒤로"
 
-#. configuration.slint:506
+#. configuration.slint:622
 msgid "编辑全局规则"
 msgstr "전역 규칙 편집"
 
-#. configuration.slint:508
+#. configuration.slint:624
 msgid "同步全部远程脚本"
 msgstr "모든 원격 스크립트 동기화"
 
-#. configuration.slint:509
+#. configuration.slint:625
 msgid "新脚本"
 msgstr "새 스크립트"
 
-#. configuration.slint:514
+#. configuration.slint:630
 msgid "全局规则"
 msgstr "전역 규칙"
 
-#. configuration.slint:516
+#. configuration.slint:632
 msgid "规则集合"
 msgstr "규칙 공급자"
 
-#. configuration.slint:531
+#. configuration.slint:647
 msgid "确定删除选中的规则吗？"
 msgstr "선택한 규칙을 삭제할까요?"
 
-#. configuration.slint:535
+#. configuration.slint:651
 msgid "全局附加规则。每份配置可分别禁用这些规则。"
 msgstr "모든 프로필에 추가되는 규칙입니다. 프로필마다 따로 끌 수 있습니다."
 
-#. configuration.slint:536
+#. configuration.slint:652
 msgid "共享规则集合，供自定义配置的规则、DNS 与嗅探引用。点击本地集合编辑内容，其它集合预览。"
 msgstr "사용자 지정 프로필의 규칙, DNS, 스니핑에 쓰는 공유 규칙 제공자입니다. 로컬 제공자는 클릭하면 편집, 그 외는 미리 보기입니다."
 
-#. configuration.slint:537
+#. configuration.slint:653
 msgid "暂无规则集"
 msgstr "아직 규칙 제공자가 없습니다"
 
-#. configuration.slint:546
+#. configuration.slint:662
 msgid " · 正在更新…"
 msgstr " · 업데이트 중…"
 
-#. configuration.slint:553
+#. configuration.slint:669
 msgid "预览"
 msgstr "미리보기"
 
-#. configuration.slint:563
+#. configuration.slint:679
 msgid "确定删除选中的筛选吗？"
 msgstr "선택한 필터를 삭제할까요?"
 
-#. configuration.slint:567
+#. configuration.slint:683
 msgid "命名的正则筛选，可在策略组和代理集合的筛选中选用。"
 msgstr "프록시 그룹과 프록시 제공자 필터에서 고를 수 있는 이름 있는 정규식 필터입니다."
 
-#. configuration.slint:569
+#. configuration.slint:685
 msgid "暂无筛选"
 msgstr "아직 필터가 없습니다"
 
-#. configuration.slint:585
+#. configuration.slint:701
 msgid "图标集供策略组选择图标，支持 Quantumult X / Loon 图标订阅格式。点击图标集预览其中的图标。"
 msgstr "아이콘 세트는 Quantumult X / Loon 구독 형식으로 프록시 그룹에 아이콘을 제공합니다. 세트를 클릭하면 아이콘을 미리 볼 수 있습니다."
 
-#. configuration.slint:586
+#. configuration.slint:702
 msgid "暂无图标集"
 msgstr "아직 아이콘 세트가 없습니다"
 
-#. configuration.slint:615
+#. configuration.slint:731
 msgid "暂无规则"
 msgstr "아직 규칙이 없습니다"
 
-#. configuration.slint:622
+#. configuration.slint:738
 msgid "编辑规则"
 msgstr "규칙 편집"
 
-#. configuration.slint:623
+#. configuration.slint:739
 msgid "删除规则"
 msgstr "규칙 삭제"
 
-#. configuration.slint:634
+#. configuration.slint:750
 msgid "扩展脚本"
 msgstr "확장 스크립트"
 
-#. configuration.slint:644
+#. configuration.slint:760
 msgid "前往配置脚本"
 msgstr "스크립트 구성으로 이동"
 
-#. configuration.slint:652
+#. configuration.slint:768
 msgid "在脚本之后插入，排在配置规则前面"
 msgstr "스크립트 실행 후 프로필 규칙 앞에 삽입됩니다"
 
-#. configuration.slint:657
+#. configuration.slint:773
 msgid "快捷操作"
 msgstr "빠른 작업"
 
-#. configuration.slint:673
+#. configuration.slint:789
 msgid "控制全局附加规则"
 msgstr "전역 추가 규칙 관리"
 
-#. configuration.slint:687
+#. configuration.slint:803
 msgid "前往配置附加规则"
 msgstr "추가한 규칙 구성으로 이동"
 
-#. configuration.slint:701
+#. configuration.slint:817
 msgid "共享脚本资源。可新建、编辑、同步、排序和删除。"
 msgstr "공유 스크립트입니다. 여기에서 만들기, 편집, 동기화, 순서 변경, 삭제를 할 수 있습니다."
 
-#. configuration.slint:701
+#. configuration.slint:817
 msgid "共享脚本资源。本配置运行的脚本在扩展页的“扩展脚本”中选择。"
 msgstr "공유 스크립트입니다. 이 프로필이 실행할 스크립트는 확장 페이지의 \"확장 스크립트\"에서 고릅니다."
 
-#. configuration.slint:705
+#. configuration.slint:821
 msgid "同步脚本"
 msgstr "스크립트 동기화"
 
-#. configuration.slint:706
+#. configuration.slint:822
 msgid "编辑脚本"
 msgstr "스크립트 편집"
 
-#. configuration.slint:707
+#. configuration.slint:823
 msgid "删除脚本"
 msgstr "스크립트 삭제"
 
-#. configuration.slint:725
+#. configuration.slint:841
 msgid "新集合"
 msgstr "새 제공자"
 
-#. configuration.slint:727
+#. configuration.slint:843
 msgid "各自定义配置共用的代理，改动会应用到引用它们的配置。"
 msgstr "모든 사용자 지정 프로필이 공유하는 프록시입니다. 변경 사항은 이를 사용하는 프로필에 적용됩니다."
 
-#. configuration.slint:727
+#. configuration.slint:843
 msgid "仅作用于当前配置，未添加的项使用默认值。"
 msgstr "이 프로필에만 적용되며, 추가하지 않은 항목은 기본값을 사용합니다."
 
-#. configuration.slint:727
+#. configuration.slint:843
 msgid "策略组引用的本地节点经所选节点或策略组拨号，仅作用于当前配置。"
 msgstr "프록시 그룹이 사용하는 로컬 프록시는 이 프로필에서만 선택한 프록시나 그룹을 거쳐 연결합니다."
 
-#. configuration.slint:727
+#. configuration.slint:843
 msgid "策略组 use 引用的代理集合与规则引用的规则集合。代理集合可设置健康检查、名称前后缀、连接选项和筛选。"
 msgstr "그룹의 use가 참조하는 프록시 제공자와 규칙이 참조하는 규칙 제공자입니다. 프록시 제공자는 상태 확인, 이름 접두사·접미사, 연결 옵션, 필터를 설정할 수 있습니다."
 
-#. configuration.slint:727
+#. configuration.slint:843
 msgid "策略组 / 节点 / 规则 / 外部资源。策略组 use 可填写订阅配置名称。高级字段可通过代码编辑保留。"
 msgstr "프록시 그룹 / 프록시 / 규칙 / 제공자. 그룹의 use에 구독 프로필을 지정할 수 있습니다. 고급 필드는 코드 편집 시에도 유지됩니다."
 
-#. configuration.slint:730
+#. configuration.slint:846
 msgid "暂无外部资源"
 msgstr "아직 제공자가 없습니다"
 
-#. configuration.slint:731
+#. configuration.slint:847
 msgid "暂无本地代理"
 msgstr "로컬 프록시 없음"
 
-#. configuration.slint:749
+#. configuration.slint:865
 msgid "复制"
 msgstr "복사"
 
-#. configuration.slint:759
+#. configuration.slint:875
 msgid "正在验证并保存…"
 msgstr "확인 및 저장 중…"
 
-#. configuration.slint:773
+#. configuration.slint:899
 msgid "自定义配置 · {}"
 msgstr "사용자 지정 프로필 · {}"
 
-#. configuration.slint:773
+#. configuration.slint:899
 msgid "代码"
 msgstr "코드"
 
-#. configuration.slint:773
+#. configuration.slint:899
 msgid "表单"
 msgstr "양식"
 
-#. configuration.slint:801
-msgid "放弃修改"
-msgstr "변경 사항 버리기"
-
-#. configuration.slint:852
+#. configuration.slint:984
 msgid "脚本运行失败：{}"
 msgstr "스크립트 실패: {}"
 
-#. configuration.slint:870
+#. configuration.slint:1002
 msgid "添加规则"
 msgstr "규칙 추가"
 
-#. configuration.slint:872
+#. configuration.slint:1004
 msgid "类型"
 msgstr "유형"
 
-#. configuration.slint:873
+#. configuration.slint:1005
 msgid "内容"
 msgstr "내용"
 
-#. configuration.slint:876
+#. configuration.slint:1008
 msgid "分流策略"
 msgstr "분할 전략"
 
-#. configuration.slint:880
+#. configuration.slint:1012
 msgid "输入出口名称"
 msgstr "출구 이름을 입력하세요"
 
-#. configuration.slint:881
+#. configuration.slint:1013
 msgid "不解析 IP（no-resolve）"
 msgstr "IP 확인 안 함 (no-resolve)"
 
-#. configuration.slint:882
+#. configuration.slint:1014
 msgid "匹配来源（src）"
 msgstr "출발지 일치 (src)"
 
-#. configuration.slint:893
+#. configuration.slint:1025
 msgid "脚本名称"
 msgstr "스크립트 이름"
 
-#. configuration.slint:894
+#. configuration.slint:1026
 msgid "远程脚本 URL（可留空）"
 msgstr "원격 스크립트 URL (선택)"
 
-#. configuration.slint:897
-msgid "有未保存的修改，确定放弃？"
-msgstr "저장하지 않은 변경 사항을 버릴까요?"
-
-#. configuration.slint:907
+#. configuration.slint:1039
 msgid "通过URL导入"
 msgstr "URL에서 가져오기"
 
-#. configuration.slint:908
+#. configuration.slint:1040
 msgid "通过文件导入"
 msgstr "파일에서 가져오기"
 
-#. configuration.slint:924
+#. configuration.slint:1056
 msgid "替换"
 msgstr "바꾸기"
 
-#. configuration.slint:956
+#. configuration.slint:1088
 msgid "从零开始"
 msgstr "처음부터 시작"
 
-#. configuration.slint:965
+#. configuration.slint:1097
 msgid "预览 · {}"
 msgstr "미리 보기 · {}"
 
-#. configuration.slint:965
+#. configuration.slint:1097
 msgid "新建规则集"
 msgstr "새 규칙 제공자"
 
-#. configuration.slint:965
+#. configuration.slint:1097
 msgid "编辑规则集"
 msgstr "규칙 제공자 편집"
 
-#. configuration.slint:980
+#. configuration.slint:1112
 msgid "单个导入"
 msgstr "가져오기"
 
-#. configuration.slint:985
+#. configuration.slint:1117
 msgid "每行一个URL，已存在的会跳过"
 msgstr "한 줄에 URL 하나, 이미 있는 것은 건너뜁니다"
 
-#. configuration.slint:1038
+#. configuration.slint:1170
 msgid "快速编辑 · 本地节点"
 msgstr "빠른 편집 · 로컬 프록시"
 
-#. configuration.slint:1038
+#. configuration.slint:1170
 msgid "快速编辑 · 规则"
 msgstr "빠른 편집 · 규칙"
 
-#. configuration.slint:1039
+#. configuration.slint:1171
 msgid "每行一条分享链接，没有分享链接的节点不在其中，保持不变"
 msgstr "한 줄에 공유 링크 하나씩. 공유 링크가 없는 프록시는 표시되지 않으며 그대로 유지됩니다"
 
-#. configuration.slint:1039
+#. configuration.slint:1171
 msgid "YAML 列表，每项一条规则，例如 - DOMAIN,example.com,DIRECT"
 msgstr "항목당 규칙 하나인 YAML 목록, 예: - DOMAIN,example.com,DIRECT"
 
-#. configuration.slint:1049
+#. configuration.slint:1183
 msgid "标签"
 msgstr "레이블"
 
-#. configuration.slint:1051
+#. configuration.slint:1185
 msgid "正则"
 msgstr "정규식"
 
@@ -3364,23 +3372,43 @@ msgstr "로컬 스크립트"
 msgid "远程 · {}"
 msgstr "원격 · {}"
 
-#. configuration_ui.rs:296
-msgid "来自模块：{}"
-msgstr "모듈에서: {}"
+#. configuration_ui.rs:227
+msgid "请选择分流策略"
+msgstr "분할 전략을 선택하세요"
 
-#. configuration_ui.rs:314
-msgid "基础策略"
-msgstr "기본 전략"
+#. configuration_ui.rs:227
+msgid "请选择规则集"
+msgstr "규칙 세트를 선택하세요"
 
-#. configuration_ui.rs:315
+#. configuration_ui.rs:237
+msgid "本地代理"
+msgstr "로컬 프록시"
+
+#. configuration_ui.rs:237
 msgid "规则目标"
 msgstr "규칙 대상"
 
-#. configuration_ui.rs:324
+#. configuration_ui.rs:237
+msgid "代理集"
+msgstr "프록시 공급자"
+
+#. configuration_ui.rs:237
+msgid "排除筛选"
+msgstr "제외 필터"
+
+#. configuration_ui.rs:352
+msgid "来自模块：{}"
+msgstr "모듈에서: {}"
+
+#. configuration_ui.rs:370
+msgid "基础策略"
+msgstr "기본 전략"
+
+#. configuration_ui.rs:380
 msgid "自定义出口"
 msgstr "사용자 지정 출구"
 
-#. configuration_ui.rs:352
+#. configuration_ui.rs:408
 msgid "内核无法解析该代理：{}"
 msgstr "코어가 이 프록시를 해석할 수 없습니다: {}"
 
@@ -4144,10 +4172,6 @@ msgstr "로컬 이미지"
 msgid "图标"
 msgstr "아이콘"
 
-#. group_form.rs:370
-msgid "代理集"
-msgstr "프록시 공급자"
-
 #. group_form.rs:375
 msgid "全部被引用的代理"
 msgstr "참조된 모든 프록시"
@@ -4159,10 +4183,6 @@ msgstr "자동 포함"
 #. group_form.rs:378
 msgid "全部被引用的代理集"
 msgstr "참조된 모든 프록시 공급자"
-
-#. group_form.rs:380
-msgid "排除筛选"
-msgstr "제외 필터"
 
 #. group_form.rs:387
 msgid "添加节点"
@@ -4192,35 +4212,35 @@ msgstr "프록시 그룹 · {}"
 msgid "代理集 · {}"
 msgstr "프록시 제공자 · {}"
 
-#. group_form.rs:439
+#. group_form.rs:441
 msgid "测试间隔 (s)"
 msgstr "테스트 간격(초)"
 
-#. group_form.rs:440
+#. group_form.rs:442
 msgid "超时 (ms)"
 msgstr "시간 제한(ms)"
 
-#. group_form.rs:441
+#. group_form.rs:443
 msgid "容差 (ms)"
 msgstr "허용 오차(ms)"
 
-#. group_form.rs:460
+#. group_form.rs:464
 msgid "添加设置项"
 msgstr "설정 추가"
 
-#. group_form.rs:519
+#. group_form.rs:523
 msgid "未知项目"
 msgstr "알 수 없는 항목"
 
-#. group_form.rs:565
+#. group_form.rs:569
 msgid "无效的位置"
 msgstr "위치가 잘못되었습니다"
 
-#. group_form.rs:584
+#. group_form.rs:588
 msgid "未知选项"
 msgstr "알 수 없는 옵션"
 
-#. group_form.rs:618
+#. group_form.rs:622
 msgid "未知操作"
 msgstr "알 수 없는 작업"
 
@@ -4644,19 +4664,19 @@ msgstr "외부 컨트롤러 시크릿은 최대 {}자까지 가능합니다"
 msgid "恢复旧版系统代理记录失败：{}"
 msgstr "이전 시스템 프록시 기록 복원 실패: {}"
 
-#. main.rs:433
+#. main.rs:434
 msgid "已有客户端在运行，请先退出后执行后台自检"
 msgstr "클라이언트가 이미 실행 중입니다. 백그라운드 자체 점검을 실행하기 전에 종료하세요"
 
-#. main.rs:471
+#. main.rs:472
 msgid "正在连接内核…"
 msgstr "코어에 연결 중…"
 
-#. main.rs:928
+#. main.rs:929
 msgid "链接已复制"
 msgstr "링크가 복사되었습니다"
 
-#. main.rs:931
+#. main.rs:932
 msgid "复制链接失败，请稍后重试"
 msgstr "링크를 복사할 수 없습니다. 나중에 다시 시도하세요"
 
@@ -6132,7 +6152,7 @@ msgstr "{} · 재정의 대상"
 msgid "添加{}"
 msgstr "{} 추가"
 
-#. override_form.rs:535
+#. override_form.rs:536
 msgid "未知设置项"
 msgstr "알 수 없는 설정"
 
@@ -6416,10 +6436,6 @@ msgstr "다이얼러 프록시 {}이(가) 없습니다"
 msgid "{} 经 {} 拨号，而 {} 又会回到 {}，形成环路"
 msgstr "{}은(는) {}을(를) 거쳐 연결하고 {}은(는) {}(으)로 되돌아가 순환이 생깁니다"
 
-#. proxy_dialers.rs:139
-msgid "本地代理"
-msgstr "로컬 프록시"
-
 #. proxy_form.rs:22
 msgid "用户名"
 msgstr "사용자 이름"
@@ -6560,47 +6576,43 @@ msgstr "원격 DNS 확인"
 msgid "路由标记"
 msgstr "라우팅 마크"
 
-#. proxy_form.rs:230
+#. proxy_form.rs:236
 msgid "节点代码不是 YAML"
 msgstr "프록시 코드가 YAML이 아닙니다"
 
-#. proxy_form.rs:232
+#. proxy_form.rs:238
 msgid "节点代码需要 YAML 对象"
 msgstr "프록시 코드에는 YAML 객체가 필요합니다"
 
-#. proxy_form.rs:359
+#. proxy_form.rs:365
 msgid "网络名称"
 msgstr "네트워크 이름"
 
-#. proxy_form.rs:360
+#. proxy_form.rs:366
 msgid "网络密码"
 msgstr "네트워크 시크릿"
 
-#. proxy_form.rs:361
+#. proxy_form.rs:367
 msgid "初始节点"
 msgstr "피어"
 
-#. proxy_form.rs:364
+#. proxy_form.rs:370
 msgid "虚拟 IPv4"
 msgstr "가상 IPv4"
 
-#. proxy_form.rs:366
+#. proxy_form.rs:372
 msgid "出口节点"
 msgstr "출구 노드"
 
-#. proxy_form.rs:387
-msgid "添加设置项…"
-msgstr "설정 추가…"
-
-#. proxy_form.rs:401
+#. proxy_form.rs:407
 msgid "操作"
 msgstr "동작"
 
-#. proxy_form.rs:451
+#. proxy_form.rs:457
 msgid "未知字段"
 msgstr "알 수 없는 필드"
 
-#. proxy_form.rs:501
+#. proxy_form.rs:507
 msgid "未知表单操作"
 msgstr "알 수 없는 양식 작업"
 
@@ -6764,31 +6776,23 @@ msgstr "{}행: 규칙은 DOMAIN,example.com,DIRECT처럼 지원되는 유형으�
 msgid "{} 是一个无效的策略"
 msgstr "{}은(는) 잘못된 정책입니다"
 
-#. rule_form.rs:277
-msgid "请选择规则集"
-msgstr "규칙 세트를 선택하세요"
-
 #. rule_form.rs:286
 msgid "输入规则内容"
 msgstr "규칙 내용을 입력하세요"
 
-#. rule_form.rs:289
-msgid "请选择分流策略"
-msgstr "분할 전략을 선택하세요"
-
-#. rule_form.rs:301
+#. rule_form.rs:307
 msgid "附加参数"
 msgstr "추가 매개변수"
 
-#. rule_form.rs:303
+#. rule_form.rs:309
 msgid "不解析主机名"
 msgstr "호스트 이름 확인 안 함"
 
-#. rule_form.rs:304
+#. rule_form.rs:310
 msgid "匹配来源IP"
 msgstr "출발지 IP 일치"
 
-#. rule_form.rs:318
+#. rule_form.rs:324
 msgid "未知规则类型"
 msgstr "알 수 없는 규칙 유형"
 

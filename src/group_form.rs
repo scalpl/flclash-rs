@@ -429,11 +429,13 @@ impl GroupForm {
                 "empty-fallback" => {
                     let current = value.and_then(text).filter(|v| !v.is_empty()).unwrap_or_else(|| DEFAULT_EMPTY_FALLBACK.into());
                     let mut choices: Vec<String> = RESERVED.iter().map(|s| s.to_string()).collect();
+                    let mut heads = vec!["基础策略".to_string(); choices.len()];
                     choices.extend(self.context.nodes.iter().map(|(n, _)| n.clone()));
+                    heads.resize(choices.len(), "代理".into());
                     if !choices.contains(&current) {
                         choices.push(current.clone());
                     }
-                    Row { choices, ..row("choice", current) }
+                    Row { choices, heads, ..row("choice", current) }
                 }
                 "url" | "expected-status" => row("text", value.and_then(text).unwrap_or_default()),
                 "interval" => Row { title: "测试间隔 (s)".into(), ..row("number", number) },
@@ -446,8 +448,10 @@ impl GroupForm {
                 "default-selected" => {
                     let mut choices = vec!["默认".to_string()];
                     choices.extend(self.proxies());
+                    let mut heads = vec!["代理".to_string(); choices.len()];
+                    heads[0].clear();
                     let current = value.and_then(text).filter(|v| !v.is_empty()).unwrap_or_else(|| "默认".into());
-                    Row { choices, ..row("choice", current) }
+                    Row { choices, heads, ..row("choice", current) }
                 }
                 _ => Row {
                     choices: STRATEGIES.iter().map(|s| s.to_string()).collect(),

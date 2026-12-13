@@ -278,7 +278,8 @@ fn run_shortcut(window: &AppWindow, shortcut: Shortcut) -> EventResult {
         // Slint closes a menu on Escape by itself, but not a dialog.
         Shortcut::Back if policy == Some(PopupClosePolicy::NoAutoClose) => window.invoke_escape_dialog(),
         Shortcut::Back => !popup && window.invoke_escape_back(),
-        Shortcut::Find => (!popup || window.get_proxy_picker_open()) && window.invoke_find_shortcut(),
+        Shortcut::Find if !popup || window.get_proxy_picker_open() => window.invoke_find_shortcut(),
+        Shortcut::Find => policy == Some(PopupClosePolicy::NoAutoClose) && window.invoke_find_dialog(),
     };
     if taken {
         EventResult::PreventDefault

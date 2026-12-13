@@ -107,6 +107,15 @@ pub fn install_rule_search(w: &AppWindow) {
     use slint::ComponentHandle;
     w.global::<crate::RuleTypes>().on_describe(|action| crate::configuration::describe(&action).into());
     w.global::<crate::RuleTypes>().on_index(|types, value| slint::Model::iter(&types).position(|t| t == value).unwrap_or(0) as i32);
+    let choices = w.global::<crate::Choices>();
+    choices.on_rows(|entry, query, gone| crate::model(choice_rows(&entry, &query, &gone)));
+    choices.on_label(|entry| choice_label(&entry));
+    choices.on_before(|entry| {
+        let rows = choice_rows(&entry, "", "");
+        let place = rows.iter().position(|r| r.selected).unwrap_or(0);
+        let tally = |rows: &[crate::ChoiceRow]| [rows.len(), rows.iter().filter(|r| !r.header.is_empty()).count(), rows.iter().filter(|r| !r.note.is_empty()).count()].map(|n| n as i32);
+        crate::model([tally(&rows[..place]), tally(&rows)].concat())
+    });
     w.global::<crate::RuleSearch>().on_matches(|text, query| rule_matches(&text, &query));
     let picks = w.global::<crate::CustomPick>();
     picks.on_has(|keys, key| pick_keys(&keys).contains(&key.as_str()));
@@ -212,6 +221,53 @@ pub fn install_rule_search(w: &AppWindow) {
 }
 
 /// SearchQuery over Rule.searchFields (the action and the raw rule).
+/// The first entry of these only prompts.
+fn choice_prompts(entry: &crate::ProxyFormRow) -> bool {
+    use slint::Model;
+    entry.kind == "add" || entry.choices.row_data(0).is_some_and(|c| ["请选择分流策略", "请选择规则集"].contains(&c.as_str()))
+}
+/// A choice's section and its name as shown. The user's own names are not
+/// interface text, whatever they spell.
+fn choice_name(entry: &crate::ProxyFormRow, index: usize, choice: &str) -> (SharedString, SharedString) {
+    use slint::Model;
+    let (head, label) = match choice.split_once(" · ") {
+        Some((head, label)) if entry.kind == "add" => (head.into(), label),
+        _ => (entry.heads.row_data(index).unwrap_or_default(), choice),
+    };
+    let own = entry.key == "rule-set" || ["代理", "本地代理", "规则目标", "策略组", "代理集", "筛选", "排除筛选"].contains(&head.as_str());
+    let label = if own { label.into() } else { crate::i18n::t(label).as_ref().into() };
+    (head, label)
+}
+/// selection_sheet.dart _matchingSections: the choices the search leaves,
+/// without those picked already (`gone`, as "3,5,").
+fn choice_rows(entry: &crate::ProxyFormRow, query: &str, gone: &str) -> Vec<crate::ChoiceRow> {
+    use slint::Model;
+    let gone: Vec<usize> = gone.split(',').filter_map(|i| i.parse().ok()).collect();
+    let mut section = SharedString::new();
+    let mut rows = Vec::new();
+    for (index, value) in entry.choices.iter().enumerate().skip(choice_prompts(entry) as usize) {
+        let (head, label) = choice_name(entry, index, &value);
+        let note = if entry.kind == "rule-type" { crate::configuration::describe(&value).into() } else { entry.notes.row_data(index).unwrap_or_default() };
+        let note: SharedString = crate::i18n::t(&note).as_ref().into();
+        if gone.contains(&index) || !rule_matches(&format!("{label}\n{note}"), query) {
+            continue;
+        }
+        let header = if head == section { SharedString::new() } else { head.clone() };
+        section = head;
+        let key = if entry.kind == "add" { entry.keys.row_data(index - 1).unwrap_or_default() } else { SharedString::new() };
+        let selected = entry.kind != "add" && value == entry.value;
+        rows.push(crate::ChoiceRow { index: index as i32, header, label, note, value, key, selected });
+    }
+    rows
+}
+fn choice_label(entry: &crate::ProxyFormRow) -> SharedString {
+    use slint::Model;
+    match entry.choices.iter().position(|c| c == entry.value) {
+        Some(0) if choice_prompts(entry) => crate::i18n::t(&entry.value).as_ref().into(),
+        Some(index) => choice_name(entry, index, &entry.value).1,
+        None => entry.value.clone(),
+    }
+}
 fn rule_matches(raw: &str, query: &str) -> bool {
     let text = raw.to_lowercase();
     query.to_lowercase().split_whitespace().all(|term| text.contains(term))
@@ -842,5 +898,44 @@ mod pick_tests {
         assert!(filter_matches(&filter("香港", "(?i)HK|hong"), "hk"));
         assert!(filter_matches(&filter("香港", "(?i)HK|hong"), "香港 hong"));
         assert!(!filter_matches(&filter("香港", "(?i)HK|hong"), "jp"));
+    }
+}
+
+#[cfg(test)]
+mod tests_of_choices {
+    use super::*;
+    use crate::proxy_form::Row;
+
+    fn texts(v: &[&str]) -> Vec<String> {
+        v.iter().map(|t| t.to_string()).collect()
+    }
+
+    #[test]
+    fn a_choice_list_has_sections_and_a_search() {
+        let entry: crate::ProxyFormRow = Row {
+            kind: "choice".into(),
+            key: "target".into(),
+            value: "Auto".into(),
+            choices: texts(&["请选择分流策略", "DIRECT", "REJECT", "Main", "Auto", "HK"]),
+            heads: texts(&["基础策略", "基础策略", "基础策略", "规则目标", "规则目标", "本地代理"]),
+            notes: texts(&["", "", "", "select", "url-test", "ss"]),
+            ..Default::default()
+        }
+        .into();
+        let rows = choice_rows(&entry, "", "");
+        assert_eq!(rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["DIRECT", "REJECT", "Main", "Auto", "HK"], "the prompt is no choice");
+        assert_eq!(rows.iter().map(|r| r.header.as_str()).collect::<Vec<_>>(), ["基础策略", "", "规则目标", "", "本地代理"]);
+        assert_eq!(rows.iter().position(|r| r.selected), Some(3));
+        let rows = choice_rows(&entry, "URL", "");
+        assert_eq!((rows.len(), rows[0].label.as_str(), rows[0].header.as_str()), (1, "Auto", "规则目标"), "a note matches, and keeps its section");
+        assert_eq!(choice_label(&entry), "Auto");
+    }
+
+    #[test]
+    fn added_options_leave_their_list() {
+        let entry: crate::ProxyFormRow = Row { kind: "add".into(), choices: texts(&["添加设置项", "TLS · alpn", "TLS · sni", "其他 · udp"]), keys: texts(&["alpn", "sni", "udp"]), ..Default::default() }.into();
+        let rows = choice_rows(&entry, "", "1,");
+        assert_eq!(rows.iter().map(|r| (r.header.as_str(), r.label.as_str(), r.key.as_str())).collect::<Vec<_>>(), [("TLS", "sni", "sni"), ("其他", "udp", "udp")]);
+        assert!(choice_rows(&entry, "", "1,2,3,").is_empty());
     }
 }

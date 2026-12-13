@@ -1647,7 +1647,8 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
         frame(app, surface, dir, "configuration-custom-rules-all")?;
         click(1075.0, 119.0);
         // Search: the action and the raw rule; drag handles hide meanwhile.
-        click(500.0, 204.0);
+        assert!(app.invoke_find_dialog(), "Ctrl+F is the page's search");
+        frame(app, surface, dir, "configuration-custom-rules-find")?;
         typed("match");
         frame(app, surface, dir, "configuration-custom-rules-search")?;
         right_click(500.0, 273.0);
@@ -1741,8 +1742,12 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     // rules.dart _handleSelectedType: the types over what they match.
     click(600.0, 157.0);
     frame(app, surface, dir, "configuration-custom-rule-types")?;
-    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
-    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: slint::platform::Key::Escape.into() });
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "configuration-custom-rule-types-left")?;
+    // _handleSelectedTarget: sections, each target under its kind.
+    click(600.0, 204.0);
+    frame(app, surface, dir, "configuration-custom-rule-targets")?;
+    assert!(app.invoke_escape_dialog());
     app.invoke_configuration_rule_form("choice".into(), "action".into(), "RULE-SET".into());
     app.invoke_configuration_rule_form("choice".into(), "rule-set".into(), "ads".into());
     let code = app.invoke_configuration_rule_form("toggle".into(), "src".into(), "true".into());
@@ -1769,6 +1774,26 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     app.invoke_configuration_saved();
     click(888.0, 120.0);
     frame(app, surface, dir, "configuration-custom-rule-quick")?;
+    // showQuickEdit: Escape asks about a changed text, and stays on a second.
+    let popups = || slint::private_unstable_api::re_exports::WindowInner::from_pub(app.window()).active_popups().len();
+    let open = popups();
+    click(500.0, 300.0);
+    let text: slint::SharedString = "#".into();
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "configuration-custom-rule-quick-asked")?;
+    assert_eq!(popups(), open, "a changed text is asked about");
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "configuration-custom-rule-quick-kept")?;
+    assert_eq!(popups(), open);
+    let backspace: slint::SharedString = slint::platform::Key::Backspace.into();
+    click(500.0, 300.0);
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: backspace.clone() });
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: backspace });
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "configuration-custom-rule-quick-left")?;
+    assert_eq!(popups(), open - 1, "an unchanged one closes");
     app.invoke_configuration_saved();
     // override.dart pages: NTP and the sniffer.
     let settings_raw = b"proxies: []
@@ -2078,7 +2103,9 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     assert!(has("password") && has("cipher") && !has("uuid"), "an ss form shows its own fields");
     click(575.0, row_y("add"));
     frame(app, surface, dir, "configuration-proxy-add-open")?;
-    click(165.0, 697.0);
+    click(300.0, 303.0);
+    frame(app, surface, dir, "configuration-proxy-add-picked")?;
+    assert!(app.invoke_escape_dialog());
     frame(app, surface, dir, "configuration-proxy-option-added")?;
     assert!(
         app.get_configuration_proxy_rows().iter().any(|r| r.key == "udp-over-tcp" && r.removable && r.value == "true"),
@@ -2089,7 +2116,18 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     assert!(!has("udp-over-tcp"));
     click(650.0, row_y("type"));
     frame(app, surface, dir, "configuration-proxy-type-open")?;
-    click(280.0, 435.0);
+    // A list of ten or more has a search, which Ctrl+F reaches.
+    assert!(app.invoke_find_dialog());
+    frame(app, surface, dir, "configuration-proxy-type-find")?;
+    keys(&["v", "m", "e", "s", "s"]);
+    frame(app, surface, dir, "configuration-proxy-type-found")?;
+    assert!(app.invoke_escape_dialog(), "Escape clears the search first");
+    frame(app, surface, dir, "configuration-proxy-type-cleared")?;
+    assert!(app.invoke_find_dialog());
+    frame(app, surface, dir, "configuration-proxy-type-find")?;
+    keys(&["v", "m", "e", "s", "s"]);
+    frame(app, surface, dir, "configuration-proxy-type-found")?;
+    click(300.0, 194.0);
     frame(app, surface, dir, "configuration-proxy-vmess")?;
     assert!(has("uuid") && has("alterId") && !has("password"), "vmess reads uuid and alterId, not a password");
     // _ProxyValuesView: a list field opens a page of its own.
@@ -2119,6 +2157,12 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     // showListQuickEdit: one value a line.
     click(982.0, 96.0);
     frame(app, surface, dir, "configuration-proxy-field-quick")?;
+    keys(&["x"]);
+    assert!(app.invoke_escape_dialog());
+    frame(app, surface, dir, "configuration-proxy-field-quick-asked")?;
+    assert!(app.invoke_escape_dialog(), "and back to editing");
+    frame(app, surface, dir, "configuration-proxy-field-quick-kept")?;
+    click(500.0, 400.0);
     select_all();
     keys(&["h", "3"]);
     enter();
@@ -2345,9 +2389,13 @@ ipv6: true
     click(54.0, 54.0);
     frame(app, surface, dir, "advanced-override-field-left")?;
     surface.set_size(PhysicalSize::new(1176, 816));
-    click(680.0, 454.0);
+    click(680.0, 422.0);
     frame(app, surface, dir, "advanced-override-dns-add-open")?;
-    click(680.0, 760.0);
+    let rows = app.get_app_override_rows().iter().count();
+    click(600.0, 240.0);
+    frame(app, surface, dir, "advanced-override-dns-add-picked")?;
+    assert_eq!(app.get_app_override_rows().iter().count(), rows + 1, "the pick is a row already");
+    assert!(app.invoke_escape_dialog());
     frame(app, surface, dir, "advanced-override-dns-add-closed")?;
     app.set_dark(true);
     app.set_app_override_page("tun".into());
@@ -2575,7 +2623,14 @@ ipv6: true
         assert!(app.invoke_escape_dialog());
         assert_eq!(dialogs(), left);
     }
-    assert!(!app.invoke_escape_dialog());
+    assert!(!app.invoke_escape_dialog() && !app.invoke_find_dialog());
+    // WindowHeaderActions' pin.
+    click(198.0, 30.0);
+    assert!(app.get_window_pinned());
+    frame(app, surface, dir, "window-pinned")?;
+    click(198.0, 30.0);
+    assert!(!app.get_window_pinned());
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(0.0, 0.0) });
     app.set_page(26);
     assert!(app.invoke_find_shortcut() && app.get_hosts_searching());
     frame(app, surface, dir, "shortcut-find-hosts")?;
@@ -3777,8 +3832,11 @@ fn rule_set_examples(
     frame(app, surface, dir, "providers-form")?;
     click(575.0, 489.0);
     frame(app, surface, dir, "providers-add-open")?;
-    // Picking an option adds its row a tick later, once the dropdown closed.
-    click(300.0, 578.0);
+    // SelectionSheet.removeOnSelect: a picked option leaves the open list.
+    click(300.0, 180.0);
+    frame(app, surface, dir, "providers-option-picked")?;
+    assert!(app.get_configuration_provider_rows().iter().any(|r| r.key == "timeout"), "the pick is a row already");
+    assert!(app.invoke_escape_dialog(), "Escape leaves the list, not the form");
     frame(app, surface, dir, "providers-option-added")?;
     let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_provider_form("text".into(), "timeout".into(), "3000".into())).unwrap();
     assert_eq!(code["health-check"]["timeout"], 3000);
@@ -4125,6 +4183,24 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_hosts_quick_error(app.invoke_hosts("quick".into(), "a.com 1.1.1.1
 broken".into(), "".into()));
     assert_eq!(app.get_hosts_quick_error(), "第 2 行：值不能为空");
+    // showQuickEdit: Escape asks about a changed text, and keeps it on a second.
+    app.invoke_open_hosts_quick();
+    frame(&app, &surface, dir, "general-hosts-quick")?;
+    app.set_hosts_quick_text("a.com 1.1.1.1".into());
+    assert!(app.invoke_escape_dialog());
+    frame(&app, &surface, dir, "general-hosts-quick-asked")?;
+    assert!(app.invoke_escape_dialog(), "back to editing");
+    assert!(app.invoke_escape_dialog(), "asked again");
+    surface.set_size(PhysicalSize::new(620, 740));
+    frame(&app, &surface, dir, "general-hosts-quick-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    assert!(app.invoke_escape_dialog());
+    app.invoke_open_hosts_quick();
+    assert!(app.invoke_escape_dialog(), "an unchanged text closes");
+    assert!(!app.invoke_escape_dialog());
+    app.invoke_open_close_all_confirm();
+    frame(&app, &surface, dir, "general-close-all")?;
+    assert!(app.invoke_escape_dialog() && !app.invoke_escape_dialog());
     pointer(600.0, HOSTS_FIRST_Y, slint::platform::PointerEventButton::Right);
     frame(&app, &surface, dir, "general-hosts-selected")?;
     surface.set_size(PhysicalSize::new(620, 740));
