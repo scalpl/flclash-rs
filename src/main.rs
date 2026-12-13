@@ -44,6 +44,7 @@ mod logs;
 mod mitm;
 mod mitm_ui;
 mod mitm_hosts_ui;
+mod app_links;
 mod disclaimer;
 mod launch_policy;
 mod link_import;
@@ -417,6 +418,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let verify_session = args.iter().any(|arg| arg == "--verify-session");
+    // A link this launch carries goes to whichever instance owns the folder.
+    let links = app_links::launch_links(args.iter().skip(1).cloned());
+    if !verify_session && !links.is_empty() {
+        app_links::forward(&store.dir, &links)?;
+    }
+    let links_dir = store.dir.clone();
     let instance = if verify_session {
         platform::Instance::acquire_for_check(&store.dir)?
     } else {
@@ -484,6 +491,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         settings.accepted_disclaimer = disclaimer::VERSION;
         store.save_settings(&settings)?;
+    }
+    if !verify_session && !smoke {
+        std::thread::spawn(app_links::register);
     }
     let (command_tx, command_rx) = mpsc::sync_channel(32);
     let (snapshot_tx, snapshot_rx) = mpsc::sync_channel(4);
@@ -839,6 +849,51 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let tx = command_tx.clone();
     let weak = window.as_weak();
     window.on_import_links(move |text| send(&tx, Command::ImportLinks(text.into()), &weak));
+    window.on_import_link_issue(|link| link_import::link_issue(&link).into());
+    // The native pickers run here; a picture is read off the event loop.
+    let tx = command_tx.clone();
+    let weak = window.as_weak();
+    window.on_add_profile_from(move |source| {
+        let picture = source == "qr";
+        let chosen = if picture { platform::choose_qr_picture() } else { platform::choose_profile_import() };
+        let path = match chosen {
+            Ok(Some(path)) => path,
+            Ok(None) => return,
+            Err(error) => {
+                if let Some(w) = weak.upgrade() {
+                    w.set_error_message(error.to_string().into());
+                }
+                return;
+            }
+        };
+        if !picture {
+            send(&tx, Command::Import(String::new(), path, String::new()), &weak);
+            return;
+        }
+        let (tx, weak) = (tx.clone(), weak.clone());
+        std::thread::spawn(move || {
+            let found = app_links::read_picture(std::path::Path::new(&path));
+            let _ = weak.upgrade_in_event_loop(move |w| match found {
+                Ok(link) => send(&tx, Command::Import(String::new(), link, String::new()), &w.as_weak()),
+                Err(error) => w.set_error_message(error.to_string().into()),
+            });
+        });
+    });
+    // application.dart _initLink: one question at a time, in the order they came.
+    let offers = Rc::new(std::cell::RefCell::new(std::collections::VecDeque::<String>::new()));
+    if !verify_session && !smoke {
+        offers.borrow_mut().extend(app_links::take(&links_dir));
+    }
+    let (tx, weak, waiting) = (command_tx.clone(), window.as_weak(), offers.clone());
+    window.on_link_answered(move |accepted| {
+        let url = waiting.borrow_mut().pop_front();
+        let Some(w) = weak.upgrade() else { return };
+        if let Some(url) = url.filter(|_| accepted) {
+            w.set_page(2);
+            w.invoke_navigate(2);
+            send(&tx, Command::Import(String::new(), url, String::new()), &weak);
+        }
+    });
     // NamedUrlForm's batch: its error, then what it would add.
     let weak = window.as_weak();
     window.on_import_links_check(move |text, attempted| {
@@ -1223,7 +1278,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 hotkeys::Effect::Worker(action) => send(&tx, Command::Action(action.into()), &weak),
             }
         }
-        if instance.show_requested() {
+        let mut show = instance.show_requested();
+        if show {
+            offers.borrow_mut().extend(app_links::take(&links_dir));
+        }
+        // A tick after the window shows, since a hidden one opens no dialog.
+        let offer = offers.borrow().front().cloned();
+        if let Some(url) = offer {
+            if !visible.get() {
+                show = true;
+            } else if !window.invoke_link_offered() {
+                window.invoke_offer_link(url.into());
+            }
+        }
+        if show {
             visible.set(true);
             window.window().set_minimized(false);
             let _ = window.show();

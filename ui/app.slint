@@ -1210,7 +1210,7 @@ export component AppWindow inherits Window {
     property <string> pending-profile-action-id;
     Timer { interval:1ms; running:root.pending-profile-popup!="" || root.pending-profile-action!="";
         triggered=>{let target=root.pending-profile-popup;let action=root.pending-profile-action;let id=root.pending-profile-action-id;root.pending-profile-popup="";root.pending-profile-action="";root.pending-profile-action-id="";
-            if target=="editor" {root.open-profile-editor();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}if target=="age-key" {root.open-profile-age-key-popup();}
+            if target=="editor" {root.open-profile-editor();}if target=="delete" {profile-delete.show();}if target=="qr" {profile-qr-popup.show();}if target=="document" {profile-document-popup.show();}if target=="age-key" {root.open-profile-age-key-popup();}if target=="add-link" {root.open-profile-add();}if target=="add-file" {root.add-profile-from("file");}if target=="add-qr" {root.add-profile-from("qr");}if target=="add-custom" {root.configuration-action("new-custom","","","","");}
             if action!="" {root.profile-action(id,action);}
             if target=="file" {root.open-profile-file-popup();}
             if target=="configuration" {root.configuration-open-nonce+=1;root.open-configuration-popup();}
@@ -1846,6 +1846,10 @@ export component AppWindow inherits Window {
     callback test-node(string,string);
     callback profile-action(string, string);
     callback import-profile(string, string, string);
+    // add.dart: the profile in a picked file, or behind a picture's QR code.
+    callback add-profile-from(string);
+    // _toAdd's urlValidator.
+    pure callback import-link-issue(string) -> string;
     callback import-links(string);
     // The batch form's error, once asked for, and what it would add.
     pure callback import-links-check(string, bool) -> [string];
@@ -2029,7 +2033,7 @@ export component AppWindow inherits Window {
                     IconAction {tonal:false;icon:@image-url("icons/refresh.svg");label:@tr("更新全部订阅");enabled:!root.busy && root.profiles.length>0;clicked=>{root.action("update-profiles");}}
                     IconAction {tonal:false;icon:@image-url("icons/sort.svg");label:@tr("配置排序");enabled:!root.busy && root.profiles.length>1;clicked=>{root.reorder-profiles=root.profiles;profile-sort.show();}}
                 }}
-                if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add.svg");label:@tr("添加配置");clicked=>{profile-add.show();}}
+                if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add.svg");label:@tr("添加配置");clicked=>{root.open-profile-add-menu();}}
 
                 if root.busy && root.page != 1 && root.page!=3 && root.page!=15: Caption { text: @tr("处理中…"); vertical-alignment: center; }
                 // LiveStatusButton: the core's phase; a running core alone
@@ -2188,7 +2192,7 @@ export component AppWindow inherits Window {
                 }
 
             if root.page == 2: Rectangle {vertical-stretch:1;
-                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:@tr("暂无配置");color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:@tr("添加一个配置文件后即可开始使用");horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("添加配置");primary:true;clicked=>{profile-add.show();}}Rectangle {horizontal-stretch:1;}}}
+                if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:@tr("暂无配置");color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:@tr("添加一个配置文件后即可开始使用");horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("添加配置");primary:true;clicked=>{root.open-profile-add-menu();}}Rectangle {horizontal-stretch:1;}}}
                 profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px;
                     property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
                     for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
@@ -3537,28 +3541,68 @@ export component AppWindow inherits Window {
             }
         }
     }
-    // add.dart _toAdd: NamedUrlForm, one link or a line each. The file import
-    // shares the single form's field here.
-    profile-add := PopupWindow {x:(root.width - 560px)/2;y:(root.height - self.height)/2;width:560px;height:min(root.height - 32px,add-body.preferred-height + 2px);close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;add-body := VerticalLayout {padding:20px;spacing:14px;
-            HorizontalLayout {Heading {text:root.add-batch ? @tr("批量导入") : @tr("添加配置");horizontal-stretch:1;vertical-alignment:center;}
-                Action {label:root.add-batch ? @tr("单条导入") : @tr("批量导入");clicked=>{root.add-batch=!root.add-batch;root.add-attempted=false;if root.add-batch && root.add-links=="" {root.add-links=root.profile-source;}}}}
-            if !root.add-batch: Caption {text:@tr("名称");}
-            if !root.add-batch: LineEdit {placeholder-text:@tr("可选");text<=>root.profile-name;}
-            if !root.add-batch: Caption {text:@tr("订阅链接、代理分享链接或本地 YAML 路径");}
-            if !root.add-batch: LineEdit {text<=>root.profile-source;}
-            if !root.add-batch: Caption {text:@tr("age 私钥");}
-            if !root.add-batch: LineEdit {input-type:password;placeholder-text:@tr("可选");text<=>root.add-age-key;}
-            if root.add-batch: TextEdit {height:200px;text<=>root.add-links;placeholder-text:@tr("每行一个链接");font-size:13px * Appearance.text-scale;init=>{self.focus();}}
-            if root.add-batch && root.add-check.length == 2 && root.add-check[0] != "": Caption {text:I18n.t(root.add-check[0]);color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;}
-            if root.add-batch && root.add-check.length == 2 && root.add-check[0] == "" && root.add-check[1] != "": Caption {text:I18n.t(root.add-check[1]);}
-            HorizontalLayout {if !root.add-batch: Action {label:@tr("自定义配置");enabled:!root.busy;clicked=>{root.configuration-action("new-custom",root.profile-name,"","","");}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-add.close();}}
-                Action {label:root.importing ? @tr("正在导入…") : @tr("导入");primary:true;enabled:!root.busy && !root.importing;clicked=>{
-                    if !root.add-batch {root.import-profile(root.profile-name,root.profile-source,root.add-age-key);root.add-age-key="";profile-add.close();}
-                    else {root.add-attempted=true;if root.import-links-check(root.add-links,true)[0]=="" {root.import-links(root.add-links);root.add-links="";root.add-attempted=false;root.add-batch=false;profile-add.close();}}
-                }}}
+    // add.dart AddProfileMenu. A menu closes before the dialog it opens shows.
+    profile-add-menu := PopupWindow {x:root.width - 236px;y:76px;width:220px;height:216px;close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:22px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;alignment:start;
+            MenuRow {height:46px;label:@tr("二维码");has-submenu:false;clicked=>{root.pending-profile-popup="add-qr";profile-add-menu.close();}}
+            MenuRow {height:46px;label:@tr("文件");has-submenu:false;clicked=>{root.pending-profile-popup="add-file";profile-add-menu.close();}}
+            MenuRow {height:46px;label:@tr("链接");has-submenu:false;clicked=>{root.pending-profile-popup="add-link";profile-add-menu.close();}}
+            Rectangle {height:15px;Rectangle {x:14px;y:7px;width:parent.width - 28px;height:1px;background:Theme.border;}}
+            MenuRow {height:46px;label:@tr("自定义");has-submenu:false;clicked=>{root.pending-profile-popup="add-custom";profile-add-menu.close();}}
         }}
     }
+    // add.dart _toAdd: NamedUrlForm, one link or a line each.
+    function submit-link() {
+        root.add-attempted=true;
+        if !root.add-batch {
+            if root.import-link-issue(root.profile-source)=="" {
+                root.import-profile(root.profile-name,root.profile-source,root.add-age-key);
+                root.clear-link();
+                profile-add.close();
+            }
+        } else if root.import-links-check(root.add-links,true)[0]=="" {
+            root.import-links(root.add-links);
+            root.clear-link();
+            profile-add.close();
+        }
+    }
+    // A popup takes the focus as it shows, so the field asks a moment later.
+    property <bool> add-focus;
+    function clear-link() {root.profile-name="";root.profile-source="";root.add-age-key="";root.add-links="";root.add-attempted=false;root.add-batch=false;}
+    profile-add := PopupWindow {x:(root.width - 560px)/2;y:(root.height - self.height)/2;width:560px;height:min(root.height - 32px,add-body.preferred-height + 2px);close-policy:close-on-click-outside;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;add-body := VerticalLayout {padding:20px;spacing:14px;
+            HorizontalLayout {Heading {text:root.add-batch ? @tr("批量导入") : @tr("从链接导入");horizontal-stretch:1;vertical-alignment:center;}
+                Action {label:root.add-batch ? @tr("单条导入") : @tr("批量导入");clicked=>{root.add-batch=!root.add-batch;root.add-focus=true;root.add-attempted=false;if root.add-batch && root.add-links=="" {root.add-links=root.profile-source;}}}}
+            if !root.add-batch: Caption {text:@tr("名称");}
+            if !root.add-batch: LineEdit {placeholder-text:@tr("可选");text<=>root.profile-name;}
+            if !root.add-batch: Caption {text:@tr("链接");}
+            if !root.add-batch: VerticalLayout {link-edit := LineEdit {placeholder-text:@tr("订阅链接或代理分享链接");text<=>root.profile-source;accepted=>{root.submit-link();}}Timer {interval:1ms;running:root.add-focus;triggered=>{root.add-focus=false;link-edit.focus();}}}
+            if !root.add-batch: Caption {text:@tr("age 私钥");}
+            if !root.add-batch: LineEdit {input-type:password;placeholder-text:@tr("可选");text<=>root.add-age-key;accepted=>{root.submit-link();}}
+            if !root.add-batch && root.add-attempted && root.import-link-issue(root.profile-source)!="": Caption {text:I18n.t(root.import-link-issue(root.profile-source));color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;}
+            if root.add-batch: VerticalLayout {links-edit := TextEdit {height:200px;text<=>root.add-links;placeholder-text:@tr("每行一个链接");font-size:13px * Appearance.text-scale;}Timer {interval:1ms;running:root.add-focus;triggered=>{root.add-focus=false;links-edit.focus();}}}
+            if root.add-batch && root.add-check.length == 2 && root.add-check[0] != "": Caption {text:I18n.t(root.add-check[0]);color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;}
+            if root.add-batch && root.add-check.length == 2 && root.add-check[0] == "" && root.add-check[1] != "": Caption {text:I18n.t(root.add-check[1]);}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-add.close();}}
+                Action {label:root.importing ? @tr("正在导入…") : @tr("导入");primary:true;enabled:!root.busy && !root.importing;clicked=>{root.submit-link();}}}
+        }}
+    }
+    // application.dart _initLink: a clash://install-config link asks first.
+    profile-link-offer := PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(480px,root.width - 32px);height:min(root.height - 32px,offer-body.preferred-height + 2px);close-policy:no-auto-close;
+        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;offer-body := VerticalLayout {padding:20px;spacing:14px;
+            Heading {text:@tr("添加配置");}
+            Caption {text:@tr("是否要通过这个链接创建配置？");wrap:word-wrap;}
+            Rectangle {height:min(offer-url.preferred-height,160px);clip:true;offer-url := Text {y:0px;width:parent.width;height:parent.height;text:root.link-offer;color:Theme.accent;font-size:14px * Appearance.text-scale;wrap:char-wrap;overflow:elide;}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
+                Action {label:@tr("取消");clicked=>{root.close-link-offer(false);}}
+                Action {label:@tr("确定");primary:true;clicked=>{root.close-link-offer(true);}}}
+        }}
+    }
+    in-out property <string> link-offer;
+    callback link-answered(bool);
+    function close-link-offer(accepted:bool) {profile-link-offer.close();root.link-answered(accepted);}
+    public function link-offered() -> bool {return profile-link-offer.is-open;}
+    public function offer-link(url:string) {root.link-offer=url;profile-link-offer.show();}
     profile-age-key-popup := PopupWindow {x:(root.width - min(480px, root.width - 32px))/2;y:(root.height - 260px)/2;width:min(480px, root.width - 32px);height:260px;close-policy:no-auto-close;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:12px;
             Heading {text:@tr("配置已加密");}
@@ -3670,10 +3714,13 @@ export component AppWindow inherits Window {
     function open-live-status() { live-status.show(); }
     function open-profile-age-key-popup() { profile-age-key-popup.show(); }
     function open-profile-file-popup() { profile-file-popup.show(); }
+    function open-profile-add-menu() { profile-add-menu.show(); }
+    function open-profile-add() { root.add-attempted = false; root.add-focus = true; profile-add.show(); }
     function open-profile-editor() { profile-editor.show(); }
     function open-configuration-popup() { configuration-popup.show(); }
     public function escape-dialog() -> bool {
         if DragSort.cancel() { return true; }
+        if profile-link-offer.is-open { root.close-link-offer(false); return true; }
         if ua-entry.is-open { ua-entry.close(); return true; }
         if mitm-enable-confirm.is-open { mitm-enable-confirm.close(); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }

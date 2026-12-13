@@ -35,6 +35,8 @@ tokio = { version = "=1.54.1", features = ["rt", "time", "net"] }
 flate2 = "=1.1.10"
 chrono = "=0.4.45"
 qrcode = { version = "=0.14.1", default-features = false, features = ["svg"] }
+# app_links.rs: the profile link in a picture of a QR code.
+rqrr = { version = "=0.11.0", default-features = false }
 zip = { version = "0.6.6", default-features = false, features = ["deflate"] }
 rcgen = { version = "=0.13.2", default-features = false, features = ["ring", "pem", "x509-parser"] }
 ring = "=0.17.14"

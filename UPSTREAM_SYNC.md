@@ -490,3 +490,13 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `EdgeDraggingAutoScroller`、`_SortHandleState.didUpdateWidget` → `ui/sort.slint:SortScroll`（每个列表上盖一层）：被拖的行伸出列表边缘时自动滚动，伸出越多越快；其余行以 250ms 动画让位；键盘移动时该行保持可见。长列表只保留可见的行，起拖的行滚出后由 `SortScroll` 接手指针，并以一张只含名称的卡片代替原行。
 - 差异：行高不一的列表（Hosts、用户代理）按被拖行的高度换算目标位置；策略组成员只在同一段内移动。
 - 验证：60 条规则的长列表在离屏画面里拖出边缘滚动、起拖行被卸载后继续拖动并提交、拒绝后归位、Esc 取消、键盘移动后滚入可见（`--render-configuration-preview`）。未在真实窗口里用鼠标试过。
+
+## 添加配置菜单、二维码与一键导入链接（2026-12-13）
+
+此前这些功能没有移植，也没有列为缺口，属于漏记。
+
+- `views/profiles/add.dart:AddProfileMenu` → `ui/app.slint:profile-add-menu`：二维码、文件、链接、自定义四项，取代原来合在一起的“添加配置”对话框。文件直接打开选择器；“从链接导入”（`NamedUrlForm`）提交前检查链接（`link_import.rs:link_issue`），回车提交，提交后清空。
+- `common/picker.dart:pickerConfigQRCode`、`common/link.dart:profileUrlFromQrCodes` → `src/app_links.rs:read_picture / profile_link`：从图片识别二维码，接受订阅链接、分享链接与 `clash://install-config`。原版桌面端同样只支持图片，不用摄像头；识别改用 `rqrr`（原版为 mobile_scanner），另支持深底浅码和透明底。
+- `common/protocol.dart`、`common/link.dart:LinkManager`、`application.dart:_initLink`、rust_api `launch` 与 `window/link.rs` → `src/app_links.rs`：注册 `clash` / `clashmeta` / `flclash`，收到链接后显示窗口、列出完整地址并询问，确认后才下载。已在运行时，第二次启动把链接写入数据目录 `links/` 交给前者，读出即删（原版用 WM_COPYDATA）。
+- 差异：原版每次启动都重新占用这三个协议；这里若协议已属于另一个仍存在的程序（尤其是原版 FlClash）就保持不变，只在未注册、原程序已不存在或属于本程序旧版本时注册。链接地址只接受 http / https。
+- 不适用：`link_receiver.dart`（从手机发送）只在电视端显示，`pages/scan.dart`（摄像头扫描）只在移动端使用。

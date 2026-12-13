@@ -23,6 +23,18 @@ fn valid(link: &str) -> bool {
     is_share_link(link) || url_issue(link).is_none()
 }
 
+/// _toAdd's urlValidator: what keeps a single link from being added.
+pub fn link_issue(link: &str) -> String {
+    let link = link.trim();
+    if link.is_empty() {
+        "链接不能为空".into()
+    } else if valid(link) {
+        String::new()
+    } else {
+        "不是有效的订阅链接或代理分享链接".into()
+    }
+}
+
 /// parseUrlInput: a share link keeps its line, whose name may hold spaces.
 pub fn parse(text: &str, existing: &HashSet<String>) -> ParsedUrls {
     parse_lines(text, existing, is_share_link, valid)

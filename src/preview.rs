@@ -5376,8 +5376,57 @@ fn layout_examples(
         return Err("profile sort save did not dispatch the dragged order".into());
     }
 
+    // AddProfileMenu: a picture or a file goes to its picker, a link to the form.
+    let sources = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let capture = sources.clone();
+    app.on_add_profile_from(move |source| capture.borrow_mut().push(source.into()));
+    let settle = |name: &str| -> Result<(), Box<dyn std::error::Error>> {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        frame(app, surface, dir, name)?;
+        frame(app, surface, dir, name)
+    };
     click(1138.0, 48.0);
-    frame(app, surface, dir, "profile-add-layout")?;
+    frame(app, surface, dir, "profile-add-menu-layout")?;
+    click(1040.0, 107.0);
+    settle("profile-add-menu-closed-layout")?;
+    click(1138.0, 48.0);
+    click(1040.0, 153.0);
+    settle("profile-add-menu-closed-layout")?;
+    assert_eq!(*sources.borrow(), ["qr", "file"]);
+    app.on_import_link_issue(|link| crate::link_import::link_issue(&link).into());
+    let imported = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let capture = imported.clone();
+    app.on_import_profile(move |_, link, _| capture.borrow_mut().push(link.into()));
+    click(1138.0, 48.0);
+    click(1040.0, 199.0);
+    settle("profile-add-layout")?;
+    let enter: slint::SharedString = slint::platform::Key::Return.into();
+    app.window().dispatch_event(WindowEvent::KeyPressed { text: enter.clone() });
+    app.window().dispatch_event(WindowEvent::KeyReleased { text: enter.clone() });
+    frame(app, surface, dir, "profile-add-empty-layout")?;
+    assert!(imported.borrow().is_empty(), "an empty link stays in the form");
+    app.set_profile_source("https://sub.example.invalid/one".into());
+    app.window().dispatch_event(WindowEvent::KeyPressed { text: enter.clone() });
+    app.window().dispatch_event(WindowEvent::KeyReleased { text: enter });
+    frame(app, surface, dir, "profile-add-sent-layout")?;
+    assert_eq!(*imported.borrow(), ["https://sub.example.invalid/one"]);
+    assert_eq!(app.get_profile_source(), "", "the next form starts empty");
+    // _initLink: a clash:// link asks before anything is fetched.
+    let answers = Rc::new(std::cell::RefCell::new(Vec::<bool>::new()));
+    let capture = answers.clone();
+    app.on_link_answered(move |accepted| capture.borrow_mut().push(accepted));
+    app.invoke_offer_link(format!("https://sub.example.invalid/api/v1/client/subscribe?token={}", "0123456789abcdef".repeat(4)).into());
+    settle("profile-link-offer-layout")?;
+    assert!(app.invoke_link_offered());
+    assert!(app.invoke_escape_dialog(), "Escape declines");
+    assert!(!app.invoke_link_offered());
+    app.invoke_offer_link("https://sub.example.invalid/two".into());
+    settle("profile-link-offer-short-layout")?;
+    click(770.0, 470.0);
+    assert_eq!(*answers.borrow(), [false, true]);
+    click(1138.0, 48.0);
+    click(1040.0, 199.0);
+    settle("profile-add-layout")?;
     // NamedUrlForm's batch: the count, then the lines at fault.
     app.on_import_links_check(|text, attempted| {
         crate::link_import_check(&text, attempted, &std::collections::HashSet::from(["https://sub.example.invalid/held".to_string()]))
