@@ -10,7 +10,8 @@ import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnS
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
 import { StartupErrorView } from "startup-error.slint";
 import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint";
-import { Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverTile, Toggle } from "dashboard.slint";
+import { CardChip, CardHeader, CardSurface, CardTap, Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, ModeCard, NetworkSpeedCard, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverCard, TakeoverTile, Toggle } from "dashboard.slint";
+import { AddCardRow, CardBadge, CardSort } from "card_sort.slint";
 import { RuleTypes, Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
@@ -606,6 +607,132 @@ component DashboardStat inherits Rectangle {
     }
     touch := TouchArea {mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
+// What the narrow window's cards show beside the Dash global.
+struct CardState {suspended:bool,busy:bool,setup:bool,connected:bool,mode:string,system-proxy:bool,tun:bool,ip:string,port:string,connections:string,recent:string,dns:string,groups:[SummaryGroup],timeouts:int}
+// widget_registry.dart DashboardWidget.card, at the mobile density.
+component MobileCard inherits VerticalLayout {
+    in property <string> card;
+    in property <CardState> state;
+    in property <string> uptime;
+    callback act(string,string);
+    if root.card=="currentOutbound": OutboundCard {mobile:true;suspended:root.state.suspended;uptime:root.uptime;enabled:!root.state.busy;setup:root.state.setup;
+        toggle=>{root.act("toggle","");}
+        open-ip=>{Dash.open-ip(Dash.ip,"");}
+    }
+    if root.card=="networkSpeed": NetworkSpeedCard {}
+    if root.card=="outboundMode": ModeCard {mode:root.state.mode;enabled:root.state.connected && !root.state.busy;choose(mode)=>{root.act("mode",mode);}}
+    if root.card=="networkTakeover": TakeoverCard {port:root.state.port;system-proxy:root.state.system-proxy;proxy-enabled:!root.state.busy && (root.state.connected || root.state.system-proxy);tun:root.state.tun;tun-enabled:root.state.connected && !root.state.busy;
+        toggle-proxy=>{root.act("system-proxy","");}
+        toggle-tun=>{root.act("tun","");}
+    }
+    if root.card=="serviceStatus": ServiceCard {mobile:true;}
+    if root.card=="profiles": ProfileCard {mobile:true;busy:root.state.busy;open=>{root.act("profile","");}switch=>{root.act("switch-profile","");}sync=>{root.act("sync-profile","");}}
+    if root.card=="proxyGroups": CardSurface {mobile:true;accessible-role:groupbox;accessible-label:@tr("策略组");
+        if root.state.groups.length>0: CardTap {label:@tr("策略组");clicked=>{root.act("groups","");}}
+        VerticalLayout {padding:18px;padding-left:20px;padding-right:20px;spacing:12px;
+            CardHeader {mobile:true;chevron:root.state.groups.length>0;icon:@image-url("icons/proxies.svg");title:@tr("策略组");
+                if root.state.timeouts>0: CardChip {label:@tr("{} 超时", root.state.timeouts);tone:2;}
+                Rectangle {horizontal-stretch:1;}
+            }
+            if root.state.groups.length>0: DashboardGroupsFigure {height:44px * max(1,Appearance.text-scale);groups:root.state.groups;connected:root.state.connected;}
+            if root.state.groups.length==0: VerticalLayout {padding-top:12px;padding-bottom:24px;DashboardGroupsEmpty {connected:root.state.connected;illustrated:true;}}
+        }
+    }
+    if root.card=="connectionStats": CardSurface {mobile:true;accessible-role:groupbox;accessible-label:@tr("连接统计");
+        HorizontalLayout {padding:8px;
+            DashboardStat {height:66px * max(1,Appearance.text-scale);count:root.state.connections;label:@tr("实时连接");clicked=>{root.act("feed","active");}}
+            DashboardStat {height:66px * max(1,Appearance.text-scale);count:root.state.recent;label:@tr("最近请求");clicked=>{root.act("feed","all");}}
+            DashboardStat {height:66px * max(1,Appearance.text-scale);count:root.state.dns;label:"DNS";clicked=>{root.act("feed","dns");}}
+        }
+    }
+    if root.card=="intranetIp": LanCard {mobile:true;ip:root.state.ip;port:root.state.port;enabled:!root.state.busy;allow-lan(on)=>{root.act("allow-lan",on ? "true" : "false");}}
+    if root.card=="memoryInfo": MemoryCard {mobile:true;}
+}
+// dashboard.dart _MobileDashboard and edit.dart DashboardEditor: the chosen
+// cards in one column. While editing each bobs in place, wears a remove badge
+// and drags to a new place, over the cards that can still be added.
+component MobileDashboard inherits Rectangle {
+    in property <CardState> state;
+    in property <string> uptime;
+    in property <length> gap;
+    callback act(string,string);
+    // dashboardMobileSideOf, less the page's own margin.
+    property <length> column:min(560px,self.width);
+    property <bool> dragging:CardSort.from>=0 && !CardSort.settling;
+    property <length> lifted-top:CardSort.from<0 ? 0px : CardSort.tops[CardSort.from] + CardSort.offset + view.content-y;
+    property <length> lifted-size:CardSort.from<0 ? 0px : CardSort.sizes[CardSort.from] - root.gap;
+    property <length> over:!root.dragging ? 0px : root.lifted-top<0px ? max(root.lifted-top,-20px) : root.lifted-top+root.lifted-size>root.height ? min(root.lifted-top+root.lifted-size - root.height,20px) : 0px;
+    init=>{CardSort.viewport=0px;if !CardSort.services && Dash.shown-count != 0 {Dash.shown-count=0;Dash.watch();}}
+    function scroll(to:length) {view.content-y=clamp(to,min(0px,root.height - view.content-height),0px);}
+    // EdgeDraggingAutoScroller, and _Presence._reveal while a card comes in.
+    Timer {interval:20ms;running:root.over!=0px;triggered=>{root.scroll(view.content-y - root.over);}}
+    property <bool> revealing;
+    Timer {interval:20ms;running:root.revealing;triggered=>{
+        if cards.height+view.content-y>root.height {root.scroll(root.height - cards.height);}
+    }}
+    Timer {interval:480ms;running:root.revealing;triggered=>{root.revealing=false;}}
+    property <string> entering:CardSort.entering;
+    changed entering=>{if root.entering!="" {root.revealing=true;}}
+    Timer {interval:30ms;running:CardSort.entering!="";triggered=>{CardSort.entering="";}}
+    Timer {interval:460ms;running:CardSort.leaving!="";triggered=>{CardSort.part();}}
+    Timer {interval:200ms;running:CardSort.settling;triggered=>{CardSort.settle();}}
+    Timer {interval:40ms;running:CardSort.editing;triggered=>{CardSort.phase=mod(animation-tick(),3.6s)/3.6s;}}
+    view := ScrollView {
+        // The scrollbar stands in the page's margin, beside the cards.
+        x:0px;width:root.width+14px;height:100%;
+        changed content-y=>{CardSort.viewport=self.content-y;if CardSort.from>=0 {CardSort.follow(CardSort.pointer);}}
+        VerticalLayout {
+            width:root.width;padding-left:(root.width - root.column)/2;padding-right:self.padding-left;alignment:start;
+            cards := VerticalLayout {
+                for card[index] in CardSort.cards: slot := Rectangle {
+                    property <bool> gone:CardSort.leaving==card || CardSort.entering==card;
+                    property <bool> held:CardSort.from==index;
+                    property <float> room:self.gone ? 0 : 1;
+                    animate room {duration:260ms;delay:slot.gone ? 200ms : 0ms;easing:cubic-bezier(0.215,0.61,0.355,1);}
+                    property <float> appear:self.gone ? 0 : 1;
+                    animate appear {duration:200ms;delay:slot.gone ? 0ms : 260ms;easing:cubic-bezier(0.215,0.61,0.355,1);}
+                    property <length> step:CardSort.shift(index);
+                    animate step {duration:CardSort.from>=0 ? 250ms : 0ms;easing:ease-in-out;}
+                    property <length> bob:CardSort.editing && !self.held ? 1.25px*cos(CardSort.phase*360deg*(mod(index,3)==0 ? 6 : mod(index,3)==1 ? 7 : 5) + index*97.4deg) : 0px;
+                    height:(face.preferred-height+root.gap)*self.room;
+                    clip:self.room<1;
+                    init=>{CardSort.place(index,self.y,self.height);}
+                    changed y=>{CardSort.place(index,self.y,self.height);}
+                    changed height=>{CardSort.place(index,self.y,self.height);}
+                    Rectangle {
+                        y:slot.step+slot.bob;height:face.preferred-height;opacity:slot.appear;visible:!slot.held;
+                        face := MobileCard {width:parent.width;height:self.preferred-height;card:card;state:root.state;uptime:root.uptime;act(kind,value)=>{root.act(kind,value);}}
+                    }
+                    // AbsorbPointer and ReorderDragStartListener.
+                    if CardSort.editing: TouchArea {
+                        height:slot.height - root.gap;mouse-cursor:self.pressed ? grabbing : grab;
+                        moved=>{CardSort.follow(self.absolute-position.y+self.mouse-y);}
+                        pointer-event(event)=>{
+                            if event.kind==PointerEventKind.down && event.button==PointerEventButton.left {CardSort.hold(index,card,self.absolute-position.y+self.mouse-y);}
+                            if event.kind==PointerEventKind.cancel {CardSort.cancel();}
+                            if event.kind==PointerEventKind.up && event.button==PointerEventButton.left {CardSort.drop();}
+                        }
+                        if card!="currentOutbound" && !slot.held: CardBadge {x:parent.width - 28px;y:slot.step+slot.bob;opacity:slot.appear;icon:@image-url("icons/minus.svg");label:@tr("移除")+" "+CardSort.label(card);
+                            background:LiveColors.error-container;ink:LiveColors.on-error-container;clicked=>{CardSort.remove(card);}}
+                    }
+                }
+            }
+            if CardSort.editing && CardSort.addable.length>0: VerticalLayout {padding-top:14px;spacing:8px;
+                HorizontalLayout {padding:8px;padding-top:4px;padding-bottom:2px;Caption {text:@tr("可添加");font-weight:600;}}
+                for card in CardSort.addable: AddCardRow {card:card;fill:Theme.card;text:Theme.text;muted:Theme.muted;accent:Theme.accent;on-accent:Theme.on-accent;}
+            }
+            Rectangle {height:CardSort.editing ? 16px : 0px;}
+        }
+    }
+    // _LiftedCard rides over the rest.
+    if CardSort.from>=0: Rectangle {
+        property <length> top:root.lifted-top;
+        animate top {duration:CardSort.settling ? 200ms : 0ms;easing:ease-out;}
+        x:(root.width - root.column)/2;y:self.top;width:root.column;height:root.lifted-size;border-radius:30px;background:Theme.card;
+        drop-shadow-color:#00000038;drop-shadow-blur:24px;drop-shadow-offset-y:10px;
+        MobileCard {width:100%;height:100%;card:CardSort.card;state:root.state;uptime:root.uptime;}
+    }
+}
 component DashboardGroups inherits Rectangle {
     in property <[SummaryGroup]> groups;
     in property <bool> compact;
@@ -864,7 +991,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { CardSort, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     // WindowCaptionController.togglePin: for this run only.
     in-out property <bool> window-pinned;
@@ -994,6 +1121,9 @@ export component AppWindow inherits Window {
     property <length> dashboard-summary-min: (root.dashboard-compact ? 112px : 120px) * root.dashboard-grow;
     // Whether the tables have their room, or the summary cards replace them.
     out property <bool> dashboard-tables: true;
+    // DashboardDensity.mobile: the chosen cards in one column.
+    out property <bool> dashboard-mobile: root.dashboard-room < 640px;
+    changed dashboard-mobile => { if !root.dashboard-mobile { CardSort.done(); } }
     in-out property <int> dashboard-feed:0;
     in property <[RequestColumn]> dashboard-live-columns;
     in property <[RequestColumn]> dashboard-recent-columns;
@@ -1985,7 +2115,7 @@ export component AppWindow inherits Window {
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
                 if root.page == 21: Action {label:@tr("返回交换记录");clicked=>{root.go-to(19);}}
                 if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27: Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.close-request-search();}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
@@ -2113,7 +2243,8 @@ export component AppWindow inherits Window {
                 if root.busy && root.page != 1 && root.page!=3 && root.page!=15: Caption { text: @tr("处理中…"); vertical-alignment: center; }
                 // LiveStatusButton: the core's phase; a running core alone
                 // leaves a check. It opens the status card.
-                if root.page == 0: Rectangle { width:root.live-pill-count > 1 ? 68px : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:@tr("实时状态");
+                if root.page == 0 && CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/check.svg");label:@tr("完成");clicked=>{CardSort.done();}}
+                if root.page == 0 && !CardSort.editing: Rectangle { width:root.live-pill-count > 1 ? 68px : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:@tr("实时状态");
                     background: root.live-top-consent ? LiveColors.warning-container : root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? Theme.accent : LiveColors.success-container;
                     if root.live-top-consent: Image { source:@image-url("icons/puzzle.svg"); colorize:LiveColors.on-warning-container; width:22px; height:22px; x:11px; y:11px; }
                     if !root.live-top-consent && root.core-phase == "starting": Image { source:@image-url("icons/spinner.svg"); colorize:white; width:20px; height:20px; x:12px; y:12px; transform-rotation:root.core-turn; }
@@ -2122,6 +2253,7 @@ export component AppWindow inherits Window {
                     if root.live-pill-count > 1: Text { x:38px; height:parent.height; text:root.live-pill-count; vertical-alignment:center; font-weight:600; color:root.core-phase == "stopped" ? LiveColors.on-error-container : white; }
                     TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
                 }
+                if root.page == 0 && root.dashboard-mobile && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
             }
             if root.error-message != "" && root.page != 20: Card {
                 height:130px; border-color:#d98b86;
@@ -2144,7 +2276,25 @@ export component AppWindow inherits Window {
             // dashboard.dart _DesktopDashboard: four columns whose tables fill the
             // window; a window too short for the tables, and every two column one,
             // gets the summary cards, so no list scrolls inside a page that scrolls.
-            if root.page == 0: dashboard-scroll := ScrollView {
+            if root.page == 0 && root.dashboard-mobile: MobileDashboard {
+                vertical-stretch:1;gap:root.narrow ? 8px : 12px;uptime:root.uptime;
+                state:{suspended:root.on-demand-suspended,busy:root.busy,setup:root.needs-setup,connected:root.connected,mode:root.mode,system-proxy:root.system-proxy,tun:root.tun,ip:root.local-ip,port:root.proxy-port,
+                    connections:root.connection-count,recent:root.recent-count,dns:root.dns-count,groups:root.group-summary,timeouts:root.group-timeouts};
+                init=>{root.dashboard-tables=false;}
+                act(kind,value)=>{
+                    if kind=="toggle" {root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : root.needs-setup ? "setup" : "start");}
+                    else if kind=="mode" {if value!=root.mode {root.set-mode(value);}}
+                    else if kind=="system-proxy" || kind=="tun" {root.action(kind);}
+                    else if kind=="allow-lan" {Dash.tool("save-general","{\"allow-lan\":"+value+"}","","");}
+                    else if kind=="profile" {root.open-dashboard-profile();}
+                    else if kind=="switch-profile" {root.go-to(2);}
+                    else if kind=="sync-profile" {root.profile-action(Dash.profile-id,"update");}
+                    else if kind=="groups" {root.open-proxy-picker("");}
+                    else if value=="dns" {root.go-to(16);}
+                    else {root.go-to(3);root.conn-event("status",value,"");}
+                }
+            }
+            if root.page == 0 && !root.dashboard-mobile: dashboard-scroll := ScrollView {
                 VerticalLayout {
                     page := Rectangle {
                         property <length> control-y:(root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-top + root.dashboard-gap);
@@ -2181,7 +2331,7 @@ export component AppWindow inherits Window {
                                 ip:root.local-ip;port:root.proxy-port;enabled:!root.busy;allow-lan(on)=>{Dash.tool("save-general",on ? "{\"allow-lan\":true}" : "{\"allow-lan\":false}","","");}
                             }
                             ProfileCard {x:(root.dashboard-column + root.dashboard-gap);y:page.middle-y;width:root.dashboard-column;height:root.dashboard-middle;compact:root.dashboard-compact;busy:root.busy;
-                                open=>{if !Dash.profile-present || Dash.profile-kind==3 {if Dash.profile-present {root.profile-action(Dash.profile-id,"extend");}else{root.go-to(2);}}else{Dash.open("profile");}}
+                                open=>{root.open-dashboard-profile();}
                                 switch=>{root.go-to(2);}
                                 sync=>{root.profile-action(Dash.profile-id,"update");}
                             }
@@ -3806,10 +3956,17 @@ export component AppWindow inherits Window {
         }
         root.page = target; root.navigate(target);
     }
+    public function open-dashboard-profile() {
+        if !Dash.profile-present { root.go-to(2); }
+        else if Dash.profile-kind == 3 { root.profile-action(Dash.profile-id, "extend"); }
+        else { Dash.open("profile"); }
+    }
     public function escape-back() -> bool {
         if DragSort.cancel() { return true; }
+        if CardSort.cancel() { return true; }
         if root.side-over { root.side-over = false; return true; }
         if root.consent-open || root.startup-error != "" || root.hotkey-recording || root.proxy-picker-open { return false; }
+        if root.page == 0 && CardSort.editing { CardSort.done(); return true; }
         if root.page == 1 && root.proxy-search-open { root.proxy-search-open = false; root.search = ""; root.search-changed(""); return true; }
         if (root.page == 3 || root.page == 15 || root.page == 16 || root.page == 24) && root.request-search-open { root.close-request-search(); return true; }
         if root.page == 5 && root.log-search-open { root.log-query = ""; root.log-search-open = false; root.log-event("search", ""); return true; }

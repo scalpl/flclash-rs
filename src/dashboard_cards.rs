@@ -263,15 +263,20 @@ fn svg(width: f32, height: f32, body: &str) -> Image {
 }
 
 /// The cookie behind the start button, cut to the card's end corners.
-fn decoration(width: f32, height: f32, radius: f32, compact: bool, running: bool) -> Image {
+fn decoration(width: f32, height: f32, radius: f32, density: i32, running: bool) -> Image {
     let shape = include_str!("../ui/icons/shape-cookie12.svg");
     let Some(path) = shape.split("d=\"").nth(1).and_then(|s| s.split('"').next()) else { return Image::default() };
-    let (size, top) = if compact { (250.0, -75.0) } else { (290.0, -87.0) };
+    // _OutboundMetrics: the size, the top at the design's height, the end.
+    let (size, top, design, end) = match density {
+        0 => (290.0, -87.0, 208.0, 64.0),
+        1 => (250.0, -75.0, 176.0, 64.0),
+        _ => (240.0, -66.0, height, 60.0),
+    };
     // The card's height grows with the text; the cookie stays centered on it.
-    let top = top + (height - if compact { 176.0 } else { 208.0 }) / 2.0;
+    let top = top + (height - design) / 2.0;
     // _decorationGrowth and _decorationTurn.
     let (grow, turn) = if running { (1.12, 30.0) } else { (1.0, 0.0) };
-    let center = (width + 64.0 - size / 2.0, top + size / 2.0);
+    let center = (width + end - size / 2.0, top + size / 2.0);
     svg(
         width,
         height,

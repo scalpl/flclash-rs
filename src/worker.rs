@@ -689,6 +689,7 @@ pub fn run(
                             | "proxy-locate"
                             | "request-preferences"
                             | "dashboard-preferences"
+                            | "dashboard-cards"
                             | "dashboard-probes"
                             | "dashboard-services"
                             | "dashboard-check"
@@ -3136,10 +3137,19 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
             }
+            // DashboardEditor._save: the cards this platform shows, in order.
+            "dashboard-cards" => {
+                let mut next = self.settings.clone();
+                next.dashboard_view.cards = self.settings.dashboard_view.cards.keeping_others(args);
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                return Ok(());
+            }
             // _syncShown / ServiceStatusSheet: what the window has on screen.
             "dashboard-probes" => {
                 let b = args.get(1).map(String::as_str).unwrap_or("");
-                self.shown_services = a.parse::<usize>().context("服务数量无效")?.clamp(1, 4);
+                self.shown_services = a.parse::<usize>().context("服务数量无效")?.min(4);
                 self.services_open = b == "true";
                 self.tick_probes();
                 return Ok(());
@@ -8019,6 +8029,21 @@ mod tests {
                 .dashboard_view,
             dashboard_prefs
         );
+        // The editor sends the cards it shows; Android's stays in its place,
+        // and neither edit touches the other's part.
+        commands
+            .send(Command::Tool("dashboard-cards".into(), vec!["memoryInfo".into(), "currentOutbound".into(), "networkSpeed".into()]))
+            .unwrap();
+        let cards = loop {
+            let snapshot = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert!(snapshot.error_message.is_empty(), "{}", snapshot.error_message);
+            if snapshot.settings.dashboard_view.cards != dashboard_prefs.cards {
+                break snapshot.settings.dashboard_view;
+            }
+        };
+        assert_eq!(cards.cards.names(), ["memoryInfo", "currentOutbound", "networkSpeed", "vpnButton"]);
+        assert_eq!(cards.widths, dashboard_prefs.widths);
+        assert_eq!(Store { dir: dir.clone() }.settings().unwrap().dashboard_view, cards);
         let prefs = crate::request_view::Preferences {
             // Display preference coverage continues below the behavior checks.
             style: "表格".into(),

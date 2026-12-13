@@ -13,6 +13,8 @@ pub struct Preferences {
     pub service_order: Vec<String>,
     pub disabled_services: Vec<String>,
     pub hide_ip: bool,
+    /// appSetting.dashboardWidgets: the narrow window's cards.
+    pub cards: crate::dashboard_list::Cards,
 }
 impl Preferences {
     pub fn validate(&self) -> anyhow::Result<()> {

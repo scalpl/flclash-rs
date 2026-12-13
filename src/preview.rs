@@ -3967,6 +3967,230 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// The narrow window's single column of cards, and their editor.
+pub fn render_cards(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::{dashboard_cards as cards, dashboard_list as list, CardSort};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    crate::flags::install(&app);
+    dashboard_cards(&app);
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = calls.clone();
+    cards::install(&app, move |action, args| sink.borrow_mut().push(format!("{action} {}", args.join(" "))));
+    let saved = Rc::new(std::cell::RefCell::new(list::Cards::default()));
+    let keep = saved.clone();
+    let mut everything = list::Cards::default().shown();
+    everything.push("memoryInfo".into());
+    list::install(&app, &list::Cards::read(&Some(everything)), move |shown| {
+        let next = keep.borrow().keeping_others(&shown);
+        *keep.borrow_mut() = next;
+    });
+    let sink = calls.clone();
+    app.on_action(move |action| sink.borrow_mut().push(action.into()));
+    let sink = calls.clone();
+    app.on_set_mode(move |mode| sink.borrow_mut().push(format!("mode {mode}")));
+    app.set_connected(true);
+    app.set_needs_setup(false);
+    app.set_mode("rule".into());
+    app.set_system_proxy(true);
+    app.set_connection_count("38".into());
+    app.set_recent_count("1,204".into());
+    app.set_dns_count("562".into());
+    let groups: Vec<_> = ["节点选择", "自动选择", "流媒体", "Apple", "游戏"]
+        .iter()
+        .map(|name| crate::SummaryGroup { name: (*name).into(), now: "香港 01".into(), initial: name.chars().next().unwrap().to_string().into(), ..Default::default() })
+        .collect();
+    app.set_group_summary(ModelRc::new(VecModel::from(groups)));
+    app.set_group_timeouts(1);
+    let sort = app.global::<CardSort>();
+    let shown = || sort.get_cards().iter().map(|c| c.to_string()).collect::<Vec<_>>();
+    let event = |kind: &str, x: f32, y: f32| {
+        use slint::platform::{PointerEventButton::Left as button, WindowEvent as E};
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(match kind {
+            "move" => E::PointerMoved { position },
+            "down" => E::PointerPressed { position, button },
+            _ => E::PointerReleased { position, button },
+        });
+    };
+    let click = |x: f32, y: f32| {
+        for kind in ["move", "down", "up"] {
+            event(kind, x, y);
+        }
+    };
+    let wait = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
+    let settled = |name: &str| -> Result<(), Box<dyn std::error::Error>> {
+        for _ in 0..6 {
+            frame(&app, &surface, dir, name)?;
+            wait(110);
+        }
+        frame(&app, &surface, dir, name)
+    };
+    // Tall enough for the whole column, in both tones.
+    surface.set_size(PhysicalSize::new(380, 2000));
+    app.show()?;
+    settled("cards")?;
+    assert!(app.get_dashboard_mobile());
+    assert!(!app.get_dashboard_tables());
+    assert_eq!(app.global::<crate::Dash>().get_shown_count(), 2);
+    app.set_dark(true);
+    settled("cards-dark")?;
+    app.set_dark(false);
+    app.global::<crate::Appearance>().set_text_scale(1.2);
+    settled("cards-large-text")?;
+    app.global::<crate::Appearance>().set_text_scale(1.0);
+    // The threshold counts the sidebar and the page's margins.
+    surface.set_size(PhysicalSize::new(691, 740));
+    settled("cards-691")?;
+    assert!(app.get_dashboard_mobile());
+    surface.set_size(PhysicalSize::new(692, 740));
+    settled("cards-692")?;
+    assert!(!app.get_dashboard_mobile());
+    surface.set_size(PhysicalSize::new(380, 740));
+    settled("cards-window")?;
+
+    // Editing: the pencil, a drag past the next two cards, a badge, an add.
+    click(342.0, 62.0);
+    assert!(sort.get_editing());
+    settled("cards-editing")?;
+    let top = |card: &str| {
+        let at = shown().iter().position(|c| c == card).unwrap();
+        90.0 + sort.get_tops().row_data(at).unwrap() + sort.get_viewport()
+    };
+    let size = |card: &str| sort.get_sizes().row_data(shown().iter().position(|c| c == card).unwrap()).unwrap();
+    assert_eq!(top("networkSpeed") - top("currentOutbound"), size("currentOutbound"));
+    calls.borrow_mut().clear();
+    let y = top("currentOutbound") + 20.0;
+    event("move", 120.0, y);
+    event("down", 120.0, y);
+    let far = size("networkSpeed") + size("outboundMode") * 0.6;
+    for step in 1..=6 {
+        event("move", 120.0, y + far * step as f32 / 6.0);
+    }
+    settled("cards-dragging")?;
+    event("up", 120.0, y + far);
+    settled("cards-dropped")?;
+    assert_eq!(shown()[..3], ["networkSpeed", "outboundMode", "currentOutbound"]);
+    assert_eq!(saved.borrow().names()[..4], ["networkSpeed", "outboundMode", "vpnButton", "currentOutbound"]);
+    assert!(calls.borrow().is_empty(), "a drag presses nothing: {:?}", calls.borrow());
+    // Escape puts a held card back, and then leaves the editor.
+    let y = top("networkSpeed") + 40.0;
+    event("move", 120.0, y);
+    event("down", 120.0, y);
+    event("move", 120.0, y + 260.0);
+    settled("cards-held")?;
+    assert!(app.invoke_escape_back());
+    event("up", 120.0, y + 260.0);
+    settled("cards-put-back")?;
+    assert_eq!(shown()[0], "networkSpeed");
+    assert!(sort.get_editing());
+
+    // A held card at the edge scrolls the rest under it.
+    let y = top("networkSpeed") + 40.0;
+    event("move", 120.0, y);
+    event("down", 120.0, y);
+    event("move", 120.0, 640.0);
+    event("move", 120.0, 650.0);
+    for _ in 0..70 {
+        frame(&app, &surface, dir, "cards-edge")?;
+        wait(22);
+    }
+    assert!(sort.get_viewport() < -300.0, "{}", sort.get_viewport());
+    event("up", 120.0, 650.0);
+    settled("cards-edge-dropped")?;
+    assert!(shown().iter().position(|c| c == "networkSpeed").unwrap() > 3, "{:?}", shown());
+
+    // Removing, down to the card that stays; then adding one back.
+    surface.set_size(PhysicalSize::new(380, 2000));
+    settled("cards-tall")?;
+    click(362.0, top("outboundMode") + 14.0);
+    frame(&app, &surface, dir, "cards-removing-start")?;
+    wait(120);
+    frame(&app, &surface, dir, "cards-removing")?;
+    settled("cards-removed")?;
+    assert!(!shown().contains(&"outboundMode".to_string()));
+    assert_eq!(sort.get_addable().iter().collect::<Vec<_>>(), ["outboundMode"]);
+    calls.borrow_mut().clear();
+    for card in shown() {
+        if card != list::OUTBOUND {
+            click(362.0, top(&card) + 14.0);
+            settled("cards-emptying")?;
+        }
+    }
+    assert_eq!(shown(), [list::OUTBOUND]);
+    assert!(!sort.get_services());
+    click(362.0, top(list::OUTBOUND) + 14.0);
+    settled("cards-only-outbound")?;
+    assert_eq!(shown(), [list::OUTBOUND]);
+    surface.set_size(PhysicalSize::new(380, 740));
+    settled("cards-addable")?;
+    let first = 90.0 + size(list::OUTBOUND) + 14.0 + 31.0 + 32.0;
+    click(42.0, first);
+    frame(&app, &surface, dir, "cards-adding-start")?;
+    settled("cards-added")?;
+    assert_eq!(shown(), [list::OUTBOUND, "networkSpeed"]);
+    assert_eq!(saved.borrow().shown(), shown());
+    assert!(app.invoke_escape_back());
+    settled("cards-done")?;
+    assert!(!sort.get_editing());
+
+    // Out of the editor the cards work: a mode, a switch, the whole card.
+    let all = list::Cards::default();
+    *saved.borrow_mut() = all.clone();
+    list::apply(&app, &all);
+    surface.set_size(PhysicalSize::new(380, 2000));
+    settled("cards-restored")?;
+    calls.borrow_mut().clear();
+    click(300.0, top("outboundMode") + 80.0);
+    click(320.0, top("networkTakeover") + 18.0 + 26.0 + 12.0 + 29.0);
+    click(320.0, top("intranetIp") + size("intranetIp") - 8.0 - 18.0 - 29.0);
+    assert_eq!(*calls.borrow(), ["mode direct", "system-proxy", "save-general {\"allow-lan\":true}"], "{:?}", calls.borrow());
+    click(120.0, top("serviceStatus") + 80.0);
+    assert_eq!(app.global::<crate::Dash>().get_sheet(), "services");
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    frame(&app, &surface, dir, "cards-sheet-closed")?;
+    click(120.0, top("profiles") + 110.0);
+    assert_eq!(app.global::<crate::Dash>().get_sheet(), "profile");
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    frame(&app, &surface, dir, "cards-sheet-closed")?;
+    click(60.0, top("connectionStats") + 40.0);
+    assert_eq!(app.get_page(), 3);
+    app.set_page(0);
+
+    // Nothing running, no profile, no groups; and longer words.
+    let mut none = crate::worker::Snapshot::default();
+    none.settings.dashboard_view.cards = all;
+    app.set_connected(false);
+    app.set_local_ip("—".into());
+    app.set_proxy_port("—".into());
+    app.set_group_summary(ModelRc::new(VecModel::default()));
+    app.set_group_timeouts(0);
+    cards::apply(&app, &none);
+    settled("cards-stopped")?;
+    app.set_connected(true);
+    cards::apply(&app, &dashboard_sample());
+    for code in ["en", "ru"] {
+        app.set_locale(code.into());
+        crate::i18n::select(code);
+        slint::select_bundled_translation(code).unwrap();
+        let global = app.global::<crate::I18n>();
+        global.set_revision(global.get_revision() + 1);
+        settled(&format!("cards-{code}"))?;
+        sort.set_editing(true);
+        settled(&format!("cards-editing-{code}"))?;
+        sort.set_editing(false);
+    }
+    // A wider window has no editor.
+    sort.set_editing(true);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    settled("cards-desktop")?;
+    assert!(!sort.get_editing());
+    Ok(())
+}
+
 /// home.dart, navigation_bar.dart, navigation_dock.dart and sidebar.dart: the
 /// destinations beside, over and below the page as the window narrows.
 pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {

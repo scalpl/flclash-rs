@@ -1,0 +1,174 @@
+import { Appearance } from "appearance.slint";
+
+// The narrow window's cards (views/dashboard/dashboard.dart _MobileDashboard)
+// and their editor (edit.dart). src/dashboard_list.rs holds the saved list.
+export global CardSort {
+    // The shown cards in order, by their upstream names, and those to add.
+    in property <[string]> cards;
+    in property <[string]> addable;
+    // Whether the service card is among them: without it nothing is checked.
+    in property <bool> services: true;
+    in-out property <bool> editing;
+    // A card on its way in or out.
+    in-out property <string> entering;
+    in-out property <string> leaving;
+    // "move" CARD to a place, "remove" or "add".
+    callback edit(string, string, int);
+
+    // Each card's place and height with the gap below it, which the cards
+    // report: they are all of different heights.
+    in-out property <[length]> tops: [0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px];
+    in-out property <[length]> sizes: [0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px, 0px];
+
+    // The held card, -1 for none; the window's y where it was pressed and
+    // where the pointer is, and the viewport then and now.
+    in-out property <int> from: -1;
+    in-out property <string> card;
+    in-out property <length> start;
+    in-out property <length> pointer;
+    in-out property <length> from-viewport;
+    in-out property <length> viewport;
+    // Dropped: the card glides to its new place before the list takes it.
+    in-out property <bool> settling;
+    in-out property <length> offset;
+    in-out property <int> to;
+
+    // _Sway: one loop of 3.6 s.
+    in-out property <float> phase;
+
+    public function place(index: int, top: length, size: length) {
+        root.tops[index] = top;
+        root.sizes[index] = size;
+    }
+    // A card is passed once the held one's edge reaches its middle.
+    pure function passed(index: int) -> int {
+        return root.from < 0 || index == root.from || index >= root.cards.length ? 0
+            : index > root.from ? (root.tops[root.from] + root.offset + root.sizes[root.from] > root.tops[index] + root.sizes[index] / 2 ? 1 : 0)
+            : root.tops[root.from] + root.offset < root.tops[index] + root.sizes[index] / 2 ? -1 : 0;
+    }
+    pure function target() -> int {
+        return root.from + root.passed(0) + root.passed(1) + root.passed(2) + root.passed(3) + root.passed(4) + root.passed(5)
+            + root.passed(6) + root.passed(7) + root.passed(8) + root.passed(9) + root.passed(10) + root.passed(11);
+    }
+    /// How far a card steps aside for the held one.
+    public pure function shift(index: int) -> length {
+        return root.from < 0 || index == root.from ? 0px
+            : index > root.from && index <= root.to ? -root.sizes[root.from]
+            : index < root.from && index >= root.to ? root.sizes[root.from]
+            : 0px;
+    }
+    public function hold(index: int, card: string, pointer: length) {
+        if root.from >= 0 || root.leaving != "" || root.entering != "" { return; }
+        root.start = pointer;
+        root.pointer = pointer;
+        root.from-viewport = root.viewport;
+        root.offset = 0px;
+        root.to = index;
+        root.card = card;
+        root.settling = false;
+        root.from = index;
+    }
+    public function follow(pointer: length) {
+        if root.from < 0 || root.settling { return; }
+        root.pointer = pointer;
+        root.offset = clamp(pointer - root.start + root.from-viewport - root.viewport, -root.tops[root.from],
+            root.tops[root.cards.length - 1] + root.sizes[root.cards.length - 1] - root.tops[root.from] - root.sizes[root.from]);
+        root.to = root.target();
+    }
+    public function drop() {
+        if root.from < 0 || root.settling { return; }
+        root.settling = true;
+        root.offset = root.to > root.from ? root.tops[root.to] + root.sizes[root.to] - root.sizes[root.from] - root.tops[root.from]
+            : root.tops[root.to] - root.tops[root.from];
+    }
+    public function settle() {
+        root.settling = false;
+        if root.from >= 0 && root.to != root.from {
+            root.from = -1;
+            root.edit("move", root.card, root.to);
+        }
+        root.from = -1;
+        root.offset = 0px;
+    }
+    // Lands a card that is still on its way out.
+    public function part() {
+        if root.leaving != "" { root.edit("remove", root.leaving, 0); root.leaving = ""; }
+    }
+    public function remove(card: string) {
+        root.part();
+        root.leaving = card;
+    }
+    public function add(card: string) {
+        root.part();
+        root.entering = card;
+        root.edit("add", card, 0);
+    }
+    public function done() {
+        root.cancel();
+        root.part();
+        root.entering = "";
+        root.editing = false;
+    }
+    /// Escape puts the held card back.
+    public function cancel() -> bool {
+        if root.from < 0 { return false; }
+        root.from = -1;
+        root.offset = 0px;
+        root.settling = false;
+        return true;
+    }
+
+    // widget_registry.dart
+    public pure function label(card: string) -> string {
+        return card == "currentOutbound" ? @tr("状态") : card == "networkSpeed" ? @tr("网络速度") : card == "outboundMode" ? @tr("出站模式")
+            : card == "networkTakeover" ? @tr("网络接管") : card == "serviceStatus" ? @tr("服务状态") : card == "profiles" ? @tr("配置")
+            : card == "proxyGroups" ? @tr("策略组") : card == "connectionStats" ? @tr("连接统计") : card == "intranetIp" ? @tr("内网 IP") : @tr("内存信息");
+    }
+    public pure function about(card: string) -> string {
+        return card == "connectionStats" ? @tr("实时连接、最近请求、DNS查询") : card == "memoryInfo" ? @tr("应用与内核占用的内存") : "";
+    }
+    public pure function icon(card: string) -> image {
+        return card == "currentOutbound" ? @image-url("icons/status.svg") : card == "networkSpeed" ? @image-url("icons/speed.svg") : card == "outboundMode" ? @image-url("icons/split.svg")
+            : card == "networkTakeover" ? @image-url("icons/shuffle.svg") : card == "serviceStatus" ? @image-url("icons/radar.svg") : card == "profiles" ? @image-url("icons/profiles.svg")
+            : card == "proxyGroups" ? @image-url("icons/proxies.svg") : card == "connectionStats" ? @image-url("icons/connections.svg") : card == "intranetIp" ? @image-url("icons/devices.svg") : @image-url("icons/memory.svg");
+    }
+}
+
+// _RoundButton
+export component CardBadge inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <color> ink;
+    callback clicked;
+    width: 28px; height: 28px; border-radius: 14px;
+    accessible-role: button; accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Image { width: 16px; height: 16px; source: root.icon; colorize: root.ink; }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// _AddRow
+export component AddCardRow inherits Rectangle {
+    in property <string> card;
+    in property <color> fill;
+    in property <color> text;
+    in property <color> muted;
+    in property <color> accent;
+    in property <color> on-accent;
+    height: 64px * max(1, Appearance.text-scale);
+    border-radius: 22px;
+    background: root.fill.with-alpha(0.55);
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 8px; spacing: 12px;
+        VerticalLayout { alignment: center; CardBadge { background: root.accent; ink: root.on-accent; icon: @image-url("icons/plus.svg"); label: @tr("添加") + " " + CardSort.label(root.card); clicked => { CardSort.add(root.card); } } }
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 40px; height: 40px; border-radius: 14px; background: root.fill; Image { width: 20px; height: 20px; source: CardSort.icon(root.card); colorize: root.muted; } }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1; min-width: 0px; alignment: center;
+            Text { text: CardSort.label(root.card); color: root.text; font-size: 15px * Appearance.text-scale; font-weight: 600; overflow: elide; min-width: 0px; }
+            if CardSort.about(root.card) != "": Text { text: CardSort.about(root.card); color: root.muted; font-size: 12px * Appearance.text-scale; overflow: elide; min-width: 0px; }
+        }
+    }
+}

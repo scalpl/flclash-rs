@@ -615,6 +615,9 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(v) = field(app, "disabledServices") {
         settings.dashboard_view.disabled_services = v;
     }
+    if let Some(v) = field(app, "dashboardWidgets") {
+        settings.dashboard_view.cards = v;
+    }
     if let Some(v) = field(app, "hideIp") {
         settings.dashboard_view.hide_ip = v;
     }

@@ -417,7 +417,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/dashboard/layout.dart:DashboardDensity.of / dashboardColumnsOf`（除以文字缩放后 860 / 1040 宽、824 高的断点）→ `ui/app.slint` 的 `dashboard-room / dashboard-columns / dashboard-compact`。
 - `dashboard.dart:_DesktopDashboard`（行高 208 / 64 / 176，紧凑 176 / 56 / 152；列宽上限 440 并居中；两列顺序；`tablesFit / fills`）→ 仪表盘页 `page` 矩形按坐标排卡片，每张卡片只有一份。
 - `connections_table.dart:connectionsTableMinHeight` → `dashboard-tables-min`；`connection_stats.dart` → `DashboardStat`；`proxy_groups.dart:_GroupsHeader / _GroupsFigure / _IconStack / _GroupsEmpty / _GroupsEmptySummary` → `DashboardGroupsHeader / DashboardGroupsFigure / GroupBadge / DashboardGroupsEmpty`。
-- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局（单列、可编辑的卡片）未移植，仍用两列卡片（2026-12-13 起窗口可窄到 380）。
+- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局见“窄窗口仪表盘与卡片编辑”。
 
 ## 日志正文选择（2026-12-12）
 
@@ -524,3 +524,12 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 顺带修正：自定义页的分类按钮、自定义配置的工具行与表单输入框在窄窗口里超出边界；菜单行的说明过长时把名称挤没。
 - 差异：页面内容止于悬浮底栏上方（原版可滚到其下方）；选中块没有原版的弹性形变；收起状态的置顶按钮在侧栏底部，窄窗口在右上角；详情与选择弹层仍从右侧打开或居中，没有改为底部弹出。
 - 验证：`--render-navigation-preview` 断言三档宽度、收起 / 浮层 / Esc、拖动底栏与两种动画；其余离屏预览的窄窗口一律改为 380 宽逐页检查。未在真实窗口里拖动边框或观察动画流畅度。
+
+## 窄窗口仪表盘与卡片编辑（2026-12-13）
+
+- `views/dashboard/layout.dart:DashboardDensity.mobile`、`dashboard.dart:_MobileDashboard` → `ui/app.slint:dashboard-mobile / MobileDashboard / MobileCard`：内容区不足 640（含页边距，按文字缩放折算）时改为单列，最宽 560 居中；卡片按内容定高。
+- `widgets/*.dart` 的移动分支 → `ui/dashboard.slint` 各卡片的 `mobile` 属性，以及移动端独有的 `NetworkSpeedCard`（上传、下载并排）、`ModeCard`、`TakeoverCard`；策略组与连接统计卡片在 `MobileCard` 内。服务状态只显示并检测前两项，移除该卡片后不再为它检测。
+- `models/config.dart:dashboardWidgetsFromJson / defaultDashboardWidgets` → `src/dashboard_list.rs:Cards`：默认十项（内存信息需自行添加）、旧名称换算、退役名称与去重规则一致；存于仪表盘偏好，并随原版备份的 `dashboardWidgets` 导入、导出。安卓专用的 `vpnButton` 不显示，但保留原来的位置（`_keepingOtherPlatforms`）。
+- `views/dashboard/edit.dart:DashboardEditor` → `ui/card_sort.slint` 与 `MobileDashboard`：标题栏铅笔进入、对勾或 Esc 退出；按住卡片任意处拖动排序，到边缘自动滚动；右上角移除，下方“可添加”列表加回，移除与添加先后收放空间和淡入淡出，每次改动立即保存；“状态”卡片不可移除。窗口变宽时自动退出编辑。
+- 差异：软件渲染器不能旋转或缩放整张卡片，编辑时只保留 1.25px 的上下浮动，提起的卡片只加阴影；圆角 30（原版 34 的超椭圆）。
+- 验证：`--render-cards-preview` 断言 640 分界、拖动换位、Esc 放回、边缘滚动、逐张移除、加回、退出编辑后各卡片的操作，并检查深色、120% 文字与英文、俄文画面。未在真实窗口里用鼠标试过。

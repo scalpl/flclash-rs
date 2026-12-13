@@ -23,6 +23,7 @@ mod custom_import;
 mod custom_profiles;
 mod dashboard;
 mod dashboard_cards;
+mod dashboard_list;
 mod dashboard_ui;
 mod delay;
 mod event_core;
@@ -350,6 +351,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-cards-preview") {
+        return preview::render_cards(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-dashboard-preview") {
         return preview::render_dashboard(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -576,6 +582,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let cards_tx = command_tx.clone();
     let cards_weak = window.as_weak();
     dashboard_cards::install(&window, move |action, args| send(&cards_tx, Command::Tool(action.into(), args), &cards_weak));
+    let list_tx = command_tx.clone();
+    let list_weak = window.as_weak();
+    dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
+        send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)
+    });
     let join = std::thread::Builder::new()
         .name("mihomo-controller".into())
         .spawn(move || worker::run(store, settings, command_rx, snapshot_tx, worker_quit))?;
@@ -1356,6 +1367,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 dashboard_controller
                     .borrow_mut()
                     .preferences(&window, s.settings.dashboard_view.clone());
+                dashboard_list::apply(&window, &s.settings.dashboard_view.cards);
                 window.set_endpoint(s.settings.endpoint.as_str().into());
                 window.set_secret(s.settings.secret.as_str().into());
                 window.set_core_path(s.settings.core_path.into());

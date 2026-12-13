@@ -176,6 +176,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "serviceOrder": s.dashboard_view.service_order,
             "disabledServices": s.dashboard_view.disabled_services,
             "hideIp": s.dashboard_view.hide_ip,
+            "dashboardWidgets": s.dashboard_view.cards.names(),
         },
         "themeProps": {
             "primaryColor": a.primary_color,
@@ -575,6 +576,7 @@ mod tests {
         settings.theme_mode = Some("dark".into());
         settings.dark = true;
         settings.proxy_layout = "标签页".into();
+        settings.dashboard_view.cards = crate::dashboard_list::Cards::read(&Some(vec!["memoryInfo".into(), "currentOutbound".into()]));
         settings.hosts = vec![("a.invalid".into(), "1.2.3.4".into())];
         settings.network.stack = "gvisor".into();
         crate::tools::save_overrides(store, "allow-lan: true\nipv6: true\ndns: {nameserver: [1.1.1.1]}\ntun: {mtu: 1500}\nfoo: 1\n").unwrap();
@@ -629,6 +631,7 @@ mod tests {
         let (count, notes) = crate::tools::restore_backup_with_notes(&target.0, &mut restored, &archive, Default::default()).unwrap();
         assert_eq!(count, 2);
         assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(restored.dashboard_view.cards, settings.dashboard_view.cards);
         assert_eq!(restored.dav, settings.dav, "davProps travel with the masked password");
         let profiles = target.0.profiles().unwrap();
         let sub = profiles.iter().find(|p| p.name == "Sub").unwrap();
