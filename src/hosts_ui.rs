@@ -234,12 +234,11 @@ impl Hosts {
                 Err(error) => result = error,
             },
             "move" => {
-                if let Some(i) = index(a).filter(|i| *i < self.entries.len()) {
-                    let j = if b == "up" { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < self.entries.len()) };
-                    if let Some(j) = j {
-                        self.entries.swap(i, j);
-                        save = true;
-                    }
+                let len = self.entries.len();
+                if let (Some(i), Some(j)) = (index(a).filter(|i| *i < len), index(b).filter(|j| *j < len)) {
+                    let entry = self.entries.remove(i);
+                    self.entries.insert(j, entry);
+                    save = i != j;
                 }
             }
             "text" => result = self.entries.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n"),
@@ -345,7 +344,7 @@ mod tests {
         assert_eq!(hosts.apply("save", "-1", "a.com\n3").0, "键当前已存在");
         assert_eq!(hosts.apply("save", "-1", "c.com\n3").1.unwrap().len(), 3);
         assert_eq!(hosts.apply("save", "0", "a.org\n1").1.unwrap()[0], ("a.org".to_string(), "1".to_string()));
-        assert_eq!(hosts.apply("move", "2", "up").1.unwrap()[1].0, "c.com");
+        assert_eq!(hosts.apply("move", "2", "1").1.unwrap()[1].0, "c.com");
         hosts.apply("search", "com", "");
         hosts.apply("select-all", "", "");
         assert_eq!(hosts.selected.len(), 2);

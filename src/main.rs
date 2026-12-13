@@ -974,7 +974,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     configuration_ui::install_provider_form(&window);
-    configuration_ui::install_group_form(&window, icon_picker.clone());
+    let group_form = configuration_ui::install_group_form(&window, icon_picker.clone(), {
+        let tx = command_tx.clone();
+        let weak = window.as_weak();
+        move |ticket, [filter, exclude]| {
+            send(&tx, Command::Configuration("group-filters-validate".into(), vec![ticket, filter, exclude]), &weak)
+        }
+    });
     configuration_ui::install_rule_form(&window);
     configuration_ui::install_override_form(&window);
     let proxy_form = configuration_ui::install_proxy_form(&window, {
@@ -1413,6 +1419,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if proxy_core_revision != s.proxy_core_revision {
                 proxy_core_revision = s.proxy_core_revision;
                 proxy_form.accept(&window, &s.proxy_core_reply);
+                group_form.accept(&window, &s.proxy_core_reply);
             }
             if custom_import_revision != s.custom_import_revision {
                 custom_import_revision = s.custom_import_revision;

@@ -313,7 +313,9 @@ impl ProxyFormHandle {
     /// call leaves the form as it was.
     pub fn accept(&self, window: &AppWindow, reply: &[String]) {
         if let [ticket, kind, value, error] = reply {
-            if kind == "validate" {
+            if kind == "filters" {
+                // GroupFormHandle::accept's.
+            } else if kind == "validate" {
                 if *ticket == self.ticket.get().to_string() && error.is_empty() {
                     let issue = if value.is_empty() {
                         String::new()
@@ -337,7 +339,7 @@ impl ProxyFormHandle {
 /// the form, which hands the editor back the entry to store. The app
 /// filters (the 筛选 tab's rows) are its presets.
 pub fn install_provider_form(window: &AppWindow) {
-    use crate::{model, provider_form, ProxyFormRow};
+    use crate::{provider_form, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     let form: Rc<std::cell::RefCell<Option<provider_form::ProviderForm>>> = Default::default();
@@ -380,17 +382,7 @@ pub fn install_provider_form(window: &AppWindow) {
         let next: Vec<ProxyFormRow> = current
             .rows()
             .into_iter()
-            .map(|r| ProxyFormRow {
-                kind: r.kind.into(),
-                key: r.key.into(),
-                title: r.title.into(),
-                value: r.value.into(),
-                hint: r.hint.into(),
-                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
-                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
-                removable: r.removable,
-                invalid: r.invalid,
-            })
+            .map(Into::into)
             .collect();
         if rebuild || next.len() != rows.row_count() {
             rows.set_vec(next);
@@ -408,13 +400,39 @@ pub fn install_provider_form(window: &AppWindow) {
 /// groups.dart EditProxyGroupView on the UI thread. "open" takes the
 /// group's saved name and code (the context is the worker's latest), and
 /// "submit" shows the issues a new form held back.
-pub fn install_group_form(window: &AppWindow, picker: crate::icon_picker::Shared) {
-    use crate::{group_form, model, ProxyFormRow};
+///
+/// `validate` asks the core for the filters' issues, by a ticket that
+/// `GroupFormHandle::accept` matches.
+pub struct GroupFormHandle {
+    ticket: std::rc::Rc<std::cell::Cell<u64>>,
+}
+impl GroupFormHandle {
+    /// _scheduleFilterCheck: the latest reply only; a core that cannot be
+    /// asked shows nothing.
+    pub fn accept(&self, window: &AppWindow, reply: &[String]) {
+        if let [ticket, kind, value, _] = reply {
+            if kind == "filters" && *ticket == self.ticket.get().to_string() {
+                window.set_configuration_group_filter_issue(value.into());
+            }
+        }
+    }
+}
+pub fn install_group_form(
+    window: &AppWindow,
+    picker: crate::icon_picker::Shared,
+    validate: impl Fn(String, [String; 2]) + 'static,
+) -> GroupFormHandle {
+    use crate::{group_form, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     let form: Rc<std::cell::RefCell<Option<(group_form::GroupForm, bool)>>> = Default::default();
     let rows = Rc::new(VecModel::<ProxyFormRow>::default());
     window.set_configuration_group_rows(ModelRc::from(rows.clone()));
+    let ticket: Rc<std::cell::Cell<u64>> = Default::default();
+    let latest = ticket.clone();
+    let validate = Rc::new(validate);
+    let debounce = slint::Timer::default();
+    let checked: std::cell::RefCell<[String; 2]> = Default::default();
     let weak = window.as_weak();
     window.on_configuration_group_form(move |action, key, value| {
         let Some(window) = weak.upgrade() else {
@@ -468,21 +486,29 @@ pub fn install_group_form(window: &AppWindow, picker: crate::icon_picker::Shared
             }
         };
         let (current, submitted) = state.as_ref().unwrap();
+        // 400 ms after the filters last changed, and on open.
+        let filters = current.filters();
+        if action == "open" {
+            window.set_configuration_group_filter_issue("".into());
+        }
+        if action == "open" || *checked.borrow() != filters {
+            latest.set(latest.get() + 1);
+            debounce.stop();
+            if filters.iter().all(String::is_empty) {
+                window.set_configuration_group_filter_issue("".into());
+            } else {
+                let (ticket, pending, validate) = (latest.get(), filters.clone(), validate.clone());
+                debounce.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(400), move || {
+                    validate(ticket.to_string(), pending.clone());
+                });
+            }
+            *checked.borrow_mut() = filters;
+        }
         let deletable = !current.is_new();
         let next: Vec<ProxyFormRow> = current
             .rows(deletable)
             .into_iter()
-            .map(|r| ProxyFormRow {
-                kind: r.kind.into(),
-                key: r.key.into(),
-                title: r.title.into(),
-                value: r.value.into(),
-                hint: r.hint.into(),
-                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
-                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
-                removable: r.removable,
-                invalid: r.invalid,
-            })
+            .map(Into::into)
             .collect();
         if rebuild || next.len() != rows.row_count() {
             rows.set_vec(next);
@@ -496,10 +522,11 @@ pub fn install_group_form(window: &AppWindow, picker: crate::icon_picker::Shared
         window.set_configuration_group_issues(current.issues(*submitted).join("；").into());
         current.code().into()
     });
+    GroupFormHandle { ticket }
 }
 /// rules.dart _AddOrEditRuleView on the UI thread, like the group form.
 pub fn install_rule_form(window: &AppWindow) {
-    use crate::{model, rule_form, ProxyFormRow};
+    use crate::{rule_form, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     // _handleQuickEdit: the rule list as encodeRuleList writes it.
@@ -550,17 +577,7 @@ pub fn install_rule_form(window: &AppWindow) {
         let next: Vec<ProxyFormRow> = current
             .rows()
             .into_iter()
-            .map(|r| ProxyFormRow {
-                kind: r.kind.into(),
-                key: r.key.into(),
-                title: r.title.into(),
-                value: r.value.into(),
-                hint: r.hint.into(),
-                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
-                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
-                removable: r.removable,
-                invalid: r.invalid,
-            })
+            .map(Into::into)
             .collect();
         if rebuild || next.len() != rows.row_count() {
             rows.set_vec(next);
@@ -609,7 +626,7 @@ fn override_handler(
     rows: Rc<VecModel<crate::ProxyFormRow>>,
     app: bool,
 ) -> impl FnMut(SharedString, SharedString, SharedString) -> SharedString + 'static {
-    use crate::{model, override_form, ProxyFormRow};
+    use crate::{override_form, ProxyFormRow};
     use slint::{ComponentHandle, Model};
     let form: Rc<std::cell::RefCell<Option<override_form::OverrideForm>>> = Default::default();
     let weak = window.as_weak();
@@ -666,17 +683,7 @@ fn override_handler(
         let next: Vec<ProxyFormRow> = current
             .rows()
             .into_iter()
-            .map(|r| ProxyFormRow {
-                kind: r.kind.into(),
-                key: r.key.into(),
-                title: r.title.into(),
-                value: r.value.into(),
-                hint: r.hint.into(),
-                choices: model(r.choices.into_iter().map(SharedString::from).collect()),
-                keys: model(r.keys.into_iter().map(SharedString::from).collect()),
-                removable: r.removable,
-                invalid: r.invalid,
-            })
+            .map(Into::into)
             .collect();
         if rebuild || next.len() != rows.row_count() {
             rows.set_vec(next);
@@ -704,7 +711,7 @@ pub fn install_proxy_form(
     window: &AppWindow,
     validate: impl Fn(String, String) + 'static,
 ) -> ProxyFormHandle {
-    use crate::{model, proxy_form, ProxyFormRow};
+    use crate::{proxy_form, ProxyFormRow};
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     let taken_names: Rc<std::cell::RefCell<Vec<String>>> = Default::default();
@@ -717,17 +724,6 @@ pub fn install_proxy_form(
     window.set_configuration_proxy_rows(ModelRc::from(rows.clone()));
     let weak = window.as_weak();
     let taken = taken_names.clone();
-    let to_ui = |r: proxy_form::Row| ProxyFormRow {
-        kind: r.kind.into(),
-        key: r.key.into(),
-        title: r.title.into(),
-        value: r.value.into(),
-        hint: r.hint.into(),
-        choices: model(r.choices.into_iter().map(SharedString::from).collect()),
-        keys: model(r.keys.into_iter().map(SharedString::from).collect()),
-        removable: r.removable,
-        invalid: r.invalid,
-    };
     window.on_configuration_proxy_form(move |action, key, value| {
         let Some(window) = weak.upgrade() else {
             return SharedString::new();
@@ -769,7 +765,7 @@ pub fn install_proxy_form(
             }
         };
         let current = state.as_ref().unwrap();
-        let next: Vec<ProxyFormRow> = current.rows().into_iter().map(to_ui).collect();
+        let next: Vec<ProxyFormRow> = current.rows().into_iter().map(Into::into).collect();
         if rebuild || next.len() != rows.row_count() {
             rows.set_vec(next);
         } else {

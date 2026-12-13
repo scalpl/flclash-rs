@@ -253,6 +253,15 @@ fn a_group_with_an_invalid_filter_is_not_saved() {
     let s = h.wait(|s| !s.error_message.is_empty());
     assert!(s.error_message.starts_with("排除筛选不是有效的正则："), "{}", s.error_message);
     h.config("custom-save", &["0", &group("HK|JP"), &token]);
+    // _scheduleFilterCheck: the same answer while the form is edited.
+    let before = h.wait(|_| true).proxy_core_revision;
+    h.command("group-filters-validate", &["7", "JP`(HK", ""]);
+    let s = h.wait(|s| s.proxy_core_revision > before);
+    assert_eq!(s.proxy_core_reply[..2], ["7", "filters"]);
+    assert!(s.proxy_core_reply[2].starts_with("筛选不是有效的正则："), "{:?}", s.proxy_core_reply);
+    h.command("group-filters-validate", &["8", "JP`HK", "x"]);
+    let s = h.wait(|s| s.proxy_core_reply.first().is_some_and(|t| t == "8"));
+    assert_eq!(s.proxy_core_reply[2], "");
 }
 
 #[test]

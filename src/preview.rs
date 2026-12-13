@@ -1196,7 +1196,11 @@ fn configuration_examples(
     crate::group_icons::install(app, icon_set_dir.clone());
     let picker = crate::icon_picker::install(app);
     crate::icon_picker::accept(app, &picker, preview_icon_sets(&icon_set_dir)?, &["qure".to_string()]);
-    crate::configuration_ui::install_group_form(app, picker.clone());
+    let filter_checks = Rc::new(std::cell::RefCell::new(Vec::<(String, [String; 2])>::new()));
+    let group_form = crate::configuration_ui::install_group_form(app, picker.clone(), {
+        let checks = filter_checks.clone();
+        move |ticket, filters| checks.borrow_mut().push((ticket, filters))
+    });
     crate::configuration_ui::install_rule_form(app);
     crate::configuration_ui::install_override_form(app);
     let proxy_form = crate::configuration_ui::install_proxy_form(app, {
@@ -1501,12 +1505,81 @@ fn configuration_examples(
     assert_eq!(code["type"], "load-balance");
     app.invoke_configuration_group_form("add".into(), "".into(), "strategy".into());
     app.invoke_configuration_group_form("add".into(), "".into(), "provider:机场订阅".into());
-    app.invoke_configuration_group_form("up".into(), "run:2".into(), "".into());
+    app.invoke_configuration_group_form("move".into(), "run:2".into(), "1".into());
     frame(app, surface, dir, "configuration-custom-group-form-edited")?;
     surface.set_size(PhysicalSize::new(620, 740));
     frame(app, surface, dir, "configuration-custom-group-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-group-form-restored")?;
+    // members.dart: a row drags from anywhere on it, the others make room,
+    // and Escape puts it back.
+    let drag = |kind: &str, x: f32, y: f32| {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(match kind {
+            "down" => WindowEvent::PointerPressed { position, button: PointerEventButton::Left },
+            "up" => WindowEvent::PointerReleased { position, button: PointerEventButton::Left },
+            _ => WindowEvent::PointerMoved { position },
+        });
+    };
+    let members = || -> Vec<String> {
+        app.get_configuration_group_rows().iter().filter(|r| r.kind == "member").map(|r| r.title.to_string()).collect()
+    };
+    let before = members();
+    let first = 318.0;
+    drag("move", 600.0, first);
+    drag("down", 600.0, first);
+    drag("move", 600.0, first + 60.0);
+    drag("move", 600.0, first + 80.0);
+    frame(app, surface, dir, "configuration-custom-group-dragging")?;
+    assert!(app.invoke_escape_dialog(), "Escape cancels the drag first");
+    drag("up", 600.0, first + 80.0);
+    assert_eq!(members(), before);
+    drag("down", 600.0, first);
+    drag("move", 600.0, first + 80.0);
+    drag("up", 600.0, first + 80.0);
+    assert_eq!(members(), [before[1].clone(), before[2].clone(), before[0].clone()]);
+    frame(app, surface, dir, "configuration-custom-group-dragged")?;
+    drag("down", 600.0, first + 92.0);
+    drag("move", 600.0, first - 200.0);
+    drag("up", 600.0, first - 200.0);
+    assert_eq!(members(), before, "past the end stops at the first place");
+    // SortHandle._handleKey: a lifted row follows the up and down keys.
+    let sorting = app.global::<crate::DragSort>();
+    let key = |key: slint::platform::Key| {
+        let text: slint::SharedString = key.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    };
+    sorting.set_lifted_index(0);
+    sorting.set_lifted_list("members".into());
+    frame(app, surface, dir, "configuration-custom-group-lifted")?;
+    for _ in 0..3 {
+        key(slint::platform::Key::DownArrow);
+        frame(app, surface, dir, "configuration-custom-group-lifted-moved")?;
+    }
+    assert_eq!(members(), [before[1].clone(), before[2].clone(), before[0].clone()], "the focus stays with the row");
+    assert_eq!(sorting.get_lifted_index(), 2);
+    assert!(app.invoke_escape_dialog() && sorting.get_lifted_list().is_empty());
+    key(slint::platform::Key::UpArrow);
+    app.invoke_configuration_group_form("move".into(), "run:2".into(), "0".into());
+    assert_eq!(members(), before, "a row put down stays");
+    // _scheduleFilterCheck: only a filter asks the core, 400 ms later, and
+    // only the latest reply shows.
+    assert!(filter_checks.borrow().is_empty());
+    let unfiltered = app.invoke_configuration_group_form("text".into(), "name".into(), "Main".into());
+    app.invoke_configuration_group_form("open".into(), "Main".into(), format!("{unfiltered}filter: (HK\n").into());
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    frame(app, surface, dir, "configuration-custom-group-filter-checking")?;
+    let (ticket, filters) = filter_checks.borrow().last().cloned().expect("the filter is checked as it changes");
+    assert_eq!(filters, ["(HK".to_string(), String::new()]);
+    let reply = |ticket: &str, issue: &str| vec![ticket.to_string(), "filters".into(), issue.to_string(), String::new()];
+    group_form.accept(app, &reply("0", "stale"));
+    assert_eq!(app.get_configuration_group_filter_issue(), "");
+    group_form.accept(app, &reply(&ticket, "筛选不是有效的正则：missing closing )"));
+    frame(app, surface, dir, "configuration-custom-group-filter-issue")?;
+    app.invoke_configuration_group_form("remove".into(), "filter:0".into(), "".into());
+    assert_eq!(app.get_configuration_group_filter_issue(), "");
     click(1050.0, 740.0);
     let save = calls.borrow().iter().rev().find(|v| v[0] == "custom-save").cloned().expect("group form saves its code");
     let saved: serde_yaml::Value = serde_yaml::from_str(&save[2]).unwrap();
@@ -3932,6 +4005,32 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     click(680.0, HOSTS_ROW_Y);
     assert_eq!(app.get_page(), 26, "Hosts opens its list");
     frame(&app, &surface, dir, "general-hosts")?;
+    // SortModeScope: in sort mode the whole row drags and no tap opens it.
+    app.set_hosts_sorting(true);
+    frame(&app, &surface, dir, "general-hosts-sorting")?;
+    let keys = || app.get_hosts_rows().iter().map(|r| r.key.to_string()).collect::<Vec<_>>();
+    let before = keys();
+    let top = 151.0;
+    let drag = |kind: &str, y: f32| {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let position = slint::LogicalPosition::new(500.0, y);
+        app.window().dispatch_event(match kind {
+            "down" => WindowEvent::PointerPressed { position, button: PointerEventButton::Left },
+            "up" => WindowEvent::PointerReleased { position, button: PointerEventButton::Left },
+            _ => WindowEvent::PointerMoved { position },
+        });
+    };
+    drag("move", top);
+    drag("down", top);
+    drag("move", top + 60.0);
+    frame(&app, &surface, dir, "general-hosts-dragging")?;
+    drag("up", top + 60.0);
+    frame(&app, &surface, dir, "general-hosts-dragged")?;
+    let dragged = keys();
+    assert_eq!((&dragged[0], &dragged[1]), (&before[1], &before[0]));
+    assert!(!app.invoke_escape_dialog(), "dragging opened no editor");
+    app.invoke_hosts("move".into(), "1".into(), "0".into());
+    app.set_hosts_sorting(false);
     app.set_dark(true);
     frame(&app, &surface, dir, "general-hosts-dark")?;
     app.set_dark(false);

@@ -4,11 +4,10 @@
 //! `providers/state/custom.dart:proxyGroupIssues`, writing the group the way
 //! `ProxyGroup.definition` does (shared with the import's `import_group`).
 //!
-//! Adaptations: the members are rows with move buttons for the proxies and
-//! providers (whose order the config keeps) instead of drag handles; the
-//! include-all and filter runs keep their own order (`memberLayout` is
-//! display-only and no config carries it). The icon is a text field until
-//! the icon sets are ported. Dialer loops are left to the core check of the
+//! Adaptations: a member drags within its own run (proxies and providers,
+//! filters, exclude filters), whose order the config keeps; upstream also
+//! remembers how the runs interleave (`memberLayout`), which is display-only
+//! and no config carries. Dialer loops are left to the core check of the
 //! save. Keys this form does not know stay in the group.
 use crate::proxy_form::Row;
 use anyhow::{bail, Result};
@@ -243,6 +242,11 @@ impl GroupForm {
         out
     }
 
+    /// groups.dart `_filtersOf`.
+    pub fn filters(&self) -> [String; 2] {
+        [&self.filter, &self.exclude_filter].map(|parts| crate::filters::join(parts).unwrap_or_default())
+    }
+
     pub fn code(&self) -> String {
         serde_yaml::to_string(&Value::Mapping(self.definition())).unwrap_or_default()
     }
@@ -365,7 +369,7 @@ impl GroupForm {
                 }
                 Member::Provider(p) => (p.clone(), "代理集".to_string(), !self.context.providers.contains(p)),
             };
-            rows.push(Row { kind: "member".into(), key: format!("run:{i}"), title, value: chip, hint: "move".into(), removable: true, invalid, ..Default::default() });
+            rows.push(Row { kind: "member".into(), key: format!("run:{i}"), title, value: chip, removable: true, invalid, sort: ("members", i, self.run.len()), ..Default::default() });
         }
         if self.include_all_proxies {
             rows.push(Row { kind: "member".into(), key: "all-proxies".into(), title: "全部被引用的代理".into(), value: "自动包含".into(), removable: true, ..Default::default() });
@@ -375,7 +379,7 @@ impl GroupForm {
         }
         for (kind, chip, parts) in [("filter", "筛选", &self.filter), ("exclude", "排除筛选", &self.exclude_filter)] {
             for (i, part) in parts.iter().enumerate() {
-                rows.push(Row { kind: "member".into(), key: format!("{kind}:{i}"), title: preset_of(part).unwrap_or_else(|| part.clone()), value: chip.into(), removable: true, ..Default::default() });
+                rows.push(Row { kind: "member".into(), key: format!("{kind}:{i}"), title: preset_of(part).unwrap_or_else(|| part.clone()), value: chip.into(), removable: true, sort: (kind, i, parts.len()), ..Default::default() });
             }
         }
         // _MemberPicker categories.
@@ -539,12 +543,26 @@ impl GroupForm {
                 }
                 Ok(true)
             }
-            "up" | "down" => {
-                let i = index(key, "run:").filter(|i| *i < self.run.len());
-                let Some(i) = i else { bail!("未知项目") };
-                let j = if action == "up" { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < self.run.len()) };
-                if let Some(j) = j {
-                    self.run.swap(i, j);
+            // _handleReorder, within the row's run.
+            "move" => {
+                let to = value.parse::<usize>().ok();
+                fn shift<T>(list: &mut Vec<T>, from: usize, to: Option<usize>) -> bool {
+                    let Some(to) = to.filter(|to| *to < list.len() && from < list.len()) else { return false };
+                    let item = list.remove(from);
+                    list.insert(to, item);
+                    true
+                }
+                let moved = if let Some(i) = index(key, "run:") {
+                    shift(&mut self.run, i, to)
+                } else if let Some(i) = index(key, "filter:") {
+                    shift(&mut self.filter, i, to)
+                } else if let Some(i) = index(key, "exclude:") {
+                    shift(&mut self.exclude_filter, i, to)
+                } else {
+                    false
+                };
+                if !moved {
+                    bail!("无效的位置");
                 }
                 Ok(true)
             }
@@ -647,12 +665,19 @@ mod tests {
         form.edit("add", "", "proxy:HK").unwrap();
         form.edit("add", "", "provider:Sub").unwrap();
         form.edit("add", "", "proxy:Main").unwrap();
-        form.edit("up", "run:1", "").unwrap();
+        form.edit("move", "run:1", "0").unwrap();
         assert_eq!(form.code().lines().find(|l| l.starts_with("use-position")), Some("use-position:"));
         let def = form.definition();
         assert_eq!(def["use-position"]["Sub"], 0);
         form.edit("add", "", "filter-preset:港").unwrap();
         assert_eq!(form.definition()["filter"], "(?i)hk");
+        // The filter's parts drag too: mihomo lists its proxies part by part.
+        let mut parts = GroupForm::open("Auto", "name: Auto\ntype: select\nfilter: 'a`b`c'\nexclude-filter: x\n", context(), vec![]).unwrap();
+        assert!(parts.edit("move", "filter:0", "2").unwrap());
+        assert_eq!(parts.filters(), ["b`c`a".to_string(), "x".into()]);
+        assert!(parts.edit("move", "filter:0", "3").is_err() && parts.edit("move", "type", "0").is_err());
+        let sorts: Vec<_> = parts.rows(false).into_iter().filter(|r| r.kind == "member").map(|r| r.sort).collect();
+        assert_eq!(sorts, [("filter", 0, 3), ("filter", 1, 3), ("filter", 2, 3), ("exclude", 0, 1)]);
         // Options apply to the type and start from upstream defaults.
         let options = |f: &GroupForm| f.rows(false).into_iter().filter(|r| r.kind == "add").last().unwrap().keys;
         assert!(options(&form).contains(&"default-selected".into()));

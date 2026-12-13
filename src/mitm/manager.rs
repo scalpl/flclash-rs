@@ -619,12 +619,9 @@ impl Manager {
                     .iter()
                     .position(|v| *v == id().unwrap_or(0))
                     .context("MITM 模块不存在")?;
-                let next = match arg(1) {
-                    "up" => at.saturating_sub(1),
-                    "down" => (at + 1).min(ids.len() - 1),
-                    _ => bail!("无效的模块排序方向"),
-                };
-                ids.swap(at, next);
+                let to = arg(1).parse::<usize>().ok().filter(|to| *to < ids.len()).context("无效的位置")?;
+                let moved = ids.remove(at);
+                ids.insert(to, moved);
                 self.repo()?.reorder(&ids)?;
             }
             "module-enabled" => {

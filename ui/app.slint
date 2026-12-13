@@ -2,6 +2,7 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
+import { DragSort, SortHandle } from "sort.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
@@ -792,7 +793,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { ExternalEdit, Dash, Disclaimer, RuleTypes, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     title: "FlClash RS " + root.app-version;
     // Upstream's runner icon (assets/images/icon.png) on the title bar and taskbar.
@@ -1165,6 +1166,7 @@ export component AppWindow inherits Window {
     in-out property <string> configuration-proxy-issues;
     callback configuration-proxy-form(string,string,string)->string;
     in-out property <string> configuration-proxy-core-issue;
+    in-out property <string> configuration-group-filter-issue;
     property <[string]> configuration-link-response;
     callback configuration-link-reply(string,string,string,string);
     configuration-link-reply(a,b,c,d)=>{root.configuration-link-response=[a,b,c,d];}
@@ -2598,15 +2600,14 @@ export component AppWindow inherits Window {
                         }
                     }
                     for ua[index] in root.ua-entries: Rectangle { height: max(58px, min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale) + 30px);
-                        Rectangle { y: 3px; height: parent.height - 6px; border-radius: 16px; background: ua == root.ua-selected ? Theme.selected : ua-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("user-agents", index); height: parent.height - 6px; border-radius: 16px; background: ua == root.ua-selected ? Theme.selected : ua-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 14px; padding-right: 8px; spacing: 10px;
                                 Rectangle { width: 24px; if ua == root.ua-selected: Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
                                 VerticalLayout { horizontal-stretch: 1; alignment: center; Rectangle { clip: true; height: min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale); ua-text := Text { y: 0px; width: parent.width; text: ua; color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; } } }
-                                if root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-up.svg"); label: @tr("上移"); enabled: index > 0 && !root.busy; clicked => { root.tool-action("requests","move",index + " " + (index - 1),"",""); } }
-                                if root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: index < root.ua-entries.length - 1 && !root.busy; clicked => { root.tool-action("requests","move",index + " " + (index + 1),"",""); } }
+                                if root.ua-sorting: SortHandle { list: "user-agents"; index: index; count: root.ua-entries.length; step: parent.height + 6px; key: ua; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.tool-action("requests","move",index + " " + to,"",""); } }
                                 if !root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/edit.svg"); label: @tr("编辑"); clicked => { root.ua-edit-old = ua; root.ua-edit-value = ua; root.ua-error = ""; root.open-ua-entry(); } }
                             }
-                            ua-touch := TouchArea { width: parent.width - (root.ua-sorting ? 104px : 56px); x: 0px; mouse-cursor: pointer;
+                            ua-touch := TouchArea { enabled: !root.ua-sorting; width: parent.width - 56px; x: 0px; mouse-cursor: pointer;
                                 clicked => { root.tool-action("requests","select",ua,"",""); }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.ua-edit-old = ua; root.ua-menu-y = self.absolute-position.y + self.mouse-y - root.absolute-position.y; ua-menu.show(); } }
                             }
@@ -2926,14 +2927,13 @@ export component AppWindow inherits Window {
                 if root.mitm-host-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.mitm-host-query != "" ? @tr("没有匹配的结果") : @tr("暂无主机名"); horizontal-alignment: center; vertical-alignment: center; } }
                 if root.mitm-host-rows.length > 0: ListView { vertical-stretch: 1;
                     for row in root.mitm-host-rows: Rectangle { height: 58px;
-                        Rectangle { y: 3px; height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : host-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("mitm-hosts", row.index); height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : host-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.mitm-host-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
                                 Text { text: row.text; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                                if root.mitm-host-sorting && root.mitm-host-selected == 0: IconAction { y: 8px; tonal: false; icon: @image-url("icons/chevron-up.svg"); label: @tr("上移"); enabled: row.index > 0 && !root.busy; clicked => { root.mitm-host("move", row.index, "up"); } }
-                                if root.mitm-host-sorting && root.mitm-host-selected == 0: IconAction { y: 8px; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: row.index < root.mitm-host-count - 1 && !root.busy; clicked => { root.mitm-host("move", row.index, "down"); } }
+                                if root.mitm-host-sorting && root.mitm-host-selected == 0: SortHandle { list: "mitm-hosts"; index: row.index; count: root.mitm-host-count; step: 58px; key: row.text; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.mitm-host("move", row.index, to); } }
                             }
-                            host-touch := TouchArea { width: root.mitm-host-sorting && root.mitm-host-selected == 0 ? parent.width - 96px : parent.width; x: 0px; mouse-cursor: pointer;
+                            host-touch := TouchArea { enabled: !root.mitm-host-sorting || root.mitm-host-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.mitm-host-selected > 0 { root.mitm-host("toggle", row.index, ""); } else { root.mitm-host-edit-index = row.index; root.mitm-host-edit-value = row.text; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.mitm-host("toggle", row.index, ""); } }
                             }
@@ -2965,17 +2965,16 @@ export component AppWindow inherits Window {
                 if root.hosts-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.hosts-query != "" ? @tr("没有匹配的结果") : @tr("暂无 Hosts"); horizontal-alignment: center; vertical-alignment: center; } }
                 if root.hosts-rows.length > 0: hosts-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: hosts-scroll.visible-width; alignment: start;
                     for row in root.hosts-rows: Rectangle { height: hosts-text.preferred-height + 30px;
-                        Rectangle { y: 3px; height: parent.height - 6px; border-radius: 16px; background: row.selected ? Theme.selected : hosts-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("hosts", row.index); height: parent.height - 6px; border-radius: 16px; background: row.selected ? Theme.selected : hosts-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.hosts-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
                                 hosts-text := VerticalLayout { horizontal-stretch: 1; alignment: center; spacing: 2px;
                                     Text { text: row.key; color: Theme.text; font-size: 15px * Appearance.text-scale; overflow: elide; }
                                     Text { text: I18n.t(row.detail); color: Theme.muted; font-size: 13px * Appearance.text-scale; wrap: word-wrap; }
                                 }
-                                if root.hosts-sorting && root.hosts-selected == 0: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-up.svg"); label: @tr("上移"); enabled: row.index > 0 && !root.busy; clicked => { root.hosts("move", row.index, "up"); } }
-                                if root.hosts-sorting && root.hosts-selected == 0: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: row.index < root.hosts-count - 1 && !root.busy; clicked => { root.hosts("move", row.index, "down"); } }
+                                if root.hosts-sorting && root.hosts-selected == 0: SortHandle { list: "hosts"; index: row.index; count: root.hosts-count; step: parent.height + 6px; key: row.key; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.hosts("move", row.index, to); } }
                             }
-                            hosts-touch := TouchArea { width: root.hosts-sorting && root.hosts-selected == 0 ? parent.width - 96px : parent.width; x: 0px; mouse-cursor: pointer;
+                            hosts-touch := TouchArea { enabled: !root.hosts-sorting || root.hosts-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.hosts-selected > 0 { root.hosts("toggle", row.index, ""); } else { root.hosts-edit-index = row.index; root.hosts-edit-key = row.key; root.hosts-edit-value = row.value; root.hosts-error = ""; root.open-hosts-entry(); } }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.hosts("toggle", row.index, ""); } }
                             }
@@ -3009,14 +3008,13 @@ export component AppWindow inherits Window {
                     }
                     if root.on-demand-rows.length == 0: Rectangle { height: 120px; Caption { text: @tr("SSIDs为空"); horizontal-alignment: center; vertical-alignment: center; } }
                     for row in root.on-demand-rows: Rectangle { height: 58px;
-                        Rectangle { y: 3px; height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : od-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
+                        Rectangle { y: 3px + DragSort.shift("on-demand", row.index); height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : od-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.on-demand-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
                                 Text { text: row.text; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                                if root.on-demand-sorting && root.on-demand-selected == 0: IconAction { y: 8px; tonal: false; icon: @image-url("icons/chevron-up.svg"); label: @tr("上移"); enabled: row.index > 0 && !root.busy; clicked => { root.on-demand("move", row.index, row.index - 1); } }
-                                if root.on-demand-sorting && root.on-demand-selected == 0: IconAction { y: 8px; tonal: false; icon: @image-url("icons/chevron-down.svg"); label: @tr("下移"); enabled: row.index < root.on-demand-rows.length - 1 && !root.busy; clicked => { root.on-demand("move", row.index, row.index + 1); } }
+                                if root.on-demand-sorting && root.on-demand-selected == 0: SortHandle { list: "on-demand"; index: row.index; count: root.on-demand-rows.length; step: 58px + 10px; key: row.text; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.on-demand("move", row.index, to); } }
                             }
-                            od-touch := TouchArea { width: root.on-demand-sorting && root.on-demand-selected == 0 ? parent.width - 96px : parent.width; x: 0px; mouse-cursor: pointer;
+                            od-touch := TouchArea { enabled: !root.on-demand-sorting || root.on-demand-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.on-demand-selected > 0 { root.on-demand("toggle", row.index, ""); } else { root.on-demand-edit-old = row.text; root.on-demand-edit-value = row.text; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                                 // SelectedDecorationListItem's long press: a right click here.
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.on-demand("toggle", row.index, ""); } }
@@ -3424,7 +3422,7 @@ export component AppWindow inherits Window {
     }
     configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
         configuration-view:=ConfigurationView {escape-nonce:root.configuration-escape-nonce;open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom-profile:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
-            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
+            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-filter-issue:root.configuration-group-filter-issue;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
         }
     }
     profile-file-popup := PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(980px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
@@ -3577,15 +3575,10 @@ export component AppWindow inherits Window {
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
             Heading {text:@tr("配置排序");}
             Caption {text:@tr("拖动右侧手柄调整顺序，保存后生效");}
-            ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;
+            ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;Rectangle {y:DragSort.shift("profiles",i);height:parent.height;
                 Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size: 15px * Appearance.text-scale;overflow:elide;vertical-alignment:center;}
-                Rectangle {x:parent.width - 48px;width:48px;height:52px;
-                    Image {x:14px;y:16px;width:20px;height:20px;source:@image-url("icons/sort.svg");colorize:Theme.muted;}
-                    TouchArea {mouse-cursor:grab;property <length> press-y;
-                        pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.left {self.press-y=self.mouse-y;} if event.kind==PointerEventKind.up && event.button==PointerEventButton.left {root.profile-order-move(i,max(0,min(root.reorder-profiles.length - 1,i+round((self.mouse-y - self.press-y)/52px))));}}
-                    }
-                }
-            }}
+                SortHandle {x:parent.width - 40px;height:52px;list:"profiles";index:i;count:root.reorder-profiles.length;step:52px;key:profile.id;reach:self.x;tint:Theme.muted;accent:Theme.accent;moved(to)=>{root.profile-order-move(i,to);}}
+            }}}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-sort.close();}}Action {label:@tr("保存");primary:true;clicked=>{root.profile-order-save();}}}
         }}
     }
@@ -3635,6 +3628,7 @@ export component AppWindow inherits Window {
     // selection and the search before the page. False leaves the key alone.
     function go-to(target: int) { root.page = target; root.navigate(target); }
     public function escape-back() -> bool {
+        if DragSort.cancel() { return true; }
         if root.consent-open || root.startup-error != "" || root.hotkey-recording || root.proxy-picker-open { return false; }
         if root.page == 1 && root.proxy-search-open { root.proxy-search-open = false; root.search = ""; root.search-changed(""); return true; }
         if (root.page == 3 || root.page == 15 || root.page == 16 || root.page == 24) && root.request-search-open { root.close-request-search(); return true; }
@@ -3647,6 +3641,8 @@ export component AppWindow inherits Window {
         if root.page == 26 && root.hosts-searching { root.hosts-query = ""; root.hosts("search", "", ""); root.hosts-searching = false; return true; }
         if root.page == 26 && root.hosts-sorting { root.hosts-sorting = false; return true; }
         if root.page == 25 && root.ua-sorting { root.ua-sorting = false; return true; }
+        if root.page == 27 && root.on-demand-selected > 0 { root.on-demand("clear", "", ""); return true; }
+        if root.page == 27 && root.on-demand-sorting { root.on-demand-sorting = false; return true; }
         if root.page == 18 || root.page == 20 || root.page == 23 { root.app-override-page = "mitm"; root.go-to(11); return true; }
         if root.page == 25 || root.page == 26 || root.page == 27 { root.go-to(9); return true; }
         if root.page == 22 { root.go-to(18); return true; }
@@ -3677,6 +3673,7 @@ export component AppWindow inherits Window {
     function open-profile-editor() { profile-editor.show(); }
     function open-configuration-popup() { configuration-popup.show(); }
     public function escape-dialog() -> bool {
+        if DragSort.cancel() { return true; }
         if ua-entry.is-open { ua-entry.close(); return true; }
         if mitm-enable-confirm.is-open { mitm-enable-confirm.close(); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }

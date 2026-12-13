@@ -175,6 +175,28 @@ pub struct Row {
     pub keys: Vec<String>,
     pub removable: bool,
     pub invalid: bool,
+    /// The list this row drags within ("" for none), its place and length.
+    pub sort: (&'static str, usize, usize),
+}
+
+impl From<Row> for crate::ProxyFormRow {
+    fn from(r: Row) -> Self {
+        let strings = |v: Vec<String>| crate::model(v.into_iter().map(slint::SharedString::from).collect());
+        Self {
+            kind: r.kind.into(),
+            key: r.key.into(),
+            title: r.title.into(),
+            value: r.value.into(),
+            hint: r.hint.into(),
+            choices: strings(r.choices),
+            keys: strings(r.keys),
+            removable: r.removable,
+            invalid: r.invalid,
+            sort_list: r.sort.0.into(),
+            sort_index: r.sort.1 as i32,
+            sort_count: r.sort.2 as i32,
+        }
+    }
 }
 
 pub struct ProxyForm {

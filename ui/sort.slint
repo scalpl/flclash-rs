@@ -1,0 +1,156 @@
+// prism_ui sortable.dart: a list's drag handles. Only one row is dragged (or
+// lifted with the keyboard) at a time, so every list shares this state.
+export global DragSort {
+    // The list being dragged, "" for none.
+    in-out property <string> list;
+    in-out property <int> from;
+    in-out property <int> to;
+    in-out property <length> offset;
+    in-out property <length> step;
+    // Dropped: the rows stay where they landed until the new order arrives.
+    in-out property <bool> settling;
+    // SortHandle._lifted: the row the up and down keys move.
+    in-out property <string> lifted-list;
+    in-out property <int> lifted-index;
+
+    /// How far a row stands from its place while its list is sorted.
+    public pure function shift(list: string, index: int) -> length {
+        return list != root.list ? 0px
+            : index == root.from ? root.offset
+            : index > root.from && index <= root.to ? -root.step
+            : index < root.from && index >= root.to ? root.step
+            : 0px;
+    }
+    public pure function dragged(list: string, index: int) -> bool {
+        return list == root.list && index == root.from;
+    }
+    public function reset() {
+        root.settling = false;
+        root.list = "";
+        root.offset = 0px;
+    }
+    /// Escape puts a dragged or lifted row down where it was.
+    public function cancel() -> bool {
+        if root.list != "" && !root.settling { root.reset(); return true; }
+        if root.lifted-list != "" { root.lifted-list = ""; return true; }
+        return false;
+    }
+}
+
+export component SortHandle inherits Rectangle {
+    in property <string> list;
+    in property <int> index;
+    in property <int> count;
+    // A row's height with the gap below it.
+    in property <length> step;
+    // The row's identity: a drop settles once another row stands here.
+    in property <string> key;
+    in property <bool> enabled: true;
+    // How far to the left of the handle the row also drags.
+    in property <length> reach;
+    in property <color> tint;
+    in property <color> accent;
+    callback moved(int);
+
+    property <bool> lifted: DragSort.lifted-list != "" && DragSort.lifted-list == root.list && DragSort.lifted-index == root.index;
+    width: 32px;
+    accessible-role: button;
+    accessible-label: @tr("排序");
+    accessible-action-default => { root.toggle(); }
+
+    function toggle() {
+        if root.lifted { DragSort.lifted-list = ""; }
+        else { DragSort.lifted-list = root.list; DragSort.lifted-index = root.index; }
+    }
+    function nudge(target: int) {
+        if root.enabled && target >= 0 && target < root.count {
+            DragSort.lifted-index = target;
+            root.moved(target);
+        }
+    }
+
+    init => {
+        if DragSort.settling && DragSort.list == root.list { DragSort.reset(); }
+        if root.lifted { keys.focus(); }
+    }
+    changed key => { if DragSort.settling && DragSort.list == root.list { DragSort.reset(); } }
+    // The focus follows the row the keys moved.
+    changed lifted => { if root.lifted { keys.focus(); } }
+    // A move that was refused, or that swapped equal rows.
+    Timer {
+        interval: 800ms;
+        running: DragSort.settling && DragSort.dragged(root.list, root.index);
+        triggered => { DragSort.reset(); }
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: root.lifted ? root.tint.with-alpha(0.28) : keys.has-focus ? root.tint.with-alpha(0.2) : transparent;
+    }
+    Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        source: @image-url("icons/sort.svg");
+        colorize: root.lifted || DragSort.dragged(root.list, root.index) ? root.accent : root.tint;
+    }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return { root.toggle(); return accept; }
+            if !root.lifted { return reject; }
+            if event.text == Key.Escape { DragSort.lifted-list = ""; return accept; }
+            if event.text == Key.UpArrow { root.nudge(root.index - 1); return accept; }
+            if event.text == Key.DownArrow { root.nudge(root.index + 1); return accept; }
+            return reject;
+        }
+        changed has-focus => { if !self.has-focus && root.lifted { DragSort.lifted-list = ""; } }
+    }
+    touch := TouchArea {
+        // The row moves with the pointer, so positions are the window's.
+        property <length> start;
+        property <bool> dragging;
+        function follow() {
+            if self.dragging && DragSort.list == root.list {
+                DragSort.offset = clamp(self.absolute-position.y + self.mouse-y - self.start, -root.index * root.step, (root.count - 1 - root.index) * root.step);
+                DragSort.to = root.index + round(DragSort.offset / root.step);
+            }
+        }
+        x: -root.reach;
+        width: parent.width + root.reach;
+        enabled: root.enabled;
+        mouse-cursor: self.pressed ? grabbing : grab;
+        moved => { self.follow(); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                self.start = self.absolute-position.y + self.mouse-y;
+                self.dragging = true;
+                DragSort.reset();
+                DragSort.lifted-list = "";
+                DragSort.step = root.step;
+                DragSort.from = root.index;
+                DragSort.to = root.index;
+                DragSort.list = root.list;
+            }
+            if event.kind == PointerEventKind.cancel && self.dragging { self.dragging = false; DragSort.reset(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left && self.dragging {
+                self.follow();
+                self.dragging = false;
+                if DragSort.list == root.list {
+                    if DragSort.to == root.index { DragSort.reset(); }
+                    else {
+                        DragSort.offset = (DragSort.to - root.index) * root.step;
+                        DragSort.settling = true;
+                        // Last: a synchronous move rebuilds this row.
+                        root.moved(DragSort.to);
+                    }
+                }
+            }
+        }
+    }
+}

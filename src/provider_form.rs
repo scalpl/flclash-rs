@@ -235,6 +235,7 @@ impl ProviderForm {
                     title: preset_of(part).unwrap_or_else(|| part.clone()),
                     value: chip.into(),
                     removable: true,
+                    sort: (kind, i, parts.len()),
                     ..Default::default()
                 });
             }
@@ -329,6 +330,22 @@ impl ProviderForm {
                 } else {
                     self.options.clear(key);
                     self.shown.retain(|k| *k != key);
+                }
+                Ok(true)
+            }
+            // members.dart _handleReorder, within the part's run.
+            "move" => {
+                let moved = part(key).zip(value.parse::<usize>().ok()).is_some_and(|((exclude, from), to)| {
+                    let parts = if exclude { &mut self.options.exclude_filter } else { &mut self.options.filter };
+                    let valid = from < parts.len() && to < parts.len();
+                    if valid {
+                        let item = parts.remove(from);
+                        parts.insert(to, item);
+                    }
+                    valid
+                });
+                if !moved {
+                    bail!("无效的位置");
                 }
                 Ok(true)
             }

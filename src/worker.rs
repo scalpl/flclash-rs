@@ -666,7 +666,7 @@ pub fn run(
                     Command::Configuration(action, _)
                         if matches!(
                             action.as_str(),
-                            "proxy-validate" | "share-link-encode" | "share-link-decode"
+                            "proxy-validate" | "group-filters-validate" | "share-link-encode" | "share-link-decode"
                         ) =>
                     {
                         true
@@ -4606,25 +4606,27 @@ impl Worker {
     /// rejects; a core that cannot be asked does not block the save.
     fn check_group_filters(&mut self, yaml: &str) -> Result<()> {
         let group: serde_yaml::Value = serde_yaml::from_str(yaml)?;
-        let filters = ["filter", "exclude-filter"].map(|k| group[k].as_str().unwrap_or("").to_string());
+        let issues = self.group_filter_issues(["filter", "exclude-filter"].map(|k| group[k].as_str().unwrap_or("").to_string()));
+        if !issues.is_empty() {
+            bail!(issues.join("\n"));
+        }
+        Ok(())
+    }
+    fn group_filter_issues(&mut self, filters: [String; 2]) -> Vec<String> {
         if filters.iter().all(String::is_empty) {
-            return Ok(());
+            return Vec::new();
         }
         let Ok(reply) = self.helper_call("filter.validate", json!({"filters": filters})) else {
-            return Ok(());
+            return Vec::new();
         };
         let issue = |i| crate::proxy_link::issue_at(&reply, i).filter(|m| !m.is_empty());
-        let issues: Vec<_> = [
+        [
             issue(0).map(|message| format!("筛选不是有效的正则：{message}")),
             issue(1).map(|message| format!("排除筛选不是有效的正则：{message}")),
         ]
         .into_iter()
         .flatten()
-        .collect();
-        if !issues.is_empty() {
-            bail!(issues.join("\n"));
-        }
-        Ok(())
+        .collect()
     }
     fn helper_call(&mut self, method: &str, arguments: Value) -> Result<Value> {
         if let Some(native) = &self.native {
@@ -4788,6 +4790,14 @@ impl Worker {
                 Err(error) => (String::new(), format!("{error:#}")),
             };
             self.proxy_core_reply = vec!["list".into(), "links".into(), text, error];
+            self.proxy_core_revision = self.proxy_core_revision.wrapping_add(1);
+            return Ok(());
+        }
+        // groups.dart _scheduleFilterCheck: [ticket, filter, exclude-filter].
+        if action == "group-filters-validate" {
+            let arg = |i: usize| args.get(i).cloned().unwrap_or_default();
+            let issues = self.group_filter_issues([arg(1), arg(2)]).join("；");
+            self.proxy_core_reply = vec![arg(0), "filters".into(), issues, String::new()];
             self.proxy_core_revision = self.proxy_core_revision.wrapping_add(1);
             return Ok(());
         }

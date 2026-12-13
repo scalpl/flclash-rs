@@ -542,7 +542,7 @@ fn file_import_arguments_attachments_sorting_and_removal_are_real_repository_act
     wait(&mut m).unwrap();
     assert_eq!(m.view().modules[0].name, "Second");
     let other = m.view().modules[0].id.to_string();
-    command(&mut m, "module-move", &[&id, "up"]);
+    command(&mut m, "module-move", &[&id, "0"]);
     assert_eq!(m.view().modules[0].name, "File module");
     command(&mut m, "module-detach", &[&id, "reply.json"]);
     assert!(!f.0.join("mitm/resources").join(cached).exists());

@@ -473,7 +473,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `views/config/advanced.dart:customItems` → 进阶配置“自定义”标签（附加规则、脚本、规则集、筛选、图标集），替代资源页原来的“规则与脚本”按钮。应用级“代理”见下一节。
 - `manager/core_manager.dart:onLog / onDialerLoop` → worker `core_banner`：内核错误日志（需开启日志捕获）与拨号回环以提示显示，3 秒内至多一条，6 秒后消失，不覆盖本程序自己的错误。
 - `providers/actions/proxies.dart:changeProxy`、`views/proxies/card.dart:selectGroupProxy` → 切换失败说明已恢复上次选择，不可选的策略组点击后有提示。
-- `views/profiles/custom/groups.dart:_handleSaveProxyGroup` → 保存策略组前由内核校验筛选与排除筛选的正则。差异：原版输入时也会提示，本程序只在保存时检查。
+- `views/profiles/custom/groups.dart:_handleSaveProxyGroup` → 保存策略组前由内核校验筛选与排除筛选的正则。打开和修改筛选后 400ms 也会检查并提示（`_scheduleFilterCheck` → `group-filters-validate`）。
 - `constant.dart:maxConcurrentImports` → `subscriptions.rs:Jobs`：新配置至多 4 个同时导入，列表保持链接顺序；更新仍逐个进行（同原版 `updateProfiles`）。取代上一节“下载仍逐个进行”的差异。
 
 ## 共用代理页、窗口快捷键与启动失败页（2026-12-13）
@@ -482,3 +482,9 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `manager/hotkey_manager.dart:_buildCloseShortcuts`、`ui/scaffold/scaffold.dart:_handleSearchShortcut` → `src/hotkeys/ui.rs:shortcut / run_shortcut` 与 `ui/app.slint:escape-back / find-shortcut`：Ctrl+W 关闭窗口（按“退出时最小化”处理），Esc 依次退出选择、搜索、排序和子页面，Ctrl+F 打开或重新聚焦代理、请求、日志、Hosts、主机名页的搜索。有弹窗时 Esc 等同于最上层对话框的“取消”（`escape-dialog`、`configuration.slint:escape`）：有改动的草稿先询问，询问中再按则继续编辑。差异：快速编辑、字段子页和“关闭全部连接”确认框不响应 Esc，以免丢失输入；配置编辑弹窗内的搜索不响应 Ctrl+F。判断弹窗使用 Slint 的非公开接口 `WindowInner::active_popups`，升级 Slint 时需核对。Slint 通过调用 `show()` 的元素回写 `is-open`，从菜单或列表行打开的对话框关闭后会一直算作打开，所以这些对话框都从根组件的 `open-*` / `present-*` 函数打开。
 - `pages/error.dart`、`main.dart:initFailureApp` → `src/startup_error.rs`、`ui/startup-error.slint`：启动失败显示原因，可复制、清除数据或退出；窗口建不起来时仍用系统消息框。差异：列出错误的各层原因，没有堆栈跟踪；另一个客户端占用数据目录时拒绝清除。
 - 验证：共用代理用真实内核测试；Esc / Ctrl+F 的页面动作由预览断言，按键识别由单元测试覆盖。未在真实窗口里按键验证。
+
+## 列表拖动排序（2026-12-13）
+
+- prism_ui `sortable.dart:SortHandle / ReorderDragStartListener / SortModeScope` → `ui/sort.slint`（`DragSort` 共享状态、`SortHandle` 手柄）：拖动的行跟随鼠标，其余行让位，Esc 放回原处；手柄有焦点时空格或回车提起，上下方向键移动，焦点跟随该行。
+- 使用处：策略组成员与筛选、代理集筛选（整行可拖）；规则集合、筛选、图标集、全局 / 附加规则、脚本、自定义配置各段、字段列表、配置排序（拖手柄）；用户代理、Hosts、主机名、按需运行 SSID 与 MITM 模块在排序模式下整行可拖，取代原来的上移 / 下移按钮。按需运行页的 Esc 先退出选择与排序。
+- 差异：没有让位动画；拖到列表边缘不会自动滚动；行高不一的列表（Hosts、用户代理）按被拖行的高度换算目标位置；策略组成员只在同一段内移动。

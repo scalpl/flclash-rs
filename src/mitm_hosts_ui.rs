@@ -153,12 +153,11 @@ impl Hosts {
                 save = true;
             }
             "move" => {
-                if let Some(i) = index(a).filter(|i| *i < self.lines.len()) {
-                    let j = if b == "up" { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < self.lines.len()) };
-                    if let Some(j) = j {
-                        self.lines.swap(i, j);
-                        save = true;
-                    }
+                let len = self.lines.len();
+                if let (Some(i), Some(j)) = (index(a).filter(|i| *i < len), index(b).filter(|j| *j < len)) {
+                    let line = self.lines.remove(i);
+                    self.lines.insert(j, line);
+                    save = i != j;
                 }
             }
             "text" => result = self.lines.join("\n"),
@@ -209,8 +208,8 @@ mod tests {
         let mut hosts = Hosts { lines: vec!["a.com".into(), "-b.com".into(), "*.c.test".into()], ..Default::default() };
         assert_eq!(hosts.apply("add", "-1", "a.com"), ("主机名当前已存在".into(), None));
         assert_eq!(hosts.apply("add", "-1", "d.com").1.unwrap(), "a.com\n-b.com\n*.c.test\nd.com");
-        assert_eq!(hosts.apply("move", "3", "up").1.unwrap(), "a.com\n-b.com\nd.com\n*.c.test");
-        assert_eq!(hosts.apply("move", "0", "up").1, None);
+        assert_eq!(hosts.apply("move", "3", "2").1.unwrap(), "a.com\n-b.com\nd.com\n*.c.test");
+        assert_eq!(hosts.apply("move", "0", "0").1, None);
         hosts.apply("search", "com", "");
         hosts.apply("toggle", "0", "");
         hosts.apply("toggle", "3", "");
