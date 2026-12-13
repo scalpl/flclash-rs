@@ -52,7 +52,7 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.invoke_show_update_dialog("locale".into());
     frame(&app, &surface, dir, "language-popup-zh")?;
     app.invoke_show_update_dialog("close".into());
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.set_page(0);
     frame(&app, &surface, dir, "language-dashboard-narrow-zh")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -80,7 +80,7 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "language-messages-en")?;
     app.invoke_show_backup_popup("close".into());
     app.set_status("已停止".into());
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.set_dark(true);
     for (page, name) in [(6, "tools"), (9, "general"), (0, "dashboard")] {
         app.set_page(page);
@@ -103,7 +103,7 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         frame(&app, &surface, dir, &format!("language-messages-{code}"))?;
         app.invoke_show_backup_popup("close".into());
         app.set_status("已停止".into());
-        surface.set_size(PhysicalSize::new(620, 740));
+        surface.set_size(PhysicalSize::new(380, 740));
         app.set_page(0);
         frame(&app, &surface, dir, &format!("language-dashboard-narrow-{code}"))?;
     }
@@ -150,7 +150,7 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_dark(true);
     app.set_dav_connected(0);
     frame(&app, &surface, dir, "backup-dark")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "backup-narrow-dark")?;
     app.set_dark(false);
     app.set_restore_strategy("override".into());
@@ -211,7 +211,7 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         });
     frame(&app, &surface, dir, "about-contributors-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(400.0, 400.0),
@@ -424,7 +424,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.set_dark(true);
     frame(&app, &surface, dir, "modules-list-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "modules-list-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     view.selected = Some(local.clone());
@@ -441,7 +441,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     ];
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-detail-light")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "modules-detail-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.window()
@@ -458,7 +458,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
             delta_y: -1400.0,
         });
     frame(&app, &surface, dir, "modules-detail-rules")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.window()
         .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(300.0, 500.0),
@@ -524,10 +524,10 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     consent.sequence = 2;
     view.consent = Some(consent);
     crate::mitm_ui::accept(&app, &view);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.set_dark(true);
     frame(&app, &surface, dir, "modules-script-consent-narrow-dark")?;
-    click(534.0, 546.0);
+    click(294.0, 513.0);
     assert!(calls
         .borrow()
         .iter()
@@ -596,7 +596,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     ));
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-scripts-output")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "modules-scripts-output-narrow")?;
     click(518.0, 300.0);
     frame(&app, &surface, dir, "modules-scripts-lines-narrow")?;
@@ -702,7 +702,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         .contains(&("mitm-export".into(), "1".into(), "har".into())));
     app.set_dark(true);
     frame(&app, &surface, dir, "mitm-export-dark")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-export-narrow")?;
     click(555.0, 38.0);
     frame(&app, &surface, dir, "mitm-export-narrow-menu")?;
@@ -783,7 +783,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.editor = None;
     crate::mitm_ui::accept(&app, &view);
     app.set_page(19);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.invoke_mitm_rule_request("reject".into());
     frame(&app, &surface, dir, "mitm-rule-targets-narrow")?;
     app.set_mitm_local_module_rows(ModelRc::new(VecModel::from(vec![crate::ModuleRow {
@@ -865,7 +865,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     assert!(rules
         .borrow()
         .contains(&("mitm-rule".into(), "1".into(), "reject".into(), "".into())));
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-row-context-narrow-ready")?;
     right(560.0, 194.0);
     frame(&app, &surface, dir, "mitm-row-context-narrow")?;
@@ -879,7 +879,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     click(1176.0-16.0-(app.get_desktop_sheet_width()-32.0)/6.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 2, "response detail tab must respond to a real click");
     frame(&app, &surface, dir, "mitm-detail-response")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-detail-response-narrow")?;
     click(620.0-app.get_desktop_sheet_width()/2.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 1, "narrow request tab must respond");
@@ -1332,7 +1332,7 @@ fn configuration_examples(
     app.set_dark(true);
     frame(app, surface, dir, "configuration-standard-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-standard-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     let profile = crate::store::Profile {
@@ -1362,7 +1362,7 @@ fn configuration_examples(
         "picking none must clear the profile's script"
     );
     frame(app, surface, dir, "configuration-extend-picked")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-extend-probe")?;
     frame(app, surface, dir, "configuration-extend-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -1395,7 +1395,7 @@ fn configuration_examples(
     right_click(500.0, 333.0);
     right_click(500.0, 509.0);
     frame(app, surface, dir, "configuration-rules-picked")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-rules-picked-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-rules-picked-restored")?;
@@ -1481,9 +1481,9 @@ fn configuration_examples(
     frame(app, surface, dir, "icon-picker-search")?;
     // A popup nested in the editor closes when the window resizes, so the
     // narrow window opens it again.
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "icon-picker-narrow-form")?;
-    click(517.0, 253.0);
+    click(280.0, 253.0);
     frame(app, surface, dir, "icon-picker-narrow")?;
     app.global::<crate::IconPicker>().invoke_choose_source("recommended".into());
     frame(app, surface, dir, "icon-picker-narrow-recommended")?;
@@ -1507,7 +1507,7 @@ fn configuration_examples(
     app.invoke_configuration_group_form("add".into(), "".into(), "provider:机场订阅".into());
     app.invoke_configuration_group_form("move".into(), "run:2".into(), "1".into());
     frame(app, surface, dir, "configuration-custom-group-form-edited")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-group-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-group-form-restored")?;
@@ -1753,7 +1753,7 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     let code = app.invoke_configuration_rule_form("toggle".into(), "src".into(), "true".into());
     assert_eq!(code.as_str(), "RULE-SET,ads,Main,src");
     frame(app, surface, dir, "configuration-custom-rule-form-set")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-rule-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-rule-form-restored")?;
@@ -1761,7 +1761,7 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     // RulePresetSheet and the list's quick edit.
     click(798.0, 120.0);
     frame(app, surface, dir, "configuration-custom-rule-presets")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-rule-presets-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-rule-presets-restored")?;
@@ -1810,7 +1810,7 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_override_form("choice".into(), "sniff.HTTP:destination".into(), "已关闭".into())).unwrap();
     assert_eq!(code["sniff"]["HTTP"]["override-destination"], false);
     frame(app, surface, dir, "configuration-custom-sniffer-form-edited")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-sniffer-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-sniffer-form-restored")?;
@@ -1840,9 +1840,9 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     let pick = calls.borrow().iter().rev().find(|v| v[0] == "custom-dialer").cloned().unwrap();
     assert_eq!(&pick[1..4], ["HK-01", "", "t"]);
     frame(app, surface, dir, "configuration-custom-dialers-picked")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-dialers-narrow")?;
-    click(300.0, DIALER_ROW);
+    click(200.0, DIALER_ROW + 66.0);
     frame(app, surface, dir, "configuration-custom-dialers-sheet-narrow")?;
     // Picking the current dialer only closes the sheet.
     let sent = calls.borrow().len();
@@ -1863,7 +1863,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     frame(app, surface, dir, "configuration-custom-sections-closed")?;
     click(1053.0, 212.0);
     frame(app, surface, dir, "configuration-custom-dns-form")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-dns-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-dns-form-restored")?;
@@ -1917,7 +1917,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     click(1048.0, 96.0);
     type_text("1.1.1.1");
     enter();
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-override-list-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-override-list-changed")?;
@@ -1947,9 +1947,9 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     assert!(app.get_configuration_delete_accepted());
     app.set_dark(true);
     frame(app, surface, dir, "configuration-delete-dependency-dark")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-delete-dependency-narrow")?;
-    click(450.0, 294.0);
+    click(212.0, 294.0);
     frame(app, surface, dir, "configuration-delete-dependency-cancelled")?;
     assert!(!calls.borrow().iter().any(|c| c[0] == "custom-delete"));
     app.invoke_configuration_delete_ready("2".into(), "proxies".into(), request[1].as_str().into(), request[2].as_str().into(), request[3].as_str().into(), warning.into());
@@ -1993,7 +1993,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     frame(app, surface, dir, "configuration-pick-none")?;
     right_click(500.0, 247.0);
     frame(app, surface, dir, "configuration-pick-one")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-pick-one-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-pick-restored")?;
@@ -2049,7 +2049,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     frame(app, surface, dir, "configuration-import-confirm-light")?;
     app.set_dark(true);
     frame(app, surface, dir, "configuration-import-confirm-dark")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-import-confirm-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(false);
@@ -2179,7 +2179,7 @@ http/1.1");
     };
     right_click(400.0, FIELD_ROW);
     frame(app, surface, dir, "configuration-proxy-field-picked")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-proxy-field-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-proxy-field-restored")?;
@@ -2202,7 +2202,7 @@ http/1.1");
     assert_eq!(app.get_configuration_proxy_issues(), "");
     app.set_dark(true);
     frame(app, surface, dir, "configuration-proxy-form-dark")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-proxy-form-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(false);
@@ -2295,7 +2295,7 @@ password: p
     assert!(app.get_configuration_delete_accepted());
     app.set_dark(true);
     frame(app, surface, dir, "configuration-proxy-delete-dark")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-proxy-delete-narrow")?;
     frame(app, surface, dir, "configuration-proxy-delete-narrow-settled")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -2319,7 +2319,7 @@ password: p
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-before-close")?;
@@ -2358,7 +2358,7 @@ ipv6: true
     app.invoke_app_override_form("add".into(), "".into(), "listen".into());
     app.invoke_app_override_form("text".into(), "listen".into(), "bad".into());
     frame(app, surface, dir, "advanced-override-dns-issue")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "advanced-override-dns-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.invoke_app_override_form("text".into(), "listen".into(), "0.0.0.0:1053".into());
@@ -2382,9 +2382,9 @@ ipv6: true
     click(792.0, 182.0);
     frame(app, surface, dir, "advanced-override-field-saved")?;
     assert!(app.get_app_override_code().contains("9.9.9.9"), "{}", app.get_app_override_code());
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "advanced-override-field-narrow-probe")?;
-    click(560.0, 379.0);
+    click(300.0, 389.0);
     frame(app, surface, dir, "advanced-override-field-narrow")?;
     click(54.0, 54.0);
     frame(app, surface, dir, "advanced-override-field-left")?;
@@ -2420,7 +2420,7 @@ ipv6: true
         app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: -120.0 });
     }
     frame(app, surface, dir, "advanced-network-scrolled")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "advanced-network-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(true);
@@ -2436,7 +2436,7 @@ ipv6: true
     app.set_net_pac_script(crate::system_proxy::DEFAULT_PAC_SCRIPT.into());
     app.set_net_pac_mode(true);
     frame(app, surface, dir, "advanced-network-pac")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "advanced-network-pac-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(true);
@@ -2479,7 +2479,7 @@ ipv6: true
     app.set_app_override_page("dns".into());
     app.set_app_override_code(app.invoke_app_override_form("open".into(), "dns".into(), overrides.into()));
     frame(app, surface, dir, "scale-140-advanced-dns")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     app.set_page(8);
     frame(app, surface, dir, "theme-scale-140-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -2557,7 +2557,7 @@ ipv6: true
     app.set_resource_rows(ModelRc::new(VecModel::from(resource_examples())));
     crate::install_general_input_check(app);
     frame(app, surface, dir, "resources-auto-update")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "resources-auto-update-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     let press = |x: f32, y: f32, button| {
@@ -2666,7 +2666,7 @@ ipv6: true
     assert!(same("escape-dialog-left", "escape-page")?);
     app.invoke_show_configuration();
     frame(app, surface, dir, "shared-proxies")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "shared-proxies-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     Ok(())
@@ -2679,7 +2679,7 @@ fn render_startup_error(app: &AppWindow, surface: &Rc<MinimalSoftwareWindow>, di
     app.set_startup_error_confirming(false);
     app.set_startup_error_notice("复制成功".into());
     app.set_dark(true);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "startup-error-dark-narrow")?;
     assert!(!app.invoke_escape_back() && !app.invoke_find_shortcut());
     app.set_dark(false);
@@ -2869,7 +2869,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             frame(&app, &surface, dir, "mitm-hosts-entry-closed")?;
         }
         if !dark {
-            surface.set_size(PhysicalSize::new(620, 740));
+            surface.set_size(PhysicalSize::new(380, 740));
             app.set_page(11);
             frame(&app, &surface, dir, "mitm-advanced-narrow")?;
             app.set_page(18);
@@ -2966,7 +2966,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         if name == "running" {
             click(1000.0, 352.0);
             frame(&app, &surface, dir, "live-status-asking")?;
-            surface.set_size(PhysicalSize::new(620, 740));
+            surface.set_size(PhysicalSize::new(380, 740));
             frame(&app, &surface, dir, "live-status-asking-narrow")?;
             surface.set_size(PhysicalSize::new(1176, 816));
             app.set_dark(true);
@@ -2987,7 +2987,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     frame(&app, &surface, dir, "live-status-consent")?;
     click(1000.0, 70.0);
     frame(&app, &surface, dir, "live-status-consent-behind")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     click(450.0, 70.0);
     frame(&app, &surface, dir, "live-status-consent-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -3105,7 +3105,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {
         text: slint::platform::Key::Escape.into(),
     });
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     log_controller.borrow_mut().navigate(&app, 5);
     log_controller.borrow_mut().accept(&app, vec![crate::logs::Entry::new(
         1,
@@ -3169,7 +3169,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.invoke_log_event("add-level".into(), "warning".into());
     assert_eq!(app.get_log_rows().row_count(), 1);
     frame(&app, &surface, dir, "logs-warning-filter")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "logs-warning-narrow")?;
     app.invoke_log_event("reset".into(), "".into());
     app.set_log_search_open(true);
@@ -3329,7 +3329,7 @@ fn log_follow_examples(
     app.set_dark(true);
     frame(app, surface, dir, "logs-follow-paused-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     settled_log_frame(app, surface, dir, "logs-follow-paused-narrow")?;
     assert!(
         !app.get_log_following(),
@@ -3515,7 +3515,7 @@ fn log_scrollbar_examples(
     assert!(!app.get_log_hint_visible());
     pointer("up", x, grab);
     app.invoke_log_event("reset".into(), "".into());
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     settled_log_frame(app, surface, dir, "logs-scrollbar-narrow-ready")?;
     let nx = app.window().size().width as f32 - 23.0;
     let ng = app.get_log_viewport_top() + app.get_log_bar_top() + app.get_log_bar_size() / 2.0;
@@ -3682,7 +3682,7 @@ fn rule_set_examples(
     frame(app, surface, dir, "rule-sets-url-batch")?;
     app.invoke_configuration_saved();
     // Narrow window: the list, the open menu and a dialog.
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "rule-sets-narrow")?;
     app.set_dark(true);
     frame(app, surface, dir, "rule-sets-narrow-dark")?;
@@ -3730,7 +3730,7 @@ fn rule_set_examples(
     frame(app, surface, dir, "filters-picked")?;
     click(300.0, 335.0);
     frame(app, surface, dir, "filters-picked-two")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "filters-narrow-picked")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "filters-picked-restored")?;
@@ -3785,7 +3785,7 @@ fn rule_set_examples(
         app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
     }
     frame(app, surface, dir, "filters-search-cleared")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "filters-narrow")?;
     click(300.0, 269.0);
     frame(app, surface, dir, "filters-narrow-edit")?;
@@ -3811,7 +3811,7 @@ fn rule_set_examples(
     click(1009.0, 219.0);
     frame(app, surface, dir, "icon-sets-delete")?;
     app.invoke_configuration_saved();
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "icon-sets-narrow")?;
     app.set_dark(true);
     frame(app, surface, dir, "icon-sets-narrow-dark")?;
@@ -3846,7 +3846,7 @@ fn rule_set_examples(
     assert_eq!(save[1], "机场订阅");
     let saved: serde_yaml::Value = serde_yaml::from_str(&save[2]).unwrap();
     assert_eq!(saved["health-check"]["interval"], 300);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "providers-form-narrow")?;
     app.invoke_configuration_saved();
     frame(app, surface, dir, "providers-list-narrow")?;
@@ -3915,7 +3915,7 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_dark(true);
     frame(&app, &surface, dir, "theme-colors-custom-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "theme-colors-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 1300));
     std::fs::write(dir.join("theme-colors.txt"), "")?;
@@ -3957,13 +3957,156 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "theme-palette-sliders")?;
     click(SLIDER_X, SLIDER_Y);
     frame(&app, &surface, dir, "theme-palette-slid")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "theme-palette-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 1300));
     app.set_dark(true);
     frame(&app, &surface, dir, "theme-palette-sliders-dark")?;
     app.set_dark(false);
     std::fs::write(dir.join("theme-colors.txt"), edits.borrow().join("\n"))?;
+    Ok(())
+}
+
+/// home.dart, navigation_bar.dart, navigation_dock.dart and sidebar.dart: the
+/// destinations beside, over and below the page as the window narrows.
+pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    let edits = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = edits.clone();
+    app.on_tool_action(move |action, a, b, _, _| sink.borrow_mut().push(format!("{action} {a} {b}")));
+    crate::install_theme_picker(&app);
+    let mut appearance = crate::appearance::Appearance::default();
+    crate::apply_appearance(&app, &appearance);
+    let press = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Left });
+    };
+    let release = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Left });
+    };
+    let click = |x: f32, y: f32| {
+        press(x, y);
+        release(x, y);
+    };
+    let wait = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
+    // Settles what is moving before looking.
+    let settled = |name: &str| -> Result<(), Box<dyn std::error::Error>> {
+        frame(&app, &surface, dir, name)?;
+        wait(450);
+        frame(&app, &surface, dir, name)
+    };
+    settled("sidebar-expanded")?;
+    assert_eq!(app.get_side_width(), 220.0);
+    click(24.0, 26.0);
+    assert_eq!(edits.borrow().last().unwrap(), "appearance sidebar-expanded false");
+    frame(&app, &surface, dir, "sidebar-collapsing-start")?;
+    wait(60);
+    frame(&app, &surface, dir, "sidebar-collapsing")?;
+    settled("sidebar-collapsed")?;
+    assert_eq!(app.get_side_width(), 48.0);
+    click(24.0, 123.0);
+    assert_eq!(app.get_page(), 1);
+    app.set_dark(true);
+    settled("sidebar-collapsed-dark")?;
+    app.set_dark(false);
+    click(24.0, 26.0);
+    assert_eq!(edits.borrow().last().unwrap(), "appearance sidebar-expanded true");
+    settled("sidebar-expanded-again")?;
+
+    // 601 to 840: the labels come over the page, and go with a choice, a
+    // press beside them or Escape; the setting is not touched.
+    let told = edits.borrow().len();
+    surface.set_size(PhysicalSize::new(700, 740));
+    settled("laptop")?;
+    assert_eq!(app.get_side_width(), 48.0);
+    click(24.0, 26.0);
+    settled("laptop-open")?;
+    click(100.0, 167.0);
+    settled("laptop-chosen")?;
+    assert_eq!(app.get_page(), 2);
+    click(24.0, 26.0);
+    settled("laptop-open-again")?;
+    assert!(app.invoke_escape_back());
+    settled("laptop-escaped")?;
+    assert!(app.invoke_escape_back() || app.get_page() == 2);
+    click(24.0, 26.0);
+    settled("laptop-open-outside")?;
+    click(500.0, 400.0);
+    settled("laptop-dismissed")?;
+    assert_eq!(app.get_page(), 2);
+    assert_eq!(edits.borrow().len(), told);
+
+    // Up to 600: the bar below, and the pages change places.
+    surface.set_size(PhysicalSize::new(601, 740));
+    settled("width-601")?;
+    assert!(!app.get_narrow());
+    surface.set_size(PhysicalSize::new(600, 740));
+    settled("width-600")?;
+    assert!(app.get_narrow());
+    surface.set_size(PhysicalSize::new(380, 740));
+    settled("dock-profiles")?;
+    click(58.0, 690.0);
+    assert_eq!(app.get_page(), 0);
+    frame(&app, &surface, dir, "tab-fading-start")?;
+    wait(100);
+    frame(&app, &surface, dir, "tab-fading")?;
+    settled("tab-faded")?;
+    appearance = appearance.edit("tab-animation", "slide")?;
+    crate::apply_appearance(&app, &appearance);
+    click(322.0, 690.0);
+    assert_eq!(app.get_page(), 6);
+    wait(80);
+    frame(&app, &surface, dir, "tab-sliding")?;
+    settled("tab-slid")?;
+    // Dragging the lens: it lands on the nearest destination.
+    press(322.0, 690.0);
+    for x in [300.0, 260.0, 200.0, 150.0, 130.0] {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(x, 690.0) });
+    }
+    settled("dock-dragging")?;
+    release(130.0, 690.0);
+    settled("dock-dragged")?;
+    assert_eq!(app.get_page(), 1);
+    app.set_open_logs(true);
+    click(190.0, 20.0);
+    settled("dock-logs")?;
+    appearance = appearance.edit("floating-bar", "false")?;
+    crate::apply_appearance(&app, &appearance);
+    settled("docked")?;
+    click(30.0, 700.0);
+    assert_eq!(app.get_page(), 0);
+    app.set_dark(true);
+    settled("docked-dark")?;
+    app.global::<crate::Appearance>().set_text_scale(1.4);
+    settled("docked-scale-140")?;
+    appearance = appearance.edit("floating-bar", "true")?;
+    crate::apply_appearance(&app, &appearance);
+    app.global::<crate::Appearance>().set_text_scale(1.4);
+    settled("dock-scale-140")?;
+    crate::apply_appearance(&app, &appearance);
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(380, 400));
+    settled("smallest")?;
+    // theme.dart's two settings and what the live preview makes of them.
+    for (width, name) in [(1176, "theme"), (380, "theme-narrow")] {
+        surface.set_size(PhysicalSize::new(width, 2100));
+        app.set_page(8);
+        settled(name)?;
+        appearance = appearance.edit("floating-bar", "false")?;
+        crate::apply_appearance(&app, &appearance);
+        settled(&format!("{name}-docked"))?;
+        appearance = appearance.edit("floating-bar", "true")?;
+        crate::apply_appearance(&app, &appearance);
+    }
     Ok(())
 }
 
@@ -3993,7 +4136,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_dark(true);
     frame(&app, &surface, dir, "consent-restated-dark")?;
     app.set_consent_restating(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "consent-narrow-dark")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_dark(false);
@@ -4053,7 +4196,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "general-timeout-after")?;
     assert_eq!(app.get_delay_timeout(), "2000 ms");
     scroll(1200.0);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "general-narrow")?;
     scroll(-1200.0);
     frame(&app, &surface, dir, "general-narrow-scrolled")?;
@@ -4077,7 +4220,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "general-user-agents-exists")?;
     app.set_ua_edit_value("mihomo/1.19.1".into());
     click(UA_OK_X, UA_OK_Y);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "general-user-agents-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     // AuthenticationItem: account and password rows, ListItem.input.
@@ -4100,7 +4243,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_port_issue("".into());
     app.set_port_issue_index(-1);
     click(PORT_SAVE_X, PORT_SAVE_Y);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     click(400.0, PORT_ROW_Y);
     frame(&app, &surface, dir, "general-port-form-narrow")?;
     // 取消 at this width.
@@ -4191,7 +4334,7 @@ broken".into(), "".into()));
     frame(&app, &surface, dir, "general-hosts-quick-asked")?;
     assert!(app.invoke_escape_dialog(), "back to editing");
     assert!(app.invoke_escape_dialog(), "asked again");
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "general-hosts-quick-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     assert!(app.invoke_escape_dialog());
@@ -4203,7 +4346,7 @@ broken".into(), "".into()));
     assert!(app.invoke_escape_dialog() && !app.invoke_escape_dialog());
     pointer(600.0, HOSTS_FIRST_Y, slint::platform::PointerEventButton::Right);
     frame(&app, &surface, dir, "general-hosts-selected")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "general-hosts-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.invoke_hosts("clear".into(), "".into(), "".into());
@@ -4235,7 +4378,7 @@ broken".into(), "".into()));
     click(ON_DEMAND_OK_X, ON_DEMAND_OK_Y);
     pointer(600.0, ON_DEMAND_FIRST_Y + 58.0, slint::platform::PointerEventButton::Right);
     frame(&app, &surface, dir, "on-demand-selected")?;
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "on-demand-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.invoke_on_demand("delete".into(), "".into(), "".into());
@@ -4407,7 +4550,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     frame(&app, &surface, dir, "connections-no-match")?;
     controller.event(&app, "search", "", "", &sink);
     controller.event(&app, "status", "all", "", &sink);
-    surface.set_size(PhysicalSize::new(760, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     controller.event(&app, "select", "", "", &sink);
     frame(&app, &surface, dir, "connections-narrow")?;
     controller.event(&app, "select", "e", "", &sink);
@@ -4453,7 +4596,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     press(450.0, 330.0, Right);
     frame(&app, &surface, dir, "connections-dns-row-menu")?;
     press(900.0, 700.0, Left);
-    surface.set_size(PhysicalSize::new(760, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     dns.event(&app, "select", "3", "", &dns_sink);
     frame(&app, &surface, dir, "connections-dns-narrow-sheet")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -4496,7 +4639,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     http.event(&app, "status", "rewritten", "");
     frame(&app, &surface, dir, "connections-http-rewritten")?;
     http.event(&app, "status", "all", "");
-    surface.set_size(PhysicalSize::new(760, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "connections-http-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_page(3);
@@ -4569,7 +4712,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         assert!(!app.get_conn_http());
         frame(&app, &surface, dir, "connections-mitm-capture-off")?;
         context.mitm.insert("g".into(), list(vec![summary(7, "https://api.example.invalid/v2/profile?fields=name", 200, false, "", 38)], None, true));
-        surface.set_size(PhysicalSize::new(760, 740));
+        surface.set_size(PhysicalSize::new(380, 740));
         controller.accept(&app, Some(std::sync::Arc::new(std::mem::take(&mut with_mitm))), Some(std::sync::Arc::new(context)));
         frame(&app, &surface, dir, "connections-mitm-narrow-sheet")?;
         controller.event(&app, "select", "", "", &sink);
@@ -4638,7 +4781,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     app.set_dark(true);
     frame(&app, &surface, dir, "requests-table-style-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(760, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     requests.borrow_mut().accept(&app, 3, fixture(40));
     frame(&app, &surface, dir, "requests-table-style-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -5219,6 +5362,9 @@ fn layout_examples(
     surface.set_size(PhysicalSize::new(1000, 740));
     crate::rebuild_proxy_view(app);
     frame(app, surface, dir, "proxy-tabs-compact-window")?;
+    surface.set_size(PhysicalSize::new(380, 740));
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-tabs-narrow")?;
     surface.set_size(PhysicalSize::new(1400, 900));
     crate::rebuild_proxy_view(app);
     frame(app, surface, dir, "proxy-tabs-wide-window")?;
@@ -5618,7 +5764,13 @@ fn layout_examples(
     }
     surface.set_size(PhysicalSize::new(1000, 740));
     frame(app, surface, dir, "profiles-narrow-layout")?;
+    surface.set_size(PhysicalSize::new(380, 740));
+    frame(app, surface, dir, "profiles-smallest-layout")?;
     surface.set_size(PhysicalSize::new(1176, 816));
+    // The sidebar widens again.
+    frame(app, surface, dir, "profiles-restored-layout")?;
+    std::thread::sleep(std::time::Duration::from_millis(350));
+    frame(app, surface, dir, "profiles-restored-layout")?;
     app.set_page(0);
     app.set_status("仪表盘表格布局示例，无真实流量".into());
     app.set_page(2);
@@ -5693,7 +5845,7 @@ proxies: []
     app.set_busy(true);
     frame(app, surface, dir, "profile-file-saving")?;
     app.set_busy(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "profile-file-narrow")?;
     app.set_error_message("".into());
     app.invoke_profile_file_saved();
@@ -5789,7 +5941,7 @@ rules: ['MATCH,DIRECT']
     app.set_dark(true);
     frame(app, surface, dir, "profile-file-upload-dark")?;
     app.set_dark(false);
-    surface.set_size(PhysicalSize::new(620, 740));
+    surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "profile-file-upload-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "profile-file-upload-restored")?;
@@ -6199,6 +6351,12 @@ rules: ['MATCH,DIRECT']
     surface.set_size(PhysicalSize::new(1000, 740));
     frame(app, surface, dir, "proxy-picker-resized-layout")?;
     assert!((app.get_proxy_width() - 360.0).abs() < 0.1);
+    surface.set_size(PhysicalSize::new(380, 740));
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-picker-narrow")?;
+    surface.set_size(PhysicalSize::new(1000, 740));
+    crate::rebuild_proxy_view(app);
+    frame(app, surface, dir, "proxy-picker-resized-layout")?;
     click(100.0, 168.0);
     assert!(!app.get_proxy_picker_open());
     assert_eq!(app.get_search(), "sidebar-saved");
@@ -6530,6 +6688,8 @@ fn dashboard_summaries(
         delta_y: -5000.0,
     });
     frame(app, surface, dir, "dashboard-two-columns-end")?;
+    surface.set_size(PhysicalSize::new(380, 740));
+    frame(app, surface, dir, "dashboard-narrow-end")?;
     app.global::<crate::Appearance>().set_text_scale(1.4);
     surface.set_size(PhysicalSize::new(1900, 1180));
     frame(app, surface, dir, "dashboard-scale-140")?;

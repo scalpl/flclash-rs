@@ -3,8 +3,7 @@
 //! MiniSplitScreen), drawn as SVG text in units of a twentieth of the
 //! screen's width, as _MiniScreenPainter and _PageSketch paint them.
 //!
-//! Adaptation: this app has no navigation bar style or liquid glass, so the
-//! bar is always upstream's default, the plain floating one.
+//! Adaptation: this app has no liquid glass, so the floating bar is plain.
 use crate::theme_color::{seeded, surfaces, ColorStyle};
 use std::fmt::Write;
 
@@ -280,26 +279,27 @@ impl Page<'_> {
     }
 }
 
-/// One page's content on a transparent screen, inside the margins.
-fn page(s: &Scheme, (w, h): (f64, f64), index: usize, tag: &str) -> String {
+/// _paintPage: one page's content on a transparent screen, moved aside by `offset`, and ending above a docked bar.
+fn page_at(s: &Scheme, (w, h): (f64, f64), index: usize, tag: &str, offset: f64, floating: bool) -> String {
     let unit = w / 20.0;
     let margin = unit * 1.5;
-    let mut page = Page { out: String::new(), s, unit, left: margin, top: margin, width: (w - margin * 2.0) / unit, tag, clips: 0 };
+    let mut page = Page { out: String::new(), s, unit, left: offset + margin, top: margin, width: (w - margin * 2.0) / unit, tag, clips: 0 };
     page.draw(index);
     format!(
-        "<clipPath id=\"{tag}\"><rect x=\"{margin}\" y=\"{margin}\" width=\"{}\" height=\"{}\"/></clipPath><g clip-path=\"url(#{tag})\">{}</g>",
+        "<clipPath id=\"{tag}\"><rect x=\"{}\" y=\"{margin}\" width=\"{}\" height=\"{}\"/></clipPath><g clip-path=\"url(#{tag})\">{}</g>",
+        offset + margin,
         w - margin * 2.0,
-        h - margin,
+        h - margin - if floating { 0.0 } else { unit * 3.6 },
         page.out
     )
 }
 
 /// The floating bar and its destinations (_paintDestinations).
-fn bar(s: &Scheme, (w, h): (f64, f64), selected: usize, tag: &str) -> String {
+fn bar(s: &Scheme, (w, h): (f64, f64), selected: usize, tag: &str, floating: bool) -> String {
     let unit = w / 20.0;
     let margin = unit * 1.5;
-    let (x, height) = (margin, unit * 3.2);
-    let (y, width) = (h - margin - height, w - margin * 2.0);
+    let (x, height) = if floating { (margin, unit * 3.2) } else { (0.0, unit * 3.6) };
+    let (y, width) = (h - x - height, w - x * 2.0);
     let pill = |cx: f64, cy: f64, w: f64, h: f64, ink: Ink| {
         format!(
             "<rect x=\"{:.3}\" y=\"{:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" rx=\"{:.3}\" {}/>",
@@ -311,18 +311,24 @@ fn bar(s: &Scheme, (w, h): (f64, f64), selected: usize, tag: &str) -> String {
     };
     let (cx, cy) = (x + width / 2.0, y + height / 2.0);
     // BoxShadow: the blur radius as Flutter turns it into a sigma.
-    let mut out = format!(
+    let mut out = if !floating {
+        format!("<rect y=\"{y:.3}\" width=\"{width:.3}\" height=\"{height:.3}\" {}/>", paint((s.floating, 1.0)))
+    } else { format!(
         "<filter id=\"{tag}b\" x=\"-20%\" y=\"-100%\" width=\"140%\" height=\"300%\"><feGaussianBlur stdDeviation=\"{:.3}\"/></filter><g filter=\"url(#{tag}b)\">{}</g>{}",
         unit * 0.57735 + 0.5,
         pill(cx, cy + unit * 0.3, width, height, (0, 0.12)),
         pill(cx, cy, width, height, (s.floating, 1.0))
-    );
+    ) };
     let cell = width / DESTINATIONS as f64;
     for i in 0..DESTINATIONS {
         let center = x + cell * i as f64 + cell / 2.0;
         let chosen = i == selected;
         if chosen {
-            out += &pill(center, cy, cell - unit * 0.5, height - unit * 0.5, (s.indicator, 1.0));
+            out += &if floating {
+                pill(center, cy, cell - unit * 0.5, height - unit * 0.5, (s.indicator, 1.0))
+            } else {
+                pill(center, cy - unit * 0.4, unit * 2.8, unit * 1.5, (s.indicator, 1.0))
+            };
         }
         let ink = if chosen { s.primary } else { s.on_variant };
         out += &pill(center, cy - unit * 0.4, unit * 0.9, unit * 0.9, (ink, 1.0));
@@ -332,8 +338,19 @@ fn bar(s: &Scheme, (w, h): (f64, f64), selected: usize, tag: &str) -> String {
 }
 
 /// A whole MiniScreen on its first page.
-fn screen(s: &Scheme, size: (f64, f64), tag: &str) -> String {
-    format!("<rect width=\"{}\" height=\"{}\" {}/>{}{}", size.0, size.1, paint((s.page, 1.0)), page(s, size, 0, tag), bar(s, size, 0, tag))
+fn screen(s: &Scheme, size: (f64, f64), tag: &str, floating: bool) -> String {
+    format!("<rect width=\"{}\" height=\"{}\" {}/>{}{}", size.0, size.1, paint((s.page, 1.0)), page_at(s, size, 0, tag, 0.0, floating), bar(s, size, 0, tag, floating))
+}
+
+/// _TabAnimationItem's sketch: 55% of the way from the first page to the second.
+fn switching(s: &Scheme, size: (f64, f64), fade: bool, floating: bool) -> String {
+    const PROGRESS: f64 = 0.55;
+    let pages = if fade {
+        format!("<g opacity=\"{:.2}\">{}</g><g opacity=\"{PROGRESS}\">{}</g>", 1.0 - PROGRESS, page_at(s, size, 0, "p", 0.0, floating), page_at(s, size, 1, "q", 0.0, floating))
+    } else {
+        format!("{}{}", page_at(s, size, 0, "p", -size.0 * PROGRESS, floating), page_at(s, size, 1, "q", size.0 * (1.0 - PROGRESS), floating))
+    };
+    format!("<rect width=\"{}\" height=\"{}\" {}/>{pages}{}", size.0, size.1, paint((s.page, 1.0)), bar(s, size, 1, "r", floating))
 }
 
 fn document((w, h): (f64, f64), top: f64, body: &str) -> String {
@@ -344,7 +361,7 @@ fn document((w, h): (f64, f64), top: f64, body: &str) -> String {
 /// `page-<light|dark>-<n>` and `bar-<light|dark>-<n>` are the live preview's
 /// layers, `thumb-<system|light|dark|standard|pure>` the choices' pictograms
 /// and `screen-<light|dark>` the colour sheet's.
-pub fn svg(what: &str, seed: u32, style: ColorStyle, pure_black: bool) -> Option<String> {
+pub fn svg(what: &str, seed: u32, style: ColorStyle, pure_black: bool, floating: bool) -> Option<String> {
     let scheme = |dark: bool, pure: bool| Scheme::of(seed, dark, style, pure);
     let mut parts = what.split('-');
     let (kind, name) = (parts.next()?, parts.next()?);
@@ -353,25 +370,31 @@ pub fn svg(what: &str, seed: u32, style: ColorStyle, pure_black: bool) -> Option
         format!("<clipPath id=\"edge\"><rect y=\"{top}\" width=\"{}\" height=\"{height}\" rx=\"{radius:.3}\"/></clipPath><g clip-path=\"url(#edge)\">{body}</g>", SCREEN.0)
     };
     Some(match kind {
-        "page" => document(PHONE, 0.0, &page(&scheme(name == "dark", pure_black), PHONE, index()?, "p")),
-        "bar" => document(PHONE, 0.0, &bar(&scheme(name == "dark", pure_black), PHONE, index()?, "p")),
-        "screen" => document(SCREEN, 0.0, &rounded(0.0, SCREEN.1, 16.0 / 0.75, screen(&scheme(name == "dark", pure_black), SCREEN, "p"))),
+        "page" => document(PHONE, 0.0, &page_at(&scheme(name == "dark", pure_black), PHONE, index()?, "p", 0.0, floating)),
+        "bar" => document(PHONE, 0.0, &bar(&scheme(name == "dark", pure_black), PHONE, index()?, "p", floating)),
+        "screen" => document(SCREEN, 0.0, &rounded(0.0, SCREEN.1, 16.0 / 0.75, screen(&scheme(name == "dark", pure_black), SCREEN, "p", floating))),
         "thumb" => {
             let body = match name {
-                "light" => screen(&scheme(false, false), SCREEN, "p"),
-                "dark" => screen(&scheme(true, pure_black), SCREEN, "p"),
-                "standard" => screen(&scheme(true, false), SCREEN, "p"),
-                "pure" => screen(&scheme(true, true), SCREEN, "p"),
+                "light" => screen(&scheme(false, false), SCREEN, "p", floating),
+                "dark" => screen(&scheme(true, pure_black), SCREEN, "p", floating),
+                "standard" => screen(&scheme(true, false), SCREEN, "p", floating),
+                "pure" => screen(&scheme(true, true), SCREEN, "p", floating),
                 // MiniSplitScreen: the dark one over a diagonal half.
                 "system" => {
                     let (w, h) = SCREEN;
                     format!(
                         "{}<clipPath id=\"half\"><path d=\"M{} 0L{w} 0L{w} {h}L{} {h}Z\"/></clipPath><g clip-path=\"url(#half)\">{}</g>",
-                        screen(&scheme(false, false), SCREEN, "p"),
+                        screen(&scheme(false, false), SCREEN, "p", floating),
                         w * 0.7,
                         w * 0.3,
-                        screen(&scheme(true, pure_black), SCREEN, "q")
+                        screen(&scheme(true, pure_black), SCREEN, "q", floating)
                     )
+                }
+                "floating" | "docked" | "slide" | "fade" => {
+                    // The choice rows follow the window's own colours.
+                    let dark = parts.next() == Some("dark");
+                    let s = scheme(dark, pure_black);
+                    if matches!(name, "slide" | "fade") { switching(&s, SCREEN, name == "fade", floating) } else { screen(&s, SCREEN, "p", floating) }
                 }
                 _ => return None,
             };
@@ -394,7 +417,7 @@ mod tests {
 
     #[test]
     fn every_drawing_of_the_theme_page_loads() {
-        let mut names: Vec<String> = ["system", "light", "dark", "standard", "pure"].iter().map(|n| format!("thumb-{n}")).collect();
+        let mut names: Vec<String> = ["system", "light", "dark", "standard", "pure", "floating-light", "docked-dark", "slide-light", "fade-dark"].iter().map(|n| format!("thumb-{n}")).collect();
         for night in ["light", "dark"] {
             names.push(format!("screen-{night}"));
             for i in 0..DESTINATIONS {
@@ -404,23 +427,25 @@ mod tests {
         }
         for style in [ColorStyle::Vivid, ColorStyle::Monochrome] {
             for name in &names {
-                let text = svg(name, DEFAULT_PRIMARY_COLOR, style, true).unwrap();
+                let text = svg(name, DEFAULT_PRIMARY_COLOR, style, true, false).unwrap();
                 let image = slint::Image::load_from_svg_data(text.as_bytes()).unwrap_or_else(|_| panic!("{name}"));
                 assert!(image.size().width > 0, "{name}");
             }
         }
         for name in ["page-light-4", "page-light", "thumb-other", "other"] {
-            assert!(svg(name, DEFAULT_PRIMARY_COLOR, ColorStyle::Vivid, false).is_none(), "{name}");
+            assert!(svg(name, DEFAULT_PRIMARY_COLOR, ColorStyle::Vivid, false, true).is_none(), "{name}");
         }
     }
 
     #[test]
     fn choices_are_drawn_in_their_own_colours() {
-        let of = |name: &str, pure| svg(name, DEFAULT_PRIMARY_COLOR, ColorStyle::Vivid, pure).unwrap();
+        let of = |name: &str, pure| svg(name, DEFAULT_PRIMARY_COLOR, ColorStyle::Vivid, pure, true).unwrap();
         let background = "<rect width=\"96\" height=\"128\" fill=\"#000000\"/>";
         assert!(of("thumb-pure", false).contains(background));
         assert!(!of("thumb-standard", true).contains(background), "the standard choice ignores the setting");
         assert!(of("thumb-system", true).contains(background), "the dark half follows it");
         assert_ne!(of("bar-light-0", false), of("bar-light-1", false));
+        assert_ne!(of("thumb-slide-light", false), of("thumb-fade-light", false));
+        assert_ne!(of("bar-light-0", false), svg("bar-light-0", DEFAULT_PRIMARY_COLOR, ColorStyle::Vivid, false, false).unwrap(), "a docked bar");
     }
 }

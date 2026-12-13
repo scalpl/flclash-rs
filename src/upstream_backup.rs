@@ -707,6 +707,15 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(style) = theme.get("colorStyle").or_else(|| theme.get("schemeVariant")).and_then(Json::as_str) {
         appearance.color_style = crate::theme_color::ColorStyle::read(style);
     }
+    if let Some(v) = field(app, "sidebarExpanded") {
+        appearance.sidebar_expanded = v;
+    }
+    if let Some(v) = field(app, "floatingNavigationBar") {
+        appearance.floating_bar = v;
+    }
+    if let Some(v) = app.get("tabAnimation").and_then(Json::as_str) {
+        appearance.tab_fade = v != "slide";
+    }
     if let Some(v) = field(theme, "pureBlack") {
         appearance.pure_black = v;
     }

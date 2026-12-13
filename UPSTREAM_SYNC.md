@@ -417,7 +417,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/dashboard/layout.dart:DashboardDensity.of / dashboardColumnsOf`（除以文字缩放后 860 / 1040 宽、824 高的断点）→ `ui/app.slint` 的 `dashboard-room / dashboard-columns / dashboard-compact`。
 - `dashboard.dart:_DesktopDashboard`（行高 208 / 64 / 176，紧凑 176 / 56 / 152；列宽上限 440 并居中；两列顺序；`tablesFit / fills`）→ 仪表盘页 `page` 矩形按坐标排卡片，每张卡片只有一份。
 - `connections_table.dart:connectionsTableMinHeight` → `dashboard-tables-min`；`connection_stats.dart` → `DashboardStat`；`proxy_groups.dart:_GroupsHeader / _GroupsFigure / _IconStack / _GroupsEmpty / _GroupsEmptySummary` → `DashboardGroupsHeader / DashboardGroupsFigure / GroupBadge / DashboardGroupsEmpty`。
-- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局不适用（窗口最小宽度 1000）。
+- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局（单列、可编辑的卡片）未移植，仍用两列卡片（2026-12-13 起窗口可窄到 380）。
 
 ## 日志正文选择（2026-12-12）
 
@@ -437,7 +437,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/theme_preview.dart:_MiniGeometry / _MiniScreenPainter / _PageSketch / MiniScreenThumb / MiniSplitScreen` → `src/theme_sketch.rs`，按原版的单位（屏宽 / 20）与颜色层级输出 SVG；圆角按 `shape.dart:AppCorner.fit`。`theme_color::Surfaces` 为此增加 `inset`（surfaceContainerHighest）与 `on_variant`（onSurfaceVariant）。
 - `ThemeLivePreview` → `ui/app.slint` 主题页首卡：168 × 9:17，底栏四项可点，300ms 缓出滑动。`PreviewChoiceGroup` → `PreviewChoice` 行，取代原来的下拉框与按钮；“跟随系统”按原版改为“自动”。
 - `theme.dart:_CustomColorPreview` → 自定义颜色对话框的两张 `screen-*` 图。
-- 差异：本程序没有导航栏样式、标签动画与液态玻璃设置，固定画原版默认的悬浮底栏与滑动；换色时没有 300ms 渐变。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
+- 差异：没有液态玻璃设置，悬浮底栏画成实色（底栏样式与选项卡动画自 2026-12-13 起跟随设置）；换色时没有 300ms 渐变。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
 - ICO：`image` 库开启 `ico`（复用已启用的 PNG / BMP 解码，锁文件不变），取文件中最大的一张，用于策略组图标与图标集。
 
 ## 仪表盘卡片（2026-12-12）
@@ -511,3 +511,16 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `scaffold.dart:_handleSearchShortcut` → `app.slint:find-dialog`、`configuration.slint:FindField`：Ctrl+F 在配置编辑弹窗内聚焦最上层页面的搜索框（选择页、字段页、图标选择或当前列表）；没有搜索框的对话框不响应。
 - 修正：几个从菜单或列表行打开的对话框关闭后仍可能被当作打开，使随后的 Esc 没有反应。
 - 验证：选择页的分段、搜索、连续添加，各级 Esc 与 Ctrl+F，置顶按钮状态均由 `--render-configuration-preview` 断言。未在真实窗口里验证置顶和按键。
+
+## 窄窗口、侧栏收起与底栏（2026-12-13）
+
+此前窗口不能窄于 1000（个别页面 500 / 720），侧栏顶部的图标只是图片，均未列为缺口，属于漏记。
+
+- `common/layout.dart`（600 / 840 两档）、`common/window.dart`（最小 380 × 400）→ `ui/app.slint:narrow / wide / side-width`；各页面按侧栏的目标宽度排版，动画期间不逐帧重排。
+- prism_ui `sidebar.dart:NavigationSidebar` → `SidePane`：48 ↔ 220、250ms；大于 840 时切换 `sidebarExpanded` 并保存，601–840 时展开的侧栏浮在页面上，选择目的地、点击外侧或 Esc 收起，不改设置。子页面现在都归到所属的导航项。
+- prism_ui `navigation_dock.dart:FloatingNavigationBar`、`navigation_bar.dart:NavigationBar` → `NavDock`：悬浮底栏的选中块可拖动，松手时切到最近的一项；固定底栏为 80 高的整行。
+- `pages/home.dart:_toPage`、`TabAnimation` → `app.slint:go-to`：仅窄窗口切换导航项时，用旧页面的快照与新页面滑动（300ms）或淡入（220ms）。
+- `views/theme.dart` 的底栏与选项卡动画两项 → 主题页；`theme_sketch.rs` 的缩略图与实时预览跟随。`sidebarExpanded / floatingNavigationBar / tabAnimation` 持久化，并随原版备份导入、导出。
+- 顺带修正：自定义页的分类按钮、自定义配置的工具行与表单输入框在窄窗口里超出边界；菜单行的说明过长时把名称挤没。
+- 差异：页面内容止于悬浮底栏上方（原版可滚到其下方）；选中块没有原版的弹性形变；收起状态的置顶按钮在侧栏底部，窄窗口在右上角；详情与选择弹层仍从右侧打开或居中，没有改为底部弹出。
+- 验证：`--render-navigation-preview` 断言三档宽度、收起 / 浮层 / Esc、拖动底栏与两种动画；其余离屏预览的窄窗口一律改为 380 宽逐页检查。未在真实窗口里拖动边框或观察动画流畅度。

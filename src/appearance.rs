@@ -38,6 +38,11 @@ pub struct Appearance {
     pub primary_colors: Vec<u32>,
     #[serde(deserialize_with = "read_color_style")]
     pub color_style: ColorStyle,
+    /// AppSettingProps.sidebarExpanded, floatingNavigationBar and
+    /// tabAnimation (fade, or slide), which the theme page sets or shows.
+    pub sidebar_expanded: bool,
+    pub floating_bar: bool,
+    pub tab_fade: bool,
 }
 
 fn read_color_style<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<ColorStyle, D::Error> {
@@ -54,6 +59,9 @@ impl Default for Appearance {
             primary_color: Some(DEFAULT_PRIMARY_COLOR),
             primary_colors: DEFAULT_PRIMARY_COLORS.to_vec(),
             color_style: ColorStyle::Vivid,
+            sidebar_expanded: true,
+            floating_bar: true,
+            tab_fade: true,
         }
     }
 }
@@ -104,6 +112,9 @@ impl Appearance {
         let mut next = self.clone();
         match key {
             "pure-black" => next.pure_black = value == "true",
+            "sidebar-expanded" => next.sidebar_expanded = value == "true",
+            "floating-bar" => next.floating_bar = value == "true",
+            "tab-animation" => next.tab_fade = value == "fade",
             "font-family" => next.font_family = Some(value.trim().to_string()).filter(|v| !v.is_empty()),
             "text-scale-enable" => next.text_scale_enable = value == "true",
             "text-scale" => {
@@ -220,5 +231,10 @@ mod tests {
         assert_eq!(a.edit("font-family", " Segoe UI ").unwrap().font_family.as_deref(), Some("Segoe UI"));
         assert_eq!(a.edit("font-family", "").unwrap().font_family, None);
         assert!(a.edit("pure-black", "true").unwrap().pure_black);
+        assert!(a.sidebar_expanded && a.floating_bar && a.tab_fade);
+        assert!(!a.edit("sidebar-expanded", "false").unwrap().sidebar_expanded);
+        assert!(!a.edit("floating-bar", "false").unwrap().floating_bar);
+        assert!(!a.edit("tab-animation", "slide").unwrap().tab_fade);
+        assert!(serde_json::from_str::<Appearance>("{}").unwrap().sidebar_expanded);
     }
 }

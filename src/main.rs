@@ -345,6 +345,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-navigation-preview") {
+        return preview::render_navigation(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-dashboard-preview") {
         return preview::render_dashboard(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -1847,14 +1852,26 @@ fn link_import_check(text: &str, attempted: bool, held: &std::collections::HashS
     slint::ModelRc::new(slint::VecModel::from(vec![link_import::issue(&parsed, attempted).into(), tip.into()]))
 }
 
+/// The window as it stands, for home.dart's page transition.
+fn install_window_shot(window: &AppWindow) {
+    let weak = window.as_weak();
+    window.on_window_shot(move || {
+        weak.upgrade()
+            .and_then(|w| w.window().take_snapshot().ok())
+            .map(slint::Image::from_rgba8)
+            .unwrap_or_default()
+    });
+}
+
 fn install_theme_picker(window: &AppWindow) {
+    install_window_shot(window);
     let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
     let hex6 = |c: u32| SharedString::from(&theme_color::hex(c)[1..]);
     window.on_theme_hex_valid(|hex| theme_color::parse_hex(&hex).is_some());
-    window.on_theme_sketch(|what, hex, style, pure_black| {
+    window.on_theme_sketch(|what, hex, style, pure_black, floating| {
         let seed = theme_color::parse_hex(&hex).unwrap_or(theme_color::DEFAULT_PRIMARY_COLOR);
         let style = theme_color::ColorStyle::from_key(&style).unwrap_or_default();
-        theme_sketch::svg(&what, seed, style, pure_black)
+        theme_sketch::svg(&what, seed, style, pure_black, floating)
             .and_then(|text| slint::Image::load_from_svg_data(text.as_bytes()).ok())
             .unwrap_or_default()
     });
@@ -1895,6 +1912,9 @@ fn apply_locale(window: &AppWindow, locale: Option<&str>) -> &'static str {
 fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let global = window.global::<Appearance>();
     global.set_pure_black(appearance.pure_black);
+    window.set_sidebar_expanded(appearance.sidebar_expanded);
+    window.set_floating_bar(appearance.floating_bar);
+    window.set_tab_fade(appearance.tab_fade);
     // genColorScheme: the chosen colour, or the system's, seeds each brightness.
     let seed = appearance.seed(platform::system_accent_color());
     let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
