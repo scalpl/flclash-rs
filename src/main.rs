@@ -9,6 +9,7 @@ mod i18n;
 mod app_icon;
 mod theme_color;
 mod theme_sketch;
+mod banners;
 mod bootstrap;
 mod config_script;
 mod configuration;
@@ -222,15 +223,15 @@ fn install_external_editor(window: &AppWindow, data: &std::path::Path) {
         let opened = external_editor::start(&data, &key, &extension, &text)
             .and_then(|path| external_editor::launch(&editor, &path));
         if let Err(error) = opened {
-            w.set_error_message(format!("{error:#}").into());
+            banners::show(&format!("{error:#}"), banners::Level::Error);
         }
     });
     edit.on_stop(|key| external_editor::stop(&key));
 }
 fn send(tx: &mpsc::SyncSender<Command>, command: Command, window: &slint::Weak<AppWindow>) {
     if let Err(error) = tx.try_send(command) {
-        if let Some(window) = window.upgrade() {
-            window.set_status(format!("操作队列忙，请稍后重试：{error}").into());
+        if window.upgrade().is_some() {
+            banners::show(&format!("操作队列忙，请稍后重试：{error}"), banners::Level::Error);
         }
     }
 }
@@ -348,6 +349,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.get(1).is_some_and(|a| a == "--render-navigation-preview") {
         return preview::render_navigation(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-banners-preview") {
+        return preview::render_banners(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
         ));
     }
@@ -480,7 +486,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut icon_sets_seen: Option<(u64, Vec<String>)> = None;
     if !settings.active_profile.is_empty() {
         window.set_busy(true);
-        window.set_status("正在连接内核…".into());
     }
     let weak = window.as_weak();
     window.on_proxy_metrics_changed(move || {
@@ -545,11 +550,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             request_ui::Effect::Copy(text) => {
-                if let Err(e) = platform::copy_text(&text) {
-                    if let Some(w) = weak.upgrade() {
-                        w.set_error_message(e.to_string().into());
-                    }
-                }
+                banners::copy(&text, banners::Level::Info);
             }
             request_ui::Effect::Close(id) => send(&tx, Command::Close(id), &weak),
             request_ui::Effect::CloseAll => send(&tx, Command::Action("close-all".into()), &weak),
@@ -584,6 +585,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     dashboard_cards::install(&window, move |action, args| send(&cards_tx, Command::Tool(action.into(), args), &cards_weak));
     let list_tx = command_tx.clone();
     let list_weak = window.as_weak();
+    banners::install(&window);
     dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
         send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)
     });
@@ -707,9 +709,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let Some(w) = weak.upgrade() else { return };
             let sink = |effect| match effect {
                 connections_ui::Effect::Copy(text) => {
-                    if let Err(e) = platform::copy_text(&text) {
-                        w.set_error_message(e.to_string().into());
-                    }
+                    banners::copy(&text, banners::Level::Info);
                 }
                 connections_ui::Effect::Close(id) => send(&tx, Command::Close(id), &weak),
             };
@@ -736,9 +736,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let open = std::cell::RefCell::new(None);
             let sink = |effect| match effect {
                 dns_ui::Effect::Copy(text) => {
-                    if let Err(e) = platform::copy_text(&text) {
-                        w.set_error_message(e.to_string().into());
-                    }
+                    banners::copy(&text, banners::Level::Info);
                 }
                 dns_ui::Effect::OpenConnection(id) => *open.borrow_mut() = Some(id),
             };
@@ -877,7 +875,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Ok(None) => return,
             Err(error) => {
                 if let Some(w) = weak.upgrade() {
-                    w.set_error_message(error.to_string().into());
+                    banners::show(&error.to_string(), banners::Level::Error);
                 }
                 return;
             }
@@ -891,7 +889,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let found = app_links::read_picture(std::path::Path::new(&path));
             let _ = weak.upgrade_in_event_loop(move |w| match found {
                 Ok(link) => send(&tx, Command::Import(String::new(), link, String::new()), &w.as_weak()),
-                Err(error) => w.set_error_message(error.to_string().into()),
+                Err(error) => banners::show(&error.to_string(), banners::Level::Error),
             });
         });
     });
@@ -934,19 +932,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let profile = w.get_profiles().iter().find(|p| p.id == id);
             if matches!(action.as_str(), "copy" | "qr" | "export") {
                 let Some(profile) = profile else {
-                    w.set_error_message("配置不存在".into());
+                    banners::show("配置不存在", banners::Level::Error);
                     return;
                 };
                 match action.as_str() {
                     "copy" => {
                         if profile.remote {
-                            match platform::copy_text(&profile.source) {
-                                Ok(()) => {
-                                    w.set_status("链接已复制".into());
-                                    send(&tx, Command::Action("profile-link-copied".into()), &weak);
-                                }
-                                Err(_) => w.set_error_message("复制链接失败，请稍后重试".into()),
-                            }
+                            banners::copy(&profile.source, banners::Level::Success);
                         }
                     }
                     "qr" => {
@@ -972,7 +964,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             &weak,
                         ),
                         Ok(None) => {}
-                        Err(error) => w.set_error_message(error.to_string().into()),
+                        Err(error) => banners::show(&error.to_string(), banners::Level::Error),
                     },
                     _ => {}
                 }
@@ -1015,7 +1007,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Ok(None) => return,
                     Err(error) => {
                         if let Some(w) = weak.upgrade() {
-                            w.set_error_message(error.to_string().into());
+                            banners::show(&error.to_string(), banners::Level::Error);
                         }
                         return;
                     }
@@ -1077,7 +1069,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             match platform::choose_profile_file() {
                 Ok(Some(path)) => send(&tx, Command::LoadProfileFile(id.into(), path), &weak),
                 Ok(None) => {}
-                Err(error) => w.set_error_message(error.to_string().into()),
+                Err(error) => banners::show(&error.to_string(), banners::Level::Error),
             }
         }
     });
@@ -1107,7 +1099,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         &weak,
                     ),
                     Ok(None) => {}
-                    Err(error) => window.set_error_message(error.to_string().into()),
+                    Err(error) => banners::show(&error.to_string(), banners::Level::Error),
                 }
             }
             return;
@@ -1117,7 +1109,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 match platform::choose_editor() {
                     Ok(Some(path)) => send(&tx, Command::Tool("external-editor".into(), vec![path]), &weak),
                     Ok(None) => {}
-                    Err(error) => window.set_error_message(error.to_string().into()),
+                    Err(error) => banners::show(&error.to_string(), banners::Level::Error),
                 }
             }
             return;
@@ -1127,7 +1119,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 match platform::choose_ca_export() {
                     Ok(Some(path)) => send(&tx, Command::Tool(action.into(), vec![path]), &weak),
                     Ok(None) => {}
-                    Err(error) => window.set_error_message(error.to_string().into()),
+                    Err(error) => banners::show(&error.to_string(), banners::Level::Error),
                 }
             }
             return;
@@ -1141,7 +1133,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         &weak,
                     ),
                     Ok(None) => {}
-                    Err(error) => window.set_error_message(error.to_string().into()),
+                    Err(error) => banners::show(&error.to_string(), banners::Level::Error),
                 }
             }
             return;
@@ -1161,7 +1153,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         send(&tx, command, &weak);
                     }
                     Ok(None) => {}
-                    Err(error) => window.set_error_message(error.to_string().into()),
+                    Err(error) => banners::show(&error.to_string(), banners::Level::Error),
                 }
             }
             return;
@@ -1615,6 +1607,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             window.set_needs_setup(s.settings.active_profile.is_empty());
             window.set_error_message(s.error_message.into());
+            banners::accept(&s.notices, || window.invoke_error_answered());
             window.set_connected(s.connected);
             window.set_busy(s.busy);
             window.set_owned_core(s.owned_core);
@@ -1660,7 +1653,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             window.set_auth_password(auth.password.as_str().into());
             configuration_ui::set_takeover(&window, takeover);
-            window.set_status(s.status.into());
             let dns = if window.get_page() != 16 || !window.get_history_paused() {
                 Some(s.dashboard_dns)
             } else {
@@ -1701,7 +1693,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_history_rows(ModelRc::new(VecModel::from(s.history_rows)));
             }
             window.set_history_detail(s.history_detail.into());
-            window.set_tool_info(s.tool_info.into());
             window.set_dav_connected(s.dav_connected);
             window.set_update_checking(s.update.checking);
             if s.update.revision != update_seen {

@@ -24,3 +24,5 @@ YAML 配置 (*.yaml;*.yml)\0*
 证书 (*.crt)\0*
 HTTP Archive (*.har)\0*
 程序 (*.exe)\0*
+# Compared in src/worker.rs, shown inside "MITM {}".
+未启动：

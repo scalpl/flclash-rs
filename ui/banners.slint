@@ -1,0 +1,78 @@
+// prism_ui v0.9.5 banner.dart: the banners over everything, newest on top.
+// src/banners.rs decides what shows and moves it; this only draws the rows.
+//
+// A popup covers the window's own layer, so every dialog that reaches under
+// the banners draws the same rows again at the same place (BannerLayer).
+import { Appearance } from "appearance.slint";
+import { I18n } from "i18n.slint";
+
+export struct BannerRow { id: int, text: string, level: int, shown: bool, tap: bool, drop: float, fade: float, pull: float }
+// dialog.dart _FailureDetailsSheet: what failed the same way.
+export struct FailureGroup { message: string, labels: [string] }
+
+export global Banners {
+    in property <[BannerRow]> rows;
+    in property <[FailureGroup]> failures;
+    in-out property <bool> dark;
+    // The window's width, and whether several show at once.
+    in-out property <length> area;
+    in-out property <bool> stacked: true;
+    callback stacked-changed(bool);
+    callback press(int, float);
+    callback moved(float);
+    callback release(float);
+    // metrics.dart bannerBarClearance: below the page's title row, which
+    // stands lower here than upstream's bar.
+    out property <length> top: stacked ? 76px : 90px;
+    public pure function fill(level: int) -> color {
+        return level == 1 ? (dark ? #1f5130 : #9afa91) : level == 2 ? (dark ? #6a3c00 : #ffdcbe) : level == 3 ? (dark ? #93000a : #ffdad6) : dark ? Appearance.side-dark : Appearance.card-light;
+    }
+    public pure function content(level: int) -> color {
+        return level == 1 ? (dark ? #a6f3b0 : #175b29) : level == 2 ? (dark ? #ffdcbe : #6a3c00) : level == 3 ? (dark ? #ffdad6 : #93000a) : dark ? Appearance.text-dark : Appearance.text-light;
+    }
+}
+
+component BannerCard inherits Rectangle {
+    in property <BannerRow> banner;
+    property <length> card-height: max(52px, label.preferred-height + 24px);
+    // One alone drops from above the window; a stacked one into a slot that
+    // opens for it, and fades where it is as that closes.
+    height: Banners.stacked ? (card-height + 8px) * max(0, banner.drop) : card-height;
+    opacity: banner.fade;
+    card := Rectangle {
+        x: 0px;
+        y: banner.pull * 1px + (!Banners.stacked ? (banner.drop - 1) * (Banners.top + root.card-height) : banner.shown ? root.height - root.card-height - 8px : 0px);
+        width: root.width; height: root.card-height; border-radius: 24px;
+        background: Banners.fill(root.banner.level);
+        // No shadow in the software renderer: an edge tells it from a card.
+        border-width: root.banner.level == 0 ? 1px : 0px; border-color: Banners.dark ? Appearance.border-dark : Appearance.border-light;
+        accessible-role: text; accessible-label: I18n.t(root.banner.text);
+        label := Text {
+            x: 18px; width: parent.width - 36px; height: root.card-height;
+            text: I18n.t(root.banner.text); color: Banners.content(root.banner.level);
+            font-size: 15px * Appearance.text-scale; font-weight: 600;
+            wrap: word-wrap; max-lines: 3; overflow: elide; vertical-alignment: center;
+        }
+        touch := TouchArea {
+            enabled: root.banner.shown;
+            mouse-cursor: root.banner.tap ? MouseCursor.pointer : MouseCursor.default;
+            pointer-event(event) => {
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down { Banners.press(root.banner.id, (self.absolute-position.y + self.mouse-y) / 1px); }
+                if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel { Banners.release((Banners.top + root.card-height) / 1px); }
+            }
+            moved => { Banners.moved((self.absolute-position.y + self.mouse-y) / 1px); }
+        }
+    }
+}
+
+// ox and oy are where the popup it is in stands in the window.
+export component BannerLayer inherits Rectangle {
+    in property <length> ox;
+    in property <length> oy;
+    x: -ox; y: -oy; width: Banners.area; height: 0px;
+    VerticalLayout {
+        property <length> wide: min(Banners.area - 16px, 556px);
+        x: (Banners.area - wide) / 2; y: Banners.top; width: wide; alignment: start;
+        for row in Banners.rows: BannerCard { banner: row; }
+    }
+}

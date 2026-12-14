@@ -77,7 +77,7 @@ pub fn interval_issue(hours: &str) -> Option<&'static str> {
 pub enum Outcome {
     Silent,
     Done(String),
-    Failed(String),
+    Failed(crate::banners::Failure),
 }
 
 /// GeoResourceAction: the core reports progress by event; only an update the
@@ -111,7 +111,7 @@ impl GeoUpdates {
         self.running.remove(geo.name);
         let announce = self.manual.remove(geo.name);
         match (announce, data["error"].as_str().filter(|e| !e.is_empty())) {
-            (Some(_), Some(error)) => Outcome::Failed(format!("{}：{error}", geo.name)),
+            (Some(_), Some(error)) => Outcome::Failed(crate::banners::Failure { label: geo.name.into(), message: error.into() }),
             (Some(true), None) if data["skipped"] == true => Outcome::Done(format!("{} 已是最新版本", geo.name)),
             (Some(true), None) => Outcome::Done(format!("{} 已更新", geo.name)),
             _ => Outcome::Silent,
@@ -231,7 +231,7 @@ mod tests {
         updates.begin(mmdb, false);
         assert_eq!(updates.handle(&json!({"type": "MMDB", "updating": false})), Outcome::Silent);
         updates.begin(mmdb, false);
-        assert_eq!(updates.handle(&json!({"type": "MMDB", "updating": false, "error": "404"})), Outcome::Failed("MMDB：404".into()));
+        assert_eq!(updates.handle(&json!({"type": "MMDB", "updating": false, "error": "404"})), Outcome::Failed(crate::banners::Failure { label: "MMDB".into(), message: "404".into() }));
         updates.begin(mmdb, true);
         assert!(updates.clear() && !updates.updating("MMDB"));
     }

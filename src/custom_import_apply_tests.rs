@@ -32,7 +32,7 @@ fn custom_import_replaces_after_confirm_and_rolls_back_refused_results() {
     let nonce = prompt.custom_import_prompt[2].clone();
     assert_eq!(std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(), before_file);
     h.command("custom-import-cancel", &[&nonce]);
-    let cancelled = h.wait(|s| s.status == "已取消导入" || !s.error_message.is_empty());
+    let cancelled = h.ran();
     assert!(cancelled.error_message.is_empty());
     assert_eq!(std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(), before_file);
     assert_eq!(h.fixture.0.profiles().unwrap().len(), before_profiles);

@@ -87,11 +87,11 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
                     if let Err(error) =
                         commands.try_send(Command::Tool("export-logs".into(), vec![path]))
                     {
-                        w.set_error_message(format!("导出暂不可用，请稍后重试：{error}").into());
+                        crate::banners::show(&format!("导出暂不可用，请稍后重试：{error}"), crate::banners::Level::Error);
                     }
                 }
                 Ok(None) => {}
-                Err(error) => w.set_error_message(error.to_string().into()),
+                Err(error) => crate::banners::show(&error.to_string(), crate::banners::Level::Error),
             }
             return;
         }
@@ -141,9 +141,7 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
                     .iter()
                     .find(|e| e.id.to_string() == value.as_str())
                 {
-                    if let Err(error) = crate::platform::copy_text(&e.payload) {
-                        w.set_error_message(error.to_string().into());
-                    }
+                    crate::banners::copy(&e.payload, crate::banners::Level::Info);
                 }
                 return;
             }

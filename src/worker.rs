@@ -1,5 +1,6 @@
 use crate::{
     api::{bytes, Api},
+    banners::{Failure, Notices, COPIED, EXPORTED},
     platform,
     store::{Settings, Store},
     ItemRow, MitmRow, NodeRow,
@@ -144,7 +145,6 @@ pub struct Snapshot {
     pub event_source: bool,
     pub events_dropped: u64,
     pub override_text: String,
-    pub tool_info: String,
     /// backup_and_restore.dart _DavConnectionIndicator: -1 checking, 0 failed, 1 connected.
     pub dav_connected: i32,
     /// _run's success alert: (title, message), shown once per revision.
@@ -183,7 +183,10 @@ pub struct Snapshot {
     pub owned_core: bool,
     pub core_starting: bool,
     pub core_stop_reason: String,
-    pub status: String,
+    pub notices: Vec<crate::banners::Notice>,
+    /// How many commands have run, for a test to wait on one that shows nothing.
+    #[cfg(test)]
+    pub done: u64,
     pub version: String,
     pub mode: String,
     pub tun: bool,
@@ -229,6 +232,12 @@ pub struct Snapshot {
     pub logs: String,
     pub log_entries: Vec<crate::logs::Entry>,
     pub log_reset: u64,
+}
+#[cfg(test)]
+impl Snapshot {
+    pub fn told(&self, text: &str) -> bool {
+        self.notices.iter().any(|n| n.text.contains(text))
+    }
 }
 
 struct Worker {
@@ -277,7 +286,7 @@ struct Worker {
     document: Arc<String>,
     updates: crate::subscriptions::Jobs,
     /// The batch import under way: the ids left and the links that failed.
-    import_batch: (std::collections::HashSet<String>, Vec<String>),
+    import_batch: (std::collections::HashSet<String>, Vec<Failure>),
     /// The batch's ids as its links were listed.
     import_order: Vec<String>,
     update_errors: std::collections::HashMap<String, String>,
@@ -317,7 +326,6 @@ struct Worker {
     history_detail: String,
     history_filter: String,
     last_poll: Instant,
-    tool_info: String,
     /// DAVConnectionController: (request id, result) of the latest ping.
     dav_ping: std::sync::Arc<std::sync::Mutex<(u64, Option<bool>)>>,
     dav_request: u64,
@@ -325,9 +333,9 @@ struct Worker {
     update: std::sync::Arc<std::sync::Mutex<UpdateState>>,
     geo_updates: crate::resources::GeoUpdates,
     /// 全部更新's failures, shown together once every job it queued is done.
-    resource_batch: Option<(std::collections::HashSet<String>, Vec<String>)>,
+    resource_batch: Option<(std::collections::HashSet<String>, Vec<Failure>)>,
     /// A banner of the core's: cleared once its time is up (banner.dart).
-    core_notice: Option<(String, Instant)>,
+    core_notice: Option<Instant>,
     emit_due: bool,
     error_message: String,
     settings_revision: u64,
@@ -346,7 +354,9 @@ struct Worker {
     connections: Value,
     rules: Value,
     version: String,
-    status: String,
+    notices: Notices,
+    #[cfg(test)]
+    done: u64,
     previous: Option<(Instant, u64, u64)>,
     down: String,
     up: String,
@@ -491,7 +501,6 @@ pub fn run(
         history_detail: String::new(),
         history_filter: "全部".into(),
         last_poll: Instant::now(),
-        tool_info: String::new(),
         dav_ping: Default::default(),
         dav_request: 0,
         backup_alert: (0, String::new(), String::new()),
@@ -525,7 +534,9 @@ pub fn run(
         connections: Value::Null,
         rules: Value::Null,
         version: "未连接".into(),
-        status: "请导入配置并启动内核，或在设置中连接已有内核".into(),
+        notices: Notices::default(),
+        #[cfg(test)]
+        done: 0,
         previous: None,
         down: "—".into(),
         up: "—".into(),
@@ -573,7 +584,6 @@ pub fn run(
                 worker.api = None;
                 worker.stop_logs();
                 worker.error_message.clear();
-                worker.status = "自动运行已关闭，内核未启动".into();
                 Ok(())
             } else if worker.settings.managed_port.is_some()
                 && crate::bootstrap::controller_port_free(&worker.settings.endpoint)
@@ -584,7 +594,6 @@ pub fn run(
             };
             if let Err(error) = result {
                 worker.error_message = error.to_string();
-                worker.status = error.to_string();
             }
         }
     }
@@ -613,6 +622,7 @@ pub fn run(
     if let Err(error) = worker.refresh_on_demand() {
         worker.error_message = error.to_string();
     }
+    worker.notices.answer(&worker.error_message);
     worker.emit(&tx, false);
     loop {
         if quit.load(Ordering::Relaxed) {
@@ -651,6 +661,7 @@ pub fn run(
             }
             Ok(command) => {
                 worker.error_message.clear();
+                worker.notices.asked();
                 let local = match &command {
                     Command::Choose(_)
                     | Command::Group(_)
@@ -674,8 +685,7 @@ pub fn run(
                     Command::Action(action)
                         if matches!(
                             action.as_str(),
-                            "profile-link-copied"
-                                | "test-group"
+                            "test-group"
                                 | "test-all-groups"
                                 | "hotkey-copy-env"
                         ) =>
@@ -750,11 +760,14 @@ pub fn run(
                     if worker.core_starting && !worker.connected {
                         worker.core_stop_reason = error.to_string();
                     }
-                    worker.status = error.to_string();
                     worker.error_message = error.to_string();
                     worker.push_log(format!("[客户端] {error:#}"));
                 }
                 worker.core_starting = false;
+                #[cfg(test)]
+                {
+                    worker.done += 1;
+                }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 emit = false;
@@ -776,10 +789,14 @@ pub fn run(
                         eprintln!("test controller poll failed: {error:#}");
                         worker.delays.cancel();
                         worker.selections.clear();
-                        worker.connected = false;
                         worker.core_stop_reason = error.to_string();
-                        worker.status = error.to_string();
                         worker.error_message = error.to_string();
+                        // Told as the connection goes, not at every poll
+                        // of a controller that stays away.
+                        if !worker.connected {
+                            worker.notices.heard(&worker.error_message);
+                        }
+                        worker.connected = false;
                         worker.down = "—".into();
                         worker.up = "—".into();
                         worker.previous = None;
@@ -807,8 +824,7 @@ pub fn run(
         }
         if let Some(child) = worker.child.as_mut() {
             if let Ok(Some(code)) = child.try_wait() {
-                worker.status = format!("本客户端启动的内核已退出 ({code})，请检查 data/core.log");
-                worker.error_message = worker.status.clone();
+                worker.error_message = format!("本客户端启动的内核已退出 ({code})，请检查 data/core.log");
                 worker.core_stop_reason = format!("内核已退出 ({code})");
                 worker.connected = false;
                 worker.memory_epoch = worker.memory_epoch.wrapping_add(1);
@@ -833,7 +849,6 @@ pub fn run(
             Ok(changed) => emit |= changed,
             Err(error) => {
                 worker.error_message = error.to_string();
-                worker.status = worker.error_message.clone();
                 emit = true;
             }
         }
@@ -862,13 +877,13 @@ pub fn run(
         emit |= worker.delays.tick();
         let logs_changed = worker.drain_logs();
         let changed = worker.drain_events();
-        worker.tick_notice();
         worker.tick_resource_batch();
         let emit = emit | std::mem::take(&mut worker.emit_due);
         if emit
             || (logs_changed && worker.visible && worker.page == 5)
             || (changed && worker.visible && matches!(worker.page, 0 | 1 | 15 | 16))
         {
+            worker.notices.answer(&worker.error_message);
             worker.emit(&tx, false);
         }
     }
@@ -892,19 +907,13 @@ pub fn run(
 impl Worker {
     fn queue_update(&mut self, profile: crate::store::Profile, new: bool) -> Result<()> {
         let id = profile.id.clone();
-        let name = profile.name.clone();
-        let queued = self.updates.enqueue(crate::subscriptions::Request {
+        self.updates.enqueue(crate::subscriptions::Request {
             profile,
             new,
             automatic: false,
             links: Vec::new(),
         })?;
         self.update_errors.remove(&id);
-        self.status = if queued {
-            format!("等待更新配置：{name}")
-        } else {
-            format!("配置正在更新：{name}")
-        };
         Ok(())
     }
     fn tick_updates(&mut self) -> Result<bool> {
@@ -923,7 +932,7 @@ impl Worker {
                     }
                 }
                 // state.dart batchRun: the rest go on, the failures are shown together.
-                Err(error) if batch => self.import_batch.1.push(format!("{label}: {error}")),
+                Err(error) if batch => self.import_batch.1.push(Failure { label, message: error.to_string() }),
                 Err(error)
                     if new
                         && error
@@ -933,21 +942,18 @@ impl Worker {
                     // profiles.dart _withAgeSecretKey: ask, then retry the same import.
                     self.age_request = Some(pending);
                     self.age_request_revision = self.age_request_revision.wrapping_add(1);
-                    self.status = error.to_string();
                 }
                 Err(error) => {
                     let message = error.to_string();
                     if !new {
                         self.update_errors.insert(id, message.clone());
                     }
-                    self.error_message = message.clone();
-                    self.status = message;
+                    self.error_message = message;
                 }
             }
             if batch && self.import_batch.0.is_empty() && !self.import_batch.1.is_empty() {
                 let failures = std::mem::take(&mut self.import_batch.1);
-                self.status = format!("{} 项导入失败", failures.len());
-                self.error_message = format!("{}\n{}", self.status, failures.join("\n"));
+                self.notices.failures(failures);
             }
             changed = true;
         }
@@ -1035,7 +1041,7 @@ impl Worker {
                 return Ok(());
             };
             if current.source != request.profile.source {
-                self.status = "来源已修改，已跳过旧下载".into();
+                self.notices.info("来源已修改，已跳过旧下载");
                 return Ok(());
             }
             current
@@ -1091,17 +1097,12 @@ impl Worker {
         if !apply {
             self.refresh_referenced_profile(&profile.id);
         }
-        self.status = if apply {
-            format!("已更新并应用配置：{}", profile.name)
-        } else if active && self.api.is_some() {
-            "配置已更新；外部内核需手动点击应用".into()
-        } else {
-            format!("已更新配置：{}", profile.name)
-        };
+        if !apply && active && self.api.is_some() {
+            self.notices.info("配置已更新；外部内核需手动点击应用");
+        }
         if apply {
             if let Err(error) = self.poll() {
                 self.error_message = error.to_string();
-                self.status = "配置已更新，内核状态暂未刷新".into();
             }
         }
         Ok(())
@@ -1195,17 +1196,9 @@ impl Worker {
         }
         self.update_errors.remove(id);
         self.profile_saved = self.profile_saved.wrapping_add(1);
-        self.status = if active && !owned && self.api.is_some() {
-            "已删除配置；外部内核保持运行，切换需手动应用".into()
-        } else if active && next.is_none() {
-            if owned {
-                "已删除最后一份配置并停止自有内核".into()
-            } else {
-                "已删除最后一份配置".into()
-            }
-        } else {
-            format!("已删除配置：{}", target.name)
-        };
+        if active && !owned && self.api.is_some() {
+            self.notices.info("已删除配置；外部内核保持运行，切换需手动应用");
+        }
         if active && owned && next.is_some() {
             if let Err(error) = self.poll() {
                 self.error_message = error.to_string();
@@ -1512,7 +1505,6 @@ impl Worker {
                     self.queue_update(saved, false)?;
                 }
                 self.profile_saved = self.profile_saved.wrapping_add(1);
-                self.status = "已保存配置设置".into();
             }
             Command::Connect(settings) => {
                 if self.child.is_some()
@@ -1543,7 +1535,6 @@ impl Worker {
                 self.connections = Value::Null;
                 self.rules = Value::Null;
                 self.poll()?;
-                self.status = "已连接 mihomo 内核".into();
                 self.refresh_mitm();
                 self.sync_logs();
             }
@@ -1625,7 +1616,6 @@ impl Worker {
                 }
                 self.api()?.patch(json!({"mode":mode}))?;
                 self.poll()?;
-                self.status = "出站模式已更新".into();
             }
             Command::Group(group) => {
                 self.save_group_state(group, self.unfolded.clone())?;
@@ -1638,15 +1628,12 @@ impl Worker {
             }
             Command::Choose(name) => {
                 self.queue_proxy(&self.group.clone(), &name)?;
-                self.status = format!("已选择 {name}");
             }
             Command::AgeKey(id, key) => {
                 let Some(mut profile) = self.age_request.take().filter(|p| p.id == id) else {
                     bail!("该导入已结束，请重新添加配置");
                 };
-                if key.trim().is_empty() {
-                    self.status = "已取消导入加密配置".into();
-                } else {
+                if !key.trim().is_empty() {
                     profile.age_secret_key = key.trim().into();
                     self.queue_update(profile, true)?;
                 }
@@ -1688,7 +1675,6 @@ impl Worker {
                     self.import_batch.0.insert(id);
                     count += 1;
                 }
-                self.status = format!("正在导入 {count} 个配置");
             }
             Command::Import(name, source, age_secret_key) => {
                 if source.trim().is_empty() {
@@ -1703,7 +1689,6 @@ impl Worker {
                         automatic: false,
                         links: vec![source],
                     })?;
-                    self.status = "正在从分享链接导入配置".into();
                     return Ok(());
                 }
                 let remote = url::Url::parse(&source).is_ok_and(|u| {
@@ -1783,7 +1768,6 @@ impl Worker {
                     }
                     self.settings = candidate;
                     self.sync_profile_state()?;
-                    self.status = format!("已应用配置：{}", profile.name);
                     if self.api.is_some() {
                         self.poll()?;
                     }
@@ -1824,7 +1808,7 @@ impl Worker {
                     .context("内核未启用本地代理端口")?;
                 self.clipboard_text = crate::hotkeys::proxy_env(u16::try_from(port)?);
                 self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
-                self.status = "代理环境变量已复制".into();
+                self.notices.info(COPIED);
             }
             "test-all-groups" => {
                 let api = self.api()?;
@@ -1850,10 +1834,6 @@ impl Worker {
                         self.settings.proxy_behavior.delay_timeout,
                     );
                 }
-                self.status = "已安排全部策略组测速".into();
-            }
-            "profile-link-copied" => {
-                self.status = "链接已复制".into();
             }
             "clear-recent" => {
                 self.history.clear(false);
@@ -1862,7 +1842,7 @@ impl Worker {
             }
             "clear-dns-cache" => {
                 self.api()?.clear_dns_cache()?;
-                self.status = "DNS 缓存已清除".into();
+                self.notices.info("DNS缓存已清除");
             }
             "clear-dns" => {
                 self.history.clear(true);
@@ -1889,7 +1869,6 @@ impl Worker {
                 crate::bootstrap::initialize(&self.store, &mut self.settings)?;
                 self.settings_revision += 1;
                 self.action("start")?;
-                self.status = "独立内核已启动；系统代理和虚拟网卡需手动开启".into();
             }
             "detect-ip" => self.probes.refresh_ip(),
             "connect" => {
@@ -1912,14 +1891,11 @@ impl Worker {
                 self.rules = Value::Null;
                 self.down = "—".into();
                 self.up = "—".into();
-                self.status = "界面已断开连接，内核继续运行".into();
+                self.notices.info("界面已断开连接，内核继续运行");
             }
             "refresh" => {
                 if self.api.is_some() {
                     self.poll()?;
-                    self.status = "已刷新".into();
-                } else {
-                    self.status = "配置列表已刷新，内核尚未连接".into();
                 }
             }
             "start" => {
@@ -2003,7 +1979,6 @@ impl Worker {
                         .restore_selections(&self.selected_for(&self.settings.active_profile)?)?;
                 }
                 self.poll()?;
-                self.status = "独立内核已连接，系统代理和虚拟网卡需手动开启".into();
                 self.module_rules_live = Some(crate::mitm::runtime::live_key(
                     &self.store.dir, self.settings.mitm.enable,
                 )?);
@@ -2036,7 +2011,6 @@ impl Worker {
                 self.action("disconnect")?;
                 self.native = None;
                 self.event_rx = None;
-                self.status = "已停止本客户端启动的内核".into();
             }
             "tun" => {
                 let enabled = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
@@ -2078,17 +2052,10 @@ impl Worker {
                         "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
                     });
                 }
-                self.status = match (now, restarted) {
-                    (true, true) => "虚拟网卡已开启，内核已经由助手服务重启",
-                    (true, false) => "虚拟网卡已开启",
-                    _ => "虚拟网卡已关闭",
-                }
-                .into();
             }
             "system-proxy" => {
                 if self.proxy_enabled {
                     self.stop_system_proxy()?;
-                    self.status = "系统代理已关闭".into();
                 } else {
                     if !self.connected {
                         bail!("请先连接正在运行的内核");
@@ -2101,14 +2068,12 @@ impl Worker {
                         .proxy_port()
                         .context("内核没有启用 HTTP 或 mixed 代理端口")?;
                     self.start_system_proxy(port)?;
-                    self.status = "系统代理已开启，退出时关闭".into();
                 }
             }
             "close-all" => {
                 self.api()?
                     .request(Method::DELETE, &["connections"], None)?;
                 self.poll()?;
-                self.status = "已关闭全部连接".into();
             }
             "clear-logs" => {
                 self.logs.clear();
@@ -2120,7 +2085,6 @@ impl Worker {
                         self.queue_update(profile, false)?;
                     }
                 }
-                self.status = "已安排更新全部订阅".into();
             }
             "test-group" => {
                 let api = self.api()?.clone();
@@ -2146,7 +2110,6 @@ impl Worker {
                     true,
                     self.settings.proxy_behavior.delay_timeout,
                 );
-                self.status = "已安排策略组测速".into();
             }
             _ => {}
         }
@@ -2449,7 +2412,6 @@ impl Worker {
             }
             self.on_demand_park = Some(park);
             self.poll()?;
-            self.status = "已连接到排除的 Wi-Fi，挂起中…".into();
         } else if !self.on_demand.suspended {
             let Some(park) = self.on_demand_park.take() else {
                 return Ok(());
@@ -2476,7 +2438,6 @@ impl Worker {
                 let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
                 self.start_system_proxy(port)?;
             }
-            self.status = "已离开排除的 Wi-Fi，恢复运行".into();
         }
         Ok(())
     }
@@ -2493,7 +2454,6 @@ impl Worker {
             let before=self.mitm_modules.view();
             self.mitm_modules.command(action,args)?;
             if before.modules!=self.mitm_modules.view().modules{self.apply_module_changes()?;}
-            self.status="MITM 模块已保存".into();
             return Ok(());
         }
         let a = args.first().map(String::as_str).unwrap_or("");
@@ -2541,25 +2501,21 @@ impl Worker {
                     }
                 }
                 self.apply_mitm(next)?;
-                self.status = if action == "mitm-capture" {
-                    if self.settings.mitm.capture { "MITM 抓包已开启" } else { "MITM 抓包已关闭；已有记录保留" }.into()
-                } else if self.mitm.is_some() {
-                    self.mitm_status.clone()
-                } else {
-                    format!("MITM {}", self.mitm_status)
-                };
+                if action != "mitm-capture" && self.mitm.is_none() && self.mitm_status.starts_with("未启动：") {
+                    let text = format!("MITM {}", self.mitm_status);
+                    self.notices.error(text);
+                }
                 return Ok(());
             }
             "mitm-generate" => {
                 crate::mitm::ca::Authority::load_or_create(&self.store.dir)?;
                 self.refresh_mitm_trust();
-                self.status = "证书已生成".into();
                 return Ok(());
             }
             "mitm-export-ca" => {
                 let pem = self.mitm_pem().context("尚未生成证书")?;
                 crate::mitm::export::save(std::path::Path::new(a), &pem)?;
-                self.status = "证书已导出".into();
+                self.notices.success(EXPORTED);
                 return Ok(());
             }
             // mitm.dart _regenerate: the old CA leaves the root store where
@@ -2584,11 +2540,9 @@ impl Worker {
                 if self.proxy_enabled && self.settings.mitm.enable {
                     self.repoint_proxy()?;
                 }
-                self.status = if left {
-                    format!("无法移除旧证书 {subject}，请自行从信任的根证书中移除。")
-                } else {
-                    "已重新生成证书".into()
-                };
+                if left {
+                    self.notices.error(format!("无法移除旧证书 {subject}，请自行从信任的根证书中移除。"));
+                }
                 return Ok(());
             }
             "mitm-trust" => {
@@ -2601,11 +2555,11 @@ impl Worker {
                 if let Some(proxy) = &self.mitm {
                     proxy.set_module(self.mitm_module_settings()?)?;
                 }
-                self.status = if self.mitm_trusted {
-                    "CA 已安装到当前用户的根证书库".into()
+                if self.mitm_trusted {
+                    self.notices.success("CA 已安装到当前用户的根证书库");
                 } else {
-                    "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认".into()
-                };
+                    self.notices.error("certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认");
+                }
                 return Ok(());
             }
             "mitm-untrust" => {
@@ -2617,17 +2571,17 @@ impl Worker {
                 if let Some(proxy) = &self.mitm {
                     proxy.set_module(self.mitm_module_settings()?)?;
                 }
-                self.status = if self.mitm_trusted {
-                    "根证书库中仍存在该 CA，请检查 certutil 输出".into()
+                if self.mitm_trusted {
+                    self.notices.error("根证书库中仍存在该 CA，请检查 certutil 输出");
                 } else {
-                    "已从当前用户的根证书库移除 CA".into()
-                };
+                    self.notices.success("已从当前用户的根证书库移除 CA");
+                }
                 return Ok(());
             }
             "mitm-copy-link" => {
                 self.clipboard_text = a.to_owned();
                 self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
-                self.status = "链接已复制".into();
+                self.notices.success(COPIED);
                 return Ok(());
             }
             "mitm-body" => {
@@ -2659,7 +2613,7 @@ impl Worker {
                 let view = self.mitm_body_view.as_ref().context("正文已清理，请重新打开")?;
                 self.clipboard_text = view.base64(a)?;
                 self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
-                self.status = "正文已复制为 Base64".into();
+                self.notices.info(COPIED);
                 return Ok(());
             }
             "mitm-rule" => {
@@ -2671,9 +2625,7 @@ impl Worker {
                 if let Some(line) = self.mitm_modules.rule(target, kind, &exchange, Some(&response))? {
                     self.clipboard_text = line;
                     self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
-                    self.status = "Stash 模块不支持直接追加 INI 规则，规则已复制".into();
-                } else {
-                    self.status = "规则草稿已打开，保存后加入模块".into();
+                    self.notices.info("Stash 模块不支持直接追加 INI 规则，规则已复制");
                 }
                 return Ok(());
             }
@@ -2702,7 +2654,7 @@ impl Worker {
                         env!("CARGO_PKG_VERSION"),
                     );
                     crate::mitm::export::save(std::path::Path::new(format), &text)?;
-                    self.status = "HAR 已导出".into();
+                    self.notices.info(EXPORTED);
                 } else {
                     self.clipboard_text = match format {
                         "link" => exchange.url.clone(),
@@ -2716,20 +2668,18 @@ impl Worker {
                         _ => bail!("未知的交换记录复制格式"),
                     };
                     self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
-                    self.status = if request.as_ref().is_some_and(|b| b.truncated)
+                    self.notices.info(if request.as_ref().is_some_and(|b| b.truncated)
                         || response.as_ref().is_some_and(|b| b.truncated)
                     {
                         "已复制；抓包正文存在截断"
                     } else {
-                        "已复制"
-                    }
-                    .into();
+                        COPIED
+                    });
                 }
                 return Ok(());
             }
             "mitm-refresh" => {
                 self.refresh_mitm_rows();
-                self.status = format!("MITM 交换记录 {} 条", self.mitm_rows.len());
                 return Ok(());
             }
             "mitm-exchange" => {
@@ -2754,7 +2704,6 @@ impl Worker {
                     crate::hotkeys::with_binding(&self.settings.hotkeys, action, binding)?;
                 self.store.save_settings(&next)?;
                 self.settings = next;
-                self.status = "快捷键设置已保存".into();
                 return Ok(());
             }
             "auto-launch" => {
@@ -3019,7 +2968,6 @@ impl Worker {
                     return Err(error);
                 }
                 self.settings = next;
-                self.status = "连接与测速偏好已保存".into();
                 return Ok(());
             }
             "history-filter" => {
@@ -3030,7 +2978,7 @@ impl Worker {
                 let id = args.first().context("缺少配置 ID")?;
                 let path = args.get(1).context("请选择导出位置")?;
                 crate::profile_ops::export(&self.store, id, std::path::Path::new(path))?;
-                self.status = "配置已导出".into();
+                self.notices.success(EXPORTED);
             }
             "profile-order" => {
                 let ids = args
@@ -3042,7 +2990,6 @@ impl Worker {
                     .collect::<Vec<_>>();
                 self.store.reorder_profiles(&ids)?;
                 self.profile_saved = self.profile_saved.wrapping_add(1);
-                self.status = "已保存配置顺序".into();
             }
             "history-detail" => {
                 self.history_detail = self.history.detail(a);
@@ -3055,7 +3002,7 @@ impl Worker {
                 self.settings.event_core = a == "true";
                 self.store.save_settings(&self.settings)?;
                 self.settings_revision += 1;
-                self.tool_info = "已保存内核选择，下次启动生效".into();
+                self.notices.info("已保存内核选择，下次启动生效");
             }
             "proxy-option" => {
                 let value = args.get(1).context("缺少选项值")?;
@@ -3245,11 +3192,6 @@ impl Worker {
                 })();
                 let _ = std::fs::remove_file(&staging);
                 let notes = result?;
-                self.tool_info = format!(
-                    "{}{}",
-                    if dav { "已备份到 WebDAV".to_string() } else { format!("已备份到 {}", target.display()) },
-                    if notes.is_empty() { String::new() } else { format!("。{}", notes.join("；")) }
-                );
                 let message = if notes.is_empty() { "备份成功".to_string() } else { format!("备份成功\n\n{}", notes.join("\n")) };
                 self.backup_alert = (self.backup_alert.0 + 1, "备份".into(), message);
             }
@@ -3287,11 +3229,6 @@ impl Worker {
                 self.mitm_modules.request_scan();
                 self.apply_module_changes()?;
                 self.settings_revision += 1;
-                self.tool_info = format!(
-                    "已恢复 {count} 个配置{}{}",
-                    if mode.overwrite { "，并替换了原有内容" } else { "" },
-                    if notes.is_empty() { String::new() } else { format!("。{}", notes.join("；")) }
-                );
                 let message = if notes.is_empty() { "恢复成功".to_string() } else { format!("恢复成功\n\n{}", notes.join("\n")) };
                 self.backup_alert = (self.backup_alert.0 + 1, "恢复".into(), message);
             }
@@ -3339,6 +3276,12 @@ impl Worker {
                 self.settings_revision += 1;
             }
             // developer.dart 日志测试: a thousand app logs at once.
+            // developer.dart: a banner of each level.
+            "message-test" => {
+                for level in crate::banners::Level::ALL {
+                    self.notices.say(level, format!("{}: 这是一条消息。", level.name()));
+                }
+            }
             "logs-test" => {
                 for line in crate::developer::test_logs(1000) {
                     self.push_log(line);
@@ -3366,7 +3309,7 @@ impl Worker {
                 self.settings_revision += 1;
                 // The five taps on the logo end with developerModeEnableTip.
                 if args.get(1).is_some_and(|from| from == "about") {
-                    self.status = "开发者模式已启用。".into();
+                    self.notices.success("开发者模式已启用。");
                 }
             }
             "update-channel" => {
@@ -3412,27 +3355,16 @@ impl Worker {
                 let mut yaml = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
                 crate::override_form::put_app_section(spec, &mut yaml, args.get(1).map(String::as_str).unwrap_or(""))?;
                 self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
-                self.tool_info = if self.api.is_some() {
-                    format!("{}覆写已验证、保存并重新加载", spec.title)
-                } else {
-                    format!("{}覆写已验证并保存，下次启动内核时生效", spec.title)
-                };
             }
             "save-overrides" => {
                 self.save_overrides(a)?;
-                self.tool_info = if self.api.is_some() {
-                    "覆写配置已验证、保存并重新加载"
-                } else {
-                    "覆写配置已验证并保存，下次启动内核时生效"
-                }
-                .into();
             }
             "export-logs" => {
                 crate::logs::export_file(
                     &self.logs.iter().cloned().collect::<Vec<_>>(),
                     std::path::Path::new(a),
                 )?;
-                self.tool_info = "日志已导出（全部已收集记录）".into();
+                self.notices.success(EXPORTED);
             }
             "save-general" => {
                 let value: Value = serde_json::from_str(a)?;
@@ -3446,7 +3378,6 @@ impl Worker {
                 }
                 crate::tools::merge(&mut yaml, serde_yaml::Value::Mapping(patch));
                 self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
-                self.tool_info = "常规设置已验证并保存".into();
             }
             // resources.dart _updateAutoUpdate / _updateInterval: [enabled, hours].
             "geo-update" => {
@@ -3462,7 +3393,6 @@ impl Worker {
                 crate::tools::merge(&mut yaml, serde_yaml::Value::Mapping(patch));
                 self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
                 self.last_resource_scan = Instant::now() - crate::subscriptions::CHECK_INTERVAL;
-                self.tool_info = "自动更新设置已保存".into();
             }
             // _GeoResourceItem._updateUrl: [name, url].
             "geo-url" => {
@@ -3477,12 +3407,11 @@ impl Worker {
                 crate::tools::merge(&mut yaml, serde_yaml::Value::Mapping(patch));
                 self.save_overrides(&serde_yaml::to_string(&yaml)?)?;
                 self.load_resources()?;
-                self.tool_info = format!("{} 的下载地址已保存", geo.name);
             }
             "copy-link" => {
                 self.clipboard_text = a.to_owned();
                 self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
-                self.tool_info = "链接已复制".into();
+                self.notices.info(COPIED);
             }
             "update-resources" => self.update_all_resources()?,
             "update-resource" => {
@@ -3492,24 +3421,18 @@ impl Worker {
                     let geo = crate::resources::geo(name).context("未知地理资源")?;
                     self.update_geo(geo, true)?;
                     self.load_resources()?;
-                    self.tool_info = format!("正在更新 {}", geo.name);
-                    self.status = self.tool_info.clone();
                     return Ok(());
                 }
                 if kind == "script" {
                     let script = self.settings.config_resources.scripts.iter().find(|s| s.id == name).context("脚本已删除")?;
                     self.resource_downloads.enqueue(script.clone())?;
-                    self.tool_info = format!("正在同步脚本：{}", script.name);
                     self.load_resources()?;
-                    self.status = self.tool_info.clone();
                     return Ok(());
                 }
                 if kind == "icon-set" {
                     let set = self.icon_sets.find(name)?.clone();
                     self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));
-                    self.tool_info = format!("正在同步图标集：{}", set.name);
                     self.load_resources()?;
-                    self.status = self.tool_info.clone();
                     return Ok(());
                 }
                 if kind == "app-rules" {
@@ -3521,9 +3444,7 @@ impl Worker {
                         .find(|p| p.id == name && p.is_remote())
                         .context("规则集合已删除")?;
                     self.rule_set_compiles.enqueue(&set.id, true);
-                    self.tool_info = format!("正在同步规则集合：{}", set.label);
                     self.load_resources()?;
-                    self.status = self.tool_info.clone();
                     return Ok(());
                 }
                 if !matches!(kind, "proxies" | "rules") {
@@ -3531,11 +3452,10 @@ impl Worker {
                 }
                 self.api()?
                     .request(Method::PUT, &["providers", kind, name], None)?;
-                self.tool_info = format!("资源已更新：{name}");
+                self.notices.info(format!("{name} 已更新"));
             }
             _ => bail!("未知工具操作"),
         }
-        self.status = self.tool_info.clone();
         Ok(())
     }
     fn refresh_custom_view(&mut self) -> Result<()> {
@@ -3664,7 +3584,6 @@ impl Worker {
                     receive,
                     thread: Some(thread),
                 });
-                self.status = "正在下载导入配置…".into();
                 Ok(())
             }
             "custom-import-confirm" | "custom-import-cancel" => {
@@ -3676,7 +3595,6 @@ impl Worker {
                     bail!("该导入已失效，请重新导入");
                 };
                 if action == "custom-import-cancel" {
-                    self.status = "已取消导入".into();
                     return Ok(());
                 }
                 self.apply_custom_import(&pending.profile, &pending.token, pending.plan)
@@ -3711,7 +3629,6 @@ impl Worker {
         });
         if let Err(error) = outcome {
             self.error_message = format!("导入：{error:#}");
-            self.status = self.error_message.clone();
         }
         true
     }
@@ -3901,11 +3818,6 @@ impl Worker {
         }
         self.refresh_custom_view()?;
         self.configuration_saved = self.configuration_saved.wrapping_add(1);
-        self.status = format!(
-            "已导入 {} 个策略组、{} 条规则",
-            plan.proxy_groups.len(),
-            plan.rules.len()
-        );
         if plan.dropped_sub_rules > 0 {
             self.custom_import_prompt = vec![
                 "notice".into(),
@@ -4223,7 +4135,6 @@ impl Worker {
         let mut next = self.icon_sets.as_ref().clone();
         let name = crate::icon_sets::apply(&mut next, job, &text, crate::subscriptions::unix_now())?;
         self.put_icon_sets(next)?;
-        self.status = format!("图标集已更新：{name}");
         Ok(true)
     }
     fn put_icon_sets(&mut self, next: crate::icon_sets::IconSets) -> Result<()> {
@@ -4251,7 +4162,6 @@ impl Worker {
                     }
                 }
                 self.icon_set_jobs.enqueue(Job::Import { url: arg(0).into(), name: arg(1).into() });
-                self.status = "正在导入图标集…".into();
                 return Ok(());
             }
             "icon-set-import-file" => {
@@ -4263,7 +4173,6 @@ impl Worker {
                 let bytes = std::fs::read(path).context("无法读取文件")?;
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let name = crate::icon_sets::import_content(&mut next, &name, &String::from_utf8_lossy(&bytes), crate::subscriptions::unix_now())?;
-                self.status = format!("已导入图标集：{name}");
             }
             // _handleEditOptions: a local set renames; a remote one with a
             // new url syncs from it.
@@ -4283,7 +4192,6 @@ impl Worker {
                     edited.url = arg(2).into();
                     if edited.url != held.url {
                         self.icon_set_jobs.enqueue(Job::Sync(edited));
-                        self.status = format!("正在同步图标集：{}", held.name);
                         return Ok(());
                     }
                 } else {
@@ -4307,7 +4215,6 @@ impl Worker {
             "icon-set-delete" => {
                 let name = next.find(arg(0))?.name.clone();
                 next.sets.retain(|s| s.id != arg(0));
-                self.status = format!("已删除图标集：{name}");
             }
             "icon-set-move" => {
                 let (from, to): (usize, usize) = (arg(0).parse()?, arg(1).parse()?);
@@ -4570,9 +4477,6 @@ impl Worker {
                 }
             }
             let view = self.mitm_modules.view();
-            if !view.note.is_empty() {
-                self.status = view.note.clone();
-            }
         }
         Ok(changed)
     }
@@ -4843,11 +4747,11 @@ impl Worker {
                 self.commit_configuration(next, self.store.profiles()?)?;
                 self.refresh_custom_view()?;
             }
-            self.status = if added {
-                format!("已加入本地节点：{imported}")
+            self.notices.info(if added {
+                format!("已将 {imported} 添加到本地代理")
             } else {
-                format!("本地节点已包含：{imported}")
-            };
+                format!("本地代理中已有 {imported}")
+            });
             return Ok(());
         }
         if action == "new-custom" || action.starts_with("custom-") {
@@ -5054,7 +4958,6 @@ impl Worker {
                 })?;
                 next.last_update = crate::subscriptions::unix_now();
                 self.put_rule_set(next, previous, Some(restore))?;
-                self.status = format!("已保存规则集合：{label}");
             }
             // _handleImportFromFile: [path].
             "rule-set-import-file" => {
@@ -5069,7 +4972,6 @@ impl Worker {
                     crate::rule_sets::compile_content(&provider, &home, &bytes, |name| self.compile_in_home(name))?;
                 next.last_update = crate::subscriptions::unix_now();
                 self.put_rule_set(next, None, Some(restore))?;
-                self.status = format!("已导入规则集合：{label}");
             }
             // _handleImportFromUrl: [label, url] or ["", "", batch text].
             "rule-set-import-url" => {
@@ -5124,11 +5026,9 @@ impl Worker {
                 for provider in &added {
                     self.rule_set_compiles.enqueue(&provider.id, true);
                 }
-                self.status = if skipped > 0 {
-                    format!("正在下载 {} 个规则集合，已跳过 {skipped} 个已存在的 URL", added.len())
-                } else {
-                    format!("正在下载 {} 个规则集合", added.len())
-                };
+                if skipped > 0 {
+                    self.notices.info(format!("正在下载 {} 个规则集合，已跳过 {skipped} 个已存在的 URL", added.len()));
+                }
             }
             // _showClashProviderOptions: [id, label, url, token].
             "rule-set-options" => {
@@ -5180,7 +5080,6 @@ impl Worker {
                 next.config_resources.rule_providers.retain(|p| p.id != provider.id);
                 self.commit_rule_sets(next, Vec::new(), None)?;
                 crate::rule_sets::clear_cache(&provider, &home);
-                self.status = format!("已删除规则集合：{}", provider.label);
             }
             // ClashProviders.order: [from, to].
             "rule-set-move" => {
@@ -5364,17 +5263,12 @@ impl Worker {
             if !reshaped {
                 self.reload_rule_set(&label, moved);
             }
-            self.status = format!("已更新规则集合：{label}");
             Ok(())
         });
         if let Err(error) = outcome {
-            self.status = format!("{error:#}");
             self.push_log(format!("[客户端] {error:#}"));
-            let id = format!("app-rules:{failed}");
-            if self.in_resource_batch(&id) {
-                let label = self.settings.config_resources.rule_providers.iter().find(|p| p.id == failed).map(|p| p.label.clone()).unwrap_or_default();
-                let _ = self.resource_failed(&id, &label, error);
-            }
+            let label = self.settings.config_resources.rule_providers.iter().find(|p| p.id == failed).map(|p| p.label.clone()).unwrap_or_default();
+            let _ = self.resource_failed(&format!("app-rules:{failed}"), &label, error);
         }
         true
     }
@@ -5491,12 +5385,9 @@ impl Worker {
         if apply {
             self.last_poll = Instant::now() - Duration::from_secs(3);
         }
-        self.status = if apply {
-            "配置扩展已保存并应用"
-        } else {
-            "配置扩展已保存；应用配置后生效"
+        if apply {
+            self.notices.success("已应用");
         }
-        .into();
         Ok(())
     }
     /// validateConfigWithData: the text as a runtime the core accepts.
@@ -5553,14 +5444,9 @@ impl Worker {
         self.file_edit = None;
         self.refresh_referenced_profile(id);
         self.file_saved = self.file_saved.wrapping_add(1);
-        self.status = if apply {
-            "配置文件已保存并应用到自有内核"
-        } else if self.settings.active_profile == id && self.api.is_some() {
-            "配置文件已保存；外部内核需手动应用"
-        } else {
-            "配置文件已保存"
+        if !apply && self.settings.active_profile == id && self.api.is_some() {
+            self.notices.info("配置文件已保存；外部内核需手动应用");
         }
-        .into();
         if apply {
             if let Err(error) = self.poll() {
                 self.error_message = error.to_string();
@@ -5694,11 +5580,6 @@ impl Worker {
         if reaches_runtime && self.api.is_some() {
             self.poll()?;
         }
-        self.status = if reaches_runtime && self.api.is_some() && local {
-            "网络设置已验证、保存并重新加载".into()
-        } else {
-            "网络设置已保存".into()
-        };
         Ok(())
     }
     /// Settings that reach the runtime config (hosts, appendSystemDns):
@@ -5741,7 +5622,6 @@ impl Worker {
         if self.api.is_some() && local {
             self.poll()?;
         }
-        self.status = if self.api.is_some() && local { format!("{label}已验证、保存并重新加载") } else { format!("{label}已保存") };
         Ok(())
     }
     fn save_overrides(&mut self, text: &str) -> Result<()> {
@@ -5834,7 +5714,7 @@ impl Worker {
         let mut failures = Vec::new();
         for geo in &crate::resources::GEO {
             if let Err(error) = self.update_geo(geo, false) {
-                failures.push(format!("{}：{error}", geo.name));
+                failures.push(Failure { label: geo.name.into(), message: error.to_string() });
             }
         }
         let mut ids = std::collections::HashSet::new();
@@ -5851,7 +5731,6 @@ impl Worker {
             self.resource_downloads.enqueue(script.clone())?;
         }
         self.resource_batch = Some((ids, failures));
-        self.tool_info = "正在更新全部资源".into();
         self.emit_due = true;
         Ok(())
     }
@@ -5859,12 +5738,13 @@ impl Worker {
         self.resource_batch.as_ref().is_some_and(|(ids, _)| ids.contains(id))
     }
     fn resource_failed(&mut self, id: &str, name: &str, error: anyhow::Error) -> Result<bool> {
-        let text = if name.is_empty() { error.to_string() } else { format!("{name}：{error}") };
+        let failure = Failure { label: name.into(), message: error.to_string() };
         if self.in_resource_batch(id) {
-            self.resource_batch.as_mut().unwrap().1.push(text);
-            return Ok(true);
+            self.resource_batch.as_mut().unwrap().1.push(failure);
+        } else {
+            self.notices.failures(vec![failure]);
         }
-        bail!(text)
+        Ok(true)
     }
     /// dialogs.showFailures, once nothing of the batch is left running.
     fn tick_resource_batch(&mut self) {
@@ -5877,14 +5757,7 @@ impl Worker {
         }
         let (_, failures) = self.resource_batch.take().unwrap_or_default();
         self.emit_due = true;
-        match failures.as_slice() {
-            [] => self.status = "资源已更新".into(),
-            [one] => self.error_message = one.clone(),
-            all => {
-                let count = format!("{} 项失败", all.len());
-                self.error_message = format!("{count}\n{}", all.join("\n"));
-            }
-        }
+        self.notices.failures(failures);
     }
     fn tick_theme(&mut self) -> bool {
         if self.settings.theme_mode.as_deref() != Some("system")
@@ -6094,7 +5967,6 @@ impl Worker {
         self.connected = true;
         if !was_connected {
             self.connected_since = Some(Instant::now());
-            self.status = "内核已连接".into();
         }
         self.sync_logs();
         let groups = self.groups();
@@ -6308,12 +6180,12 @@ impl Worker {
                     self.emit_due = true;
                     match self.geo_updates.handle(&event.data) {
                         crate::resources::Outcome::Silent => {}
-                        crate::resources::Outcome::Done(text) => self.status = text,
-                        crate::resources::Outcome::Failed(text) => {
+                        crate::resources::Outcome::Done(text) => self.notices.info(text),
+                        crate::resources::Outcome::Failed(failure) => {
                             if let Some(batch) = &mut self.resource_batch {
-                                batch.1.push(text);
+                                batch.1.push(failure);
                             } else {
-                                self.error_message = text;
+                                self.notices.failures(vec![failure]);
                             }
                         }
                     }
@@ -6343,34 +6215,14 @@ impl Worker {
         changed
     }
     /// core_manager.dart onLog / onDialerLoop: an error of the core's shows
-    /// for banner.dart's six seconds, another at most every three, and never
-    /// over an error of this program's.
+    /// at most every three seconds.
     fn core_banner(&mut self, text: String) {
-        let showing = match &self.core_notice {
-            Some((shown, at)) => {
-                if at.elapsed() < Duration::from_secs(3) {
-                    return;
-                }
-                *shown == self.error_message
-            }
-            None => false,
-        };
-        if !self.error_message.is_empty() && !showing {
+        if self.core_notice.is_some_and(|at| at.elapsed() < Duration::from_secs(3)) {
             return;
         }
-        self.error_message = text.clone();
-        self.core_notice = Some((text, Instant::now()));
+        self.notices.error(text);
+        self.core_notice = Some(Instant::now());
         self.emit_due = true;
-    }
-    fn tick_notice(&mut self) {
-        if self.core_notice.as_ref().is_some_and(|(_, at)| at.elapsed() >= Duration::from_secs(6)) {
-            if let Some((text, _)) = self.core_notice.take() {
-                if self.error_message == text {
-                    self.error_message.clear();
-                    self.emit_due = true;
-                }
-            }
-        }
     }
     fn stop_logs(&mut self) {
         self.log_stop.store(true, Ordering::Relaxed);
@@ -6900,7 +6752,6 @@ impl Worker {
                 config
             },
             override_text: crate::tools::overrides(&self.store).unwrap_or_default(),
-            tool_info: self.tool_info.clone(),
             dav_connected: match self.dav_ping.lock().map(|p| p.1).unwrap_or(None) {
                 None => -1,
                 Some(false) => 0,
@@ -6958,7 +6809,9 @@ impl Worker {
             owned_core: self.child.is_some(),
             core_starting: self.core_starting,
             core_stop_reason: if self.connected { String::new() } else { self.core_stop_reason.clone() },
-            status: self.status.clone(),
+            notices: self.notices.latest(),
+            #[cfg(test)]
+            done: self.done,
             version: self.version.clone(),
             mode: self.configs["mode"].as_str().unwrap_or("rule").into(),
             tun: self.configs["tun"]["enable"].as_bool().unwrap_or(false),
@@ -7800,7 +7653,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {
             let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
-            if s.tool_info.contains("日志已导出") {
+            if s.told(EXPORTED) {
                 break;
             }
             assert!(Instant::now() < deadline);

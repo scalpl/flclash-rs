@@ -147,9 +147,8 @@ fn a_batch_of_links_imports_what_it_can_and_names_the_rest() {
             "http://{address}/gone?token=secret\ntrojan://fixture@a.invalid:443#A\nhttp://{address}/good\ntrojan://fixture@b.invalid:443#B"
         )))
         .unwrap();
-    let s = h.wait(|s| !s.error_message.is_empty());
-    assert!(s.error_message.starts_with("1 项导入失败\n127.0.0.1: "), "{}", s.error_message);
-    assert!(!s.error_message.contains("secret"));
+    let s = h.wait(|s| s.told("127.0.0.1："));
+    assert!(!s.told("secret"));
     let profiles = h.fixture.0.profiles().unwrap();
     let new: Vec<_> = profiles.iter().filter(|p| !["1", "2", "3"].contains(&p.id.as_str())).collect();
     assert_eq!(new.len(), 2, "{:?}", new.iter().map(|p| &p.name).collect::<Vec<_>>());

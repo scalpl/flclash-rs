@@ -644,12 +644,7 @@ pub fn install(window: &AppWindow, run: impl Fn(&str, Vec<String>) + 'static) {
     dash.on_flag_present(move |text| weak.upgrade().is_some_and(|w| w.global::<FlagIcons>().invoke_present(text)));
     let weak = window.as_weak();
     dash.on_flag(move |text| weak.upgrade().map(|w| w.global::<FlagIcons>().invoke_resolve(text)).unwrap_or_default());
-    let weak = window.as_weak();
-    dash.on_copy(move |text| {
-        if let (Err(error), Some(window)) = (crate::platform::copy_text(&text), weak.upgrade()) {
-            window.set_error_message(error.to_string().into());
-        }
-    });
+    dash.on_copy(|text| crate::banners::copy(&text, crate::banners::Level::Success));
     let weak = window.as_weak();
     dash.on_tool(move |action, a, b, c| {
         if let Some(window) = weak.upgrade() {

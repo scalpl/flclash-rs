@@ -32,6 +32,7 @@ struct Harness {
     saved: Cell<u64>,
     opened: Cell<u64>,
     view: Cell<u64>,
+    done: Cell<u64>,
 }
 impl Drop for Harness {
     fn drop(&mut self) {
@@ -97,6 +98,7 @@ impl Harness {
             saved: Cell::new(0),
             opened: Cell::new(0),
             view: Cell::new(0),
+        done: Cell::new(0),
         };
         let initial = h.wait(|s| s.connected && !s.busy);
         assert!(initial.owned_core, "{}", initial.error_message);
@@ -110,6 +112,7 @@ impl Harness {
             self.saved.set(s.configuration_saved);
             self.opened.set(s.configuration_open);
             self.view.set(s.configuration_view);
+            self.done.set(s.done);
             if !s.busy && predicate(&s) {
                 return s;
             }
@@ -128,6 +131,12 @@ impl Harness {
                 args.iter().map(|s| s.to_string()).collect(),
             ))
             .unwrap();
+    }
+    /// The snapshot once one more command has run.
+    #[track_caller]
+    fn ran(&self) -> Snapshot {
+        let before = self.done.get();
+        self.wait(|s| s.done > before)
     }
     fn tool(&self, action: &str, args: &[&str]) {
         eprintln!("MITM test action: {action}");
@@ -638,21 +647,24 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
         manual
     );
-    let error = h.fail("script-update", &[&id]);
+    // A download that fails in the background is told, and changes nothing.
+    let refused = |text: &str| {
+        let saved = h.saved.get();
+        h.command("script-update", &[&id]);
+        let s = h.wait(|s| s.told(text));
+        assert_eq!(s.configuration_saved, saved);
+        s.notices.last().unwrap().text.clone()
+    };
+    let told = refused("403");
     response_received.send(()).unwrap();
-    assert!(
-        error.error_message.contains("403"),
-        "expected HTTP 403, got: {}",
-        error.error_message
-    );
-    assert!(!error.error_message.contains("never-show"));
+    assert!(!told.contains("never-show"));
     assert_eq!(
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
         manual
     );
-    let error = h.fail("script-update", &[&id]);
+    let told = refused("4 MiB");
     response_received.send(()).unwrap();
-    assert!(error.error_message.contains("4 MiB"));
+    assert!(!told.is_empty());
     assert_eq!(
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
         manual
@@ -921,6 +933,7 @@ fn mitm_module_rules_do_not_modify_an_attached_external_core() {
         saved: Cell::new(0),
         opened: Cell::new(0),
         view: Cell::new(0),
+        done: Cell::new(0),
     };
     client.wait(|s| !s.owned_core);
     client.tx.send(Command::Connect(connect)).unwrap();

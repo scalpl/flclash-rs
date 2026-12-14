@@ -4,6 +4,7 @@ import { GroupIcons, IconPicker } from "icons.slint";
 import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
+import { BannerLayer } from "banners.slint";
 export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, exit:bool, enabled:bool}
 // added_rules.dart ExitsSection row: the picked target (empty is default),
 // what the default resolves to and the fallback shown under it.
@@ -402,6 +403,8 @@ export component FieldPage inherits Rectangle {
     }
 }
 export component ConfigurationView inherits Rectangle {
+    // Where its popup stands in the window, for the banners over it.
+    in property <length> origin-x;in property <length> origin-y;
     in property <bool> custom-profile;
     // custom_proxies.dart on its own: the proxies every custom profile shares.
     property <bool> shared:root.profile-id=="" && root.tab=="proxies";
@@ -947,6 +950,7 @@ export component ConfigurationView inherits Rectangle {
                 picked(a,k,v)=>{root.edit-form(a,k,v);}
                 closed=>{root.sheet-visible=false;selection-sheet.close();}
             }
+            BannerLayer { ox: root.origin-x + 30px; oy: root.origin-y + 30px; }
         }
         icon-picker:=PopupWindow {x:20px;y:20px;width:root.width - 60px;height:root.height - 60px;close-policy:no-auto-close;
             IconPickerPanel {busy:root.busy;
@@ -954,6 +958,7 @@ export component ConfigurationView inherits Rectangle {
                 closed=>{icon-picker.close();}
                 forget(url)=>{root.request("icon-record-delete",url,"","","");}
             }
+            BannerLayer { ox: root.origin-x + 30px; oy: root.origin-y + 30px; }
         }
         editor-delete-popup:=PopupWindow {x:20px;y:64px;width:root.width - 60px;height:220px;close-policy:no-auto-close;
             Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:12px;Label {text:@tr("确定删除？");font-size: 20px * Appearance.text-scale;font-weight:700;}ScrollView {vertical-stretch:1;Text {x:4px;width:max(1px,root.width - 108px);text:root.delete-name;wrap:word-wrap;color:Colors.text;font-size: 15px * Appearance.text-scale;}}if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}
@@ -979,7 +984,9 @@ export component ConfigurationView inherits Rectangle {
                 save(k,key,t)=>{root.save-blocked=false;root.custom-code=root.override-form(k,key,t);}
                 leave=>{root.field-visible=false;root.sheet-visible=false;field-page.close();}
             }
+            BannerLayer { ox: root.origin-x + 30px; oy: root.origin-y + 30px; }
         }
+        BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     // ExitsSection._handleSelect: default, then basic targets, groups, nodes.
     exit-picker:=PopupWindow {x:(root.width - self.width) / 2;y:20px;width:min(root.width - 40px,460px);height:root.height - 40px;close-policy:no-auto-close;
@@ -1023,6 +1030,7 @@ export component ConfigurationView inherits Rectangle {
             }}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{rule-editor.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-save",root.draft-scope,root.draft-rule-id,root.draft-action+(root.draft-action=="MATCH" ? "" : ","+root.draft-content)+","+(root.draft-new-exit ? "MATCH" : root.draft-target)+(root.rule-params && root.draft-no-resolve ? ",no-resolve" : "")+(root.rule-params && root.draft-src ? ",src" : ""),root.draft-new-exit ? "new:"+root.draft-exit-name : root.draft-exit ? "exit" : "");}}}
         }}
+        BannerLayer { ox: root.origin-x + 20px; oy: root.origin-y + 20px; }
     }
     script-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
@@ -1038,6 +1046,7 @@ export component ConfigurationView inherits Rectangle {
                 Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.script-save(root.draft-script-id,root.draft-name,root.draft-url,root.draft-code,root.draft-script-token);}}
             }
         }}
+        BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     import-menu:=PopupWindow {x:max(8px,root.width - 236px);y:112px;width:220px;height:104px;close-policy:close-on-click-outside;
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
@@ -1111,6 +1120,7 @@ export component ConfigurationView inherits Rectangle {
                 if root.rs-editable: Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-set-save",root.rs-id,root.rs-label,root.rs-text,root.rs-token);}}
             }
         }}
+        BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     // showNamedUrlsForm(importUrl): a name and url, or a batch of urls.
     rs-url-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:root.rs-url-batch ? 330px : 300px;close-policy:no-auto-close;
@@ -1182,6 +1192,7 @@ export component ConfigurationView inherits Rectangle {
             if root.quick-discard: HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("继续编辑");clicked=>{root.quick-discard=false;}}Button {label:@tr("放弃修改");primary:true;clicked=>{root.quick-visible=false;quick-popup.close();}}}
             if !root.quick-discard: HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{if root.quick-confirm!="" {root.quick-confirm="";}else{root.quick-visible=false;quick-popup.close();}}}Button {label:root.quick-confirm!="" ? @tr("确定") : @tr("保存");primary:true;enabled:!root.busy && root.quick-error=="";clicked=>{root.request(root.quick-proxies ? "custom-proxies-quick" : "custom-rules-quick",root.quick-text,root.custom-base-token,root.quick-confirm!="" ? "confirmed" : "","");}}}
         }}
+        BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     filter-editor:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:280px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:10px;

@@ -63,7 +63,6 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.invoke_show_update_dialog("locale".into());
     frame(&app, &surface, dir, "language-popup-en")?;
     app.invoke_show_update_dialog("close".into());
-    app.set_status("已停止".into());
     for (page, name) in [(0, "dashboard"), (1, "proxies"), (2, "profiles"), (3, "requests"), (8, "theme"), (9, "general"), (10, "backup"), (11, "advanced"), (13, "about")] {
         app.set_page(page);
         frame(&app, &surface, dir, &format!("language-{name}-en"))?;
@@ -71,7 +70,6 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // Text Rust formats: a status with a name and a joined cause, and an
     // alert whose count and note are values of the template.
     app.set_page(10);
-    app.set_status("已删除配置：工作；关闭系统代理失败".into());
     app.set_backup_alert_title("恢复".into());
     app.set_backup_alert_message("恢复成功
 
@@ -79,7 +77,6 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.invoke_show_backup_popup("alert".into());
     frame(&app, &surface, dir, "language-messages-en")?;
     app.invoke_show_backup_popup("close".into());
-    app.set_status("已停止".into());
     surface.set_size(PhysicalSize::new(380, 740));
     app.set_dark(true);
     for (page, name) in [(6, "tools"), (9, "general"), (0, "dashboard")] {
@@ -98,11 +95,9 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             frame(&app, &surface, dir, &format!("language-{name}-{code}"))?;
         }
         app.set_page(10);
-        app.set_status("已删除配置：工作；关闭系统代理失败".into());
         app.invoke_show_backup_popup("alert".into());
         frame(&app, &surface, dir, &format!("language-messages-{code}"))?;
         app.invoke_show_backup_popup("close".into());
-        app.set_status("已停止".into());
         surface.set_size(PhysicalSize::new(380, 740));
         app.set_page(0);
         frame(&app, &surface, dir, &format!("language-dashboard-narrow-{code}"))?;
@@ -278,16 +273,17 @@ fn developer_examples(
     app.set_page(28);
     frame(app, surface, dir, "developer")?;
     click(400.0, 224.0);
-    click(400.0, 392.0);
+    click(400.0, 280.0);
+    click(400.0, 448.0);
     click(1089.0, 116.0);
-    assert_eq!(calls.borrow().as_slice(), ["logs-test::", "prune-cache::", "developer-mode:false:"]);
+    assert_eq!(calls.borrow().as_slice(), ["message-test::", "logs-test::", "prune-cache::", "developer-mode:false:"]);
     calls.borrow_mut().clear();
-    click(400.0, 336.0);
+    click(400.0, 392.0);
     frame(app, surface, dir, "developer-clear-confirm")?;
     assert!(calls.borrow().is_empty(), "清除数据 asks first");
     click(631.0, 455.0);
     assert!(calls.borrow().is_empty(), "取消 clears nothing");
-    click(400.0, 336.0);
+    click(400.0, 392.0);
     click(724.0, 455.0);
     assert_eq!(calls.borrow().as_slice(), ["clear-data"]);
     calls.borrow_mut().clear();
@@ -295,7 +291,7 @@ fn developer_examples(
     // with the wheel on the front card; nothing reaches the core.
     app.set_connected(true);
     app.set_mitm_awaiting(slint::ModelRc::new(slint::VecModel::from(Vec::<slint::SharedString>::new())));
-    click(400.0, 280.0);
+    click(400.0, 336.0);
     for name in ["stopped", "starting", "consent", "running"] {
         frame(app, surface, dir, &format!("developer-live-{name}"))?;
         wheel(1000.0, 250.0);
@@ -479,7 +475,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.consent = Some(Consent::preview(remote.id, &remote.name, remote.scripts));
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-editor-pending-consent")?;
-    click(1094.0, 724.0);
+    click(1094.0, 766.0);
     assert!(calls
         .borrow()
         .iter()
@@ -494,16 +490,16 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.window()
         .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: "X".into() });
     frame(&app, &surface, dir, "modules-editor-dirty")?;
-    click(994.0, 724.0);
+    click(994.0, 766.0);
     frame(&app, &surface, dir, "modules-editor-unsaved")?;
     click(565.0, 286.0);
     frame(&app, &surface, dir, "modules-editor-returned")?;
-    click(1094.0, 724.0);
+    click(1094.0, 766.0);
     assert!(calls
         .borrow()
         .iter()
         .any(|c| c.0 == "module-save" && c.1 == "1" && c.2.contains('X')));
-    click(994.0, 724.0);
+    click(994.0, 766.0);
     frame(&app, &surface, dir, "modules-editor-discard-again")?;
     click(697.0, 286.0);
     assert!(calls.borrow().iter().any(|c| c.0 == "module-cancel-edit"));
@@ -527,7 +523,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     surface.set_size(PhysicalSize::new(380, 740));
     app.set_dark(true);
     frame(&app, &surface, dir, "modules-script-consent-narrow-dark")?;
-    click(294.0, 513.0);
+    click(294.0, 555.0);
     assert!(calls
         .borrow()
         .iter()
@@ -557,7 +553,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.running_tasks = vec!["每日签到".into()];
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-scripts-detail")?;
-    click(690.0, 657.0);
+    click(690.0, 697.0);
     frame(&app, &surface, dir, "modules-scripts-lines")?;
     let right_click = |x: f32, y: f32| {
         let position = slint::LogicalPosition::new(x, y);
@@ -598,7 +594,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "modules-scripts-output")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "modules-scripts-output-narrow")?;
-    click(518.0, 300.0);
+    click(277.0, 315.0);
     frame(&app, &surface, dir, "modules-scripts-lines-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_app_override_page("mitm".into());
@@ -704,7 +700,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-export-dark")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-export-narrow")?;
-    click(555.0, 38.0);
+    click(302.0, 38.0);
     frame(&app, &surface, dir, "mitm-export-narrow-menu")?;
     app.invoke_mitm_export_request("link".into());
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -771,7 +767,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     assert_eq!(app.get_page(), 20);
     frame(&app, &surface, dir, "mitm-rule-editor")?;
     let before = rules.borrow().len();
-    click(994.0, 724.0);
+    click(994.0, 766.0);
     frame(&app, &surface, dir, "mitm-rule-generated-unsaved")?;
     assert_eq!(
         rules.borrow().len(),
@@ -881,9 +877,9 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-detail-response")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-detail-response-narrow")?;
-    click(620.0-app.get_desktop_sheet_width()/2.0,90.0);
+    click(380.0-app.get_desktop_sheet_width()/2.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 1, "narrow request tab must respond");
-    click(620.0-16.0-(app.get_desktop_sheet_width()-32.0)/6.0,90.0);
+    click(380.0-16.0-(app.get_desktop_sheet_width()-32.0)/6.0,90.0);
     assert_eq!(app.get_mitm_detail_tab(), 2, "narrow response tab must respond");
     app.set_dark(true);
     frame(&app, &surface, dir, "mitm-detail-response-narrow-dark")?;
@@ -897,7 +893,11 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     app.set_dark(false);
     let char_width=app.get_mitm_body_char_width();
     assert!(char_width>1.0,"hex font measurement must be available");
-    let between=|a,b| (264.0 + (a+b) as f32 * char_width / 2.0) as u32;
+    // The sidebar is gone up to 600, a strip up to 840 and 220 above.
+    let between=|a,b| {
+        let area = 44.0 + (a+b) as f32 * char_width / 2.0;
+        (if area <= 600.0 {area} else if area + 48.0 <= 840.0 {area + 48.0} else {area + 220.0}) as u32
+    };
     for (width,columns) in [(1176,16),(between(app.get_mitm_body_line16(),app.get_mitm_body_line12()),12),(between(app.get_mitm_body_line12(),app.get_mitm_body_line8()),8),(between(app.get_mitm_body_line8(),crate::mitm::body::hex_line_length(body.bytes.len(),4) as i32),4)] {
         surface.set_size(PhysicalSize::new(width,740));
         frame(&app,&surface,dir,&format!("mitm-hex-{columns}-columns"))?;
@@ -3007,7 +3007,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     let scroll_general = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(600.0, 500.0), delta_x: 0.0, delta_y: dy });
     scroll_general(-1200.0);
     // The editor section (external_editor) sits below; back to the log row.
-    scroll_general(136.0);
+    scroll_general(94.0);
     frame(&app, &surface, dir, "general-bottom")?;
     click(1089.0, 312.0);
     assert!(
@@ -3037,7 +3037,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     surface.set_size(PhysicalSize::new(1176, 816));
     scroll_general(-1200.0);
     // The editor section (external_editor) sits below; back to the log row.
-    scroll_general(136.0);
+    scroll_general(94.0);
     frame(&app, &surface, dir, "general-traffic-scope")?;
     frame(&app, &surface, dir, "general-log-output-disabled")?;
     click(1089.0, 686.0);
@@ -3967,6 +3967,150 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// The banners: every level, stacked or one at a time, over the dialogs,
+/// dragged away, and what a tap on several failures opens.
+pub fn render_banners(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::banners::{self, Failure, Level, Notices};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    crate::flags::install(&app);
+    dashboard_cards(&app);
+    banners::install(&app);
+    app.set_connected(true);
+    app.set_needs_setup(false);
+    let ui = app.global::<crate::Banners>();
+    let texts = || ui.get_rows().iter().filter(|r| r.shown).map(|r| r.text.to_string()).collect::<Vec<_>>();
+    let run = |ms: u64| {
+        let until = Instant::now() + std::time::Duration::from_millis(ms);
+        while Instant::now() < until {
+            slint::platform::update_timers_and_animations();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let event = |kind: &str, x: f32, y: f32| {
+        use slint::platform::{PointerEventButton::Left as button, WindowEvent as E};
+        let position = slint::LogicalPosition::new(x, y);
+        app.window().dispatch_event(match kind {
+            "move" => E::PointerMoved { position },
+            "down" => E::PointerPressed { position, button },
+            _ => E::PointerReleased { position, button },
+        });
+    };
+    // Four at once: three stack, the fourth waits its turn.
+    let mut notices = Notices::default();
+    let test = |notices: &mut Notices| {
+        for level in Level::ALL {
+            notices.say(level, format!("{}: 这是一条消息。", level.name()));
+        }
+    };
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_page(2);
+    frame(&app, &surface, dir, "banners-none")?;
+    test(&mut notices);
+    banners::accept(&notices.latest(), || false);
+    run(60);
+    frame(&app, &surface, dir, "banners-dropping")?;
+    run(700);
+    frame(&app, &surface, dir, "banners")?;
+    assert_eq!(texts().len(), 3);
+    app.set_dark(true);
+    frame(&app, &surface, dir, "banners-dark")?;
+    run(2700);
+    frame(&app, &surface, dir, "banners-next")?;
+    assert!(texts().iter().any(|t| t.starts_with("warning")) && texts().iter().any(|t| t.starts_with("error")), "{:?}", texts());
+    run(5600);
+    assert!(ui.get_rows().row_count() == 0);
+    app.set_dark(false);
+
+    // The dialogs: the same banner over each, and the error it answers itself.
+    let long = "无法连接到 https://example.invalid/subscription/profile/configuration.yaml：连接在收到完整的响应之前被对方关闭，请检查网络或稍后重试。";
+    app.invoke_show_configuration();
+    run(60);
+    frame(&app, &surface, dir, "banners-configuration")?;
+    assert!(app.invoke_error_answered());
+    notices.error(long);
+    notices.success(banners::COPIED);
+    notices.answer("只在对话框里显示");
+    banners::accept(&notices.latest(), || app.invoke_error_answered());
+    run(700);
+    frame(&app, &surface, dir, "banners-configuration")?;
+    assert_eq!(texts(), [banners::COPIED, long]);
+    // Dragged up past half its way, it leaves; the dialog stays.
+    event("move", 588.0, 100.0);
+    event("down", 588.0, 100.0);
+    for y in [80.0, 45.0, 10.0] {
+        run(30);
+        event("move", 588.0, y);
+    }
+    frame(&app, &surface, dir, "banners-dragged")?;
+    event("up", 588.0, 10.0);
+    run(400);
+    assert_eq!(texts(), [long]);
+    // What lies beside the banner still takes the click.
+    assert!(app.invoke_escape_dialog());
+    run(300);
+    notices.info("再来一条");
+    banners::accept(&notices.latest(), || app.invoke_error_answered());
+    for (page, name) in [(0, "dashboard"), (1, "proxies"), (9, "general")] {
+        app.set_page(page);
+        run(120);
+        frame(&app, &surface, dir, &format!("banners-{name}"))?;
+    }
+    app.set_live_preview(true);
+    app.invoke_open_live_status();
+    run(50);
+    frame(&app, &surface, dir, "banners-live-status")?;
+    assert!(app.invoke_escape_dialog());
+    run(6500);
+    assert_eq!(ui.get_rows().row_count(), 0);
+
+    // Several failures: one banner, and a tap opens them by cause.
+    let failure = |label: &str, message: &str| Failure { label: label.into(), message: message.into() };
+    notices.failures(vec![failure("工作", "连接超时"), failure("家庭", "HTTP 404：找不到订阅"), failure("备用", "连接超时")]);
+    banners::accept(&notices.latest(), || false);
+    run(700);
+    assert_eq!(texts(), ["3 项失败，点击查看"]);
+    for kind in ["move", "down", "up"] {
+        event(kind, 588.0, 100.0);
+    }
+    run(400);
+    frame(&app, &surface, dir, "banners-failures")?;
+    assert_eq!(texts().len(), 0);
+    assert_eq!(ui.get_failures().row_count(), 2);
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    run(50);
+
+    // Narrow: one at a time, an error first.
+    surface.set_size(PhysicalSize::new(380, 740));
+    frame(&app, &surface, dir, "banners-narrow-none")?;
+    assert!(!ui.get_stacked());
+    test(&mut notices);
+    banners::accept(&notices.latest(), || false);
+    run(80);
+    frame(&app, &surface, dir, "banners-narrow-dropping")?;
+    run(600);
+    frame(&app, &surface, dir, "banners-narrow")?;
+    assert_eq!(texts().len(), 1);
+    run(2900);
+    frame(&app, &surface, dir, "banners-narrow-next")?;
+    assert!(texts()[0].starts_with("error"), "{:?}", texts());
+    app.global::<crate::Appearance>().set_text_scale(1.2);
+    app.set_locale("ru".into());
+    crate::i18n::select("ru");
+    slint::select_bundled_translation("ru")?;
+    app.global::<crate::I18n>().set_revision(1);
+    ui.set_dark(true);
+    notices.error(long);
+    banners::accept(&notices.latest(), || false);
+    run(6600);
+    frame(&app, &surface, dir, "banners-narrow-ru")?;
+    Ok(())
+}
+
 /// The narrow window's single column of cards, and their editor.
 pub fn render_cards(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use crate::{dashboard_cards as cards, dashboard_list as list, CardSort};
@@ -4412,7 +4556,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     scroll(300.0);
     scroll(-1200.0);
     // Above the editor section (external_editor), which ends the page.
-    scroll(136.0);
+    scroll(94.0);
     frame(&app, &surface, dir, "general-scrolled")?;
     click(680.0, 200.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
@@ -4500,7 +4644,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_page(9);
     scroll(-1200.0);
     // Above the editor section (external_editor), which ends the page.
-    scroll(136.0);
+    scroll(94.0);
     frame(&app, &surface, dir, "general-core-hosts")?;
     click(680.0, HOSTS_ROW_Y);
     assert_eq!(app.get_page(), 26, "Hosts opens its list");
@@ -5054,7 +5198,6 @@ pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Err
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_connected(true);
     app.set_page(1);
-    app.set_status("合成节点滚动回归；不连接网络".into());
     app.show()?;
     let names: Vec<String> = (0..1103).map(|n| format!("Node {n:04}")).collect();
     let mut all = serde_json::Map::new();
@@ -5225,7 +5368,6 @@ fn layout_examples(
     app.set_page(1);
     app.set_dark(false);
     app.set_error_message("".into());
-    app.set_status("配置布局预览；选中态为示例，未连接内核".into());
     app.set_selected_group(selected.clone().into());
     app.set_groups(ModelRc::new(VecModel::from(
         names
@@ -5596,7 +5738,6 @@ fn layout_examples(
     app.set_proxy_card("标准".into());
     app.set_page(2);
     app.set_error_message("".into());
-    app.set_status("配置编辑布局示例；使用 example.invalid，无真实订阅或流量".into());
     app.set_profiles(ModelRc::new(VecModel::from(vec![
         crate::ProfileRow {
             id: "1".into(),
@@ -5996,7 +6137,6 @@ fn layout_examples(
     std::thread::sleep(std::time::Duration::from_millis(350));
     frame(app, surface, dir, "profiles-restored-layout")?;
     app.set_page(0);
-    app.set_status("仪表盘表格布局示例，无真实流量".into());
     app.set_page(2);
     context(440.0, 116.0);
     click(550.0, 160.0);

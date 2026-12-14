@@ -102,7 +102,7 @@ fn rule_set_page_creates_renames_edits_and_guards_deletes() {
     let s = h.config("rule-set-import-url", &["", "", batch]);
     assert_eq!(sets(&s), ["blocked", "direct", "cn"]);
     assert!(s.settings.config_resources.rule_providers[1].is_remote());
-    let s = h.wait(|s| s.rule_set_updating.is_empty() && s.status.contains("规则集合更新失败"));
+    let s = h.wait(|s| s.rule_set_updating.is_empty() && s.told("规则集合更新失败"));
     let row = &s.rule_set_rows[1];
     assert!(row.remote && !row.editable && !row.updating);
     h.fail("rule-set-import-url", &["", "", "http://127.0.0.1:9/cn.list"]);
@@ -143,8 +143,8 @@ fn shared_sets_sync_from_resources_and_reload_in_place() {
     let s = h.config("rule-set-save", &["", "local", "payload: ['+.one.invalid']\n", ""]);
     let local = s.settings.config_resources.rule_providers[0].clone();
     h.config("rule-set-import-url", &["remote", &url, ""]);
-    let s = h.wait(|s| s.rule_set_updating.is_empty() && s.status.contains("规则集合"));
-    assert!(s.status.contains("已更新规则集合：remote"), "{}", s.status);
+    let s = h.wait(|s| s.rule_set_updating.is_empty() && (s.told("失败") || s.settings.config_resources.rule_providers.iter().any(|p| p.label == "remote" && p.last_update > 0)));
+    assert!(!s.told("失败"));
     let remote = s.settings.config_resources.rule_providers.iter().find(|p| p.label == "remote").unwrap().clone();
     assert_eq!((remote.behavior.as_str(), remote.format.as_str()), ("domain", "text"));
     assert!(remote.compiled_path(&h.fixture.0.dir).is_file());
@@ -181,8 +181,8 @@ fn shared_sets_sync_from_resources_and_reload_in_place() {
     assert!(s.resources.iter().all(|r| r.title != "local"), "only what is downloaded is listed");
     let before = hits.load(std::sync::atomic::Ordering::SeqCst);
     h.tool("update-resource", &[&format!("app-rules:{}", remote.id)]);
-    let s = h.wait(|s| s.rule_set_updating.is_empty() && (s.status.contains("已更新规则集合") || s.status.contains("失败")));
-    assert!(s.status.contains("已更新规则集合：remote"), "{}", s.status);
+    let s = h.wait(|s| s.rule_set_updating.is_empty() && (hits.load(std::sync::atomic::Ordering::SeqCst) > before || s.told("失败")));
+    assert!(!s.told("失败"));
     assert!(hits.load(std::sync::atomic::Ordering::SeqCst) > before, "downloaded again");
     assert_eq!(std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(), runtime, "no profile reload for a same-shape refresh");
     assert!(!row(&s, "remote").updating);
@@ -225,19 +225,19 @@ fn geo_files_update_one_by_one_from_their_own_links() {
     }
     assert_eq!(h.runtime()["geox-url"]["geosite"].as_str().unwrap(), format!("http://{address}/good"));
     h.tool("update-resource", &["geo:GEOSITE"]);
-    let s = h.wait(|s| s.status == "GEOSITE 已更新" || !s.error_message.is_empty());
+    let s = h.wait(|s| s.told("GEOSITE 已更新") || !s.error_message.is_empty());
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     assert_eq!(std::fs::read(h.fixture.0.dir.join("GEOSITE.dat")).unwrap(), good);
     assert!(!s.resources[3].updating && !s.resources[3].chip.is_empty());
     h.tool("update-resource", &["geo:GEOSITE"]);
-    h.wait(|s| s.status == "GEOSITE 已是最新版本");
+    h.wait(|s| s.told("GEOSITE 已是最新版本"));
     h.tool("update-resource", &["geo:ASN"]);
-    let s = h.wait(|s| !s.error_message.is_empty());
-    assert!(s.error_message.starts_with("ASN："), "{}", s.error_message);
+    h.wait(|s| s.told("ASN："));
     h.tool("update-resources", &[]);
-    let s = h.wait(|s| s.error_message.contains("项失败"));
-    assert!(s.error_message.starts_with("3 项失败\n"), "{}", s.error_message);
-    assert!(["MMDB：", "ASN：", "GEOIP："].iter().all(|n| s.error_message.contains(n)) && !s.error_message.contains("GEOSITE"));
+    let s = h.wait(|s| s.told("项失败"));
+    let told = s.notices.last().unwrap();
+    assert_eq!(told.text, "3 项失败，点击查看");
+    assert_eq!(told.failures.iter().map(|f| f.label.as_str()).collect::<std::collections::BTreeSet<_>>(), ["ASN", "GEOIP", "MMDB"].into());
 }
 
 /// groups.dart _handleSaveProxyGroup with a filter regexp2 refuses.
@@ -454,7 +454,7 @@ fn app_override_pages_reach_the_runtime_and_skip_custom_dns() {
     let h = Harness::new();
     let save = |page: &str, code: &str| {
         h.tool("save-app-override", &[page, code]);
-        let s = h.wait(|s| s.tool_info.contains("覆写已验证") || !s.error_message.is_empty());
+        let s = h.ran();
         assert!(s.error_message.is_empty(), "{page}: {}", s.error_message);
     };
     save("dns", "enable: true
@@ -496,7 +496,7 @@ fn network_rows_reach_the_runtime_and_bad_values_change_nothing() {
     let h = Harness::new();
     let set = |key: &str, value: &str| {
         h.tool("network", &[key, value]);
-        let s = h.wait(|s| s.status.starts_with("网络设置") || !s.error_message.is_empty());
+        let s = h.ran();
         assert!(s.error_message.is_empty(), "{key}: {}", s.error_message);
         s
     };

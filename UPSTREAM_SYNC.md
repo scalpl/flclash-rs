@@ -402,7 +402,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
   - 实时状态卡片测试：`showLiveStatusPreview`，复用实时状态弹层的 `live-preview` 示例卡片（停止 / 启动中 / 模块同意 / 运行中），操作无效。原版的更新就绪 / 下载卡片因本程序不下载更新而省略。
   - 修剪缓存：`StoreAction.shakingStore` / `task.dart:shakeOrphanFiles` → `developer::orphan_files / prune`。扫描 `profiles/` 与共享规则集合 `providers/rules/` 中不属于现存配置 / 集合的文件，不动文件夹。
   - 清除数据：`StoreAction.handleClear` / `app_data.dart:clearAppData` / 内核 `profile.clearEffect` → `developer::CLEARED / clear`。确认后关闭窗口，等 worker 与自有内核停止后删除设置、密钥、配置索引与文件、运行配置、应用覆写、图标集、MITM 模块索引、各配置的 provider 缓存和外部编辑草稿；Geo 数据、内核缓存、MITM 模块文件与证书、日志和规则集合文件保留（对应原版保留的 home 目录）。失败时弹出 clearDataFailed。
-- 未迁移：消息测试（无分级横幅）、崩溃测试（原版仅 debug / dev 构建）、更新下载测试（只提示不下载）。
+- 未迁移（消息测试已于 2026-12-14 随横幅补上）：崩溃测试（原版仅 debug / dev 构建）、更新下载测试（只提示不下载）。
 
 ## 解密连接的 HTTP 请求（2026-12-12）
 
@@ -533,3 +533,16 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `views/dashboard/edit.dart:DashboardEditor` → `ui/card_sort.slint` 与 `MobileDashboard`：标题栏铅笔进入、对勾或 Esc 退出；按住卡片任意处拖动排序，到边缘自动滚动；右上角移除，下方“可添加”列表加回，移除与添加先后收放空间和淡入淡出，每次改动立即保存；“状态”卡片不可移除。窗口变宽时自动退出编辑。
 - 差异：软件渲染器不能旋转或缩放整张卡片，编辑时只保留 1.25px 的上下浮动，提起的卡片只加阴影；圆角 30（原版 34 的超椭圆）。
 - 验证：`--render-cards-preview` 断言 640 分界、拖动换位、Esc 放回、边缘滚动、逐张移除、加回、退出编辑后各卡片的操作，并检查深色、120% 文字与英文、俄文画面。未在真实窗口里用鼠标试过。
+
+## 分级横幅（2026-12-14）
+
+此前操作结果显示在各页页底的状态条或页内提示卡片，错误显示在页顶的卡片，均非原版样式；只在“消息测试”一项提到过没有横幅。
+
+- prism_ui `banner.dart:BannerLevel / BannerHostState / _BannerState` → `src/banners.rs:Level / Host`：信息、成功 3 秒，警告 5 秒，错误 6 秒；宽窗口至多三条，满时最早的一条显示 3.15 秒后让位；窄窗口一次一条；同样的内容只延长时间；排队时错误优先，最多缓存 8 条。落下的弹簧、170ms 收起、上下拖动的阻尼与甩出速度与原版数值一致。
+- 绘制在 `ui/banners.slint:BannerLayer`。Slint 的弹层会盖住主窗口，因此会遮到横幅的对话框在同一位置再画一次，横幅始终在最上层，也不挡横幅以外的点击。
+- `common/dialog.dart:showBanner / copy / showFailures / _FailureDetailsSheet` → `banners.rs:show / copy / Notices::failures` 与 `app.slint:failure-details`：批量导入、更新全部资源有多项失败时合为一条“{n} 项失败，点击查看”，点开按原因分组。
+- worker 的 `status` / `tool_info` 改为 `Notices`（带编号，窗口漏取快照也不丢；超过 10 秒未显示的不再补弹）。提示时机按原版：选择节点、切换模式、保存设置、开始更新等不再提示；复制、导出、清除 DNS 缓存、加入本地代理、证书安装与移除、扩展“已应用”、Geo 更新等按原版级别提示。复制原先没有反馈的地方（请求、DNS、日志、内网 IP）一并补上。
+- 保留的本程序提示：连接外部内核时“需手动应用”、切换内核下次生效、断开连接后内核继续运行等原版没有的场景，用信息级。
+- `views/developer.dart` 的“消息测试”随之补上。
+- 差异：横幅在本程序的标题行下方（距顶 76，窄窗口 90；原版为 59）；没有阴影，信息级以细边代替；操作所在的对话框已有错误行时，错误只显示在那里。“一键初始化并连接 / 连接设置”按钮随错误卡片移除，仍可从仪表盘启动按钮与工具页进入。
+- 验证：排队、让位、重复、拖动、失败分组与错误只报一次由单元测试覆盖；`--render-banners-preview` 检查四个级别、深色、配置对话框与实时状态之上、拖走、失败详情和窄窗口。未在真实窗口里观察动画流畅度。
