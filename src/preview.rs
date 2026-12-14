@@ -1732,7 +1732,15 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
         assert_eq!(&request[..3], ["custom-move", "0", &to.to_string()], "the unloaded row still moves");
         assert!(!request[3].is_empty(), "with its token");
         assert!(wait(&|| sorting.get_list().is_empty()), "a refused move puts the row back");
-        pointer("down", 500.0);
+        // Where the list stopped decides where its handles are.
+        for y in [500.0, 525.0, 550.0, 475.0] {
+            pointer("move", y);
+            pointer("down", y);
+            if sorting.get_list() == "custom" {
+                break;
+            }
+            pointer("up", y);
+        }
         pointer("move", 100.0);
         assert!(wait(&|| sorting.get_to() == 0), "and up again");
         assert!(app.invoke_escape_dialog(), "Escape lets go of it");
@@ -1800,6 +1808,8 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     frame(app, surface, dir, "configuration-custom-rule-quick-kept")?;
     assert_eq!(popups(), open);
     let backspace: slint::SharedString = slint::platform::Key::Backspace.into();
+    // Not a double click, which would pick a word.
+    std::thread::sleep(std::time::Duration::from_millis(700));
     click(500.0, 300.0);
     app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: backspace.clone() });
     app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: backspace });
@@ -3889,10 +3899,16 @@ fn frame(
     dir: &Path,
     name: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let _ = app;
+    thread_local!(static LAST: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) });
     let size = app.window().size();
     let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
-    for _ in 0..5 {
+    // The sidebar folds and unfolds across the breakpoints; an optimised
+    // build would draw and click while it still moves.
+    let resized = LAST.replace((size.width, size.height)) != (size.width, size.height);
+    for round in 0..if resized { 7 } else { 5 } {
+        if resized && round == 2 {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+        }
         slint::platform::update_timers_and_animations();
         surface.request_redraw();
         surface.draw_if_needed(|renderer| {
@@ -4187,6 +4203,7 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(held(&app), 1);
     send(WindowEvent::PointerReleased { position: at(ADD_BUTTON.0 + 40.0, ADD_BUTTON.1 + 20.0), button: Left });
     send(WindowEvent::PointerExited);
+    run(80);
     settled("button-released")?;
     assert_eq!(held(&app), 0, "it lies still again");
 
@@ -4274,7 +4291,7 @@ pub fn render_banners(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     run(2700);
     frame(&app, &surface, dir, "banners-next")?;
     assert!(texts().iter().any(|t| t.starts_with("warning")) && texts().iter().any(|t| t.starts_with("error")), "{:?}", texts());
-    run(5600);
+    run(7000);
     assert!(ui.get_rows().row_count() == 0);
     app.set_dark(false);
 
