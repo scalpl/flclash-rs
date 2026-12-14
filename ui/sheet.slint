@@ -20,6 +20,8 @@ export global Sheets {
     in-out property <string> nested;
     // The sheet on its way out.
     in-out property <string> leaving;
+    // Put back where it stood, when its window changed under it.
+    in-out property <bool> still;
     // Unset, as in a preview, a sheet is there and gone at once.
     pure callback animated() -> bool;
     public function leave(name: string) { self.leaving = name; }
@@ -43,7 +45,7 @@ export component SheetFrame inherits Rectangle {
     callback dismiss();
     callback closed();
 
-    out property <length> panel-x: panel.x;
+    out property <length> panel-x: panel.x + (panel.width - root.content-width) / 2;
     out property <length> panel-y: panel.y;
     out property <length> panel-width: panel.width;
     out property <bool> low: Sheets.narrow;
@@ -136,7 +138,9 @@ export component SheetFrame inherits Rectangle {
     }
     init => {
         if Sheets.leaving == root.name { Sheets.leaving = ""; }
-        if Sheets.animated() { root.present = true; if Sheets.narrow { root.settle(0, 0); } }
+        // Read first, or its first value is the one it should glide to.
+        if Sheets.still { root.stop = 0; root.present = true; }
+        else if Sheets.animated() && root.slide < 1 { root.present = true; if Sheets.narrow { root.settle(0, 0); } }
     }
     // A window pulled across the breakpoint while the sheet is open.
     changed low => { if !root.going { root.moving = false; root.held = false; root.stop = 0; } }

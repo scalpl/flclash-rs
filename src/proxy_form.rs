@@ -201,6 +201,7 @@ impl From<Row> for crate::ProxyFormRow {
             sort_list: r.sort.0.into(),
             sort_index: r.sort.1 as i32,
             sort_count: r.sort.2 as i32,
+            ..Default::default()
         }
     }
 }

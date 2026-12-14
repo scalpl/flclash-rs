@@ -414,6 +414,11 @@ export component ConnectionsView inherits Rectangle {
     // requests.dart _openSheet: the selection lasts as long as the sheet.
     property <bool> sheet-wanted: root.detail && !root.split && root.selected-id != "";
     changed sheet-wanted => { root.follow-selection(); }
+    // Where the page stands is read as the sheet opens.
+    property <length> window: Sheets.window-width;
+    changed window => { if detail-sheet.is-open { root.again = true; } }
+    property <bool> again;
+    Timer {interval:1ms;running:root.again;triggered=>{root.again=false;if detail-sheet.is-open {Sheets.still=true;detail-sheet.close();detail-sheet.show();Sheets.still=false;}}}
     property <bool> first: true;
     Timer {interval:1ms;running:root.first;triggered=>{root.first=false;root.follow-selection();}}
     function follow-selection() {

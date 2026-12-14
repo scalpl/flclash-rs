@@ -1,0 +1,18 @@
+// What src/motion.rs moves: the floating bar's lens and its neighbours
+// (navigation_dock.dart) and the buttons under ElasticPress.
+export struct ElasticState { x: float, y: float, scale-x: float, scale-y: float }
+export global Motion {
+    // Unset in previews, which draw everything at rest.
+    in property <bool> live;
+    in property <float> lens; in property <float> lift; in property <float> jelly;
+    in property <float> hover; in property <float> hover-show;
+    in property <float> swell: 1; in property <float> pull;
+    in property <[float]> parallax;
+    // 0: the start button, 1: the country badge.
+    in property <[ElasticState]> elastic: [{ scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }];
+    // The bar's width, height, inset, count and current destination.
+    callback select(float, float, float, int, int);
+    // hover, exit, down, move, up or cancel at x; the destination picked, or -1.
+    callback dock(string, float) -> int;
+    callback press(int, string, float, float, float, float);
+}

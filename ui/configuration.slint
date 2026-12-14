@@ -2,6 +2,8 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
 import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
+import { SheetFrame, Sheets } from "sheet.slint";
+import { Motion } from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { BannerLayer } from "banners.slint";
@@ -12,7 +14,7 @@ export struct ConfigurationExitRow {name:string, target:string, actual:string, d
 export struct ConfigurationExitOption {value:string, label:string, subtitle:string, header:string}
 export global RuleSearch {pure callback matches(string, string) -> bool;}
 export struct ConfigurationScriptRow {token:string, id:string, name:string, url:string, content:string, detail:string, updating:bool}
-export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],heads:[string],notes:[string],removable:bool,invalid:bool,sort-list:string,sort-index:int,sort-count:int}
+export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],heads:[string],notes:[string],removable:bool,invalid:bool,sort-list:string,sort-index:int,sort-count:int,folded:float,faded:float}
 // search: the row's searchFields (CustomProxy: name, type, server; Rule:
 // action, raw), lower-cased and joined by newlines.
 export struct ConfigurationCustomRow {key:string,name:string,yaml:string,token:string,kind:string,members:string,providers:string,search:string}
@@ -112,10 +114,21 @@ export component SelectionPanel inherits Rectangle {
         list.content-y=-clamp(root.tall(0) - list.height / 2,0px,max(0px,root.tall(3) - list.height));}}
     // The list only estimates its own height until it has drawn every row.
     pure function tall(from:int) -> length {return (root.before[from] - root.before[from + 2]) * root.plain + root.before[from + 1] * root.head + root.before[from + 2] * root.noted;}
+    // selection_sheet.dart removeOnSelect: the choice folds away first.
+    property <int> leaving:-1;
+    property <float> fold:0;
+    states [
+        away when root.leaving>=0: {fold:1;in {animate fold {duration:300ms;}}}
+    ]
+    Timer {interval:300ms;running:root.leaving>=0;triggered=>{root.left();}}
+    function left() {if root.leaving>=0 {root.gone=root.gone+root.leaving+",";root.leaving=-1;}}
     function pick(row:ChoiceRow) {
         if root.entry.kind=="add" {
-            root.picked("add","",row.key);root.gone=root.gone+row.index+",";
-            if Choices.rows(root.entry,"",root.gone).length==0 {root.closed();}
+            root.left();
+            root.picked("add","",row.key);
+            if Choices.rows(root.entry,"",root.gone+row.index+",").length==0 {root.closed();}
+            else if Motion.live {root.leaving=row.index;}
+            else {root.gone=root.gone+row.index+",";}
         } else {
             if !row.selected {root.picked("choice",root.entry.key,row.value);}
             root.closed();
@@ -129,7 +142,11 @@ export component SelectionPanel inherits Rectangle {
         }
         if root.many || root.query!="": FindEdit {scope:"sheet";text<=>root.query;}
         if root.shown.length==0: Label {text:root.query!="" ? @tr("没有匹配的结果") : @tr("暂无数据");color:Colors.muted;horizontal-alignment:center;}
-        list:=ListView {vertical-stretch:1;for row in root.shown: Rectangle {height:(row.header!="" ? root.head : 0px) + (row.note!="" ? root.noted : root.plain);
+        list:=ListView {vertical-stretch:1;for row in root.shown: Rectangle {
+            property <float> fold:row.index==root.leaving ? root.fold : 0;
+            property <float> size:self.fold<0.5 ? 1 - 4*self.fold*self.fold*self.fold : 4*(1 - self.fold)*(1 - self.fold)*(1 - self.fold);
+            clip:self.fold>0;opacity:1 - min(1,self.fold*2);
+            height:(row.header!="" ? root.head : 0px) + (row.note!="" ? root.noted : root.plain)*self.size;
             if row.header!="": Text {x:12px;y:6px;height:24px;text:I18n.t(row.header);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
             Rectangle {y:row.header!="" ? root.head : 0px;height:parent.height - self.y;border-radius:12px;background:row.selected ? Colors.selected : choice-touch.has-hover ? Colors.side : transparent;
                 accessible-role:list-item;accessible-label:row.label;accessible-item-selected:row.selected;accessible-action-default=>{choice-touch.clicked();}
@@ -140,7 +157,7 @@ export component SelectionPanel inherits Rectangle {
                     }
                     if row.selected: Image {width:20px;source:@image-url("icons/check.svg");image-fit:contain;colorize:Colors.accent;}
                 }
-                choice-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.pick(row);}}
+                choice-touch:=TouchArea {enabled:!root.busy && row.index!=root.leaving;mouse-cursor:pointer;clicked=>{root.pick(row);}}
             }
         }}
     }
@@ -154,9 +171,12 @@ export component ProxyFormRowView inherits Rectangle {
     // Their choices open a SelectionPanel, but the override pages' options
     // stay a menu (override.dart ListItem.options).
     in property <bool> menus;callback open-choices(ProxyFormRow);
-    height:root.entry.kind=="header" ? 34px : (root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages ? 112px : 44px;
+    // animated_entries.dart: the row as far as it has unfolded (form_rows.rs).
+    clip:root.entry.folded>0;opacity:1 - root.entry.faded;
+    height:root.full * (1 - root.entry.folded);
+    property <length> full:root.entry.kind=="header" ? 34px : (root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages ? 112px : 44px;
     if root.entry.kind=="header": Text {x:4px;y:12px;text:I18n.t(root.entry.title);color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
-    if root.entry.kind!="header": HorizontalLayout {y:root.entry.sort-list=="" ? 0px : DragSort.shift(root.entry.sort-list,root.entry.sort-index);animate y {duration:root.entry.sort-list=="" ? 0ms : DragSort.glide(root.entry.sort-list,root.entry.sort-index);easing:ease-in-out;}height:parent.height;spacing:8px;alignment:stretch;
+    if root.entry.kind!="header": HorizontalLayout {height:root.full;y:root.entry.sort-list=="" ? 0px : DragSort.shift(root.entry.sort-list,root.entry.sort-index);animate y {duration:root.entry.sort-list=="" ? 0ms : DragSort.glide(root.entry.sort-list,root.entry.sort-index);easing:ease-in-out;}spacing:8px;alignment:stretch;
         if root.entry.removable: IconButton {icon:@image-url("icons/delete.svg");label:@tr("移除 {}", root.entry.title);enabled:!root.busy;clicked=>{root.edit("remove",root.entry.key,"");}}
         // members.dart _MemberRow: the member, its run as a chip, and a drag
         // within the run from anywhere on the row.
@@ -207,6 +227,7 @@ export component ProxyFormRowView inherits Rectangle {
             add-touch:=TouchArea {enabled:!root.busy && root.entry.keys.length>0;mouse-cursor:pointer;clicked=>{root.open-choices(root.entry);}}
         }
     }
+    if root.entry.folded>0: TouchArea {}
 }
 // icon.dart IconPickerView (a group's icon: the current one, the link
 // dialog, recommended icons and the sets) and icon_sets.dart
@@ -494,23 +515,24 @@ export component ConfigurationView inherits Rectangle {
     changed find-nonce=>{
         if custom-editor.is-open {}
         else if icon-preview.is-open {FindField.scope="icon";FindField.nonce+=1;}
-        else if delete-popup.is-open || exit-picker.is-open || rs-options.is-open || filter-editor.is-open || is-dialog.is-open || rs-url-popup.is-open || presets-popup.is-open || import-url-popup.is-open || import-popup.is-open || quick-popup.is-open || rule-editor.is-open || script-editor.is-open || rs-editor.is-open {}
+        else if delete-popup.is-open || exit-picker.is-open || dialer-popup.is-open || rs-options.is-open || filter-editor.is-open || is-dialog.is-open || rs-url-popup.is-open || presets-popup.is-open || import-url-popup.is-open || import-popup.is-open || quick-popup.is-open || rule-editor.is-open || script-editor.is-open || rs-editor.is-open {}
         else {FindField.scope="page";FindField.nonce+=1;}
     }
     function escape() {
         if root.busy || custom-editor.is-open {}
         else if delete-popup.is-open {root.delete-visible=false;delete-popup.close();}
-        else if exit-picker.is-open {root.exit-visible=false;exit-picker.close();}
-        else if rs-options.is-open {root.rs-options-visible=false;rs-options.close();}
-        else if filter-editor.is-open {root.filter-visible=false;filter-editor.close();}
-        else if is-dialog.is-open {root.is-visible=false;is-dialog.close();}
+        else if exit-picker.is-open {root.exit-visible=false;Sheets.leave("exit-picker");}
+        else if dialer-popup.is-open {Sheets.leave("dialer-popup");}
+        else if rs-options.is-open {root.rs-options-visible=false;Sheets.leave("rs-options");}
+        else if filter-editor.is-open {root.filter-visible=false;Sheets.leave("filter-editor");}
+        else if is-dialog.is-open {root.is-visible=false;Sheets.leave("is-dialog");}
         else if icon-preview.is-open {icon-preview.close();}
-        else if rs-url-popup.is-open {root.rs-url-visible=false;rs-url-popup.close();}
-        else if presets-popup.is-open {root.presets-visible=false;presets-popup.close();}
+        else if rs-url-popup.is-open {root.rs-url-visible=false;Sheets.leave("rs-url-popup");}
+        else if presets-popup.is-open {root.presets-visible=false;Sheets.leave("presets-popup");}
         else if import-url-popup.is-open {import-url-popup.close();}
         else if import-popup.is-open {if root.import-kind=="confirm" {root.request("custom-import-cancel",root.import-nonce,"","","");}root.import-visible=false;import-popup.close();}
         else if quick-popup.is-open {if root.quick-confirm!="" {root.quick-confirm="";}else if root.quick-discard {root.quick-discard=false;}else if root.quick-text!=root.quick-original {root.quick-discard=true;}else{root.quick-visible=false;quick-popup.close();}}
-        else if rule-editor.is-open {rule-editor.close();}
+        else if rule-editor.is-open {Sheets.leave("rule-editor");}
         else if script-editor.is-open {if root.discard-code {root.discard-code=false;}else if root.script-dirty {root.discard-code=true;}else{ExternalEdit.stop("script");script-editor.close();}}
         else if rs-editor.is-open {if root.rs-discard {root.rs-discard=false;}else if root.rs-editable && root.rs-dirty {root.rs-discard=true;}else{root.rs-editor-visible=false;rs-editor.close();}}
         else if root.picks!="" {root.picks="";}
@@ -547,10 +569,10 @@ export component ConfigurationView inherits Rectangle {
     // icon_sets.dart: the url import / options dialog.
     property <string> is-mode;property <string> is-id;property <string> is-name;property <string> is-url;property <bool> is-remote;property <bool> is-visible;
     callback filter-open(string,string);filter-open(label,regex)=>{root.filter-except=label;root.filter-label=label;root.filter-regex=regex;root.filter-visible=true;root.present-filter-editor();}
-    callback rs-close;rs-close=>{root.presets-visible=false;presets-popup.close();root.quick-visible=false;quick-popup.close();root.filter-visible=false;filter-editor.close();root.is-visible=false;is-dialog.close();is-add-menu.close();icon-preview.close();root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();rs-url-popup.close();rs-options.close();rs-add-menu.close();}
+    callback rs-close;rs-close=>{root.presets-visible=false;if presets-popup.is-open {Sheets.leave("presets-popup");}root.quick-visible=false;quick-popup.close();root.filter-visible=false;if filter-editor.is-open {Sheets.leave("filter-editor");}root.is-visible=false;if is-dialog.is-open {Sheets.leave("is-dialog");}is-add-menu.close();icon-preview.close();root.rs-editor-visible=false;root.rs-url-visible=false;root.rs-options-visible=false;rs-editor.close();if rs-url-popup.is-open {Sheets.leave("rs-url-popup");}if rs-options.is-open {Sheets.leave("rs-options");}rs-add-menu.close();}
     callback opened;opened=>{root.picks="";root.custom-query="";root.rule-picks="";root.rs-close();root.exit-visible=false;exit-picker.close();root.editor-visible=false;root.field-visible=false;root.sheet-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom-profile ? "custom" : root.profile-id=="" ? root.open-tab : "rules";}
     changed dark=>{Colors.dark=root.dark;}
-    property <string> kept-picks;callback saved;saved=>{root.picks=root.kept-picks;root.kept-picks="";root.rs-close();root.editor-visible=false;root.field-visible=false;root.sheet-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;rule-editor.close();script-editor.close();delete-popup.close();custom-editor.close();}
+    property <string> kept-picks;callback saved;saved=>{root.picks=root.kept-picks;root.kept-picks="";root.rs-close();root.editor-visible=false;root.field-visible=false;root.sheet-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;if rule-editor.is-open {Sheets.leave("rule-editor");}script-editor.close();delete-popup.close();custom-editor.close();}
     property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;
     callback pick-exit(ConfigurationExitRow);pick-exit(exit)=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;root.present-exit-picker();}
     property <bool> draft-no-resolve;property <bool> draft-src;
@@ -601,7 +623,7 @@ export component ConfigurationView inherits Rectangle {
     // the open child popups one tick later, against its new position.
     property <bool> reanchor;
     changed width=>{root.reanchor=true;}
-    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;if root.editor-visible {custom-editor.close();root.open-custom-editor();if root.editor-delete-visible {root.editor-delete-show=true;}if root.field-visible {root.field-show=true;}if root.sheet-visible {root.sheet-show=true;}}if root.delete-visible {delete-popup.close();root.present-delete-popup();}if root.import-visible {import-popup.close();root.present-import-popup();}if root.rs-editor-visible {rs-editor.close();root.present-rs-editor();}if root.rs-url-visible {rs-url-popup.close();root.present-rs-url-popup();}if root.rs-options-visible {rs-options.close();root.present-rs-options();}if root.filter-visible {filter-editor.close();root.present-filter-editor();}if root.presets-visible {presets-popup.close();root.present-presets-popup();}if root.quick-visible {quick-popup.close();root.present-quick-popup();}if root.exit-visible {exit-picker.close();root.present-exit-picker();}}}
+    Timer {interval:1ms;running:root.reanchor;triggered=>{root.reanchor=false;Sheets.still=true;if root.editor-visible {custom-editor.close();root.open-custom-editor();if root.editor-delete-visible {root.editor-delete-show=true;}if root.field-visible {root.field-show=true;}if root.sheet-visible {root.sheet-show=true;}}if root.delete-visible {delete-popup.close();root.present-delete-popup();}if root.import-visible {import-popup.close();root.present-import-popup();}if root.rs-editor-visible {rs-editor.close();root.present-rs-editor();}if root.rs-url-visible {rs-url-popup.close();root.present-rs-url-popup();}if root.rs-options-visible {rs-options.close();root.present-rs-options();}if root.filter-visible {filter-editor.close();root.present-filter-editor();}if root.presets-visible {presets-popup.close();root.present-presets-popup();}if root.quick-visible {quick-popup.close();root.present-quick-popup();}if root.exit-visible {exit-picker.close();root.present-exit-picker();}Sheets.still=false;}}
     callback delete-handled(bool);
     changed delete-response=>{if root.delete-response.length==6 {root.delete-handled(root.delete-ready(root.delete-response[0],root.delete-response[1],root.delete-response[2],root.delete-response[3],root.delete-response[4],root.delete-response[5]));}}
     callback delete-ready(string,string,string,string,string,string)->bool;
@@ -989,10 +1011,10 @@ export component ConfigurationView inherits Rectangle {
         BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     // ExitsSection._handleSelect: default, then basic targets, groups, nodes.
-    exit-picker:=PopupWindow {x:(root.width - self.width) / 2;y:20px;width:min(root.width - 40px,460px);height:root.height - 40px;close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;drop-shadow-blur:24px;drop-shadow-color:#00000040;VerticalLayout {padding:20px;spacing:10px;
+    exit-picker:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"exit-picker";fill:Colors.card;dismiss=>{if !root.busy {root.exit-visible=false;Sheets.leave(self.name);}}closed=>{exit-picker.close();}VerticalLayout {padding:20px;spacing:10px;
             HorizontalLayout {Label {text:root.exit-name;font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
-                IconButton {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{root.exit-visible=false;exit-picker.close();}}
+                IconButton {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{root.exit-visible=false;Sheets.leave("exit-picker");}}
             }
             if root.exit-error!="": Label {text:@tr("脚本运行失败：{}", root.exit-error);font-size: 12px * Appearance.text-scale;color:#c85858;wrap:word-wrap;}
             ListView {vertical-stretch:1;for option in root.exit-options: Rectangle {height:option.header!="" ? 80px : 50px;
@@ -1005,13 +1027,14 @@ export component ConfigurationView inherits Rectangle {
                         }
                         if option.value==root.exit-current: Image {y:(parent.height - 20px) / 2;width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}
                     }
-                    option-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.request("exit-target",root.exit-name,option.value,"","");root.exit-visible=false;exit-picker.close();}}
+                    option-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.request("exit-target",root.exit-name,option.value,"","");root.exit-visible=false;Sheets.leave("exit-picker");}}
                 }
             }}
         }}
+        BannerLayer { }
     }
-    rule-editor:=PopupWindow {x:20px;y:20px;width:root.width - 40px;height:root.height - 40px;close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;
+    rule-editor:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"rule-editor";fill:Colors.card;side:false;card-height:560px;dismiss=>{if !root.busy {Sheets.leave(self.name);}}closed=>{rule-editor.close();}VerticalLayout {padding:20px;spacing:12px;
             Label {text:root.draft-rule-id=="" ? @tr("添加规则") : @tr("编辑规则");font-size: 20px * Appearance.text-scale;font-weight:700;}
             ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
                 Label {text:@tr("类型");}RuleTypePicker {enabled:!root.busy;types:root.actions;value:root.draft-action;selected(v)=>{root.draft-action=v;}}
@@ -1028,9 +1051,9 @@ export component ConfigurationView inherits Rectangle {
                 if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
                 Rectangle {vertical-stretch:1;}
             }}
-            HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{rule-editor.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-save",root.draft-scope,root.draft-rule-id,root.draft-action+(root.draft-action=="MATCH" ? "" : ","+root.draft-content)+","+(root.draft-new-exit ? "MATCH" : root.draft-target)+(root.rule-params && root.draft-no-resolve ? ",no-resolve" : "")+(root.rule-params && root.draft-src ? ",src" : ""),root.draft-new-exit ? "new:"+root.draft-exit-name : root.draft-exit ? "exit" : "");}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{Sheets.leave("rule-editor");}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-save",root.draft-scope,root.draft-rule-id,root.draft-action+(root.draft-action=="MATCH" ? "" : ","+root.draft-content)+","+(root.draft-new-exit ? "MATCH" : root.draft-target)+(root.rule-params && root.draft-no-resolve ? ",no-resolve" : "")+(root.rule-params && root.draft-src ? ",src" : ""),root.draft-new-exit ? "new:"+root.draft-exit-name : root.draft-exit ? "exit" : "");}}}
         }}
-        BannerLayer { ox: root.origin-x + 20px; oy: root.origin-y + 20px; }
+        BannerLayer { }
     }
     script-editor:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
@@ -1081,8 +1104,8 @@ export component ConfigurationView inherits Rectangle {
             }
         }
     }
-    is-dialog:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:root.is-remote ? 300px : 220px;close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:10px;
+    is-dialog:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"is-dialog";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:is-body.preferred-height;fit:is-body.preferred-height;dismiss=>{if !root.busy {root.is-visible=false;Sheets.leave(self.name);}}closed=>{is-dialog.close();}is-body:=VerticalLayout {padding:20px;spacing:10px;
             Label {text:root.is-mode=="import" ? @tr("通过URL导入") : @tr("选项");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.is-name;placeholder-text:root.is-remote ? @tr("可选") : @tr("必填");}
@@ -1090,8 +1113,9 @@ export component ConfigurationView inherits Rectangle {
             if root.is-remote: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.is-url;placeholder-text:"https://";}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.is-visible=false;is-dialog.close();}}Button {label:@tr("确定");primary:true;enabled:!root.busy;clicked=>{if root.is-mode=="import" {root.request("icon-set-import-url",root.is-url,root.is-name,"","");}else{root.request("icon-set-options",root.is-id,root.is-name,root.is-url,"");}}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.is-visible=false;Sheets.leave("is-dialog");}}Button {label:@tr("确定");primary:true;enabled:!root.busy;clicked=>{if root.is-mode=="import" {root.request("icon-set-import-url",root.is-url,root.is-name,"","");}else{root.request("icon-set-options",root.is-id,root.is-name,root.is-url,"");}}}}
         }}
+        BannerLayer { }
     }
     icon-preview:=PopupWindow {x:20px;y:20px;width:root.width - 40px;height:root.height - 40px;close-policy:no-auto-close;
         IconPickerPanel {busy:root.busy;closed=>{icon-preview.close();}}
@@ -1123,8 +1147,8 @@ export component ConfigurationView inherits Rectangle {
         BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     // showNamedUrlsForm(importUrl): a name and url, or a batch of urls.
-    rs-url-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:root.rs-url-batch ? 330px : 300px;close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:10px;
+    rs-url-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"rs-url-popup";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-url-body.preferred-height;fit:rs-url-body.preferred-height;dismiss=>{if !root.busy {root.rs-url-visible=false;Sheets.leave(self.name);}}closed=>{rs-url-popup.close();}rs-url-body:=VerticalLayout {padding:20px;spacing:10px;
             HorizontalLayout {Label {text:root.rs-url-batch ? @tr("批量导入") : @tr("通过URL导入");font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}Button {label:root.rs-url-batch ? @tr("单个导入") : @tr("批量导入");enabled:!root.busy;clicked=>{if !root.rs-url-batch && root.rs-urls=="" {root.rs-urls=root.rs-url;}root.rs-url-batch=!root.rs-url-batch;}}}
             if !root.rs-url-batch: Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if !root.rs-url-batch: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-url-label;placeholder-text:@tr("可选");}
@@ -1134,12 +1158,13 @@ export component ConfigurationView inherits Rectangle {
             if root.rs-url-batch: TextEdit {vertical-stretch:1;min-height:120px;read-only:root.busy;text<=>root.rs-urls;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:root.rs-url-batch ? 0 : 1;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-url-visible=false;rs-url-popup.close();}}Button {label:@tr("导入");primary:true;enabled:!root.busy && (root.rs-url-batch ? root.rs-urls!="" : root.rs-url!="");clicked=>{root.request("rule-set-import-url",root.rs-url-batch ? "" : root.rs-url-label,root.rs-url-batch ? "" : root.rs-url,root.rs-url-batch ? root.rs-urls : "","");}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-url-visible=false;Sheets.leave("rs-url-popup");}}Button {label:@tr("导入");primary:true;enabled:!root.busy && (root.rs-url-batch ? root.rs-urls!="" : root.rs-url!="");clicked=>{root.request("rule-set-import-url",root.rs-url-batch ? "" : root.rs-url-label,root.rs-url-batch ? "" : root.rs-url,root.rs-url-batch ? root.rs-urls : "","");}}}
         }}
+        BannerLayer { }
     }
     // _ProviderForm: the name, and the url of a remote set.
-    rs-options:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:root.rs-option-remote ? 290px : 220px;close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:10px;
+    rs-options:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"rs-options";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-options-body.preferred-height;fit:rs-options-body.preferred-height;dismiss=>{if !root.busy {root.rs-options-visible=false;Sheets.leave(self.name);}}closed=>{rs-options.close();}rs-options-body:=VerticalLayout {padding:20px;spacing:10px;
             Label {text:@tr("选项");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-option-label;placeholder-text:@tr("必填");}
@@ -1147,12 +1172,13 @@ export component ConfigurationView inherits Rectangle {
             if root.rs-option-remote: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-option-url;placeholder-text:@tr("必填");}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-options-visible=false;rs-options.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-set-options",root.rs-id,root.rs-option-label,root.rs-option-url,root.rs-token);}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-options-visible=false;Sheets.leave("rs-options");}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("rule-set-options",root.rs-id,root.rs-option-label,root.rs-option-url,root.rs-token);}}}
         }}
+        BannerLayer { }
     }
     // dialers.dart _handleSelect: SelectionSheet of 无, 本地代理 and 策略组.
-    dialer-popup:=PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(root.width - 40px,480px);height:min(root.height - 80px,560px);
-        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:8px;
+    dialer-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"dialer-popup";fill:Colors.card;dismiss=>{if !root.busy {Sheets.leave(self.name);}}closed=>{dialer-popup.close();}VerticalLayout {padding:20px;spacing:8px;
             Label {text:@tr("拨号代理");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:root.dialer-proxy;color:Colors.muted;overflow:elide;}
             ListView {vertical-stretch:1;for o in root.dialer-options: Rectangle {height:o.providers=="header" ? 32px : 48px;border-radius:14px;background:o.providers!="header" && o.key==root.dialer-current ? Colors.selected : o.providers!="header" && dialer-touch.has-hover ? Colors.side : transparent;
@@ -1161,12 +1187,13 @@ export component ConfigurationView inherits Rectangle {
                     VerticalLayout {alignment:center;horizontal-stretch:1;Text {text:o.name;color:Colors.text;font-size: 14px * Appearance.text-scale;overflow:elide;}if o.kind!="": Text {text:I18n.t(o.kind);color:Colors.muted;font-size: 12px * Appearance.text-scale;}}
                     if o.key==root.dialer-current: VerticalLayout {alignment:center;horizontal-stretch:0;Image {width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}}
                 }
-                dialer-touch:=TouchArea {enabled:o.providers!="header" && !root.busy;mouse-cursor:pointer;clicked=>{if o.key!=root.dialer-current {root.request("custom-dialer",root.dialer-proxy,o.key,root.dialer-token,"");}dialer-popup.close();}}
+                dialer-touch:=TouchArea {enabled:o.providers!="header" && !root.busy;mouse-cursor:pointer;clicked=>{if o.key!=root.dialer-current {root.request("custom-dialer",root.dialer-proxy,o.key,root.dialer-token,"");}Sheets.leave("dialer-popup");}}
             }}
         }}
+        BannerLayer { }
     }
-    presets-popup:=PopupWindow {x:20px;y:60px;width:root.width - 40px;height:min(root.height - 80px,560px);close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:8px;
+    presets-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"presets-popup";fill:Colors.card;dismiss=>{if !root.busy {root.presets-visible=false;Sheets.leave(self.name);}}closed=>{presets-popup.close();}VerticalLayout {padding:20px;spacing:8px;
             Label {text:@tr("快捷操作");font-size: 20px * Appearance.text-scale;font-weight:700;}
             ScrollView {vertical-stretch:1;VerticalLayout {spacing:6px;padding-right:12px;
                 for key[i] in root.preset-keys: Rectangle {height:preset-text.preferred-height + 16px;border-radius:14px;background:preset-touch.has-hover ? Colors.side : transparent;
@@ -1178,8 +1205,9 @@ export component ConfigurationView inherits Rectangle {
                 }
             }}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.presets-visible=false;presets-popup.close();}}Button {label:@tr("确定");primary:true;enabled:!root.busy && root.preset-any;clicked=>{if root.presets-scope=="profile" {root.request("rule-presets","profile",root.preset-chosen,"","");}else{root.request("custom-rule-presets",root.preset-chosen,root.custom-base-token,"","");}}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.presets-visible=false;Sheets.leave("presets-popup");}}Button {label:@tr("确定");primary:true;enabled:!root.busy && root.preset-any;clicked=>{if root.presets-scope=="profile" {root.request("rule-presets","profile",root.preset-chosen,"","");}else{root.request("custom-rule-presets",root.preset-chosen,root.custom-base-token,"","");}}}}
         }}
+        BannerLayer { }
     }
     quick-popup:=PopupWindow {x:10px;y:10px;width:root.width - 20px;height:root.height - 20px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;VerticalLayout {padding:16px;spacing:10px;
@@ -1194,8 +1222,8 @@ export component ConfigurationView inherits Rectangle {
         }}
         BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
-    filter-editor:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:280px;close-policy:no-auto-close;
-        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;drop-shadow-blur:16px;drop-shadow-color:#00000030;VerticalLayout {padding:20px;spacing:10px;
+    filter-editor:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"filter-editor";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:filter-body.preferred-height;fit:filter-body.preferred-height;dismiss=>{if !root.busy {root.filter-visible=false;Sheets.leave(self.name);}}closed=>{filter-editor.close();}filter-body:=VerticalLayout {padding:20px;spacing:10px;
             Label {text:root.filter-except=="" ? @tr("添加") : @tr("编辑");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("标签");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-label;placeholder-text:@tr("必填");}
@@ -1203,8 +1231,9 @@ export component ConfigurationView inherits Rectangle {
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-regex;placeholder-text:"(?i)hk|hong\\s*kong";font-family:"Consolas";}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.filter-visible=false;filter-editor.close();}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("filter-save",root.filter-except,root.filter-label,root.filter-regex,"");}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.filter-visible=false;Sheets.leave("filter-editor");}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("filter-save",root.filter-except,root.filter-label,root.filter-regex,"");}}}
         }}
+        BannerLayer { }
     }
     delete-popup:=PopupWindow {x:20px;y:80px;width:root.width - 40px;height:220px;close-policy:no-auto-close;
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:20px;spacing:12px;Label {text:@tr("确定删除？");font-size: 20px * Appearance.text-scale;font-weight:700;}ScrollView {vertical-stretch:1;Text {x:4px;width:max(1px,root.width - 88px);text:root.delete-name;wrap:word-wrap;color:Colors.text;font-size: 15px * Appearance.text-scale;}}if root.error!="": Label {text:root.error;color:#c85858;wrap:word-wrap;}

@@ -9,6 +9,11 @@ use slint::{
 };
 use std::{io::Write, path::Path, rc::Rc, time::Instant};
 
+thread_local! {
+    static PACE: std::cell::Cell<u32> = const { std::cell::Cell::new(1) };
+    // The time last read, and what Slint was told it was.
+    static CLOCK: std::cell::Cell<[std::time::Duration; 2]> = const { std::cell::Cell::new([std::time::Duration::ZERO; 2]) };
+}
 struct Offscreen {
     window: Rc<MinimalSoftwareWindow>,
     started: Instant,
@@ -18,7 +23,12 @@ impl Platform for Offscreen {
         Ok(self.window.clone())
     }
     fn duration_since_start(&self) -> std::time::Duration {
-        self.started.elapsed()
+        // Slowed down where a picture takes longer than what it should catch.
+        let now = self.started.elapsed();
+        let [last, told] = CLOCK.get();
+        let told = told + now.saturating_sub(last) / PACE.get();
+        CLOCK.set([now, told]);
+        told
     }
 }
 pub fn render(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -1179,7 +1189,7 @@ fn configuration_examples(
     crate::configuration_ui::install_rule_search(app);
     // dialers.dart: the first proxy row and the sheet's 无.
     const DIALER_ROW: f32 = 212.0;
-    const DIALER_OPTION: (f32, f32) = (588.0, 185.0);
+    const DIALER_OPTION: (f32, f32) = (900.0, 110.0);
     // The node form's field page (field-page) and its dialogs.
     const FIELD_OK: (f32, f32) = (792.0, 674.0);
     const FIELD_CANCEL: (f32, f32) = (712.0, 285.0);
@@ -1293,14 +1303,14 @@ fn configuration_examples(
     // ExitsSection: the picker lists default, basic targets, groups, nodes.
     click(500.0, 672.0);
     frame(app, surface, dir, "configuration-exit-picker")?;
-    click(420.0, 650.0);
+    click(800.0, 590.0);
     assert!(
         calls.borrow().iter().any(|v| v[0] == "exit-target" && v[1] == "AI" && v[2] == "Streaming"),
         "picking a group must map the exit"
     );
     click(957.0, 322.0);
     frame(app, surface, dir, "configuration-rule-editor")?;
-    click(1040.0, 726.0);
+    click(752.0, 649.0);
     assert!(
         calls
             .borrow()
@@ -1313,22 +1323,22 @@ fn configuration_examples(
     // RuleForm: basic targets, the known exits, then 自定义出口.
     click(1051.0, 265.0);
     frame(app, surface, dir, "configuration-rule-new")?;
-    click(580.0, 305.0);
+    click(580.0, 385.0);
     frame(app, surface, dir, "configuration-rule-target-menu")?;
     app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
-        position: slint::LogicalPosition::new(580.0, 450.0),
+        position: slint::LogicalPosition::new(580.0, 530.0),
         delta_x: 0.0,
         delta_y: -600.0,
     });
     frame(app, surface, dir, "configuration-rule-target-menu-end")?;
-    click(150.0, 574.0);
+    click(450.0, 654.0);
     frame(app, surface, dir, "configuration-rule-new-exit")?;
-    click(1040.0, 726.0);
+    click(752.0, 649.0);
     assert!(
         calls.borrow().iter().any(|v| v[0] == "rule-save" && v[4] == "new:"),
         "a new exit is named in its own field"
     );
-    click(965.0, 726.0);
+    click(679.0, 649.0);
     app.set_dark(true);
     frame(app, surface, dir, "configuration-standard-dark")?;
     app.set_dark(false);
@@ -1765,10 +1775,10 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     frame(app, surface, dir, "configuration-custom-rule-presets-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-rule-presets-restored")?;
-    click(300.0, 170.0);
-    click(300.0, 455.0);
+    click(900.0, 80.0);
+    click(900.0, 366.0);
     frame(app, surface, dir, "configuration-custom-rule-presets-chosen")?;
-    click(1037.0, 614.0);
+    click(1119.0, 777.0);
     let presets = calls.borrow().iter().rev().find(|v| v[0] == "custom-rule-presets").cloned().expect("presets dispatch");
     assert_eq!(presets[1], "block-quic,lan-direct,");
     app.invoke_configuration_saved();
@@ -1846,7 +1856,7 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     frame(app, surface, dir, "configuration-custom-dialers-sheet-narrow")?;
     // Picking the current dialer only closes the sheet.
     let sent = calls.borrow().len();
-    click(312.0, 380.0);
+    click(200.0, 588.0);
     assert_eq!(calls.borrow().len(), sent);
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-dialers-restored")?;
@@ -2366,7 +2376,7 @@ ipv6: true
     // The app-wide pages open list fields on the same ListEditView page.
     click(1000.0, 379.0);
     frame(app, surface, dir, "advanced-override-field-page")?;
-    click(1034.0, 54.0);
+    click(1142.0, 34.0);
     for ch in "9.9.9.9".chars() {
         let text: slint::SharedString = ch.to_string().into();
         app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
@@ -2377,22 +2387,22 @@ ipv6: true
     app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
     frame(app, surface, dir, "advanced-override-field-added")?;
     assert!(!app.get_app_override_code().contains("9.9.9.9"), "the page keeps a copy until saved");
-    click(142.0, 54.0);
+    click(740.0, 34.0);
     frame(app, surface, dir, "advanced-override-field-save")?;
-    click(792.0, 182.0);
+    click(1110.0, 162.0);
     frame(app, surface, dir, "advanced-override-field-saved")?;
     assert!(app.get_app_override_code().contains("9.9.9.9"), "{}", app.get_app_override_code());
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "advanced-override-field-narrow-probe")?;
     click(300.0, 389.0);
     frame(app, surface, dir, "advanced-override-field-narrow")?;
-    click(54.0, 54.0);
+    click(40.0, 110.0);
     frame(app, surface, dir, "advanced-override-field-left")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     click(680.0, 422.0);
     frame(app, surface, dir, "advanced-override-dns-add-open")?;
     let rows = app.get_app_override_rows().iter().count();
-    click(600.0, 240.0);
+    click(850.0, 252.0);
     frame(app, surface, dir, "advanced-override-dns-add-picked")?;
     assert_eq!(app.get_app_override_rows().iter().count(), rows + 1, "the pick is a row already");
     assert!(app.invoke_escape_dialog());
@@ -2458,8 +2468,8 @@ ipv6: true
     app.set_dark(false);
     app.set_page(8);
     // The font row, below the theme colours.
-    surface.set_size(PhysicalSize::new(1176, 1300));
-    click(680.0, 1125.0);
+    surface.set_size(PhysicalSize::new(1176, 1700));
+    click(680.0, 1440.0);
     frame(app, surface, dir, "theme-font-picker")?;
     click(20.0, 1290.0);
     let face = families.iter().find(|f| f.as_str() == "SimSun" || f.as_str() == "Consolas").cloned().unwrap_or_else(|| families[0].clone());
@@ -3662,7 +3672,7 @@ fn rule_set_examples(
     // _ProviderForm: name and url of a remote set.
     click(968.0, 302.0);
     frame(app, surface, dir, "rule-sets-options")?;
-    click(1037.0, 364.0);
+    click(761.0, 507.0);
     let options = last("rule-set-options").expect("options save dispatches");
     assert_eq!(&options[1..5], ["cn", "中国大陆 IP", "https://example.invalid/cn.mrs", "token-cn"]);
     app.invoke_configuration_saved();
@@ -3707,13 +3717,13 @@ fn rule_set_examples(
     frame(app, surface, dir, "filters-list")?;
     click(1075.0, 120.0);
     frame(app, surface, dir, "filters-new")?;
-    click(1037.0, 354.0);
+    click(761.0, 507.0);
     let save = last("filter-save").expect("filter save dispatches");
     assert_eq!(&save[1..4], ["", "", ""]);
     app.invoke_configuration_saved();
     click(300.0, 269.0);
     frame(app, surface, dir, "filters-edit")?;
-    click(1037.0, 354.0);
+    click(761.0, 507.0);
     let save = last("filter-save").unwrap();
     assert_eq!(&save[1..4], ["香港", "香港", r"(?i)hk|hong\s*kong"]);
     app.invoke_configuration_saved();
@@ -4096,6 +4106,41 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         send(WindowEvent::PointerScrolled { position: at(200.0, 400.0), delta_x: 0.0, delta_y: -9000.0 });
         settled(&format!("page-{page}-end"))?;
     }
+    // motion.rs: the lens on its way, pressed, dragged past the end and at
+    // rest.
+    crate::motion::install(&app, true);
+    crate::dashboard_cards::install(&app, |_, _| {});
+    surface.set_size(PhysicalSize::new(400, 740));
+    app.set_page(0);
+    settled("dock-rest")?;
+    let moved = |x: f32| send(WindowEvent::PointerMoved { position: at(x, 690.0) });
+    let steps = |name: &str, count: u32, ms: u64| -> Result<(), Box<dyn std::error::Error>> {
+        for n in 0..count {
+            wait(ms);
+            look(&format!("{name}-{n}"))?;
+        }
+        Ok(())
+    };
+    moved(130.0);
+    steps("dock-hover", 3, 60)?;
+    click(330.0, 690.0);
+    send(WindowEvent::PointerExited);
+    steps("dock-travel", 10, 40)?;
+    settled("dock-arrived")?;
+    assert_eq!(app.get_page(), 6, "a press on the last destination opens it");
+    moved(330.0);
+    send(WindowEvent::PointerPressed { position: at(330.0, 690.0), button: Left });
+    for n in 1..=8 {
+        wait(16);
+        look("dock-drag")?;
+        moved(330.0 - 28.0 * n as f32);
+    }
+    steps("dock-drag", 3, 40)?;
+    wait(120);
+    send(WindowEvent::PointerReleased { position: at(106.0, 690.0), button: Left });
+    send(WindowEvent::PointerExited);
+    settled("dock-dragged")?;
+    assert_eq!(app.get_page(), 1, "a drag ends on the destination under it");
     Ok(())
 }
 
@@ -6059,14 +6104,14 @@ fn layout_examples(
     });
     click(1084.0, 48.0);
     frame(app, surface, dir, "profile-sort-layout")?;
-    let position = slint::LogicalPosition::new(780.0, 276.0);
+    let position = slint::LogicalPosition::new(1120.0, 116.0);
     app.window()
         .dispatch_event(WindowEvent::PointerMoved { position });
     app.window().dispatch_event(WindowEvent::PointerPressed {
         position,
         button: PointerEventButton::Left,
     });
-    let position = slint::LogicalPosition::new(780.0, 328.0);
+    let position = slint::LogicalPosition::new(1120.0, 168.0);
     app.window()
         .dispatch_event(WindowEvent::PointerMoved { position });
     app.window().dispatch_event(WindowEvent::PointerReleased {
@@ -6092,7 +6137,7 @@ fn layout_examples(
             w.invoke_profile_editor_done();
         }
     });
-    click(768.0, 610.0);
+    click(1112.0, 778.0);
     if saved_order.borrow().as_str() != "2,1,3,4,5" {
         return Err("profile sort save did not dispatch the dragged order".into());
     }
@@ -6728,6 +6773,7 @@ rules: ['MATCH,DIRECT']
     assert_eq!(picker_calls.borrow().last().unwrap().1, "summary-8");
     assert!(app.get_search().is_empty());
     app.invoke_close_proxy_picker();
+    slint::platform::update_timers_and_animations();
     assert!(!app.get_proxy_picker_open());
     assert_eq!(app.get_search(), "sidebar-saved");
     frame(app, surface, dir, "proxy-picker-restored-state")?;
@@ -6826,17 +6872,11 @@ rules: ['MATCH,DIRECT']
     assert_eq!(app.get_proxy_page_query(), "sidebar-saved");
     frame(app, surface, dir, "proxy-picker-search-filtered")?;
     // Escape first closes the search, then dismisses the picker.
-    for _ in 0..2 {
-        app.window()
-            .dispatch_event(slint::platform::WindowEvent::KeyPressed {
-                text: slint::platform::Key::Escape.into(),
-            });
-        app.window()
-            .dispatch_event(slint::platform::WindowEvent::KeyReleased {
-                text: slint::platform::Key::Escape.into(),
-            });
-        slint::platform::update_timers_and_animations();
-    }
+    assert!(app.invoke_escape_dialog());
+    slint::platform::update_timers_and_animations();
+    assert!(app.get_proxy_picker_open() && app.get_search().is_empty());
+    assert!(app.invoke_escape_dialog());
+    slint::platform::update_timers_and_animations();
     assert!(!app.get_proxy_picker_open());
     assert_eq!(app.get_search(), "sidebar-saved");
     assert_eq!(app.get_page(), 0);
@@ -6856,6 +6896,7 @@ rules: ['MATCH,DIRECT']
     crate::rebuild_proxy_view(app);
     frame(app, surface, dir, "proxy-picker-resized-layout")?;
     click(100.0, 168.0);
+    slint::platform::update_timers_and_animations();
     assert!(!app.get_proxy_picker_open());
     assert_eq!(app.get_search(), "sidebar-saved");
     assert_eq!(app.get_page(), 0);
@@ -6863,6 +6904,7 @@ rules: ['MATCH,DIRECT']
     app.invoke_open_proxy_picker("🙂 TAGSS".into());
     frame(app, surface, dir, "proxy-picker-close-button-layout")?;
     click(962.0, 38.0);
+    slint::platform::update_timers_and_animations();
     assert!(!app.get_proxy_picker_open());
     assert_eq!(app.get_search(), "sidebar-saved");
     app.invoke_open_proxy_picker("🙂 TAGSS".into());
@@ -7126,6 +7168,26 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         }
         app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
     }
+    // _StartToggle on its way to the cookie and back, then under a press.
+    crate::motion::install(&app, true);
+    crate::dashboard_list::install(&app, &crate::dashboard_list::Cards::default(), |_| {});
+    surface.set_size(PhysicalSize::new(380, 420));
+    let wait = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
+    for (name, on) in [("stop", false), ("start", true), ("back", false)] {
+        dash.set_connected(on);
+        PACE.set(if name == "stop" { 1 } else { 20 });
+        for n in 0..8 {
+            frame(&app, &surface, dir, &format!("toggle-{name}-{n}"))?;
+            wait(20);
+        }
+        PACE.set(1);
+    }
+    dash.set_ip_checking(true);
+    for n in 0..4 {
+        wait(60);
+        frame(&app, &surface, dir, &format!("toggle-spin-{n}"))?;
+    }
+    dash.set_ip_checking(false);
     Ok(())
 }
 

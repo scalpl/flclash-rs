@@ -1,3 +1,4 @@
+import { ElasticState, Motion } from "motion.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
@@ -187,45 +188,82 @@ component SidePane inherits Rectangle {
 // navigation_dock.dart FloatingNavigationBar without glass: a pill the chosen
 // destination's lens slides along, under a press or a drag; navigation_bar.dart
 // NavigationBar where it is docked.
+// _FloatingBarItem: a glyph of 28 over its label, 1 apart and 1 above center.
+component DockItem inherits Rectangle {
+    in property <NavEntry> item; in property <color> ink; in property <float> size: 1; in property <length> label-height;
+    property <length> top: (root.height - (29px + root.label-height) * root.size) / 2 - 0.5px * root.size;
+    Image { x: (parent.width - self.width) / 2; y: root.top; width: 28px * root.size; height: self.width; source: root.item.icon; colorize: root.ink; }
+    Text { x: 2px; y: root.top + 29px * root.size; width: parent.width - 4px; height: root.label-height * root.size; text: root.item.label; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+        color: root.ink; font-size: 10px * Appearance.text-scale * root.size; font-weight: 600; }
+}
 component NavDock inherits Rectangle {
     in property <[NavEntry]> entries; in property <int> current; in property <bool> floating;
     callback chosen(int);
     out property <length> label-height: 12px + 10px * (Appearance.text-scale - 1);
     property <length> bar-width: root.floating ? min(root.width - 42px, root.entries.length >= 5 ? 398px : root.entries.length * 86px + 16px) : root.width;
     property <length> bar-height: root.floating ? 50px + root.label-height : 80px;
-    property <length> inset: root.floating ? 4px : 0px;
+    // _DockLayout.even: cells tile the bar between its insets; their lenses
+    // reach past them, overlapping by 8.25.
+    property <length> inset: root.floating ? 8.125px : 0px;
     property <length> cell: (root.bar-width - 2 * root.inset) / max(1, root.entries.length);
     property <color> fill: Theme.dark ? Theme.border : Theme.card;
     property <color> lens: Theme.dark ? Theme.border.brighter(25%) : Theme.page;
-    property <bool> dragging;
-    // The destination under the pointer, in fractions of one.
-    property <float> at: clamp((dock-touch.mouse-x - root.inset) / root.cell - 0.5, 0, root.entries.length - 1);
     height: root.floating ? 8px + root.bar-height + 21px : 80px;
-    bar := Rectangle { x: (parent.width - self.width) / 2; y: root.floating ? 8px : 0px; width: root.bar-width; height: root.bar-height; border-radius: root.floating ? self.height / 2 : 0px; background: root.fill;
+    init => { root.select(); }
+    changed current => { root.select(); }
+    changed bar-width => { root.select(); }
+    changed entries => { root.select(); }
+    function select() { Motion.select(root.bar-width / 1px, root.bar-height / 1px, root.inset / 1px, root.entries.length, root.current); }
+    // _PressTransform on the bar, then _DockLayout.lensRect within it.
+    property <float> grow-x: Motion.swell * (1 + abs(Motion.pull) * 1px / root.bar-width * 0.5);
+    bar := Rectangle { x: (parent.width - self.width) / 2 + (root.floating ? Motion.pull * 1px : 0px); y: root.floating ? 8px + (root.bar-height - self.height) / 2 : 0px;
+        width: root.bar-width * (root.floating ? root.grow-x : 1); height: root.bar-height * (root.floating ? Motion.swell : 1); border-radius: root.floating ? self.height / 2 : 0px; background: root.fill;
         drop-shadow-blur: root.floating ? 16px : 0px; drop-shadow-offset-y: root.floating ? 3px : 0px; drop-shadow-color: root.floating ? #0000002a : transparent;
-        if root.floating: Rectangle { property <float> place: root.dragging ? root.at : root.current;
-            x: root.inset + self.place * root.cell; y: 4px; width: root.cell; height: parent.height - 8px; border-radius: self.height / 2; background: root.lens;
-            animate x { duration: root.dragging ? 60ms : 400ms; easing: cubic-bezier(0.2, 0.9, 0.3, 1.05); }
-        }
-        for item[i] in root.entries: Rectangle { x: root.inset + i * root.cell; y: 0px; width: root.cell; height: parent.height;
-            property <bool> on: root.dragging ? i == round(root.at) : i == root.current;
+        property <length> pitch: root.cell * (root.floating ? root.grow-x : 1);
+        property <length> start: root.inset * (root.floating ? root.grow-x : 1);
+        property <float> place: Motion.live ? Motion.lens : root.current;
+        property <float> size: root.floating ? Motion.swell : 1;
+        property <length> lens-width: (root.cell + 8.25px + 16px * Motion.lift) * (1 + Motion.jelly) * root.grow-x;
+        property <length> lens-height: (root.bar-height - 8px + 16px * Motion.lift) * (1 - Motion.jelly * 1.4) * Motion.swell;
+        property <length> lens-x: self.start + (self.place + 0.5) * self.pitch - self.lens-width / 2;
+        for item[i] in root.entries: Rectangle { x: bar.start + i * bar.pitch; y: 0px; width: bar.pitch; height: parent.height;
+            property <bool> on: i == root.current;
             accessible-role: tab; accessible-label: item.label; accessible-item-selected: i == root.current; accessible-item-index: i; accessible-action-default => { root.chosen(item.target); }
             if !root.floating: Rectangle { x: (parent.width - self.width) / 2; y: 13px; width: parent.on ? 64px : 0px; height: 32px; border-radius: 16px; background: root.lens; opacity: parent.on ? 1 : 0; animate width, opacity { duration: 350ms; easing: cubic-bezier(0.2, 0, 0, 1); } }
-            Image { x: (parent.width - self.width) / 2; y: root.floating ? (parent.height - 25px - root.label-height) / 2 : 17px; width: 24px; height: 24px; source: item.icon; colorize: parent.on ? Theme.accent : Theme.muted; }
-            Text { x: 2px; y: root.floating ? (parent.height - 25px - root.label-height) / 2 + 25px : 49px; width: parent.width - 4px; height: root.floating ? root.label-height : 18px; text: item.label; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
-                color: root.floating ? (parent.on ? Theme.accent : Theme.muted) : parent.on ? Theme.text : Theme.muted; font-size: (root.floating ? 10px : 12px) * Appearance.text-scale; font-weight: 600; }
+            if !root.floating: Image { x: (parent.width - self.width) / 2; y: 17px; width: 24px; height: 24px; source: item.icon; colorize: parent.on ? Theme.accent : Theme.muted; }
+            if !root.floating: Text { x: 2px; y: 49px; width: parent.width - 4px; height: 18px; text: item.label; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+                color: parent.on ? Theme.text : Theme.muted; font-size: 12px * Appearance.text-scale; font-weight: 600; }
+            if root.floating: DockItem { x: Motion.parallax[i] * bar.pitch; width: parent.width; height: parent.height; item: item; ink: Theme.muted; size: bar.size; label-height: root.label-height; }
         }
-        dock-touch := TouchArea { mouse-cursor: pointer;
-            moved => { if root.floating && abs((self.mouse-x - self.pressed-x) / 1px) > 6 { root.dragging = true; } }
-            pointer-event(e) => {
-                if e.kind == PointerEventKind.cancel { root.dragging = false; }
+        if root.floating && root.entries.length > 0: Rectangle { x: bar.lens-x; y: (bar.height - self.height) / 2; width: bar.lens-width; height: bar.lens-height; border-radius: self.height / 2;
+            background: Theme.text.mix(root.lens, 8% * clamp(Motion.lift, 0, 1)); }
+        // _HoverHighlight.
+        if root.floating && Motion.hover-show > 0: Rectangle { x: bar.start + (Motion.hover + 0.5) * bar.pitch - self.width / 2; y: 4px * bar.size; width: (root.cell + 8.25px) * root.grow-x; height: bar.height - 8px * bar.size; border-radius: self.height / 2;
+            background: Theme.text.with-alpha(8% * Motion.hover-show); }
+        // _LensTint: what the lens covers again, in the accent and magnified.
+        if root.floating: Rectangle { x: bar.lens-x; y: (bar.height - self.height) / 2; width: bar.lens-width; height: bar.lens-height; clip: true;
+            for item[i] in root.entries: DockItem { x: bar.start + (i + Motion.parallax[i]) * bar.pitch - bar.lens-x; y: (parent.height - self.height) / 2; width: bar.pitch; height: bar.height; item: item; ink: Theme.accent; size: bar.size * (1 + 0.16 * Motion.lift); label-height: root.label-height; }
+        }
+    }
+    dock-touch := TouchArea { x: (parent.width - self.width) / 2; y: root.floating ? 8px : 0px; width: root.bar-width; height: root.bar-height; mouse-cursor: pointer;
+        property <bool> over: self.has-hover && !self.pressed;
+        changed has-hover => { if root.floating { Motion.dock(self.has-hover ? "hover" : "exit", self.mouse-x / 1px); } }
+        changed mouse-x => { if root.floating && self.over { Motion.dock("hover", self.mouse-x / 1px); } }
+        moved => { if root.floating { Motion.dock("move", self.mouse-x / 1px); } }
+        pointer-event(e) => {
+            if root.floating && Motion.live {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { Motion.dock("down", self.mouse-x / 1px); }
+                if e.kind == PointerEventKind.cancel { Motion.dock("cancel", self.mouse-x / 1px); }
                 if e.kind == PointerEventKind.up && e.button == PointerEventButton.left {
-                    if root.dragging || self.has-hover { root.chosen(root.entries[round(root.at)].target); }
-                    root.dragging = false;
+                    root.picked = Motion.dock("up", self.mouse-x / 1px);
+                    if root.picked >= 0 { root.chosen(root.entries[root.picked].target); root.select(); }
                 }
+            } else if e.kind == PointerEventKind.up && e.button == PointerEventButton.left && self.has-hover {
+                root.chosen(root.entries[clamp(floor((self.mouse-x - root.inset) / root.cell), 0, root.entries.length - 1)].target);
             }
         }
     }
+    property <int> picked;
 }
 component Card inherits Rectangle {
     border-radius: 28px;
@@ -492,7 +530,7 @@ component ProxyGroupCard inherits Rectangle {
             Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; Image { source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; transform-rotation: root.entry.expanded ? 0deg : 90deg; animate transform-rotation { duration: 250ms; easing: ease-out; } } TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } } }
         }
     }
-    if root.entry.expanded: Rectangle { x: 10px; y: 68px; width: root.width - 20px; height: root.height - 78px;
+    if root.entry.expanded || root.height > 66px: Rectangle { x: 10px; y: 68px; width: root.width - 20px; height: root.height - 78px;
         if root.entry.nodes.length == 0: Caption { text: @tr("没有匹配节点"); }
         ProxyGrid { x: 0px; y: 0px; width: parent.width; height: parent.height; nodes: root.entry.nodes; columns: root.entry.columns; extent: root.extent; card-size: root.card-size; busy: root.busy; selectable: root.entry.selectable;
             choose(name) => { root.choose(name); } test(name) => { root.test(name); }
@@ -909,6 +947,8 @@ component ProxyPane inherits VerticalLayout {
     in property <int> locate-nonce;
     in property <int> node-columns;
     in property <int> proxy-group-columns;
+    // UnfoldMotion (collapsible_section.dart): groups glide while one opens.
+    in-out property <bool> proxy-unfolding;
     in property <float> proxy-list-height;
     in property <float> proxy-node-extent;
     in property <float> proxy-tab-height;
@@ -980,13 +1020,16 @@ component ProxyPane inherits VerticalLayout {
                     in property <int> location: root.locate-nonce;
                     changed location => { if root.proxy-target-y >= 0 { self.content-y = -root.proxy-target-y * 1px; } }
                     Rectangle { x: 0px; y: 0px; width: parent.width; height: root.proxy-list-height * 1px;
+                        animate height { duration: root.proxy-unfolding ? 367ms : 0ms; easing: cubic-bezier(0.23, 0.6, 0.22, 1); }
+                        Timer { interval: 900ms; running: root.proxy-unfolding; triggered => { root.proxy-unfolding = false; } }
                         for group in root.proxy-groups: Rectangle {
-                            x: group.column * (root.proxy-width + 16px) / root.proxy-group-columns; y: group.top * 1px;
+                            x: group.column * (root.proxy-width + 16px) / root.proxy-group-columns; y: group.top * 1px; clip: root.proxy-unfolding;
+                            animate y, height { duration: root.proxy-unfolding ? 367ms : 0ms; easing: cubic-bezier(0.23, 0.6, 0.22, 1); }
                             width: (root.proxy-width - 16px * (root.proxy-group-columns - 1)) / root.proxy-group-columns; height: group.height * 1px;
                             ProxyGroupCard {
                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
                                 entry: group; viewport-top:max(0px,-root.proxy-scroll-y - group.top*1px - 64px);viewport-height:root.height + 128px;card-size: root.proxy-card; icon-style: root.proxy-layout == "折叠分组" ? "隐藏" : root.proxy-icon; busy: root.busy || !root.connected; verge: root.proxy-layout == "折叠分组"; extent: root.proxy-node-extent * 1px;
-                                toggle => { root.selected-group = group.name; root.tool-action("proxy-toggle", group.name, "", "", ""); }
+                                toggle => { root.proxy-unfolding = Motion.live; root.selected-group = group.name; root.tool-action("proxy-toggle", group.name, "", "", ""); }
                                 choose(name) => { root.tool-action("group-choose", group.name, name, "", ""); } test(name) => { root.test-node(group.name,name); }
                             }
                         }
@@ -995,7 +1038,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { CardSort, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { Motion, ElasticState, CardSort, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     // WindowCaptionController.togglePin: for this run only.
     in-out property <bool> window-pinned;
@@ -1313,11 +1356,12 @@ export component AppWindow inherits Window {
     callback show-request-detail;
     show-request-detail=>{root.request-detail-pending=true;}
     Timer {interval:1ms;running:root.request-detail-pending;triggered=>{root.request-detail-pending=false;request-detail-popup.show();}}
-    request-detail-popup := PopupWindow {x:(root.width - self.width)/2;y:60px;width:min(640px,root.width - 48px);height:min(560px,root.height - 100px);close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:12px;
-            HorizontalLayout {Heading {text:@tr("连接详情");}Rectangle {horizontal-stretch:1;}IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭详情");clicked=>{request-detail-popup.close();}}}
+    request-detail-popup := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "request-detail-popup"; fill: Theme.card; dismiss => { Sheets.leave(self.name); } closed => { request-detail-popup.close(); }VerticalLayout {padding:20px;spacing:12px;
+            HorizontalLayout {Heading {text:@tr("连接详情");}Rectangle {horizontal-stretch:1;}IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭详情");clicked=>{Sheets.leave("request-detail-popup");}}}
             TextEdit {text:root.request-overview;read-only:true;vertical-stretch:1;font-size: 13px * Appearance.text-scale;}
         }}
+        BannerLayer { }
     }
     in property <[NodeRow]> nodes;
     in property <[ProfileRow]> profiles;
@@ -1628,22 +1672,24 @@ export component AppWindow inherits Window {
     property <length> mitm-body-area-width: max(0px,root.width - root.side-width - 44px);
     out property <length> mitm-body-char-width: max(1px,hex-measure.preferred-width);
     out property <int> mitm-body-columns: root.mitm-body-area-width >= root.mitm-body-line16*root.mitm-body-char-width ? 16 : root.mitm-body-area-width >= root.mitm-body-line12*root.mitm-body-char-width ? 12 : root.mitm-body-area-width >= root.mitm-body-line8*root.mitm-body-char-width ? 8 : 4;
-    font-popup := PopupWindow { x: (root.width - self.width) / 2; y: 60px; width: min(420px, root.width - 32px); height: min(560px, root.height - 120px); close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; }
+    font-popup := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "font-popup"; fill: Theme.card; dismiss => { Sheets.leave(self.name); } closed => { font-popup.close(); }
         VerticalLayout { padding: 14px; spacing: 8px;
             Text { text: @tr("字体"); font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.text; }
             Rectangle { height: 40px; border-radius: 10px; background: root.font-family == "" ? Theme.selected : transparent;
                 Text { x: 12px; text: @tr("默认"); color: Theme.text; vertical-alignment: center; height: parent.height; }
-                TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", "", "", ""); font-popup.close(); } }
+                TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", "", "", ""); Sheets.leave("font-popup"); } }
             }
             Text { text: root.font-families.length == 0 ? @tr("未找到已安装字体") : @tr("已安装字体"); font-size: 12px * Appearance.text-scale; color: Theme.muted; }
             ListView { vertical-stretch: 1;
                 for family in root.font-families: Rectangle { height: 40px; border-radius: 10px; background: root.font-family == family ? Theme.selected : family-touch.has-hover ? Theme.side : transparent;
                     Text { x: 12px; width: parent.width - 24px; height: parent.height; text: family; font-family: family; color: Theme.text; vertical-alignment: center; overflow: elide; }
-                    family-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", family, "", ""); font-popup.close(); } }
+                    family-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", family, "", ""); Sheets.leave("font-popup"); } }
                 }
             }
         }
+        }
+        BannerLayer { }
     }
     // _ColorSwatch.menuItems.
     theme-swatch-menu := PopupWindow { x: min(root.theme-menu-x, root.width - 196px); y: min(root.theme-menu-y, root.height - 108px); width: 180px; height: 96px; close-policy: close-on-click-outside;
@@ -1735,7 +1781,7 @@ export component AppWindow inherits Window {
     }
     // _CustomColorSheet: the light and dark previews and the hex field.
     theme-color-sheet := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
-        SheetFrame { name: "theme-color-sheet"; side: false; scrolls: true; fill: Theme.card; card-width: 440px; card-height: sheet-body.preferred-height; fit: sheet-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { theme-color-sheet.close(); } 
+        SheetFrame { name: "theme-color-sheet"; scrolls: true; fill: Theme.card; fit: sheet-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { theme-color-sheet.close(); } 
         sheet-body := VerticalLayout { padding: 18px; spacing: 14px; alignment: start;
             HorizontalLayout { spacing: 8px; height: 32px;
                 Text { text: @tr("自定义颜色"); color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
@@ -3482,7 +3528,7 @@ export component AppWindow inherits Window {
     // override.dart showOverrideAddSheet.
     property <ProxyFormRow> app-sheet-entry;property <string> app-sheet-query;property <string> app-sheet-gone;property <int> app-field-escape;
     app-sheet-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
-        SheetFrame {name:"app-sheet-popup";side:false;card-width:720px;dismiss=>{Sheets.leave(self.name);}closed=>{app-sheet-popup.close();}SelectionPanel {width:100%;height:100%;busy:root.busy;entry:root.app-sheet-entry;query<=>root.app-sheet-query;gone<=>root.app-sheet-gone;
+        SheetFrame {name:"app-sheet-popup";fill:Theme.card;dismiss=>{Sheets.leave(self.name);}closed=>{app-sheet-popup.close();}SelectionPanel {width:100%;height:100%;busy:root.busy;entry:root.app-sheet-entry;query<=>root.app-sheet-query;gone<=>root.app-sheet-gone;
             picked(a,k,v)=>{root.app-override-blocked=false;root.app-override-code=root.app-override-form(a,k,v);}
             closed=>{Sheets.leave("app-sheet-popup");}
         }}
@@ -3494,12 +3540,12 @@ export component AppWindow inherits Window {
     // override pages' list and map fields: a copy saved into the form.
     property <string> app-field-kind;property <string> app-field-key;property <string> app-field-title;property <string> app-field-text;property <string> app-field-initial;property <string> app-field-description;
     property <string> app-field-query;property <string> app-field-picks;property <string> app-field-dialog;property <string> app-field-error;
-    app-field-popup:=PopupWindow {x:(root.width - self.width)/2;y:20px;width:min(root.width - 40px,960px);height:root.height - 40px;close-policy:no-auto-close;
-        FieldPage {escape-nonce:root.app-field-escape;busy:root.busy;form:"override";kind<=>root.app-field-kind;key<=>root.app-field-key;title<=>root.app-field-title;text<=>root.app-field-text;initial<=>root.app-field-initial;description<=>root.app-field-description;query<=>root.app-field-query;picks<=>root.app-field-picks;dialog<=>root.app-field-dialog;error<=>root.app-field-error;
+    app-field-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+        SheetFrame {name:"app-field-popup";tall:true;fill:Theme.card;dismiss=>{root.app-field-escape+=1;}closed=>{app-field-popup.close();}FieldPage {width:100%;height:100%;escape-nonce:root.app-field-escape;busy:root.busy;form:"override";kind<=>root.app-field-kind;key<=>root.app-field-key;title<=>root.app-field-title;text<=>root.app-field-text;initial<=>root.app-field-initial;description<=>root.app-field-description;query<=>root.app-field-query;picks<=>root.app-field-picks;dialog<=>root.app-field-dialog;error<=>root.app-field-error;
             save(k,key,t)=>{root.app-override-blocked=false;root.app-override-code=root.app-override-form(k,key,t);}
-            leave=>{app-field-popup.close();}
-        }
-        BannerLayer { ox: (root.width - min(root.width - 40px, 960px)) / 2; oy: 20px; }
+            leave=>{Sheets.leave("app-field-popup");}
+        }}
+        BannerLayer { }
     }
     // list_edit_view.dart showListEntryDialog, quick_edit.dart showListQuickEdit
     // and ListEditorPage._handleDelete for the hostnames.
@@ -3900,14 +3946,14 @@ export component AppWindow inherits Window {
         }}
     }
     profile-sort := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
-        SheetFrame { name: "profile-sort"; side: false; fill: Theme.card; card-width: 480px; card-height: 480px; fit: root.reorder-profiles.length * 52px + 170px; dismiss => { Sheets.leave(self.name); } closed => { profile-sort.close(); } VerticalLayout {padding:20px;spacing:14px;
+        SheetFrame { name: "profile-sort"; fill: Theme.card; fit: root.reorder-profiles.length * 52px + 170px; dismiss => { Sheets.leave(self.name); } closed => { profile-sort.close(); } VerticalLayout {padding:20px;spacing:14px;
             Heading {text:@tr("配置排序");}
             Caption {text:@tr("拖动右侧手柄调整顺序，保存后生效");}
             Rectangle {z:1;vertical-stretch:1;sorted-11:=ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;Rectangle {y:DragSort.shift("profiles",i);animate y {duration:DragSort.glide("profiles",i);easing:ease-in-out;}height:parent.height;
                 Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size: 15px * Appearance.text-scale;overflow:elide;vertical-alignment:center;}
                 SortHandle {x:parent.width - 40px;height:52px;list:"profiles";title:profile.name;index:i;count:root.reorder-profiles.length;step:52px;key:profile.id;reach:self.x;tint:Theme.muted;accent:Theme.accent;moved(to)=>{root.profile-order-move(i,to);}}
             }}}SortScroll {list:"profiles";viewport-y<=>sorted-11.content-y;viewport-height:sorted-11.content-height;card:Theme.card;tint:Theme.muted;text:Theme.text;moved(from,to)=>{root.profile-order-move(from,to);}}}
-            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{Sheets.leave("profile-sort");}}Action {label:@tr("保存");primary:true;clicked=>{root.profile-order-save();}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{Sheets.leave("profile-sort");}}Action {label:@tr("保存");primary:true;clicked=>{root.profile-order-save();}}}
         }}
     }
     profile-editor := PopupWindow { x: (root.width - self.width)/2; y: (root.height - self.height)/2; width: min(560px, root.width - 16px); height: min(540px, root.height - 16px); close-policy: no-auto-close;
@@ -4052,9 +4098,12 @@ export component AppWindow inherits Window {
         if live-status.is-open { live-status.close(); root.live-preview = false; root.live-asking = false; return true; }
         if profile-age-key-popup.is-open { root.submit-age-key(root.age-request-id, ""); root.age-request-key = ""; profile-age-key-popup.close(); return true; }
         if root.mitm-detail-opened { root.mitm-detail-close(); return true; }
+        if root.proxy-picker-open && root.proxy-search-open { root.proxy-search-open = false; root.search = ""; root.search-changed(""); return true; }
         if root.proxy-picker-open { root.close-proxy-picker(); return true; }
         if profile-sort.is-open { Sheets.leave("profile-sort"); return true; }
         if profile-add.is-open { Sheets.leave("profile-add"); return true; }
+        if font-popup.is-open { Sheets.leave("font-popup"); return true; }
+        if request-detail-popup.is-open { Sheets.leave("request-detail-popup"); return true; }
         if theme-color-sheet.is-open { Sheets.leave("theme-color-sheet"); return true; }
         if dashboard-sheet.is-open { Sheets.leave("dashboard"); return true; }
         if Sheets.nested != "" { Sheets.leave(Sheets.nested); return true; }
@@ -4111,7 +4160,7 @@ export component AppWindow inherits Window {
     public function error-answered() -> bool { return root.page == 20 || root.mitm-detail-opened || profile-delete.is-open || configuration-popup.is-open || profile-file-popup.is-open || profile-editor.is-open; }
     // dialog.dart _FailureDetailsSheet.
     failure-details := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
-        SheetFrame { name: "failure-details"; side: false; card-width: 480px; card-height: failure-rows.preferred-height + 96px; fit: failure-rows.preferred-height + 96px; dismiss => { Sheets.leave(self.name); } closed => { failure-details.close(); } 
+        SheetFrame { name: "failure-details"; fit: failure-rows.preferred-height + 96px; dismiss => { Sheets.leave(self.name); } closed => { failure-details.close(); } 
         failure-body := VerticalLayout { padding: 20px; spacing: 12px;
             HorizontalLayout { Heading { text: @tr("错误详情"); horizontal-stretch: 1; vertical-alignment: center; } IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("failure-details"); } } }
             failure-scroll := ScrollView { min-width: 0px; min-height: 60px; preferred-height: failure-rows.preferred-height; content-width: self.visible-width; content-height: failure-rows.preferred-height; horizontal-scrollbar-policy: always-off;

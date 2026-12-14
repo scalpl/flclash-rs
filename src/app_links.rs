@@ -105,48 +105,17 @@ fn codes(width: usize, height: usize, pixel: impl Fn(usize, usize) -> u8) -> Vec
     prepared.detect_grids().into_iter().filter_map(|grid| grid.decode().ok()).map(|(_, text)| text).collect()
 }
 
-/// protocol.dart registerWindows, which takes the schemes on every launch.
-/// Here a scheme another installed program answers to stays with it, the
-/// original FlClash above all.
+/// protocol.dart registerWindows: the schemes are taken on every launch,
+/// whichever program held them.
 #[cfg(windows)]
 pub fn register() {
     let Ok(executable) = std::env::current_exe() else { return };
     for scheme in SCHEMES {
-        let command = winreg::RegKey::predef(winreg::enums::HKEY_CLASSES_ROOT)
-            .open_subkey(format!(r"{scheme}\shell\open\command"))
-            .and_then(|key| key.get_value::<String, _>(""))
-            .unwrap_or_default();
-        if claims(&command, &executable, Path::exists) {
-            crate::launch::register_url_scheme(scheme, &executable.to_string_lossy());
-        }
+        crate::launch::register_url_scheme(scheme, &executable.to_string_lossy());
     }
 }
 #[cfg(not(windows))]
 pub fn register() {}
-
-/// Whether the scheme whose handler is `command` is this program's to take.
-#[cfg_attr(not(windows), allow(dead_code))]
-fn claims(command: &str, executable: &Path, exists: impl Fn(&Path) -> bool) -> bool {
-    let command = command.trim();
-    let handler = match command.strip_prefix('"') {
-        Some(rest) => rest.split('"').next().unwrap_or_default(),
-        // Unquoted, the path may hold spaces: it ends with its extension.
-        None => {
-            let lower = command.to_ascii_lowercase();
-            lower.find(".exe").map_or(command, |end| &command[..end + 4])
-        }
-    };
-    if handler.is_empty() {
-        return true;
-    }
-    let path = Path::new(handler);
-    if path == executable {
-        return false;
-    }
-    // An earlier version of this program, whose file names carry the version.
-    let ours = path.file_name().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().starts_with("flclash-rs"));
-    ours || !exists(path)
-}
 
 #[cfg(test)]
 mod tests {
@@ -191,18 +160,6 @@ mod tests {
         assert!(take(&dir).is_empty());
         assert_eq!(std::fs::read_dir(dir.join(FOLDER)).unwrap().count(), 0, "nothing with a token is left behind");
         std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn a_scheme_stays_with_another_installed_program() {
-        let ours = Path::new(r"D:\apps\FlClash-RS-v0.37.0.exe");
-        let there = |_: &Path| true;
-        assert!(claims("", ours, there));
-        assert!(!claims(r#""C:\Program Files\FlClash\FlClash.exe" "%1""#, ours, there));
-        assert!(!claims(r"C:\Program Files\FlClash\FlClash.exe %1", ours, there));
-        assert!(claims(r#""C:\Program Files\FlClash\FlClash.exe" "%1""#, ours, |_| false), "uninstalled");
-        assert!(claims(r#""D:\apps\FlClash-RS-v0.36.0.exe" "%1""#, ours, there), "an older version");
-        assert!(!claims(r#""D:\apps\FlClash-RS-v0.37.0.exe" "%1""#, ours, there), "already this one");
     }
 
     #[test]

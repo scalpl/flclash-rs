@@ -262,8 +262,49 @@ fn svg(width: f32, height: f32, body: &str) -> Image {
     Image::load_from_svg_data(text.as_bytes()).unwrap_or_default()
 }
 
+fn path_of(shape: &str) -> &str {
+    shape.split("d=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or_default()
+}
+/// _morphPath: each corner of the cookie on its way out from the circle,
+/// while the whole turns by one of its nine sides.
+fn start_shape(progress: f32) -> Image {
+    use std::fmt::Write;
+    let mut path = String::new();
+    for point in path_of(include_str!("../ui/icons/shape-cookie9.svg")).trim_end_matches('Z').split(['M', 'L']) {
+        let mut at = point.split([' ', ',']).filter_map(|n| n.parse::<f32>().ok());
+        let (Some(x), Some(y)) = (at.next(), at.next()) else { continue };
+        let (x, y) = (x - 50.0, y - 50.0);
+        let scale = 1.0 + (50.0 / x.hypot(y).max(1.0) - 1.0) * (1.0 - progress);
+        let _ = write!(path, "{}{:.3} {:.3}", if path.is_empty() { 'M' } else { 'L' }, x * scale, y * scale);
+    }
+    svg(100.0, 100.0, &format!(r#"<path transform="translate(50 50) rotate({})" d="{path}Z"/>"#, 40.0 * progress))
+}
+/// AppGlyphs.playPause: the triangle's halves part into two bars, turning.
+fn start_glyph(progress: f32) -> Image {
+    const PLAY: [[(f32, f32); 4]; 2] = [[(8.3, 5.6), (18.8, 12.0), (18.8, 12.0), (8.3, 12.0)], [(8.3, 12.0), (18.8, 12.0), (18.8, 12.0), (8.3, 18.4)]];
+    const BARS: [[(f32, f32); 4]; 2] = [[(5.9, 6.9), (18.1, 6.9), (18.1, 9.1), (5.9, 9.1)], [(5.9, 14.9), (18.1, 14.9), (18.1, 17.1), (5.9, 17.1)]];
+    let fold = progress.clamp(0.0, 1.0);
+    let path = if fold == 0.0 {
+        "M8.3 5.6L18.8 12L8.3 18.4Z".to_string()
+    } else {
+        let mix = |a: f32, b: f32| a + (b - a) * fold;
+        PLAY.iter()
+            .zip(&BARS)
+            .map(|(half, bar)| {
+                let corners: Vec<String> = half.iter().zip(bar).map(|(a, b)| format!("{:.3} {:.3}", mix(a.0, b.0), mix(a.1, b.1))).collect();
+                format!("M{}Z", corners.join("L"))
+            })
+            .collect()
+    };
+    svg(24.0, 24.0, &format!(r##"<path transform="rotate({} 12 12)" d="{path}" fill="#000" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/>"##, 90.0 * progress))
+}
+fn badge_shape(turns: f32) -> Image {
+    let path = path_of(include_str!("../ui/icons/shape-clover4.svg"));
+    svg(100.0, 100.0, &format!(r#"<path transform="rotate({} 50 50)" d="{path}"/>"#, turns.fract() * 360.0))
+}
+
 /// The cookie behind the start button, cut to the card's end corners.
-fn decoration(width: f32, height: f32, radius: f32, density: i32, running: bool) -> Image {
+fn decoration(width: f32, height: f32, radius: f32, density: i32, running: f32) -> Image {
     let shape = include_str!("../ui/icons/shape-cookie12.svg");
     let Some(path) = shape.split("d=\"").nth(1).and_then(|s| s.split('"').next()) else { return Image::default() };
     // _OutboundMetrics: the size, the top at the design's height, the end.
@@ -275,7 +316,7 @@ fn decoration(width: f32, height: f32, radius: f32, density: i32, running: bool)
     // The card's height grows with the text; the cookie stays centered on it.
     let top = top + (height - design) / 2.0;
     // _decorationGrowth and _decorationTurn.
-    let (grow, turn) = if running { (1.12, 30.0) } else { (1.0, 0.0) };
+    let (grow, turn) = (1.0 + 0.12 * running, 30.0 * running);
     let center = (width + end - size / 2.0, top + size / 2.0);
     svg(
         width,
@@ -639,6 +680,9 @@ pub fn install(window: &AppWindow, run: impl Fn(&str, Vec<String>) + 'static) {
     let dash = window.global::<Dash>();
     dash.on_chart(|upload, width, height, radius, _| SAMPLES.with_borrow(|s| chart(&s[usize::from(!upload)], width, height, radius)));
     dash.on_decoration(decoration);
+    dash.on_start_shape(start_shape);
+    dash.on_start_glyph(start_glyph);
+    dash.on_badge_shape(badge_shape);
     dash.on_wave(wave);
     let weak = window.as_weak();
     dash.on_flag_present(move |text| weak.upgrade().is_some_and(|w| w.global::<FlagIcons>().invoke_present(text)));

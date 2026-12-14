@@ -428,8 +428,8 @@ pub fn install_provider_form(window: &AppWindow) {
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     let form: Rc<std::cell::RefCell<Option<provider_form::ProviderForm>>> = Default::default();
-    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
-    window.set_configuration_provider_rows(ModelRc::from(rows.clone()));
+    let rows = crate::form_rows::FormRows::default();
+    window.set_configuration_provider_rows(rows.model());
     let weak = window.as_weak();
     window.on_configuration_provider_form(move |action, key, value| {
         let Some(window) = weak.upgrade() else {
@@ -469,15 +469,7 @@ pub fn install_provider_form(window: &AppWindow) {
             .into_iter()
             .map(Into::into)
             .collect();
-        if rebuild || next.len() != rows.row_count() {
-            rows.set_vec(next);
-        } else {
-            for (i, row) in next.into_iter().enumerate() {
-                if rows.row_data(i).is_some_and(|old| old != row) {
-                    rows.set_row_data(i, row);
-                }
-            }
-        }
+        rows.show(next, action == "open", rebuild);
         window.set_configuration_provider_issues(current.issues().join("；").into());
         current.code().into()
     });
@@ -511,8 +503,8 @@ pub fn install_group_form(
     use slint::{ComponentHandle, Model, SharedString};
     use std::rc::Rc;
     let form: Rc<std::cell::RefCell<Option<(group_form::GroupForm, bool)>>> = Default::default();
-    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
-    window.set_configuration_group_rows(ModelRc::from(rows.clone()));
+    let rows = crate::form_rows::FormRows::default();
+    window.set_configuration_group_rows(rows.model());
     let ticket: Rc<std::cell::Cell<u64>> = Default::default();
     let latest = ticket.clone();
     let validate = Rc::new(validate);
@@ -595,15 +587,7 @@ pub fn install_group_form(
             .into_iter()
             .map(Into::into)
             .collect();
-        if rebuild || next.len() != rows.row_count() {
-            rows.set_vec(next);
-        } else {
-            for (i, row) in next.into_iter().enumerate() {
-                if rows.row_data(i).is_some_and(|old| old != row) {
-                    rows.set_row_data(i, row);
-                }
-            }
-        }
+        rows.show(next, action == "open", rebuild);
         window.set_configuration_group_issues(current.issues(*submitted).join("；").into());
         current.code().into()
     });
@@ -624,8 +608,8 @@ pub fn install_rule_form(window: &AppWindow) {
         rule_form::encode_list(&rules).into()
     });
     let form: Rc<std::cell::RefCell<Option<(rule_form::RuleForm, bool)>>> = Default::default();
-    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
-    window.set_configuration_rule_rows(ModelRc::from(rows.clone()));
+    let rows = crate::form_rows::FormRows::default();
+    window.set_configuration_rule_rows(rows.model());
     let weak = window.as_weak();
     window.on_configuration_rule_form(move |action, key, value| {
         let Some(window) = weak.upgrade() else {
@@ -664,15 +648,7 @@ pub fn install_rule_form(window: &AppWindow) {
             .into_iter()
             .map(Into::into)
             .collect();
-        if rebuild || next.len() != rows.row_count() {
-            rows.set_vec(next);
-        } else {
-            for (i, row) in next.into_iter().enumerate() {
-                if rows.row_data(i).is_some_and(|old| old != row) {
-                    rows.set_row_data(i, row);
-                }
-            }
-        }
+        rows.show(next, action == "open", rebuild);
         window.set_configuration_rule_issues(current.issues(*submitted).join("；").into());
         current.code().into()
     });
@@ -696,11 +672,11 @@ pub fn set_takeover(window: &AppWindow, takeover: crate::mitm::network::Takeover
 /// override.dart OverrideView on the UI thread: "open" takes the section
 /// id and its YAML.
 pub fn install_override_form(window: &AppWindow) {
-    let rows = Rc::new(VecModel::<crate::ProxyFormRow>::default());
-    window.set_configuration_override_rows(ModelRc::from(rows.clone()));
+    let rows = crate::form_rows::FormRows::default();
+    window.set_configuration_override_rows(rows.model());
     window.on_configuration_override_form(override_handler(window, rows, false));
-    let rows = Rc::new(VecModel::<crate::ProxyFormRow>::default());
-    window.set_app_override_rows(ModelRc::from(rows.clone()));
+    let rows = crate::form_rows::FormRows::default();
+    window.set_app_override_rows(rows.model());
     window.on_app_override_form(override_handler(window, rows, true));
 }
 /// The app-wide pages (PatchOverrideTarget) open from the whole override
@@ -708,11 +684,11 @@ pub fn install_override_form(window: &AppWindow) {
 /// section.
 fn override_handler(
     window: &AppWindow,
-    rows: Rc<VecModel<crate::ProxyFormRow>>,
+    rows: crate::form_rows::FormRows,
     app: bool,
 ) -> impl FnMut(SharedString, SharedString, SharedString) -> SharedString + 'static {
     use crate::{override_form, ProxyFormRow};
-    use slint::{ComponentHandle, Model};
+    use slint::ComponentHandle;
     let form: Rc<std::cell::RefCell<Option<override_form::OverrideForm>>> = Default::default();
     let weak = window.as_weak();
     move |action, key, value| {
@@ -770,15 +746,7 @@ fn override_handler(
             .into_iter()
             .map(Into::into)
             .collect();
-        if rebuild || next.len() != rows.row_count() {
-            rows.set_vec(next);
-        } else {
-            for (i, row) in next.into_iter().enumerate() {
-                if rows.row_data(i).is_some_and(|old| old != row) {
-                    rows.set_row_data(i, row);
-                }
-            }
-        }
+        rows.show(next, action == "open", rebuild);
         set_issues(current.issues().join("；").into());
         let notes = TAKEOVER.with(|t| t.borrow().notes(current.spec.id, &current.listed_keys(), &current.section)).join("\n");
         if app {
@@ -805,8 +773,8 @@ pub fn install_proxy_form(
     let debounce = Rc::new(slint::Timer::default());
     let validate = Rc::new(validate);
     let form: Rc<std::cell::RefCell<Option<proxy_form::ProxyForm>>> = Default::default();
-    let rows = Rc::new(VecModel::<ProxyFormRow>::default());
-    window.set_configuration_proxy_rows(ModelRc::from(rows.clone()));
+    let rows = crate::form_rows::FormRows::default();
+    window.set_configuration_proxy_rows(rows.model());
     let weak = window.as_weak();
     let taken = taken_names.clone();
     window.on_configuration_proxy_form(move |action, key, value| {
@@ -851,17 +819,7 @@ pub fn install_proxy_form(
         };
         let current = state.as_ref().unwrap();
         let next: Vec<ProxyFormRow> = current.rows().into_iter().map(Into::into).collect();
-        if rebuild || next.len() != rows.row_count() {
-            rows.set_vec(next);
-        } else {
-            // Keep values current too, for any row the view re-creates; an
-            // edited field's own text binding is already detached.
-            for (i, row) in next.into_iter().enumerate() {
-                if rows.row_data(i).is_some_and(|old| old != row) {
-                    rows.set_row_data(i, row);
-                }
-            }
-        }
+        rows.show(next, action == "open", rebuild);
         window.set_configuration_proxy_issues(current.issues().join("；").into());
         // _scheduleValidate: 400 ms after the last change, and on open.
         if action == "open" {

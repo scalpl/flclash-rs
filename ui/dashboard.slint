@@ -1,3 +1,4 @@
+import { ElasticState, Motion } from "motion.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
 import { I18n } from "i18n.slint";
@@ -112,7 +113,12 @@ export global Dash {
 
     pure callback chart(bool, float, float, float, int) -> image;
     // The last int is the density: 0 standard, 1 compact, 2 mobile.
-    pure callback decoration(float, float, float, int, bool) -> image;
+    pure callback decoration(float, float, float, int, float) -> image;
+    // current_outbound.dart _MorphPainter and AppGlyphs.playPause, by how far
+    // they are toward running; the clover by its turns.
+    pure callback start-shape(float) -> image;
+    pure callback start-glyph(float) -> image;
+    pure callback badge-shape(float) -> image;
     pure callback wave(float, float, bool) -> image;
     pure callback flag-present(string) -> bool;
     pure callback flag(string) -> image;
@@ -245,12 +251,14 @@ export component OutboundCard inherits CardSurface {
     callback open-ip;
     property <bool> active: Dash.connected;
     property <float> s: Appearance.text-scale;
+    property <float> morph: root.active ? 1 : 0;
+    animate morph { duration: 450ms; easing: ease-out-back; }
     property <length> disc: root.mobile ? 88px : root.compact ? 84px : 104px;
     accessible-role: groupbox; accessible-label: @tr("状态");
     Image {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        source: Dash.decoration(self.width / 1px, self.height / 1px, root.border-radius / 1px - 1, root.mobile ? 2 : root.compact ? 1 : 0, root.active);
-        colorize: root.active ? Colors.accent.mix(Colors.card, 10%) : LiveColors.block;
+        source: Dash.decoration(self.width / 1px, self.height / 1px, root.border-radius / 1px - 1, root.mobile ? 2 : root.compact ? 1 : 0, root.morph);
+        colorize: Colors.accent.mix(Colors.card, 10%).mix(LiveColors.block, clamp(root.morph, 0, 1));
     }
     HorizontalLayout {
         padding-left: root.mobile || root.compact ? 20px : 22px; padding-right: root.mobile ? 16px : self.padding-left;
@@ -277,14 +285,31 @@ export component OutboundCard inherits CardSurface {
                         width: root.compact ? 40px : 48px; height: self.width;
                         accessible-role: button; accessible-label: @tr("重试");
                         accessible-action-default => { if badge-touch.enabled { Dash.tool("dashboard-check", "ip", "", ""); } }
+                        property <ElasticState> elastic: Motion.elastic[1];
+                        // A clover looks the same every quarter turn, so it
+                        // stops on the next.
+                        property <bool> checking: Dash.ip-checking;
+                        property <bool> spinning: false;
+                        property <duration> began;
+                        property <float> rest;
+                        changed checking => {
+                            if self.checking { self.began = animation-tick(); self.rest = 1000000; self.spinning = true; }
+                            else if self.spinning { self.rest = ceil((animation-tick() - self.began) / 1.5s * 4) / 4; }
+                        }
+                        property <float> turns: self.spinning ? min((animation-tick() - self.began) / 1.5s, self.rest) : 0;
+                        Timer { interval: 375ms; running: badge.spinning && !badge.checking; triggered => { badge.spinning = false; } }
                         Image {
-                            width: parent.width; height: parent.height; source: @image-url("icons/shape-clover4.svg");
+                            width: parent.width * badge.elastic.scale-x; height: parent.height * badge.elastic.scale-y;
+                            x: (parent.width - self.width) / 2 + badge.elastic.x * 1px; y: (parent.height - self.height) / 2 + badge.elastic.y * 1px;
+                            source: Dash.badge-shape(badge.turns);
                             colorize: badge-touch.has-hover && badge-touch.enabled ? LiveColors.inset.darker(0.08) : LiveColors.inset;
-                            transform-rotation: Dash.ip-checking ? mod(animation-tick(), 1.5s) / 1.5s * 360deg : 0deg;
                         }
                         if Dash.country == "": Image { width: parent.width * 0.42; height: self.width; source: @image-url("icons/proxies.svg"); colorize: root.active ? Colors.text : Colors.muted; }
                         if Dash.country != "": Text { text: Dash.country; color: root.active ? Colors.text : Colors.muted; font-size: 13px * root.s; font-weight: 600; }
-                        badge-touch := TouchArea { enabled: root.active && !Dash.ip-checking; mouse-cursor: pointer; clicked => { Dash.tool("dashboard-check", "ip", "", ""); } }
+                        badge-touch := TouchArea { enabled: root.active && !Dash.ip-checking; mouse-cursor: pointer;
+                            pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(1, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
+                            moved => { Motion.press(1, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
+                            clicked => { Dash.tool("dashboard-check", "ip", "", ""); } }
                     }
                 }
                 VerticalLayout {
@@ -343,16 +368,28 @@ export component OutboundCard inherits CardSurface {
                 width: root.disc; height: root.disc;
                 property <color> fill: root.enabled ? Colors.accent : LiveColors.inset;
                 property <color> shade: start-touch.has-hover && root.enabled ? self.fill.mix(Colors.on-accent, 92%) : self.fill;
+                animate shade { duration: 150ms; }
+                property <ElasticState> elastic: Motion.elastic[0];
+                // easeOutBack out of the circle, easeInCubic back to it.
+                property <float> shape: root.active ? 1 : 0;
+                animate shape { duration: 450ms; easing: root.active ? ease-out-back : cubic-bezier(0.215, 0.61, 0.355, 1); }
                 property <color> ink: root.enabled ? Colors.on-accent : Colors.muted;
                 accessible-role: button; accessible-label: root.active ? @tr("停止") : @tr("启动"); accessible-enabled: root.enabled;
                 accessible-action-default => { if root.enabled { root.toggle(); } }
-                if !root.active: Rectangle { border-radius: self.width / 2; background: starter.shade; }
-                if root.active: Image { width: parent.width; height: parent.height; source: @image-url("icons/shape-cookie9.svg"); colorize: starter.shade; }
                 Image {
-                    width: root.disc * 0.34; height: self.width; colorize: starter.ink;
-                    source: root.active && root.suspended ? @image-url("icons/wifi-off.svg") : root.active ? @image-url("icons/stop-bars.svg") : @image-url("icons/play.svg");
+                    width: parent.width * starter.elastic.scale-x; height: parent.height * starter.elastic.scale-y;
+                    x: (parent.width - self.width) / 2 + starter.elastic.x * 1px; y: (parent.height - self.height) / 2 + starter.elastic.y * 1px;
+                    source: Dash.start-shape(starter.shape); colorize: starter.shade;
                 }
-                start-touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.toggle(); } }
+                Image {
+                    width: root.disc * 0.34 * starter.elastic.scale-x; height: root.disc * 0.34 * starter.elastic.scale-y; colorize: starter.ink;
+                    x: (parent.width - self.width) / 2 + starter.elastic.x * 1px; y: (parent.height - self.height) / 2 + starter.elastic.y * 1px;
+                    source: root.active && root.suspended ? @image-url("icons/wifi-off.svg") : Dash.start-glyph(root.morph);
+                }
+                start-touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer;
+                    pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(0, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
+                    moved => { Motion.press(0, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
+                    clicked => { root.toggle(); } }
             }
         }
     }

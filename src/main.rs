@@ -43,6 +43,8 @@ mod http_prefs;
 mod hotkeys;
 mod log_ui;
 mod logs;
+mod motion;
+mod form_rows;
 mod mitm;
 mod mitm_ui;
 mod mitm_hosts_ui;
@@ -174,13 +176,14 @@ fn apply_proxy_groups(window: &AppWindow, groups: Vec<proxies::Group>) {
         .into_iter()
         .map(|g| {
             let previous = current.iter().find(|row| row.name == g.name);
-            let nodes = ui_models::sync(
+            let folding = motion::enabled() && !g.expanded && previous.as_ref().is_some_and(|row| row.expanded);
+            let nodes = if folding { previous.as_ref().unwrap().nodes.clone() } else { ui_models::sync(
                 &previous
                     .as_ref()
                     .map(|row| row.nodes.clone())
                     .unwrap_or_default(),
                 g.nodes,
-            );
+            ) };
             GroupRow {
                 name: g.name.into(),
                 kind: g.kind.into(),
@@ -592,6 +595,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let list_weak = window.as_weak();
     banners::install(&window);
     window.global::<Sheets>().on_animated(|| true);
+    motion::install(&window, true);
     dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
         send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)
     });

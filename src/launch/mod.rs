@@ -2,8 +2,7 @@
 //! 7f50d30), reused as source: `entries.rs` and `windows.rs` are upstream's
 //! (the latter with the windows-sys 0.61 path); this file keeps
 //! `launch/mod.rs`'s autostart and URL scheme entry points for Windows. The
-//! HKLM helper stays unused. `app_links::register` decides which schemes to
-//! take, so an installed FlClash keeps its own.
+//! HKLM helper stays unused.
 #[cfg(any(windows, test))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod entries;

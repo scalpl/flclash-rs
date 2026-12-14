@@ -250,7 +250,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 | e57e5ac | mihomo 升到 v1.19.34，编辑器补全 Snell v6 / mode、多用户 shadowsocks 监听、mieru tcp-idle-timeout | 内核已随源码构建升到 v1.19.34；补全部分不适用（只改上游 YAML 编辑器的补全表 clash_schema.dart，本项目未迁移该编辑器；上游节点表单未改） |
 | 7dcc471 | 托盘改由 rust_api 显示 | 已跟进：`src/tray/` 复用上游 tray/windows.rs（勾选标记、深色菜单、资源管理器重启与睡眠唤醒后重新添加、失败重试、`&` 原样显示、快捷键列），菜单 / 状态图标按 `lib/common/tray.dart` Windows 部分移植（`tray/menu.rs`），替换 Slint 自带托盘（其 Windows 实现不画勾选、用 message-only 窗口收不到 TaskbarCreated）。见 src/tray/UPSTREAM.md |
 | c593a29 / 45df624 | 自启动、字体列表改由 rust_api | 已跟进：`src/launch/`（entries.rs、windows.rs 为上游源码，最后改动 7f50d30）与 `src/fonts/`（windows.rs 为上游源码，mod.rs 去掉其它平台）直接复用。自启动启动项名仍为 FlClashRS（不与原版 FlClash 冲突），按上游写入不带引号的路径并处理任务管理器的 StartupApproved；开关显示以注册表为准，旧版写入的带引号路径或程序移动后的路径在启动时改写且不改动任务管理器的选择。URL 协议与 HKLM 读取未使用 |
-| c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入未提供（会与已安装原版争用协议） |
+| c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入见下文 `src/app_links.rs` |
 | 95842ba | 桌面内核生命周期重构 | 不适用：在 Dart 层，本项目由 worker 管理 |
 | a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。（后续：MITM 模块待同意卡片与两卡叠放已迁移；已有更新检查，但按用户 2026-12-05 决定只提示不下载，下载卡片不迁移。）适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
 | aacc062 | 服务状态 / 策略组卡片标题图标 | 已跟进（12-12 重做的卡片；连接表格与策略组标题仍无图标） |
@@ -498,7 +498,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `views/profiles/add.dart:AddProfileMenu` → `ui/app.slint:profile-add-menu`：二维码、文件、链接、自定义四项，取代原来合在一起的“添加配置”对话框。文件直接打开选择器；“从链接导入”（`NamedUrlForm`）提交前检查链接（`link_import.rs:link_issue`），回车提交，提交后清空。
 - `common/picker.dart:pickerConfigQRCode`、`common/link.dart:profileUrlFromQrCodes` → `src/app_links.rs:read_picture / profile_link`：从图片识别二维码，接受订阅链接、分享链接与 `clash://install-config`。原版桌面端同样只支持图片，不用摄像头；识别改用 `rqrr`（原版为 mobile_scanner），另支持深底浅码和透明底。
 - `common/protocol.dart`、`common/link.dart:LinkManager`、`application.dart:_initLink`、rust_api `launch` 与 `window/link.rs` → `src/app_links.rs`：注册 `clash` / `clashmeta` / `flclash`，收到链接后显示窗口、列出完整地址并询问，确认后才下载。已在运行时，第二次启动把链接写入数据目录 `links/` 交给前者，读出即删（原版用 WM_COPYDATA）。
-- 差异：原版每次启动都重新占用这三个协议；这里若协议已属于另一个仍存在的程序（尤其是原版 FlClash）就保持不变，只在未注册、原程序已不存在或属于本程序旧版本时注册。链接地址只接受 http / https。
+- 与原版一样，每次启动都重新登记这三个协议（2026-12-14 起）。差异：链接地址只接受 http / https。
 - 不适用：`link_receiver.dart`（从手机发送）只在电视端显示，`pages/scan.dart`（摄像头扫描）只在移动端使用。
 
 ## 窗口置顶、选择页与弹窗按键（2026-12-13）
@@ -522,7 +522,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `pages/home.dart:_toPage`、`TabAnimation` → `app.slint:go-to`：仅窄窗口切换导航项时，用旧页面的快照与新页面滑动（300ms）或淡入（220ms）。
 - `views/theme.dart` 的底栏与选项卡动画两项 → 主题页；`theme_sketch.rs` 的缩略图与实时预览跟随。`sidebarExpanded / floatingNavigationBar / tabAnimation` 持久化，并随原版备份导入、导出。
 - 顺带修正：自定义页的分类按钮、自定义配置的工具行与表单输入框在窄窗口里超出边界；菜单行的说明过长时把名称挤没。
-- 差异：选中块没有原版的弹性形变；收起状态的置顶按钮在侧栏底部，窄窗口在右上角。页面滚动与底部弹层见“底部抽屉与底栏滚动（2026-12-14）”。
+- 差异：收起状态的置顶按钮在侧栏底部，窄窗口在右上角。页面滚动与底部弹层见“底部抽屉与底栏滚动（2026-12-14）”。
 - 验证：`--render-navigation-preview` 断言三档宽度、收起 / 浮层 / Esc、拖动底栏与两种动画；其余离屏预览的窄窗口一律改为 380 宽逐页检查。未在真实窗口里拖动边框或观察动画流畅度。
 
 ## 窄窗口仪表盘与卡片编辑（2026-12-13）
@@ -551,7 +551,17 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 - prism_ui `sheet.dart:showSheet / showFormSheet`、`snap_sheet.dart`、`side_sheet.dart` → `ui/sheet.slint:SheetFrame / Sheets`。窗口宽 600 及以下从底部升起，停在窗口高度的 9/16 或 9/10；更宽时，详情类从右侧滑入（宽 40%，360–560；进 300ms、出 200ms），表单类为居中卡片。
 - 数值照原版：弹簧质量 3、刚度 1000，抛出阻尼比 0.8，按 0.099 秒外推落点；拖过最高档有 100px 橡皮筋；低档四边留 8px、圆角 28，到高档贴边；遮罩浅色 20%、深色 48%；滚轮一次转动移动一档。点遮罩、向下拖走、Esc 与关闭按钮都会播放退出动画后再关闭。
-- 已改用的弹层：仪表盘各卡片的弹层、策略组选择器、连接与 DNS 详情、MITM 交换详情、端口、WebDAV、Hosts 条目、从链接导入、配置排序、自定义主题色、错误详情、进阶配置的添加覆写项、自定义配置。后者内容多，只有 9/10 一档；放不下的表单可用滚轮滚动。
+- 已改用的弹层：仪表盘各卡片的弹层、策略组选择器、连接与 DNS 详情、MITM 交换详情、端口、WebDAV、Hosts 条目、从链接导入、配置排序、自定义主题色、错误详情、进阶配置的添加覆写项、自定义配置及其二级弹层（拨号代理、出口、快捷规则、筛选、规则、规则集与图标集的选项和 URL 导入）、进阶配置的字段页、主题字体。自定义配置内容多，只有 9/10 一档；放不下的表单可用滚轮滚动。
 - `pages/home.dart:BottomInsetScope` → `ui/app.slint:foot` 与 `Sheets.foot`：悬浮底栏时页面延伸到窗口底边，滚动内容末尾留出底栏高度。底部有固定按钮的页面（进阶配置的表单与 YAML、MITM 正文）仍止于底栏上方；固定底栏不变。
-- 差异：自定义配置里的二级弹窗（拨号代理、快捷规则、筛选、规则、URL 导入等）、进阶配置的字段页和主题字体选择仍是弹窗；宽窗口里错误详情、配置排序和主题色是居中卡片，原版从右侧打开；表单内按住拖动移动的是抽屉，不滚动内容；后面的抽屉不会缩小；没有阴影。
+- 差异：自定义配置里的编辑器（策略组、节点、规则表单、脚本、快速编辑）仍在原弹层内整页打开；表单内按住拖动移动的是抽屉，不滚动内容；后面的抽屉不会缩小；没有阴影。
 - 验证：`--render-sheets-preview` 断言拖到高档、拖回、滚轮换档、拖走、点遮罩与 Esc 关闭，检查 400 与 900 宽的各弹层，以及十三个页面滚到底的画面。未在真实窗口里用鼠标试过，也未观察动画流畅度。
+
+## 弹簧与行动画、链接登记（2026-12-14）
+
+- prism_ui `navigation_dock.dart:FloatingNavigationBar` → `src/motion.rs:Dock`、`ui/motion.slint`、`ui/app.slint:NavDock / DockItem`：选中块按原版弹簧移动（400ms、回弹 0.15），按速度拉伸、刹车压扁，按住时放大 8px 并把下方图标放大 16%，拖动跟手、过端有橡皮筋，快速甩动最多多走一格；悬停高亮向指针偏 20%，整条底栏按下时略微放大。覆盖到的图标和文字按选中块的边界变色。图标改为原版的 28px。
+- `ElasticPress` 与 `current_outbound.dart:_StartToggle / _MorphPainter / _CountryBadge`、`app_glyphs.dart:playPause` → `src/motion.rs:Elastic`、`src/dashboard_cards.rs:start_shape / start_glyph / badge_shape`：启动按钮在圆形与九瓣之间渐变 450ms（回程 easeInCubic），播放与暂停图标互变，背后的花形同步放大转动；国家徽标检测时每 1.5 秒一圈，停在下一个四分之一圈。形状逐帧由 Rust 生成，因软件渲染器不能旋转元素。
+- prism_ui `animated_entries.dart` → `src/form_rows.rs`：策略组、节点、规则、外部资源和覆写表单的行，加入时展开、移除时收拢（300ms，后半段淡入淡出），同时变动互不打断；打开另一项或调整顺序时直接就位。`selection_sheet.dart` 的“选中即移除”同样先收拢再消失。
+- `collapsible_section.dart:UnfoldMotion` → `ui/app.slint:proxy-unfolding`：代理页展开、收起策略组时，卡片高度与其后各组 367ms 内平滑移动。
+- `common/protocol.dart:registerWindows` → `src/app_links.rs:register`：每次启动都登记三种链接，不再让给其他程序（用户 2026-12-14 确认按原版）。想换回时启动一次原版即可，直到本程序再次启动。
+- 差异：底栏各格等宽，原版按标签宽度分配；按下放大只用于启动按钮、国家徽标和底栏，原版用于多数按钮；策略组展开以近似的贝塞尔曲线代替临界阻尼弹簧，箭头仍分段转动；底栏没有玻璃材质。
+- 验证：`src/motion.rs`、`src/form_rows.rs` 的单元测试覆盖分步一致、拉伸与归位、拖动取消、悬停离开、行进出与中途取回；`--render-sheets-preview` 逐帧检查底栏悬停、移动、拖动，`--render-dashboard-preview` 检查启动按钮。未在真实窗口里观察流畅度。
