@@ -700,7 +700,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-export-dark")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-export-narrow")?;
-    click(302.0, 38.0);
+    click(294.0, 362.0);
     frame(&app, &surface, dir, "mitm-export-narrow-menu")?;
     app.invoke_mitm_export_request("link".into());
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -877,9 +877,9 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     frame(&app, &surface, dir, "mitm-detail-response")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "mitm-detail-response-narrow")?;
-    click(380.0-app.get_desktop_sheet_width()/2.0,90.0);
+    click(190.0,414.0);
     assert_eq!(app.get_mitm_detail_tab(), 1, "narrow request tab must respond");
-    click(380.0-16.0-(app.get_desktop_sheet_width()-32.0)/6.0,90.0);
+    click(300.0,414.0);
     assert_eq!(app.get_mitm_detail_tab(), 2, "narrow response tab must respond");
     app.set_dark(true);
     frame(&app, &surface, dir, "mitm-detail-response-narrow-dark")?;
@@ -1105,7 +1105,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     }else{slint::platform::WindowEvent::KeyReleased {text:slint::platform::Key::Escape.into()}});}};
     escape();frame(&app,&surface,dir,"mitm-sheet-menu-escaped")?;
     assert!(app.get_mitm_detail_opened(),"first Escape dismisses only the nested menu");
-    escape();frame(&app,&surface,dir,"mitm-sheet-escaped")?;
+    assert!(app.invoke_escape_dialog());frame(&app,&surface,dir,"mitm-sheet-escaped")?;
     assert!(!app.get_mitm_detail_opened());
     app.set_mitm_rows(ModelRc::new(VecModel::from((0..200).map(|n| {let mut row=complete.clone();row.id=(n+1).to_string().into();row.title=format!("GET /background/{n}").into();row}).collect::<Vec<_>>())));
     frame(&app,&surface,dir,"mitm-sheet-scroll-ready")?;
@@ -1483,7 +1483,7 @@ fn configuration_examples(
     // narrow window opens it again.
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "icon-picker-narrow-form")?;
-    click(280.0, 253.0);
+    click(292.0, 295.0);
     frame(app, surface, dir, "icon-picker-narrow")?;
     app.global::<crate::IconPicker>().invoke_choose_source("recommended".into());
     frame(app, surface, dir, "icon-picker-narrow-recommended")?;
@@ -1842,11 +1842,11 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     frame(app, surface, dir, "configuration-custom-dialers-picked")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-dialers-narrow")?;
-    click(200.0, DIALER_ROW + 66.0);
+    click(200.0, DIALER_ROW + 66.0 + 42.0);
     frame(app, surface, dir, "configuration-custom-dialers-sheet-narrow")?;
     // Picking the current dialer only closes the sheet.
     let sent = calls.borrow().len();
-    click(300.0, 338.0);
+    click(312.0, 380.0);
     assert_eq!(calls.borrow().len(), sent);
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(app, surface, dir, "configuration-custom-dialers-restored")?;
@@ -1949,7 +1949,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     frame(app, surface, dir, "configuration-delete-dependency-dark")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-delete-dependency-narrow")?;
-    click(212.0, 294.0);
+    click(212.0, 336.0);
     frame(app, surface, dir, "configuration-delete-dependency-cancelled")?;
     assert!(!calls.borrow().iter().any(|c| c[0] == "custom-delete"));
     app.invoke_configuration_delete_ready("2".into(), "proxies".into(), request[1].as_str().into(), request[2].as_str().into(), request[3].as_str().into(), warning.into());
@@ -3687,11 +3687,11 @@ fn rule_set_examples(
     app.set_dark(true);
     frame(app, surface, dir, "rule-sets-narrow-dark")?;
     app.set_dark(false);
-    click(562.0, 120.0);
+    click(334.0, 162.0);
     frame(app, surface, dir, "rule-sets-narrow-add-menu")?;
-    click(300.0, 600.0);
+    click(200.0, 600.0);
     frame(app, surface, dir, "rule-sets-narrow-menu-closed")?;
-    click(455.0, 302.0);
+    click(236.0, 280.0);
     frame(app, surface, dir, "rule-sets-narrow-options")?;
     // An open dialog follows the view to its new width.
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -3787,7 +3787,7 @@ fn rule_set_examples(
     frame(app, surface, dir, "filters-search-cleared")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "filters-narrow")?;
-    click(300.0, 269.0);
+    click(236.0, 311.0);
     frame(app, surface, dir, "filters-narrow-edit")?;
     app.invoke_configuration_saved();
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -3966,6 +3966,140 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(dir.join("theme-colors.txt"), edits.borrow().join("\n"))?;
     Ok(())
 }
+/// prism_ui's sheets: the stops, the drag and the ways out on a narrow
+/// window, the side sheet and the card on a wide one; then the pages
+/// scrolled to their end under the floating bar.
+pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use slint::platform::{PointerEventButton::Left, WindowEvent};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    crate::flags::install(&app);
+    surface.set_size(PhysicalSize::new(400, 740));
+    app.show()?;
+    app.global::<crate::Sheets>().on_animated(|| true);
+    crate::apply_appearance(&app, &crate::appearance::Appearance::default());
+    app.set_profiles(ModelRc::new(VecModel::from(
+        (0..14).map(|n| crate::ProfileRow { id: n.to_string().into(), name: format!("配置 {n}").into(), ..Default::default() }).collect::<Vec<_>>(),
+    )));
+    let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+    let send = |event: WindowEvent| app.window().dispatch_event(event);
+    let click = |x: f32, y: f32| {
+        send(WindowEvent::PointerMoved { position: at(x, y) });
+        send(WindowEvent::PointerPressed { position: at(x, y), button: Left });
+        send(WindowEvent::PointerReleased { position: at(x, y), button: Left });
+    };
+    let look = |name: &str| frame(&app, &surface, dir, name);
+    let wait = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
+    let settled = |name: &str| -> Result<(), Box<dyn std::error::Error>> {
+        look(name)?;
+        wait(700);
+        look(name)?;
+        look(name)
+    };
+    // Held 40 ms a step, then still or thrown.
+    let drag = |from: f32, to: f32, still: bool, name: &str| -> Result<(), Box<dyn std::error::Error>> {
+        send(WindowEvent::PointerMoved { position: at(200.0, from) });
+        send(WindowEvent::PointerPressed { position: at(200.0, from), button: Left });
+        for n in 1..=6 {
+            wait(40);
+            look(name)?;
+            send(WindowEvent::PointerMoved { position: at(200.0, from + (to - from) * n as f32 / 6.0) });
+        }
+        if still { wait(150); }
+        look(name)?;
+        send(WindowEvent::PointerReleased { position: at(200.0, to), button: Left });
+        settled(&format!("{name}-after"))
+    };
+    let wheel = |delta: f32| send(WindowEvent::PointerScrolled { position: at(200.0, 345.0), delta_x: 0.0, delta_y: delta });
+    let open = || app.global::<crate::Dash>().get_sheet() != "";
+    let dash = app.global::<crate::Dash>();
+
+    // The short sheet keeps its one stop; a drag past the foot or a press
+    // above it closes it, and a small one is taken back.
+    dash.set_sheet("memory".into());
+    look("sheet-start")?;
+    wait(60);
+    look("sheet-rising")?;
+    settled("sheet-short")?;
+    app.set_dark(true);
+    settled("sheet-short-dark")?;
+    app.set_dark(false);
+    drag(345.0, 150.0, true, "sheet-to-tall")?;
+    assert!(open());
+    drag(90.0, 330.0, true, "sheet-to-short")?;
+    assert!(open());
+    wheel(-120.0);
+    settled("sheet-wheel-up")?;
+    wheel(120.0);
+    settled("sheet-wheel-down")?;
+    drag(345.0, 640.0, true, "sheet-away")?;
+    assert!(!open(), "dragged away");
+    dash.set_sheet("memory".into());
+    settled("sheet-again")?;
+    click(200.0, 100.0);
+    look("sheet-leaving-start")?;
+    wait(60);
+    look("sheet-leaving")?;
+    assert!(open(), "still on its way out");
+    settled("sheet-left")?;
+    assert!(!open(), "closed by the press outside");
+
+    for width in [400, 900] {
+        surface.set_size(PhysicalSize::new(width, 740));
+        dash.set_sheet("services".into());
+        settled(&format!("services-{width}"))?;
+        assert!(app.invoke_escape_dialog());
+        settled("gone")?;
+        assert!(!open(), "closed by Escape");
+        app.set_page(2);
+        app.invoke_open_port_form();
+        settled(&format!("ports-{width}"))?;
+        assert!(app.invoke_escape_dialog());
+        settled("gone")?;
+        app.invoke_open_dav_form();
+        settled(&format!("dav-{width}"))?;
+        assert!(app.invoke_escape_dialog());
+        settled("gone")?;
+        app.invoke_open_hosts_entry();
+        settled(&format!("hosts-{width}"))?;
+        assert!(app.invoke_escape_dialog());
+        settled("gone")?;
+        app.invoke_open_profile_add();
+        settled(&format!("profile-add-{width}"))?;
+        wheel(-200.0);
+        settled(&format!("profile-add-{width}-end"))?;
+        assert!(app.invoke_escape_dialog());
+        settled("gone")?;
+        app.global::<crate::Banners>().set_failures(ModelRc::new(VecModel::from(vec![crate::FailureGroup { message: "dial tcp 203.0.113.7:443: i/o timeout".into(), labels: ModelRc::new(VecModel::from(vec!["机场 A".into(), "机场 B".into()])) }])));
+        app.invoke_open_failure_details();
+        settled(&format!("failures-{width}"))?;
+        assert!(app.invoke_escape_dialog());
+        settled("gone")?;
+        app.invoke_open_configuration_popup();
+        settled(&format!("configuration-{width}"))?;
+        app.global::<crate::Sheets>().invoke_leave("configuration-popup".into());
+        settled(&format!("after-all-{width}"))?;
+        app.set_page(0);
+    }
+
+    // BottomInsetScope: the start and the end of each page.
+    surface.set_size(PhysicalSize::new(400, 740));
+    app.set_hosts_rows(ModelRc::new(VecModel::from(
+        (0..16).map(|n| crate::HostsRow { index: n, key: format!("host-{n}.example").into(), detail: "203.0.113.7".into(), ..Default::default() }).collect::<Vec<_>>(),
+    )));
+    for page in [0, 2, 8, 9, 10, 12, 13, 14, 17, 18, 22, 26, 28] {
+        app.set_page(page);
+        settled(&format!("page-{page}"))?;
+        send(WindowEvent::PointerScrolled { position: at(200.0, 400.0), delta_x: 0.0, delta_y: -9000.0 });
+        settled(&format!("page-{page}-end"))?;
+    }
+    Ok(())
+}
+
+
 
 /// The banners: every level, stacked or one at a time, over the dialogs,
 /// dragged away, and what a tap on several failures opens.
@@ -4615,7 +4749,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     click(400.0, PORT_ROW_Y);
     frame(&app, &surface, dir, "general-port-form-narrow")?;
     // 取消 at this width.
-    click(389.0, 193.0);
+    click(210.0, 365.0);
     surface.set_size(PhysicalSize::new(1176, 816));
     click(680.0, AUTH_ACCOUNT_Y);
     frame(&app, &surface, dir, "general-auth-input")?;
@@ -4803,7 +4937,7 @@ const ON_DEMAND_FIRST_Y: f32 = 300.0;
 const ON_DEMAND_OK_X: f32 = 750.0;
 const ON_DEMAND_OK_Y: f32 = 240.0;
 const PORT_SAVE_X: f32 = 760.0;
-const PORT_SAVE_Y: f32 = 229.0;
+const PORT_SAVE_Y: f32 = 210.0;
 const AUTH_OK_X: f32 = 750.0;
 const AUTH_OK_Y: f32 = 245.0;
 const AUTH_ERROR_SHIFT: f32 = 30.0;

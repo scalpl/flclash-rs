@@ -6,6 +6,8 @@
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
+import { SheetFrame, Sheets } from "sheet.slint";
+import { BannerLayer } from "banners.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
 
 /// A row: a minute header when `minute` is set, else a connection.
@@ -341,9 +343,9 @@ export component ConnectionsView inherits Rectangle {
           }
           list := ListView {width:parent.width;height:parent.height;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
             scrolled=>{root.event(self.content-y >= -1px ? "follow" : "unfollow","","");}
-            for row in root.rows: Rectangle {height:row.minute != "" ? 32px : 60px;
-                if row.minute != "": Text {x:16px;text:row.minute;color:root.muted;vertical-alignment:bottom;height:parent.height - 6px;font-size: 12px * Appearance.text-scale;font-weight:600;}
-                if row.minute == "": Rectangle {x:4px;width:parent.width - 8px;border-radius:12px;
+            for row[at] in root.rows: Rectangle {property <length> own:row.minute != "" ? 32px : 60px;height:self.own + (at == root.rows.length - 1 ? Sheets.foot : 0px);
+                if row.minute != "": Text {x:16px;y:0px;text:row.minute;color:root.muted;vertical-alignment:bottom;height:parent.own - 6px;font-size: 12px * Appearance.text-scale;font-weight:600;}
+                if row.minute == "": Rectangle {x:4px;y:0px;width:parent.width - 8px;height:parent.own;border-radius:12px;
                     background:row.id == root.selected-id ? root.chosen : touch.has-hover ? root.hover : transparent;
                     // TrackerAppWell: the app's letter where its icon is not read.
                     if row.has-icon: Image {x:12px;y:10px;width:40px;height:40px;source:row.icon;image-fit:contain;}
@@ -399,7 +401,7 @@ export component ConnectionsView inherits Rectangle {
             Text {text:root.dns ? @tr("这里会显示它的应答、上游，以及相关的连接") : @tr("这里会显示它的时间线、HTTP 请求和连接信息");color:root.muted;horizontal-alignment:center;wrap:word-wrap;font-size:14px * Appearance.text-scale;}
         }
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
-            HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=TouchArea {mouse-cursor:pointer;clicked=>{detail-menu.show();}}}}
+            HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=TouchArea {mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}}
             if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
@@ -409,16 +411,24 @@ export component ConnectionsView inherits Rectangle {
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
         }
     }
-    if root.detail && !root.split && root.selected-id != "": Rectangle {background:#0004;
-        TouchArea {clicked=>{root.event("select","","");}}
-        Rectangle {x:parent.width - self.width;width:min(parent.width - 40px,480px);background:root.card;border-radius:20px;
-            TouchArea {}
+    // requests.dart _openSheet: the selection lasts as long as the sheet.
+    property <bool> sheet-wanted: root.detail && !root.split && root.selected-id != "";
+    changed sheet-wanted => { root.follow-selection(); }
+    property <bool> first: true;
+    Timer {interval:1ms;running:root.first;triggered=>{root.first=false;root.follow-selection();}}
+    function follow-selection() {
+        if root.sheet-wanted && (!detail-sheet.is-open || Sheets.leaving=="connection-detail") {detail-sheet.show();Sheets.nested="connection-detail";}
+        else if !root.sheet-wanted && detail-sheet.is-open {detail-sheet.close();Sheets.nested="";}
+    }
+    detail-sheet := PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"connection-detail";width:100%;height:100%;fill:root.card;
+            dismiss=>{Sheets.leave(self.name);}closed=>{detail-sheet.close();Sheets.nested="";root.event("select","","");}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;vertical-alignment:center;}
-                    if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=TouchArea {mouse-cursor:pointer;clicked=>{detail-menu.show();}}}
+                    if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=TouchArea {mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}
                     Rectangle {width:36px;height:36px;border-radius:18px;
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.event("select","","");}}
+                        TouchArea {mouse-cursor:pointer;clicked=>{Sheets.leave("connection-detail");}}
                         accessible-role:button;accessible-label:@tr("关闭");}}
                 if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
@@ -429,6 +439,7 @@ export component ConnectionsView inherits Rectangle {
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
             }
         }
+        BannerLayer { }
     }
     status-menu := PopupWindow {x:status-button.x;y:list-column.y + 4px + 36px + 12px + 40px;width:220px;height:root.statuses.length * 40px + 16px;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
@@ -439,7 +450,8 @@ export component ConnectionsView inherits Rectangle {
         }
     }
     // tracker_menu.dart trackerDetailMenuItems: the ⋯ at the detail's head.
-    detail-menu := PopupWindow {x:root.width - self.width - 20px;y:60px;width:210px;height:detail-items.preferred-height;
+    property <length> detail-menu-x; property <length> detail-menu-y;
+    detail-menu := PopupWindow {x:root.detail-menu-x - root.absolute-position.x - self.width + 36px;y:root.detail-menu-y - root.absolute-position.y + 40px;width:210px;height:detail-items.preferred-height;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             detail-items := VerticalLayout {padding:8px;
                 if root.detail-host: MenuItem {label:@tr("复制主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy",root.selected-id,"");}}

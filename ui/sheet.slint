@@ -1,0 +1,196 @@
+// prism_ui v0.9.5 sheet.dart, snap_sheet.dart and side_sheet.dart: what a
+// sheet stands in. On a window up to 600 wide it rises from the bottom, rests
+// at 9/16 or 9/10 of the window and is dragged between them or away; on a
+// wider one it slides in from the right, or is a card in the middle.
+//
+// It fills a popup of the window's size, which it outlives by its way out:
+// Sheets.leave(name) starts that, and `closed` says the popup can go.
+import { Appearance } from "appearance.slint";
+import { Banners } from "banners.slint";
+
+export global Sheets {
+    in-out property <bool> narrow;
+    // The window, for a sheet opened from inside a page.
+    in-out property <length> window-width;
+    in-out property <length> window-height;
+    // BottomInsetScope: what a page scrolls clear of the floating bar at its
+    // foot; 0 where the page ends above the bar or there is none.
+    in-out property <length> foot;
+    // The open sheet of a page, which the window cannot name itself.
+    in-out property <string> nested;
+    // The sheet on its way out.
+    in-out property <string> leaving;
+    // Unset, as in a preview, a sheet is there and gone at once.
+    pure callback animated() -> bool;
+    public function leave(name: string) { self.leaving = name; }
+}
+
+export component SheetFrame inherits Rectangle {
+    in property <string> name;
+    // The wide window's form: the side sheet, or a card of this size.
+    in property <bool> side: true;
+    in property <length> card-width: 440px;
+    in property <length> margin: 40px;
+    in property <length> card-height: root.height - 80px;
+    // A whole editor: it opens at the tallest stop, the only one it has.
+    in property <bool> tall;
+    // What the content needs; 0 where it fills the sheet.
+    in property <length> fit;
+    in property <color> fill: Banners.dark ? Appearance.page-dark : Appearance.page-light;
+    // A form taller than the sheet: the wheel scrolls it, a drag moves the sheet.
+    in property <bool> scrolls;
+    // A tap outside, or a drag past the foot. The owner leaves, or asks first.
+    callback dismiss();
+    callback closed();
+
+    out property <length> panel-x: panel.x;
+    out property <length> panel-y: panel.y;
+    out property <length> panel-width: panel.width;
+    out property <bool> low: Sheets.narrow;
+
+    // snapSheetDetents, in pixels without the unit.
+    property <float> room: root.height / 1px;
+    property <float> shortest: root.room * (root.tall ? 0.9 : 9 / 16);
+    property <float> tallest: root.room * 0.9;
+    property <float> full: root.fit <= 0px ? root.tallest : clamp(root.fit / 1px, root.shortest, root.tallest);
+    pure function rest(stop: int) -> float { return stop < 0 ? 0 : stop == 0 ? root.shortest : root.full; }
+
+    // Resting at a stop, moving to one, or held by the pointer.
+    property <int> stop: Sheets.animated() && Sheets.narrow ? -1 : 0;
+    property <bool> moving;
+    property <bool> held;
+    property <float> hold;
+    property <float> from; property <float> velocity; property <float> ratio: 1;
+    property <duration> since;
+    // UIKit's presentation spring: mass 3, stiffness 1000.
+    property <float> omega: 18.257419;
+    pure function offset(t: float) -> float {
+        if root.ratio >= 1 { return (root.from + (root.velocity + root.omega * root.from) * t) * exp(-root.omega * t); }
+        return exp(-root.ratio * root.omega * t) * (root.from * cos(root.omega * sqrt(1 - root.ratio * root.ratio) * t * 1rad)
+            + (root.velocity + root.ratio * root.omega * root.from) / (root.omega * sqrt(1 - root.ratio * root.ratio)) * sin(root.omega * sqrt(1 - root.ratio * root.ratio) * t * 1rad));
+    }
+    property <float> shown: root.held ? root.hold + root.rubber : root.moving ? max(0, root.rest(root.stop) + root.offset((animation-tick() - root.since) / 1s)) : root.rest(root.stop);
+    // _rubberBand past the tallest stop.
+    property <float> over;
+    property <float> stretch: clamp(root.room - 10 - root.full, 0, 100);
+    property <float> rubber: root.over > 0 && root.stretch > 0 ? (1 - 1 / (root.over * 0.55 / root.stretch + 1)) * root.stretch : 0;
+
+    // _launch: a throw away from the target is dropped, one at it may overshoot.
+    function settle(stop: int, speed: float) {
+        root.from = root.shown - root.rest(stop);
+        root.velocity = root.from * speed < 0 ? speed : 0;
+        root.ratio = 1;
+        if root.velocity != 0 {
+            if stop < 0 || root.shown < root.shortest {
+                root.velocity = sign(root.velocity) * min(abs(root.velocity), root.omega * abs(root.from));
+            } else {
+                root.ratio = 1 - 0.2 * min(abs(root.velocity) / (root.omega * abs(root.from)) / 0.3, 1);
+                root.velocity = sign(root.velocity) * min(abs(root.velocity), 0.75 * root.omega * abs(root.from));
+            }
+        }
+        root.held = false; root.over = 0;
+        root.stop = stop;
+        root.since = animation-tick();
+        root.moving = true;
+    }
+    function grab() {
+        root.hold = min(root.shown, root.full); root.over = 0;
+        root.moving = false; root.held = true;
+    }
+    function drag(to: float) {
+        root.hold = clamp(to, 0, root.full); root.over = max(0, to - root.full);
+    }
+    function release(speed: float) {
+        root.aim = root.shown + speed * 0.099;
+        root.speed = speed;
+        if root.aim < abs(root.shortest - root.aim) {
+            root.thrown = true;
+            root.dismiss();
+            // Back up while the owner asks.
+            if root.thrown && Sheets.leaving != root.name { root.settle(0, 0); }
+            root.thrown = Sheets.leaving == root.name;
+        } else {
+            root.settle(root.shown >= root.shortest && abs(root.full - root.aim) < abs(root.shortest - root.aim) ? 1 : 0, speed);
+        }
+    }
+    property <float> aim; property <float> speed; property <bool> thrown;
+    Timer { interval: 650ms; running: root.moving; triggered => { root.moving = false; if root.stop < 0 { root.finish(); } } }
+
+    // The wide window's way in and out.
+    property <float> slide: root.present ? 1 : 0;
+    property <bool> present: !Sheets.animated();
+    animate slide { duration: root.present ? 300ms : 200ms; easing: cubic-bezier(0, 0, 0, 1); }
+    Timer { interval: 200ms; running: root.going && !Sheets.narrow; triggered => { root.finish(); } }
+    property <bool> going;
+    property <bool> leave: Sheets.leaving == root.name;
+    changed leave => { if root.leave { root.start-leaving(); } }
+    function start-leaving() {
+        if !Sheets.animated() { root.finish(); return; }
+        root.going = true; root.present = false;
+        if Sheets.narrow { root.settle(-1, root.thrown ? root.speed : 0); }
+    }
+    function finish() {
+        root.going = false; root.moving = false;
+        if Sheets.leaving == root.name { Sheets.leaving = ""; }
+        root.closed();
+    }
+    init => {
+        if Sheets.leaving == root.name { Sheets.leaving = ""; }
+        if Sheets.animated() { root.present = true; if Sheets.narrow { root.settle(0, 0); } }
+    }
+    // A window pulled across the breakpoint while the sheet is open.
+    changed low => { if !root.going { root.moving = false; root.held = false; root.stop = 0; } }
+
+    // ColorScheme.modalScrim, as far as the sheet is up.
+    background: (Banners.dark ? #0000007a : #00000033).with-alpha((Banners.dark ? 0.48 : 0.2) * (Sheets.narrow ? clamp(root.shown / max(1, root.shortest), 0, 1) : root.slide));
+    TouchArea { clicked => { if !root.going { root.dismiss(); } } scroll-event(e) => { return accept; } }
+
+    // At the shortest stop the sheet floats clear of the window's edges.
+    property <float> reach: root.tallest - root.shortest < 1 ? 1 : clamp((root.shown - root.shortest) / (root.tallest - root.shortest), 0, 1);
+    property <length> float: 8px * (1 - root.reach);
+    out property <length> content-width: Sheets.narrow ? root.width - 16px : root.side ? clamp(root.width * 0.4, 360px, 560px) : min(root.card-width, root.width - 2 * root.margin);
+    panel := Rectangle {
+        x: Sheets.narrow ? root.float : root.side ? root.width - self.width * root.slide : (root.width - self.width) / 2;
+        y: Sheets.narrow ? root.height - root.shown * 1px : root.side ? 0px : (root.height - self.height) / 2;
+        width: Sheets.narrow ? root.width - 2 * root.float : root.content-width;
+        height: Sheets.narrow ? max(root.shown, root.shortest) * 1px - root.float : root.side ? root.height : min(root.card-height, root.height - 2 * root.margin);
+        background: root.fill;
+        opacity: Sheets.narrow || root.side ? 1 : root.slide;
+        border-top-left-radius: Sheets.narrow || !root.side ? 28px : 0px; border-top-right-radius: self.border-top-left-radius;
+        border-bottom-left-radius: Sheets.narrow ? 28px * (1 - root.reach) : self.border-top-left-radius; border-bottom-right-radius: self.border-bottom-left-radius;
+        grip := TouchArea {
+            property <float> start-y; property <float> start-shown; property <float> last-y; property <duration> last-at; property <float> pace;
+            property <float> at: (self.absolute-position.y + self.mouse-y) / 1px;
+            pointer-event(e) => {
+                if !Sheets.narrow || root.going || e.button != PointerEventButton.left { return; }
+                if e.kind == PointerEventKind.down { self.start-y = self.at; self.last-y = self.at; self.last-at = animation-tick(); self.pace = 0; }
+                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && root.held { root.release(animation-tick() - self.last-at > 100ms ? 0 : self.pace); }
+            }
+            moved => {
+                if !Sheets.narrow || root.going { return; }
+                if !root.held {
+                    if abs(self.at - self.start-y) < 4 { return; }
+                    root.grab(); self.start-shown = root.hold; self.start-y = self.at; self.last-y = self.at;
+                }
+                if animation-tick() > self.last-at { self.pace = 0.6 * (self.last-y - self.at) / ((animation-tick() - self.last-at) / 1s) + 0.4 * self.pace; self.last-at = animation-tick(); self.last-y = self.at; }
+                root.drag(self.start-shown + self.start-y - self.at);
+            }
+            // One turn of the wheel moves the sheet one stop.
+            property <duration> wheel-at: -1s;
+            scroll-event(e) => {
+                if Sheets.narrow && !root.going && !root.held && e.delta-y != 0 {
+                    if animation-tick() - self.wheel-at >= 500ms { if root.full - root.shortest > 1 && (e.delta-y < 0 ? 1 : 0) != root.stop { root.settle(e.delta-y < 0 ? 1 : 0, 0); } }
+                    self.wheel-at = animation-tick();
+                }
+                return accept;
+            }
+        }
+        // Laid out at one width, so that its height does not hang on the stop.
+        Flickable { x: (parent.width - self.width) / 2; y: 0px; width: root.content-width; height: parent.height; interactive: false;
+            content-width: self.width; content-height: root.scrolls ? max(self.height, root.fit) : self.height;
+            @children
+        }
+        // SheetDragHandle.
+        if Sheets.narrow: Rectangle { x: (parent.width - 28px) / 2; y: 6px; width: 28px; height: 4px; border-radius: 2px; background: Banners.dark ? Appearance.muted-dark : Appearance.muted-light; }
+    }
+}

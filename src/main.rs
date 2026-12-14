@@ -352,6 +352,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-sheets-preview") {
+        return preview::render_sheets(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-banners-preview") {
         return preview::render_banners(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -586,6 +591,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let list_tx = command_tx.clone();
     let list_weak = window.as_weak();
     banners::install(&window);
+    window.global::<Sheets>().on_animated(|| true);
     dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
         send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)
     });

@@ -1,4 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
+import { SheetFrame, Sheets } from "sheet.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { Colors } from "configuration.slint";
@@ -1024,18 +1025,15 @@ component ProfileSheet inherits VerticalLayout {
 }
 
 export component DashboardSheet inherits Rectangle {
-    in property <length> panel;
     in property <bool> busy;
     callback close;
     callback sync-profile;
     callback preview-profile;
     callback update-provider(string);
-    background: #0006;
-    TouchArea { clicked => { root.close(); } }
-    Rectangle {
-        x: parent.width - self.width; width: root.panel; height: parent.height; background: Colors.dark ? Appearance.page-dark : Appearance.page-light; border-radius: 20px;
-        TouchArea { }
-        FocusScope { init => { self.focus(); } key-pressed(event) => { if event.text == Key.Escape { root.close(); return accept; } return reject; } }
+    SheetFrame { name: "dashboard"; width: 100%; height: 100%;
+        dismiss => { Sheets.leave(self.name); }
+        closed => { root.close(); }
+        FocusScope { init => { self.focus(); } key-pressed(event) => { if event.text == Key.Escape { Sheets.leave("dashboard"); return accept; } return reject; } }
         VerticalLayout {
             padding: 20px; spacing: 12px;
             HorizontalLayout {
@@ -1051,7 +1049,7 @@ export component DashboardSheet inherits Rectangle {
                 if Dash.sheet == "memory": SheetButton { icon: @image-url("icons/broom.svg"); label: @tr("释放内存"); spinning: Dash.releasing; enabled: Dash.connected && !root.busy; clicked => { Dash.releasing = true; Dash.tool("release-memory", "", "", ""); } }
                 if Dash.sheet == "profile" && Dash.profile-kind == 1: SheetButton { icon: @image-url("icons/sync.svg"); label: @tr("同步"); spinning: Dash.profile-updating; enabled: !root.busy; clicked => { root.sync-profile(); } }
                 if Dash.sheet == "profile": SheetButton { icon: @image-url("icons/eye.svg"); label: @tr("运行时配置"); clicked => { root.preview-profile(); } }
-                SheetButton { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { root.close(); } }
+                SheetButton { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("dashboard"); } }
             }
             body := ScrollView {
                 vertical-stretch: 1;

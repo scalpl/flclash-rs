@@ -13,8 +13,9 @@ import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint
 import { CardChip, CardHeader, CardSurface, CardTap, Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, ModeCard, NetworkSpeedCard, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverCard, TakeoverTile, Toggle } from "dashboard.slint";
 import { AddCardRow, CardBadge, CardSort } from "card_sort.slint";
 import { BannerLayer, BannerRow, Banners, FailureGroup } from "banners.slint";
-export { BannerRow, Banners, FailureGroup }
+export { BannerRow, Sheets, Banners, FailureGroup }
 import { RuleTypes, Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
+import { SheetFrame, Sheets } from "sheet.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
 global Theme {
@@ -684,7 +685,7 @@ component MobileDashboard inherits Rectangle {
         x:0px;width:root.width+14px;height:100%;
         changed content-y=>{CardSort.viewport=self.content-y;if CardSort.from>=0 {CardSort.follow(CardSort.pointer);}}
         VerticalLayout {
-            width:root.width;padding-left:(root.width - root.column)/2;padding-right:self.padding-left;alignment:start;
+            width:root.width;padding-left:(root.width - root.column)/2;padding-right:self.padding-left;padding-bottom:Sheets.foot;alignment:start;
             cards := VerticalLayout {
                 for card[index] in CardSort.cards: slot := Rectangle {
                     property <bool> gone:CardSort.leaving==card || CardSort.entering==card;
@@ -862,8 +863,8 @@ component RequestRecords inherits Rectangle {
             }
         }
         records := ListView {x:0px;y:root.table ? 32px : 0px;width:root.width + 12px;height:root.height - (root.table ? 32px : 0px);content-y <=> root.scroll-y;
-            for row[index] in root.rows: Rectangle {height:row.extent*1px;
-                Rectangle {height:parent.height - (root.table ? 0px : 8px);border-radius:root.table ? 8px : 24px;background:row.group ? transparent : touch.has-hover ? Theme.selected : !root.table || row.striped ? Theme.card : transparent;
+            for row[index] in root.rows: Rectangle {height:row.extent*1px + (index==root.rows.length - 1 ? Sheets.foot : 0px);
+                Rectangle {y:0px;height:row.extent*1px - (root.table ? 0px : 8px);border-radius:root.table ? 8px : 24px;background:row.group ? transparent : touch.has-hover ? Theme.selected : !root.table || row.striped ? Theme.card : transparent;
                     touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event(row.group ? "collapse" : "detail",row.group ? row.group-key : row.id,"",0);}
                         pointer-event(e)=>{if !row.group && e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-id=row.id;root.context-host=row.has-host;root.context-destination=row.has-destination;root.context-x=min(root.width - 216px,max(0px,self.mouse-x));root.context-y=max(0px,min(root.height - 148px,row.position*1px + records.content-y + records.y + self.mouse-y));context-menu.show();}}
                     }
@@ -912,6 +913,7 @@ component ProxyPane inherits VerticalLayout {
     in property <float> proxy-node-extent;
     in property <float> proxy-tab-height;
     in property <float> proxy-target-y;
+    in property <length> foot;
     in property <length> proxy-scroll-range;
     in-out property <length> proxy-scroll-y;
     in property <length> proxy-width;
@@ -963,7 +965,7 @@ component ProxyPane inherits VerticalLayout {
                 }
                 if root.proxy-groups.length == 0: Caption { text: root.busy ? @tr("正在加载策略组…") : root.connected ? @tr("当前模式没有可显示策略组") : @tr("连接内核后显示策略组"); }
                 if root.proxy-layout == "标签页": tab-scroll := ScrollView {
-                    vertical-stretch:1;content-height:root.proxy-scroll-range;content-y <=> root.proxy-scroll-y;
+                    vertical-stretch:1;content-height:root.proxy-scroll-range + root.foot;content-y <=> root.proxy-scroll-y;
                     in property <int> location: root.locate-nonce;
                     changed location => { if root.proxy-target-y >= 0 { self.content-y = -root.proxy-target-y * 1px; } }
                     scroll := Rectangle { x: 0px; y: 0px; width: parent.width; height:root.proxy-tab-height*1px;
@@ -974,7 +976,7 @@ component ProxyPane inherits VerticalLayout {
                     }
                 }
                 if root.proxy-layout != "标签页": group-scroll := ScrollView {
-                    vertical-stretch:1;content-height:root.proxy-scroll-range;content-y <=> root.proxy-scroll-y;
+                    vertical-stretch:1;content-height:root.proxy-scroll-range + root.foot;content-y <=> root.proxy-scroll-y;
                     in property <int> location: root.locate-nonce;
                     changed location => { if root.proxy-target-y >= 0 { self.content-y = -root.proxy-target-y * 1px; } }
                     Rectangle { x: 0px; y: 0px; width: parent.width; height: root.proxy-list-height * 1px;
@@ -1085,7 +1087,11 @@ export component AppWindow inherits Window {
     animate side-progress { duration: 250ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     // What the pages lay out for, without the widening's steps.
     out property <length> side-width: root.narrow ? 0px : root.wide && root.sidebar-expanded ? 220px : 48px;
-    property <length> dock-room: root.narrow ? dock.height : 0px;
+    // home.dart BottomInsetScope: a page runs on under the floating bar and
+    // scrolls clear of it. One with controls of its own at the foot stays above.
+    property <bool> foot-controls: root.page == 21 || (root.page == 11 && root.app-override-page != "network" && root.app-override-page != "custom" && root.app-override-page != "mitm");
+    property <length> foot: root.narrow && root.floating-bar && !root.foot-controls ? dock.height + 8px : 0px;
+    property <length> dock-room: root.narrow && root.foot == 0px ? dock.height : 0px;
     property <[NavEntry]> entries: root.open-logs
         ? [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("日志"), icon: @image-url("icons/logs.svg"), target: 5}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ]
         : [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ];
@@ -1141,6 +1147,7 @@ export component AppWindow inherits Window {
     callback profile-order-save;
     in-out property <int> page: 0;
     changed page => {
+        Sheets.nested = "";
         root.search = ""; root.proxy-search-open = false;
         if root.page==19 && root.mitm-sheet-resume && root.mitm-sheet-id!="" {
             root.mitm-sheet-resume=false;mitm-detail-sheet.show();
@@ -1218,7 +1225,8 @@ export component AppWindow inherits Window {
     property <string> proxy-menu-section;
     out property <length> proxy-width: root.proxy-picker-open ? root.picker-width - 40px : root.width - root.side-width - 44px;
     out property <length> desktop-sheet-width:clamp(root.width*0.4,360px,560px);
-    property <length> picker-width:root.desktop-sheet-width;
+    // A bottom sheet floats 8 clear of each edge at its shortest.
+    property <length> picker-width:root.narrow ? root.width - 16px : root.desktop-sheet-width;
     out property <bool> proxy-picker-open:proxy-picker.is-open;
     property <string> picker-group;
     property <bool> picker-session-active;
@@ -1245,7 +1253,7 @@ export component AppWindow inherits Window {
         root.proxy-picker-changed(false,"",root.saved-proxy-search);
     }}
     callback close-proxy-picker;
-    close-proxy-picker=>{proxy-picker.close();root.finish-proxy-picker();}
+    close-proxy-picker=>{Sheets.leave("proxy-picker");}
     changed proxy-picker-open=>{
         if !root.proxy-picker-open {root.finish-proxy-picker();}
     }
@@ -1457,7 +1465,7 @@ export component AppWindow inherits Window {
     callback show-profile-qr;
     show-profile-qr=>{root.pending-profile-popup="qr";}
     callback profile-editor-done;
-    profile-editor-done => { profile-editor.close(); profile-sort.close(); profile-delete.close(); root.file-staged-id=""; root.file-staged-text=""; root.profile-editor-confirm=""; }
+    profile-editor-done => { profile-editor.close(); if profile-sort.is-open { Sheets.leave("profile-sort"); } profile-delete.close(); root.file-staged-id=""; root.file-staged-text=""; root.profile-editor-confirm=""; }
     in property <[ItemRow]> records;
     in property <[SummaryGroup]> group-summary;
     in property <int> group-timeouts;
@@ -1726,16 +1734,16 @@ export component AppWindow inherits Window {
         }
     }
     // _CustomColorSheet: the light and dark previews and the hex field.
-    theme-color-sheet := PopupWindow { x: (root.width - self.width) / 2; y: max(16px, (root.height - 600px) / 2); width: min(440px, root.width - 32px); height: min(sheet-body.preferred-height, root.height - 32px); close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 22px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
-        sheet-body := VerticalLayout { padding: 18px; spacing: 14px;
+    theme-color-sheet := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "theme-color-sheet"; side: false; scrolls: true; fill: Theme.card; card-width: 440px; card-height: sheet-body.preferred-height; fit: sheet-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { theme-color-sheet.close(); } 
+        sheet-body := VerticalLayout { padding: 18px; spacing: 14px; alignment: start;
             HorizontalLayout { spacing: 8px; height: 32px;
                 Text { text: @tr("自定义颜色"); color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
                 Rectangle { width: 32px; height: 32px; border-radius: 16px; background: root.theme-draft-valid ? Theme.accent : Theme.side; opacity: root.theme-draft-valid ? 1 : 0.5;
                     accessible-role: button; accessible-label: @tr("确定");
                     Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: root.theme-draft-valid ? Theme.on-accent : Theme.muted; }
                     TouchArea { mouse-cursor: pointer; enabled: root.theme-draft-valid; clicked => {
-                        theme-color-sheet.close();
+                        Sheets.leave("theme-color-sheet");
                         if root.theme-editing == "" { root.tool-action("appearance", "primary-color-add", root.theme-draft, "", ""); } else { root.tool-action("appearance", "primary-color-edit", root.theme-editing + " " + root.theme-draft, "", ""); }
                     } }
                 }
@@ -1812,6 +1820,7 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        }
     }
     hex-measure:=Text {text:"0";font-family:"Consolas";font-size: 12px * Appearance.text-scale;visible:false;}
     callback mitm-body-copy-request;
@@ -1825,12 +1834,12 @@ export component AppWindow inherits Window {
     callback mitm-detail-present(string,string);
     mitm-detail-present(id,url)=>{
         root.mitm-sheet-id=id;root.mitm-sheet-url=url;root.mitm-detail-tab=0;
-        root.mitm-sheet-resume=false;root.mitm-body-ticket="";mitm-detail-sheet.show();
+        root.mitm-sheet-resume=false;root.mitm-body-ticket="";if !mitm-detail-sheet.is-open || Sheets.leaving=="mitm-detail" {mitm-detail-sheet.show();}
     }
     callback mitm-detail-open(string,string);
     mitm-detail-open(id,url)=>{root.mitm-detail-present(id,url);root.tool-action("mitm-exchange",id,url,"","");}
     callback mitm-detail-close;
-    mitm-detail-close=>{root.mitm-sheet-resume=false;root.mitm-body-ticket="";if root.page!=19 {root.mitm-list-restore=false;}mitm-detail-sheet.close();}
+    mitm-detail-close=>{root.mitm-sheet-resume=false;root.mitm-body-ticket="";if root.page!=19 {root.mitm-list-restore=false;}Sheets.leave("mitm-detail");}
     changed mitm-detail-opened=>{
         if !root.mitm-detail-opened && root.page!=21 {root.mitm-sheet-resume=false;root.mitm-body-ticket="";root.mitm-sheet-id="";}
     }
@@ -2106,7 +2115,7 @@ export component AppWindow inherits Window {
         if root.narrow: IconAction { x: parent.width - 40px; y: 4px; tonal: false; icon: root.window-pinned ? @image-url("icons/pin-filled.svg") : @image-url("icons/pin.svg"); label: root.window-pinned ? @tr("取消置顶") : @tr("窗口置顶"); clicked => { root.window-pinned = !root.window-pinned; } }
         VerticalLayout {
             x: root.switching && !root.tab-fade ? root.switch-side * parent.width * (1 - root.switch-progress) : 0px; y: root.narrow ? 32px : 0px; width: parent.width; height: parent.height - self.y;
-            padding: 16px; padding-top: root.narrow ? 8px : root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
+            padding: 16px; padding-top: root.narrow ? 8px : root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 || root.foot > 0px ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
             HorizontalLayout {
                 height: 44px; spacing: 10px;
                 if root.page == 18 || root.page == 20 || root.page == 23: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "mitm"; root.go-to(11); } }
@@ -2378,6 +2387,7 @@ export component AppWindow inherits Window {
             }
 
             if root.page == 1: ProxyPane {
+                    foot : root.foot;
                     busy : root.busy;
                     connected : root.connected;
                     selected-selectable : root.selected-selectable;
@@ -2406,7 +2416,7 @@ export component AppWindow inherits Window {
 
             if root.page == 2: Rectangle {vertical-stretch:1;
                 if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:@tr("暂无配置");color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:@tr("添加一个配置文件后即可开始使用");horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("添加配置");primary:true;clicked=>{root.open-profile-add-menu();}}Rectangle {horizontal-stretch:1;}}}
-                profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px;
+                profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px + root.foot;
                     property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
                     for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
                         card-touch := TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.profile-action(profile.id,"apply");}
@@ -2458,8 +2468,8 @@ export component AppWindow inherits Window {
                 Caption { text: root.page == 3 ? @tr("主机 / 进程 / 代理链 / 流量 · 最多显示 300 条") : @tr("类型 / 匹配内容 / 策略 · 最多显示 1000 条"); }
                 if root.records.length == 0: Caption { text: root.connected ? @tr("没有匹配记录") : @tr("连接内核后显示数据"); }
                 ListView {
-                    for record in root.records: Rectangle {
-                        height: 76px;
+                    for record[at] in root.records: Rectangle {
+                        height: 76px + (at == root.records.length - 1 ? root.foot : 0px);
                         Card {
                             height: 68px; width: parent.width;
                             HorizontalLayout {
@@ -2571,7 +2581,7 @@ export component AppWindow inherits Window {
                     changed following=>{if self.following {self.content-y=0px;}}
                     scrolled=>{root.log-event("user-scroll","");}
                     changed content-y=>{if root.log-scroll-active {root.log-event("scroll-position","");}}
-                    for row[index] in root.log-rows: Rectangle {height:card.height + 8px + (index==root.log-rows.length - 1 ? 16px : 0px);
+                    for row[index] in root.log-rows: Rectangle {height:card.height + 8px + (index==root.log-rows.length - 1 ? max(16px,root.foot) : 0px);
                         TouchArea {scroll-event(e)=>{if e.delta-y!=0px {root.log-wheel(e.delta-y/1px);return accept;}return reject;}}
                         card := LogCard {y:4px;width:parent.width - 12px;entry:row;level(value)=>{root.log-event("add-level",value);}copy(id)=>{root.log-event("copy",id);}scroll(delta)=>{root.log-wheel(delta);}}}
                     }
@@ -2586,7 +2596,7 @@ export component AppWindow inherits Window {
             }
 
             if root.page == 6: ScrollView {
-                VerticalLayout {
+                VerticalLayout { padding-bottom: root.foot;
                     spacing: 18px;
                     Card { height: root.open-logs ? 224px : 168px; VerticalLayout { spacing: 0px; MenuRow {label:@tr("规则");clicked=>{root.go-to(4);}} if root.open-logs: MenuRow {label:@tr("日志");clicked=>{root.go-to(5);}} MenuRow { label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.go-to(16); } } MenuRow { label: @tr("资源"); detail: @tr("地理数据库、图标集、规则集与脚本"); clicked => { root.go-to(12); } } } }
                     Heading { text: @tr("设置"); }
@@ -2612,7 +2622,7 @@ export component AppWindow inherits Window {
                 }
             }
             if root.page == 7: ScrollView {
-                Card { height: 505px;
+                VerticalLayout { alignment: start; padding-bottom: root.foot; Card { height: 505px;
                     VerticalLayout { padding: 22px; spacing: 14px;
                         Heading { text: @tr("内核连接"); }
                         Caption { text: @tr("控制器地址"); }
@@ -2630,10 +2640,10 @@ export component AppWindow inherits Window {
                             Action { label: @tr("保存并连接"); primary: true; enabled: !root.busy; clicked => { root.connect-core(root.endpoint, root.secret, root.core-path, root.dark); } }
                         }
                     }
-                }
+                } }
             }
             if root.page == 8: theme-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: theme-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: theme-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     // ThemeLivePreview: the home page as these settings draw it; its
                     // destinations switch the sketched page.
                     Card { height: 366px;
@@ -2752,7 +2762,7 @@ export component AppWindow inherits Window {
             }
             // views/config/general.dart (v0.9.5): six sections, each change saved at once.
             if root.page == 9: general-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: general-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: general-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Heading { text: @tr("启动与后台"); }
                     Card { height: startup-rows.preferred-height; startup-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         SwitchRow { label: @tr("自启动"); checked: root.auto-launch; enabled: !root.busy; toggled => { root.auto-launch = !root.auto-launch; root.tool-action("auto-launch",root.auto-launch ? "true" : "false","","",""); } }
@@ -2816,7 +2826,7 @@ export component AppWindow inherits Window {
                     if root.ua-entries.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
                     IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; root.open-ua-entry(); } }
                 }
-                Rectangle {z:1;vertical-stretch:1;ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: ua-scroll.visible-width; alignment: start;
+                Rectangle {z:1;vertical-stretch:1;ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: ua-scroll.visible-width; alignment: start;
                     Rectangle { height: 58px;
                         Rectangle { y: 3px; height: 52px; border-radius: 16px; background: root.ua-selected == "" ? Theme.selected : ua-default-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
@@ -2844,7 +2854,7 @@ export component AppWindow inherits Window {
             }
             // views/backup_and_restore.dart (v0.9.5): 远程, 本地 and 选项.
             if root.page == 10: backup-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: backup-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: backup-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Heading { text: @tr("远程"); }
                     Card { height: remote-rows.preferred-height; remote-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         // ListItem with the account glyph and a TonalButton.
@@ -2900,7 +2910,7 @@ export component AppWindow inherits Window {
                     for entry in [{id:"proxies",name:@tr("代理")},{id:"global",name:@tr("附加规则")},{id:"scripts",name:@tr("脚本")},{id:"rule-sets",name:@tr("规则集")},{id:"filters",name:@tr("筛选")},{id:"icon-sets",name:@tr("图标集")}]: MenuRow { label: entry.name; clicked => { if !root.busy { root.configuration-tab = entry.id; root.configuration-action("open","","","",""); } } }
                 } }
                 if root.app-override-page == "custom": Rectangle { vertical-stretch: 1; }
-                if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+                if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                     Card { height: mitm-section.preferred-height; mitm-section := VerticalLayout { spacing: 0px;
                         HorizontalLayout { padding-left: 22px; padding-right: 22px; height: 56px; spacing: 12px; Text { text: @tr("HTTPS 解密"); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; } Toggle { y: (56px - self.height) / 2; checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } } }
                         MenuRow { label: @tr("模块"); detail: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
@@ -2910,7 +2920,7 @@ export component AppWindow inherits Window {
                     // The app's own proxy stands where upstream's core decrypts.
                     Caption { text: @tr("状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。", I18n.t(root.mitm-status)); wrap: word-wrap; }
                 } }
-                if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
+                if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     Heading { text: @tr("系统"); }
                     Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { spacing: 0px; VerticalLayout { padding: 18px; spacing: 10px;
                         HorizontalLayout { spacing: 12px; Text { text: @tr("系统代理"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
@@ -2974,7 +2984,7 @@ export component AppWindow inherits Window {
             }
             // views/resources.dart: a right click syncs, edits or copies.
             if root.page == 12: resources-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: resources-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: resources-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Card { height: geo-card.preferred-height; geo-card := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         SwitchRow { label: @tr("自动更新"); checked: root.geo-auto-update; enabled: !root.busy; toggled => { root.tool-action("geo-update", root.geo-auto-update ? "false" : "true", root.geo-update-interval, "", ""); } }
                         if root.geo-auto-update: MenuRow { label: @tr("自动更新间隔"); detail: @tr("{} 小时", root.geo-update-interval); has-submenu: false; clicked => { if !root.busy { root.ask-general-input("geo-interval", "自动更新间隔", root.geo-update-interval, ""); } } }
@@ -3010,7 +3020,7 @@ export component AppWindow inherits Window {
             }
             // views/about.dart (v0.9.5): _AboutHero, 更新 and 更多.
             if root.page == 13: about-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: about-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: about-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     VerticalLayout { padding-top: 12px; padding-bottom: 8px; spacing: 0px; alignment: start;
                         HorizontalLayout { alignment: center; Rectangle { width: 96px; height: 96px; border-radius: 28px; background: Theme.card; border-width: 1px; border-color: Theme.border;
                             Image { x: 14px; y: 14px; width: 68px; height: 68px; source: @image-url("icons/app_icon.png"); }
@@ -3067,7 +3077,7 @@ export component AppWindow inherits Window {
             // (debug builds only upstream) and 更新下载测试 (updates are not
             // downloaded).
             if root.page == 28: developer-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: developer-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: developer-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Card { height: developer-switch.preferred-height; developer-switch := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         SwitchRow { label: @tr("开发者模式"); checked: root.developer-mode; toggled => { root.tool-action("developer-mode", root.developer-mode ? "false" : "true", "", "", ""); } }
                     } }
@@ -3082,9 +3092,9 @@ export component AppWindow inherits Window {
                 }
             }
             if root.page == 14: disclaimer-scroll := ScrollView {
-                VerticalLayout { width: disclaimer-scroll.visible-width; padding-left: max(0px, (self.width - 720px) / 2); padding-right: self.padding-left; padding-bottom: 32px; alignment: start; DisclaimerTerms { } }
+                VerticalLayout { width: disclaimer-scroll.visible-width; padding-left: max(0px, (self.width - 720px) / 2); padding-right: self.padding-left; padding-bottom: 32px + root.foot; alignment: start; DisclaimerTerms { } }
             }
-            if root.page == 17: ScrollView {VerticalLayout {spacing:16px;
+            if root.page == 17: ScrollView {VerticalLayout { padding-bottom: root.foot;spacing:16px;
                 Card {height:84px;HorizontalLayout {padding:20px;Caption {text:@tr("全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。");wrap:word-wrap;vertical-alignment:center;}}}
                 for row in root.hotkey-rows: VerticalLayout {spacing:12px;
                     if row.section!="": Heading {text:I18n.t(row.section);}
@@ -3096,7 +3106,7 @@ export component AppWindow inherits Window {
                 }
             }}
             // mitm.dart MitmOptionsView: the certificate, capture and options.
-            if root.page == 18: mitm-options-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-options-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+            if root.page == 18: mitm-options-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-options-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                 Card { height: mitm-cert.preferred-height; mitm-cert := VerticalLayout { spacing: 0px;
                     if root.mitm-fingerprint == "": MenuRow { label: @tr("生成证书"); has-submenu: false; clicked => { root.tool-action("mitm-generate", "", "", "", ""); } }
                     if root.mitm-fingerprint != "": Rectangle { height: 68px; background: cert-touch.has-hover ? Theme.selected : transparent;
@@ -3122,7 +3132,7 @@ export component AppWindow inherits Window {
                 Caption { text: @tr("本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"); wrap: word-wrap; }
             } }
             // mitm.dart _MitmCaptureView.
-            if root.page == 22: mitm-capture-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { width: mitm-capture-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+            if root.page == 22: mitm-capture-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-capture-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                 Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: @tr("抓包"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } Toggle { checked: root.mitm-enabled && root.mitm-capture; enabled: root.mitm-enabled && !root.busy; clicked => { root.tool-action("mitm-capture", root.mitm-capture ? "false" : "true", "", "", ""); } } } }
                 Caption { text: I18n.t(root.mitm-capture-footer); wrap: word-wrap; }
                 Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: @tr("最多记录条数"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } ComboBox { width: 140px; model: root.mitm-capture-options; current-value: root.mitm-capture-entries; enabled: !root.busy; selected(value) => { root.tool-action("mitm-capture-entries", value, "", "", ""); } } } }
@@ -3154,7 +3164,7 @@ export component AppWindow inherits Window {
                 }
                 if root.mitm-host-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.mitm-host-query != "" ? @tr("没有匹配的结果") : @tr("暂无主机名"); horizontal-alignment: center; vertical-alignment: center; } }
                 if root.mitm-host-rows.length > 0: Rectangle {z:1;vertical-stretch:1;sorted-10:=ListView { vertical-stretch: 1;
-                    for row in root.mitm-host-rows: Rectangle { height: 58px;
+                    for row[at] in root.mitm-host-rows: Rectangle { height: 58px + (at == root.mitm-host-rows.length - 1 ? root.foot : 0px);
                         Rectangle { y: 3px + DragSort.shift("mitm-hosts", row.index);animate y {duration:DragSort.glide("mitm-hosts",row.index);easing:ease-in-out;} height: 52px; border-radius: 16px; background: row.selected ? Theme.selected : host-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
                                 if root.mitm-host-selected > 0: Rectangle { width: 20px; Rectangle { y: (parent.height - 20px) / 2; width: 20px; height: 20px; border-radius: 10px; border-width: 2px; border-color: row.selected ? Theme.accent : Theme.muted; background: row.selected ? Theme.accent : transparent; } }
@@ -3191,7 +3201,7 @@ export component AppWindow inherits Window {
                     if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.hosts("clear", "", ""); } }
                 }
                 if root.hosts-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.hosts-query != "" ? @tr("没有匹配的结果") : @tr("暂无 Hosts"); horizontal-alignment: center; vertical-alignment: center; } }
-                if root.hosts-rows.length > 0: Rectangle {z:1;vertical-stretch:1;hosts-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { width: hosts-scroll.visible-width; alignment: start;
+                if root.hosts-rows.length > 0: Rectangle {z:1;vertical-stretch:1;hosts-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: hosts-scroll.visible-width; alignment: start;
                     for row in root.hosts-rows: Rectangle { height: hosts-text.preferred-height + 30px;
                         Rectangle { y: 3px + DragSort.shift("hosts", row.index);animate y {duration:DragSort.glide("hosts",row.index);easing:ease-in-out;} height: parent.height - 6px; border-radius: 16px; background: row.selected ? Theme.selected : hosts-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 18px; padding-right: 10px; spacing: 10px;
@@ -3214,7 +3224,7 @@ export component AppWindow inherits Window {
             // views/config/on_demand.dart: the prerequisites, then the
             // excluded SSIDs.
             if root.page == 27: Rectangle {z:1;od-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { width: od-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
+                VerticalLayout { padding-bottom: root.foot; width: od-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Heading { text: @tr("前置条件"); }
                     Card { height: 64px; HorizontalLayout { padding-left: 22px; padding-right: 14px; spacing: 12px;
                         Text { text: @tr("位置权限"); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
@@ -3274,12 +3284,13 @@ export component AppWindow inherits Window {
                 Caption { text: @tr("交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"); wrap: word-wrap; }
                 if root.mitm-rows.length == 0: Caption { text: root.mitm-capture ? @tr("暂无 HTTP 请求") : @tr("抓包未开启"); vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center; }
                 if root.mitm-rows.length > 0: ListView { vertical-stretch: 1;content-y <=> root.mitm-list-scroll-y;
-                    for row in root.mitm-rows: MitmExchangeItem {
+                    for row[at] in root.mitm-rows: Rectangle { height: exchange.height + (at == root.mitm-rows.length - 1 ? root.foot : 0px); exchange := MitmExchangeItem {
+                        y:0px;width:parent.width;
                         title:row.title;subtitle:row.subtitle;elapsed:row.tail;failed:row.failed;
                         foreground:Theme.text;muted:Theme.muted;error:Theme.dark ? #ffb4ab : #ba1a1a;hover:Theme.selected;
                         opened=>{root.mitm-detail-open(row.id,row.url);}
                         context(x,y)=>{root.mitm-menu-open(row.id,row.url,row.can-response,row.can-body,row.can-map-local,x,y);}
-                    }
+                    } }
                 }
 
             }
@@ -3346,11 +3357,10 @@ export component AppWindow inherits Window {
         }
     }
     mitm-sheet-anchor:=Rectangle {x:0px;y:0px;width:0px;height:0px;
-        mitm-detail-sheet:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:close-on-click-outside;
-            Rectangle {background:#0006;
-                TouchArea {clicked=>{root.mitm-detail-close();}}
-                Rectangle {x:parent.width - self.width;width:root.desktop-sheet-width;height:parent.height;background:Theme.page;
-                    TouchArea {clicked=>{}}
+        mitm-detail-sheet:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+            Rectangle {
+                SheetFrame {name:"mitm-detail";width:100%;height:100%;
+                    dismiss=>{root.mitm-detail-close();}closed=>{mitm-detail-sheet.close();}
                     FocusScope {init=>{self.focus();}}
                     VerticalLayout {padding:16px;spacing:12px;
                         HorizontalLayout {height:44px;spacing:8px;
@@ -3381,7 +3391,7 @@ export component AppWindow inherits Window {
     changed dashboard-open => { if root.dashboard-open != "" && !dashboard-sheet.is-open { dashboard-sheet.show(); } }
     function close-dashboard-sheet() { dashboard-sheet.close(); Dash.sheet = ""; Dash.sheet-back = ""; Dash.watch(); }
     dashboard-sheet := PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
-        DashboardSheet {width:parent.width;height:parent.height;panel:root.desktop-sheet-width;busy:root.busy;
+        DashboardSheet {width:parent.width;height:parent.height;busy:root.busy;
             close=>{root.close-dashboard-sheet();}
             sync-profile=>{root.profile-action(Dash.profile-id,"update");}
             preview-profile=>{root.pending-profile-action-id=Dash.profile-id;root.pending-profile-action="preview";root.close-dashboard-sheet();}
@@ -3389,11 +3399,10 @@ export component AppWindow inherits Window {
         }
         BannerLayer { ox: 0px; oy: 0px; }
     }
-    proxy-picker := PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:close-on-click-outside;
-        Rectangle {background:#0006;
-        TouchArea {clicked=>{root.close-proxy-picker();}}
-        Rectangle {x:parent.width - self.width;y:0px;width:root.picker-width;height:parent.height;background:Theme.page;border-radius:20px;border-width:1px;border-color:Theme.border;
-            TouchArea {clicked=>{}}
+    proxy-picker := PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+        Rectangle {
+        picker-frame := SheetFrame {name:"proxy-picker";width:100%;height:100%;
+            dismiss=>{root.close-proxy-picker();}closed=>{proxy-picker.close();root.finish-proxy-picker();}
             FocusScope {init=>{self.focus();}key-pressed(event)=>{if event.text==Key.Escape {root.close-proxy-picker();return accept;}return reject;}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {height:44px;spacing:8px;
@@ -3472,12 +3481,12 @@ export component AppWindow inherits Window {
     }
     // override.dart showOverrideAddSheet.
     property <ProxyFormRow> app-sheet-entry;property <string> app-sheet-query;property <string> app-sheet-gone;property <int> app-field-escape;
-    app-sheet-popup:=PopupWindow {x:(root.width - self.width)/2;y:20px;width:min(root.width - 40px,720px);height:root.height - 40px;close-policy:no-auto-close;
-        SelectionPanel {busy:root.busy;entry:root.app-sheet-entry;query<=>root.app-sheet-query;gone<=>root.app-sheet-gone;
+    app-sheet-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+        SheetFrame {name:"app-sheet-popup";side:false;card-width:720px;dismiss=>{Sheets.leave(self.name);}closed=>{app-sheet-popup.close();}SelectionPanel {width:100%;height:100%;busy:root.busy;entry:root.app-sheet-entry;query<=>root.app-sheet-query;gone<=>root.app-sheet-gone;
             picked(a,k,v)=>{root.app-override-blocked=false;root.app-override-code=root.app-override-form(a,k,v);}
-            closed=>{app-sheet-popup.close();}
-        }
-        BannerLayer { ox: (root.width - min(root.width - 40px, 720px)) / 2; oy: 20px; }
+            closed=>{Sheets.leave("app-sheet-popup");}
+        }}
+        BannerLayer { }
     }
     public function open-app-choices(entry:ProxyFormRow) {root.app-sheet-entry=entry;root.app-sheet-query="";root.app-sheet-gone="";app-sheet-popup.show();}
     public function open-app-field() {app-field-popup.show();}
@@ -3522,10 +3531,10 @@ export component AppWindow inherits Window {
     }
     // general/port_form.dart: the five ports, checked as they are typed,
     // and 重置 after a confirmation.
-    port-form:=PopupWindow {x:(root.width - self.width)/2;y:max(16px,(root.height - 440px)/2);width:min(480px,root.width - 40px);height:port-form-body.preferred-height;close-policy:no-auto-close;
-        Card {port-form-body := VerticalLayout {padding:24px;spacing:10px;
-            HorizontalLayout {spacing:8px;Heading {text:@tr("端口");vertical-alignment:center;horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{port-form.close();}}
-                Action {label:@tr("保存");primary:true;clicked=>{root.port-issue=root.port-check(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);root.port-issue-index=root.port-check-index(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);if root.port-issue=="" {root.tool-action("ports",root.port-edit[0] + " " + root.port-edit[1] + " " + root.port-edit[2] + " " + root.port-edit[3] + " " + root.port-edit[4],"","","");port-form.close();}}}}
+    port-form:=PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "port-form"; side: false; scrolls: true; fill: Theme.card; card-width: 480px; card-height: port-form-body.preferred-height; fit: port-form-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { port-form.close(); } port-form-body := VerticalLayout {padding:24px;spacing:10px;alignment:start;
+            HorizontalLayout {spacing:8px;Heading {text:@tr("端口");vertical-alignment:center;horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{Sheets.leave("port-form");}}
+                Action {label:@tr("保存");primary:true;clicked=>{root.port-issue=root.port-check(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);root.port-issue-index=root.port-check-index(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);if root.port-issue=="" {root.tool-action("ports",root.port-edit[0] + " " + root.port-edit[1] + " " + root.port-edit[2] + " " + root.port-edit[3] + " " + root.port-edit[4],"","","");Sheets.leave("port-form");}}}}
             for label[i] in ["混合端口", "端口", "Socks端口", "Redir端口", "Tproxy端口"]: HorizontalLayout {spacing:12px;
                 Text {text:I18n.t(label);color:root.port-issue-index == i ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text;font-size: 15px * Appearance.text-scale;vertical-alignment:center;width:110px;}
                 LineEdit {horizontal-stretch:1;input-type:number;placeholder-text:@tr("必填");text:root.port-edit[i];edited(value)=>{root.port-edit[i]=value;root.port-issue=root.port-check(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);root.port-issue-index=root.port-check-index(root.port-edit[0],root.port-edit[1],root.port-edit[2],root.port-edit[3],root.port-edit[4]);}}
@@ -3554,7 +3563,7 @@ export component AppWindow inherits Window {
                 Text {text:@tr("确定要重置吗？");color:Theme.text;font-size: 16px * Appearance.text-scale;wrap:word-wrap;vertical-stretch:1;}
                 HorizontalLayout {spacing:8px;alignment:end;
                     Action {label:@tr("取消");clicked=>{port-reset-confirm.close();}}
-                    Action {label:@tr("重置");primary:true;destructive:true;clicked=>{port-reset-confirm.close();port-form.close();root.tool-action("ports-reset","","","","");}}
+                    Action {label:@tr("重置");primary:true;destructive:true;clicked=>{port-reset-confirm.close();Sheets.leave("port-form");root.tool-action("ports-reset","","","","");}}
                 }
             }
         }
@@ -3621,18 +3630,18 @@ export component AppWindow inherits Window {
         }
     }
     // WebDAVForm: 地址, 账号 and 密码, each 必填; 删除 when an account is bound.
-    dav-form := PopupWindow { x: (root.width - self.width) / 2; y: 80px; width: min(460px, root.width - 40px); height: dav-form-body.preferred-height; close-policy: no-auto-close;
-        Card { dav-form-body := VerticalLayout { padding: 24px; spacing: 10px;
+    dav-form := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "dav-form"; side: false; scrolls: true; fill: Theme.card; card-width: 460px; card-height: dav-form-body.preferred-height; fit: dav-form-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { dav-form.close(); } dav-form-body := VerticalLayout { padding: 24px; spacing: 10px; alignment: start;
             Heading { text: @tr("WebDAV配置"); }
             Caption { text: @tr("地址"); } LineEdit { text <=> root.dav-url; placeholder-text: @tr("必填"); }
             Caption { text: @tr("账号"); } LineEdit { text <=> root.dav-user; placeholder-text: @tr("必填"); }
             Caption { text: @tr("密码"); } LineEdit { text <=> root.dav-password; placeholder-text: @tr("必填"); input-type: password; }
             if root.dav-error != "": Caption { text: I18n.t(root.dav-error); color: #c85858; wrap: word-wrap; }
             HorizontalLayout { spacing: 8px;
-                if root.dav-bound: Action { label: @tr("删除"); destructive: true; least: 72px; clicked => { dav-form.close(); root.tool-action("dav-delete", "", "", "", ""); } }
+                if root.dav-bound: Action { label: @tr("删除"); destructive: true; least: 72px; clicked => { Sheets.leave("dav-form"); root.tool-action("dav-delete", "", "", "", ""); } }
                 Rectangle { horizontal-stretch: 1; }
-                Action { label: @tr("取消"); least: 72px; clicked => { dav-form.close(); } }
-                Action { label: @tr("保存"); primary: true; least: 72px; clicked => { root.dav-error = root.dav-check(root.dav-url, root.dav-user, root.dav-password); if root.dav-error == "" { dav-form.close(); root.tool-action("dav-save", root.dav-url, root.dav-user, root.dav-password, ""); } } }
+                Action { label: @tr("取消"); least: 72px; clicked => { Sheets.leave("dav-form"); } }
+                Action { label: @tr("保存"); primary: true; least: 72px; clicked => { root.dav-error = root.dav-check(root.dav-url, root.dav-user, root.dav-password); if root.dav-error == "" { Sheets.leave("dav-form"); root.tool-action("dav-save", root.dav-url, root.dav-user, root.dav-password, ""); } } }
             }
         } }
     }
@@ -3652,12 +3661,12 @@ export component AppWindow inherits Window {
             HorizontalLayout {spacing:8px;if root.general-input-default!="": Action {label:@tr("重置");least:72px;clicked=>{root.general-input-value=root.general-input-default;root.general-input-error="";}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{general-input.close();}}Action {label:@tr("确定");primary:true;clicked=>{if root.commit-general-input() {general-input.close();}}}}}}
     }
     // _MapEntryForm: 键 and 值, checked on 确定.
-    hosts-entry:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:hosts-entry-body.preferred-height;close-policy:no-auto-close;
-        Card {hosts-entry-body := VerticalLayout {padding:24px;spacing:10px;Heading {text:root.hosts-edit-index < 0 ? @tr("添加") : @tr("编辑");}
+    hosts-entry:=PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "hosts-entry"; side: false; scrolls: true; fill: Theme.card; card-width: 460px; card-height: hosts-entry-body.preferred-height; fit: hosts-entry-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { hosts-entry.close(); } hosts-entry-body := VerticalLayout {padding:24px;spacing:10px;alignment:start;Heading {text:root.hosts-edit-index < 0 ? @tr("添加") : @tr("编辑");}
             Caption {text:@tr("键");}LineEdit {text<=>root.hosts-edit-key;placeholder-text:@tr("必填");}
-            Caption {text:@tr("值");}LineEdit {text<=>root.hosts-edit-value;placeholder-text:@tr("必填");accepted=>{root.hosts-error=root.hosts("save",root.hosts-edit-index,root.hosts-edit-key + "\n" + root.hosts-edit-value);if root.hosts-error=="" {hosts-entry.close();}}}
+            Caption {text:@tr("值");}LineEdit {text<=>root.hosts-edit-value;placeholder-text:@tr("必填");accepted=>{root.hosts-error=root.hosts("save",root.hosts-edit-index,root.hosts-edit-key + "\n" + root.hosts-edit-value);if root.hosts-error=="" {Sheets.leave("hosts-entry");}}}
             if root.hosts-error != "": Caption {text:I18n.t(root.hosts-error);color:#c85858;wrap:word-wrap;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{hosts-entry.close();}}Action {label:@tr("确定");primary:true;clicked=>{root.hosts-error=root.hosts("save",root.hosts-edit-index,root.hosts-edit-key + "\n" + root.hosts-edit-value);if root.hosts-error=="" {hosts-entry.close();}}}}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{Sheets.leave("hosts-entry");}}Action {label:@tr("确定");primary:true;clicked=>{root.hosts-error=root.hosts("save",root.hosts-edit-index,root.hosts-edit-key + "\n" + root.hosts-edit-value);if root.hosts-error=="" {Sheets.leave("hosts-entry");}}}}}}
     }
     // showMapQuickEdit: `key: value` lines; issues keep the dialog open.
     hosts-quick:=PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(620px,root.width - 40px);height:min(520px,root.height - 80px);close-policy:no-auto-close;
@@ -3693,12 +3702,13 @@ export component AppWindow inherits Window {
     mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("导出请求数据");}Caption {text:@tr("请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-export-confirm.close();}}Action {label:@tr("继续");primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
     }
-    property <length> configuration-x: (root.width - min(1050px, root.width - 40px)) / 2;
-    configuration-popup:=PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(1050px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
-        configuration-view:=ConfigurationView {origin-x:root.configuration-x;origin-y:32px;find-nonce:root.configuration-find-nonce;escape-nonce:root.configuration-escape-nonce;open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom-profile:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
-            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-filter-issue:root.configuration-group-filter-issue;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{configuration-popup.close();}
+    configuration-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+        configuration-frame:=SheetFrame {name:"configuration-popup";side:false;tall:true;margin:20px;fill:Theme.card;card-width:1050px;card-height:root.height - 64px;dismiss=>{root.configuration-escape-nonce+=1;}closed=>{configuration-popup.close();}
+        configuration-view:=ConfigurationView {width:100%;height:100%;origin-x:configuration-frame.panel-x;origin-y:configuration-frame.panel-y;find-nonce:root.configuration-find-nonce;escape-nonce:root.configuration-escape-nonce;open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom-profile:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
+            group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-filter-issue:root.configuration-group-filter-issue;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}closed=>{Sheets.leave("configuration-popup");}
         }
-        BannerLayer { ox: root.configuration-x; oy: 32px; }
+        }
+        BannerLayer { }
     }
     profile-file-popup := PopupWindow {x:(root.width - self.width)/2;y:32px;width:min(980px,root.width - 40px);height:root.height - 64px;close-policy:no-auto-close;
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;
@@ -3832,19 +3842,19 @@ export component AppWindow inherits Window {
             if root.import-link-issue(root.profile-source)=="" {
                 root.import-profile(root.profile-name,root.profile-source,root.add-age-key);
                 root.clear-link();
-                profile-add.close();
+                Sheets.leave("profile-add");
             }
         } else if root.import-links-check(root.add-links,true)[0]=="" {
             root.import-links(root.add-links);
             root.clear-link();
-            profile-add.close();
+            Sheets.leave("profile-add");
         }
     }
     // A popup takes the focus as it shows, so the field asks a moment later.
     property <bool> add-focus;
     function clear-link() {root.profile-name="";root.profile-source="";root.add-age-key="";root.add-links="";root.add-attempted=false;root.add-batch=false;}
-    profile-add := PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(560px,root.width - 32px);height:min(root.height - 32px,add-body.preferred-height + 2px);close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;add-body := VerticalLayout {padding:20px;spacing:14px;
+    profile-add := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "profile-add"; side: false; scrolls: true; fill: Theme.card; card-width: 560px; card-height: add-body.preferred-height; fit: add-body.preferred-height; dismiss => { Sheets.leave(self.name); } closed => { profile-add.close(); } add-body := VerticalLayout {padding:20px;spacing:14px;alignment:start;
             HorizontalLayout {Heading {text:root.add-batch ? @tr("批量导入") : @tr("从链接导入");horizontal-stretch:1;vertical-alignment:center;}
                 Action {label:root.add-batch ? @tr("单条导入") : @tr("批量导入");clicked=>{root.add-batch=!root.add-batch;root.add-focus=true;root.add-attempted=false;if root.add-batch && root.add-links=="" {root.add-links=root.profile-source;}}}}
             if !root.add-batch: Caption {text:@tr("名称");}
@@ -3857,7 +3867,7 @@ export component AppWindow inherits Window {
             if root.add-batch: VerticalLayout {links-edit := TextEdit {height:200px;text<=>root.add-links;placeholder-text:@tr("每行一个链接");font-size:13px * Appearance.text-scale;}Timer {interval:1ms;running:root.add-focus;triggered=>{root.add-focus=false;links-edit.focus();}}}
             if root.add-batch && root.add-check.length == 2 && root.add-check[0] != "": Caption {text:I18n.t(root.add-check[0]);color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;}
             if root.add-batch && root.add-check.length == 2 && root.add-check[0] == "" && root.add-check[1] != "": Caption {text:I18n.t(root.add-check[1]);}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-add.close();}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{Sheets.leave("profile-add");}}
                 Action {label:root.importing ? @tr("正在导入…") : @tr("导入");primary:true;enabled:!root.busy && !root.importing;clicked=>{root.submit-link();}}}
         }}
     }
@@ -3889,15 +3899,15 @@ export component AppWindow inherits Window {
             }
         }}
     }
-    profile-sort := PopupWindow {x:(root.width - self.width)/2;y:(root.height - self.height)/2;width:min(480px,root.width - 32px);height:min(480px,root.height - 32px);close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:20px;spacing:14px;
+    profile-sort := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "profile-sort"; side: false; fill: Theme.card; card-width: 480px; card-height: 480px; fit: root.reorder-profiles.length * 52px + 170px; dismiss => { Sheets.leave(self.name); } closed => { profile-sort.close(); } VerticalLayout {padding:20px;spacing:14px;
             Heading {text:@tr("配置排序");}
             Caption {text:@tr("拖动右侧手柄调整顺序，保存后生效");}
             Rectangle {z:1;vertical-stretch:1;sorted-11:=ListView {vertical-stretch:1;for profile[i] in root.reorder-profiles: Rectangle {height:52px;Rectangle {y:DragSort.shift("profiles",i);animate y {duration:DragSort.glide("profiles",i);easing:ease-in-out;}height:parent.height;
                 Text {x:8px;width:parent.width - 104px;height:52px;text:profile.name;color:Theme.text;font-size: 15px * Appearance.text-scale;overflow:elide;vertical-alignment:center;}
                 SortHandle {x:parent.width - 40px;height:52px;list:"profiles";title:profile.name;index:i;count:root.reorder-profiles.length;step:52px;key:profile.id;reach:self.x;tint:Theme.muted;accent:Theme.accent;moved(to)=>{root.profile-order-move(i,to);}}
             }}}SortScroll {list:"profiles";viewport-y<=>sorted-11.content-y;viewport-height:sorted-11.content-height;card:Theme.card;tint:Theme.muted;text:Theme.text;moved(from,to)=>{root.profile-order-move(from,to);}}}
-            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{profile-sort.close();}}Action {label:@tr("保存");primary:true;clicked=>{root.profile-order-save();}}}
+            HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{Sheets.leave("profile-sort");}}Action {label:@tr("保存");primary:true;clicked=>{root.profile-order-save();}}}
         }}
     }
     profile-editor := PopupWindow { x: (root.width - self.width)/2; y: (root.height - self.height)/2; width: min(560px, root.width - 16px); height: min(540px, root.height - 16px); close-policy: no-auto-close;
@@ -4015,16 +4025,17 @@ export component AppWindow inherits Window {
     public function open-profile-editor() { profile-editor.show(); }
     public function open-configuration-popup() { configuration-popup.show(); }
     public function escape-dialog() -> bool {
+        if failure-details.is-open { Sheets.leave("failure-details"); return true; }
         if DragSort.cancel() { return true; }
         if profile-link-offer.is-open { root.close-link-offer(false); return true; }
         if ua-entry.is-open { ua-entry.close(); return true; }
         if mitm-enable-confirm.is-open { mitm-enable-confirm.close(); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }
         if mitm-host-delete.is-open { mitm-host-delete.close(); return true; }
-        if port-form.is-open { port-form.close(); return true; }
-        if dav-form.is-open { dav-form.close(); return true; }
+        if port-form.is-open { Sheets.leave("port-form"); return true; }
+        if dav-form.is-open { Sheets.leave("dav-form"); return true; }
         if general-input.is-open { general-input.close(); return true; }
-        if hosts-entry.is-open { hosts-entry.close(); return true; }
+        if hosts-entry.is-open { Sheets.leave("hosts-entry"); return true; }
         if close-all-confirm.is-open { close-all-confirm.close(); return true; }
         if hosts-quick.is-open {
             if root.quick-discard { root.quick-discard = false; } else if root.hosts-quick-text != root.quick-original { root.quick-discard = true; } else { hosts-quick.close(); }
@@ -4040,8 +4051,15 @@ export component AppWindow inherits Window {
         if mitm-export-confirm.is-open { mitm-export-confirm.close(); return true; }
         if live-status.is-open { live-status.close(); root.live-preview = false; root.live-asking = false; return true; }
         if profile-age-key-popup.is-open { root.submit-age-key(root.age-request-id, ""); root.age-request-key = ""; profile-age-key-popup.close(); return true; }
+        if root.mitm-detail-opened { root.mitm-detail-close(); return true; }
+        if root.proxy-picker-open { root.close-proxy-picker(); return true; }
+        if profile-sort.is-open { Sheets.leave("profile-sort"); return true; }
+        if profile-add.is-open { Sheets.leave("profile-add"); return true; }
+        if theme-color-sheet.is-open { Sheets.leave("theme-color-sheet"); return true; }
+        if dashboard-sheet.is-open { Sheets.leave("dashboard"); return true; }
+        if Sheets.nested != "" { Sheets.leave(Sheets.nested); return true; }
         if root.busy { return false; }
-        if app-sheet-popup.is-open { if root.app-sheet-query != "" { root.app-sheet-query = ""; } else { app-sheet-popup.close(); } return true; }
+        if app-sheet-popup.is-open { if root.app-sheet-query != "" { root.app-sheet-query = ""; } else { Sheets.leave("app-sheet-popup"); } return true; }
         if app-field-popup.is-open { root.app-field-escape += 1; return true; }
         if profile-file-popup.is-open {
             if root.file-replace-confirm { root.file-replace-confirm = false; }
@@ -4083,17 +4101,19 @@ export component AppWindow inherits Window {
     // prism_ui BannerHost. An action's error shows in the dialog it was asked
     // in where that has a line for it, and on a banner everywhere else.
     Rectangle { visible: false; width: 0px; height: 0px;
-        property <length> area: root.width; changed area => { Banners.area = self.area; }
-        property <bool> stacked: !root.narrow; changed stacked => { Banners.stacked = self.stacked; Banners.stacked-changed(self.stacked); }
-        init => { Banners.area = self.area; Banners.stacked = self.stacked; Banners.stacked-changed(self.stacked); }
+        property <length> area: root.width; changed area => { Banners.area = self.area; Sheets.window-width = self.area; }
+        property <length> tall: root.height; changed tall => { Sheets.window-height = self.tall; }
+        property <length> foot: root.foot; changed foot => { Sheets.foot = self.foot; }
+        property <bool> stacked: !root.narrow; changed stacked => { Banners.stacked = self.stacked; Sheets.narrow = root.narrow; Banners.stacked-changed(self.stacked); }
+        init => { Sheets.foot = self.foot; Sheets.window-width = self.area; Sheets.window-height = self.tall; Banners.area = self.area; Banners.stacked = self.stacked; Sheets.narrow = root.narrow; Banners.stacked-changed(self.stacked); }
     }
     BannerLayer { }
     public function error-answered() -> bool { return root.page == 20 || root.mitm-detail-opened || profile-delete.is-open || configuration-popup.is-open || profile-file-popup.is-open || profile-editor.is-open; }
     // dialog.dart _FailureDetailsSheet.
-    failure-details := PopupWindow { x: (root.width - self.width) / 2; y: max(16px, (root.height - self.height) / 2); width: min(480px, root.width - 32px); height: min(failure-rows.preferred-height + 96px, root.height - 32px); close-policy: close-on-click-outside;
-        Rectangle { background: Theme.page; border-radius: 24px; border-width: 1px; border-color: Theme.border; clip: true; }
+    failure-details := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "failure-details"; side: false; card-width: 480px; card-height: failure-rows.preferred-height + 96px; fit: failure-rows.preferred-height + 96px; dismiss => { Sheets.leave(self.name); } closed => { failure-details.close(); } 
         failure-body := VerticalLayout { padding: 20px; spacing: 12px;
-            HorizontalLayout { Heading { text: @tr("错误详情"); horizontal-stretch: 1; vertical-alignment: center; } IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { failure-details.close(); } } }
+            HorizontalLayout { Heading { text: @tr("错误详情"); horizontal-stretch: 1; vertical-alignment: center; } IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("failure-details"); } } }
             failure-scroll := ScrollView { min-width: 0px; min-height: 60px; preferred-height: failure-rows.preferred-height; content-width: self.visible-width; content-height: failure-rows.preferred-height; horizontal-scrollbar-policy: always-off;
                 failure-rows := VerticalLayout { width: failure-scroll.visible-width; padding-right: 12px; spacing: 16px; alignment: start;
                     for group in Banners.failures: VerticalLayout { spacing: 8px;
@@ -4104,6 +4124,7 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
         }
     }
     public function open-failure-details() { failure-details.show(); }
@@ -4122,4 +4143,3 @@ export component AppWindow inherits Window {
     callback consent(bool);
     if root.consent-open: DisclaimerConsent { x: 0px; y: 0px; width: root.width; height: root.height; restating <=> root.consent-restating; typed <=> root.consent-typed; agree => { root.consent(true); } decline => { root.consent(false); } }
 }
-
