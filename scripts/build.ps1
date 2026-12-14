@@ -4,7 +4,11 @@ $ErrorActionPreference = 'Stop'
 Push-Location $projectRoot
 try {
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'Rust 未安装。请安装 Rust 或运行 scripts\setup.ps1。' }
+    # cargo reports progress on stderr, which Windows PowerShell 5.1 turns into
+    # errors when the caller redirects it. Only the exit code tells a failure.
+    $ErrorActionPreference = 'Continue'
     if ($DebugBuild) { cargo build } else { cargo build --release }
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw '编译失败' }
     $profileName = if ($DebugBuild) { 'debug' } else { 'release' }
     New-Item -ItemType Directory -Path "$projectRoot\dist" -Force | Out-Null
