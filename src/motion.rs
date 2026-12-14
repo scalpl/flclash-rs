@@ -1,11 +1,11 @@
 //! prism_ui's springs on the UI thread: navigation_dock.dart `_Spring`, the
 //! floating bar's lens (`_FloatingNavigationBarState`) and `ElasticPress`.
 //! Slint reports the pointer; a timer runs only while something still moves.
-use crate::{AppWindow, ElasticState, Motion};
+use crate::{AppWindow, DockCell, ElasticState, Motion};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::{
     cell::{Cell, RefCell},
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -125,25 +125,152 @@ const HOVER_MAGNET: f32 = 0.2;
 const HOVER_SWELL: f32 = 0.4;
 const OVERDRAG: f32 = 0.35;
 
-/// The bar as its last event found it: even cells between two insets.
-#[derive(Clone, Copy, Default)]
+/// _dockLayout: the cells along the bar, from its outer edge.
+#[derive(Clone, Default, Debug, PartialEq)]
+struct Layout {
+    cells: Vec<f32>,
+    lenses: Vec<f32>,
+    centers: Vec<f32>,
+}
+const BAR_PADDING: f32 = 4.0;
+impl Layout {
+    fn new(inset: f32, cells: Vec<f32>, lenses: Vec<f32>) -> Self {
+        let mut start = BAR_PADDING + inset;
+        let centers = cells
+            .iter()
+            .map(|cell| {
+                start += cell;
+                start - cell / 2.0
+            })
+            .collect();
+        Self { cells, lenses, centers }
+    }
+    fn even(span: f32, count: usize, lens: f32) -> Self {
+        if count <= 1 {
+            return Self::new(BAR_PADDING, vec![(span - BAR_PADDING * 2.0).max(0.0); count], vec![span; count]);
+        }
+        let overlap = (lens * count as f32 - span) / (count - 1) as f32;
+        Self::new(overlap / 2.0, vec![(lens - overlap).max(0.0); count], vec![lens; count])
+    }
+    /// Cells in proportion to `rooms` when they all fit, or each the same
+    /// amount short of its room when they do not.
+    fn titled(span: f32, rooms: &[f32], overlap: f32) -> Self {
+        let room = (span - overlap).max(0.0);
+        let total: f32 = rooms.iter().sum();
+        let cells = if total <= room { rooms.iter().map(|want| want * room / total).collect() } else { Self::squeeze(rooms, room) };
+        let lenses = cells.iter().map(|cell| cell + overlap).collect();
+        Self::new(overlap / 2.0, cells, lenses)
+    }
+    /// Never so much off a room that its cell could not hold its glyph.
+    fn squeeze(rooms: &[f32], room: f32) -> Vec<f32> {
+        let floor = (room / rooms.len() as f32).min(32.0);
+        let mut wide = rooms.to_vec();
+        wide.sort_by(|a, b| b.total_cmp(a));
+        let (mut cut, mut taken) = (0.0, 0.0);
+        for count in 1..=wide.len() {
+            taken += wide[count - 1];
+            cut = (taken - (room - (wide.len() - count) as f32 * floor)) / count as f32;
+            if count == wide.len() || wide[count] - cut <= floor {
+                break;
+            }
+        }
+        rooms.iter().map(|want| (want - cut).max(floor)).collect()
+    }
+    /// How iOS's tab bar sets `titles` out across a bar `width` wide: evenly
+    /// where there is room to spare, else by title.
+    fn of(width: f32, titles: &[f32]) -> Self {
+        const MIN_CELL: f32 = 54.0;
+        const TITLE_ROOM: f32 = 12.0;
+        let span = (width - BAR_PADDING * 2.0).max(0.0);
+        let count = titles.len();
+        let n = count as f32;
+        if count <= 3 {
+            return Self::even(span, count, (span + BAR_PADDING * 2.0 * (n - 1.0)) / n.max(1.0));
+        }
+        let widest = titles.iter().copied().fold(0.0, f32::max);
+        let rooms: Vec<_> = titles.iter().map(|title| (title + TITLE_ROOM).max(MIN_CELL)).collect();
+        let short = widest + TITLE_ROOM <= MIN_CELL;
+        let (rest, reach, most, loose, slack) = match (count, short) {
+            (4, true) => (40.0 / 3.0, 40.0, 22.0, 28.0, 82.0),
+            (4, false) => (28.0 / 3.0, 40.0, 22.0, 28.0, 82.0),
+            _ => (8.25, 34.0, 20.0, 22.0, 78.0),
+        };
+        if span < rooms.iter().sum::<f32>() + slack {
+            return Self::titled(span, &rooms, 8.25);
+        }
+        let lens = ((span + rest * (n - 1.0)) / n).max(widest + reach);
+        if (lens * n - span) / (n - 1.0) > most {
+            return Self::titled(span, &rooms, loose);
+        }
+        Self::even(span, count, if count == 4 && short { lens.max(94.0) } else { lens })
+    }
+    fn last(&self) -> usize {
+        self.cells.len().saturating_sub(1)
+    }
+    /// The pair of centers either side of `position`, or the nearest past an
+    /// end.
+    fn pair(&self, position: f32) -> usize {
+        (position.floor().max(0.0) as usize).min(self.last().saturating_sub(1))
+    }
+    fn pitch_at(&self, position: f32) -> f32 {
+        if self.last() < 1 {
+            return self.cells.first().copied().unwrap_or(1.0).max(1.0);
+        }
+        let index = self.pair(position);
+        (self.centers[index + 1] - self.centers[index]).max(1.0)
+    }
+    fn center_at(&self, position: f32) -> f32 {
+        let index = self.pair(position);
+        self.centers.get(index).map_or(0.0, |center| center + (position - index as f32) * self.pitch_at(position))
+    }
+    fn lens_at(&self, position: f32) -> f32 {
+        let position = position.clamp(0.0, self.last() as f32);
+        let index = position.floor() as usize;
+        match (self.lenses.get(index), self.lenses.get(index + 1)) {
+            (Some(a), Some(b)) => a + (b - a) * (position - index as f32),
+            (Some(a), None) => *a,
+            _ => 0.0,
+        }
+    }
+    /// The destination whose cell holds `x`, or the nearer end's past either.
+    fn index_at(&self, x: f32) -> i32 {
+        (0..self.last()).find(|&i| x < self.centers[i] + self.cells[i] / 2.0).unwrap_or(self.last()) as i32
+    }
+    fn position_of(&self, x: f32) -> f32 {
+        let Some(first) = self.centers.first() else { return 0.0 };
+        let mut index = 0;
+        while index + 1 < self.last() && x > self.centers[index + 1] {
+            index += 1;
+        }
+        index as f32 + (x - self.centers.get(index).unwrap_or(first)) / self.pitch_at(index as f32)
+    }
+    /// The titles' scale where one is wider than its cell.
+    fn label_scale(&self, titles: &[f32]) -> f32 {
+        titles.iter().zip(&self.cells).fold(1.0f32, |scale, (title, cell)| scale.min((cell - 4.0) / title.max(1.0))).max(0.9)
+    }
+}
+
+#[derive(Clone, Default)]
 struct Bar {
     width: f32,
     height: f32,
-    inset: f32,
     count: i32,
     current: i32,
+    titles: Vec<f32>,
+    layout: Layout,
 }
 impl Bar {
+    fn new(width: f32, height: f32, count: i32, current: i32, titles: &[f32]) -> Self {
+        let mut titles = titles.to_vec();
+        titles.resize(count.max(0) as usize, 0.0);
+        Self { layout: Layout::of(width, &titles), width, height, count, current, titles }
+    }
     fn last(&self) -> i32 {
         (self.count - 1).max(0)
     }
-    fn cell(&self) -> f32 {
-        ((self.width - 2.0 * self.inset) / self.count.max(1) as f32).max(1.0)
-    }
     /// _positionAt: whole at the cells' centers, held back past the ends.
     fn position(&self, x: f32) -> f32 {
-        let at = (x - self.inset) / self.cell() - 0.5;
+        let at = self.layout.position_of(x);
         let last = self.last() as f32;
         if at < 0.0 {
             rubber_band(at, OVERDRAG)
@@ -154,7 +281,7 @@ impl Bar {
         }
     }
     fn index(&self, position: f32) -> i32 {
-        (position.round() as i32).clamp(0, self.last())
+        self.layout.index_at(self.layout.center_at(position))
     }
     fn lean(&self, position: f32) -> f32 {
         let index = self.index(position) as f32;
@@ -221,11 +348,8 @@ impl Dock {
     /// didUpdateWidget: the destination chosen, however it was.
     fn select(&mut self, bar: Bar) {
         let first = self.bar.count == 0;
+        self.parallax.resize_with(bar.count.max(0) as usize, || Spring::new(0.0, 1e-3));
         self.bar = bar;
-        self.parallax.truncate(bar.count.max(0) as usize);
-        while self.parallax.len() < bar.count.max(0) as usize {
-            self.parallax.push(Spring::new(0.0, 1e-3));
-        }
         let rest = self.lens_rest();
         if first {
             self.lens.jump(rest);
@@ -346,7 +470,7 @@ impl Dock {
         }
         let mut pressed = self.pressed.take()?;
         if commit && self.dragging {
-            let lead = self.velocity() / self.bar.cell() * 0.1;
+            let lead = self.velocity() / self.bar.layout.pitch_at(self.lens.target) * 0.1;
             pressed = ((self.lens.target + lead).round() as i32).clamp(pressed - 1, pressed + 1).clamp(0, self.bar.last());
         }
         self.track.clear();
@@ -386,10 +510,12 @@ impl Dock {
     }
 }
 
-/// _ElasticPressState without its hover, for a panel of `size`.
+/// _ElasticPressState for a panel of `size`, lent to the button of `ticket`.
 struct Elastic {
+    ticket: i32,
     size: (f32, f32),
     lift: Spring,
+    hover: Spring,
     pull: [Spring; 2],
     origin: Option<(f32, f32)>,
     releasing: bool,
@@ -397,7 +523,7 @@ struct Elastic {
 impl Elastic {
     fn new() -> Self {
         let spring = || Spring::new(0.0, 1e-3);
-        Self { size: (1.0, 1.0), lift: spring(), pull: [spring(), spring()], origin: None, releasing: false }
+        Self { ticket: 0, size: (1.0, 1.0), lift: spring(), hover: spring(), pull: [spring(), spring()], origin: None, releasing: false }
     }
     fn press(&mut self, x: f32, y: f32) {
         self.origin = Some((x, y));
@@ -424,17 +550,30 @@ impl Elastic {
             self.lift.to(0.0, press_law());
         }
     }
+    fn over(&mut self, entered: bool) {
+        let target = if entered { HOVER_SWELL } else { 0.0 };
+        if self.hover.target != target {
+            self.hover.to(target, settle_law());
+        }
+    }
+    /// Nothing holds it away from rest, so another button may have it.
+    fn idle(&self) -> bool {
+        !self.moving() && self.origin.is_none() && self.hover.target == 0.0
+    }
     fn moving(&self) -> bool {
-        self.lift.moving || self.pull.iter().any(|s| s.moving)
+        self.lift.moving || self.hover.moving || self.pull.iter().any(|s| s.moving)
     }
     fn advance(&mut self, t: f32) {
         self.lift.advance(t);
+        self.hover.advance(t);
         self.pull.iter_mut().for_each(|s| s.advance(t));
         self.settle();
     }
     fn state(&self) -> ElasticState {
-        let swell = 1.0 + self.lift.value * growth(self.size.0.max(self.size.1));
+        let lift = self.lift.value + (1.0 - self.lift.value) * self.hover.value;
+        let swell = 1.0 + lift * growth(self.size.0.max(self.size.1));
         ElasticState {
+            ticket: if self.idle() { 0 } else { self.ticket },
             x: self.pull[0].value,
             y: self.pull[1].value,
             scale_x: swell * (1.0 + self.pull[0].value.abs() / self.size.0 * 0.5),
@@ -448,6 +587,9 @@ struct Stage {
     elastic: Vec<Elastic>,
     states: Rc<VecModel<ElasticState>>,
     parallax: Rc<VecModel<f32>>,
+    cells: Rc<VecModel<DockCell>>,
+    titles: Vec<f32>,
+    grabbed: i32,
     last: Option<Instant>,
 }
 impl Stage {
@@ -455,7 +597,16 @@ impl Stage {
         let dock = &self.dock;
         motion.set_lens(dock.lens.value);
         motion.set_lift(dock.lift.value);
-        motion.set_hover(dock.hover.value);
+        let layout = &dock.bar.layout;
+        motion.set_lens_center(layout.center_at(dock.lens.value));
+        motion.set_lens_size(layout.lens_at(dock.lens.value));
+        motion.set_hover_center(layout.center_at(dock.hover.value));
+        motion.set_hover_size(layout.lens_at(dock.hover.value));
+        motion.set_label_scale(layout.label_scale(&dock.bar.titles));
+        let cells = (0..layout.cells.len()).map(|i| DockCell { start: layout.centers[i] - layout.cells[i] / 2.0, size: layout.cells[i], lens: layout.lenses[i] });
+        if !cells.clone().eq(self.cells.iter()) {
+            self.cells.set_vec(cells.collect::<Vec<_>>());
+        }
         motion.set_hover_show(dock.show.value.clamp(0.0, 1.0));
         motion.set_jelly(dock.jelly.value);
         motion.set_pull(dock.stretch.value);
@@ -477,9 +628,52 @@ impl Stage {
             }
         }
     }
+    /// A state for the button that has `ticket`, its own while it still has
+    /// it. One pointer presses one button, so any other has let go.
+    fn grab(&mut self, ticket: i32) -> i32 {
+        let slot = (ticket % 8) as usize;
+        for (index, elastic) in self.elastic.iter_mut().enumerate().skip(2) {
+            if index != slot || elastic.ticket != ticket {
+                elastic.release();
+                elastic.over(false);
+            }
+        }
+        if ticket > 0 && self.elastic[slot].ticket == ticket {
+            return ticket;
+        }
+        let Some(free) = (2..self.elastic.len()).find(|&i| self.elastic[i].idle()) else { return 0 };
+        self.grabbed = (self.grabbed + 1) % 100_000_000;
+        let ticket = self.grabbed * 8 + free as i32;
+        self.elastic[free] = Elastic { ticket, ..Elastic::new() };
+        ticket
+    }
     fn moving(&mut self) -> bool {
         self.dock.moving() || self.elastic.iter().any(Elastic::moving)
     }
+}
+
+/// One of the glyphs that turn, at `degrees`, to the nearest 6.
+fn turned(kind: &str, degrees: f32) -> slint::Image {
+    thread_local! {
+        static DRAWN: RefCell<HashMap<(u8, i32), slint::Image>> = RefCell::default();
+    }
+    let (key, svg) = match kind {
+        "chevron" => (0, include_str!("../ui/icons/chevron-down.svg")),
+        "spinner" => (1, include_str!("../ui/icons/spinner.svg")),
+        _ => (2, include_str!("../ui/icons/refresh.svg")),
+    };
+    let step = (degrees / 6.0).round() as i32 % 60;
+    DRAWN.with_borrow_mut(|drawn| {
+        drawn
+            .entry((key, step))
+            .or_insert_with(|| {
+                let (open, rest) = svg.split_at(svg.find('>').map_or(0, |at| at + 1));
+                let body = rest.trim_end().trim_end_matches("</svg>");
+                let text = format!(r#"{open}<g transform="rotate({} 12 12)">{body}</g></svg>"#, step * 6);
+                slint::Image::load_from_svg_data(text.as_bytes()).unwrap_or_default()
+            })
+            .clone()
+    })
 }
 
 pub fn install(window: &AppWindow, animate: bool) {
@@ -491,10 +685,15 @@ pub fn install(window: &AppWindow, animate: bool) {
         elastic: pressed.iter().map(|_| Elastic::new()).collect(),
         states: Rc::new(VecModel::from(pressed)),
         parallax: Rc::new(VecModel::default()),
+        cells: Rc::new(VecModel::default()),
+        titles: Vec::new(),
+        grabbed: 0,
         last: None,
     }));
     motion.set_elastic(ModelRc::from(stage.borrow().states.clone()));
     motion.set_parallax(ModelRc::from(stage.borrow().parallax.clone()));
+    motion.set_cells(ModelRc::from(stage.borrow().cells.clone()));
+    motion.on_turned(|kind, degrees| turned(&kind, degrees));
     motion.set_live(true);
     let timer = Rc::new(slint::Timer::default());
     let weak = window.as_weak();
@@ -529,10 +728,27 @@ pub fn install(window: &AppWindow, animate: bool) {
         }
     });
     let (state, go) = (stage.clone(), run.clone());
-    motion.on_select(move |width, height, inset, count, current| {
-        state.borrow_mut().dock.select(Bar { width, height, inset, count, current });
+    motion.on_select(move |width, height, count, current| {
+        {
+            let Stage { dock, titles, .. } = &mut *state.borrow_mut();
+            dock.select(Bar::new(width, height, count, current, titles));
+        }
         go();
     });
+    let (state, go) = (stage.clone(), run.clone());
+    motion.on_measure(move |index, width| {
+        {
+            let Stage { dock, titles, .. } = &mut *state.borrow_mut();
+            let index = index.max(0) as usize;
+            titles.resize(titles.len().max(index + 1), 0.0);
+            titles[index] = width;
+            let old = &dock.bar;
+            dock.select(Bar::new(old.width, old.height, old.count, old.current, titles));
+        }
+        go();
+    });
+    let state = stage.clone();
+    motion.on_grab(move |ticket| if enabled() { state.borrow_mut().grab(ticket) } else { 0 });
     let (state, go) = (stage.clone(), run.clone());
     motion.on_dock(move |event, x| {
         let picked = {
@@ -550,11 +766,12 @@ pub fn install(window: &AppWindow, animate: bool) {
         picked.unwrap_or(-1)
     });
     motion.on_press(move |index, event, x, y, width, height| {
-        if let Some(elastic) = stage.borrow_mut().elastic.get_mut(index as usize) {
+        if let Some(elastic) = stage.borrow_mut().elastic.get_mut((index % 8) as usize).filter(|e| index < 2 || e.ticket == index) {
             elastic.size = (width.max(1.0), height.max(1.0));
             match event.as_str() {
                 "down" => elastic.press(x, y),
                 "move" => elastic.drag(x, y),
+                "enter" | "exit" => elastic.over(event == "enter"),
                 _ => elastic.release(),
             }
         }
@@ -577,7 +794,7 @@ mod tests {
     }
     fn dock() -> Dock {
         let mut dock = Dock::new();
-        dock.select(Bar { width: 358.0, height: 62.0, inset: 4.0, count: 5, current: 0 });
+        dock.select(Bar::new(358.0, 62.0, 5, 0, &[20.0; 5]));
         dock
     }
 
@@ -608,7 +825,7 @@ mod tests {
             lifted = lifted.max(dock.lift.value);
         }
         assert!(wide > 0.05 && narrow < -0.01 && lifted > 0.97, "{wide} {narrow} {lifted}");
-        let bar = Bar { current: 4, ..dock.bar };
+        let bar = Bar { current: 4, ..dock.bar.clone() };
         dock.select(bar);
         settle(&mut dock);
         assert_eq!((dock.lens.value, dock.lift.value, dock.jelly.value), (4.0, 0.0, 0.0));
@@ -654,5 +871,48 @@ mod tests {
         }
         assert!(most > 1.14, "{most}");
         assert!(!button.moving() && button.state().scale_x == 1.0);
+    }
+
+    #[test]
+    fn titles_take_the_room_they_need() {
+        // Short titles rest evenly, as the bar's cells did before.
+        let even = Layout::of(398.0, &[20.0; 5]);
+        assert!(even.cells.iter().all(|c| (c - even.cells[0]).abs() < 1e-3));
+        assert!((even.centers[4] + even.cells[4] / 2.0 + 8.125 - 398.0).abs() < 1e-2);
+        // Russian ones do not: the long get more, and all of it is taken.
+        let titles = [36.0, 40.0, 70.0, 45.0, 72.0];
+        let titled = Layout::of(338.0, &titles);
+        assert!(titled.cells[4] > titled.cells[0] && titled.lenses[4] > titled.lenses[0]);
+        assert!((titled.cells.iter().sum::<f32>() + 8.25 + 8.0 - 338.0).abs() < 1e-2, "{titled:?}");
+        assert!(titled.cells.iter().all(|c| *c >= 32.0));
+        for index in 0..5 {
+            assert!((titled.position_of(titled.centers[index]) - index as f32).abs() < 1e-3);
+            assert_eq!(titled.index_at(titled.centers[index]), index as i32);
+            assert_eq!(titled.lens_at(index as f32), titled.lenses[index]);
+        }
+        assert!(titled.label_scale(&titles) <= 1.0);
+        // Three or fewer take the bar whole, four short ones stand apart.
+        assert_eq!(Layout::of(274.0, &[20.0; 3]).lenses[0], (266.0 + 16.0) / 3.0);
+        assert_eq!(Layout::of(360.0, &[20.0; 4]).lenses.len(), 4);
+        assert_eq!(Layout::of(100.0, &[]).center_at(0.0), 0.0);
+    }
+
+    #[test]
+    fn a_hovered_button_stands_part_way_up() {
+        let mut button = Elastic::new();
+        button.size = (36.0, 36.0);
+        button.over(true);
+        (0..400).for_each(|_| button.advance(0.008));
+        assert!((button.state().scale_x - 1.1).abs() < 1e-3 && !button.moving() && !button.idle());
+        button.over(false);
+        (0..400).for_each(|_| button.advance(0.008));
+        assert!(button.idle() && button.state().scale_x == 1.0);
+    }
+
+    #[test]
+    fn a_glyph_turns_by_any_angle() {
+        for kind in ["chevron", "spinner", "refresh"] {
+            assert!(turned(kind, 33.0).size().width > 0, "{kind}");
+        }
     }
 }

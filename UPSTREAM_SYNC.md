@@ -437,7 +437,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/theme_preview.dart:_MiniGeometry / _MiniScreenPainter / _PageSketch / MiniScreenThumb / MiniSplitScreen` → `src/theme_sketch.rs`，按原版的单位（屏宽 / 20）与颜色层级输出 SVG；圆角按 `shape.dart:AppCorner.fit`。`theme_color::Surfaces` 为此增加 `inset`（surfaceContainerHighest）与 `on_variant`（onSurfaceVariant）。
 - `ThemeLivePreview` → `ui/app.slint` 主题页首卡：168 × 9:17，底栏四项可点，300ms 缓出滑动。`PreviewChoiceGroup` → `PreviewChoice` 行，取代原来的下拉框与按钮；“跟随系统”按原版改为“自动”。
 - `theme.dart:_CustomColorPreview` → 自定义颜色对话框的两张 `screen-*` 图。
-- 差异：没有液态玻璃设置，悬浮底栏画成实色（底栏样式与选项卡动画自 2026-12-13 起跟随设置）；换色时没有 300ms 渐变。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
+- 差异：没有液态玻璃设置，悬浮底栏画成实色（底栏样式与选项卡动画自 2026-12-13 起跟随设置）（换色渐变自 2026-12-15 起已有）。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
 - ICO：`image` 库开启 `ico`（复用已启用的 PNG / BMP 解码，锁文件不变），取文件中最大的一张，用于策略组图标与图标集。
 
 ## 仪表盘卡片（2026-12-12）
@@ -553,7 +553,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 数值照原版：弹簧质量 3、刚度 1000，抛出阻尼比 0.8，按 0.099 秒外推落点；拖过最高档有 100px 橡皮筋；低档四边留 8px、圆角 28，到高档贴边；遮罩浅色 20%、深色 48%；滚轮一次转动移动一档。点遮罩、向下拖走、Esc 与关闭按钮都会播放退出动画后再关闭。
 - 已改用的弹层：仪表盘各卡片的弹层、策略组选择器、连接与 DNS 详情、MITM 交换详情、端口、WebDAV、Hosts 条目、从链接导入、配置排序、自定义主题色、错误详情、进阶配置的添加覆写项、自定义配置及其二级弹层（拨号代理、出口、快捷规则、筛选、规则、规则集与图标集的选项和 URL 导入）、进阶配置的字段页、主题字体。自定义配置内容多，只有 9/10 一档；放不下的表单可用滚轮滚动。
 - `pages/home.dart:BottomInsetScope` → `ui/app.slint:foot` 与 `Sheets.foot`：悬浮底栏时页面延伸到窗口底边，滚动内容末尾留出底栏高度。底部有固定按钮的页面（进阶配置的表单与 YAML、MITM 正文）仍止于底栏上方；固定底栏不变。
-- 差异：自定义配置里的编辑器（策略组、节点、规则表单、脚本、快速编辑）仍在原弹层内整页打开；表单内按住拖动移动的是抽屉，不滚动内容；后面的抽屉不会缩小；没有阴影。
+- 差异：自定义配置里的编辑器（策略组、节点、规则表单、脚本、快速编辑）仍在原弹层内整页打开；表单内按住拖动移动的是抽屉，不滚动内容；自定义配置的二级抽屉拉到高档时，后面的抽屉会收窄并露出 10px（原版为整体缩小，软件渲染只收窄面板，不缩放内容）；没有阴影。
 - 验证：`--render-sheets-preview` 断言拖到高档、拖回、滚轮换档、拖走、点遮罩与 Esc 关闭，检查 400 与 900 宽的各弹层，以及十三个页面滚到底的画面。未在真实窗口里用鼠标试过，也未观察动画流畅度。
 
 ## 弹簧与行动画、链接登记（2026-12-14）
@@ -563,5 +563,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - prism_ui `animated_entries.dart` → `src/form_rows.rs`：策略组、节点、规则、外部资源和覆写表单的行，加入时展开、移除时收拢（300ms，后半段淡入淡出），同时变动互不打断；打开另一项或调整顺序时直接就位。`selection_sheet.dart` 的“选中即移除”同样先收拢再消失。
 - `collapsible_section.dart:UnfoldMotion` → `ui/app.slint:proxy-unfolding`：代理页展开、收起策略组时，卡片高度与其后各组 367ms 内平滑移动。
 - `common/protocol.dart:registerWindows` → `src/app_links.rs:register`：每次启动都登记三种链接，不再让给其他程序（用户 2026-12-14 确认按原版）。想换回时启动一次原版即可，直到本程序再次启动。
-- 差异：底栏各格等宽，原版按标签宽度分配；按下放大只用于启动按钮、国家徽标和底栏，原版用于多数按钮；策略组展开以近似的贝塞尔曲线代替临界阻尼弹簧，箭头仍分段转动；底栏没有玻璃材质。
-- 验证：`src/motion.rs`、`src/form_rows.rs` 的单元测试覆盖分步一致、拉伸与归位、拖动取消、悬停离开、行进出与中途取回；`--render-sheets-preview` 逐帧检查底栏悬停、移动、拖动，`--render-dashboard-preview` 检查启动按钮。未在真实窗口里观察流畅度。
+- `_DockLayout / _dockLayout` → `src/motion.rs:Layout`：五项（或四项）标题较长时各格按文字宽度分配，放不下时等量压缩，文字最小缩到 9 号；标题都短时仍等宽。
+- `ElasticPress / ElasticHover` → `ui/motion.slint:ElasticTouch`、`src/motion.rs:Stage::grab`：图标按钮、文字按钮与代理页分组标签悬停时略微放大，按下时放大并跟随指针拉伸，松开回弹。只改变绘制，不影响布局。
+- `theme_cross_fade.dart` → `src/main.rs:old_colours / fade_colours`：切换深浅色、主题色、配色风格或纯黑时，旧画面 200ms 淡出。
+- 转动的图标（策略组箭头、更新和加载指示）由 Rust 按 6° 一档重绘，不再按 90° 跳动（`src/motion.rs:turned`）。
+- 差异：策略组展开以近似的贝塞尔曲线代替临界阻尼弹簧；底栏没有玻璃材质；免责声明、启动失败页和正文查找的按钮没有弹性；换色时若有弹层打开，弹层本身直接变色。
+- 验证：`src/motion.rs`、`src/form_rows.rs` 的单元测试覆盖分步一致、拉伸与归位、拖动取消、悬停离开、行进出与中途取回；`--render-sheets-preview` 逐帧检查底栏悬停、移动、拖动，`--render-dashboard-preview` 检查启动按钮；另检查按钮悬停、按下与拉伸、俄文底栏、换色渐变和叠放的抽屉。未在真实窗口里观察流畅度。
+- 窗口尺寸或缩放变化时先收起打开的菜单（`src/hotkeys/ui.rs:close_menus`）：菜单所属控件若随宽窄切换消失，Slint 1.18.1 会在绘制中崩溃（“RefCell already borrowed”）。`--render-configuration-preview` 有回归检查。

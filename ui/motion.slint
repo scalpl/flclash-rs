@@ -1,18 +1,60 @@
 // What src/motion.rs moves: the floating bar's lens and its neighbours
 // (navigation_dock.dart) and the buttons under ElasticPress.
-export struct ElasticState { x: float, y: float, scale-x: float, scale-y: float }
+export struct ElasticState { ticket: int, x: float, y: float, scale-x: float, scale-y: float }
+// _DockLayout: a destination's cell and its lens, in pixels along the bar.
+export struct DockCell { start: float, size: float, lens: float }
 export global Motion {
     // Unset in previews, which draw everything at rest.
     in property <bool> live;
     in property <float> lens; in property <float> lift; in property <float> jelly;
-    in property <float> hover; in property <float> hover-show;
+    in property <float> lens-center; in property <float> lens-size;
+    in property <float> hover-center; in property <float> hover-size; in property <float> hover-show;
     in property <float> swell: 1; in property <float> pull;
     in property <[float]> parallax;
-    // 0: the start button, 1: the country badge.
-    in property <[ElasticState]> elastic: [{ scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }];
-    // The bar's width, height, inset, count and current destination.
-    callback select(float, float, float, int, int);
+    in property <[DockCell]> cells;
+    in property <float> label-scale: 1;
+    // 0: the start button, 1: the country badge, the rest lent by grab.
+    in property <[ElasticState]> elastic: [{ scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }, { scale-x: 1, scale-y: 1 }];
+    // The bar's width, height, count and current destination.
+    callback select(float, float, int, int);
+    // A destination's title and its width.
+    callback measure(int, float);
     // hover, exit, down, move, up or cancel at x; the destination picked, or -1.
     callback dock(string, float) -> int;
     callback press(int, string, float, float, float, float);
+    // A ticket on one of the states, which is its remainder by 8; 0 for none.
+    callback grab(int) -> int;
+    // "chevron", "spinner" or "refresh", turned by so many degrees.
+    pure callback turned(string, float) -> image;
+}
+
+// The software renderer turns images by quarters only, so one at another
+// angle is drawn anew.
+export component TurningIcon inherits Image {
+    in property <string> kind;
+    in property <angle> turn;
+    source: Motion.live ? Motion.turned(root.kind, root.turn / 1deg)
+        : root.kind == "chevron" ? @image-url("icons/chevron-down.svg") : root.kind == "spinner" ? @image-url("icons/spinner.svg") : @image-url("icons/refresh.svg");
+    transform-rotation: Motion.live ? 0deg : root.turn;
+}
+
+// ElasticPress with ElasticHover: the touch of a button that swells under the
+// pointer and stretches after it. The button draws itself by `state`; its
+// place in a layout stays as it is at rest.
+export component ElasticTouch inherits TouchArea {
+    property <int> ticket;
+    property <ElasticState> lent: Motion.elastic[Math.mod(root.ticket, 8)];
+    out property <bool> moving: root.ticket > 0 && root.lent.ticket == root.ticket;
+    out property <ElasticState> state: root.moving ? root.lent : { scale-x: 1, scale-y: 1 };
+    function tell(event: string) {
+        if event == "down" || event == "enter" { root.ticket = Motion.grab(root.ticket); }
+        if root.ticket > 0 { Motion.press(root.ticket, event, root.mouse-x / 1px, root.mouse-y / 1px, root.width / 1px, root.height / 1px); }
+    }
+    mouse-cursor: pointer;
+    changed has-hover => { if root.enabled || !root.has-hover { root.tell(root.has-hover ? "enter" : "exit"); } }
+    moved => { root.tell("move"); }
+    pointer-event(e) => {
+        if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { root.tell("down"); }
+        if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.tell("up"); }
+    }
 }

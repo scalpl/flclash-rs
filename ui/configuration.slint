@@ -3,7 +3,7 @@ import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
 import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
-import { Motion } from "motion.slint";
+import { ElasticTouch, Motion } from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { BannerLayer } from "banners.slint";
@@ -36,16 +36,21 @@ export struct ConfigurationRuleSetRow {id:string,label:string,behavior:string,ur
 export global Colors {in-out property <bool> dark;out property <color> card:dark ? Appearance.card-dark : Appearance.card-light;out property <color> side:dark ? Appearance.side-dark : Appearance.side-light;out property <color> text:dark ? Appearance.text-dark : Appearance.text-light;out property <color> muted:dark ? Appearance.muted-dark : Appearance.muted-light;out property <color> accent:dark ? Appearance.accent-dark : Appearance.accent-light;out property <color> on-accent:dark ? Appearance.on-accent-dark : Appearance.on-accent-light;out property <color> selected:dark ? Appearance.container-dark : Appearance.container-light;}
 component Button inherits Rectangle {
     in property <string> label;in property <bool> primary;in property <bool> enabled:true;callback clicked;
-    min-width:72px;min-height:36px;max-height:36px;border-radius:18px;background:primary ? Colors.accent : Colors.side;opacity:enabled ? 1 : 0.4;
-    HorizontalLayout {padding-left:14px;padding-right:14px;Text {text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
-    TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+    min-width:72px;min-height:36px;max-height:36px;opacity:enabled ? 1 : 0.4;
+    Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y;border-radius:self.height/2;background:primary ? Colors.accent : Colors.side;
+        if touch.moving: Text {width:parent.width;height:parent.height;text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale * min(touch.state.scale-x,touch.state.scale-y);}
+    }
+    HorizontalLayout {padding-left:14px;padding-right:14px;Text {visible:!touch.moving;text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
+    touch:=ElasticTouch {enabled:root.enabled;clicked=>{root.clicked();}}
 }
 component IconButton inherits Rectangle {
     in property <image> icon;in property <bool> enabled:true;in property <string> label;callback clicked;
-    width:36px;height:36px;border-radius:18px;background:touch.has-hover ? Colors.side : transparent;opacity:enabled ? 1 : 0.4;
+    width:36px;height:36px;opacity:enabled ? 1 : 0.4;
     accessible-role:button;accessible-label:label;accessible-action-default=>{if root.enabled {root.clicked();}}
-    Image {x:8px;y:8px;width:20px;height:20px;source:root.icon;colorize:Colors.text;}
-    touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+    Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y;border-radius:min(self.width,self.height)/2;background:touch.has-hover ? Colors.side : transparent;
+        Image {width:20px*touch.state.scale-x;height:20px*touch.state.scale-y;image-fit:fill;source:root.icon;colorize:Colors.text;}
+    }
+    touch:=ElasticTouch {enabled:root.enabled;clicked=>{root.clicked();}}
 }
 component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;min-width:0px;}
 // rules.dart _handleSelectedType: every rule type over what it matches.
@@ -424,6 +429,8 @@ export component FieldPage inherits Rectangle {
     }
 }
 export component ConfigurationView inherits Rectangle {
+    // A sheet stands over the one this view is in.
+    out property <bool> stacked:exit-picker.is-open || rule-editor.is-open || is-dialog.is-open || rs-url-popup.is-open || rs-options.is-open || dialer-popup.is-open || presets-popup.is-open || filter-editor.is-open;
     // Where its popup stands in the window, for the banners over it.
     in property <length> origin-x;in property <length> origin-y;
     in property <bool> custom-profile;
@@ -1012,7 +1019,7 @@ export component ConfigurationView inherits Rectangle {
     }
     // ExitsSection._handleSelect: default, then basic targets, groups, nodes.
     exit-picker:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"exit-picker";fill:Colors.card;dismiss=>{if !root.busy {root.exit-visible=false;Sheets.leave(self.name);}}closed=>{exit-picker.close();}VerticalLayout {padding:20px;spacing:10px;
+        SheetFrame {name:"exit-picker";above:true;fill:Colors.card;dismiss=>{if !root.busy {root.exit-visible=false;Sheets.leave(self.name);}}closed=>{exit-picker.close();}VerticalLayout {padding:20px;spacing:10px;
             HorizontalLayout {Label {text:root.exit-name;font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
                 IconButton {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{root.exit-visible=false;Sheets.leave("exit-picker");}}
             }
@@ -1034,7 +1041,7 @@ export component ConfigurationView inherits Rectangle {
         BannerLayer { }
     }
     rule-editor:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"rule-editor";fill:Colors.card;side:false;card-height:560px;dismiss=>{if !root.busy {Sheets.leave(self.name);}}closed=>{rule-editor.close();}VerticalLayout {padding:20px;spacing:12px;
+        SheetFrame {name:"rule-editor";above:true;fill:Colors.card;side:false;card-height:560px;dismiss=>{if !root.busy {Sheets.leave(self.name);}}closed=>{rule-editor.close();}VerticalLayout {padding:20px;spacing:12px;
             Label {text:root.draft-rule-id=="" ? @tr("添加规则") : @tr("编辑规则");font-size: 20px * Appearance.text-scale;font-weight:700;}
             ScrollView {vertical-stretch:1;VerticalLayout {spacing:10px;
                 Label {text:@tr("类型");}RuleTypePicker {enabled:!root.busy;types:root.actions;value:root.draft-action;selected(v)=>{root.draft-action=v;}}
@@ -1105,7 +1112,7 @@ export component ConfigurationView inherits Rectangle {
         }
     }
     is-dialog:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"is-dialog";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:is-body.preferred-height;fit:is-body.preferred-height;dismiss=>{if !root.busy {root.is-visible=false;Sheets.leave(self.name);}}closed=>{is-dialog.close();}is-body:=VerticalLayout {padding:20px;spacing:10px;
+        SheetFrame {name:"is-dialog";above:true;fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:is-body.preferred-height;fit:is-body.preferred-height;dismiss=>{if !root.busy {root.is-visible=false;Sheets.leave(self.name);}}closed=>{is-dialog.close();}is-body:=VerticalLayout {padding:20px;spacing:10px;
             Label {text:root.is-mode=="import" ? @tr("通过URL导入") : @tr("选项");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.is-name;placeholder-text:root.is-remote ? @tr("可选") : @tr("必填");}
@@ -1148,7 +1155,7 @@ export component ConfigurationView inherits Rectangle {
     }
     // showNamedUrlsForm(importUrl): a name and url, or a batch of urls.
     rs-url-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"rs-url-popup";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-url-body.preferred-height;fit:rs-url-body.preferred-height;dismiss=>{if !root.busy {root.rs-url-visible=false;Sheets.leave(self.name);}}closed=>{rs-url-popup.close();}rs-url-body:=VerticalLayout {padding:20px;spacing:10px;
+        SheetFrame {name:"rs-url-popup";above:true;fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-url-body.preferred-height;fit:rs-url-body.preferred-height;dismiss=>{if !root.busy {root.rs-url-visible=false;Sheets.leave(self.name);}}closed=>{rs-url-popup.close();}rs-url-body:=VerticalLayout {padding:20px;spacing:10px;
             HorizontalLayout {Label {text:root.rs-url-batch ? @tr("批量导入") : @tr("通过URL导入");font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}Button {label:root.rs-url-batch ? @tr("单个导入") : @tr("批量导入");enabled:!root.busy;clicked=>{if !root.rs-url-batch && root.rs-urls=="" {root.rs-urls=root.rs-url;}root.rs-url-batch=!root.rs-url-batch;}}}
             if !root.rs-url-batch: Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if !root.rs-url-batch: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-url-label;placeholder-text:@tr("可选");}
@@ -1164,7 +1171,7 @@ export component ConfigurationView inherits Rectangle {
     }
     // _ProviderForm: the name, and the url of a remote set.
     rs-options:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"rs-options";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-options-body.preferred-height;fit:rs-options-body.preferred-height;dismiss=>{if !root.busy {root.rs-options-visible=false;Sheets.leave(self.name);}}closed=>{rs-options.close();}rs-options-body:=VerticalLayout {padding:20px;spacing:10px;
+        SheetFrame {name:"rs-options";above:true;fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-options-body.preferred-height;fit:rs-options-body.preferred-height;dismiss=>{if !root.busy {root.rs-options-visible=false;Sheets.leave(self.name);}}closed=>{rs-options.close();}rs-options-body:=VerticalLayout {padding:20px;spacing:10px;
             Label {text:@tr("选项");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-option-label;placeholder-text:@tr("必填");}
@@ -1178,7 +1185,7 @@ export component ConfigurationView inherits Rectangle {
     }
     // dialers.dart _handleSelect: SelectionSheet of 无, 本地代理 and 策略组.
     dialer-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"dialer-popup";fill:Colors.card;dismiss=>{if !root.busy {Sheets.leave(self.name);}}closed=>{dialer-popup.close();}VerticalLayout {padding:20px;spacing:8px;
+        SheetFrame {name:"dialer-popup";above:true;fill:Colors.card;dismiss=>{if !root.busy {Sheets.leave(self.name);}}closed=>{dialer-popup.close();}VerticalLayout {padding:20px;spacing:8px;
             Label {text:@tr("拨号代理");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:root.dialer-proxy;color:Colors.muted;overflow:elide;}
             ListView {vertical-stretch:1;for o in root.dialer-options: Rectangle {height:o.providers=="header" ? 32px : 48px;border-radius:14px;background:o.providers!="header" && o.key==root.dialer-current ? Colors.selected : o.providers!="header" && dialer-touch.has-hover ? Colors.side : transparent;
@@ -1193,7 +1200,7 @@ export component ConfigurationView inherits Rectangle {
         BannerLayer { }
     }
     presets-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"presets-popup";fill:Colors.card;dismiss=>{if !root.busy {root.presets-visible=false;Sheets.leave(self.name);}}closed=>{presets-popup.close();}VerticalLayout {padding:20px;spacing:8px;
+        SheetFrame {name:"presets-popup";above:true;fill:Colors.card;dismiss=>{if !root.busy {root.presets-visible=false;Sheets.leave(self.name);}}closed=>{presets-popup.close();}VerticalLayout {padding:20px;spacing:8px;
             Label {text:@tr("快捷操作");font-size: 20px * Appearance.text-scale;font-weight:700;}
             ScrollView {vertical-stretch:1;VerticalLayout {spacing:6px;padding-right:12px;
                 for key[i] in root.preset-keys: Rectangle {height:preset-text.preferred-height + 16px;border-radius:14px;background:preset-touch.has-hover ? Colors.side : transparent;
@@ -1223,7 +1230,7 @@ export component ConfigurationView inherits Rectangle {
         BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
     }
     filter-editor:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"filter-editor";fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:filter-body.preferred-height;fit:filter-body.preferred-height;dismiss=>{if !root.busy {root.filter-visible=false;Sheets.leave(self.name);}}closed=>{filter-editor.close();}filter-body:=VerticalLayout {padding:20px;spacing:10px;
+        SheetFrame {name:"filter-editor";above:true;fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:filter-body.preferred-height;fit:filter-body.preferred-height;dismiss=>{if !root.busy {root.filter-visible=false;Sheets.leave(self.name);}}closed=>{filter-editor.close();}filter-body:=VerticalLayout {padding:20px;spacing:10px;
             Label {text:root.filter-except=="" ? @tr("添加") : @tr("编辑");font-size: 20px * Appearance.text-scale;font-weight:700;}
             Label {text:@tr("标签");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-label;placeholder-text:@tr("必填");}

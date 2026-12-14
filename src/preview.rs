@@ -1187,6 +1187,8 @@ fn configuration_examples(
     dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     crate::configuration_ui::install_rule_search(app);
+    // The section's menu.
+    const SECTION: (f32, f32) = (311.0, 118.0);
     // dialers.dart: the first proxy row and the sheet's 无.
     const DIALER_ROW: f32 = 212.0;
     const DIALER_OPTION: (f32, f32) = (900.0, 110.0);
@@ -1854,6 +1856,16 @@ sniffer: {enable: true, sniff: {TLS: {ports: ['443']}}, skip-domain: ['+.push.ap
     frame(app, surface, dir, "configuration-custom-dialers-narrow")?;
     click(200.0, DIALER_ROW + 66.0 + 42.0);
     frame(app, surface, dir, "configuration-custom-dialers-sheet-narrow")?;
+    // Pulled up, it has the sheet under it shrink back.
+    let wheel = |delta_y: f32| {
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(200.0, 345.0), delta_x: 0.0, delta_y });
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        slint::platform::update_timers_and_animations();
+    };
+    wheel(-60.0);
+    assert!(app.global::<crate::Sheets>().get_cover() > 0.99);
+    frame(app, surface, dir, "configuration-custom-dialers-sheet-tall")?;
+    wheel(60.0);
     // Picking the current dialer only closes the sheet.
     let sent = calls.borrow().len();
     click(200.0, 588.0);
@@ -2329,6 +2341,14 @@ password: p
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);
+    // The narrow window has the section's menu elsewhere, so an open one
+    // closes before its window changes size.
+    click(SECTION.0, SECTION.1);
+    frame(app, surface, dir, "configuration-custom-section-menu")?;
+    let menus = || slint::private_unstable_api::re_exports::WindowInner::from_pub(app.window()).active_popups().len();
+    let open = menus();
+    crate::hotkeys::ui::close_menus(app);
+    assert_eq!(menus() + 1, open, "only the menu closes, not the dialog under it");
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -4141,6 +4161,59 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     send(WindowEvent::PointerExited);
     settled("dock-dragged")?;
     assert_eq!(app.get_page(), 1, "a drag ends on the destination under it");
+
+    // ElasticPress on a button: hovered, pressed, pulled and let go.
+    const ADD_BUTTON: (f32, f32) = (861.0, 48.0);
+    app.set_page(2);
+    surface.set_size(PhysicalSize::new(900, 700));
+    settled("button-rest")?;
+    let moved = |x: f32, y: f32| send(WindowEvent::PointerMoved { position: at(x, y) });
+    let run = |steps: u32| {
+        for _ in 0..steps {
+            wait(16);
+            slint::platform::update_timers_and_animations();
+        }
+    };
+    moved(ADD_BUTTON.0, ADD_BUTTON.1);
+    run(30);
+    look("button-hover")?;
+    send(WindowEvent::PointerPressed { position: at(ADD_BUTTON.0, ADD_BUTTON.1), button: Left });
+    run(20);
+    look("button-pressed")?;
+    moved(ADD_BUTTON.0 + 40.0, ADD_BUTTON.1 + 20.0);
+    run(20);
+    look("button-pulled")?;
+    let held = |app: &AppWindow| app.global::<crate::Motion>().get_elastic().iter().filter(|e| e.ticket > 0).count();
+    assert_eq!(held(&app), 1);
+    send(WindowEvent::PointerReleased { position: at(ADD_BUTTON.0 + 40.0, ADD_BUTTON.1 + 20.0), button: Left });
+    send(WindowEvent::PointerExited);
+    settled("button-released")?;
+    assert_eq!(held(&app), 0, "it lies still again");
+
+    // Titles too long for even cells, as the narrow window first shows them.
+    crate::apply_locale(&app, Some("ru"));
+    for width in [380, 560] {
+        surface.set_size(PhysicalSize::new(width, 740));
+        settled(&format!("dock-titles-{width}"))?;
+    }
+    crate::apply_locale(&app, Some("zh_CN"));
+
+    // ThemeCrossFade: half way from the light window to the dark one.
+    let mut appearance = crate::appearance::Appearance::default();
+    assert!(crate::old_colours(&app, false, &appearance).is_none(), "nothing to fade from yet");
+    assert!(crate::old_colours(&app, false, &appearance).is_none(), "the same colours");
+    appearance.primary_color = Some(0xFF2E_7D32);
+    let picture = crate::old_colours(&app, true, &appearance).expect("new colours");
+    app.set_dark(true);
+    crate::apply_appearance(&app, &appearance);
+    PACE.set(40);
+    crate::fade_colours(&app, picture);
+    for n in 0..4 {
+        wait(1500);
+        look(&format!("theme-fade-{n}"))?;
+    }
+    PACE.set(1);
+    settled("theme-faded")?;
     Ok(())
 }
 

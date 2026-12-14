@@ -1360,6 +1360,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             if s.settings_revision != settings_revision {
                 settings_revision = s.settings_revision;
+                let faded = old_colours(&window, s.settings.dark, &s.settings.appearance);
                 hotkey_poll
                     .borrow_mut()
                     .update(&window, s.settings.hotkeys.clone());
@@ -1436,6 +1437,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_hide_timeouts(s.settings.hide_timeouts);
                 window.set_override_text(s.override_text.into());
                 apply_appearance(&window, &s.settings.appearance);
+                if let Some(picture) = faded {
+                    fade_colours(&window, picture);
+                }
                 let net = &s.settings.network;
                 window.set_net_bypass(net.bypass_domain.join("\n").into());
                 window.set_net_pac_mode(net.pac_mode);
@@ -1920,6 +1924,30 @@ fn apply_locale(window: &AppWindow, locale: Option<&str>) -> &'static str {
     let global = window.global::<I18n>();
     global.set_revision(global.get_revision() + 1);
     code
+}
+
+/// ThemeCrossFade: what the window shows, when `dark` and `appearance` are
+/// about to colour it anew and it is there to be seen.
+fn old_colours(window: &AppWindow, dark: bool, appearance: &appearance::Appearance) -> Option<slint::Image> {
+    type Scheme = (bool, bool, Option<u32>, &'static str);
+    thread_local! {
+        static SHOWN: std::cell::RefCell<Option<Scheme>> = const { std::cell::RefCell::new(None) };
+    }
+    let scheme = (dark, dark && appearance.pure_black, appearance.primary_color, appearance.color_style.key());
+    let before = SHOWN.replace(Some(scheme));
+    if before.is_none_or(|before| before == scheme) || !motion::enabled() || !window.window().is_visible() {
+        return None;
+    }
+    window.window().take_snapshot().ok().map(slint::Image::from_rgba8)
+}
+fn fade_colours(window: &AppWindow, picture: slint::Image) {
+    window.invoke_fade_from(picture);
+    let weak = window.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(220), move || {
+        if let Some(window) = weak.upgrade() {
+            window.invoke_fade_done(slint::Image::default());
+        }
+    });
 }
 
 fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {

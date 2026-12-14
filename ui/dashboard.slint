@@ -1,4 +1,4 @@
-import { ElasticState, Motion } from "motion.slint";
+import { ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
 import { I18n } from "i18n.slint";
@@ -177,11 +177,13 @@ component CardButton inherits Rectangle {
     accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled && !root.spinning;
     accessible-action-default => { if root.enabled && !root.spinning { root.clicked(); } }
     Rectangle {
-        y: (parent.height - 32px) / 2; width: 32px; height: 32px; border-radius: 16px;
-        background: touch.has-hover && root.enabled && !root.spinning ? LiveColors.block : transparent;
-        if root.spinning: Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/spinner.svg"); colorize: Colors.muted; transform-rotation: mod(animation-tick(), 1s) / 1s * 360deg; }
-        if !root.spinning: Image { x: 7px; y: 7px; width: 18px; height: 18px; source: root.icon; colorize: Colors.muted; opacity: root.enabled ? 1 : 0.4; }
-        touch := TouchArea { enabled: root.enabled && !root.spinning; mouse-cursor: pointer; clicked => { root.clicked(); } }
+        y: (parent.height - 32px) / 2; width: 32px; height: 32px;
+        Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y; border-radius: min(self.width, self.height) / 2;
+            background: touch.has-hover && root.enabled && !root.spinning ? LiveColors.block : transparent;
+        if root.spinning: TurningIcon { width: 18px; height: 18px; kind: "spinner"; colorize: Colors.muted; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
+        if !root.spinning: Image { width: 18px * touch.state.scale-x; height: 18px * touch.state.scale-y; image-fit: fill; source: root.icon; colorize: Colors.muted; opacity: root.enabled ? 1 : 0.4; }
+        }
+        touch := ElasticTouch { enabled: root.enabled && !root.spinning; mouse-cursor: pointer; clicked => { root.clicked(); } }
     }
 }
 
@@ -849,12 +851,14 @@ component SheetButton inherits Rectangle {
     in property <bool> spinning;
     in property <bool> enabled: true;
     callback clicked;
-    width: 40px; height: 40px; border-radius: 20px; background: touch.has-hover && root.enabled ? LiveColors.block : transparent;
+    width: 40px; height: 40px;
     accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled && !root.spinning;
     accessible-action-default => { if root.enabled && !root.spinning { root.clicked(); } }
-    if root.spinning: Image { width: 20px; height: 20px; source: @image-url("icons/spinner.svg"); colorize: Colors.muted; transform-rotation: mod(animation-tick(), 1s) / 1s * 360deg; }
-    if !root.spinning: Image { width: 22px; height: 22px; source: root.icon; colorize: Colors.text; opacity: root.enabled ? 1 : 0.4; }
-    touch := TouchArea { enabled: root.enabled && !root.spinning; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y; border-radius: min(self.width, self.height) / 2; background: touch.has-hover && root.enabled ? LiveColors.block : transparent;
+    if root.spinning: TurningIcon { width: 20px; height: 20px; kind: "spinner"; colorize: Colors.muted; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
+    if !root.spinning: Image { width: 22px * touch.state.scale-x; height: 22px * touch.state.scale-y; image-fit: fill; source: root.icon; colorize: Colors.text; opacity: root.enabled ? 1 : 0.4; }
+    }
+    touch := ElasticTouch { enabled: root.enabled && !root.spinning; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 component SectionTitle inherits HorizontalLayout {

@@ -258,6 +258,16 @@ fn shortcut(key: &WinitKey, physical: PhysicalKey, control: bool, plain: bool, r
         _ => None,
     }
 }
+/// A menu closes as its window changes size. The new size may take away what
+/// the menu hangs from, and Slint panics when that happens while it draws.
+pub fn close_menus(window: &AppWindow) {
+    use slint::private_unstable_api::re_exports::{PopupClosePolicy, WindowInner};
+    let inner = WindowInner::from_pub(window.window());
+    let menu = || inner.active_popups().last().is_some_and(|p| p.close_policy != PopupClosePolicy::NoAutoClose);
+    while menu() {
+        inner.close_top_popup();
+    }
+}
 fn run_shortcut(window: &AppWindow, shortcut: Shortcut) -> EventResult {
     use slint::private_unstable_api::re_exports::WindowInner;
     use slint::private_unstable_api::re_exports::PopupClosePolicy;
@@ -356,6 +366,10 @@ pub fn install(
         };
         let mut c = controller.borrow_mut();
         match event {
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                drop(c);
+                close_menus(&w);
+            }
             WindowEvent::ModifiersChanged(mods) => {
                 let s = mods.state();
                 c.modifiers = [

@@ -22,6 +22,8 @@ export global Sheets {
     in-out property <string> leaving;
     // Put back where it stood, when its window changed under it.
     in-out property <bool> still;
+    // How far the sheet over another has risen to its tallest stop.
+    in-out property <float> cover;
     // Unset, as in a preview, a sheet is there and gone at once.
     pure callback animated() -> bool;
     public function leave(name: string) { self.leaving = name; }
@@ -41,6 +43,9 @@ export component SheetFrame inherits Rectangle {
     in property <color> fill: Banners.dark ? Appearance.page-dark : Appearance.page-light;
     // A form taller than the sheet: the wheel scrolls it, a drag moves the sheet.
     in property <bool> scrolls;
+    // It opens over another sheet, which shrinks back behind it by `covered`.
+    in property <bool> above;
+    in property <float> covered;
     // A tap outside, or a drag past the foot. The owner leaves, or asks first.
     callback dismiss();
     callback closed();
@@ -141,23 +146,30 @@ export component SheetFrame inherits Rectangle {
         // Read first, or its first value is the one it should glide to.
         if Sheets.still { root.stop = 0; root.present = true; }
         else if Sheets.animated() && root.slide < 1 { root.present = true; if Sheets.narrow { root.settle(0, 0); } }
+        if root.above { Sheets.cover = root.covering; }
     }
     // A window pulled across the breakpoint while the sheet is open.
+    property <float> covering: Sheets.narrow && root.above ? clamp(root.shown / max(1, root.shortest), 0, 1) * root.reach : 0;
+    changed covering => { if root.above { Sheets.cover = root.covering; } }
     changed low => { if !root.going { root.moving = false; root.held = false; root.stop = 0; } }
 
     // ColorScheme.modalScrim, as far as the sheet is up.
-    background: (Banners.dark ? #0000007a : #00000033).with-alpha((Banners.dark ? 0.48 : 0.2) * (Sheets.narrow ? clamp(root.shown / max(1, root.shortest), 0, 1) : root.slide));
+    background: (Banners.dark ? #0000007a : #00000033).with-alpha((Banners.dark ? 0.48 : 0.2) * (Sheets.narrow ? clamp(root.shown / max(1, root.shortest), 0, 1) * (root.above ? 0.6 : 1) : root.slide));
     TouchArea { clicked => { if !root.going { root.dismiss(); } } scroll-event(e) => { return accept; } }
 
     // At the shortest stop the sheet floats clear of the window's edges.
     property <float> reach: root.tallest - root.shortest < 1 ? 1 : clamp((root.shown - root.shortest) / (root.tallest - root.shortest), 0, 1);
     property <length> float: 8px * (1 - root.reach);
+    // stackedSheetScale and stackedSheetPeek. The renderer cannot scale the
+    // content, which the sheet over it covers but for its top edge.
+    property <float> back: Sheets.narrow ? clamp(root.covered, 0, 1) * root.reach : 0;
+    property <length> tuck: root.width * (1 - 0.9204) / 2 * root.back;
     out property <length> content-width: Sheets.narrow ? root.width - 16px : root.side ? clamp(root.width * 0.4, 360px, 560px) : min(root.card-width, root.width - 2 * root.margin);
     panel := Rectangle {
-        x: Sheets.narrow ? root.float : root.side ? root.width - self.width * root.slide : (root.width - self.width) / 2;
-        y: Sheets.narrow ? root.height - root.shown * 1px : root.side ? 0px : (root.height - self.height) / 2;
-        width: Sheets.narrow ? root.width - 2 * root.float : root.content-width;
-        height: Sheets.narrow ? max(root.shown, root.shortest) * 1px - root.float : root.side ? root.height : min(root.card-height, root.height - 2 * root.margin);
+        x: Sheets.narrow ? root.float + root.tuck : root.side ? root.width - self.width * root.slide : (root.width - self.width) / 2;
+        y: Sheets.narrow ? root.height - root.shown * 1px - 10px * root.back : root.side ? 0px : (root.height - self.height) / 2;
+        width: Sheets.narrow ? root.width - 2 * (root.float + root.tuck) : root.content-width;
+        height: Sheets.narrow ? max(root.shown, root.shortest) * 1px - root.float + 10px * root.back : root.side ? root.height : min(root.card-height, root.height - 2 * root.margin);
         background: root.fill;
         opacity: Sheets.narrow || root.side ? 1 : root.slide;
         border-top-left-radius: Sheets.narrow || !root.side ? 28px : 0px; border-top-right-radius: self.border-top-left-radius;
@@ -190,8 +202,8 @@ export component SheetFrame inherits Rectangle {
             }
         }
         // Laid out at one width, so that its height does not hang on the stop.
-        Flickable { x: (parent.width - self.width) / 2; y: 0px; width: root.content-width; height: parent.height; interactive: false;
-            content-width: self.width; content-height: root.scrolls ? max(self.height, root.fit) : self.height;
+        Flickable { x: (parent.width - self.width) / 2; y: 0px; width: min(root.content-width, parent.width); height: parent.height; interactive: false;
+            content-width: root.content-width; content-height: root.scrolls ? max(self.height, root.fit) : self.height;
             @children
         }
         // SheetDragHandle.
