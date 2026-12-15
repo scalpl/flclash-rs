@@ -69,6 +69,8 @@ jobs:
               $text = ($lines[$i..([Math]::Min($i + 25, $lines.Count - 1))] -join '%0A') -replace '::', ': :'
               Write-Host "::error::$text"
             }
+            $probe = (& x86_64-w64-mingw32-gcc -v 2>&1; "exit $LASTEXITCODE"; & ld -v 2>&1; "exit $LASTEXITCODE"; where.exe x86_64-w64-mingw32-gcc ld gcc 2>&1) -join '%0A'
+            Write-Host "::error::linker probe%0A$probe"
             if (-not $starts) { Write-Host "::error::$(($lines | Select-Object -Last 30) -join '%0A')" }
             exit 1
           }

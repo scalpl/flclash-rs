@@ -6,6 +6,11 @@ if (Test-Path (Join-Path $localCargo 'bin\cargo.exe')) {
     $env:RUSTUP_HOME = $localRustup
     $env:PATH = (Join-Path $localCargo 'bin') + ';' + $env:PATH
     $toolchainBin = Join-Path $localRustup 'toolchains\stable-x86_64-pc-windows-gnu\lib\rustlib\x86_64-pc-windows-gnu\bin\self-contained'
+    if ($env:GITHUB_ACTIONS) {
+        # The runner ships other MinGW and Strawberry Perl toolchains whose DLLs
+        # break the linker of the self-contained one.
+        $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and $_ -notmatch '(?i)mingw|strawberry|msys' }) -join ';'
+    }
     $env:PATH = $toolchainBin + ';' + $env:PATH
     $mingwBin = Join-Path $projectRoot '.dev\mingw-tools\mingw64\bin'
     if (Test-Path $mingwBin) { $env:PATH = $mingwBin + ';' + $env:PATH }
