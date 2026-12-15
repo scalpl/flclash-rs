@@ -1402,6 +1402,26 @@ impl Worker {
         }
         Ok(())
     }
+    /// setup.dart requestAdmin before a core of ours starts with the TUN
+    /// on: the helper is installed with one UAC prompt if it is not ready;
+    /// a refusal turns the switch off (tunAuthorizationFailed) and the core
+    /// starts without it.
+    fn authorize_tun(&mut self) -> Result<()> {
+        if !self.settings.network.tun_enable || crate::platform::is_elevated() {
+            return Ok(());
+        }
+        let authorized = if self.settings.event_core {
+            crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包").and_then(|core| crate::helper_client::authorize(&core).map(|_| ()))
+        } else {
+            Err(anyhow::anyhow!("自定义 mihomo 内核需以管理员身份运行本程序"))
+        };
+        if let Err(error) = authorized {
+            self.settings.network.tun_enable = false;
+            self.store.save_settings(&self.settings)?;
+            self.notices.error(format!("虚拟网卡授权失败，已关闭。{error:#}"));
+        }
+        Ok(())
+    }
     fn reload_profile(&self, payload: &str, id: &str) -> Result<()> {
         self.api()?.reload_profile(
             payload,
@@ -1960,6 +1980,7 @@ impl Worker {
                 if api.get(&["version"]).is_ok() {
                     bail!("此地址已有内核运行，请直接点击连接内核");
                 }
+                self.authorize_tun()?;
                 let runtime = self.store.runtime(&self.settings)?;
                 self.group_order = std::fs::read(&runtime)
                     .ok()
@@ -2100,6 +2121,10 @@ impl Worker {
                     } else {
                         "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
                     });
+                }
+                if self.settings.network.tun_enable != now {
+                    self.settings.network.tun_enable = now;
+                    self.store.save_settings(&self.settings)?;
                 }
             }
             "system-proxy" => {

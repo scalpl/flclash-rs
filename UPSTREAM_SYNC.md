@@ -580,3 +580,9 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 差异：AppId、程序名、数据目录与原版分开，两者可并存；卸载时只清理指向本安装目录的开机启动项与链接登记。
 - 发布时须上传 `scripts\package.ps1` 生成的三个文件：安装包、便携 zip 和 SHA256SUMS。缺少后者时安装版无法自更新。
 - 验证：本地回环服务器测试覆盖校验通过、内容不符、缺少校验和、取消与落盘后被改动；迁移由单元测试覆盖；`--render-backup-preview` 检查对话框、卡片、进度与按钮。没有实际运行过安装程序、授权提示、更新后重新打开和卸载。
+
+## 虚拟网卡开关保留与自有图标（2026-12-15）
+
+- `models/clash_config.dart:PatchClashConfig.tun.enable`、`common/task.dart`（realPatchConfig.tun.coreJson）、`providers/actions/setup.dart:requestAdmin` → `src/network.rs:Network.tun_enable / after_overrides`、worker `tun` 与 `authorize_tun`。虚拟网卡开关随设置保存并写入每次生成的运行配置；此前只用 PATCH 打开，切换配置、保存网络或覆写设置、模块规则变化等重载后会被关闭。本程序启动内核时若开关开着而助手服务未就绪，按原版先请求一次管理员授权，拒绝则关闭开关并提示。
+- 差异：导入原版备份时不恢复虚拟网卡开关。
+- 图标（用户 2026-12-15 要求与原版区分，原版没有对应改动）：`ui/icons/app_icon.ico / app_icon.png` 改为橙红圆角方块与白色双箭头；托盘 `ui/tray/status_1..3.ico` 用同一双箭头，按原版 getTrayIcon 的三种状态取灰 / 蓝 / 青。原版的 status_4 未使用，同样替换以免遗留原版图形。

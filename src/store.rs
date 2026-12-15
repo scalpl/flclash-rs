@@ -1105,6 +1105,16 @@ tun:
         assert_eq!(custom["tun"]["mtu"].as_u64(), Some(9000));
         assert_eq!(custom["tun"]["strict-route"].as_bool(), Some(true));
         assert_eq!(custom["ipv6"].as_bool(), Some(true));
+        // The profile's own `enable` never turns the TUN on; the app's switch
+        // does, and every rewrite keeps it over isolate_network's off.
+        assert_eq!((normal["tun"]["enable"].as_bool(), custom["tun"]["enable"].as_bool()), (Some(false), Some(false)));
+        let mut on = Settings { secret: "s".into(), managed_port: Some(17890), ..Default::default() };
+        on.network.tun_enable = true;
+        for custom in [false, true] {
+            let profile = Profile { id: "1".into(), custom, ..Default::default() };
+            let yaml: serde_yaml::Value = serde_yaml::from_slice(&store.runtime_with_profiles(&on, raw, &profile, &[]).unwrap()).unwrap();
+            assert_eq!(yaml["tun"]["enable"].as_bool(), Some(true));
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 }

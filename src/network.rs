@@ -110,6 +110,10 @@ pub struct Network {
     pub disable_keep_alive: bool,
     pub keep_alive_idle: u64,
     pub keep_alive_interval: u64,
+    /// patchClashConfig.tun.enable: every runtime the app writes carries
+    /// the switch, so reloading a profile or settings keeps the TUN as it
+    /// was.
+    pub tun_enable: bool,
 }
 
 impl Default for Network {
@@ -127,6 +131,7 @@ impl Default for Network {
             disable_keep_alive: false,
             keep_alive_idle: 15,
             keep_alive_interval: 30,
+            tun_enable: false,
         }
     }
 }
@@ -258,6 +263,8 @@ impl Network {
             yaml["tun"] = Mapping::new().into();
         }
         let tun = &mut yaml["tun"];
+        // realPatchConfig.tun.coreJson, over isolate_network's off.
+        tun["enable"] = self.tun_enable.into();
         tun["device"] = DEVICE.into();
         tun["stack"] = self.stack.clone().into();
         tun["auto-route"] = true.into();
@@ -308,6 +315,11 @@ mod tests {
         assert_eq!(y["keep-alive-idle"], 15);
         assert_eq!(y["tun"]["stack"], "mips");
         assert_eq!(y["tun"]["auto-detect-interface"], true);
+        assert_eq!(y["tun"]["enable"], false);
+        // A reload keeps the switch the user turned on.
+        let mut on: Value = serde_yaml::from_str("tun: {enable: false}\n").unwrap();
+        Network { tun_enable: true, ..Default::default() }.after_overrides(&mut on);
+        assert_eq!(on["tun"]["enable"], true);
         let routes = y["tun"]["route-exclude-address"].as_sequence().unwrap();
         assert_eq!(routes[0], "100.64.0.0/10");
         assert_eq!(routes.len(), 1 + PRIVATE_ROUTE_ADDRESS.len());
