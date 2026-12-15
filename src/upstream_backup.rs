@@ -795,6 +795,9 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(v) = field(props, "bypassPrivateRoute") {
         network.bypass_private_route = v;
     }
+    if let Some(v) = field(props, "systemProxy") {
+        network.system_proxy = v;
+    }
     if let Some(auth) = props.get("authentication") {
         if let Some(v) = field(auth, "enable") {
             network.authentication.enable = v;

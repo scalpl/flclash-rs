@@ -593,3 +593,8 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 问题统计按原版：策略组（group_form）、规则（rule_form::issue）、拨号代理（proxy_dialers）、已启用 DNS 中 `#代理` 指向不存在的策略组 / 节点、已启用 NTP 的 dialer-proxy 不存在；外部资源缺失只标在该行。
 - 本地节点不再作为单个配置的分类：它们由各自定义配置共用，入口在进阶配置“代理”，与原版 advanced.dart 一致。
 - 适配：原版标题菜单的“重命名 / 运行配置”仍在配置卡片菜单；导入按钮放在策略组标题旁，下拉菜单随按钮位置弹出。
+
+## 系统代理开关持久保存（2026-12-15）
+
+- `models/config.dart:NetworkProps.systemProxy`（默认 true）、`common/proxy.dart:SystemProxyQueue.apply`（isStart && systemProxy）、`providers/actions/system.dart:updateSystemProxy`、`upstream backup networkProps.systemProxy` → `src/network.rs:Network.system_proxy`、worker `system-proxy` 与 `apply_system_proxy`。开关现在是设置：随时可切换并保存，本程序启动的内核运行时按它设置系统代理，停止时撤销而不改开关；仪表盘、网络页和托盘显示开关本身。旧设置没有该字段时按原版默认视为开启，因此升级后首次启动内核会自动设置系统代理。原版备份导入 / 导出带上 systemProxy。
+- 适配：连接到外部本地内核时，切换开关仍即时设置系统代理，但连接时不自动应用；按需暂停期间不重新应用。设置失败以错误横幅提示，内核保持运行。

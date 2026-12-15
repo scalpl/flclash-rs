@@ -672,7 +672,7 @@ component MobileCard inherits VerticalLayout {
     }
     if root.card=="networkSpeed": NetworkSpeedCard {}
     if root.card=="outboundMode": ModeCard {mode:root.state.mode;enabled:root.state.connected && !root.state.busy;choose(mode)=>{root.act("mode",mode);}}
-    if root.card=="networkTakeover": TakeoverCard {port:root.state.port;system-proxy:root.state.system-proxy;proxy-enabled:!root.state.busy && (root.state.connected || root.state.system-proxy);tun:root.state.tun;tun-enabled:root.state.connected && !root.state.busy;
+    if root.card=="networkTakeover": TakeoverCard {port:root.state.port;system-proxy:root.state.system-proxy;proxy-enabled:!root.state.busy;tun:root.state.tun;tun-enabled:root.state.connected && !root.state.busy;
         toggle-proxy=>{root.act("system-proxy","");}
         toggle-tun=>{root.act("tun","");}
     }
@@ -2404,7 +2404,7 @@ export component AppWindow inherits Window {
                             }
                             TakeoverTile {x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
                                 icon:@image-url("icons/shuffle.svg");title:@tr("系统代理");on:root.proxy-port=="—" ? @tr("已开启") : @tr("端口 {}", root.proxy-port);
-                                checked:root.system-proxy;enabled:!root.busy && (root.connected || root.system-proxy);toggled=>{root.action("system-proxy");}
+                                checked:root.system-proxy;enabled:!root.busy;toggled=>{root.action("system-proxy");}
                             }
                             TakeoverTile {x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
                                 icon:@image-url("icons/vpn.svg");title:@tr("虚拟网卡");on:@tr("已开启");
@@ -3009,7 +3009,7 @@ export component AppWindow inherits Window {
                 if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     Heading { text: @tr("系统"); }
                     Card { height: net-card-1.preferred-height; net-card-1 := VerticalLayout { spacing: 0px; VerticalLayout { padding: 18px; spacing: 10px;
-                        HorizontalLayout { spacing: 12px; Text { text: @tr("系统代理"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy && (root.connected || root.system-proxy); clicked => { root.action("system-proxy"); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: @tr("系统代理"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.system-proxy; enabled: !root.busy; clicked => { root.action("system-proxy"); } } }
                         // v0.9.4 SystemProxySection: PAC mode swaps the bypass
                         // domains for the PAC script.
                         HorizontalLayout { spacing: 12px; Text { text: @tr("PAC 模式"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.net-pac-mode; enabled: !root.busy; clicked => { root.tool-action("network", "pac-mode", root.net-pac-mode ? "false" : "true", "", ""); } } }

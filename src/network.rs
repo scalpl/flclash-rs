@@ -114,6 +114,9 @@ pub struct Network {
     /// the switch, so reloading a profile or settings keeps the TUN as it
     /// was.
     pub tun_enable: bool,
+    /// NetworkProps.systemProxy: kept, and applied whenever a core of
+    /// ours runs (SystemProxyQueue.apply: isStart && systemProxy).
+    pub system_proxy: bool,
 }
 
 impl Default for Network {
@@ -132,6 +135,7 @@ impl Default for Network {
             keep_alive_idle: 15,
             keep_alive_interval: 30,
             tun_enable: false,
+            system_proxy: true,
         }
     }
 }
@@ -302,6 +306,18 @@ mod tests {
         assert!(n.edit("keep-alive-idle", "4294967296").is_err());
         assert!(n.edit("stack", "lwip").is_err());
         assert_eq!(n.edit("keep-alive-interval", " 60 ").unwrap().keep_alive_interval, 60);
+    }
+
+    #[test]
+    fn the_system_proxy_switch_is_kept_and_on_by_default() {
+        // NetworkProps.systemProxy defaults to true; settings saved before
+        // the switch was kept read as on, as a fresh upstream install does.
+        assert!(Network::default().system_proxy);
+        let old: Network = serde_json::from_str(r#"{"bypass_private_route": false}"#).unwrap();
+        assert!(old.system_proxy && !old.bypass_private_route);
+        let off = Network { system_proxy: false, ..Network::default() };
+        let back: Network = serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert!(!back.system_proxy);
     }
 
     #[test]

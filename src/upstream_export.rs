@@ -200,6 +200,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "pacMode": n.pac_mode,
             "pacScript": n.pac_script,
             "bypassPrivateRoute": n.bypass_private_route,
+            "systemProxy": n.system_proxy,
             "appendSystemDns": s.append_system_dns,
             "authentication": { "enable": n.authentication.enable, "username": n.authentication.username, "password": n.authentication.password },
         },

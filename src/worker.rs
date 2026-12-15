@@ -1227,7 +1227,7 @@ impl Worker {
                     } else {
                         self.action("start").context("删除失败，重启旧内核也失败")?;
                         if was_proxy {
-                            self.action("system-proxy")?;
+                            self.apply_system_proxy()?;
                         }
                     }
                 }
@@ -2056,6 +2056,11 @@ impl Worker {
                     &self.store.dir, self.settings.mitm.enable,
                 )?);
                 self.refresh_mitm();
+                // SystemProxyQueue.apply on start; a failure is reported
+                // and leaves the core running, as upstream logs it.
+                if let Err(error) = self.apply_system_proxy() {
+                    self.notices.say(crate::banners::Level::Error, format!("{error:#}"));
+                }
             }
             // live_status_deck.dart restartCore: a stopped card restarts the
             // core, a running one forces a restart of the core this client
@@ -2102,7 +2107,7 @@ impl Worker {
                     let system_proxy = self.proxy_enabled;
                     self.action("restart-core")?;
                     if system_proxy && !self.proxy_enabled {
-                        self.action("system-proxy")?;
+                        self.apply_system_proxy()?;
                     }
                     if !self.child.as_ref().is_some_and(|child| child.through_helper()) {
                         bail!("虚拟网卡授权失败，已关闭。助手服务未能启动内核");
@@ -2130,22 +2135,29 @@ impl Worker {
                     self.store.save_settings(&self.settings)?;
                 }
             }
+            // system.dart updateSystemProxy: the switch is a setting; a
+            // running core follows it, a stopped one takes it at start.
             "system-proxy" => {
-                if self.proxy_enabled {
-                    self.stop_system_proxy()?;
-                } else {
-                    if !self.connected {
-                        bail!("请先连接正在运行的内核");
-                    }
+                let next = !self.settings.network.system_proxy;
+                let port = if next && self.connected && !self.on_demand.suspended {
                     let url = url::Url::parse(&self.settings.endpoint)?;
                     if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
                         bail!("当前版本仅为本地内核设置系统代理");
                     }
-                    let port = self
-                        .proxy_port()
-                        .context("内核没有启用 HTTP 或 mixed 代理端口")?;
-                    self.start_system_proxy(port)?;
+                    Some(self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?)
+                } else {
+                    None
+                };
+                if next {
+                    if let Some(port) = port {
+                        self.start_system_proxy(port)?;
+                    }
+                } else {
+                    self.stop_system_proxy()?;
                 }
+                self.settings.network.system_proxy = next;
+                self.store.save_settings(&self.settings)?;
+                self.settings_revision = self.settings_revision.wrapping_add(1);
             }
             "close-all" => {
                 self.api()?
@@ -2222,6 +2234,18 @@ impl Worker {
             .as_ref()
             .map(|proxy| proxy.address().port())
             .or_else(|| self.mixed_port())
+    }
+
+    /// The saved switch onto a core of ours: on when it runs, off otherwise.
+    fn apply_system_proxy(&mut self) -> Result<()> {
+        if !self.settings.network.system_proxy || self.child.is_none() || !self.connected || self.on_demand.suspended {
+            return self.stop_system_proxy();
+        }
+        if self.proxy_enabled {
+            return Ok(());
+        }
+        let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口，未设置系统代理")?;
+        self.start_system_proxy(port)
     }
 
     fn repoint_proxy(&mut self) -> Result<()> {
@@ -5777,12 +5801,12 @@ impl Worker {
                 let _ = self.action("start");
             }
             if system_proxy && !self.proxy_enabled {
-                let _ = self.action("system-proxy");
+                let _ = self.apply_system_proxy();
             }
             return Err(error.context("外部控制器设置未生效，已恢复"));
         }
         if system_proxy && !self.proxy_enabled {
-            self.action("system-proxy")?;
+            self.apply_system_proxy()?;
         }
         Ok(())
     }
@@ -7081,7 +7105,7 @@ impl Worker {
             version: self.version.clone(),
             mode: self.configs["mode"].as_str().unwrap_or("rule").into(),
             tun: self.configs["tun"]["enable"].as_bool().unwrap_or(false),
-            system_proxy: self.proxy_enabled,
+            system_proxy: self.settings.network.system_proxy,
             download: self.down.clone(),
             upload: self.up.clone(),
             total,
