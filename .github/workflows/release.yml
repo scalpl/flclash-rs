@@ -59,19 +59,26 @@ jobs:
         # Here the compiler's errors become annotations: the run log needs a
         # signed-in viewer.
         run: |
-          . .\scripts\env.ps1
-          $env:CARGO_BUILD_JOBS = [string][Environment]::ProcessorCount
-          cargo build --release --locked 2>&1 | Tee-Object -FilePath build.log | Out-Host
-          if ($LASTEXITCODE) {
-            $lines = Get-Content build.log
-            $starts = 0..($lines.Count - 1) | Where-Object { $lines[$_] -match '^(error|warning: .*failed)|panicked|error occurred' } | Select-Object -First 8
+          $ErrorActionPreference = 'Continue'
+          try {
+            . .\scripts\env.ps1
+            $env:CARGO_BUILD_JOBS = [string][Environment]::ProcessorCount
+            cargo build --release --locked 2>&1 | Tee-Object -FilePath build.log | Out-Host
+            $code = $LASTEXITCODE
+          } catch { Write-Host "::error::$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
+          if ($code) {
+            $lines = @(Get-Content build.log)
+            $starts = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match '^error' } | Select-Object -First 6)
             foreach ($i in $starts) {
               $text = ($lines[$i..([Math]::Min($i + 25, $lines.Count - 1))] -join '%0A') -replace '::', ': :'
               Write-Host "::error::$text"
             }
-            $probe = (& x86_64-w64-mingw32-gcc -v 2>&1; "exit $LASTEXITCODE"; & ld -v 2>&1; "exit $LASTEXITCODE"; where.exe x86_64-w64-mingw32-gcc ld gcc 2>&1) -join '%0A'
-            Write-Host "::error::linker probe%0A$probe"
-            if (-not $starts) { Write-Host "::error::$(($lines | Select-Object -Last 30) -join '%0A')" }
+            if (-not $starts) { Write-Host "::error::exit $code%0A$(($lines | Select-Object -Last 30) -join '%0A')" }
+            $probe = @(foreach ($tool in 'x86_64-w64-mingw32-gcc', 'ld') {
+              Get-Command $tool -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source }
+              try { & $tool -v 2>&1 | Select-Object -First 3; "$tool exit $LASTEXITCODE" } catch { "$tool $_" }
+            }) -join '%0A'
+            Write-Host "::error::linker probe%0APATH=$env:PATH%0A$probe"
             exit 1
           }
       - name: Build and package
