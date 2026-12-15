@@ -29,6 +29,25 @@ function Get-Verified([string]$url, [string]$file, [string]$sha256) {
 
 & "$PSScriptRoot\setup.ps1"
 
+# The MSYS2 binutils setup.ps1 unpacks load these DLLs; on a desktop Git for
+# Windows happens to provide them, but the runner's Git is a UCRT build.
+$runtime = @{
+    'mingw-w64-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst' = 'be68d7f260633284b910c588c6d82ee304a81c8817a686d2cd9df83f872c27af'
+    'mingw-w64-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst' = '50e915aa36fdbe6c84acc8954e939275609ba051cdb4eeeff3884453c28efde0'
+    'mingw-w64-x86_64-zlib-1.4-3-any.pkg.tar.zst' = '5b9d8501886814d21a621635c28855737218c21dac97701a71b66e4ae8cd5e7e'
+    'mingw-w64-x86_64-zstd-1.6.0-1-any.pkg.tar.zst' = 'a923bc374cafd840cc05d7a35cafe84b3a8623469afe47c847ebc77509f82d7d'
+}
+$unpack = Join-Path $downloads 'mingw-runtime'
+New-Item -ItemType Directory -Force $unpack | Out-Null
+foreach ($package in $runtime.Keys) {
+    $archive = Get-Verified "https://repo.msys2.org/mingw/mingw64/$package" $package $runtime[$package]
+    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $unpack
+    if ($LASTEXITCODE -ne 0) { throw "$package 解压失败" }
+}
+foreach ($dll in 'libintl-8.dll', 'libiconv-2.dll', 'zlib1.dll', 'libzstd.dll') {
+    Copy-Item (Join-Path $unpack "mingw64\bin\$dll") (Join-Path $dev 'mingw-tools\mingw64\bin') -Force
+}
+
 # git reports progress on stderr, which PowerShell 5.1 would turn into errors.
 $ErrorActionPreference = 'Continue'
 $reference = Join-Path $dev 'flclash-reference'
