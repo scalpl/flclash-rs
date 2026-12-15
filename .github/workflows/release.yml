@@ -2,11 +2,15 @@
 # uploads them to a draft release on git.eula.uk (scripts\publish-gitea.ps1),
 # which needs the repository secret GITEA_TOKEN. Run it by hand on a branch
 # to check that the commit builds; the files stay with the run for 14 days.
+# A failing step writes its error as an annotation, which the run's page
+# shows without signing in.
 name: release
 
 on:
   push:
     tags: ['v*']
+    # A push to a ci/* branch builds without uploading, to try the workflow.
+    branches: ['ci/**']
   workflow_dispatch:
     inputs:
       upload:
@@ -24,7 +28,9 @@ jobs:
     timeout-minutes: 150
     defaults:
       run:
-        shell: powershell
+        # PowerShell 7: cargo, rustup and git report progress on stderr, which
+        # Windows PowerShell 5.1 turns into errors when the output is piped.
+        shell: pwsh
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
@@ -45,9 +51,13 @@ jobs:
           key: target-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
           restore-keys: target-${{ hashFiles('Cargo.lock') }}-
       - name: Prepare the toolchain, cores and Inno Setup
-        run: .\scripts\ci-prepare.ps1
+        run: |
+          try { .\scripts\ci-prepare.ps1 } catch { Write-Host "::error::$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
+          if ($LASTEXITCODE) { Write-Host "::error::exit $LASTEXITCODE"; exit $LASTEXITCODE }
       - name: Build and package
-        run: .\scripts\package.ps1
+        run: |
+          try { .\scripts\package.ps1 } catch { Write-Host "::error::$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
+          if ($LASTEXITCODE) { Write-Host "::error::exit $LASTEXITCODE"; exit $LASTEXITCODE }
       - name: Keep the files with the run
         uses: actions/upload-artifact@v4
         with:
@@ -61,4 +71,6 @@ jobs:
         if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.upload)
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-        run: .\scripts\publish-gitea.ps1 -Tag '${{ github.ref_name }}'
+        run: |
+          try { .\scripts\publish-gitea.ps1 -Tag '${{ github.ref_name }}' } catch { Write-Host "::error::$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
+          if ($LASTEXITCODE) { Write-Host "::error::exit $LASTEXITCODE"; exit $LASTEXITCODE }
