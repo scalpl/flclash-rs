@@ -72,7 +72,10 @@ debug = "line-tables-only"
 
 [profile.release]
 lto = "thin"
-codegen-units = 1
+# 16 units optimise in parallel: about five times faster to rebuild than 1,
+# for a 25% larger executable (3 MB more zipped) and the same memory
+# (measured 2026-12-15).
+codegen-units = 16
 strip = true
 panic = "abort"
 

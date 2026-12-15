@@ -4,6 +4,9 @@ $ErrorActionPreference = 'Stop'
 Push-Location $projectRoot
 try {
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'Rust 未安装。请安装 Rust 或运行 scripts\setup.ps1。' }
+    # The release profile's 16 codegen units only run in parallel with as many
+    # jobs; env.ps1 keeps 2 for everyday builds.
+    if (-not $DebugBuild) { $env:CARGO_BUILD_JOBS = [string][Math]::Max(2, [int]([Environment]::ProcessorCount / 2)) }
     # cargo reports progress on stderr, which Windows PowerShell 5.1 turns into
     # errors when the caller redirects it. Only the exit code tells a failure.
     $ErrorActionPreference = 'Continue'

@@ -1,0 +1,64 @@
+# Builds the release files on a clean Windows machine and, for a v* tag,
+# uploads them to a draft release on git.eula.uk (scripts\publish-gitea.ps1),
+# which needs the repository secret GITEA_TOKEN. Run it by hand on a branch
+# to check that the commit builds; the files stay with the run for 14 days.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Upload to the draft release of the tag (only when run on a tag)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Cache Cargo and Go downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            .dev/cargo/registry
+            .dev/cargo/git
+            .dev/gopath/pkg/mod
+          key: deps-${{ hashFiles('Cargo.lock') }}
+          restore-keys: deps-
+      - name: Cache the build
+        uses: actions/cache@v4
+        with:
+          path: target
+          key: target-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: target-${{ hashFiles('Cargo.lock') }}-
+      - name: Prepare the toolchain, cores and Inno Setup
+        run: .\scripts\ci-prepare.ps1
+      - name: Build and package
+        run: .\scripts\package.ps1
+      - name: Keep the files with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: flclash-rs-${{ github.ref_name }}
+          path: |
+            dist/*-setup.exe
+            dist/*-windows-x64.zip
+            dist/*-SHA256SUMS
+          retention-days: 14
+      - name: Upload to git.eula.uk
+        if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.upload)
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: .\scripts\publish-gitea.ps1 -Tag '${{ github.ref_name }}'
