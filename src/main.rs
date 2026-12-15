@@ -939,6 +939,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let tx = command_tx.clone();
     let weak = window.as_weak();
     window.on_profile_action(move |id, action| {
+        // custom.dart title menu: renameProfile from the editor, which
+        // keeps the profile's other values.
+        if let Some(name) = action.strip_prefix("rename:") {
+            if let Some(p) = weak.upgrade().and_then(|w| w.get_profiles().iter().find(|p| p.id == id)) {
+                send(
+                    &tx,
+                    Command::SaveProfile(id.into(), name.into(), p.source.into(), false, p.interval.into(), String::new(), None),
+                    &weak,
+                );
+            }
+            return;
+        }
         if action == "extend" {
             send(
                 &tx,
@@ -1266,6 +1278,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut configuration_delete_revision = 0;
     let mut custom_import_revision = 0;
     let mut configuration_updating = Vec::new();
+    // A rename from the editor's title menu shows at once in its title.
+    let mut configuration_name = String::new();
     let mut rule_set_rows: Vec<ConfigurationRuleSetRow> = Vec::new();
     let mut rule_set_reply_revision = 0;
     let mut document_revision = 0;
@@ -1551,7 +1565,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 || s.configuration_open != configuration_open
                 || s.configuration_saved != configuration_saved
                 || configuration_updating != s.script_updating
+                || s.configuration_profile.as_ref().is_some_and(|p| p.name != configuration_name)
             {
+                configuration_name = s.configuration_profile.as_ref().map(|p| p.name.clone()).unwrap_or_default();
                 configuration_revision = s.settings_revision;
                 configuration_view = s.configuration_view;
                 window.set_configuration_custom_section(s.configuration_custom_section.into());

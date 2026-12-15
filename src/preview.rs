@@ -1537,6 +1537,47 @@ fn configuration_examples(
     frame(app, surface, dir, "configuration-custom-groups")?;
     app.set_configuration_custom_overview(crate::CustomOverview { rule_issues: 1, dialers: 2, dialer_issue: true, ntp: true, more: 2, issues: 2, ..overview.clone() });
     frame(app, surface, dir, "configuration-custom-overview-issues")?;
+    // custom.dart titleMenuItems: the name opens 重命名 / 运行配置.
+    click(150.0, 68.0);
+    frame(app, surface, dir, "configuration-custom-title-menu")?;
+    let menu_actions = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    {
+        let menu_actions = menu_actions.clone();
+        app.on_profile_action(move |id, action| menu_actions.borrow_mut().push((id.into(), action.into())));
+    }
+    click(140.0, 168.0);
+    frame(app, surface, dir, "configuration-custom-title-menu-closed")?;
+    let id = app.get_configuration_profile_id().to_string();
+    assert_eq!(menu_actions.borrow().last(), Some(&(id.clone(), "preview".to_string())), "运行配置 previews this profile");
+    // The runtime config it asked for opens over the editor, which stays.
+    app.set_profile_document("mixed-port: 7890\nproxies: []\n".into());
+    app.invoke_show_profile_document();
+    frame(app, surface, dir, "configuration-custom-runtime")?;
+    click(588.0, 805.0); // outside the sheet's text, on its edge
+    frame(app, surface, dir, "configuration-custom-runtime-closed")?;
+    // 重命名: the name dialog over the editor, saved with the new name.
+    click(150.0, 68.0);
+    click(140.0, 122.0);
+    frame(app, surface, dir, "configuration-custom-rename")?;
+    let control: slint::SharedString = slint::platform::Key::Control.into();
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: control.clone() });
+    for k in ["a"] {
+        let text: slint::SharedString = k.into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
+    for ch in "家用".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+    }
+    frame(app, surface, dir, "configuration-custom-rename-typed")?;
+    let enter: slint::SharedString = slint::platform::Key::Return.into();
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: enter.clone() });
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: enter });
+    frame(app, surface, dir, "configuration-custom-rename-closed")?;
+    assert_eq!(menu_actions.borrow().last(), Some(&(id.clone(), "rename:家用".to_string())), "重命名 saves the typed name");
     app.set_configuration_custom_overview(overview);
     // _MoreSectionsView: 拨号代理 / NTP / 域名嗅探 / 虚拟网卡 and the exits.
     app.set_configuration_custom_section("more".into());

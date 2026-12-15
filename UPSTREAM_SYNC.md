@@ -592,7 +592,8 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/profiles/custom/custom.dart`（`_Overview`、`_sectionRow`、`_CountText`、`_StatusText`、`_MoreSectionsView`）、`lib/providers/state/custom.dart:_collectIssues`、`customReferencedProviders` → `src/custom_profiles.rs:overview`、`ui/configuration.slint`（`OverviewRow`、`home`、`back-section`）。此前编辑页用宽下拉框切换九个分类，未列为缺口；现按原版打开为概览：有问题时显示“N 项存在问题，应用配置可能失败”，规则 / 外部资源 / DNS / 更多四行带数量或状态（问题数红色显示为“问题 / 总数”，生效状态着色），下面是策略组及其导入 / 添加；“更多”页为拨号代理 / NTP / 域名嗅探 / 虚拟网卡与模块出口。子页左上角返回概览（更多下的四项返回“更多”）。
 - 问题统计按原版：策略组（group_form）、规则（rule_form::issue）、拨号代理（proxy_dialers）、已启用 DNS 中 `#代理` 指向不存在的策略组 / 节点、已启用 NTP 的 dialer-proxy 不存在；外部资源缺失只标在该行。
 - 本地节点不再作为单个配置的分类：它们由各自定义配置共用，入口在进阶配置“代理”，与原版 advanced.dart 一致。
-- 适配：原版标题菜单的“重命名 / 运行配置”仍在配置卡片菜单；导入按钮放在策略组标题旁，下拉菜单随按钮位置弹出。
+- 标题按 `Scaffold(title: label, titleMenuItems)` 显示配置名，点击弹出“重命名 / 运行配置”（与配置卡片菜单同一流程）；改名后标题随即更新。
+- 适配：导入按钮放在策略组标题旁，下拉菜单随按钮位置弹出。
 
 ## 系统代理开关持久保存（2026-12-15）
 

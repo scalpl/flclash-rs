@@ -579,6 +579,15 @@ export component ConfigurationView inherits Rectangle {
     in-out property <string> tab:"rules";
     in property <string> open-tab:"global";
     callback request(string,string,string,string,string);callback closed;
+    // custom.dart titleMenuItems: 重命名 / 运行配置 of the profile.
+    callback profile-menu(string);
+    // Over the editor (a popup of its own cannot open beside it): the name
+    // dialog and the runtime config the title menu opens.
+    callback rename-profile(string);
+    in property <string> profile-document;
+    property <string> rename-text;
+    in property <int> document-nonce;
+    changed document-nonce => { document-popup.show(); }
     // providers.dart ClashProvidersView: the shared rule sets.
     in property <[ConfigurationRuleSetRow]> rule-sets;in property <[string]> rule-set-response;
     property <int> rs-serial;property <string> rs-ticket;
@@ -666,7 +675,19 @@ export component ConfigurationView inherits Rectangle {
     property <bool> script-dirty:root.draft-code!=root.original-code || root.draft-name!=root.original-name || root.draft-url!=root.original-url;
     background:Colors.card;border-radius:24px;
     VerticalLayout {padding:20px;spacing:14px;
-        HorizontalLayout {Label {text:root.profile-id=="" ? @tr("自定义") : root.profile-name+(root.custom ? @tr(" · 编辑") : @tr(" · 扩展"));font-size: 22px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
+        HorizontalLayout {
+            if !root.custom-profile: Label {text:root.profile-id=="" ? @tr("自定义") : root.profile-name+(root.custom ? @tr(" · 编辑") : @tr(" · 扩展"));font-size: 22px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
+            // custom.dart Scaffold(title: label, titleMenuItems): the name
+            // opens the profile's menu.
+            if root.custom-profile: HorizontalLayout {horizontal-stretch:1;alignment:start;
+                title-button:=Rectangle {border-radius:12px;background:title-touch.has-hover ? Colors.side : transparent;
+                    HorizontalLayout {padding-left:6px;padding-right:6px;spacing:4px;
+                        Label {text:root.profile-name;font-size: 22px * Appearance.text-scale;font-weight:700;overflow:elide;vertical-alignment:center;}
+                        Image {source:@image-url("icons/chevron-down.svg");width:18px;height:18px;y:(parent.height - self.height)/2;colorize:Colors.text;}
+                    }
+                    title-touch:=TouchArea {mouse-cursor:pointer;enabled:!root.busy;clicked=>{title-menu.show();}}
+                }
+            }
             IconButton {icon:@image-url("icons/close.svg");label:@tr("关闭");enabled:!root.busy;clicked=>{root.delete-visible=false;delete-popup.close();root.delete-pending=false;root.closed();}}
         }
         // extend.dart (v0.9.4): one scrolling page; the scripts and the
@@ -1120,6 +1141,41 @@ export component ConfigurationView inherits Rectangle {
     }
     // Under its button, which sits below the overview.
     property <length> import-y:112px;
+    title-menu:=PopupWindow {x:20px;y:62px;width:220px;height:104px;close-policy:close-on-click-outside;
+        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
+            VerticalLayout {padding:6px;
+                Rectangle {height:46px;border-radius:12px;background:rename-touch.has-hover ? Colors.side : transparent;
+                    HorizontalLayout {padding-left:14px;spacing:10px;Image {source:@image-url("icons/edit.svg");width:18px;height:18px;y:(parent.height - self.height)/2;colorize:Colors.text;}Text {text:@tr("重命名");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}}
+                    rename-touch:=TouchArea {mouse-cursor:pointer;clicked=>{title-menu.close();root.rename-text=root.profile-name;rename-popup.show();}}}
+                Rectangle {height:46px;border-radius:12px;background:runtime-touch.has-hover ? Colors.side : transparent;
+                    HorizontalLayout {padding-left:14px;spacing:10px;Image {source:@image-url("icons/eye.svg");width:18px;height:18px;y:(parent.height - self.height)/2;colorize:Colors.text;}Text {text:@tr("运行配置");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}}
+                    runtime-touch:=TouchArea {mouse-cursor:pointer;clicked=>{title-menu.close();root.profile-menu("preview");}}}
+            }
+        }
+    }
+    rename-popup:=PopupWindow {x:(root.width - self.width)/2;y:80px;width:min(480px,root.width - 40px);height:210px;close-policy:no-auto-close;
+        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;
+            VerticalLayout {padding:20px;spacing:12px;
+                Label {text:@tr("重命名配置");font-size: 20px * Appearance.text-scale;font-weight:700;}
+                Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
+                LineEdit {text<=>root.rename-text;init=>{self.focus();self.select-all();}accepted=>{if root.rename-text!="" {rename-popup.close();root.rename-profile(root.rename-text);}}}
+                Rectangle {vertical-stretch:1;}
+                HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}
+                    Button {label:@tr("取消");clicked=>{rename-popup.close();}}
+                    Button {label:@tr("保存");primary:true;enabled:!root.busy && root.rename-text!="";clicked=>{rename-popup.close();root.rename-profile(root.rename-text);}}
+                }
+            }
+        }
+    }
+    document-popup:=PopupWindow {x:20px;y:20px;width:root.width - 40px;height:root.height - 40px;close-policy:close-on-click-outside;
+        Rectangle {background:Colors.card;border-radius:20px;border-width:1px;border-color:Colors.side;
+            VerticalLayout {padding:20px;spacing:14px;
+                Label {text:@tr("{} · 运行配置", root.profile-name);font-size: 20px * Appearance.text-scale;font-weight:700;}
+                TextEdit {text:root.profile-document;read-only:true;font-family:"Consolas";font-size: 12px * Appearance.text-scale;vertical-stretch:1;}
+                HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:@tr("关闭");clicked=>{document-popup.close();}}}
+            }
+        }
+    }
     import-menu:=PopupWindow {x:max(8px,root.width - 236px);y:root.import-y;width:220px;height:104px;close-policy:close-on-click-outside;
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
