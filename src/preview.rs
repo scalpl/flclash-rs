@@ -46,6 +46,7 @@ pub fn render_language(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     let language = |code: &str| {
         crate::i18n::select(code);
         slint::select_bundled_translation(if code == "zh" { "" } else { code }).unwrap();
@@ -129,6 +130,7 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     app.set_page(10);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -197,6 +199,17 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.invoke_show_update_dialog("result".into());
     frame(&app, &surface, dir, "about-new")?;
     app.invoke_show_update_dialog("close".into());
+    app.set_update_replaceable(true);
+    app.invoke_show_update_dialog("result".into());
+    frame(&app, &surface, dir, "about-new-installed")?;
+    app.invoke_show_update_dialog("close".into());
+    app.set_update_kind("failed".into());
+    app.set_update_user(true);
+    app.set_update_text("下载的更新未通过校验。".into());
+    app.invoke_show_update_dialog("result".into());
+    frame(&app, &surface, dir, "about-update-failed")?;
+    app.invoke_show_update_dialog("close".into());
+    app.set_update_replaceable(false);
     app.set_dark(true);
     app.set_update_kind("current".into());
     app.set_update_user(true);
@@ -297,12 +310,12 @@ fn developer_examples(
     click(724.0, 455.0);
     assert_eq!(calls.borrow().as_slice(), ["clear-data"]);
     calls.borrow_mut().clear();
-    // 实时状态卡片测试: stopped, starting, consent and running in turn,
+    // 实时状态卡片测试: one card of every kind in turn,
     // with the wheel on the front card; nothing reaches the core.
     app.set_connected(true);
     app.set_mitm_awaiting(slint::ModelRc::new(slint::VecModel::from(Vec::<slint::SharedString>::new())));
     click(400.0, 336.0);
-    for name in ["stopped", "starting", "consent", "running"] {
+    for name in ["stopped", "starting", "ready", "downloading", "consent", "running"] {
         frame(app, surface, dir, &format!("developer-live-{name}"))?;
         wheel(1000.0, 250.0);
     }
@@ -312,6 +325,44 @@ fn developer_examples(
     click(300.0, 600.0);
     assert!(!app.get_live_preview(), "closing leaves the sample cards");
     frame(app, surface, dir, "developer-live-closed")?;
+    // live_status_deck.dart's update cards, with a running core behind.
+    app.set_page(0);
+    app.set_update_download("downloading".into());
+    app.set_update_download_tag("v0.38.0".into());
+    app.set_update_percent(-1);
+    app.set_update_received("1.5 MB".into());
+    frame(app, surface, dir, "update-pill-unknown")?;
+    app.set_update_percent(42);
+    app.set_update_received("29.4 MB".into());
+    app.set_update_total("69.9 MB".into());
+    frame(app, surface, dir, "update-pill")?;
+    let tools = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = tools.clone();
+    app.on_tool_action(move |action, _, _, _, _| sink.borrow_mut().push(action.into()));
+    let open = |app: &AppWindow| app.invoke_open_live_status();
+    open(app);
+    frame(app, surface, dir, "update-downloading")?;
+    click(1000.0, 344.0);
+    frame(app, surface, dir, "update-stop-asked")?;
+    click(920.0, 344.0);
+    assert!(tools.borrow().is_empty(), "取消 keeps downloading");
+    click(1000.0, 344.0);
+    click(1080.0, 344.0);
+    assert_eq!(tools.borrow().as_slice(), ["update-cancel"]);
+    // Finished while asking: the question goes with the card.
+    click(1000.0, 344.0);
+    app.set_update_download("ready".into());
+    frame(app, surface, dir, "update-ready")?;
+    click(1140.0, 110.0);
+    assert_eq!(tools.borrow().last().unwrap(), "update-discard");
+    app.set_dark(true);
+    frame(app, surface, dir, "update-ready-dark")?;
+    app.set_dark(false);
+    click(1000.0, 360.0);
+    assert_eq!(tools.borrow().last().unwrap(), "update-install");
+    frame(app, surface, dir, "update-ready-pill")?;
+    app.set_update_download("".into());
+    frame(app, surface, dir, "update-gone")?;
     Ok(())
 }
 pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -328,6 +379,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -623,6 +675,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     let find_controller=crate::mitm_find_ui::Controller::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
@@ -1176,6 +1229,7 @@ pub fn render_configuration(dir: &Path) -> Result<(), Box<dyn std::error::Error>
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -2760,6 +2814,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     let _dashboard = crate::dashboard_ui::install(&app, Default::default(), |_| {});
     let (log_commands, _log_receive) = std::sync::mpsc::sync_channel(8);
@@ -3933,6 +3988,7 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 1300));
     app.show()?;
@@ -4022,6 +4078,7 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(400, 740));
     app.show()?;
@@ -4245,6 +4302,7 @@ pub fn render_banners(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     dashboard_cards(&app);
     banners::install(&app);
@@ -4388,6 +4446,7 @@ pub fn render_cards(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     dashboard_cards(&app);
     let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
@@ -4612,6 +4671,7 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -4758,6 +4818,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
@@ -5098,6 +5159,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_connected(true);
@@ -5463,6 +5525,7 @@ pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Err
     }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_connected(true);
@@ -7115,6 +7178,7 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
+    crate::update_ui::install(&app);
     crate::flags::install(&app);
     dashboard_cards(&app);
     let calls = Rc::new(std::cell::RefCell::new(Vec::<(String, Vec<String>)>::new()));

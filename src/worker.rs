@@ -74,6 +74,43 @@ pub struct UpdateState {
     pub user: bool,
     pub tag: String,
     pub text: String,
+    pub download: Option<UpdateDownload>,
+    /// The installer has started and waits for this program to exit.
+    pub quit: bool,
+    installing: bool,
+    /// Moves with everything a thread changes here.
+    moves: u64,
+    told: Vec<UpdateNews>,
+}
+
+/// app_update.dart UpdateDownload: UpdateReady once `ready` is there.
+#[derive(Clone, Debug)]
+pub struct UpdateDownload {
+    pub tag: String,
+    pub received: u64,
+    /// Zero until the server reports a length.
+    pub total: u64,
+    pub ready: Option<crate::app_update::Verified>,
+}
+
+#[derive(Clone, Debug)]
+enum UpdateNews {
+    Ready,
+    /// ReleaseFileMissingException: the page opens instead.
+    Missing(String),
+    /// 更新下载测试 found this release.
+    Test(String),
+}
+
+impl UpdateState {
+    /// common.dart _showUpdateFailure: 更新失败, with the way to the page.
+    fn failed(&mut self, tag: String, text: String) {
+        self.revision += 1;
+        self.kind = "failed".into();
+        self.user = true;
+        self.tag = tag;
+        self.text = text;
+    }
 }
 
 #[derive(Default)]
@@ -331,6 +368,10 @@ struct Worker {
     dav_request: u64,
     backup_alert: (u64, String, String),
     update: std::sync::Arc<std::sync::Mutex<UpdateState>>,
+    /// Cancels the download under way; each has its own.
+    update_cancel: std::sync::Arc<AtomicBool>,
+    update_attempt: u32,
+    update_moves: u64,
     geo_updates: crate::resources::GeoUpdates,
     /// 全部更新's failures, shown together once every job it queued is done.
     resource_batch: Option<(std::collections::HashSet<String>, Vec<Failure>)>,
@@ -505,6 +546,9 @@ pub fn run(
         dav_request: 0,
         backup_alert: (0, String::new(), String::new()),
         update: Default::default(),
+        update_cancel: Default::default(),
+        update_attempt: 0,
+        update_moves: 0,
         geo_updates: Default::default(),
         resource_batch: None,
         core_notice: None,
@@ -617,6 +661,8 @@ pub fn run(
     if let Err(error) = result {
         worker.error_message = format!("更新开机启动路径失败：{error}");
     }
+    // settleUpdateDownloads.
+    worker.clear_updates();
     worker.tick_theme();
     worker.tick_memory();
     if let Err(error) = worker.refresh_on_demand() {
@@ -635,6 +681,7 @@ pub fn run(
             || worker.rule_set_compiles.active()
             || worker.updates.active()
             || worker.delays.active()
+            || worker.update_active()
             || worker.selections.active()
             || worker.memory_rx.is_some()
             || (worker.visible && worker.page == 0 && worker.probes.busy())
@@ -870,6 +917,7 @@ pub fn run(
             Ok(changed)=>emit|=changed,
             Err(error)=>{worker.error_message=error.to_string();emit=true;}
         }
+        emit |= worker.tick_update();
         emit |= worker.tick_memory();
         emit |= worker.tick_theme();
         emit |= worker.tick_probes();
@@ -891,6 +939,7 @@ pub fn run(
         eprintln!("提交待选代理失败：{error:#}");
     }
     worker.delays.cancel();
+    worker.update_cancel.store(true, Ordering::Relaxed);
     worker.updates.shutdown();
     worker.stop_logs();
     if let Some(mut child) = worker.child.take() {
@@ -3337,6 +3386,11 @@ impl Worker {
                 "upstream" => "https://github.com/chen08209/FlClash",
                 _ => bail!("未知链接"),
             })?,
+            "update-download" => self.download_update(a.into()),
+            "update-cancel" => self.cancel_update(),
+            "update-discard" => self.discard_update(),
+            "update-install" => self.install_update(),
+            "update-test" => self.test_update_download(),
             "update-open" => crate::app_update::open(&crate::app_update::release_page(crate::app_update::SITE, a))?,
             "restore-strategy" => {
                 if !["compatible", "override"].contains(&a) {
@@ -4353,6 +4407,7 @@ impl Worker {
             let result = crate::app_update::check(crate::app_update::SITE, &channel, &crate::app_update::installed());
             let Ok(mut state) = shared.lock() else { return };
             state.checking = false;
+            state.moves += 1;
             let (kind, tag, text) = match result {
                 Ok(Some(release)) => ("new", release.tag.clone(), crate::app_update::release_text(&release)),
                 Ok(None) if user => ("current", String::new(), "当前应用已经是最新版了".into()),
@@ -4374,6 +4429,175 @@ impl Worker {
                 state.checking = false;
             }
         }
+    }
+
+    fn update_active(&self) -> bool {
+        self.update.lock().is_ok_and(|s| s.checking || s.installing || s.moves != self.update_moves || s.download.as_ref().is_some_and(|d| d.ready.is_none()))
+    }
+    /// What the update's threads did since the last turn.
+    fn tick_update(&mut self) -> bool {
+        let (moves, told) = match self.update.lock() {
+            Ok(mut state) => (state.moves, std::mem::take(&mut state.told)),
+            Err(_) => return false,
+        };
+        for news in told {
+            match news {
+                UpdateNews::Ready => self.notices.offer(crate::banners::Level::Success, "更新已下载，点击安装", "update-install"),
+                UpdateNews::Missing(tag) => {
+                    if let Err(error) = crate::app_update::open(&crate::app_update::release_page(crate::app_update::SITE, &tag)) {
+                        eprintln!("Opening the release page failed: {error:#}");
+                    }
+                    self.notices.info("未找到更新文件，请在发布页手动下载。");
+                }
+                UpdateNews::Test(tag) => self.download_update(tag),
+            }
+        }
+        std::mem::replace(&mut self.update_moves, moves) != moves
+    }
+    /// app_update.dart clearUpdateDownloads: the installer that reopened this
+    /// program may still hold its file.
+    fn update_dir(&self) -> std::path::PathBuf {
+        self.store.dir.join("update")
+    }
+    fn clear_updates(&self) {
+        match std::fs::remove_dir_all(self.update_dir()) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => eprintln!("Clearing update downloads failed: {error}"),
+            _ => {}
+        }
+    }
+    /// common.dart _downloadUpdate.
+    fn download_update(&mut self, tag: String) {
+        {
+            let Ok(mut state) = self.update.lock() else { return };
+            if state.download.is_some() {
+                return;
+            }
+            state.download = Some(UpdateDownload { tag: tag.clone(), received: 0, total: 0, ready: None });
+        }
+        self.clear_updates();
+        self.notices.info("已开始下载更新，可在首页查看进度");
+        let cancel = std::sync::Arc::new(AtomicBool::new(false));
+        self.update_cancel = cancel.clone();
+        // A cancelled download may still be letting go of its file.
+        self.update_attempt += 1;
+        let directory = self.update_dir().join(self.update_attempt.to_string());
+        let shared = self.update.clone();
+        let spawned = std::thread::Builder::new().name("update-download".into()).spawn(move || {
+            let mut shown = 0;
+            let result = crate::app_update::download(crate::app_update::SITE, &tag, &directory, &cancel, |received, total| {
+                // Every chunk would otherwise redraw the status.
+                let step = if total > 0 { total / 100 } else { 1 << 20 };
+                if received - shown < step && received != total {
+                    return;
+                }
+                shown = received;
+                let Ok(mut state) = shared.lock() else { return };
+                if !cancel.load(Ordering::Relaxed) {
+                    state.moves += 1;
+                    if let Some(download) = &mut state.download {
+                        (download.received, download.total) = (received, total);
+                    }
+                }
+            });
+            let Ok(mut state) = shared.lock() else { return };
+            state.moves += 1;
+            // Cancelled meanwhile: what `state` holds is no longer this one's.
+            let cancelled = cancel.load(Ordering::Relaxed);
+            if let (Ok(ready), false) = (&result, cancelled) {
+                if let Some(download) = &mut state.download {
+                    download.ready = Some(ready.clone());
+                    state.told.push(UpdateNews::Ready);
+                    return;
+                }
+            }
+            let _ = std::fs::remove_dir_all(&directory);
+            if cancelled {
+                return;
+            }
+            state.download = None;
+            match result {
+                Err(crate::app_update::Stopped::Missing) => state.told.push(UpdateNews::Missing(tag)),
+                Err(crate::app_update::Stopped::Failed(error)) => {
+                    eprintln!("Update download failed: {error:#}");
+                    state.failed(tag, error.to_string());
+                }
+                _ => {}
+            }
+        });
+        if let (Err(error), Ok(mut state)) = (spawned, self.update.lock()) {
+            state.download = None;
+            state.moves += 1;
+            eprintln!("Update download failed: {error}");
+        }
+    }
+    fn cancel_update(&mut self) {
+        let Ok(mut state) = self.update.lock() else { return };
+        if state.download.as_ref().is_some_and(|d| d.ready.is_none()) {
+            self.update_cancel.store(true, Ordering::Relaxed);
+            state.download = None;
+        }
+    }
+    fn discard_update(&mut self) {
+        {
+            let Ok(mut state) = self.update.lock() else { return };
+            if state.installing || state.download.as_ref().is_none_or(|d| d.ready.is_none()) {
+                return;
+            }
+            state.download = None;
+        }
+        self.clear_updates();
+    }
+    /// common.dart installUpdate. The UAC prompt holds its thread until it is
+    /// answered; a declined one leaves the update ready.
+    fn install_update(&mut self) {
+        let Ok(mut state) = self.update.lock() else { return };
+        let Some(download) = state.download.clone().filter(|_| !state.installing) else { return };
+        let Some(ready) = download.ready else { return };
+        state.installing = true;
+        drop(state);
+        let shared = self.update.clone();
+        let spawned = std::thread::Builder::new().name("update-install".into()).spawn(move || {
+            let started = crate::app_update::install(&ready);
+            let Ok(mut state) = shared.lock() else { return };
+            state.installing = false;
+            state.moves += 1;
+            match started {
+                Ok(started) => state.quit = started,
+                Err(error) => {
+                    eprintln!("Update install failed: {error:#}");
+                    state.failed(download.tag, "无法安装更新，可以前往发布页手动下载。".into());
+                }
+            }
+        });
+        if let (Err(_), Ok(mut state)) = (spawned, self.update.lock()) {
+            state.installing = false;
+        }
+    }
+    /// common.dart testUpdateDownload: the newest release, newer or not.
+    fn test_update_download(&mut self) {
+        let Ok(mut state) = self.update.lock() else { return };
+        if !crate::app_update::replaceable() || state.checking || state.download.is_some() {
+            return;
+        }
+        state.checking = true;
+        drop(state);
+        let shared = self.update.clone();
+        let channel = self.settings.update_channel.clone();
+        let _ = std::thread::Builder::new().name("update-check".into()).spawn(move || {
+            let result = crate::app_update::newest(crate::app_update::SITE, &channel);
+            let Ok(mut state) = shared.lock() else { return };
+            state.checking = false;
+            state.moves += 1;
+            match result {
+                Ok(release) => state.told.push(UpdateNews::Test(release.tag)),
+                Err(error) => {
+                    state.revision += 1;
+                    state.kind = "error".into();
+                    state.user = true;
+                    state.text = format!("检查更新失败：{error:#}");
+                }
+            }
+        });
     }
 
     /// DAVConnectionController: checks the bound account on a short-lived

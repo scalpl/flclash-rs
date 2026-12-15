@@ -260,13 +260,7 @@ impl Store {
         let dir = if let Some(dir) = std::env::var_os("FLCLASH_RS_HOME") {
             PathBuf::from(dir)
         } else {
-            let exe = std::env::current_exe()?;
-            let parent = exe.parent().context("无法确定程序目录")?;
-            let project = parent.parent().filter(|p| {
-                parent.file_name().is_some_and(|name| name == "dist")
-                    && p.join("Cargo.toml").is_file()
-            });
-            project.unwrap_or(parent).join("data")
+            crate::installed::home(&std::env::current_exe()?)?
         };
         fs::create_dir_all(dir.join("profiles"))?;
         Ok(Self { dir })

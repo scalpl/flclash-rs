@@ -5,6 +5,8 @@ mod developer;
 mod startup_error;
 mod external_editor;
 mod app_update;
+mod installed;
+mod update_ui;
 mod i18n;
 mod app_icon;
 mod theme_color;
@@ -413,6 +415,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .ok_or("--render-preview requires an output directory")?;
         return preview::render(std::path::Path::new(dir));
     }
+    // inno_setup.iss ClearStaleProxy: nothing else of the program starts.
+    if args.get(1).is_some_and(|arg| arg == "--clear-stale-proxy") {
+        system_proxy::clear_stale();
+        return Ok(());
+    }
     let store = store::Store::new()?;
     let mut settings = store.settings()?;
     http_prefs::install(&settings.requests);
@@ -470,6 +477,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let window = AppWindow::new()?;
     let mut shown_locale = apply_locale(&window, settings.locale.as_deref());
     i18n::install(&window);
+    update_ui::install(&window);
+    window.set_update_replaceable(app_update::replaceable());
     install_external_editor(&window, &store.dir);
     // developer.dart 清除数据: confirmed in the page, done once the worker
     // and any core it owns have stopped, then the program stays closed.
@@ -1709,6 +1718,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_history_detail(s.history_detail.into());
             window.set_dav_connected(s.dav_connected);
             window.set_update_checking(s.update.checking);
+            if s.update.quit {
+                let _ = slint::quit_event_loop();
+            }
+            match &s.update.download {
+                Some(d) => {
+                    window.set_update_download(if d.ready.is_some() { "ready" } else { "downloading" }.into());
+                    window.set_update_download_tag(d.tag.as_str().into());
+                    window.set_update_percent(if d.total > 0 { (d.received * 100 / d.total) as i32 } else { -1 });
+                    window.set_update_received(api::bytes(d.received).into());
+                    window.set_update_total(api::bytes(d.total).into());
+                }
+                None => window.set_update_download("".into()),
+            }
             if s.update.revision != update_seen {
                 update_seen = s.update.revision;
                 window.set_update_kind(s.update.kind.into());

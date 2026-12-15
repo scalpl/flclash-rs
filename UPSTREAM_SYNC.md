@@ -399,10 +399,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `tools.dart:_getOtherList` / `_DeveloperItem` → 工具页“其他”在免责声明与关于之间。
 - `views/developer.dart:DeveloperView` → 页面 28：开关与“选项”。
   - 日志测试：`src/developer.rs:test_logs`（`[$i]` 加 20–200 个汉字 / 字母数字）。
-  - 实时状态卡片测试：`showLiveStatusPreview`，复用实时状态弹层的 `live-preview` 示例卡片（停止 / 启动中 / 模块同意 / 运行中），操作无效。原版的更新就绪 / 下载卡片因本程序不下载更新而省略。
+  - 实时状态卡片测试：`showLiveStatusPreview`，复用实时状态弹层的 `live-preview` 示例卡片（停止 / 启动中 / 更新就绪 / 正在下载 / 模块同意 / 运行中），操作无效。原版的更新就绪 / 下载卡片因本程序不下载更新而省略。
   - 修剪缓存：`StoreAction.shakingStore` / `task.dart:shakeOrphanFiles` → `developer::orphan_files / prune`。扫描 `profiles/` 与共享规则集合 `providers/rules/` 中不属于现存配置 / 集合的文件，不动文件夹。
   - 清除数据：`StoreAction.handleClear` / `app_data.dart:clearAppData` / 内核 `profile.clearEffect` → `developer::CLEARED / clear`。确认后关闭窗口，等 worker 与自有内核停止后删除设置、密钥、配置索引与文件、运行配置、应用覆写、图标集、MITM 模块索引、各配置的 provider 缓存和外部编辑草稿；Geo 数据、内核缓存、MITM 模块文件与证书、日志和规则集合文件保留（对应原版保留的 home 目录）。失败时弹出 clearDataFailed。
-- 未迁移（消息测试已于 2026-12-14 随横幅补上）：崩溃测试（原版仅 debug / dev 构建）、更新下载测试（只提示不下载）。
+- 未迁移（消息测试已于 2026-12-14 随横幅补上）：崩溃测试（原版仅 debug / dev 构建）。更新下载测试已于 2026-12-15 补上。
 
 ## 解密连接的 HTTP 请求（2026-12-12）
 
@@ -570,3 +570,13 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 差异：策略组展开以近似的贝塞尔曲线代替临界阻尼弹簧；底栏没有玻璃材质；免责声明、启动失败页和正文查找的按钮没有弹性；换色时若有弹层打开，弹层本身直接变色。
 - 验证：`src/motion.rs`、`src/form_rows.rs` 的单元测试覆盖分步一致、拉伸与归位、拖动取消、悬停离开、行进出与中途取回；`--render-sheets-preview` 逐帧检查底栏悬停、移动、拖动，`--render-dashboard-preview` 检查启动按钮；另检查按钮悬停、按下与拉伸、俄文底栏、换色渐变和叠放的抽屉。未在真实窗口里观察流畅度。
 - 窗口尺寸或缩放变化时先收起打开的菜单（`src/hotkeys/ui.rs:close_menus`）：菜单所属控件若随宽窄切换消失，Slint 1.18.1 会在绘制中崩溃（“RefCell already borrowed”）。`--render-configuration-preview` 有回归检查。
+
+## 程序内更新与安装程序（2026-12-15）
+
+- `common/app_update.dart`、`release_asset.dart`、`request.dart:downloadVerifiedRelease`、`providers/actions/common.dart`（_downloadUpdate、cancelUpdateDownload、installUpdate、testUpdateDownload） → `src/app_update.rs`、worker `update-download / update-cancel / update-discard / update-install / update-test`、`src/platform.rs:start_elevated`。只有 EXE 旁有 `unins000.exe`（由安装程序装好）的版本能自更新；先取发布中的 `FlClash-RS-<版本>-SHA256SUMS`，没有它或没有对应安装包时打开发布页。安装前再核对一次文件；授权被拒绝时更新仍保留。启动时清除上次的下载。
+- `views/dashboard/widgets/live_status.dart`、`live_status_deck.dart`（_DownloadHero、_ReadyHero、_TicksPainter） → `ui/app.slint` 的 live-status 弹层与顶栏按钮、`src/update_ui.rs`（进度环）。下载完成的横幅可点击安装（`src/banners.rs:Notices::offer`）。
+- `windows/packaging/exe/inno_setup.iss`、`ChineseSimplified.isl`、`tool/src/package/windows.dart` → `packaging/setup.iss`、`packaging/ChineseSimplified.isl`、`scripts/package.ps1`。需要 Inno Setup 6。
+- 数据目录：安装版用 `%APPDATA%\FlClash-RS`（`src/installed.rs`），便携版不变。安装版首次启动且该目录不存在时，按 `clash://` 登记或开机启动项找到上次运行的便携版，复制其数据，原目录保留；便携版仍在运行时提示先退出。
+- 差异：AppId、程序名、数据目录与原版分开，两者可并存；卸载时只清理指向本安装目录的开机启动项与链接登记。
+- 发布时须上传 `scripts\package.ps1` 生成的三个文件：安装包、便携 zip 和 SHA256SUMS。缺少后者时安装版无法自更新。
+- 验证：本地回环服务器测试覆盖校验通过、内容不符、缺少校验和、取消与落盘后被改动；迁移由单元测试覆盖；`--render-backup-preview` 检查对话框、卡片、进度与按钮。没有实际运行过安装程序、授权提示、更新后重新打开和卸载。

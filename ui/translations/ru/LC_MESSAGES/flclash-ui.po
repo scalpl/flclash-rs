@@ -168,1731 +168,1771 @@ msgstr "Логи"
 msgid "工具"
 msgstr "Инструменты"
 
-#. app.slint:1361
+#. app.slint:1389
 msgid "连接"
 msgstr "Соединения"
 
-#. app.slint:1371
+#. app.slint:1399
 msgid "连接详情"
 msgstr "Сведения о соединении"
 
-#. app.slint:1371
+#. app.slint:1399
 msgid "关闭详情"
 msgstr "Закрыть сведения"
 
-#. app.slint:1688
+#. app.slint:1716
 msgid "字体"
 msgstr "Шрифт"
 
-#. app.slint:1690
+#. app.slint:1718
 msgid "默认"
 msgstr "По умолчанию"
 
-#. app.slint:1693
+#. app.slint:1721
 msgid "未找到已安装字体"
 msgstr "Установленные шрифты не найдены"
 
-#. app.slint:1693
+#. app.slint:1721
 msgid "已安装字体"
 msgstr "Установленные шрифты"
 
-#. app.slint:1708
+#. app.slint:1736
 msgid "编辑"
 msgstr "Редактировать"
 
-#. app.slint:1709
+#. app.slint:1737
 msgid "删除"
 msgstr "Удалить"
 
-#. app.slint:1726
+#. app.slint:1754
 msgid "添加"
 msgstr "Добавить"
 
-#. app.slint:1727
+#. app.slint:1755
 msgid "用户代理"
 msgstr "User-Agent"
 
-#. app.slint:1731
+#. app.slint:1759
 msgid "取消"
 msgstr "Отмена"
 
-#. app.slint:1732
+#. app.slint:1760
 msgid "确定"
 msgstr "Подтвердить"
 
-#. app.slint:1747
+#. app.slint:1775
 msgid "提示"
 msgstr "Подсказка"
 
-#. app.slint:1748
+#. app.slint:1776
 msgid "确定删除当前用户代理吗？"
 msgstr "Удалить этот User-Agent?"
 
-#. app.slint:1759
+#. app.slint:1787
 msgid "确定要重置吗？"
 msgstr "Вы уверены, что хотите выполнить сброс?"
 
-#. app.slint:1759
+#. app.slint:1787
 msgid "确定删除当前颜色吗？"
 msgstr "Удалить этот цвет?"
 
-#. app.slint:1762
+#. app.slint:1790
 msgid "重置"
 msgstr "Сброс"
 
-#. app.slint:1774
+#. app.slint:1802
 msgid "延迟测试超时"
 msgstr "Тайм-аут теста задержки"
 
-#. app.slint:1785
+#. app.slint:1813
 msgid "配色风格"
 msgstr "Стиль палитры"
 
-#. app.slint:1786
+#. app.slint:1814
 msgid "鲜明"
 msgstr "Яркий"
 
-#. app.slint:1786
+#. app.slint:1814
 msgid "氛围"
 msgstr "Тонированный"
 
-#. app.slint:1786
+#. app.slint:1814
 msgid "柔和"
 msgstr "Мягкий"
 
-#. app.slint:1786
+#. app.slint:1814
 msgid "单色"
 msgstr "Монохром"
 
-#. app.slint:1797
+#. app.slint:1825
 msgid "自定义颜色"
 msgstr "Свой цвет"
 
-#. app.slint:1812
+#. app.slint:1840
 msgid "十六进制"
 msgstr "Hex"
 
-#. app.slint:1822
+#. app.slint:1850
 msgid "网格"
 msgstr "Сетка"
 
-#. app.slint:1822
+#. app.slint:1850
 msgid "光谱"
 msgstr "Спектр"
 
-#. app.slint:1822
+#. app.slint:1850
 msgid "滑块"
 msgstr "Ползунки"
 
-#. app.slint:1864
+#. app.slint:1892
 msgid "色相"
 msgstr "Оттенок"
 
-#. app.slint:1868
+#. app.slint:1896
 msgid "饱和度"
 msgstr "Насыщенность"
 
-#. app.slint:1872
+#. app.slint:1900
 msgid "亮度"
 msgstr "Яркость"
 
-#. app.slint:2084
+#. app.slint:2112
 msgid "英语"
 msgstr "Английский"
 
-#. app.slint:2085
+#. app.slint:2113
 msgid "西班牙语"
 msgstr "Испанский"
 
-#. app.slint:2086
+#. app.slint:2114
 msgid "法语"
 msgstr "Французский"
 
-#. app.slint:2087
+#. app.slint:2115
 msgid "日语"
 msgstr "Японский"
 
-#. app.slint:2088
+#. app.slint:2116
 msgid "韩语"
 msgstr "Корейский"
 
-#. app.slint:2089
+#. app.slint:2117
 msgid "俄语"
 msgstr "Русский"
 
-#. app.slint:2090
+#. app.slint:2118
 msgid "中文简体"
 msgstr "Упрощённый китайский"
 
-#. app.slint:2177
+#. app.slint:2206
 msgid "返回进阶配置"
 msgstr "Назад к расширенной настройке"
 
-#. app.slint:2178
+#. app.slint:2207
 msgid "返回常规"
 msgstr "Назад к общим"
 
-#. app.slint:2179
+#. app.slint:2208
 msgid "返回选项"
 msgstr "Назад к параметрам"
 
-#. app.slint:2180
+#. app.slint:2209
 msgid "返回抓包"
 msgstr "Назад к захвату HTTP"
 
-#. app.slint:2181
+#. app.slint:2210
 msgid "返回交换记录"
 msgstr "Назад к обменам"
 
-#. app.slint:2182
+#. app.slint:2211
 msgid "返回请求"
 msgstr "Назад к запросам"
 
-#. app.slint:2182
+#. app.slint:2211
 msgid "返回工具"
 msgstr "Назад к инструментам"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "编辑仪表盘"
 msgstr "Изменить панель"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "运行中"
 msgstr "Работает"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "规则"
 msgstr "Правило"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "内核连接"
 msgstr "Подключение к ядру"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "主题"
 msgstr "Тема"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "常规"
 msgstr "Общие"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "备份与恢复"
 msgstr "Резервное копирование и восстановление"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "进阶配置"
 msgstr "Расширенная конфигурация"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "资源"
 msgstr "Ресурсы"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "关于"
 msgstr "О программе"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "免责声明"
 msgstr "Отказ от ответственности"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "DNS 查询"
 msgstr "DNS-запросы"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "快捷键管理"
 msgstr "Горячие клавиши"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "选项"
 msgstr "Опции"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "MITM 交换"
 msgstr "Обмен MITM"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "MITM 模块"
 msgstr "Модули MITM"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "查看正文"
 msgstr "Показать тело"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "抓包"
 msgstr "Захват HTTP"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "主机名"
 msgstr "Имя хоста"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "按需运行"
 msgstr "По условию"
 
-#. app.slint:2183
+#. app.slint:2212
 msgid "开发者模式"
 msgstr "Режим разработчика"
 
-#. app.slint:2185
+#. app.slint:2214
 msgid "搜索进程、目标、规则或出口"
 msgstr "Поиск по процессу, назначению, правилу или выходу"
 
-#. app.slint:2185
+#. app.slint:2214
 msgid "搜索，或 host: path: method: status:"
 msgstr "Поиск или host: path: method: status:"
 
-#. app.slint:2185
+#. app.slint:2214
 msgid "搜索，或 domain: type: initiator: upstream:"
 msgstr "Поиск или domain: type: initiator: upstream:"
 
-#. app.slint:2185
+#. app.slint:2214
 msgid "搜索，或 host: app: exit: rule: net: ip:"
 msgstr "Поиск или host: app: exit: rule: net: ip:"
 
-#. app.slint:2188
+#. app.slint:2217
 msgid "搜索请求"
 msgstr "Поиск запросов"
 
-#. app.slint:2198
+#. app.slint:2227
 msgid "开启"
 msgstr "Включить"
 
-#. app.slint:2198
+#. app.slint:2227
 msgid "仅保存在内存中"
 msgstr "Хранится только в памяти"
 
-#. app.slint:2200
+#. app.slint:2229
 msgid "关闭"
 msgstr "Выключить"
 
-#. app.slint:2202
+#. app.slint:2231
 msgid "最多记录条数"
 msgstr "Максимум записей"
 
-#. app.slint:2205
+#. app.slint:2234
 msgid "关闭全部活动连接"
 msgstr "Закрыть все активные соединения"
 
-#. app.slint:2207
+#. app.slint:2236
 msgid "清除DNS缓存"
 msgstr "Очистить кэш DNS"
 
-#. app.slint:2210
+#. app.slint:2239
 msgid "分类"
 msgstr "Группировать по"
 
-#. app.slint:2210
+#. app.slint:2239
 msgid "无"
 msgstr "Нет"
 
-#. app.slint:2210
+#. app.slint:2239
 msgid "应用"
 msgstr "Приложение"
 
-#. app.slint:2210
+#. app.slint:2239
 msgid "主机"
 msgstr "Хост"
 
-#. app.slint:2210
+#. app.slint:2239
 msgid "出口"
 msgstr "Выход"
 
-#. app.slint:2213
+#. app.slint:2242
 msgid "样式"
 msgstr "Стиль"
 
-#. app.slint:2214
+#. app.slint:2243
 msgid "列表"
 msgstr "Список"
 
-#. app.slint:2216
+#. app.slint:2245
 msgid "表格"
 msgstr "Таблица"
 
-#. app.slint:2224
+#. app.slint:2253
 msgid "‹ 分类"
 msgstr "‹ Группировать по"
 
-#. app.slint:2234
+#. app.slint:2263
 msgid "‹ 最多记录条数"
 msgstr "‹ Максимум записей"
 
-#. app.slint:2243
+#. app.slint:2272
 msgid "搜索日志消息或级别"
 msgstr "Поиск по сообщениям или уровням журнала"
 
-#. app.slint:2244
+#. app.slint:2273
 msgid "搜索日志"
 msgstr "Поиск в журнале"
 
-#. app.slint:2246
+#. app.slint:2275
 msgid "更多"
 msgstr "Ещё"
 
-#. app.slint:2250
+#. app.slint:2279
 msgid "导出日志"
 msgstr "Экспорт логов"
 
-#. app.slint:2251
+#. app.slint:2280
 msgid "日志级别"
 msgstr "Уровень логов"
 
-#. app.slint:2258
+#. app.slint:2287
 msgid "‹ 日志级别"
 msgstr "‹ Уровень журнала"
 
-#. app.slint:2265
+#. app.slint:2294
 msgid "清空日志"
 msgstr "Очистить журнал"
 
-#. app.slint:2272
+#. app.slint:2301
 msgid "正在测试本组延迟"
 msgstr "Проверка задержки этой группы"
 
-#. app.slint:2272
+#. app.slint:2301
 msgid "测试本组延迟"
 msgstr "Проверить задержку этой группы"
 
-#. app.slint:2283
+#. app.slint:2312
 msgid "滚动到已选"
 msgstr "Прокрутить к выбранному"
 
-#. app.slint:2285
+#. app.slint:2314
 msgid "图标样式"
 msgstr "Стиль значков"
 
-#. app.slint:2287
+#. app.slint:2316
 msgid "隐藏超时代理"
 msgstr "Скрывать прокси с таймаутом"
 
-#. app.slint:2301
+#. app.slint:2330
 msgid "更新"
 msgstr "Обновить"
 
-#. app.slint:2303
+#. app.slint:2332
 msgid "更新全部订阅"
 msgstr "Обновить все подписки"
 
-#. app.slint:2304
+#. app.slint:2333
 msgid "配置排序"
 msgstr "Сортировка профилей"
 
-#. app.slint:2306
+#. app.slint:2335
 msgid "添加配置"
 msgstr "Добавить профиль"
 
-#. app.slint:2308
+#. app.slint:2337
 msgid "处理中…"
 msgstr "Выполняется…"
 
-#. app.slint:2311
+#. app.slint:2340
 msgid "完成"
 msgstr "Готово"
 
-#. app.slint:2312
+#. app.slint:2341
 msgid "实时状态"
 msgstr "Текущее состояние"
 
-#. app.slint:2376
+#. app.slint:2405
 msgid "系统代理"
 msgstr "Системный прокси"
 
-#. app.slint:2376
+#. app.slint:2405
 msgid "已开启"
 msgstr "Включено"
 
-#. app.slint:2376
+#. app.slint:2405
 msgid "端口 {}"
 msgstr "Порт {}"
 
-#. app.slint:2380
+#. app.slint:2409
 msgid "虚拟网卡"
 msgstr "TUN"
 
-#. app.slint:2398
+#. app.slint:2427
 msgid "{} 实时连接"
 msgstr "Активных соединений: {}"
 
-#. app.slint:2399
+#. app.slint:2428
 msgid "{} 最近请求"
 msgstr "Недавних запросов: {}"
 
-#. app.slint:2400
+#. app.slint:2429
 msgid "{} DNS查询"
 msgstr "DNS-запросов: {}"
 
-#. app.slint:2474
+#. app.slint:2503
 msgid "暂无配置"
 msgstr "Профилей пока нет"
 
-#. app.slint:2474
+#. app.slint:2503
 msgid "添加一个配置文件后即可开始使用"
 msgstr "Добавьте профиль, чтобы начать"
 
-#. app.slint:2491
+#. app.slint:2520
 msgid "更新中…"
 msgstr "Обновление…"
 
-#. app.slint:2493
+#. app.slint:2522
 msgid "配置操作（也可右键）"
 msgstr "Действия с профилем (или правый клик)"
 
-#. app.slint:2498
+#. app.slint:2527
 msgid "重命名"
 msgstr "Переименовать"
 
-#. app.slint:2498
+#. app.slint:2527
 msgid "扩展"
 msgstr "Расширение"
 
-#. app.slint:2499
+#. app.slint:2528
 msgid "同步"
 msgstr "Синхронизация"
 
-#. app.slint:2501
+#. app.slint:2530
 msgid "运行配置"
 msgstr "Текущая конфигурация"
 
-#. app.slint:2505
+#. app.slint:2534
 msgid "‹ 更多"
 msgstr "‹ Ещё"
 
-#. app.slint:2507
+#. app.slint:2536
 msgid "复制链接"
 msgstr "Копировать ссылку"
 
-#. app.slint:2508
+#. app.slint:2537
 msgid "二维码"
 msgstr "QR-код"
 
-#. app.slint:2509
+#. app.slint:2538
 msgid "导出文件"
 msgstr "Экспорт файла"
 
-#. app.slint:2521
+#. app.slint:2550
 msgid "搜索主机、进程或规则"
 msgstr "Поиск по хосту, процессу или правилу"
 
-#. app.slint:2521
+#. app.slint:2550
 msgid "搜索规则"
 msgstr "Поиск правил"
 
-#. app.slint:2522
+#. app.slint:2551
 msgid "关闭全部连接"
 msgstr "Закрыть все соединения"
 
-#. app.slint:2524
+#. app.slint:2553
 msgid "主机 / 进程 / 代理链 / 流量 · 最多显示 300 条"
 msgstr "Хост / процесс / цепочка / трафик · показано до 300"
 
-#. app.slint:2524
+#. app.slint:2553
 msgid "类型 / 匹配内容 / 策略 · 最多显示 1000 条"
 msgstr "Тип / содержимое / политика · показано до 1000"
 
-#. app.slint:2525
+#. app.slint:2554
 msgid "没有匹配记录"
 msgstr "Нет подходящих записей"
 
-#. app.slint:2525
+#. app.slint:2554
 msgid "连接内核后显示数据"
 msgstr "Данные появятся после подключения ядра"
 
-#. app.slint:2580
+#. app.slint:2609
 msgid "最近请求需要原版事件内核；通用控制器仅提供活动连接。"
 msgstr "Для недавних запросов нужно событийное ядро оригинала; обычный контроллер сообщает только активные соединения."
 
-#. app.slint:2581
+#. app.slint:2610
 msgid "本地事件队列已丢弃 {} 项，记录可能不完整。"
 msgstr "Локальная очередь событий отбросила элементов: {}; записи могут быть неполными."
 
-#. app.slint:2585
+#. app.slint:2614
 msgid "跟随最新记录"
 msgstr "Следить за новыми записями"
 
-#. app.slint:2588
+#. app.slint:2617
 msgid "同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack"
 msgstr "Условия по одному полю объединяются через «или», по разным полям — через «и». Поиск понимает ту же запись, например host:github.com -app:chrome."
 
-#. app.slint:2600
+#. app.slint:2629
 msgid "域名"
 msgstr "Домен"
 
-#. app.slint:2600
+#. app.slint:2629
 msgid "记录类型"
 msgstr "Тип записи"
 
-#. app.slint:2600
+#. app.slint:2629
 msgid "发起方"
 msgstr "Инициатор"
 
-#. app.slint:2600
+#. app.slint:2629
 msgid "上游"
 msgstr "Вышестоящий сервер"
 
-#. app.slint:2602
+#. app.slint:2631
 msgid "DNS详情"
 msgstr "Сведения DNS"
 
-#. app.slint:2610
+#. app.slint:2639
 msgid "路径"
 msgstr "Путь"
 
-#. app.slint:2610
+#. app.slint:2639
 msgid "方法"
 msgstr "Метод"
 
-#. app.slint:2610
+#. app.slint:2639
 msgid "状态码"
 msgstr "Код ответа"
 
-#. app.slint:2624
+#. app.slint:2653
 msgid " · 保留最近 5,000 条"
 msgstr " · хранятся последние 5000"
 
-#. app.slint:2624
+#. app.slint:2653
 msgid " · 已暂停跟随，滚动到顶部继续"
 msgstr " · Слежение приостановлено; прокрутите вверх, чтобы продолжить"
 
-#. app.slint:2624
+#. app.slint:2653
 msgid "重置筛选"
 msgstr "Сбросить фильтры"
 
-#. app.slint:2625
+#. app.slint:2654
 msgid "开启日志输出"
 msgstr "Включить вывод журнала"
 
-#. app.slint:2657
+#. app.slint:2686
 msgid "地理数据库、图标集、规则集与脚本"
 msgstr "Геобазы, наборы значков, наборы правил и скрипты"
 
-#. app.slint:2658
+#. app.slint:2687
 msgid "设置"
 msgstr "Настройки"
 
-#. app.slint:2661
+#. app.slint:2690
 msgid "语言"
 msgstr "Язык"
 
-#. app.slint:2662
+#. app.slint:2691
 msgid "深色"
 msgstr "Тёмная"
 
-#. app.slint:2662
+#. app.slint:2691
 msgid "浅色"
 msgstr "Светлая"
 
-#. app.slint:2664
+#. app.slint:2693
 msgid "本地 / WebDAV"
 msgstr "Локально / WebDAV"
 
-#. app.slint:2665
+#. app.slint:2694
 msgid "网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"
 msgstr "Сеть, DNS, TUN, ядро, переопределения YAML и MITM"
 
-#. app.slint:2670
+#. app.slint:2699
 msgid "其他"
 msgstr "Другое"
 
-#. app.slint:2677
+#. app.slint:2706
 msgid "功能迁移中：完整主题与部分高级交互仍待移植。"
 msgstr "Перенос продолжается: полная тема и часть расширенных взаимодействий ещё не готовы."
 
-#. app.slint:2684
+#. app.slint:2713
 msgid "控制器地址"
 msgstr "Адрес контроллера"
 
-#. app.slint:2686
+#. app.slint:2715
 msgid "Secret（使用 Windows 当前用户加密保存）"
 msgstr "Секрет (зашифрован для текущего пользователя Windows)"
 
-#. app.slint:2688
+#. app.slint:2717
 msgid "使用原版事件内核（最近请求 / DNS 记录；切换前停止并断开）"
 msgstr "Использовать событийное ядро оригинала (недавние запросы / записи DNS; перед переключением остановите и отключите)"
 
-#. app.slint:2689
+#. app.slint:2718
 msgid "mihomo 可执行文件路径（通用模式与配置校验）"
 msgstr "Путь к mihomo (обычный режим и проверка конфигурации)"
 
-#. app.slint:2691
+#. app.slint:2720
 msgid "导入 FlClash 配置副本并启动"
 msgstr "Импортировать копию профиля FlClash и запустить"
 
-#. app.slint:2693
+#. app.slint:2722
 msgid "停止内核"
 msgstr "Остановить ядро"
 
-#. app.slint:2693
+#. app.slint:2722
 msgid "启动内核"
 msgstr "Запустить ядро"
 
-#. app.slint:2694
+#. app.slint:2723
 msgid "断开连接"
 msgstr "Отключить"
 
-#. app.slint:2696
+#. app.slint:2725
 msgid "保存并连接"
 msgstr "Сохранить и подключить"
 
-#. app.slint:2723
+#. app.slint:2752
 msgid "主题模式"
 msgstr "Режим темы"
 
-#. app.slint:2725
+#. app.slint:2754
 msgid "自动"
 msgstr "Авто"
 
-#. app.slint:2729
+#. app.slint:2758
 msgid "纯黑模式"
 msgstr "Чисто чёрный режим"
 
-#. app.slint:2731
+#. app.slint:2760
 msgid "标准"
 msgstr "Стандартный"
 
-#. app.slint:2732
+#. app.slint:2761
 msgid "纯黑"
 msgstr "Чисто чёрный"
 
-#. app.slint:2735
+#. app.slint:2764
 msgid "主题色彩"
 msgstr "Цвет темы"
 
-#. app.slint:2774
+#. app.slint:2803
 msgid "底栏"
 msgstr "Нижняя панель"
 
-#. app.slint:2776
+#. app.slint:2805
 msgid "悬浮"
 msgstr "Плавающая"
 
-#. app.slint:2777
+#. app.slint:2806
 msgid "固定"
 msgstr "Закреплённая"
 
-#. app.slint:2779
+#. app.slint:2808
 msgid "选项卡动画"
 msgstr "Анимация вкладок"
 
-#. app.slint:2781
+#. app.slint:2810
 msgid "滑动"
 msgstr "Сдвиг"
 
-#. app.slint:2782
+#. app.slint:2811
 msgid "淡入"
 msgstr "Растворение"
 
-#. app.slint:2794
+#. app.slint:2823
 msgid "文本缩放"
 msgstr "Масштаб текста"
 
-#. app.slint:2799
+#. app.slint:2828
 msgid "自定义"
 msgstr "Вручную"
 
-#. app.slint:2805
+#. app.slint:2834
 msgid "应用内的文字将以这个大小显示"
 msgstr "Так будет выглядеть текст в приложении"
 
-#. app.slint:2822
+#. app.slint:2851
 msgid "启动与后台"
 msgstr "Запуск и фоновая работа"
 
-#. app.slint:2824
+#. app.slint:2853
 msgid "自启动"
 msgstr "Автозапуск"
 
-#. app.slint:2825
+#. app.slint:2854
 msgid "静默启动"
 msgstr "Тихий запуск"
 
-#. app.slint:2826
+#. app.slint:2855
 msgid "自动运行"
 msgstr "Автовключение"
 
-#. app.slint:2828
+#. app.slint:2857
 msgid "退出时最小化"
 msgstr "Сворачивать при выходе"
 
-#. app.slint:2830
+#. app.slint:2859
 msgid "自动运行会在打开应用时启动代理。"
 msgstr "Автовключение запускает прокси при открытии приложения."
 
-#. app.slint:2834
+#. app.slint:2863
 msgid "校验 TLS 证书"
 msgstr "Проверять TLS-сертификаты"
 
-#. app.slint:2836
+#. app.slint:2865
 msgid "关闭证书校验后，订阅和备份可能遭中间人攻击。"
 msgstr "Без проверки TLS-сертификатов подписки и резервные копии уязвимы для атаки «человек посередине»."
 
-#. app.slint:2837
+#. app.slint:2866
 msgid "入站"
 msgstr "Входящие"
 
-#. app.slint:2839
+#. app.slint:2868
 msgid "端口"
 msgstr "Порт"
 
-#. app.slint:2839
+#. app.slint:2868
 msgid "由外部内核决定"
 msgstr "Определяется внешним ядром"
 
-#. app.slint:2841
+#. app.slint:2870
 msgid "局域网代理"
 msgstr "Разрешить LAN"
 
-#. app.slint:2842
+#. app.slint:2871
 msgid "外部控制器"
 msgstr "Внешний контроллер"
 
-#. app.slint:2843
+#. app.slint:2872
 msgid "外部控制器密钥"
 msgstr "Секрет внешнего контроллера"
 
-#. app.slint:2844
+#. app.slint:2873
 msgid "认证"
 msgstr "Аутентификация"
 
-#. app.slint:2845
+#. app.slint:2874
 msgid "账号"
 msgstr "Аккаунт"
 
-#. app.slint:2846
+#. app.slint:2875
 msgid "密码"
 msgstr "Пароль"
 
-#. app.slint:2848
+#. app.slint:2877
 msgid "外部控制器监听 9090 端口。"
 msgstr "Внешний контроллер слушает порт 9090."
 
-#. app.slint:2853
+#. app.slint:2882
 msgid "始终查找进程"
 msgstr "Всегда искать процесс"
 
-#. app.slint:2854
+#. app.slint:2883
 msgid "自动关闭连接"
 msgstr "Автозакрытие соединений"
 
-#. app.slint:2855
+#. app.slint:2884
 msgid "仅统计代理流量"
 msgstr "Учитывать только трафик прокси"
 
-#. app.slint:2857
+#. app.slint:2886
 msgid "内核"
 msgstr "Ядро"
 
-#. app.slint:2859
+#. app.slint:2888
 msgid "覆写项"
 msgstr "Переопределяемые параметры"
 
-#. app.slint:2859
+#. app.slint:2888
 msgid "测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"
 msgstr "URL проверки, единая задержка, параллелизм TCP, IPv6, экономный гео-режим"
 
-#. app.slint:2860
+#. app.slint:2889
 msgid "{} 项"
 msgstr "Элементов: {}"
 
-#. app.slint:2861
+#. app.slint:2890
 msgid "追加系统DNS"
 msgstr "Добавлять системный DNS"
 
-#. app.slint:2863
+#. app.slint:2892
 msgid "日志与诊断"
 msgstr "Логи и диагностика"
 
-#. app.slint:2865
+#. app.slint:2894
 msgid "日志捕获"
 msgstr "Захват логов"
 
-#. app.slint:2867
+#. app.slint:2896
 msgid "关闭日志捕获会隐藏日志入口。"
 msgstr "При отключении захвата логов раздел логов скрывается."
 
-#. app.slint:2869
+#. app.slint:2898
 msgid "编辑器"
 msgstr "Редактор"
 
-#. app.slint:2871
+#. app.slint:2900
 msgid "外部编辑器"
 msgstr "Внешний редактор"
 
-#. app.slint:2871
+#. app.slint:2900
 msgid "系统默认程序"
 msgstr "По умолчанию в системе"
 
-#. app.slint:2872
+#. app.slint:2901
 msgid "改用系统默认程序"
 msgstr "Использовать по умолчанию"
 
-#. app.slint:2874
+#. app.slint:2903
 msgid "配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"
 msgstr "Редакторы профилей, переопределений, скриптов и модулей можно открыть во внешнем редакторе. Сохранение там возвращает текст в редактор; чтобы применить, сохраните его здесь."
 
-#. app.slint:2882
+#. app.slint:2911
 msgid "排序"
 msgstr "Сортировка"
 
-#. app.slint:2914
+#. app.slint:2943
 msgid "远程"
 msgstr "Удалённо"
 
-#. app.slint:2920
+#. app.slint:2949
 msgid "暂无信息"
 msgstr "Нет информации"
 
-#. app.slint:2921
+#. app.slint:2950
 msgid "请绑定WebDAV"
 msgstr "Привяжите WebDAV"
 
-#. app.slint:2923
+#. app.slint:2952
 msgid "连通性："
 msgstr "Подключение: "
 
-#. app.slint:2935
+#. app.slint:2964
 msgid "绑定"
 msgstr "Привязать"
 
-#. app.slint:2938
+#. app.slint:2967
 msgid "文件"
 msgstr "Файл"
 
-#. app.slint:2939
+#. app.slint:2968
 msgid "备份"
 msgstr "Резервное копирование"
 
-#. app.slint:2940
+#. app.slint:2969
 msgid "恢复"
 msgstr "Восстановить"
 
-#. app.slint:2942
+#. app.slint:2971
 msgid "本地"
 msgstr "Локально"
 
-#. app.slint:2949
+#. app.slint:2978
 msgid "恢复策略"
 msgstr "Стратегия восстановления"
 
-#. app.slint:2949
+#. app.slint:2978
 msgid "覆盖"
 msgstr "Перезапись"
 
-#. app.slint:2949
+#. app.slint:2978
 msgid "兼容"
 msgstr "Совместимость"
 
-#. app.slint:2951
+#. app.slint:2980
 msgid "使用原版 FlClash 格式"
 msgstr "Использовать формат оригинального FlClash"
 
-#. app.slint:2953
+#. app.slint:2982
 msgid "原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"
 msgstr "Формат оригинала восстанавливается в оригинальном FlClash и не включает отсутствующие там настройки, например наборы значков. Восстановление читает оба формата и сохраняет контроллер и секрет этого компьютера; сначала остановите ядро и отключитесь."
 
-#. app.slint:2958
+#. app.slint:2987
 msgid "网络"
 msgstr "Сеть"
 
-#. app.slint:2961
+#. app.slint:2990
 msgid "用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"
 msgstr "Ваши переопределения хранятся отдельно и принимают поля YAML mihomo: DNS, сеть, правила, прокси. Объекты сливаются рекурсивно, списки заменяются целиком. Порт прокси и контроллер управляются этой программой; добавленные правила и скрипты настраиваются в «Расширениях» каждого профиля."
 
-#. app.slint:2962
+#. app.slint:2991
 msgid "用外部编辑器打开"
 msgstr "Открыть во внешнем редакторе"
 
-#. app.slint:2966
+#. app.slint:2995
 msgid "附加规则"
 msgstr "Добавленные правила"
 
-#. app.slint:2966
+#. app.slint:2995
 msgid "脚本"
 msgstr "Скрипт"
 
-#. app.slint:2966
+#. app.slint:2995
 msgid "规则集"
 msgstr "Провайдеры правил"
 
-#. app.slint:2966
+#. app.slint:2995
 msgid "筛选"
 msgstr "Фильтр"
 
-#. app.slint:2966
+#. app.slint:2995
 msgid "图标集"
 msgstr "Наборы значков"
 
-#. app.slint:2971
+#. app.slint:3000
 msgid "HTTPS 解密"
 msgstr "Расшифровка HTTPS"
 
-#. app.slint:2972
+#. app.slint:3001
 msgid "模块"
 msgstr "Модули"
 
-#. app.slint:2977
+#. app.slint:3006
 msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
 msgstr "Состояние: {}. Пока он включён, системный прокси указывает сюда и восстанавливается при остановке ядра или отключении расшифровки HTTPS; трафик TUN через него не идёт."
 
-#. app.slint:2980
+#. app.slint:3009
 msgid "系统"
 msgstr "Система"
 
-#. app.slint:2985
+#. app.slint:3014
 msgid "PAC 模式"
 msgstr "Режим PAC"
 
-#. app.slint:2986
+#. app.slint:3015
 msgid "排除域名"
 msgstr "Исключённые домены"
 
-#. app.slint:2990
+#. app.slint:3019
 msgid "排除域名仅在系统代理启用时生效。每行一项；<local> 仅 Windows：不带点的内网主机名。"
 msgstr "Домены-исключения действуют только при включённом системном прокси. По одному в строке; <local> (только Windows) — имена хостов интрасети без точки."
 
-#. app.slint:2994
+#. app.slint:3023
 msgid "保存"
 msgstr "Сохранить"
 
-#. app.slint:2996
+#. app.slint:3025
 msgid "PAC 脚本"
 msgstr "Скрипт PAC"
 
-#. app.slint:2998
+#. app.slint:3027
 msgid "系统代理指向本程序在本机提供的 PAC 脚本；%mixed-port% 替换为代理端口。清空后保存恢复默认脚本。"
 msgstr "Системный прокси указывает на PAC-скрипт, который программа отдаёт локально; %mixed-port% заменяется портом прокси. Сохраните пустым, чтобы вернуть скрипт по умолчанию."
 
-#. app.slint:3006
+#. app.slint:3035
 msgid "UWP 回环解锁"
 msgstr "Снятие ограничения loopback для UWP"
 
-#. app.slint:3011
+#. app.slint:3040
 msgid "栈模式"
 msgstr "Режим стека"
 
-#. app.slint:3012
+#. app.slint:3041
 msgid "出站网卡"
 msgstr "Исходящий интерфейс"
 
-#. app.slint:3012
+#. app.slint:3041
 msgid "清空"
 msgstr "Очистить"
 
-#. app.slint:3012
+#. app.slint:3041
 msgid "跟随配置"
 msgstr "Как в конфигурации"
 
-#. app.slint:3013
+#. app.slint:3042
 msgid "网卡名称"
 msgstr "Имя интерфейса"
 
-#. app.slint:3014
+#. app.slint:3043
 msgid "虚拟网卡仅在管理员模式生效。"
 msgstr "TUN работает только в режиме администратора."
 
-#. app.slint:3018
+#. app.slint:3047
 msgid "绕过私有路由地址"
 msgstr "Обходить частные адреса"
 
-#. app.slint:3019
+#. app.slint:3048
 msgid "MTU、严格路由、路由地址等"
 msgstr "MTU, строгая маршрутизация, адреса маршрутов и другое"
 
-#. app.slint:3021
+#. app.slint:3050
 msgid "出站"
 msgstr "Исходящие"
 
-#. app.slint:3023
+#. app.slint:3052
 msgid "禁用 TCP 保持活动"
 msgstr "Отключить TCP keep-alive"
 
-#. app.slint:3024
+#. app.slint:3053
 msgid "TCP 保持活动空闲时间（秒）"
 msgstr "Простой TCP keep-alive (секунды)"
 
-#. app.slint:3025
+#. app.slint:3054
 msgid "TCP保持活动间隔（秒）"
 msgstr "Интервал TCP keep-alive (секунды)"
 
-#. app.slint:3027
+#. app.slint:3056
 msgid "数值与网卡名称按回车保存。设置经内核校验后重新加载；系统代理与虚拟网卡开关即时生效。"
 msgstr "Нажмите Enter, чтобы сохранить числа и имена интерфейсов. Настройки перезагружаются после проверки ядром; переключатели системного прокси и TUN действуют сразу."
 
-#. app.slint:3029
+#. app.slint:3058
 msgid "添加的项覆写 URL 和文件配置的 DNS。"
 msgstr "Добавленные параметры заменяют DNS профилей из URL и файлов."
 
-#. app.slint:3029
+#. app.slint:3058
 msgid "添加的项覆写所有配置的设置，自定义配置自己的项优先。"
 msgstr "Добавленные параметры переопределяют все профили; собственные параметры пользовательского профиля важнее."
 
-#. app.slint:3029
+#. app.slint:3058
 msgid "添加的项覆写所有配置的对应设置。"
 msgstr "Добавленные параметры заменяют настройки всех профилей."
 
-#. app.slint:3030
+#. app.slint:3059
 msgid "无法保存："
 msgstr "Не удалось сохранить:"
 
-#. app.slint:3036
+#. app.slint:3065
 msgid "验证、保存并应用"
 msgstr "Проверить, сохранить и применить"
 
-#. app.slint:3045
+#. app.slint:3074
 msgid "自动更新"
 msgstr "Автообновление"
 
-#. app.slint:3046
+#. app.slint:3075
 msgid "自动更新间隔"
 msgstr "Интервал автообновления"
 
-#. app.slint:3046
+#. app.slint:3075
 msgid "{} 小时"
 msgstr "{} ч"
 
-#. app.slint:3061
+#. app.slint:3090
 msgid "正在更新"
 msgstr "Обновление"
 
-#. app.slint:3101
+#. app.slint:3130
 msgid "Rust + Slint 原生桌面客户端，依据 chen08209/FlClash 迁移，使用独立 mihomo 内核。迁移尚未完整，缺口见 FUNCTIONAL_PARITY.md。"
 msgstr "Нативный настольный клиент на Rust + Slint, перенесённый из chen08209/FlClash, со своим ядром mihomo. Перенос ещё не завершён; пробелы описаны в FUNCTIONAL_PARITY.md."
 
-#. app.slint:3103
+#. app.slint:3132
 msgid "正在检查更新…"
 msgstr "Проверка обновлений…"
 
-#. app.slint:3103
+#. app.slint:3132
 msgid "检查更新"
 msgstr "Проверить обновления"
 
-#. app.slint:3107
+#. app.slint:3136
 msgid "自动检查更新"
 msgstr "Автопроверка обновлений"
 
-#. app.slint:3108
+#. app.slint:3137
 msgid "更新渠道"
 msgstr "Канал обновлений"
 
-#. app.slint:3108
+#. app.slint:3137
 msgid "预览版"
 msgstr "Предварительный"
 
-#. app.slint:3108
+#. app.slint:3137
 msgid "正式版"
 msgstr "Стабильный"
 
-#. app.slint:3112
+#. app.slint:3141
 msgid "项目"
 msgstr "Проект"
 
-#. app.slint:3113
+#. app.slint:3142
 msgid "原版"
 msgstr "Вышестоящий сервер"
 
-#. app.slint:3118
+#. app.slint:3147
 msgid "其他贡献者"
 msgstr "Другие участники"
 
-#. app.slint:3125
+#. app.slint:3154
 msgid "应用图标设计"
 msgstr "Дизайн значка приложения"
 
-#. app.slint:3142
+#. app.slint:3170
 msgid "消息测试"
 msgstr "Тест сообщения"
 
-#. app.slint:3143
+#. app.slint:3171
 msgid "日志测试"
 msgstr "Тест логов"
 
-#. app.slint:3144
+#. app.slint:3172
+msgid "更新下载测试"
+msgstr "Тест загрузки обновления"
+
+#. app.slint:3173
 msgid "实时状态卡片测试"
 msgstr "Тест карточек текущего состояния"
 
-#. app.slint:3145
+#. app.slint:3174
 msgid "清除数据"
 msgstr "Очистить данные"
 
-#. app.slint:3146
+#. app.slint:3175
 msgid "修剪缓存"
 msgstr "Очистить кэш"
 
-#. app.slint:3154
+#. app.slint:3183
 msgid "全局快捷键在窗口隐藏时依然生效，点击操作即可录制组合键。"
 msgstr "Глобальные горячие клавиши работают, даже когда окно скрыто. Нажмите на действие, чтобы записать сочетание клавиш."
 
-#. app.slint:3158
+#. app.slint:3187
 msgid "未能注册，可能已被其他应用占用\n{}"
 msgstr "Не удалось зарегистрировать; возможно, его использует другое приложение\n{}"
 
-#. app.slint:3160
+#. app.slint:3189
 msgid "移除快捷键"
 msgstr "Удалить сочетание"
 
-#. app.slint:3167
+#. app.slint:3196
 msgid "生成证书"
 msgstr "Создать сертификат"
 
-#. app.slint:3172
+#. app.slint:3201
 msgid "已信任"
 msgstr "Доверенный"
 
-#. app.slint:3172
+#. app.slint:3201
 msgid "未安装"
 msgstr "Не установлен"
 
-#. app.slint:3174
+#. app.slint:3203
 msgid "导出证书"
 msgstr "Экспортировать сертификат"
 
-#. app.slint:3178
+#. app.slint:3207
 msgid "重新生成证书"
 msgstr "Пересоздать сертификат"
 
-#. app.slint:3180
+#. app.slint:3209
 msgid "点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"
 msgstr "Нажмите, чтобы установить сертификат в корневое хранилище текущего пользователя; Windows запросит подтверждение, при отмене ничего не записывается."
 
-#. app.slint:3181
+#. app.slint:3210
 msgid "已关闭"
 msgstr "Закрыто"
 
-#. app.slint:3183
+#. app.slint:3212
 msgid "跳过服务器证书验证"
 msgstr "Пропускать проверку сертификата сервера"
 
-#. app.slint:3184
+#. app.slint:3213
 msgid "阻止 QUIC"
 msgstr "Блокировать QUIC"
 
-#. app.slint:3186
+#. app.slint:3215
 msgid "本机未信任时也解密"
 msgstr "Расшифровывать без локального доверия"
 
-#. app.slint:3188
+#. app.slint:3217
 msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
 msgstr "MITM-прокси этой программы обрабатывает только трафик HTTP/1.1, приходящий через системный прокси; «Блокировать QUIC» и «HTTP/2» пока недоступны."
 
-#. app.slint:3197
+#. app.slint:3226
 msgid "交换记录"
 msgstr "Обмены"
 
-#. app.slint:3197
+#. app.slint:3226
 msgid "{} 条"
 msgstr "Записей: {}"
 
-#. app.slint:3204
+#. app.slint:3233
 msgid "搜索"
 msgstr "Поиск"
 
-#. app.slint:3212
+#. app.slint:3241
 msgid "快速编辑"
 msgstr "Быстрое редактирование"
 
-#. app.slint:3216
+#. app.slint:3245
 msgid "已选择 {} 项"
 msgstr "Выбрано: {}"
 
-#. app.slint:3218
+#. app.slint:3247
 msgid "全选"
 msgstr "Выбрать всё"
 
-#. app.slint:3219
+#. app.slint:3248
 msgid "取消选择"
 msgstr "Снять выделение"
 
-#. app.slint:3221
+#. app.slint:3250
 msgid "没有匹配的结果"
 msgstr "Ничего не найдено"
 
-#. app.slint:3221
+#. app.slint:3250
 msgid "暂无主机名"
 msgstr "Имён хостов пока нет"
 
-#. app.slint:3259
+#. app.slint:3288
 msgid "暂无 Hosts"
 msgstr "Хостов пока нет"
 
-#. app.slint:3284
+#. app.slint:3313
 msgid "前置条件"
 msgstr "Предварительные условия"
 
-#. app.slint:3286
+#. app.slint:3315
 msgid "位置权限"
 msgstr "Разрешение на геолокацию"
 
-#. app.slint:3290
+#. app.slint:3319
 msgid "已授权"
 msgstr "Разрешено"
 
-#. app.slint:3290
+#. app.slint:3319
 msgid "点击授权"
 msgstr "Нажмите, чтобы разрешить"
 
-#. app.slint:3294
+#. app.slint:3323
 msgid "根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"
 msgstr "По требованию системы для получения имени сети Wi-Fi необходимо разрешение на геолокацию. На Android выберите «Разрешить всегда», иначе имя сети Wi-Fi нельзя получить, пока приложение в фоне."
 
-#. app.slint:3296
+#. app.slint:3325
 msgid "排除SSIDs"
 msgstr "Исключённые SSID"
 
-#. app.slint:3303
+#. app.slint:3332
 msgid "SSIDs为空"
 msgstr "Список SSID пуст"
 
-#. app.slint:3318
+#. app.slint:3347
 msgid "连接到被排除 SSID 的 Wi-Fi 时，将会自动切换应用运行状态。"
 msgstr "При подключении к Wi-Fi с исключённым SSID состояние работы приложения переключается автоматически."
 
-#. app.slint:3338
+#. app.slint:3367
 msgid "刷新"
 msgstr "Обновить"
 
-#. app.slint:3340
+#. app.slint:3369
 msgid "交换记录仅保存在本机内存；点击记录查看详情，右键打开菜单。"
 msgstr "Обмены хранятся только в памяти этого компьютера; щёлкните для подробностей, правый клик — меню."
 
-#. app.slint:3341
+#. app.slint:3370
 msgid "暂无 HTTP 请求"
 msgstr "HTTP-запросов пока нет"
 
-#. app.slint:3341
+#. app.slint:3370
 msgid "抓包未开启"
 msgstr "Захват выключен"
 
-#. app.slint:3356
+#. app.slint:3385
 msgid "查找正文"
 msgstr "Найти в теле"
 
-#. app.slint:3357
+#. app.slint:3386
 msgid "复制 Base64"
 msgstr "Копировать Base64"
 
-#. app.slint:3360
+#. app.slint:3389
 msgid "完整文本"
 msgstr "Полный текст"
 
-#. app.slint:3361
+#. app.slint:3390
 msgid "图片"
 msgstr "Изображение"
 
-#. app.slint:3365
+#. app.slint:3394
 msgid "{} · {} 字节"
 msgstr "{} · {} байт"
 
-#. app.slint:3365
+#. app.slint:3394
 msgid " · 每行 {} 字节"
 msgstr " · {} байт в строке"
 
-#. app.slint:3367
+#. app.slint:3396
 msgid "正文已清理，请返回交换记录重新选择。"
 msgstr "Тело очищено; вернитесь к обменам и выберите его снова."
 
-#. app.slint:3381
+#. app.slint:3410
 msgid "无法预览图片，可切换十六进制查看原始字节。"
 msgstr "Не удалось показать изображение; переключитесь на hex, чтобы увидеть сырые байты."
 
-#. app.slint:3408
+#. app.slint:3437
 msgid "按下组合键，Esc 取消"
 msgstr "Нажмите сочетание клавиш, Esc — отмена"
 
-#. app.slint:3423
+#. app.slint:3452
 msgid "请求详情"
 msgstr "Сведения о запросе"
 
-#. app.slint:3424
+#. app.slint:3453
 msgid "复制 / 导出"
 msgstr "Копировать / экспорт"
 
-#. app.slint:3426
+#. app.slint:3455
 msgid "关闭请求详情"
 msgstr "Закрыть сведения о запросе"
 
-#. app.slint:3429
+#. app.slint:3458
 msgid "概览"
 msgstr "Обзор"
 
-#. app.slint:3431
+#. app.slint:3460
 msgid "响应"
 msgstr "Ответ"
 
-#. app.slint:3436
+#. app.slint:3465
 msgid "正在加载…"
 msgstr "Загрузка…"
 
-#. app.slint:3470
+#. app.slint:3499
 msgid "关闭代理选择器"
 msgstr "Закрыть выбор прокси"
 
-#. app.slint:3507
+#. app.slint:3536
 msgid "删除配置"
 msgstr "Удалить профиль"
 
-#. app.slint:3508
+#. app.slint:3537
 msgid "确定删除配置“{}”吗？"
 msgstr "Удалить профиль «{}»?"
 
-#. app.slint:3509
+#. app.slint:3538
 msgid "删除后会选择第一份剩余配置。"
 msgstr "После этого выбирается первый оставшийся профиль."
 
-#. app.slint:3509
+#. app.slint:3538
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "Это последний профиль; его удаление остановит ядро, запущенное программой."
 
-#. app.slint:3518
+#. app.slint:3547
 msgid "复制为 cURL（POSIX）"
 msgstr "Копировать как cURL (POSIX)"
 
-#. app.slint:3519
+#. app.slint:3548
 msgid "复制请求"
 msgstr "Копировать запрос"
 
-#. app.slint:3520
+#. app.slint:3549
 msgid "复制响应"
 msgstr "Копировать ответ"
 
-#. app.slint:3521
+#. app.slint:3550
 msgid "复制响应正文"
 msgstr "Копировать тело ответа"
 
-#. app.slint:3522
+#. app.slint:3551
 msgid "导出 HAR"
 msgstr "Экспорт HAR"
 
-#. app.slint:3523
+#. app.slint:3552
 msgid "添加拒绝规则"
 msgstr "Добавить правило блокировки"
 
-#. app.slint:3524
+#. app.slint:3553
 msgid "添加 map-local 规则"
 msgstr "Добавить правило локальной подмены"
 
-#. app.slint:3529
+#. app.slint:3558
 msgid "新建模块"
 msgstr "Новый модуль"
 
-#. app.slint:3536
+#. app.slint:3565
 msgid "开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。"
 msgstr "FlClash сможет читать всё, что отправляется на расшифровываемые узлы, включая cookie и пароли. Включайте только для узлов, которые нужно перезаписывать."
 
-#. app.slint:3570
+#. app.slint:3599
 msgid "关闭全部 {} 条活动连接？正在使用它们的应用会自行重连，进行中的下载或通话可能中断。"
 msgstr "Закрыть все активные соединения ({})? Приложения переподключатся сами; текущие загрузки или звонки могут прерваться."
 
-#. app.slint:3580
+#. app.slint:3609
 msgid "有未保存的修改，确定放弃？"
 msgstr "Отменить несохранённые изменения?"
 
-#. app.slint:3581
+#. app.slint:3610
 msgid "继续编辑"
 msgstr "Продолжить редактирование"
 
-#. app.slint:3581
+#. app.slint:3610
 msgid "放弃修改"
 msgstr "Отменить изменения"
 
-#. app.slint:3586
+#. app.slint:3615
 msgid "确定删除选中的主机名吗？"
 msgstr "Удалить выбранные имена хостов?"
 
-#. app.slint:3596
+#. app.slint:3625
 msgid "必填"
 msgstr "Обязательно"
 
-#. app.slint:3608
+#. app.slint:3637
 msgid "确定要清除所有数据？"
 msgstr "Вы уверены, что хотите удалить все данные?"
 
-#. app.slint:3656
+#. app.slint:3686
 msgid "发现新版本"
 msgstr "Доступна новая версия"
 
-#. app.slint:3662
+#. app.slint:3686
+msgid "更新失败"
+msgstr "Не удалось обновить"
+
+#. app.slint:3692
 msgid "不再提示"
 msgstr "Больше не напоминать"
 
-#. app.slint:3663
+#. app.slint:3693
 msgid "前往下载"
 msgstr "Скачать"
 
-#. app.slint:3691
+#. app.slint:3721
 msgid "WebDAV配置"
 msgstr "Настройка WebDAV"
 
-#. app.slint:3692
+#. app.slint:3722
 msgid "地址"
 msgstr "Адрес"
 
-#. app.slint:3722
+#. app.slint:3752
 msgid "键"
 msgstr "Ключ"
 
-#. app.slint:3723
+#. app.slint:3753
 msgid "值"
 msgstr "Значение"
 
-#. app.slint:3737
+#. app.slint:3767
 msgid "确定删除选中的 Hosts 吗？"
 msgstr "Удалить выбранные хосты?"
 
-#. app.slint:3741
+#. app.slint:3771
 msgid "添加SSID"
 msgstr "Добавить SSID"
 
-#. app.slint:3741
+#. app.slint:3771
 msgid "编辑SSID"
 msgstr "Изменить SSID"
 
-#. app.slint:3748
+#. app.slint:3778
 msgid "需要位置权限"
 msgstr "Требуется разрешение на геолокацию"
 
-#. app.slint:3749
+#. app.slint:3779
 msgid "位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。"
 msgstr "Разрешение на геолокацию отклонено, поэтому невозможно получить имя текущей сети Wi-Fi. Включите разрешение на геолокацию вручную в системных настройках."
 
-#. app.slint:3750
+#. app.slint:3780
 msgid "前往"
 msgstr "Перейти"
 
-#. app.slint:3753
+#. app.slint:3783
 msgid "新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。"
 msgstr "Новый сертификат заменит текущий; FlClash по возможности удалит текущий из доверенных корневых сертификатов этого устройства. На каждое другое устройство, доверяющее текущему, нужно установить новый."
 
-#. app.slint:3756
+#. app.slint:3786
 msgid "有效期至 {}\n\nSHA-256\n{}"
 msgstr "Действителен до {}\n\nSHA-256\n{}"
 
-#. app.slint:3756
+#. app.slint:3786
 msgid "移除证书"
 msgstr "Удалить сертификат"
 
-#. app.slint:3759
+#. app.slint:3789
 msgid "导出请求数据"
 msgstr "Экспорт данных запросов"
 
-#. app.slint:3759
+#. app.slint:3789
 msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
 msgstr "Запросы и ответы могут содержать пароли, cookie, токены и другие личные данные. Храните скопированное или экспортированное надёжно."
 
-#. app.slint:3759
+#. app.slint:3789
 msgid "继续"
 msgstr "Продолжить"
 
-#. app.slint:3772
+#. app.slint:3802
 msgid "{} · 配置文件"
 msgstr "{} · файл профиля"
 
-#. app.slint:3774
+#. app.slint:3804
 msgid "上传：从文件替换当前草稿"
 msgstr "Загрузить: заменить черновик файлом"
 
-#. app.slint:3776
+#. app.slint:3806
 msgid "编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。"
 msgstr "Редактирование исходного YAML. Обновление подписки заменит этот файл; для постоянных изменений используйте переопределения."
 
-#. app.slint:3781
+#. app.slint:3811
 msgid "有未保存的修改。选择文件后会替换当前草稿，取消选择则保留。"
 msgstr "Есть несохранённые изменения. Выбор файла заменит черновик; отмена его сохранит."
 
-#. app.slint:3781
+#. app.slint:3811
 msgid "是否缓存修改"
 msgstr "Кэшировать изменения?"
 
-#. app.slint:3783
+#. app.slint:3813
 msgid "未保存"
 msgstr "Не сохранено"
 
-#. app.slint:3783
+#. app.slint:3813
 msgid "未修改"
 msgstr "Без изменений"
 
-#. app.slint:3786
+#. app.slint:3816
 msgid "选择文件"
 msgstr "Выбрать файл"
 
-#. app.slint:3790
+#. app.slint:3820
 msgid "正在处理…"
 msgstr "Выполняется…"
 
-#. app.slint:3798
+#. app.slint:3828
 msgid "{} · 运行配置"
 msgstr "{} · текущая конфигурация"
 
-#. app.slint:3808
+#. app.slint:3838
 msgid "在另一台设备上用 FlClash 扫码即可导入此配置。"
 msgstr "Отсканируйте в FlClash на другом устройстве, чтобы импортировать этот профиль."
 
-#. app.slint:3838
+#. app.slint:3867
 msgid "模块已关闭"
 msgstr "Модули отключены"
 
-#. app.slint:3839
+#. app.slint:3868
 msgid "{} 的更新带来了你未同意过的脚本或网络改动"
 msgstr "Обновление {} содержит изменения скриптов или сети, которые вы не одобрили"
 
-#. app.slint:3839
+#. app.slint:3868
 msgid "{} 个模块的更新带来了你未同意过的脚本或网络改动"
 msgstr "Обновления модулей ({}) содержат изменения скриптов или сети, которые вы не одобрили"
 
-#. app.slint:3841
+#. app.slint:3870
 msgid "查看"
 msgstr "Просмотр"
 
-#. app.slint:3861
+#. app.slint:3895
+msgid "要停止下载更新吗？"
+msgstr "Остановить загрузку обновления?"
+
+#. app.slint:3895
+msgid "更新已就绪"
+msgstr "Обновление готово"
+
+#. app.slint:3895
+msgid "正在下载更新"
+msgstr "Загрузка обновления"
+
+#. app.slint:3896
+msgid "已下载的部分会被删除"
+msgstr "Уже загруженная часть будет удалена"
+
+#. app.slint:3896
+msgid "更新已下载，点击安装"
+msgstr "Обновление загружено. Нажмите, чтобы установить."
+
+#. app.slint:3896
+msgid "FlClash RS 将关闭以安装更新，完成后自动重新打开。"
+msgstr "FlClash RS закроется для установки обновления и снова откроется после завершения."
+
+#. app.slint:3898
+msgid "安装更新"
+msgstr "Установить обновление"
+
+#. app.slint:3905
+msgid "停止下载"
+msgstr "Стоп"
+
+#. app.slint:3925
 msgid "核心"
 msgstr "Ядро"
 
-#. app.slint:3866
+#. app.slint:3930
 msgid "强制重启核心？"
 msgstr "Принудительно перезапустить ядро?"
 
-#. app.slint:3866
+#. app.slint:3930
 msgid "核心已停止"
 msgstr "Ядро остановлено"
 
-#. app.slint:3866
+#. app.slint:3930
 msgid "正在启动核心"
 msgstr "Запуск ядра"
 
-#. app.slint:3866
+#. app.slint:3930
 msgid "核心运行中"
 msgstr "Ядро работает"
 
-#. app.slint:3867
+#. app.slint:3931
 msgid "进行中的连接会断开"
 msgstr "Текущие соединения будут разорваны"
 
-#. app.slint:3867
+#. app.slint:3931
 msgid "应用与核心的连接已断开"
 msgstr "Приложение потеряло связь с ядром"
 
-#. app.slint:3867
+#. app.slint:3931
 msgid "应用与核心的连接已断开：{}"
 msgstr "Приложение потеряло связь с ядром: {}"
 
-#. app.slint:3867
+#. app.slint:3931
 msgid "正在连接核心"
 msgstr "Подключение к ядру"
 
-#. app.slint:3867
+#. app.slint:3931
 msgid "应用已连接到核心"
 msgstr "Приложение подключено к ядру"
 
-#. app.slint:3867
+#. app.slint:3931
 msgid "应用已连接到核心（外部内核，由其自身管理）"
 msgstr "Приложение подключено к ядру (внешнее ядро, управляющее собой само)"
 
-#. app.slint:3870
+#. app.slint:3934
 msgid "重启核心"
 msgstr "Перезапустить ядро"
 
-#. app.slint:3873
+#. app.slint:3937
 msgid "强制重启"
 msgstr "Принудительный перезапуск"
 
-#. app.slint:3877
+#. app.slint:3941
 msgid "重启"
 msgstr "Перезапустить"
 
-#. app.slint:3889
+#. app.slint:3953
 msgid "链接"
 msgstr "Ссылка"
 
-#. app.slint:3914
+#. app.slint:3978
 msgid "批量导入"
 msgstr "Массовый импорт"
 
-#. app.slint:3914
+#. app.slint:3978
 msgid "从链接导入"
 msgstr "Импорт по ссылке"
 
-#. app.slint:3915
+#. app.slint:3979
 msgid "单条导入"
 msgstr "По одному"
 
-#. app.slint:3916
+#. app.slint:3980
 msgid "名称"
 msgstr "Название"
 
-#. app.slint:3917
+#. app.slint:3981
 msgid "可选"
 msgstr "Необязательно"
 
-#. app.slint:3919
+#. app.slint:3983
 msgid "订阅链接或代理分享链接"
 msgstr "Ссылка на подписку или ссылка на прокси"
 
-#. app.slint:3920
+#. app.slint:3984
 msgid "age 私钥"
 msgstr "Секретный ключ age"
 
-#. app.slint:3923
+#. app.slint:3987
 msgid "每行一个链接"
 msgstr "По одной ссылке на строку"
 
-#. app.slint:3927
+#. app.slint:3991
 msgid "正在导入…"
 msgstr "Импорт…"
 
-#. app.slint:3927
+#. app.slint:3991
 msgid "导入"
 msgstr "Импорт"
 
-#. app.slint:3934
+#. app.slint:3998
 msgid "是否要通过这个链接创建配置？"
 msgstr "Создать профиль по этой ссылке?"
 
-#. app.slint:3948
+#. app.slint:4012
 msgid "配置已加密"
 msgstr "Зашифрованный профиль"
 
-#. app.slint:3949
+#. app.slint:4013
 msgid "{}：该配置已用 age 加密，需要 age 私钥才能解密"
 msgstr "{}: профиль зашифрован age, для расшифровки нужен закрытый ключ age"
 
-#. app.slint:3961
+#. app.slint:4025
 msgid "拖动右侧手柄调整顺序，保存后生效"
 msgstr "Перетаскивайте маркеры справа, чтобы изменить порядок; применяется при сохранении"
 
-#. app.slint:3973
+#. app.slint:4037
 msgid "重命名配置"
 msgstr "Переименовать профиль"
 
-#. app.slint:3973
+#. app.slint:4037
 msgid "编辑配置"
 msgstr "Изменить профиль"
 
-#. app.slint:3982
+#. app.slint:4046
 msgid "本地配置"
 msgstr "Локальный профиль"
 
-#. app.slint:3983
+#. app.slint:4047
 msgid "配置文件（已修改）"
 msgstr "Файл профиля (изменён)"
 
-#. app.slint:3983
+#. app.slint:4047
 msgid "配置文件"
 msgstr "Файл профиля"
 
-#. app.slint:3985
+#. app.slint:4049
 msgid "自动更新间隔（分钟）"
 msgstr "Интервал автообновления (минуты)"
 
-#. app.slint:3991
+#. app.slint:4055
 msgid "配置文件已经修改，是否关闭自动更新？"
 msgstr "Профиль изменён. Отключить автообновление?"
 
-#. app.slint:3991
+#. app.slint:4055
 msgid "文件有修改，是否保存修改"
 msgstr "Файл изменён. Сохранить изменения?"
 
-#. app.slint:4175
+#. app.slint:4239
 msgid "错误详情"
 msgstr "Подробности ошибки"
 
@@ -2980,51 +3020,67 @@ msgstr "Не удалось прочитать изображение"
 msgid "请上传有效的二维码"
 msgstr "Загрузите корректный QR-код"
 
-#. app_update.rs:194
+#. app_update.rs:198
 msgid "重大变更"
 msgstr "Важные изменения"
 
-#. app_update.rs:195
+#. app_update.rs:199
 msgid "新功能"
 msgstr "Новые функции"
 
-#. app_update.rs:196
+#. app_update.rs:200
 msgid "问题修复"
 msgstr "Исправления"
 
-#. app_update.rs:197
+#. app_update.rs:201
 msgid "性能优化"
 msgstr "Производительность"
 
-#. app_update.rs:198
+#. app_update.rs:202
 msgid "已回滚"
 msgstr "Откаты"
 
-#. app_update.rs:274
+#. app_update.rs:278
 msgid "发布信息没有版本标签"
 msgstr "У выпуска нет тега версии"
 
-#. app_update.rs:283
+#. app_update.rs:287
 msgid "还没有发布版本"
 msgstr "Выпусков пока нет"
 
-#. app_update.rs:292
+#. app_update.rs:296
 msgid "最新发布没有跳转地址"
 msgstr "У последнего выпуска нет адреса перенаправления"
 
-#. app_update.rs:294
+#. app_update.rs:298
 msgid "跳转地址中没有版本标签"
 msgstr "В адресе перенаправления нет тега версии"
 
-#. app_update.rs:310
+#. app_update.rs:314
 msgid "发布列表格式无效"
 msgstr "Неверный список выпусков"
 
-#. app_update.rs:350
+#. app_update.rs:397
+msgid "发布地址无效"
+msgstr "Недопустимый адрес выпуска"
+
+#. app_update.rs:477
+msgid "无法下载更新。"
+msgstr "Не удалось загрузить обновление."
+
+#. app_update.rs:489
+msgid "下载的更新未通过校验。"
+msgstr "Не удалось проверить загруженное обновление."
+
+#. app_update.rs:515
+msgid "无法读取下载的更新"
+msgstr "Не удалось прочитать загруженное обновление"
+
+#. app_update.rs:534
 msgid "只能打开网页地址"
 msgstr "Открывать можно только веб-адреса"
 
-#. app_update.rs:355
+#. app_update.rs:539
 msgid "无法打开浏览器"
 msgstr "Не удалось открыть браузер"
 
@@ -3064,7 +3120,7 @@ msgstr "Скопировано"
 msgid "导出成功"
 msgstr "Экспорт выполнен"
 
-#. banners.rs:103
+#. banners.rs:111
 msgid "{} 项失败，点击查看"
 msgstr "Ошибок: {}. Нажмите, чтобы посмотреть"
 
@@ -4620,6 +4676,30 @@ msgstr "Набор значков больше 8 МиБ"
 msgid "图标集下载中断"
 msgstr "Загрузка набора значков прервана"
 
+#. installed.rs:26
+msgid "无法确定程序目录"
+msgstr "Не удалось определить папку программы"
+
+#. installed.rs:83
+msgid "便携版 FlClash RS 仍在运行。请先从托盘退出它，再启动安装版，以便沿用它的配置。"
+msgstr "Портативная версия FlClash RS ещё работает. Закройте её из области уведомлений, затем запустите установленную, чтобы она переняла настройки."
+
+#. installed.rs:87
+msgid "无法清理上次未完成的数据迁移"
+msgstr "Не удалось удалить остатки незавершённого переноса данных"
+
+#. installed.rs:93
+msgid "沿用便携版数据失败"
+msgstr "Не удалось перенести данные портативной версии"
+
+#. installed.rs:110
+msgid "无法复制 {}"
+msgstr "Не удалось скопировать {}"
+
+#. installed.rs:119
+msgid "设置文件损坏，请检查 settings.json"
+msgstr "Файл настроек повреждён; проверьте settings.json"
+
 #. ip_quality.rs:74
 msgid "无法判定类型"
 msgstr "Тип не определён"
@@ -4716,47 +4796,47 @@ msgstr "Журнал пуст"
 msgid "没有匹配的日志"
 msgstr "Нет подходящих записей журнала"
 
-#. main.rs:151
+#. main.rs:153
 msgid "标签页"
 msgstr "Вкладки"
 
-#. main.rs:237
+#. main.rs:239
 msgid "操作队列忙，请稍后重试：{}"
 msgstr "Очередь действий занята; попробуйте позже: {}"
 
-#. main.rs:268
+#. main.rs:270
 msgid "外部控制器密钥最多 {} 个字符"
 msgstr "Секрет внешнего контроллера — не более {} символов"
 
-#. main.rs:421
+#. main.rs:428
 msgid "恢复旧版系统代理记录失败：{}"
 msgstr "Не удалось восстановить прежнюю запись системного прокси: {}"
 
-#. main.rs:459
+#. main.rs:466
 msgid "已有客户端在运行，请先退出后执行后台自检"
 msgstr "Клиент уже запущен; закройте его перед фоновой самопроверкой"
 
-#. main.rs:1328
+#. main.rs:1337
 msgid "复制环境变量失败：{}"
 msgstr "Не удалось скопировать переменные окружения: {}"
 
-#. main.rs:1637
+#. main.rs:1646
 msgid "已被模块 {} 覆盖"
 msgstr "Переопределено модулем {}"
 
-#. main.rs:1841
+#. main.rs:1863
 msgid "清除数据失败：{}"
 msgstr "Не удалось очистить данные: {}"
 
-#. main.rs:1847
+#. main.rs:1869
 msgid "后台会话没有成功连接内核"
 msgstr "Фоновый сеанс не подключился к ядру"
 
-#. main.rs:1850
+#. main.rs:1872
 msgid "后台会话未连接原版事件内核"
 msgstr "Фоновый сеанс не подключён к событийному ядру оригинала"
 
-#. main.rs:1867
+#. main.rs:1889
 msgid "将添加 {} 项，跳过 {} 项已存在"
 msgstr "Будет добавлено: {}, пропущено (уже есть): {}"
 
@@ -6240,111 +6320,111 @@ msgstr "Процесс администратора не завершился з
 msgid "此平台不支持管理员授权"
 msgstr "Эта платформа не поддерживает авторизацию администратора"
 
-#. platform.rs:132
+#. platform.rs:162
 msgid "无法打开外部编辑器"
 msgstr "Не удаётся открыть внешний редактор"
 
-#. platform.rs:143
+#. platform.rs:173
 msgid "选择外部编辑器"
 msgstr "Выбрать внешний редактор"
 
-#. platform.rs:147
+#. platform.rs:177
 msgid "此平台尚未接入文件选择器"
 msgstr "На этой платформе пока нет выбора файлов"
 
-#. platform.rs:167
+#. platform.rs:197
 msgid "无法以管理员身份启动"
 msgstr "Не удалось запустить от имени администратора"
 
-#. platform.rs:177
+#. platform.rs:207
 msgid "选择模块附件"
 msgstr "Выбрать вложение модуля"
 
-#. platform.rs:177
+#. platform.rs:207
 msgid "导入 MITM 模块"
 msgstr "Импорт модуля MITM"
 
-#. platform.rs:180
+#. platform.rs:210
 msgid "此平台尚未接入模块文件选择器"
 msgstr "На этой платформе пока нет выбора файла модуля"
 
-#. platform.rs:203
+#. platform.rs:233
 msgid "图片 (*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp) *.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp 所有文件 (*.*) *.*  "
 msgstr "Изображения (*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp) *.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp Все файлы (*.*) *.*  "
 
-#. platform.rs:205
+#. platform.rs:235
 msgid "选择二维码图片"
 msgstr "Выберите изображение с QR-кодом"
 
-#. platform.rs:223
+#. platform.rs:253
 msgid "选择替换配置文件"
 msgstr "Выбрать заменяющий файл профиля"
 
-#. platform.rs:274
+#. platform.rs:304
 msgid "此平台尚未接入配置文件选择器"
 msgstr "На этой платформе пока нет выбора файла профиля"
 
-#. platform.rs:282
+#. platform.rs:312
 msgid "导出配置"
 msgstr "Экспорт профиля"
 
-#. platform.rs:298
+#. platform.rs:328
 msgid "此平台尚未接入日志导出文件选择器"
 msgstr "На этой платформе пока нет выбора файла для экспорта журнала"
 
-#. platform.rs:307
+#. platform.rs:337
 msgid "此平台尚未接入证书保存选择器"
 msgstr "На этой платформе пока нет выбора места сохранения сертификата"
 
-#. platform.rs:315
+#. platform.rs:345
 msgid "导出交换记录"
 msgstr "Экспорт обменов"
 
-#. platform.rs:321
+#. platform.rs:351
 msgid "此平台尚未接入 HAR 保存选择器"
 msgstr "На этой платформе пока нет выбора места сохранения HAR"
 
-#. platform.rs:374
+#. platform.rs:404
 msgid "打开文件选择器失败：{}"
 msgstr "Не удалось открыть выбор файлов: {}"
 
-#. platform.rs:383
+#. platform.rs:413
 msgid "此平台请直接输入 ZIP 路径"
 msgstr "На этой платформе введите путь к ZIP вручную"
 
-#. platform.rs:399
+#. platform.rs:429
 msgid "请先在设置中填写 mihomo.exe 的完整路径"
 msgstr "Сначала укажите полный путь к mihomo.exe в настройках"
 
-#. platform.rs:403
+#. platform.rs:433
 msgid "内核路径必须是已存在的可执行文件绝对路径"
 msgstr "Путь к ядру должен быть абсолютным путём к существующему исполняемому файлу"
 
-#. platform.rs:426
+#. platform.rs:456
 msgid "无法启动内核，请检查程序路径和权限"
 msgstr "Не удалось запустить ядро; проверьте путь к программе и права"
 
-#. platform.rs:465
+#. platform.rs:495
 msgid "无法创建单实例锁"
 msgstr "Не удалось создать блокировку единственного экземпляра"
 
-#. platform.rs:471
+#. platform.rs:501
 msgid "无法创建窗口唤醒事件"
 msgstr "Не удалось создать событие пробуждения окна"
 
-#. platform.rs:674
+#. platform.rs:704
 msgid "复制链接失败，请稍后重试"
 msgstr "Не удалось скопировать ссылку; попробуйте позже"
 
-#. platform.rs:678
+#. platform.rs:708
 msgid "此平台尚未接入剪贴板"
 msgstr "На этой платформе пока нет поддержки буфера обмена"
 
-#. platform.rs:682
+#. platform.rs:712
 msgid "此平台尚未接入配置导出文件选择器"
 msgstr "На этой платформе пока нет выбора файла для экспорта профиля"
 
-#. platform.rs:804
+#. platform.rs:834
 msgid "当前平台未实现开机启动"
 msgstr "Автозапуск на этой платформе не реализован"
 
@@ -6932,83 +7012,75 @@ msgstr "Требуется встроенное ядро"
 msgid "已有客户端在运行，请先退出后再清除数据"
 msgstr "Другой клиент ещё работает. Закройте его перед очисткой данных."
 
-#. store.rs:264
-msgid "无法确定程序目录"
-msgstr "Не удалось определить папку программы"
-
-#. store.rs:280
-msgid "设置文件损坏，请检查 settings.json"
-msgstr "Файл настроек повреждён; проверьте settings.json"
-
-#. store.rs:325
+#. store.rs:319
 msgid "配置列表损坏"
 msgstr "Список профилей повреждён"
 
-#. store.rs:418
+#. store.rs:412
 msgid "配置保存失败，已恢复旧设置"
 msgstr "Не удалось сохранить профиль; прежние настройки восстановлены"
 
-#. store.rs:426
+#. store.rs:420
 msgid "请输入订阅 URL 或本地 YAML 文件路径"
 msgstr "Введите URL подписки или путь к локальному файлу YAML"
 
-#. store.rs:449
+#. store.rs:443
 msgid "无法读取配置文件"
 msgstr "Не удалось прочитать файл профиля"
 
-#. store.rs:452
+#. store.rs:446
 msgid "订阅内容超过 4 MiB"
 msgstr "Содержимое подписки больше 4 МиБ"
 
-#. store.rs:473
+#. store.rs:467
 msgid "未命名配置"
 msgstr "Безымянный профиль"
 
-#. store.rs:535
+#. store.rs:529
 msgid "配置保存失败且部分文件恢复失败：{}"
 msgstr "Не удалось сохранить профиль, и часть файлов не восстановлена: {}"
 
-#. store.rs:537
+#. store.rs:531
 msgid "配置保存失败，已保留旧文件"
 msgstr "Не удалось сохранить профиль; прежние файлы сохранены"
 
-#. store.rs:611
+#. store.rs:605
 msgid "删除失败且部分文件恢复失败，请检查数据目录：{}"
 msgstr "Удаление не удалось, и часть файлов не восстановлена; проверьте папку данных: {}"
 
-#. store.rs:613
+#. store.rs:607
 msgid "删除失败，已保留原配置"
 msgstr "Удаление не удалось; профиль сохранён"
 
-#. store.rs:646
+#. store.rs:640
 msgid "请输入有效的 HTTP(S) 订阅 URL"
 msgstr "Введите корректный URL подписки HTTP(S)"
 
-#. store.rs:649
+#. store.rs:643
 msgid "本地配置来源不能改为订阅地址，请另行导入"
 msgstr "Источник локального профиля нельзя сделать адресом подписки; импортируйте его отдельно"
 
-#. store.rs:657
+#. store.rs:651
 msgid "自动更新间隔必须为正整数分钟"
 msgstr "Интервал автообновления должен быть целым положительным числом минут"
 
-#. store.rs:683
+#. store.rs:677
 msgid "配置排序包含重复项目"
 msgstr "В порядке профилей есть повторы"
 
-#. store.rs:695
+#. store.rs:689
 msgid "请先导入并选择配置"
 msgstr "Сначала импортируйте и выберите профиль"
 
-#. store.rs:742
+#. store.rs:736
 msgid "启动本地内核时控制器必须使用 127.0.0.1 或 localhost"
 msgstr "При запуске локального ядра контроллер должен использовать 127.0.0.1 или localhost"
 
-#. store.rs:848
+#. store.rs:842
 msgid "需要 Clash/mihomo YAML 配置；订阅下载也接受分享链接列表"
 msgstr "Нужен профиль YAML Clash/mihomo; при загрузке подписки также принимается список ссылок"
 
-#. store.rs:852
+#. store.rs:846
 msgid "配置需要包含 proxies 或 proxy-providers"
 msgstr "В профиле нужны proxies или proxy-providers"
 
@@ -7292,879 +7364,891 @@ msgstr "Неверное имя файла"
 msgid "远程备份超过 64 MiB"
 msgstr "Удалённая резервная копия больше 64 МиБ"
 
-#. worker.rs:536
+#. worker.rs:580
 msgid "未连接"
 msgstr "Не подключено"
 
-#. worker.rs:565
+#. worker.rs:609
 msgid "未启动"
 msgstr "Не запущено"
 
-#. worker.rs:618
+#. worker.rs:662
 msgid "更新开机启动路径失败：{}"
 msgstr "Не удалось обновить путь автозапуска: {}"
 
-#. worker.rs:764
+#. worker.rs:811
 msgid "[客户端] {}"
 msgstr "[Клиент] {}"
 
-#. worker.rs:827
+#. worker.rs:874
 msgid "本客户端启动的内核已退出 ({})，请检查 data/core.log"
 msgstr "Ядро, запущенное этим клиентом, завершилось ({}); проверьте data/core.log"
 
-#. worker.rs:828
+#. worker.rs:875
 msgid "内核已退出 ({})"
 msgstr "Ядро завершилось ({})"
 
-#. worker.rs:843
+#. worker.rs:890
 msgid "{}；关闭系统代理失败"
 msgstr "{}; не удалось выключить системный прокси"
 
-#. worker.rs:891
+#. worker.rs:939
 msgid "提交待选代理失败：{}"
 msgstr "Не удалось отправить ожидающий выбор прокси: {}"
 
-#. worker.rs:902
+#. worker.rs:951
 msgid "关闭系统代理失败"
 msgstr "Не удалось выключить системный прокси"
 
-#. worker.rs:1044
+#. worker.rs:1093
 msgid "来源已修改，已跳过旧下载"
 msgstr "Источник изменился; прежняя загрузка пропущена"
 
-#. worker.rs:1061
+#. worker.rs:1110
 msgid "下载期间配置设置发生变化，已保留旧配置，请重新更新"
 msgstr "Настройки профиля изменились во время загрузки; прежний профиль сохранён, обновите снова"
 
-#. worker.rs:1077
+#. worker.rs:1126
 msgid "更新内核失败且恢复失败，请重新应用旧配置"
 msgstr "Не удалось обновить ядро и восстановить его; примените прежний профиль снова"
 
-#. worker.rs:1080
+#. worker.rs:1129
 msgid "更新未生效，已保留旧配置"
 msgstr "Обновление не применилось; прежний профиль сохранён"
 
-#. worker.rs:1092
+#. worker.rs:1141
 msgid "保存更新失败且恢复内核失败，请重新应用旧配置"
 msgstr "Не удалось сохранить обновление и восстановить ядро; примените прежний профиль снова"
 
-#. worker.rs:1101
+#. worker.rs:1150
 msgid "配置已更新；外部内核需手动点击应用"
 msgstr "Профиль обновлён; для внешнего ядра нажмите «Применить» вручную"
 
-#. worker.rs:1134
+#. worker.rs:1183
 msgid "缺少校验内核"
 msgstr "Нет ядра для проверки"
 
-#. worker.rs:1154
+#. worker.rs:1203
 msgid "切换失败，恢复旧内核配置也失败"
 msgstr "Переключение не удалось, восстановить прежний профиль ядра тоже не удалось"
 
-#. worker.rs:1156
+#. worker.rs:1205
 msgid "切换配置失败，未删除原配置"
 msgstr "Не удалось переключить профиль; профиль не удалён"
 
-#. worker.rs:1174
+#. worker.rs:1223
 msgid "删除失败，恢复旧内核也失败"
 msgstr "Удаление не удалось, восстановить прежнее ядро тоже не удалось"
 
-#. worker.rs:1176
+#. worker.rs:1225
 msgid "删除失败，重启旧内核也失败"
 msgstr "Удаление не удалось, перезапустить прежнее ядро тоже не удалось"
 
-#. worker.rs:1193
+#. worker.rs:1242
 msgid "[客户端] 配置已删除，内核关联缓存清理失败：{}"
 msgstr "[Клиент] Профиль удалён, но очистить связанный кэш ядра не удалось: {}"
 
-#. worker.rs:1200
+#. worker.rs:1249
 msgid "已删除配置；外部内核保持运行，切换需手动应用"
 msgstr "Профиль удалён; внешнее ядро продолжает работу, примените переключение вручную"
 
-#. worker.rs:1210
+#. worker.rs:1259
 msgid "请先连接内核"
 msgstr "Сначала подключитесь к ядру"
 
-#. worker.rs:1258
+#. worker.rs:1307
 msgid "当前代理组无法选中"
 msgstr "Текущую группу прокси нельзя выбрать"
 
-#. worker.rs:1264
+#. worker.rs:1313
 msgid "节点已不存在，请刷新策略组"
 msgstr "Прокси больше не существует; обновите группу прокси"
 
-#. worker.rs:1299
+#. worker.rs:1348
 msgid "当前策略组不支持手动选择"
 msgstr "Эта группа прокси не поддерживает ручной выбор"
 
-#. worker.rs:1328
+#. worker.rs:1377
 msgid "[客户端] 切换代理失败：{}"
 msgstr "[Клиент] Не удалось переключить прокси: {}"
 
-#. worker.rs:1329
+#. worker.rs:1378
 msgid "切换代理失败，已恢复上一次的选择"
 msgstr "Не удалось переключить прокси; восстановлен предыдущий выбор"
 
-#. worker.rs:1339
+#. worker.rs:1388
 msgid "保存选择失败，恢复内核选择也失败"
 msgstr "Не удалось сохранить выбор, восстановить выбор ядра тоже не удалось"
 
-#. worker.rs:1340
+#. worker.rs:1389
 msgid "保存选择失败，已恢复旧选择"
 msgstr "Не удалось сохранить выбор; прежний выбор восстановлен"
 
-#. worker.rs:1351
+#. worker.rs:1400
 msgid "[客户端] 节点选择已生效，连接处理失败：{}"
 msgstr "[Клиент] Выбор прокси применён, но обработать соединения не удалось: {}"
 
-#. worker.rs:1425
+#. worker.rs:1474
 msgid "编辑会话已失效，请重新打开配置文件"
 msgstr "Сеанс редактирования истёк; откройте файл профиля снова"
 
-#. worker.rs:1471
+#. worker.rs:1520
 msgid "配置名称与已有订阅重复，请使用不同名称"
 msgstr "Имя профиля совпадает с существующей подпиской; выберите другое"
 
-#. worker.rs:1514
+#. worker.rs:1563
 msgid "更改控制器地址或密钥前，请先停止本客户端的内核"
 msgstr "Остановите ядро этого клиента, прежде чем менять адрес или секрет контроллера"
 
-#. worker.rs:1615
+#. worker.rs:1664
 msgid "无效出站模式"
 msgstr "Неверный режим исходящего трафика"
 
-#. worker.rs:1634
+#. worker.rs:1683
 msgid "该导入已结束，请重新添加配置"
 msgstr "Этот импорт завершён; добавьте профиль снова"
 
-#. worker.rs:1746
+#. worker.rs:1795
 msgid "本地配置不能应用到远程内核"
 msgstr "Локальный профиль нельзя применить к удалённому ядру"
 
-#. worker.rs:1763
+#. worker.rs:1812
 msgid "应用失败，恢复旧内核配置也失败"
 msgstr "Применение не удалось, восстановить прежний профиль ядра тоже не удалось"
 
-#. worker.rs:1808
+#. worker.rs:1857
 msgid "内核未启用本地代理端口"
 msgstr "В ядре не включён локальный порт прокси"
 
-#. worker.rs:1845
+#. worker.rs:1894
 msgid "DNS缓存已清除"
 msgstr "Кэш DNS очищен"
 
-#. worker.rs:1855
+#. worker.rs:1904
 msgid "请先断开外部控制器；事件内核需要由本客户端独立启动"
 msgstr "Сначала отключите внешний контроллер; событийное ядро должен запускать сам этот клиент"
 
-#. worker.rs:1864
+#. worker.rs:1913
 msgid "请先停止本程序已经启动的内核"
 msgstr "Сначала остановите ядро, запущенное программой"
 
-#. worker.rs:1894
+#. worker.rs:1943
 msgid "界面已断开连接，内核继续运行"
 msgstr "Интерфейс отключён; ядро продолжает работу"
 
-#. worker.rs:1907
+#. worker.rs:1956
 msgid "本客户端已经启动过内核，请先连接或检查 core.log"
 msgstr "Этот клиент уже запустил ядро; подключитесь к нему или проверьте core.log"
 
-#. worker.rs:1912
+#. worker.rs:1961
 msgid "此地址已有内核运行，请直接点击连接内核"
 msgstr "По этому адресу уже работает ядро; нажмите «Подключиться к ядру»"
 
-#. worker.rs:1929
+#. worker.rs:1978
 msgid "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
 msgstr "Порт контроллера занят. Для существующего ядра используйте «Подключить» и проверьте секрет либо смените адрес контроллера."
 
-#. worker.rs:1934
+#. worker.rs:1983
 msgid "缺少 core/FlClashCore.exe 事件内核，请检查程序包"
 msgstr "Отсутствует событийное ядро core/FlClashCore.exe; проверьте пакет программы"
 
-#. worker.rs:1969
+#. worker.rs:2018
 msgid "内核启动后退出，请检查数据目录 core.log"
 msgstr "Ядро завершилось после запуска; проверьте core.log в папке данных"
 
-#. worker.rs:1973
+#. worker.rs:2022
 msgid "内核未在 15 秒内就绪，请检查 core.log"
 msgstr "Ядро не было готово за 15 секунд; проверьте core.log"
 
-#. worker.rs:1994
+#. worker.rs:2043
 msgid "只能重启本客户端启动的内核"
 msgstr "Перезапустить можно только ядро, запущенное этим клиентом"
 
-#. worker.rs:2005
+#. worker.rs:2054
 msgid "只能停止本客户端启动的内核"
 msgstr "Остановить можно только ядро, запущенное этим клиентом"
 
-#. worker.rs:2006
+#. worker.rs:2055
 msgid "停止内核失败"
 msgstr "Не удалось остановить ядро"
 
-#. worker.rs:2027
+#. worker.rs:2076
 msgid "虚拟网卡授权失败，已关闭。{}"
 msgstr "Авторизация TUN не удалась, TUN выключен. {}"
 
-#. worker.rs:2035
+#. worker.rs:2084
 msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
 msgstr "Авторизация TUN не удалась, TUN выключен. Служба помощника не смогла запустить ядро"
 
-#. worker.rs:2050
+#. worker.rs:2099
 msgid "虚拟网卡授权失败，已关闭。"
 msgstr "Не удалось получить права для TUN, поэтому он выключен."
 
-#. worker.rs:2052
+#. worker.rs:2101
 msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
 msgstr "Авторизация TUN не удалась, TUN выключен. Для своего ядра mihomo запустите программу от имени администратора"
 
-#. worker.rs:2061
+#. worker.rs:2110
 msgid "请先连接正在运行的内核"
 msgstr "Сначала подключитесь к работающему ядру"
 
-#. worker.rs:2065
+#. worker.rs:2114
 msgid "当前版本仅为本地内核设置系统代理"
 msgstr "Эта версия настраивает системный прокси только для локального ядра"
 
-#. worker.rs:2069
+#. worker.rs:2118
 msgid "内核没有启用 HTTP 或 mixed 代理端口"
 msgstr "В ядре не включён HTTP- или смешанный порт прокси"
 
-#. worker.rs:2094
+#. worker.rs:2143
 msgid "请先选择策略组"
 msgstr "Сначала выберите группу прокси"
 
-#. worker.rs:2167
+#. worker.rs:2216
 msgid "设置系统代理失败"
 msgstr "Не удалось настроить системный прокси"
 
-#. worker.rs:2278
+#. worker.rs:2327
 msgid "未启用"
 msgstr "Не включено"
 
-#. worker.rs:2287
+#. worker.rs:2336
 msgid "未启动：{}"
 msgstr "Не запущено: {}"
 
-#. worker.rs:2313
+#. worker.rs:2362
 msgid "已启动 · 127.0.0.1:{}"
 msgstr "Запущено · 127.0.0.1:{}"
 
-#. worker.rs:2449
+#. worker.rs:2498
 msgid "HTTPS 解密未开启"
 msgstr "Расшифровка HTTPS выключена"
 
-#. worker.rs:2450
+#. worker.rs:2499
 msgid "没有找到这个脚本；模块可能已关闭"
 msgstr "Скрипт не найден; возможно, модуль выключен"
 
-#. worker.rs:2466
+#. worker.rs:2515
 msgid "无效的 MITM 开关"
 msgstr "Неверный переключатель MITM"
 
-#. worker.rs:2490
+#. worker.rs:2539
 msgid "无效的最多记录条数"
 msgstr "Неверное максимальное число записей"
 
-#. worker.rs:2499
+#. worker.rs:2548
 msgid "未知的 MITM 选项"
 msgstr "Неизвестный параметр MITM"
 
-#. worker.rs:2516
+#. worker.rs:2565
 msgid "尚未生成证书"
 msgstr "Сертификат ещё не создан"
 
-#. worker.rs:2544
+#. worker.rs:2593
 msgid "无法移除旧证书 {}，请自行从信任的根证书中移除。"
 msgstr "Не удалось удалить старый сертификат {}; удалите его из доверенных корневых сертификатов вручную."
 
-#. worker.rs:2559
+#. worker.rs:2608
 msgid "CA 已安装到当前用户的根证书库"
 msgstr "ЦС установлен в корневое хранилище сертификатов текущего пользователя"
 
-#. worker.rs:2561
+#. worker.rs:2610
 msgid "certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认"
 msgstr "certutil завершился, но ЦС всё ещё нет в корневом хранилище текущего пользователя; возможно, системный запрос был отменён"
 
-#. worker.rs:2575
+#. worker.rs:2624
 msgid "根证书库中仍存在该 CA，请检查 certutil 输出"
 msgstr "ЦС всё ещё в корневом хранилище; проверьте вывод certutil"
 
-#. worker.rs:2577
+#. worker.rs:2626
 msgid "已从当前用户的根证书库移除 CA"
 msgstr "ЦС удалён из корневого хранилища сертификатов текущего пользователя"
 
-#. worker.rs:2588
+#. worker.rs:2637
 msgid "无效的交换记录 ID"
 msgstr "Неверный ID обмена"
 
-#. worker.rs:2592
+#. worker.rs:2641
 msgid "无效的正文方向"
 msgstr "Неверное направление тела"
 
-#. worker.rs:2594
+#. worker.rs:2643
 msgid "MITM 代理未启动"
 msgstr "MITM-прокси не запущен"
 
-#. worker.rs:2595
+#. worker.rs:2644
 msgid "交换记录已被清理，请重新选择"
 msgstr "Обмен очищен; выберите снова"
 
-#. worker.rs:2601
+#. worker.rs:2650
 msgid "无效的正文显示方式"
 msgstr "Неверный режим отображения тела"
 
-#. worker.rs:2613
+#. worker.rs:2662
 msgid "正文已清理，请重新打开"
 msgstr "Тело очищено; откройте его снова"
 
-#. worker.rs:2622
+#. worker.rs:2671
 msgid "无效的模块 ID"
 msgstr "Неверный ID модуля"
 
-#. worker.rs:2628
+#. worker.rs:2677
 msgid "Stash 模块不支持直接追加 INI 规则，规则已复制"
 msgstr "Модули Stash не принимают правила INI напрямую; правило скопировано"
 
-#. worker.rs:2644
+#. worker.rs:2693
 msgid "当前交换记录没有可复制的响应内容"
 msgstr "В этом обмене нет содержимого ответа для копирования"
 
-#. worker.rs:2648
+#. worker.rs:2697
 msgid "请选择 HAR 文件保存位置"
 msgstr "Выберите, куда сохранить файл HAR"
 
-#. worker.rs:2668
+#. worker.rs:2717
 msgid "未知的交换记录复制格式"
 msgstr "Неизвестный формат копирования обмена"
 
-#. worker.rs:2674
+#. worker.rs:2723
 msgid "已复制；抓包正文存在截断"
 msgstr "Скопировано; захваченное тело усечено"
 
-#. worker.rs:2698
+#. worker.rs:2747
 msgid "未知的快捷键动作"
 msgstr "Неизвестное действие сочетания"
 
-#. worker.rs:2714
+#. worker.rs:2763
 msgid "无效的开机启动选项"
 msgstr "Неверный параметр автозапуска"
 
-#. worker.rs:2719
+#. worker.rs:2768
 msgid "设置开机启动失败"
 msgstr "Не удалось настроить автозапуск"
 
-#. worker.rs:2725
+#. worker.rs:2774
 msgid "保存失败，恢复启动项也失败：{}"
 msgstr "Не удалось сохранить и восстановить запись автозагрузки: {}"
 
-#. worker.rs:2738
+#. worker.rs:2787
 msgid "无效的启动选项"
 msgstr "Неверный параметр запуска"
 
-#. worker.rs:2743
+#. worker.rs:2792
 msgid "缺少静默启动选项"
 msgstr "Нет параметра тихого запуска"
 
-#. worker.rs:2751
+#. worker.rs:2800
 msgid "外部编辑器程序不存在"
 msgstr "Программа внешнего редактора не существует"
 
-#. worker.rs:2766
+#. worker.rs:2815
 msgid "无效的统计范围"
 msgstr "Неверный диапазон статистики"
 
-#. worker.rs:2786
+#. worker.rs:2835
 msgid "端口只适用于本程序启动的内核"
 msgstr "Порты применяются только к ядру, запускаемому программой"
 
-#. worker.rs:2829
+#. worker.rs:2878
 msgid "无效的 Hosts"
 msgstr "Неверные hosts"
 
-#. worker.rs:2834
+#. worker.rs:2883
 msgid "无效的追加系统DNS设置"
 msgstr "Неверная настройка добавления системного DNS"
 
-#. worker.rs:2864
+#. worker.rs:2913
 msgid "无法打开位置设置"
 msgstr "Не удалось открыть настройки местоположения"
 
-#. worker.rs:2869
+#. worker.rs:2918
 msgid "无法定位程序目录"
 msgstr "Не удалось найти папку программы"
 
-#. worker.rs:2871
+#. worker.rs:2920
 msgid "未找到 EnableLoopback.exe，请将其放在程序目录"
 msgstr "EnableLoopback.exe не найден; поместите его в папку программы"
 
-#. worker.rs:2898
+#. worker.rs:2947
 msgid "无效的主题模式"
 msgstr "Неверный режим темы"
 
-#. worker.rs:2916
+#. worker.rs:2965
 msgid "无效的日志输出设置"
 msgstr "Неверная настройка вывода журнала"
 
-#. worker.rs:2950
+#. worker.rs:2999
 msgid "无效的关闭连接选项"
 msgstr "Неверный параметр закрытия соединений"
 
-#. worker.rs:2954
+#. worker.rs:3003
 msgid "缺少测速超时"
 msgstr "Нет таймаута проверки задержки"
 
-#. worker.rs:2957
+#. worker.rs:3006
 msgid "无效的测速超时"
 msgstr "Неверный таймаут проверки задержки"
 
-#. worker.rs:2966
+#. worker.rs:3015
 msgid "保存失败，恢复测速超时也失败"
 msgstr "Не удалось сохранить и восстановить таймаут проверки задержки"
 
-#. worker.rs:2978
+#. worker.rs:3027
 msgid "缺少配置 ID"
 msgstr "Нет ID профиля"
 
-#. worker.rs:2979
+#. worker.rs:3028
 msgid "请选择导出位置"
 msgstr "Выберите место экспорта"
 
-#. worker.rs:3000
+#. worker.rs:3049
 msgid "切换内核前请先停止内核并断开连接"
 msgstr "Перед сменой ядра остановите его и отключитесь"
 
-#. worker.rs:3005
+#. worker.rs:3054
 msgid "已保存内核选择，下次启动生效"
 msgstr "Выбор ядра сохранён; вступит в силу при следующем запуске"
 
-#. worker.rs:3008
+#. worker.rs:3057
 msgid "缺少选项值"
 msgstr "Нет значения параметра"
 
-#. worker.rs:3011
+#. worker.rs:3060
 msgid "风格"
 msgstr "Стиль"
 
-#. worker.rs:3017
+#. worker.rs:3066
 msgid "布局"
 msgstr "Макет"
 
-#. worker.rs:3020
+#. worker.rs:3069
 msgid "尺寸"
 msgstr "Размер"
 
-#. worker.rs:3027
+#. worker.rs:3076
 msgid "无效的代理显示选项"
 msgstr "Неверный параметр отображения прокси"
 
-#. worker.rs:3050
+#. worker.rs:3099
 msgid "缺少节点名称"
 msgstr "Нет имени прокси"
 
-#. worker.rs:3073
+#. worker.rs:3122
 msgid "缺少节点名"
 msgstr "Нет имени прокси"
 
-#. worker.rs:3099
+#. worker.rs:3148
 msgid "服务数量无效"
 msgstr "Недопустимое число сервисов"
 
-#. worker.rs:3112
+#. worker.rs:3161
 msgid "未知服务"
 msgstr "Неизвестный сервис"
 
-#. worker.rs:3123
+#. worker.rs:3172
 msgid "目标位置无效"
 msgstr "Недопустимая позиция"
 
-#. worker.rs:3128
+#. worker.rs:3177
 msgid "未知服务操作"
 msgstr "Неизвестное действие с сервисом"
 
-#. worker.rs:3195
+#. worker.rs:3244
 msgid "备份成功"
 msgstr "Резервная копия создана"
 
-#. worker.rs:3195
+#. worker.rs:3244
 msgid "备份成功\n\n{}"
 msgstr "Резервное копирование выполнено\n\n{}"
 
-#. worker.rs:3202
+#. worker.rs:3251
 msgid "恢复前请停止本程序的内核并断开连接，恢复后再启动"
 msgstr "Перед восстановлением остановите ядро программы и отключитесь, затем запустите снова"
 
-#. worker.rs:3232
+#. worker.rs:3281
 msgid "恢复成功"
 msgstr "Восстановление выполнено"
 
-#. worker.rs:3232
+#. worker.rs:3281
 msgid "恢复成功\n\n{}"
 msgstr "Восстановление выполнено\n\n{}"
 
-#. worker.rs:3282
+#. worker.rs:3331
 msgid "{}: 这是一条消息。"
 msgstr "{}: Это сообщение."
 
-#. worker.rs:3312
+#. worker.rs:3361
 msgid "开发者模式已启用。"
 msgstr "Режим разработчика включён."
 
-#. worker.rs:3317
+#. worker.rs:3366
 msgid "未知更新渠道"
 msgstr "Неизвестный канал обновлений"
 
-#. worker.rs:3327
+#. worker.rs:3376
 msgid "未知语言"
 msgstr "Неизвестный язык"
 
-#. worker.rs:3338
+#. worker.rs:3387
 msgid "未知链接"
 msgstr "Неизвестная ссылка"
 
-#. worker.rs:3343
+#. worker.rs:3397
 msgid "未知恢复策略"
 msgstr "Неизвестная стратегия восстановления"
 
-#. worker.rs:3354
+#. worker.rs:3408
 msgid "未知覆写页"
 msgstr "Неизвестная страница переопределения"
 
-#. worker.rs:3399
+#. worker.rs:3453
 msgid "未知地理资源"
 msgstr "Неизвестный георесурс"
 
-#. worker.rs:3419
+#. worker.rs:3473
 msgid "无效资源"
 msgstr "Неверный ресурс"
 
-#. worker.rs:3445
+#. worker.rs:3499
 msgid "规则集合已删除"
 msgstr "Набор правил удалён"
 
-#. worker.rs:3451
+#. worker.rs:3505
 msgid "该资源不能通过控制接口更新"
 msgstr "Этот ресурс нельзя обновить через контроллер"
 
-#. worker.rs:3457
+#. worker.rs:3511
 msgid "未知工具操作"
 msgstr "Неизвестное действие инструментов"
 
-#. worker.rs:3559
+#. worker.rs:3613
 msgid "无法读取所选文件"
 msgstr "Не удалось прочитать выбранный файл"
 
-#. worker.rs:3560
+#. worker.rs:3614
 msgid "文件超过 4 MiB"
 msgstr "Файл больше 4 МиБ"
 
-#. worker.rs:3567
+#. worker.rs:3621
 msgid "正在导入，请稍候"
 msgstr "Идёт импорт; подождите"
 
-#. worker.rs:3595
+#. worker.rs:3649
 msgid "该导入已失效，请重新导入"
 msgstr "Срок импорта истёк; импортируйте снова"
 
-#. worker.rs:3602
+#. worker.rs:3656
 msgid "未知导入操作"
 msgstr "Неизвестное действие импорта"
 
-#. worker.rs:3609
+#. worker.rs:3663
 msgid "配置已变化，请重新打开此配置后导入"
 msgstr "Профиль изменился; откройте его снова перед импортом"
 
-#. worker.rs:3620
+#. worker.rs:3674
 msgid "导入下载异常结束"
 msgstr "Загрузка для импорта завершилась аварийно"
 
-#. worker.rs:3631
+#. worker.rs:3685
 msgid "导入：{}"
 msgstr "Импорт: {}"
 
-#. worker.rs:3702
+#. worker.rs:3756
 msgid "导入会替换此配置现有的策略组、规则和设置"
 msgstr "Импорт заменит текущие группы прокси, правила и настройки этого профиля"
 
-#. worker.rs:3754
+#. worker.rs:3808
 msgid "无法添加代理集合 {}"
 msgstr "Не удалось добавить провайдер прокси {}"
 
-#. worker.rs:3825
+#. worker.rs:3879
 msgid "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则"
 msgstr "Пользовательские профили не поддерживают подправила; отброшено правил SUB-RULE: {}"
 
-#. worker.rs:3905
+#. worker.rs:3959
 msgid "请先打开自定义配置"
 msgstr "Сначала откройте пользовательский профиль"
 
-#. worker.rs:3912
+#. worker.rs:3966
 msgid "未知分类"
 msgstr "Неизвестный раздел"
 
-#. worker.rs:3925
+#. worker.rs:3979
 msgid "配置已变化，请关闭编辑器并重新打开此项目"
 msgstr "Профиль изменился; закройте редактор и откройте элемент снова"
 
-#. worker.rs:3934
+#. worker.rs:3988
 msgid "该节点未被策略组引用"
 msgstr "На этот прокси не ссылается ни одна группа"
 
-#. worker.rs:3940
+#. worker.rs:3994
 msgid "{} 会回到 {}，不能作为它的拨号代理"
 msgstr "{} ведёт обратно к {} и не может быть его dialer-прокси"
 
-#. worker.rs:4003
+#. worker.rs:4057
 msgid "未知自定义配置操作"
 msgstr "Неизвестное действие пользовательского профиля"
 
-#. worker.rs:4169
+#. worker.rs:4223
 msgid "无法读取文件"
 msgstr "Не удалось прочитать файл"
 
-#. worker.rs:4230
+#. worker.rs:4284
 msgid "未知图标集操作"
 msgstr "Неизвестное действие с набором значков"
 
-#. worker.rs:4358
+#. worker.rs:4413
 msgid "当前应用已经是最新版了"
 msgstr "У вас уже последняя версия"
 
-#. worker.rs:4359
+#. worker.rs:4414
 msgid "检查更新失败：{}"
 msgstr "Не удалось проверить обновления: {}"
 
-#. worker.rs:4432
+#. worker.rs:4450
+msgid "未找到更新文件，请在发布页手动下载。"
+msgstr "В релизе нет файла обновления. Скачайте его вручную со страницы релиза."
+
+#. worker.rs:4478
+msgid "已开始下载更新，可在首页查看进度"
+msgstr "Загрузка обновления началась. Следите за ходом на главной странице."
+
+#. worker.rs:4568
+msgid "无法安装更新，可以前往发布页手动下载。"
+msgstr "Не удалось установить обновление. Его можно скачать на странице релиза."
+
+#. worker.rs:4656
 msgid "模块已保存，但规则校验失败；旧内核配置保留"
 msgstr "Модуль сохранён, но проверка правил не пройдена; прежний профиль ядра сохранён"
 
-#. worker.rs:4445
+#. worker.rs:4669
 msgid "模块规则应用失败，恢复旧内核配置也失败"
 msgstr "Не удалось применить правила модуля и восстановить прежний профиль ядра"
 
-#. worker.rs:4446
+#. worker.rs:4670
 msgid "模块已保存，但规则应用失败；旧内核配置已恢复"
 msgstr "Модуль сохранён, но применить правила не удалось; прежний профиль ядра восстановлен"
 
-#. worker.rs:4511
+#. worker.rs:4735
 msgid "配置已保存，关联代理集合刷新失败：{}"
 msgstr "Профиль сохранён, но обновить связанные провайдеры прокси не удалось: {}"
 
-#. worker.rs:4538
+#. worker.rs:4762
 msgid "筛选不是有效的正则：{}"
 msgstr "Фильтр: недопустимое регулярное выражение: {}"
 
-#. worker.rs:4539
+#. worker.rs:4763
 msgid "排除筛选不是有效的正则：{}"
 msgstr "Фильтр исключения: недопустимое регулярное выражение: {}"
 
-#. worker.rs:4601
+#. worker.rs:4825
 msgid "第 {} 行：无法从链接中读取代理"
 msgstr "Строка {}: Не удалось прочитать прокси из ссылок"
 
-#. worker.rs:4632
+#. worker.rs:4856
 msgid "以下代理将被删除：{}。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？"
 msgstr "Будут удалены прокси: {}. Строка с изменённым именем считается новым прокси, а пользовательские профили, ссылающиеся на удалённые, пометят их как отсутствующие. Применить?"
 
-#. worker.rs:4634
+#. worker.rs:4858
 msgid "以下代理将被删除：{}。以下代理将新增：{}。改了名字的行按新代理处理，自定义配置中对被删除代理的引用会标为缺失。确定应用吗？"
 msgstr "Будут удалены прокси: {}. Будут добавлены: {}. Строка с изменённым именем считается новым прокси, а пользовательские профили, ссылающиеся на удалённые, пометят их как отсутствующие. Применить?"
 
-#. worker.rs:4648
+#. worker.rs:4872
 msgid "节点代码不是 YAML 对象"
 msgstr "Код прокси не является объектом YAML"
 
-#. worker.rs:4687
+#. worker.rs:4911
 msgid "未知节点操作"
 msgstr "Неизвестное действие с прокси"
 
-#. worker.rs:4733
+#. worker.rs:4957
 msgid "脚本已被同步或其它操作修改，请保留草稿并重新打开脚本"
 msgstr "Скрипт изменён синхронизацией или другим действием; сохраните черновик и откройте скрипт снова"
 
-#. worker.rs:4751
+#. worker.rs:4975
 msgid "已将 {} 添加到本地代理"
 msgstr "«{}» добавлен в локальные прокси"
 
-#. worker.rs:4753
+#. worker.rs:4977
 msgid "本地代理中已有 {}"
 msgstr "«{}» уже есть в локальных прокси"
 
-#. worker.rs:4876
+#. worker.rs:5100
 msgid "规则集合无效：{}"
 msgstr "Неверный набор правил: {}"
 
-#. worker.rs:4911
+#. worker.rs:5135
 msgid "规则集合已被同步或其它操作修改，请重新打开"
 msgstr "Набор правил изменён синхронизацией или другим действием; откройте его снова"
 
-#. worker.rs:4923
+#. worker.rs:5147
 msgid "规则集合尚未下载，请先同步"
 msgstr "Набор правил ещё не загружен; сначала синхронизируйте его"
 
-#. worker.rs:4924
+#. worker.rs:5148
 msgid "无法读取规则集合"
 msgstr "Не удалось прочитать набор правил"
 
-#. worker.rs:4930
+#. worker.rs:5154
 msgid "内核返回了非文本规则集合：{}"
 msgstr "Ядро вернуло нетекстовый набор правил: {}"
 
-#. worker.rs:5006
+#. worker.rs:5230
 msgid "第 {} 行：{}（{}）"
 msgstr "Строка {}: {} ({})"
 
-#. worker.rs:5030
+#. worker.rs:5254
 msgid "正在下载 {} 个规则集合，已跳过 {} 个已存在的 URL"
 msgstr "Загрузка наборов правил: {}; пропущено существующих URL: {}"
 
-#. worker.rs:5096
+#. worker.rs:5320
 msgid "未知规则集合操作"
 msgstr "Неизвестное действие с набором правил"
 
-#. worker.rs:5134
+#. worker.rs:5358
 msgid "未知筛选操作"
 msgstr "Неизвестное действие с фильтром"
 
-#. worker.rs:5162
+#. worker.rs:5386
 msgid "集合定义已变化"
 msgstr "Описание провайдера изменилось"
 
-#. worker.rs:5168
+#. worker.rs:5392
 msgid "[客户端] 重新加载规则集合 {} 失败：{}"
 msgstr "[Клиент] Не удалось перезагрузить набор правил {}: {}"
 
-#. worker.rs:5175
+#. worker.rs:5399
 msgid "[客户端] 重新应用配置失败：{}"
 msgstr "[Клиент] Не удалось повторно применить профиль: {}"
 
-#. worker.rs:5359
+#. worker.rs:5583
 msgid "应用失败且恢复旧配置失败"
 msgstr "Применение не удалось, восстановить прежний профиль тоже не удалось"
 
-#. worker.rs:5371
+#. worker.rs:5595
 msgid "保存失败且恢复旧内核失败"
 msgstr "Сохранение не удалось, восстановить прежнее ядро тоже не удалось"
 
-#. worker.rs:5389
+#. worker.rs:5613
 msgid "已应用"
 msgstr "Применено"
 
-#. worker.rs:5396
+#. worker.rs:5620
 msgid "订阅正在更新，请等待完成后重新打开配置文件"
 msgstr "Подписка обновляется; откройте файл профиля снова после завершения"
 
-#. worker.rs:5429
+#. worker.rs:5653
 msgid "保存未生效，恢复旧内核配置也失败"
 msgstr "Сохранение не применилось, восстановить прежний профиль ядра тоже не удалось"
 
-#. worker.rs:5430
+#. worker.rs:5654
 msgid "内核拒绝配置，已保留旧文件"
 msgstr "Ядро отклонило профиль; прежний файл сохранён"
 
-#. worker.rs:5440
+#. worker.rs:5664
 msgid "文件保存失败，恢复旧内核配置也失败"
 msgstr "Не удалось сохранить файл и восстановить прежний профиль ядра"
 
-#. worker.rs:5448
+#. worker.rs:5672
 msgid "配置文件已保存；外部内核需手动应用"
 msgstr "Файл профиля сохранён; для внешнего ядра примените его вручную"
 
-#. worker.rs:5462
+#. worker.rs:5686
 msgid "已连接外部内核，外部控制器由该内核自身配置决定"
 msgstr "Подключено к внешнему ядру; внешний контроллер определяется его собственным профилем"
 
-#. worker.rs:5469
+#. worker.rs:5693
 msgid "无效的外部控制器设置"
 msgstr "Неверная настройка внешнего контроллера"
 
-#. worker.rs:5481
+#. worker.rs:5705
 msgid "未知外部控制器设置"
 msgstr "Неизвестная настройка внешнего контроллера"
 
-#. worker.rs:5488
+#. worker.rs:5712
 msgid "{} 端口已被占用，无法开启外部控制器"
 msgstr "Порт {} занят; внешний контроллер включить нельзя"
 
-#. worker.rs:5517
+#. worker.rs:5741
 msgid "外部控制器设置未生效，已恢复"
 msgstr "Настройка внешнего контроллера не применилась и была восстановлена"
 
-#. worker.rs:5570
+#. worker.rs:5794
 msgid "保存网络设置失败，恢复旧内核也失败"
 msgstr "Не удалось сохранить сетевые настройки и восстановить прежнее ядро"
 
-#. worker.rs:5617
+#. worker.rs:5841
 msgid "保存{}失败，恢复旧内核也失败"
 msgstr "Не удалось сохранить {} и восстановить прежнее ядро"
 
-#. worker.rs:5633
+#. worker.rs:5857
 msgid "覆写配置仅能应用到本地内核"
 msgstr "Переопределение можно применить только к локальному ядру"
 
-#. worker.rs:5639
+#. worker.rs:5863
 msgid "请先导入并选择配置，再保存内核设置"
 msgstr "Перед сохранением настроек ядра импортируйте и выберите профиль"
 
-#. worker.rs:5668
+#. worker.rs:5892
 msgid "保存覆写失败，恢复旧内核也失败"
 msgstr "Не удалось сохранить переопределение и восстановить прежнее ядро"
 
-#. worker.rs:5704
+#. worker.rs:5928
 msgid "外部内核的地理数据库由该内核自行更新"
 msgstr "Внешнее ядро само обновляет свои геобазы"
 
-#. worker.rs:5830
+#. worker.rs:6054
 msgid "释放内存需要内置内核"
 msgstr "Для освобождения памяти требуется встроенное ядро"
 
-#. worker.rs:5904
+#. worker.rs:6128
 msgid "[客户端] 流量统计不可用：{}"
 msgstr "[Клиент] Статистика трафика недоступна: {}"
 
-#. worker.rs:5984
+#. worker.rs:6208
 msgid "当前检测仅支持本地内核"
 msgstr "Эта проверка поддерживает только локальное ядро"
 
-#. worker.rs:5990
+#. worker.rs:6214
 msgid "内核未启用 HTTP 代理端口"
 msgstr "В ядре не включён HTTP-порт прокси"
 
-#. worker.rs:6213
+#. worker.rs:6437
 msgid "经 {} 拨号会绕回使用它的代理，连接已中止"
 msgstr "Подключение через {} ведёт обратно к прокси, который его использует, поэтому соединение остановлено"
 
-#. worker.rs:6247
+#. worker.rs:6471
 msgid "[客户端] 启动日志订阅失败：{}"
 msgstr "[Клиент] Не удалось начать подписку на журнал: {}"
 
-#. worker.rs:6351
+#. worker.rs:6575
 msgid "未选择配置"
 msgstr "Профиль не выбран"
 
-#. worker.rs:6360
+#. worker.rs:6584
 msgid "订阅配置"
 msgstr "Профиль подписки"
 
-#. worker.rs:6397
+#. worker.rs:6621
 msgid "已到期"
 msgstr "Истёк"
 
-#. worker.rs:6543
+#. worker.rs:6767
 msgid "统计不可用"
 msgstr "Статистика недоступна"
 
-#. worker.rs:6613
+#. worker.rs:6837
 msgid "新配置"
 msgstr "Новый профиль"
 
-#. worker.rs:6779
+#. worker.rs:7003
 msgid "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。"
 msgstr "Хосты не указаны, поэтому ничего не записывается. Добавьте их в «Имена хостов» MITM."
 
-#. worker.rs:6781
+#. worker.rs:7005
 msgid "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。"
 msgstr "Записывает запросы к хостам из «Имена хостов»; смотрите их в «Обменах». Записи хранятся только в памяти."
 
-#. worker.rs:6784
+#. worker.rs:7008
 msgid "达到此条数或占满 {} 内存后，先丢弃最早的记录。每段内容只保留前 {}。"
 msgstr "При достижении этого количества или {} памяти сначала удаляются самые старые записи. От каждого тела хранятся только первые {}."
 

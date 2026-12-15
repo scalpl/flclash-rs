@@ -179,7 +179,7 @@ Rust + Slint Windows 原生桌面客户端，参考原版源码迁移功能与�
 
 ## 数据与内存
 
-使用启动脚本或在项目的 dist 目录直接启动时，数据统一保存在项目 `data`；把 dist 单独复制出去后，使用 EXE 同级的 `data`。也可通过 `FLCLASH_RS_HOME` 指定目录。
+使用启动脚本或在项目的 dist 目录直接启动时，数据统一保存在项目 `data`；把 dist 单独复制出去后，使用 EXE 同级的 `data`。用安装程序装到 Program Files 的版本使用 `%APPDATA%\FlClash-RS`；首次启动时会复制上次运行的便携版的数据（原数据保留），所以请先退出便携版。也可通过 `FLCLASH_RS_HOME` 指定目录。
 
 `settings.json` 不含 Secret；`secret.dpapi` 是当前 Windows 用户加密的密钥。mihomo 运行所需的 `runtime.yaml` 仍包含 Secret，订阅内容和完整 YAML 也保存在本机数据目录中。不要把自己的 data 目录当作程序分发文件。
 
@@ -192,6 +192,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 . .\scripts\env.ps1
 cargo test --offline --locked -- --include-ignored
 ```
+
+发布时改用 `scripts\package.ps1`：它会先执行上面的构建，再在 dist 生成安装包、便携 zip 和 SHA256SUMS，三个文件都要上传。需要 Inno Setup 6；装在别处时用 `INNO_SETUP_PATH` 指定目录。
 
 事件内核按需从上游源码重新构建（首次会下载 Go 1.27.4 到 `.dev\go`，并拉取 chen08209/Clash.Meta 的固定提交）：
 

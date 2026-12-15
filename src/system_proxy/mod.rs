@@ -52,11 +52,16 @@ pub fn stop() -> bool {
     platform::stop()
 }
 
+/// The installer's and uninstaller's call, once the program has exited.
+pub fn clear_stale() -> bool {
+    platform::clear_stale()
+}
+
 #[cfg(windows)]
 mod platform {
     pub use super::pac::serve as serve_pac;
     #[cfg(windows)]
-    pub use super::windows::{start, stop};
+    pub use super::windows::{clear_stale, start, stop};
 }
 
 #[cfg(not(windows))]
@@ -66,6 +71,10 @@ mod platform {
     }
 
     pub fn start(_target: &super::Target) -> bool {
+        false
+    }
+
+    pub fn clear_stale() -> bool {
         false
     }
 

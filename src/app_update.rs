@@ -1,11 +1,15 @@
 //! FlClash common/request.dart checkForUpdate, common/release_version.dart,
 //! common/package.dart parseReleaseBody and common/changelog.dart, asking
-//! this project's Gitea instead of GitHub. Upstream also downloads and
-//! installs a release; this port only tells of one and opens its page, so a
-//! release needs no checksums asset to count.
-use anyhow::{bail, Context, Result};
+//! this project's Gitea instead of GitHub; and common/app_update.dart,
+//! common/release_asset.dart and request.dart downloadVerifiedRelease, which
+//! replace a build the installer put in place. A release without a checksums
+//! file still counts here: a portable build only opens its page.
+use anyhow::{anyhow, bail, Context, Result};
 use serde_json::Value as Json;
 use std::cmp::Ordering;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering as Order};
 use std::time::Duration;
 
 pub const SITE: &str = "https://git.eula.uk";
@@ -338,10 +342,190 @@ pub fn newest_of_all(site: &str) -> Result<Release> {
     Ok(Release { tag, body: None })
 }
 
+/// request.dart newestRelease.
+pub fn newest(site: &str, channel: &str) -> Result<Release> {
+    if channel == "pre" { newest_of_all(site) } else { latest_release(site) }
+}
+
 /// request.dart checkForUpdate: None when this build is current.
 pub fn check(site: &str, channel: &str, installed: &ReleaseVersion) -> Result<Option<Release>> {
-    let release = if channel == "pre" { newest_of_all(site)? } else { latest_release(site)? };
+    let release = newest(site, channel)?;
     Ok(ReleaseVersion::parse(&release.tag).filter(|remote| remote > installed).map(|_| release))
+}
+
+/// app_update.dart isInstalledWindowsBuild: Inno Setup writes unins000.exe
+/// beside the program; the portable zip has none.
+pub fn is_installed(executable: &Path) -> bool {
+    executable.parent().is_some_and(|dir| dir.join("unins000.exe").is_file())
+}
+
+/// app_update.dart selfUpdateAsset: whether the updater can replace this build.
+pub fn replaceable() -> bool {
+    cfg!(all(windows, target_arch = "x86_64")) && std::env::current_exe().is_ok_and(|exe| is_installed(&exe))
+}
+
+const FILE_PREFIX: &str = "FlClash-RS";
+
+/// release_asset.dart releaseVersionOfTag: a `+` does not belong in a name.
+fn version_of_tag(tag: &str) -> String {
+    tag.strip_prefix('v').unwrap_or(tag).replace('+', ".")
+}
+
+/// release_asset.dart updateAssetName. scripts/package.ps1 names the files.
+pub fn setup_name(tag: &str) -> String {
+    format!("{FILE_PREFIX}-{}-windows-amd64-setup.exe", version_of_tag(tag))
+}
+
+/// release_asset.dart releaseChecksumsName.
+pub fn checksums_name(tag: &str) -> String {
+    format!("{FILE_PREFIX}-{}-SHA256SUMS", version_of_tag(tag))
+}
+
+/// release_asset.dart releaseChecksum: the digest `sums` gives for `name`.
+pub fn checksum_of(sums: &str, name: &str) -> Option<String> {
+    sums.trim_start_matches('\u{feff}').lines().find_map(|line| {
+        let line = line.trim();
+        let digest = line.get(..64).filter(|d| d.bytes().all(|b| b.is_ascii_hexdigit()))?;
+        let file = line.get(64..)?.strip_prefix(' ')?;
+        (file.strip_prefix([' ', '*'])? == name).then(|| digest.to_ascii_lowercase())
+    })
+}
+
+fn asset_url(site: &str, tag: &str, name: &str) -> Result<url::Url> {
+    let mut url = url::Url::parse(site)?;
+    url.path_segments_mut()
+        .map_err(|_| anyhow!("发布地址无效"))?
+        .pop_if_empty()
+        .extend(REPOSITORY.split('/'))
+        .extend(["releases", "download", tag, name]);
+    Ok(url)
+}
+
+/// Why a download stopped.
+#[derive(Debug)]
+pub enum Stopped {
+    /// The user's own doing: nothing to tell.
+    Cancelled,
+    /// exception.dart ReleaseFileMissingException.
+    Missing,
+    /// ReleaseNotVerifiedException and whatever the network did.
+    Failed(anyhow::Error),
+}
+
+impl<E: Into<anyhow::Error>> From<E> for Stopped {
+    fn from(error: E) -> Self {
+        Self::Failed(error.into())
+    }
+}
+
+/// A setup whose digest the release vouches for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Verified {
+    pub path: PathBuf,
+    pub digest: String,
+}
+
+fn release_file(site: &str, tag: &str, name: &str) -> std::result::Result<reqwest::blocking::Response, Stopped> {
+    // The blocking client's timeout runs anew for every read, so a large file
+    // may take its time while a stalled connection may not.
+    let response = client(true)?.get(asset_url(site, tag, name)?).send().map_err(crate::network_error::transport)?;
+    match response.status() {
+        reqwest::StatusCode::NOT_FOUND => Err(Stopped::Missing),
+        status if !status.is_success() => Err(crate::network_error::status(status.as_u16()).into()),
+        _ => Ok(response),
+    }
+}
+
+/// A checksums file lists a handful of names.
+const SUMS_LIMIT: u64 = 64 * 1024;
+
+/// request.dart downloadVerifiedRelease. `progress` hears the bytes received
+/// and the total, zero until the server reports one.
+pub fn download(
+    site: &str,
+    tag: &str,
+    directory: &Path,
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(u64, u64),
+) -> std::result::Result<Verified, Stopped> {
+    // release_asset.dart namesReleaseFiles: no file is named after any other.
+    if ReleaseVersion::parse(tag).is_none() {
+        return Err(Stopped::Missing);
+    }
+    let name = setup_name(tag);
+    let mut sums = String::new();
+    release_file(site, tag, &checksums_name(tag))?.take(SUMS_LIMIT).read_to_string(&mut sums)?;
+    let expected = checksum_of(&sums, &name).ok_or(Stopped::Missing)?;
+    if cancel.load(Order::Relaxed) {
+        return Err(Stopped::Cancelled);
+    }
+    let mut response = release_file(site, tag, &name)?;
+    let total = response.content_length().unwrap_or(0);
+    std::fs::create_dir_all(directory)?;
+    let path = directory.join(&name);
+    let mut file = std::fs::File::create(&path)?;
+    let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buffer = vec![0; 64 * 1024];
+    let mut received = 0;
+    loop {
+        if cancel.load(Order::Relaxed) {
+            return Err(Stopped::Cancelled);
+        }
+        let read = match response.read(&mut buffer) {
+            Ok(read) => read,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(anyhow::Error::new(error).context("无法下载更新。").into()),
+        };
+        if read == 0 {
+            break;
+        }
+        file.write_all(&buffer[..read])?;
+        digest.update(&buffer[..read]);
+        received += read as u64;
+        progress(received, total);
+    }
+    file.sync_all()?;
+    if hex(digest.finish().as_ref()) != expected {
+        return Err(anyhow!("下载的更新未通过校验。").into());
+    }
+    Ok(Verified { path, digest: expected })
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// app_update.dart windowsUpdateArguments: the installer waits for this
+/// program to exit, then opens the new one.
+pub fn setup_arguments(pid: u32) -> String {
+    format!("/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /updatefrom={pid}")
+}
+
+/// Starts the installer as administrator; false when the user declined.
+/// The file is checked again and held against writing until it has started,
+/// since it lies where any of the user's programs could change it.
+pub fn install(setup: &Verified) -> Result<bool> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ);
+    }
+    let mut file = options.open(&setup.path).context("无法读取下载的更新")?;
+    let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buffer = vec![0; 256 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        digest.update(&buffer[..read]);
+    }
+    if hex(digest.finish().as_ref()) != setup.digest {
+        bail!("下载的更新未通过校验。");
+    }
+    crate::platform::start_elevated(&setup.path, &setup_arguments(std::process::id()))
 }
 
 /// Opens a page in the default browser.
@@ -359,7 +543,6 @@ pub fn open(url: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
 
     fn v(tag: &str) -> ReleaseVersion {
         ReleaseVersion::parse(tag).unwrap()
@@ -440,6 +623,75 @@ mod tests {
             seen
         });
         (site, handle)
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("flclash-rs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+    const SETUP: &str = "FlClash-RS-0.38.0-windows-amd64-setup.exe";
+
+    #[test]
+    fn release_files_are_named_as_release_asset_dart() {
+        assert_eq!(setup_name("v0.38.0"), SETUP);
+        assert_eq!(setup_name("v0.38.0-pre.1+2"), "FlClash-RS-0.38.0-pre.1.2-windows-amd64-setup.exe");
+        assert_eq!(checksums_name("v0.38.0"), "FlClash-RS-0.38.0-SHA256SUMS");
+        let (a, b) = ("A".repeat(64), "b".repeat(64));
+        let sums = format!("\u{feff}{a}  {SETUP}\r\n{b} *other.zip\r\nshort  x\r\n");
+        assert_eq!(checksum_of(&sums, SETUP), Some("a".repeat(64)));
+        assert_eq!(checksum_of(&sums, "other.zip"), Some(b));
+        assert_eq!(checksum_of(&sums, "x"), None);
+        assert_eq!(checksum_of("日本語", "x"), None);
+        assert_eq!(setup_arguments(7), "/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /updatefrom=7");
+    }
+
+    #[test]
+    fn only_a_setup_the_release_vouches_for_is_kept() {
+        let dir = scratch("update");
+        let go = AtomicBool::new(false);
+        // sha256("setup")
+        let digest = hex(ring::digest::digest(&ring::digest::SHA256, b"setup").as_ref());
+        fn sums(path: &str, body: &str) -> (u16, Vec<(&'static str, String)>, String) {
+            if path.ends_with("SHA256SUMS") {
+                let digest = hex(ring::digest::digest(&ring::digest::SHA256, b"setup").as_ref());
+                (200, vec![], format!("{digest}  {SETUP}\n"))
+            } else {
+                (200, vec![], body.into())
+            }
+        }
+        let (site, server) = serve(|path| sums(path, "setup"), 2);
+        let mut heard = Vec::new();
+        let ready = download(&site, "v0.38.0", &dir, &go, |received, total| heard.push((received, total))).unwrap();
+        assert_eq!(ready, Verified { path: dir.join(SETUP), digest });
+        assert_eq!(std::fs::read(&ready.path).unwrap(), b"setup");
+        assert_eq!(heard.last(), Some(&(5, 5)));
+        let base = "/scalp/flclash-rs/releases/download/v0.38.0";
+        assert_eq!(server.join().unwrap(), [format!("{base}/FlClash-RS-0.38.0-SHA256SUMS"), format!("{base}/{SETUP}")]);
+
+        // Changed on disk after it was checked: never started.
+        std::fs::write(&ready.path, "other").unwrap();
+        assert!(install(&ready).unwrap_err().to_string().contains("未通过校验"));
+
+        let (site, server) = serve(|path| sums(path, "tampered"), 2);
+        let refused = download(&site, "v0.38.0", &dir, &go, |_, _| {});
+        assert!(matches!(refused, Err(Stopped::Failed(e)) if e.to_string().contains("未通过校验")));
+        server.join().unwrap();
+
+        // No checksums, or none for this file: its page opens instead.
+        let (site, server) = serve(|_| (404, vec![], String::new()), 1);
+        assert!(matches!(download(&site, "v0.38.0", &dir, &go, |_, _| {}), Err(Stopped::Missing)));
+        server.join().unwrap();
+        let (site, server) = serve(|_| (200, vec![], "\n".into()), 1);
+        assert!(matches!(download(&site, "v0.38.0", &dir, &go, |_, _| {}), Err(Stopped::Missing)));
+        server.join().unwrap();
+        assert!(matches!(download(&site, "../x", &dir, &go, |_, _| {}), Err(Stopped::Missing)), "a tag that names no file");
+
+        let (site, server) = serve(|path| sums(path, "setup"), 2);
+        let stopped = download(&site, "v0.38.0", &dir, &go, |_, _| go.store(true, Order::Relaxed));
+        assert!(matches!(stopped, Err(Stopped::Cancelled)));
+        server.join().unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

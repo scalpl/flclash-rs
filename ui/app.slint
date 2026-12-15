@@ -1227,23 +1227,51 @@ export component AppWindow inherits Window {
     property <angle> core-turn;
     Timer { interval: 80ms; running: root.core-phase == "starting" || root.card-phase == "starting"; triggered => { root.core-turn += 30deg; } }
     property <bool> live-asking;
-    // live_status.dart watchLiveStatuses: a stopped or starting core, then
-    // the modules awaiting consent, then a running core.
+    // live_status.dart watchLiveStatuses: a stopped or starting core, the
+    // update, the modules awaiting consent, then a running core.
     in property <[string]> mitm-awaiting;
     property <bool> live-has-consent: root.mitm-awaiting.length > 0;
-    property <int> live-count: root.live-has-consent ? 2 : 1;
+    property <bool> live-has-update: root.update-download != "";
+    property <int> live-count: 1 + (root.live-has-update ? 1 : 0) + (root.live-has-consent ? 1 : 0);
     property <int> live-front;
-    property <bool> live-consent: root.live-has-consent && (root.core-phase == "running" ? Math.mod(root.live-front, 2) == 0 : Math.mod(root.live-front, 2) == 1);
-    property <bool> live-top-consent: root.live-has-consent && root.core-phase == "running";
-    property <int> live-pill-count: (root.core-phase != "running" ? 1 : 0) + (root.live-has-consent ? 1 : 0);
+    pure function live-kind(index: int) -> string {
+        let at = Math.mod(index, root.live-count) - (root.core-phase != "running" ? 1 : 0);
+        if at >= 0 {
+            if root.live-has-update && at == 0 { return root.update-download; }
+            if root.live-has-consent && at == (root.live-has-update ? 1 : 0) { return "consent"; }
+        }
+        return root.core-phase;
+    }
+    property <string> live-top: root.live-kind(0);
+    property <int> live-pill-count: root.live-count - (root.core-phase == "running" ? 1 : 0);
+    // _LiveStatusPill: an update's progress, or how many statuses there are
+    // beside others.
+    property <string> live-pill-text: root.live-top == "ready" ? "100%" : root.live-top == "downloading" ? (root.update-percent >= 0 ? root.update-percent + "%" : root.update-received) : root.live-pill-count > 1 ? root.live-pill-count : "";
+    property <color> live-pill-color: root.live-top == "consent" ? LiveColors.on-warning-container : root.live-top == "stopped" ? LiveColors.on-error-container : root.live-top == "ready" || root.live-top == "running" ? LiveColors.on-success-container : white;
+    // app_update.dart UpdateDownload: "downloading", "ready" or none.
+    in property <string> update-download;
+    in property <string> update-download-tag;
+    in property <string> update-received;
+    in property <string> update-total;
+    // Below 0 until the server reports a length.
+    in property <int> update-percent: -1;
+    // selfUpdateAsset: the installer put this build in place.
+    in property <bool> update-replaceable;
+    pure callback update-ring(float, color, color) -> image;
     // developer.dart 实时状态卡片测试 (showLiveStatusPreview): the deck with
-    // sample cards, their actions inert. No update cards: this program does
-    // not download updates.
+    // sample cards, their actions inert.
     in-out property <bool> live-preview;
-    property <string> card-phase: root.live-preview ? ["stopped", "starting", "consent", "running"][Math.mod(root.live-front, 4)] : root.core-phase;
-    property <bool> card-consent: root.live-preview ? root.card-phase == "consent" : root.live-consent;
+    property <string> card-kind: root.live-preview ? ["stopped", "starting", "ready", "downloading", "consent", "running"][Math.mod(root.live-front, 6)] : root.live-kind(root.live-front);
+    changed card-kind => { root.live-asking = false; }
+    property <string> card-phase: root.card-kind;
+    property <bool> card-consent: root.card-kind == "consent";
+    property <bool> card-update: root.card-kind == "ready" || root.card-kind == "downloading";
+    property <string> card-tag: root.live-preview ? "v9.9.9" : root.update-download-tag;
+    property <string> card-received: root.live-preview ? "18.0 MB" : root.update-received;
+    property <string> card-total: root.live-preview ? "43.0 MB" : root.update-total;
+    property <int> card-percent: root.live-preview ? 41 : root.update-percent;
     property <[string]> card-awaiting: root.live-preview ? ["Ads", "Scripts"] : root.mitm-awaiting;
-    property <int> card-count: root.live-preview ? 4 : root.live-count;
+    property <int> card-count: root.live-preview ? 6 : root.live-count;
     in property <string> version: "未连接";
     in property <string> mode: "rule";
     in property <bool> tun: false;
@@ -2095,6 +2123,7 @@ export component AppWindow inherits Window {
     in property <bool> update-user;
     in property <string> update-tag;
     in property <string> update-text;
+    pure callback tag-version(string) -> string;
     callback show-update-dialog(string);
     show-update-dialog(name) => { if name == "close" { update-dialog.close(); update-channel-popup.close(); locale-popup.close(); } else if name == "channel" { update-channel-popup.show(); } else if name == "locale" { locale-popup.show(); } else { update-dialog.show(); } }
     callback show-backup-popup(string);
@@ -2309,13 +2338,13 @@ export component AppWindow inherits Window {
                 // LiveStatusButton: the core's phase; a running core alone
                 // leaves a check. It opens the status card.
                 if root.page == 0 && CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/check.svg");label:@tr("完成");clicked=>{CardSort.done();}}
-                if root.page == 0 && !CardSort.editing: Rectangle { width:root.live-pill-count > 1 ? 68px : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:@tr("实时状态");
-                    background: root.live-top-consent ? LiveColors.warning-container : root.core-phase == "stopped" ? LiveColors.error-container : root.core-phase == "starting" ? Theme.accent : LiveColors.success-container;
-                    if root.live-top-consent: Image { source:@image-url("icons/puzzle.svg"); colorize:LiveColors.on-warning-container; width:22px; height:22px; x:11px; y:11px; }
-                    if !root.live-top-consent && root.core-phase == "starting": TurningIcon { kind:"spinner"; colorize:white; width:20px; height:20px; x:12px; y:12px; turn:root.core-turn; }
-                    if !root.live-top-consent && root.core-phase != "starting": Image { source:root.core-phase == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.core-phase == "stopped" ? LiveColors.on-error-container : LiveColors.on-success-container; width:24px; height:24px; x:10px; y:10px; }
-                    // _LiveStatusPill: how many statuses there are beside others.
-                    if root.live-pill-count > 1: Text { x:38px; height:parent.height; text:root.live-pill-count; vertical-alignment:center; font-weight:600; color:root.core-phase == "stopped" ? LiveColors.on-error-container : white; }
+                if root.page == 0 && !CardSort.editing: Rectangle { width:root.live-pill-text != "" ? 50px + pill-text.preferred-width : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:@tr("实时状态"); accessible-value:root.live-pill-text;
+                    background: root.live-top == "consent" ? LiveColors.warning-container : root.live-top == "stopped" ? LiveColors.error-container : root.live-top == "starting" || root.live-top == "downloading" ? Theme.accent : LiveColors.success-container;
+                    if root.live-top == "consent": Image { source:@image-url("icons/puzzle.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
+                    if root.live-top == "starting": TurningIcon { kind:"spinner"; colorize:white; width:20px; height:20px; x:12px; y:12px; turn:root.core-turn; }
+                    if root.live-top == "downloading": Image { source:root.update-ring(max(0, root.update-percent) / 100, white, #ffffff60); width:24px; height:24px; x:10px; y:10px; }
+                    if root.live-top == "stopped" || root.live-top == "running" || root.live-top == "ready": Image { source:root.live-top == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.live-pill-color; width:24px; height:24px; x:10px; y:10px; }
+                    pill-text := Text { x:38px; height:parent.height; text:root.live-pill-text; vertical-alignment:center; font-weight:600; color:root.live-pill-color; }
                     TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
                 }
                 if root.page == 0 && root.dashboard-mobile && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
@@ -3130,8 +3159,7 @@ export component AppWindow inherits Window {
                 }
             }
             // views/developer.dart: the switch, then 选项. Left out: 崩溃测试
-            // (debug builds only upstream) and 更新下载测试 (updates are not
-            // downloaded).
+            // (debug builds only upstream).
             if root.page == 28: developer-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
                 VerticalLayout { padding-bottom: root.foot; width: developer-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Card { height: developer-switch.preferred-height; developer-switch := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
@@ -3141,6 +3169,7 @@ export component AppWindow inherits Window {
                     Card { height: developer-rows.preferred-height; developer-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         MenuRow { label: @tr("消息测试"); has-submenu: false; clicked => { root.tool-action("message-test", "", "", "", ""); } }
                         MenuRow { label: @tr("日志测试"); has-submenu: false; clicked => { root.tool-action("logs-test", "", "", "", ""); } }
+                        if root.update-replaceable: MenuRow { label: @tr("更新下载测试"); has-submenu: false; clicked => { root.tool-action("update-test", "", "", "", ""); } }
                         MenuRow { label: @tr("实时状态卡片测试"); has-submenu: false; clicked => { root.live-asking = false; root.live-front = 0; root.live-preview = true; root.open-live-status(); } }
                         MenuRow { label: @tr("清除数据"); has-submenu: false; clicked => { clear-data-confirm.show(); } }
                         MenuRow { label: @tr("修剪缓存"); has-submenu: false; clicked => { root.tool-action("prune-cache", "", "", "", ""); } }
@@ -3650,18 +3679,19 @@ export component AppWindow inherits Window {
         }
     }
     // common.dart checkUpdateResultHandle: 发现新版本 with the notes, 前往下载
-    // and, for an automatic check, 不再提示; else the 检查更新 alert.
+    // (更新 where the installer put this build) and, for an automatic check,
+    // 不再提示; else the 检查更新 alert, or _showUpdateFailure's 更新失败.
     update-dialog := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(460px, root.width - 40px); height: min(update-dialog-body.preferred-height, root.height - 80px); close-policy: close-on-click-outside;
         Card { update-dialog-body := VerticalLayout { padding: 24px; spacing: 14px;
-            Heading { text: root.update-kind == "new" ? @tr("发现新版本") : @tr("检查更新"); }
+            Heading { text: root.update-kind == "new" ? @tr("发现新版本") : root.update-kind == "failed" ? @tr("更新失败") : @tr("检查更新"); }
             if root.update-kind == "new": update-scroll := ScrollView { min-height: max(40px, min(update-notes.preferred-height + 12px, root.height - 240px)); max-height: self.min-height; horizontal-scrollbar-policy: always-off;
                 update-notes := Text { width: update-scroll.visible-width; text: root.update-text; color: Theme.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; }
             }
-            if root.update-kind != "new": Text { text: I18n.t(root.update-text); color: root.update-kind == "error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; }
+            if root.update-kind != "new": Text { text: I18n.t(root.update-text); color: root.update-kind == "error" || root.update-kind == "failed" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; }
             HorizontalLayout { spacing: 8px; alignment: end;
-                if root.update-kind == "new": Action { label: root.update-user ? @tr("取消") : @tr("不再提示"); least: 72px; clicked => { update-dialog.close(); if !root.update-user { root.tool-action("update-auto", "false", "", "", ""); } } }
-                if root.update-kind == "new": Action { label: @tr("前往下载"); primary: true; least: 72px; clicked => { update-dialog.close(); root.tool-action("update-open", root.update-tag, "", "", ""); } }
-                if root.update-kind != "new": Action { label: @tr("确定"); primary: true; least: 72px; clicked => { update-dialog.close(); } }
+                if root.update-kind == "new" || root.update-kind == "failed": Action { label: root.update-user ? @tr("取消") : @tr("不再提示"); least: 72px; clicked => { update-dialog.close(); if !root.update-user { root.tool-action("update-auto", "false", "", "", ""); } } }
+                if root.update-kind == "new" || root.update-kind == "failed": Action { property <bool> here: root.update-kind == "new" && root.update-replaceable; label: self.here ? @tr("更新") : @tr("前往下载"); primary: true; least: 72px; clicked => { root.tool-action(self.here ? "update-download" : "update-open", root.update-tag, "", "", ""); update-dialog.close(); } }
+                if root.update-kind != "new" && root.update-kind != "failed": Action { label: @tr("确定"); primary: true; least: 72px; clicked => { update-dialog.close(); } }
             }
         } }
     }
@@ -3810,8 +3840,7 @@ export component AppWindow inherits Window {
         }}
     }
     // LiveStatusRoute: an alert's scrim with the card under the bar at
-    // the window's right edge; one card, the core's (no update or module
-    // statuses here).
+    // the window's right edge.
     live-status := PopupWindow { x:0; y:0; width:root.width; height:root.height; close-policy:no-auto-close;
         Rectangle { background:#00000052; TouchArea { clicked => { live-status.close(); root.live-preview = false; root.live-asking = false; } } }
         // LiveStatusDeck: the card behind peeks above the front one and
@@ -3819,7 +3848,7 @@ export component AppWindow inherits Window {
         if root.card-count > 1: Rectangle { x:root.width - 16px - min(320px, root.width - 32px) + 14px; y:62px; width:min(320px, root.width - 32px) - 28px; height:300px; border-radius:28px; background:Theme.side; drop-shadow-blur:12px; drop-shadow-color:#00000030;
             TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front += 1; } }
         }
-        Rectangle { x:root.width - 16px - self.width; y:78px; width:min(320px, root.width - 32px); height:300px; border-radius:28px; background:Theme.card; drop-shadow-blur:24px; drop-shadow-color:#00000040;
+        Rectangle { x:root.width - 16px - self.width; y:78px; width:min(320px, root.width - 32px); height:root.card-kind == "ready" ? 316px : 300px; border-radius:28px; background:Theme.card; drop-shadow-blur:24px; drop-shadow-color:#00000040;
             TouchArea { scroll-event(e) => { if root.card-count > 1 && e.delta-y != 0 { root.live-asking = false; root.live-front += 1; return accept; } return reject; } }
             // _ConsentHero with the module card's text and 查看.
             if root.card-consent: VerticalLayout { padding:8px; spacing:0px;
@@ -3842,7 +3871,42 @@ export component AppWindow inherits Window {
                         TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { if root.live-preview { return; } live-status.close(); root.go-to(20); root.tool-action("module-review", "", "", "", ""); } } }
                 }
             }
-            if !root.card-consent: VerticalLayout { padding:8px; spacing:0px;
+            // _DownloadHero and _ReadyHero.
+            if root.card-update: VerticalLayout { padding:8px; spacing:0px;
+                Rectangle { height:156px; border-radius:20px; background:root.card-kind == "ready" ? LiveColors.success-container : LiveColors.primary-container;
+                    if root.card-kind == "downloading": Rectangle { width:132px; height:132px;
+                        Image { width:100%; height:100%; source:root.update-ring(max(0, root.card-percent) / 100, Theme.accent, Theme.accent.with-alpha(0.22)); }
+                        VerticalLayout { alignment:center;
+                            Text { text:root.card-percent >= 0 ? root.card-percent + "%" : root.card-received; color:LiveColors.on-primary-container; font-size:(root.card-percent >= 0 ? 26px : 17px) * Appearance.text-scale; font-weight:700; horizontal-alignment:center; }
+                            Text { text:root.card-tag; color:LiveColors.on-primary-container; font-size:12px * Appearance.text-scale; horizontal-alignment:center; overflow:elide; }
+                        }
+                    }
+                    if root.card-kind == "ready": VerticalLayout { alignment:center; spacing:14px; padding-left:16px; padding-right:16px;
+                        HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.success; Image { source:@image-url("icons/check.svg"); colorize:LiveColors.on-success; width:28px; height:28px; x:16px; y:16px; } } }
+                        HorizontalLayout { alignment:center; spacing:8px;
+                            Rectangle { width:old-version.preferred-width + 20px; height:26px; border-radius:13px; background:Theme.card; old-version := Text { x:10px; height:parent.height; text:root.app-version; font-size:13px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; } }
+                            Image { source:@image-url("icons/chevron-right.svg"); colorize:LiveColors.on-success-container; width:16px; }
+                            Rectangle { width:new-version.preferred-width + 20px; height:26px; border-radius:13px; background:Theme.card; new-version := Text { x:10px; height:parent.height; text:root.tag-version(root.card-tag); font-size:13px * Appearance.text-scale; font-weight:600; color:LiveColors.success; vertical-alignment:center; } }
+                        }
+                    }
+                    if root.card-kind == "ready": IconAction { x:parent.width - 40px; y:8px; width:32px; height:32px; tonal:false; icon:@image-url("icons/close.svg"); label:@tr("取消"); clicked => { if !root.live-preview { root.tool-action("update-discard", "", "", "", ""); } } }
+                }
+                VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
+                    Text { text:root.live-asking ? @tr("要停止下载更新吗？") : root.card-kind == "ready" ? @tr("更新已就绪") : @tr("正在下载更新"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
+                    Text { text:root.live-asking ? @tr("已下载的部分会被删除") : root.card-kind == "ready" ? @tr("更新已下载，点击安装") + "\n" + @tr("FlClash RS 将关闭以安装更新，完成后自动重新打开。") : root.card-percent >= 0 ? root.card-received + " / " + root.card-total : root.card-received; color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    if root.card-kind == "ready": Rectangle { height:44px; border-radius:22px; background:LiveColors.success;
+                        Text { text:@tr("安装更新"); color:LiveColors.on-success; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("update-install", "", "", "", ""); live-status.close(); } } } }
+                    if root.card-kind == "downloading" && !root.live-asking: Rectangle { height:44px; border-radius:22px; background:Theme.side;
+                        Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
+                    if root.card-kind == "downloading" && root.live-asking: HorizontalLayout { height:44px; spacing:8px;
+                        Rectangle { border-radius:22px; background:Theme.side; Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
+                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("停止下载"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; if !root.live-preview { root.tool-action("update-cancel", "", "", "", ""); } } } }
+                    }
+                }
+            }
+            if !root.card-consent && !root.card-update: VerticalLayout { padding:8px; spacing:0px;
                 // _CoreHero: the app and the core, joined by what lies between them.
                 Rectangle { height:156px; border-radius:20px;
                     background: root.card-phase == "stopped" ? LiveColors.error-container : root.card-phase == "starting" ? LiveColors.primary-container : Theme.side;

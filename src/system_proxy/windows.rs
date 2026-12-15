@@ -80,7 +80,7 @@ fn stop_locked() -> bool {
 /// Clears a `127.0.0.1:<port>` proxy or PAC URL that nothing listens behind. The
 /// installer and uninstaller call it after killing the app, whose exit path is
 /// what normally turns the system proxy off.
-fn clear_stale() -> bool {
+pub fn clear_stale() -> bool {
     let _settings = lock_settings();
     let mut released = HashMap::new();
     let cleared =

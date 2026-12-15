@@ -54,6 +54,8 @@ pub struct Notice {
     pub text: String,
     /// What a tap opens.
     pub failures: Vec<Failure>,
+    /// showBanner's onTap: the tool action a tap runs.
+    pub tap: Option<&'static str>,
     /// An action's own error, which the dialog it was asked in shows itself.
     pub answer: bool,
 }
@@ -75,7 +77,7 @@ impl Notices {
             return;
         }
         self.next += 1;
-        self.list.push_back(Notice { id: self.next, at: Instant::now(), level, text, failures, answer });
+        self.list.push_back(Notice { id: self.next, at: Instant::now(), level, text, failures, tap: None, answer });
         if self.list.len() > Self::KEPT {
             self.list.pop_front();
         }
@@ -91,6 +93,12 @@ impl Notices {
     }
     pub fn error(&mut self, text: impl Into<String>) {
         self.say(Level::Error, text);
+    }
+    pub fn offer(&mut self, level: Level, text: impl Into<String>, action: &'static str) {
+        self.say(level, text);
+        if let Some(notice) = self.list.back_mut() {
+            notice.tap = Some(action);
+        }
     }
     /// dialogs.showFailures.
     pub fn failures(&mut self, mut failures: Vec<Failure>) {
@@ -202,12 +210,16 @@ struct Message {
     text: String,
     level: Level,
     failures: Vec<Failure>,
+    tap: Option<&'static str>,
 }
 
 impl Message {
+    fn taps(&self) -> bool {
+        self.tap.is_some() || !self.failures.is_empty()
+    }
     fn duration(&self) -> Duration {
         let duration = self.level.duration();
-        if self.failures.is_empty() { duration } else { duration.max(ACTION_MIN) }
+        if self.taps() { duration.max(ACTION_MIN) } else { duration }
     }
     fn repeats(&self, other: &Self) -> bool {
         self.text == other.text && self.level == other.level
@@ -255,11 +267,14 @@ impl Host {
         self.drag.as_ref().is_some_and(|d| d.moved)
     }
     pub fn show(&mut self, text: &str, level: Level, failures: Vec<Failure>, now: Duration) {
+        self.offer(text, level, failures, None, now);
+    }
+    pub fn offer(&mut self, text: &str, level: Level, failures: Vec<Failure>, tap: Option<&'static str>, now: Duration) {
         if text.is_empty() {
             return;
         }
         self.next += 1;
-        let mut message = Message { id: self.next, text: text.into(), level, failures };
+        let mut message = Message { id: self.next, text: text.into(), level, failures, tap };
         if let Some(i) = self.entries.iter().position(|e| e.visible && e.message.repeats(&message)) {
             message.id = self.entries[i].message.id;
             self.entries[i].message = message;
@@ -291,7 +306,7 @@ impl Host {
         while !self.buffer.is_empty() {
             if self.entries.iter().filter(|e| e.visible).count() >= most {
                 let oldest = self.entries.iter().rposition(|e| e.visible).unwrap();
-                if self.entries[oldest].held && self.entries[oldest].message.failures.is_empty() {
+                if self.entries[oldest].held && !self.entries[oldest].message.taps() {
                     self.leave(oldest, now);
                     continue;
                 }
@@ -375,15 +390,17 @@ impl Host {
     }
     /// `reach` is how far up hides it: its place and its height. Returns
     /// what a tap opens.
-    pub fn release(&mut self, reach: f32, now: Duration) -> Vec<Failure> {
-        let Some(drag) = self.drag.take() else { return Vec::new() };
-        let Some(i) = self.entries.iter().position(|e| e.visible && e.message.id == drag.id) else { return Vec::new() };
+    pub fn release(&mut self, reach: f32, now: Duration) -> (Vec<Failure>, Option<&'static str>) {
+        let nothing = || (Vec::new(), None);
+        let Some(drag) = self.drag.take() else { return nothing() };
+        let Some(i) = self.entries.iter().position(|e| e.visible && e.message.id == drag.id) else { return nothing() };
         if !drag.moved {
-            let failures = self.entries[i].message.failures.clone();
-            if !failures.is_empty() {
+            let message = &self.entries[i].message;
+            let (taps, opens) = (message.taps(), (message.failures.clone(), message.tap));
+            if taps {
                 self.dismiss(drag.id, now);
             }
-            return failures;
+            return opens;
         }
         self.resume(now);
         // Held still before letting go: no fling.
@@ -395,7 +412,7 @@ impl Host {
             self.entries[i].pull = Motion::Spring { from: offset, to: 0.0, velocity, start: now };
             self.process(now);
         }
-        Vec::new()
+        nothing()
     }
     pub fn tick(&mut self, now: Duration) {
         for i in 0..self.entries.len() {
@@ -430,7 +447,7 @@ impl Host {
                 text: e.message.text.as_str().into(),
                 level: e.message.level as i32,
                 shown: e.visible,
-                tap: !e.message.failures.is_empty(),
+                tap: e.message.taps(),
                 drop: e.drop.at(now),
                 fade: e.fade.at(now),
                 pull: e.pull.at(now),
@@ -533,8 +550,11 @@ pub fn install(window: &AppWindow) {
     let weak = window.as_weak();
     ui.on_release(move |reach| {
         let (Some(s), Some(window)) = (shown(), weak.upgrade()) else { return };
-        let mut failures = Vec::new();
-        s.change(|host, now| failures = host.release(reach, now));
+        let (mut failures, mut tap) = (Vec::new(), None);
+        s.change(|host, now| (failures, tap) = host.release(reach, now));
+        if let Some(action) = tap {
+            window.invoke_tool_action(action.into(), "".into(), "".into(), "".into(), "".into());
+        }
         if failures.is_empty() {
             return;
         }
@@ -576,7 +596,7 @@ pub fn accept(notices: &[Notice], answered: impl Fn() -> bool) {
         if notice.at.elapsed() > STALE || (notice.answer && answered()) {
             continue;
         }
-        s.change(|host, now| host.show(&notice.text, notice.level, notice.failures.clone(), now));
+        s.change(|host, now| host.offer(&notice.text, notice.level, notice.failures.clone(), notice.tap, now));
     }
 }
 
@@ -660,7 +680,7 @@ mod tests {
         assert!(pull > 5.0 && pull < 11.0, "{pull}");
         run(&mut host, 1060, 9000);
         assert_eq!(texts(&host), [("a", true)]);
-        assert!(host.release(111.0, ms(9000)).is_empty());
+        assert!(host.release(111.0, ms(9000)).0.is_empty());
         run(&mut host, 9000, 9700);
         assert_eq!(host.entries[0].pull.at(ms(9700)), 0.0);
         // Past half its way, it goes.
@@ -685,8 +705,22 @@ mod tests {
         host.show(&latest[1].text, Level::Error, latest[1].failures.clone(), ms(0));
         let id = host.entries[0].message.id;
         host.press(id, 80.0, ms(500));
-        assert_eq!(host.release(111.0, ms(550)), all);
-        assert!(!host.entries[0].visible);
+        assert_eq!(host.release(111.0, ms(550)), (all, None));
+    }
+
+    #[test]
+    fn a_banner_may_offer_an_action() {
+        let mut notices = Notices::default();
+        notices.offer(Level::Success, "更新已下载，点击安装", "update-install");
+        let notice = notices.latest().pop().unwrap();
+        let mut host = Host { stacked: true, ..Default::default() };
+        host.offer(&notice.text, notice.level, notice.failures.clone(), notice.tap, ms(0));
+        run(&mut host, 0, 500);
+        assert!(host.rows(ms(500))[0].tap);
+        host.press(1, 10.0, ms(500));
+        assert_eq!(host.release(111.0, ms(550)).1, Some("update-install"));
+        run(&mut host, 550, 900);
+        assert!(host.entries.iter().all(|e| !e.visible), "a tap takes it away");
     }
 
     #[test]
