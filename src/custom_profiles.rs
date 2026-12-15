@@ -59,6 +59,8 @@ pub const SECTIONS: &[&str] = &[
     "sniffer",
     "dns",
     "tun",
+    // custom.dart _MoreSectionsView: rows that open the four above, no list.
+    "more",
 ];
 /// A settings section (custom.dart _MoreSectionsView: NTP, sniffer) as one
 /// row, its YAML and a summary.
@@ -529,6 +531,85 @@ pub fn rename_subscription(raw: &[u8], old: &str, new: &str) -> Result<Option<Ve
         Ok(Some(serde_yaml::to_string(&y)?.into_bytes()))
     }
 }
+/// custom.dart `_Overview` and `_MoreSectionsView`: the counts beside the
+/// rows and customProfileIssuesProvider's issues (state/custom.dart
+/// `_collectIssues`), counted as the overview shows them.
+pub fn overview(
+    y: &Value,
+    context: &crate::group_form::Context,
+    providers: &[crate::ConfigurationCustomRow],
+    dialers: &[crate::ConfigurationCustomRow],
+) -> crate::CustomOverview {
+    let section = |key: &str| y.get(key).and_then(Value::as_mapping);
+    let enabled = |key: &str| section(key).and_then(|m| m.get("enable")).and_then(Value::as_bool) == Some(true);
+    let groups = y["proxy-groups"].as_sequence().cloned().unwrap_or_default();
+    let group_issues = groups
+        .iter()
+        .filter(|g| {
+            let name = g["name"].as_str().unwrap_or_default();
+            serde_yaml::to_string(g)
+                .ok()
+                .and_then(|code| crate::group_form::GroupForm::open(name, &code, context.clone(), Vec::new()).ok())
+                .is_some_and(|form| !form.issues(true).is_empty())
+        })
+        .count();
+    let rules = y["rules"].as_sequence().cloned().unwrap_or_default();
+    let rule_issues = rules
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|rule| crate::rule_form::issue(rule, context).is_some())
+        .count();
+    // data.isRuleTarget: a group, a local node or a built-in policy.
+    let target = |name: &str| {
+        crate::group_form::RESERVED.contains(&name)
+            || context.groups.iter().any(|(g, _, _)| g == name)
+            || context.nodes.iter().any(|(n, _)| n == name)
+    };
+    // overrides.dnsProxies: the proxies DNS servers name after `#`.
+    let dns = enabled("dns");
+    let dns_issue = dns
+        && section("dns").into_iter().flat_map(|m| m.values()).any(|v| {
+            v.as_sequence().into_iter().flatten().chain(v.as_mapping().into_iter().flat_map(|m| m.values())).any(|server| {
+                let servers: Vec<&str> = match server {
+                    Value::String(s) => vec![s.as_str()],
+                    Value::Sequence(list) => list.iter().filter_map(Value::as_str).collect(),
+                    _ => Vec::new(),
+                };
+                servers.into_iter().any(|s| {
+                    s.split_once('#').map(|(_, rest)| rest.split('&').next().unwrap_or_default()).is_some_and(|name| {
+                        !name.is_empty() && name != "RULES" && !name.contains('=') && !target(name)
+                    })
+                })
+            })
+        });
+    let ntp = enabled("ntp");
+    let ntp_issue = ntp
+        && section("ntp").and_then(|m| m.get("dialer-proxy")).and_then(Value::as_str).is_some_and(|name| !name.is_empty() && !target(name));
+    let sniffer = enabled("sniffer");
+    let tun = section("tun").map_or(0, |m| m.len()) as i32;
+    let dialed = dialers.iter().filter(|row| !row.providers.is_empty()).count() as i32;
+    let dialer_issues = dialers.iter().filter(|row| row.members == "invalid").count() as i32;
+    let missing = providers.iter().filter(|row| row.members == "invalid").count() as i32;
+    let more = [dialed > 0, ntp, sniffer, tun > 0].into_iter().filter(|on| *on).count() as i32;
+    crate::CustomOverview {
+        rules: rules.len() as i32,
+        rule_issues: rule_issues as i32,
+        providers: providers.len() as i32,
+        missing_providers: missing,
+        dns,
+        dns_issue,
+        more,
+        dialers: dialed,
+        dialer_issue: dialer_issues > 0,
+        ntp,
+        ntp_issue,
+        sniffer,
+        tun,
+        group_issues: group_issues as i32,
+        issues: group_issues as i32 + rule_issues as i32 + dialer_issues + i32::from(dns_issue) + i32::from(ntp_issue),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -610,5 +691,41 @@ rules: ['MATCH,A']
         assert_eq!(y["proxies"][0]["extra"], "retained");
         assert!(edit(&next, "proxies", "1", Some("name: new\ntype: direct")).is_err());
         assert_ne!(token(raw), token(&next));
+    }
+
+    #[test]
+    fn the_overview_counts_what_custom_dart_shows() {
+        let y: Value = serde_yaml::from_str(
+            "proxy-groups:\n- {name: Main, type: select, proxies: [Gone]}\n- {name: Auto, type: select, proxies: [DIRECT]}\n\
+             rules: ['DOMAIN,a.invalid,Main', 'DOMAIN,b.invalid,Nowhere', 'MATCH,DIRECT']\n\
+             dns: {enable: true, nameserver: ['https://1.1.1.1/dns-query#Missing', 'https://8.8.8.8/dns-query#Auto&h3=true']}\n\
+             ntp: {enable: true, dialer-proxy: Lost}\n\
+             sniffer: {enable: false}\n\
+             tun: {stack: mixed, auto-route: true}\n",
+        )
+        .unwrap();
+        let context = crate::group_form::Context {
+            nodes: Vec::new(),
+            groups: vec![
+                ("Main".into(), "select".into(), vec!["Gone".into()]),
+                ("Auto".into(), "select".into(), vec!["DIRECT".into()]),
+            ],
+            providers: Vec::new(),
+            rule_sets: Vec::new(),
+        };
+        let missing = crate::ConfigurationCustomRow { members: "invalid".into(), ..Default::default() };
+        let fine = crate::ConfigurationCustomRow::default();
+        let dialed = crate::ConfigurationCustomRow { providers: "Auto".into(), ..Default::default() };
+        let o = overview(&y, &context, &[missing, fine], &[dialed]);
+        assert_eq!((o.rules, o.rule_issues), (3, 1));
+        assert_eq!((o.providers, o.missing_providers), (2, 1));
+        assert!(o.dns && o.dns_issue, "#Missing names no group or node");
+        assert!(o.ntp && o.ntp_issue && !o.sniffer);
+        assert_eq!(o.tun, 2);
+        assert_eq!(o.dialers, 1);
+        assert!(!o.dialer_issue);
+        assert_eq!(o.group_issues, 1, "Main names a proxy that is gone");
+        assert_eq!(o.more, 3, "the dialer, NTP and the TUN keys");
+        assert_eq!(o.issues, 1 + 1 + 1 + 1);
     }
 }

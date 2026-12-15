@@ -121,6 +121,7 @@ pub struct Snapshot {
     pub configuration_custom_section: String,
     pub configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
     pub configuration_custom_token: String,
+    pub configuration_custom_overview: crate::CustomOverview,
     pub configuration_delete_revision: u64,
     pub configuration_delete: Vec<String>,
     /// custom.dart import: [kind ("confirm" | "notice"), message, nonce].
@@ -284,6 +285,7 @@ struct Worker {
     configuration_custom_section: String,
     configuration_custom_rows: Vec<crate::ConfigurationCustomRow>,
     configuration_custom_token: String,
+    configuration_custom_overview: crate::CustomOverview,
     configuration_delete_revision: u64,
     configuration_delete: Vec<String>,
     custom_import_revision: u64,
@@ -478,6 +480,7 @@ pub fn run(
         configuration_custom_section: "proxy-groups".into(),
         configuration_custom_rows: Vec::new(),
         configuration_custom_token: String::new(),
+        configuration_custom_overview: Default::default(),
         configuration_delete_revision: 0,
         configuration_delete: Vec::new(),
         custom_import_revision: 0,
@@ -3555,6 +3558,8 @@ impl Worker {
             } else if self.configuration_custom_section == "dialers" {
                 let profile = self.store.profiles()?.into_iter().find(|p| p.id == self.configuration_profile_id).context("配置不存在")?;
                 crate::proxy_dialers::rows(&crate::store::validate_profile(&raw)?, &self.local_proxy_kinds(), &profile.proxy_dialers, &crate::custom_profiles::token(&raw))
+            } else if self.configuration_custom_section == "more" {
+                Vec::new()
             } else if crate::override_form::spec(&self.configuration_custom_section).is_some() {
                 crate::custom_profiles::override_rows(&raw, &self.configuration_custom_section)?
             } else {
@@ -3616,6 +3621,17 @@ impl Worker {
                         row.kind = issue.into();
                     }
                 }
+            }
+            if !self.shared_configuration() {
+                let profile = self.store.profiles()?.into_iter().find(|p| p.id == self.configuration_profile_id).context("配置不存在")?;
+                let providers = crate::custom_profiles::provider_rows(
+                    &raw,
+                    &self.store.profiles()?,
+                    &self.settings.config_resources.rule_providers,
+                    &self.store.dir,
+                )?;
+                let dialers = crate::proxy_dialers::rows(&y, &self.local_proxy_kinds(), &profile.proxy_dialers, "");
+                self.configuration_custom_overview = crate::custom_profiles::overview(&y, &context, &providers, &dialers);
             }
             self.configuration_group_context = serde_json::to_string(&context)?;
             self.configuration_targets = crate::configuration::targets(&raw);
@@ -6816,6 +6832,7 @@ impl Worker {
             configuration_custom_section: self.configuration_custom_section.clone(),
             configuration_custom_rows: self.configuration_custom_rows.clone(),
             configuration_custom_token: self.configuration_custom_token.clone(),
+            configuration_custom_overview: self.configuration_custom_overview.clone(),
             configuration_delete_revision: self.configuration_delete_revision,
             configuration_delete: self.configuration_delete.clone(),
             custom_import_revision: self.custom_import_revision,

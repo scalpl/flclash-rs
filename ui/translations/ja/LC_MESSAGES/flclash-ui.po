@@ -8463,3 +8463,23 @@ msgstr "プログラム (*.exe)"
 #. runtime
 msgid "证书 (*.crt)"
 msgstr "証明書 (*.crt)"
+
+#. configuration.slint
+msgid "{} 项存在问题，应用配置可能失败"
+msgstr "{} 件に問題があり、プロファイルの適用に失敗する可能性があります"
+
+#. configuration.slint
+msgid "{} 项生效"
+msgstr "{} 件が有効"
+
+#. configuration.slint
+msgid "已启用"
+msgstr "有効"
+
+#. configuration.slint
+msgid "已禁用"
+msgstr "無効"
+
+#. configuration.slint
+msgid "{} 个代理"
+msgstr "プロキシ {} 件"

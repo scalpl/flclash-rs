@@ -586,3 +586,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `models/clash_config.dart:PatchClashConfig.tun.enable`、`common/task.dart`（realPatchConfig.tun.coreJson）、`providers/actions/setup.dart:requestAdmin` → `src/network.rs:Network.tun_enable / after_overrides`、worker `tun` 与 `authorize_tun`。虚拟网卡开关随设置保存并写入每次生成的运行配置；此前只用 PATCH 打开，切换配置、保存网络或覆写设置、模块规则变化等重载后会被关闭。本程序启动内核时若开关开着而助手服务未就绪，按原版先请求一次管理员授权，拒绝则关闭开关并提示。
 - 差异：导入原版备份时不恢复虚拟网卡开关。
 - 图标（用户 2026-12-15 要求与原版区分，原版没有对应改动）：`ui/icons/app_icon.ico / app_icon.png` 改为橙红圆角方块与白色双箭头；托盘 `ui/tray/status_1..3.ico` 用同一双箭头，按原版 getTrayIcon 的三种状态取灰 / 蓝 / 青。原版的 status_4 未使用，同样替换以免遗留原版图形。
+
+## 自定义配置概览（2026-12-15）
+
+- `lib/views/profiles/custom/custom.dart`（`_Overview`、`_sectionRow`、`_CountText`、`_StatusText`、`_MoreSectionsView`）、`lib/providers/state/custom.dart:_collectIssues`、`customReferencedProviders` → `src/custom_profiles.rs:overview`、`ui/configuration.slint`（`OverviewRow`、`home`、`back-section`）。此前编辑页用宽下拉框切换九个分类，未列为缺口；现按原版打开为概览：有问题时显示“N 项存在问题，应用配置可能失败”，规则 / 外部资源 / DNS / 更多四行带数量或状态（问题数红色显示为“问题 / 总数”，生效状态着色），下面是策略组及其导入 / 添加；“更多”页为拨号代理 / NTP / 域名嗅探 / 虚拟网卡与模块出口。子页左上角返回概览（更多下的四项返回“更多”）。
+- 问题统计按原版：策略组（group_form）、规则（rule_form::issue）、拨号代理（proxy_dialers）、已启用 DNS 中 `#代理` 指向不存在的策略组 / 节点、已启用 NTP 的 dialer-proxy 不存在；外部资源缺失只标在该行。
+- 本地节点不再作为单个配置的分类：它们由各自定义配置共用，入口在进阶配置“代理”，与原版 advanced.dart 一致。
+- 适配：原版标题菜单的“重命名 / 运行配置”仍在配置卡片菜单；导入按钮放在策略组标题旁，下拉菜单随按钮位置弹出。

@@ -1241,8 +1241,6 @@ fn configuration_examples(
     dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     crate::configuration_ui::install_rule_search(app);
-    // The section's menu.
-    const SECTION: (f32, f32) = (311.0, 118.0);
     // dialers.dart: the first proxy row and the sheet's 无.
     const DIALER_ROW: f32 = 212.0;
     const DIALER_OPTION: (f32, f32) = (900.0, 110.0);
@@ -1531,9 +1529,22 @@ fn configuration_examples(
         raw,
         "proxy-groups",
     )?)));
+    // custom.dart _Overview over the groups, as the worker counts it.
+    let context: crate::group_form::Context = serde_json::from_str(&app.get_configuration_group_context())?;
+    let overview = crate::custom_profiles::overview(&crate::store::validate_profile(raw)?, &context, &[], &[]);
+    app.set_configuration_custom_overview(overview.clone());
     app.invoke_show_configuration();
     frame(app, surface, dir, "configuration-custom-groups")?;
-    click(926.0, 197.0); // edit, left of copy and delete
+    app.set_configuration_custom_overview(crate::CustomOverview { rule_issues: 1, dialers: 2, dialer_issue: true, ntp: true, more: 2, issues: 2, ..overview.clone() });
+    frame(app, surface, dir, "configuration-custom-overview-issues")?;
+    app.set_configuration_custom_overview(overview);
+    // _MoreSectionsView: 拨号代理 / NTP / 域名嗅探 / 虚拟网卡 and the exits.
+    app.set_configuration_custom_section("more".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(Vec::<crate::ConfigurationCustomRow>::new())));
+    frame(app, surface, dir, "configuration-custom-more")?;
+    app.set_configuration_custom_section("proxy-groups".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxy-groups")?)));
+    click(926.0, 409.0); // edit, left of copy and delete, under the overview
     frame(app, surface, dir, "configuration-custom-group-editor")?;
     // icon.dart IconPickerView from the form's icon row: recommended first.
     app.invoke_configuration_group_form("text".into(), "icon".into(), "https://icons.example.invalid/qure/Netflix.png".into());
@@ -1833,7 +1844,7 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     frame(app, surface, dir, "configuration-custom-rule-form-restored")?;
     app.invoke_configuration_saved();
     // RulePresetSheet and the list's quick edit.
-    click(798.0, 120.0);
+    click(880.0, 120.0); // the overview's 导入 is not on this page
     frame(app, surface, dir, "configuration-custom-rule-presets")?;
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "configuration-custom-rule-presets-narrow")?;
@@ -1846,7 +1857,7 @@ rules: ['DOMAIN-SUFFIX,example.invalid,Main', 'RULE-SET,lost,REJECT', 'NETWORK,i
     let presets = calls.borrow().iter().rev().find(|v| v[0] == "custom-rule-presets").cloned().expect("presets dispatch");
     assert_eq!(presets[1], "block-quic,lan-direct,");
     app.invoke_configuration_saved();
-    click(888.0, 120.0);
+    click(970.0, 120.0);
     frame(app, surface, dir, "configuration-custom-rule-quick")?;
     // showQuickEdit: Escape asks about a changed text, and stays on a second.
     let popups = || slint::private_unstable_api::re_exports::WindowInner::from_pub(app.window()).active_popups().len();
@@ -2097,10 +2108,13 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     frame(app, surface, dir, "configuration-pick-cancelled")?;
     frame(app, surface, dir, "configuration-import-ready")?;
     // custom.dart import menu: URL / file, replace confirmation and notice.
+    // The menu is on the overview, beside the groups' 添加.
+    app.set_configuration_custom_section("proxy-groups".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxy-groups")?)));
     let calls_before = calls.borrow().len();
-    click(974.0, 120.0);
+    click(974.0, 350.0);
     frame(app, surface, dir, "configuration-import-menu")?;
-    click(987.0, 173.0);
+    click(987.0, 403.0);
     frame(app, surface, dir, "configuration-import-url")?;
     click(1037.0, 274.0);
     assert_eq!(calls.borrow().len(), calls_before, "an empty URL must not import");
@@ -2121,11 +2135,11 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     );
     app.set_configuration_importing(true);
     frame(app, surface, dir, "configuration-importing")?;
-    click(974.0, 120.0);
+    click(974.0, 350.0);
     frame(app, surface, dir, "configuration-importing-menu-blocked")?;
     app.set_configuration_importing(false);
-    click(974.0, 120.0);
-    click(987.0, 219.0);
+    click(974.0, 350.0);
+    click(987.0, 449.0);
     assert!(
         calls.borrow().iter().any(|c| c[0] == "custom-import-file" && c[2] == token),
         "file import must dispatch the edit token"
@@ -2155,6 +2169,8 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
     click(1037.0, 274.0);
     frame(app, surface, dir, "configuration-import-notice-closed")?;
     assert_eq!(calls.borrow().len(), before_notice, "the notice only closes");
+    app.set_configuration_custom_section("proxies".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxies")?)));
     // custom_proxies.dart _EditCustomProxyView as a native form.
     let row_y = |key: &str| -> f32 {
         let mut top = 101.0;
@@ -2405,10 +2421,12 @@ password: p
     app.set_dark(true);
     frame(app, surface, dir, "configuration-custom-dark")?;
     app.set_dark(false);
-    // The narrow window has the section's menu elsewhere, so an open one
-    // closes before its window changes size.
-    click(SECTION.0, SECTION.1);
-    frame(app, surface, dir, "configuration-custom-section-menu")?;
+    // An open menu closes before its window changes size: the overview's
+    // import menu, over the dialog.
+    app.set_configuration_custom_section("proxy-groups".into());
+    app.set_configuration_custom_rows(ModelRc::new(VecModel::from(crate::custom_profiles::view(raw, "proxy-groups")?)));
+    click(974.0, 350.0);
+    frame(app, surface, dir, "configuration-custom-import-menu-open")?;
     let menus = || slint::private_unstable_api::re_exports::WindowInner::from_pub(app.window()).active_popups().len();
     let open = menus();
     crate::hotkeys::ui::close_menus(app);

@@ -8463,3 +8463,23 @@ msgstr "프로그램 (*.exe)"
 #. runtime
 msgid "证书 (*.crt)"
 msgstr "인증서 (*.crt)"
+
+#. configuration.slint
+msgid "{} 项存在问题，应用配置可能失败"
+msgstr "문제가 있는 항목 {}개, 이 프로필을 적용하면 실패할 수 있습니다"
+
+#. configuration.slint
+msgid "{} 项生效"
+msgstr "{}개 적용 중"
+
+#. configuration.slint
+msgid "已启用"
+msgstr "사용"
+
+#. configuration.slint
+msgid "已禁用"
+msgstr "사용 안 함"
+
+#. configuration.slint
+msgid "{} 个代理"
+msgstr "프록시 {}개"

@@ -8463,3 +8463,23 @@ msgstr "Programs (*.exe)"
 #. runtime
 msgid "证书 (*.crt)"
 msgstr "Certificate (*.crt)"
+
+#. configuration.slint
+msgid "{} 项存在问题，应用配置可能失败"
+msgstr "{} items have problems, and applying this profile may fail"
+
+#. configuration.slint
+msgid "{} 项生效"
+msgstr "{} in effect"
+
+#. configuration.slint
+msgid "已启用"
+msgstr "Enabled"
+
+#. configuration.slint
+msgid "已禁用"
+msgstr "Disabled"
+
+#. configuration.slint
+msgid "{} 个代理"
+msgstr "{} proxies"

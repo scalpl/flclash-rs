@@ -1556,6 +1556,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 configuration_view = s.configuration_view;
                 window.set_configuration_custom_section(s.configuration_custom_section.into());
                 window.set_configuration_custom_token(s.configuration_custom_token.into());
+                window.set_configuration_custom_overview(s.configuration_custom_overview);
                 window.set_configuration_custom_rows(ui_models::sync(
                     &window.get_configuration_custom_rows(),
                     s.configuration_custom_rows,
