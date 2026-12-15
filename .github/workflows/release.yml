@@ -54,6 +54,24 @@ jobs:
         run: |
           try { .\scripts\ci-prepare.ps1 } catch { Write-Host "::error::$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
           if ($LASTEXITCODE) { Write-Host "::error::exit $LASTEXITCODE"; exit $LASTEXITCODE }
+      - name: Compile
+        # build.ps1 compiles again in the next step, with nothing left to do.
+        # Here the compiler's errors become annotations: the run log needs a
+        # signed-in viewer.
+        run: |
+          . .\scripts\env.ps1
+          $env:CARGO_BUILD_JOBS = [string][Environment]::ProcessorCount
+          cargo build --release --locked 2>&1 | Tee-Object -FilePath build.log | Out-Host
+          if ($LASTEXITCODE) {
+            $lines = Get-Content build.log
+            $starts = 0..($lines.Count - 1) | Where-Object { $lines[$_] -match '^(error|warning: .*failed)|panicked|error occurred' } | Select-Object -First 8
+            foreach ($i in $starts) {
+              $text = ($lines[$i..([Math]::Min($i + 25, $lines.Count - 1))] -join '%0A') -replace '::', ': :'
+              Write-Host "::error::$text"
+            }
+            if (-not $starts) { Write-Host "::error::$(($lines | Select-Object -Last 30) -join '%0A')" }
+            exit 1
+          }
       - name: Build and package
         run: |
           try { .\scripts\package.ps1 } catch { Write-Host "::error::$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
