@@ -326,6 +326,9 @@ struct Worker {
     updates: crate::subscriptions::Jobs,
     /// The batch import under way: the ids left and the links that failed.
     import_batch: (std::collections::HashSet<String>, Vec<Failure>),
+    /// v0.9.6 updateProfiles: the updates still out and what failed, shown
+    /// together once all have ended.
+    update_batch: (std::collections::HashSet<String>, Vec<Failure>),
     /// The batch's ids as its links were listed.
     import_order: Vec<String>,
     update_errors: std::collections::HashMap<String, String>,
@@ -518,6 +521,7 @@ pub fn run(
         document: Default::default(),
         updates: crate::subscriptions::Jobs::new(quit.clone()),
         import_batch: Default::default(),
+        update_batch: Default::default(),
         import_order: Vec::new(),
         update_errors: Default::default(),
         profile_saved: 0,
@@ -975,8 +979,11 @@ impl Worker {
             let new = completed.request.new;
             let pending = completed.request.profile.clone();
             let batch = self.import_batch.0.remove(&id);
+            let updating = !new && self.update_batch.0.remove(&id);
             let label = crate::link_import::label(completed.request.links.first().unwrap_or(&pending.source));
-            match self.finish_update(completed) {
+            let label = if new || pending.name.trim().is_empty() { label } else { pending.name.clone() };
+            let result = if completed.superseded { Ok(()) } else { self.finish_update(completed) };
+            match result {
                 Ok(()) => {
                     self.update_errors.remove(&id);
                     if batch {
@@ -985,6 +992,10 @@ impl Worker {
                 }
                 // state.dart batchRun: the rest go on, the failures are shown together.
                 Err(error) if batch => self.import_batch.1.push(Failure { label, message: error.to_string() }),
+                Err(error) if updating => {
+                    self.update_errors.insert(id, error.to_string());
+                    self.update_batch.1.push(Failure { label, message: error.to_string() });
+                }
                 Err(error)
                     if new
                         && error
@@ -1005,6 +1016,10 @@ impl Worker {
             }
             if batch && self.import_batch.0.is_empty() && !self.import_batch.1.is_empty() {
                 let failures = std::mem::take(&mut self.import_batch.1);
+                self.notices.failures(failures);
+            }
+            if updating && self.update_batch.0.is_empty() && !self.update_batch.1.is_empty() {
+                let failures = std::mem::take(&mut self.update_batch.1);
                 self.notices.failures(failures);
             }
             changed = true;
@@ -2196,9 +2211,16 @@ impl Worker {
                 self.log_reset = self.log_reset.wrapping_add(1);
             }
             "update-profiles" => {
+                // profiles.dart updateProfiles: all start at once, a second
+                // press while they run does nothing.
+                if !self.update_batch.0.is_empty() {
+                    return Ok(());
+                }
                 for profile in self.store.profiles()? {
                     if profile.remote() {
+                        let id = profile.id.clone();
                         self.queue_update(profile, false)?;
+                        self.update_batch.0.insert(id);
                     }
                 }
             }
@@ -5707,10 +5729,9 @@ impl Worker {
         Ok(())
     }
     /// validateConfigWithData: the text as a runtime the core accepts.
+    /// A download under way does not hold it back: saving ends it
+    /// (v0.9.6 saveContent, Jobs::supersede).
     fn check_profile_file(&self, id: &str, text: &str) -> Result<Vec<u8>> {
-        if !self.updates.state(id).is_empty() {
-            bail!("订阅正在更新，请等待完成后重新打开配置文件");
-        }
         let edit = self
             .file_edit
             .as_ref()
@@ -5756,6 +5777,12 @@ impl Worker {
                     .context("文件保存失败，恢复旧内核配置也失败")?;
             }
             return Err(error);
+        }
+        // profiles.dart saveContent: a download under way no longer lands.
+        self.updates.supersede(id);
+        if self.update_batch.0.remove(id) && self.update_batch.0.is_empty() && !self.update_batch.1.is_empty() {
+            let failures = std::mem::take(&mut self.update_batch.1);
+            self.notices.failures(failures);
         }
         self.file_edit = None;
         self.refresh_referenced_profile(id);
@@ -7335,6 +7362,81 @@ mod tests {
         assert_eq!(restored.name, "edited during download");
         assert!(!restored.auto_update);
         assert_eq!(restored.update_minutes, 60);
+    }
+
+    /// v0.9.6 saveContent: a file saved while its subscription downloads
+    /// keeps its content; the late download is dropped, not committed.
+    #[test]
+    #[ignore = "loopback subscription download held while the file is saved"]
+    fn a_file_saved_during_a_download_is_not_replaced_by_it() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+        };
+        let dir = std::env::temp_dir().join(format!("flclash-worker-supersede-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("profiles")).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let source = format!("http://{}/sub", listener.local_addr().unwrap());
+        let (accepted, waiting) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0; 512];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") && request.len() < 8192 {
+                let count = socket.read(&mut chunk).unwrap();
+                if count == 0 {
+                    break;
+                }
+                request.extend_from_slice(&chunk[..count]);
+            }
+            accepted.send(()).unwrap();
+            let _ = released.recv_timeout(Duration::from_secs(5));
+            let body = "proxies: []\nrules: [\"MATCH,DIRECT\"]\n";
+            let response = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            let _ = socket.write_all(response.as_bytes());
+        });
+        let store = Store { dir: dir.clone() };
+        let profile = crate::store::Profile { id: "1".into(), name: "sub".into(), source, auto_update: false, ..Default::default() };
+        store.commit_profile(&profile, b"proxies: []\n", None).unwrap();
+        let (commands, receive) = mpsc::channel();
+        let (publish, snapshots) = mpsc::sync_channel(8);
+        let quit = Arc::new(AtomicBool::new(false));
+        let home = dir.clone();
+        let stop = quit.clone();
+        let thread = std::thread::spawn(move || run(Store { dir: home }, Settings::default(), receive, publish, stop));
+        let _ = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+        commands.send(Command::Profile("1".into(), "edit-file".into())).unwrap();
+        commands.send(Command::Profile("1".into(), "update".into())).unwrap();
+        waiting.recv_timeout(Duration::from_secs(5)).unwrap();
+        let saved = "proxies: []\nrules: [\"MATCH,REJECT\"]\n";
+        commands.send(Command::SaveProfileFile("1".into(), saved.into())).unwrap();
+        let clock = Instant::now();
+        let mut error = String::new();
+        loop {
+            let s = snapshots.recv_timeout(Duration::from_secs(5)).unwrap();
+            if s.file_saved > 0 || !s.error_message.is_empty() {
+                error = s.error_message;
+                break;
+            }
+            assert!(clock.elapsed() < Duration::from_secs(10), "the save never ended");
+        }
+        let _ = release.send(());
+        server.join().unwrap();
+        // The download ends; give the worker time to take it.
+        let settle = Instant::now();
+        while settle.elapsed() < Duration::from_secs(2) {
+            let _ = snapshots.recv_timeout(Duration::from_millis(200));
+        }
+        commands.send(Command::Shutdown).unwrap();
+        thread.join().unwrap();
+        let content = crate::profile_ops::raw(&store, "1").unwrap();
+        let restored = store.profiles().unwrap().remove(0);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(error.is_empty(), "{error}");
+        assert_eq!(String::from_utf8(content).unwrap(), saved);
+        assert!(restored.last_update.is_none(), "the late download was committed");
     }
 
     #[test]

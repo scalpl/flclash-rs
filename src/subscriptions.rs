@@ -179,11 +179,15 @@ pub struct Request {
 pub struct Completed {
     pub request: Request,
     pub result: Result<Download>,
+    /// A save of the profile's file ended it while it downloaded
+    /// (v0.9.6 saveContent): it must not land on the newer content.
+    pub superseded: bool,
 }
 struct Running {
     request: Request,
     receive: mpsc::Receiver<Completed>,
     thread: JoinHandle<()>,
+    superseded: bool,
 }
 /// constant.dart.
 const MAX_CONCURRENT_IMPORTS: usize = 4;
@@ -245,6 +249,14 @@ impl Jobs {
         self.queue.push_back(request);
         Ok(true)
     }
+    /// profiles.dart saveContent: a saved file ends the update of `id` under
+    /// way or waiting, so a late download cannot replace the newer edit.
+    pub fn supersede(&mut self, id: &str) {
+        self.queue.retain(|job| job.new || job.profile.id != id);
+        for job in self.running.iter_mut().filter(|job| !job.request.new && job.request.profile.id == id) {
+            job.superseded = true;
+        }
+    }
     pub fn state(&self, id: &str) -> &'static str {
         if self
             .running
@@ -265,7 +277,7 @@ impl Jobs {
         !self.running.is_empty() || !self.queue.is_empty()
     }
     pub fn take(&mut self) -> Option<Completed> {
-        let (index, completed) = self.running.iter().enumerate().find_map(|(i, job)| match job.receive.try_recv() {
+        let (index, mut completed) = self.running.iter().enumerate().find_map(|(i, job)| match job.receive.try_recv() {
             Ok(result) => Some((i, result)),
             Err(mpsc::TryRecvError::Empty) => None,
             Err(mpsc::TryRecvError::Disconnected) => Some((
@@ -273,10 +285,13 @@ impl Jobs {
                 Completed {
                     request: job.request.clone(),
                     result: Err(anyhow::anyhow!("后台更新任务异常结束")),
+                    superseded: false,
                 },
             )),
         })?;
-        let _ = self.running.remove(index).thread.join();
+        let job = self.running.remove(index);
+        completed.superseded |= job.superseded;
+        let _ = job.thread.join();
         if self.running.is_empty() && self.queue.is_empty() && self.auto_batch {
             self.checked = Some(Instant::now());
             self.auto_batch = false;
@@ -289,12 +304,9 @@ impl Jobs {
         settings: Settings,
         proxy: Option<String>,
     ) -> Result<bool> {
-        // batchRun: maxConcurrentImports new profiles at once; updates go
-        // one after another, as updateProfiles awaits each.
-        let room = self.running.is_empty()
-            || (self.running.len() < MAX_CONCURRENT_IMPORTS
-                && self.running.iter().all(|job| job.request.new)
-                && self.queue.front().is_some_and(|next| next.new));
+        // batchRun: maxConcurrentImports new profiles at once; v0.9.6
+        // updateProfiles starts every update at once, bounded the same way.
+        let room = self.running.len() < MAX_CONCURRENT_IMPORTS;
         if !room {
             return Ok(false);
         }
@@ -334,12 +346,14 @@ impl Jobs {
                 let _ = send.send(Completed {
                     request: task,
                     result,
+                    superseded: false,
                 });
             })?;
         self.running.push(Running {
             request,
             receive,
             thread,
+            superseded: false,
         });
         Ok(true)
     }
@@ -602,7 +616,7 @@ mod tests {
         Request { profile: profile.clone(), new: false, automatic: false, links: Vec::new() }
     }
     #[test]
-    fn four_imports_run_at_once_and_updates_wait_their_turn() {
+    fn four_downloads_run_at_once_and_a_save_supersedes_an_update() {
         let f = Fixture::new();
         let mut jobs = Jobs::new(Arc::new(AtomicBool::new(false)));
         let ask = |id: usize, new| Request {
@@ -628,10 +642,19 @@ mod tests {
                 None => std::thread::sleep(Duration::from_millis(5)),
             }
         }
+        // profiles.dart saveContent: a save drops the update waiting for its
+        // profile, never an import, and marks the one under way.
         jobs.enqueue(ask(6, false)).unwrap();
-        jobs.start(f.0.clone(), Settings::default(), None).unwrap();
-        jobs.start(f.0.clone(), Settings::default(), None).unwrap();
-        assert_eq!((jobs.running.len(), jobs.queue.len()), (1, 1), "an update waits for the imports");
+        jobs.supersede("6");
+        jobs.supersede("5");
+        assert_eq!(jobs.queue.iter().map(|r| r.profile.id.as_str()).collect::<Vec<_>>(), ["5"]);
+        jobs.queue.clear();
+        let (send, receive) = mpsc::channel();
+        jobs.running.push(Running { request: ask(7, false), receive, thread: std::thread::spawn(|| {}), superseded: false });
+        jobs.supersede("7");
+        send.send(Completed { request: ask(7, false), result: Err(anyhow::anyhow!("late")), superseded: false }).unwrap();
+        let completed = jobs.take().expect("the late download");
+        assert!(completed.superseded, "it must not land on the saved file");
     }
     #[test]
     fn disposition_names_preserve_quotes_unicode_and_precedence() {

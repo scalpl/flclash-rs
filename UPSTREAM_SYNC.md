@@ -625,3 +625,6 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 短时调用（2026-12-16）：`shareLink.encode` / `decode`、`proxy.validate`、`filter.validate`、`ruleSet.dump`、`ruleSet.compile`、`config.decrypt`、`proxy.convert` 按 v0.9.6 改名为 `convert.encodeLinks` / `decodeLinks`、`validate.proxies` / `filters`、`ruleSet.*`、`config.decrypt`、`convert.subscription`（文件读取用 profile 引用与内联输出），回复转回原有形状；运行中的 Concord 直接应答，未运行时由短时 Concord 内核（`concord_host::OneShot`）应答。切换节点的 `proxy.select`、其后的 `connection.close` / `network.reset`（proxies.dart changeProxy）与 `delay.test` 一并接入。
 - Geo 与 Tailscale（2026-12-16）：v0.9.6 的 GeoResource 去掉了 GEOIP（GEOIP.dat），使用 Concord 时资源页与“全部更新”只列 MMDB / ASN / GEOSITE（`resources::files`）；Go 内核下仍有 GEOIP。助手安装时按 v0.9.6 install_copy_of_helper 把内核旁的 `concord_tsnet.dll` 一并复制，卸载时删除；Go 内核没有该库，旧副本会被清掉。
 - 尚未接入：真实系统服务下开 TUN、Tailscale 登录与出口节点未实测。
+
+阶段 2 进展（2026-12-16）：
+- 订阅更新保护（`7e648b0c` profiles.dart saveContent / updateProfiles）：下载期间保存配置文件不再被拒绝，保存后结束该配置正在进行或等待的更新（`subscriptions::Jobs::supersede`），迟到的下载被丢弃、不覆盖新内容；“全部更新”同时启动（上限沿用 maxConcurrentImports 4，原版不设上限），运行中再按无效，失败项全部结束后一并提示。
