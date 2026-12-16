@@ -1865,7 +1865,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !background {
         window.show()?;
     }
-    let result = slint::run_event_loop();
+    // Hiding the last window to the tray must not end the program: our tray
+    // is not a Slint SystemTrayIcon, so nothing else would keep the loop alive.
+    // Every way out (tray Exit, a close without the tray, the hotkey, clearing
+    // data, the smoke test) calls quit_event_loop itself.
+    let result = slint::run_event_loop_until_quit();
     hotkey_controller.borrow_mut().shutdown(&window);
     let _ = window.hide();
     tray_timer.stop();
