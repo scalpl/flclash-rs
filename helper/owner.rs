@@ -9,7 +9,6 @@ const OWNER_SID_FLAG: &str = "--owner-sid";
 const CORE_SHA256_FLAG: &str = "--core-sha256";
 const OWNER_PID_FLAG: &str = "--owner-pid";
 const CORE_FLAG: &str = "--core";
-const MAX_SID_SUBAUTHORITIES: usize = 15;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ServiceCommand {
@@ -30,8 +29,8 @@ pub fn service_command(args: impl IntoIterator<Item = OsString>) -> Result<Servi
     let owner = |sid: &OsStr, digest: &OsStr| -> Result<(String, String)> {
         let sid = sid
             .to_str()
-            .filter(|sid| is_sid_string(sid))
-            .ok_or_else(|| anyhow!("{OWNER_SID_FLAG} is not a SID"))?;
+            .filter(|sid| is_valid_owner_sid(sid))
+            .ok_or_else(|| anyhow!("{OWNER_SID_FLAG} is not a user SID"))?;
         let digest = digest
             .to_str()
             .filter(|digest| is_sha256(digest))
@@ -90,15 +89,34 @@ pub fn run_arguments(owner_sid: &str, core_sha256: &str) -> [String; 4] {
     ]
 }
 
-fn is_sid_string(value: &str) -> bool {
-    let Some(rest) = value.strip_prefix("S-1-") else {
+fn is_u32_subauthority(part: &str) -> bool {
+    !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()) && part.parse::<u32>().is_ok()
+}
+
+/// v0.9.6 owner.rs: interactive user SIDs only, local/domain/MSA
+/// (`S-1-5-21-<d1>-<d2>-<d3>-<rid>`) and Entra ID (`S-1-12-1-<a1>-<a2>-<a3>-<a4>`).
+pub fn is_valid_owner_sid(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("S-1-").or_else(|| value.strip_prefix("s-1-")) else {
         return false;
     };
-    let parts: Vec<&str> = rest.split('-').collect();
-    parts.len() <= MAX_SID_SUBAUTHORITIES + 1
-        && parts
-            .iter()
-            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    let mut parts = rest.split('-');
+    let (Some(authority), Some(first_sub)) = (parts.next(), parts.next()) else {
+        return false;
+    };
+    if !matches!((authority, first_sub), ("5", "21") | ("12", "1")) {
+        return false;
+    }
+    let mut count = 0usize;
+    for part in parts {
+        if !is_u32_subauthority(part) {
+            return false;
+        }
+        count += 1;
+        if count > 4 {
+            return false;
+        }
+    }
+    count == 4
 }
 
 pub fn is_sha256(value: &str) -> bool {
@@ -178,6 +196,53 @@ mod tests {
         }
         let long = format!("S-1-{}", vec!["5"; 17].join("-"));
         assert!(service_command(os(&["--owner-sid", &long, "--core-sha256", DIGEST])).is_err());
+    }
+
+    #[test]
+    fn validates_owner_sids_and_rejects_service_accounts() {
+        for valid in [
+            SID,
+            "S-1-5-21-1004336348-1177238915-682003330-500",
+            "s-1-5-21-1004336348-1177238915-682003330-1001",
+            "S-1-5-21-4294967295-0-0-1001",
+            "S-1-12-1-1234567890-1234567890-1234567890-1234567890",
+        ] {
+            assert!(is_valid_owner_sid(valid), "{valid:?}");
+            assert!(service_command(os(&["--owner-sid", valid, "--core-sha256", DIGEST])).is_ok(), "{valid:?}");
+        }
+        for invalid in [
+            "",
+            "alice",
+            "S-1-5",
+            "S-1-5-21-99999999999-1-2-1001",
+            "S-1-5-21-4294967296-1-2-1001",
+            "S-1-5-21-1-2-3",
+            "S-1-5-21-1-2-3-1001-5",
+            "S-1-5-21-+1-2-3-1001",
+            "S-1-12-1-1-2-3",
+            "S-1-12-1-1-2-3-4-5",
+            "S-1-12-2-1-2-3-4",
+            "S-1-5-18",
+            "S-1-5-19",
+            "S-1-5-20",
+            "s-1-5-18",
+            "S-1-5-6",
+            "S-1-5-9",
+            "S-1-5-11",
+            "S-1-5-17",
+            "S-1-1-0",
+            "S-1-3-0",
+            "S-1-5-32-544",
+            "S-1-5-32-551",
+            "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",
+            "S-1-5-82-1",
+            "S-1-5-83-1-2",
+            "S-1-5-90-0-1",
+            "S-1-5-96-0-1",
+        ] {
+            assert!(!is_valid_owner_sid(invalid), "{invalid:?}");
+            assert!(service_command(os(&["--owner-sid", invalid, "--core-sha256", DIGEST])).is_err(), "{invalid:?}");
+        }
     }
 
     #[test]

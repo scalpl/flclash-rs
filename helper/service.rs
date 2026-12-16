@@ -3,7 +3,10 @@
 //! copies the helper and the core into Program Files and records the core's
 //! digest there, so the service never runs a file a standard user can swap.
 use crate::hub::{self, Hub, SERVICE_NAME};
-use crate::owner::{client_pid, run_arguments, same_sid, service_command, ServiceCommand, TcpConnection};
+use crate::install::{check_install_security, sync_install_dir, AllowAce, SecurityDescriptor};
+use crate::owner::{
+    client_pid, is_valid_owner_sid, run_arguments, same_sid, service_command, ServiceCommand, TcpConnection,
+};
 use anyhow::{bail, Context, Result};
 use std::ffi::c_void;
 use std::io::{BufReader, Error};
@@ -19,8 +22,11 @@ use windows_sys::Win32::Foundation::{
     CloseHandle, LocalFree, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, NO_ERROR,
 };
 use windows_sys::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_ALL};
-use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
-use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+use windows_sys::Win32::Security::Authorization::{ConvertSidToStringSidW, GetNamedSecurityInfoW, SE_FILE_OBJECT};
+use windows_sys::Win32::Security::{
+    GetAce, GetTokenInformation, TokenUser, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION,
+    OWNER_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER,
+};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_SET_VALUE, REG_DWORD,
@@ -269,14 +275,90 @@ pub fn process_sid(pid: u32) -> std::io::Result<String> {
             return Err(Error::last_os_error());
         }
         let user = &*(buffer.as_ptr() as *const TOKEN_USER);
-        let mut text: PWSTR = null_mut();
-        if ConvertSidToStringSidW(user.User.Sid, &mut text) == 0 {
-            return Err(Error::last_os_error());
-        }
-        let value = String::from_utf16_lossy(std::slice::from_raw_parts(text, (0..).take_while(|i| *text.add(*i) != 0).count()));
-        LocalFree(text as *mut c_void);
-        Ok(value)
+        sid_string(user.User.Sid)
     }
+}
+
+/// # Safety
+/// `sid` must point to a valid SID.
+unsafe fn sid_string(sid: PSID) -> std::io::Result<String> {
+    let mut text: PWSTR = null_mut();
+    if ConvertSidToStringSidW(sid, &mut text) == 0 {
+        return Err(Error::last_os_error());
+    }
+    let value = String::from_utf16_lossy(std::slice::from_raw_parts(text, (0..).take_while(|i| *text.add(*i) != 0).count()));
+    LocalFree(text as *mut c_void);
+    Ok(value)
+}
+
+const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
+const ACCESS_ALLOWED_CALLBACK_ACE_TYPE: u8 = 9;
+const ERROR_INVALID_FUNCTION: u32 = 1;
+const ERROR_NOT_SUPPORTED: u32 = 50;
+const ERROR_NO_SECURITY_ON_OBJECT: u32 = 1350;
+
+/// v0.9.6 windows.rs read_security_descriptor: the owner and the allow
+/// entries of `path`'s DACL.
+fn read_security_descriptor(path: &Path) -> std::io::Result<SecurityDescriptor> {
+    let wide = wide(&path.to_string_lossy());
+    let mut owner: PSID = null_mut();
+    let mut dacl: *mut ACL = null_mut();
+    let mut buffer: *mut c_void = null_mut();
+    // SAFETY: `wide` is NUL-terminated; `owner`, `dacl` and every ACE point into
+    // `buffer`, which is freed only after they are copied out.
+    unsafe {
+        let status = GetNamedSecurityInfoW(
+            wide.as_ptr(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+            &mut owner,
+            null_mut(),
+            &mut dacl,
+            null_mut(),
+            &mut buffer,
+        );
+        let result = (|| {
+            match status {
+                ERROR_SUCCESS => {}
+                ERROR_INVALID_FUNCTION | ERROR_NOT_SUPPORTED | ERROR_NO_SECURITY_ON_OBJECT => {
+                    return Ok(SecurityDescriptor { owner: None, aces: None });
+                }
+                _ => return Err(Error::from_raw_os_error(status as i32)),
+            }
+            let owner = if owner.is_null() { None } else { Some(sid_string(owner)?) };
+            if dacl.is_null() {
+                return Ok(SecurityDescriptor { owner, aces: None });
+            }
+            let mut aces = Vec::new();
+            for index in 0..u32::from((*dacl).AceCount) {
+                let mut ace: *mut c_void = null_mut();
+                if GetAce(dacl, index, &mut ace) == 0 {
+                    return Err(Error::last_os_error());
+                }
+                let header = &*(ace as *const ACE_HEADER);
+                if matches!(header.AceType, ACCESS_ALLOWED_ACE_TYPE | ACCESS_ALLOWED_CALLBACK_ACE_TYPE) {
+                    let allow = &*(ace as *const ACCESS_ALLOWED_ACE);
+                    aces.push(AllowAce {
+                        sid: sid_string(&allow.SidStart as *const u32 as PSID)?,
+                        mask: allow.Mask,
+                        flags: header.AceFlags,
+                    });
+                }
+            }
+            Ok(SecurityDescriptor { owner, aces: Some(aces) })
+        })();
+        LocalFree(buffer);
+        result
+    }
+}
+
+fn verify_path(path: &Path, owner_sid: &str) -> Result<()> {
+    let descriptor = read_security_descriptor(path)
+        .with_context(|| format!("read security descriptor of {}", path.display()))?;
+    if let Err(reason) = check_install_security(&descriptor, owner_sid) {
+        bail!("refusing to run the helper service from {}: {reason}", path.display());
+    }
+    Ok(())
 }
 
 fn tcp_connections() -> std::io::Result<Vec<TcpConnection>> {
@@ -422,25 +504,25 @@ fn state(service: &Service) -> Result<u32> {
 
 fn install(owner_pid: u32, core: &Path) -> Result<()> {
     let owner_sid = process_sid(owner_pid).with_context(|| format!("read the account of process {owner_pid}"))?;
+    if !is_valid_owner_sid(&owner_sid) {
+        bail!("refusing to register the helper service for non-user account {owner_sid}");
+    }
     let manager = manager(SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE)?;
     remove_existing(&manager)?;
     let directory = install_directory()?;
     std::fs::create_dir_all(&directory).with_context(|| format!("create {}", directory.display()))?;
+    verify_path(&directory, &owner_sid)?;
     let helper = directory.join(HELPER_NAME);
-    let installed_core = directory.join(hub::CORE_NAME);
-    std::fs::copy(std::env::current_exe()?, &helper).context("copy the helper into Program Files")?;
-    std::fs::copy(core, &installed_core).context("copy the core into Program Files")?;
     // v0.9.6 install_copy_of_helper: a Concord core's Tailscale library
     // goes with it; a Go core has none, so an old copy is removed.
-    let library = directory.join(hub::CORE_LIBRARY);
-    match core.parent().map(|parent| parent.join(hub::CORE_LIBRARY)).filter(|source| source.is_file()) {
-        Some(source) => {
-            std::fs::copy(source, &library).context("copy the core library into Program Files")?;
-        }
-        None if library.exists() => std::fs::remove_file(&library).context("remove the old core library")?,
-        None => {}
+    let mut files = vec![(HELPER_NAME, std::env::current_exe()?), (hub::CORE_NAME, core.to_path_buf())];
+    if let Some(library) = core.parent().map(|parent| parent.join(hub::CORE_LIBRARY)).filter(|source| source.is_file()) {
+        files.push((hub::CORE_LIBRARY, library));
     }
-    let digest = hub::sha256_file(&mut std::fs::File::open(&installed_core)?)?;
+    let digest = sync_install_dir(&directory, &files, hub::CORE_NAME)
+        .with_context(|| format!("copy the helper to {}", directory.display()))?;
+    verify_path(&directory, &owner_sid)?;
+    verify_path(&helper, &owner_sid)?;
     let arguments = run_arguments(&owner_sid, &digest);
     let command = format!("\"{}\" {}", helper.display(), arguments.join(" "));
     let name = wide(SERVICE_NAME);
@@ -610,5 +692,10 @@ mod tests {
         let directory = install_directory().unwrap();
         assert!(directory.ends_with(INSTALL_FOLDER));
         assert!(directory.is_absolute());
+        // Program Files itself passes the check the install makes.
+        let owner = process_sid(std::process::id()).unwrap();
+        verify_path(directory.parent().unwrap().parent().unwrap(), &owner).unwrap();
+        let descriptor = read_security_descriptor(&std::env::current_exe().unwrap()).unwrap();
+        assert!(descriptor.owner.is_some() && descriptor.aces.is_some());
     }
 }
