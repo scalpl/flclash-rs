@@ -616,10 +616,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 4. 界面：按 Prism 外壳调整。
 
 阶段 1 进展（2026-12-16）：
-- 内核：`.github/workflows/concord.yml` 按原版方式编译 `1a5fa60`，产物 `concord.exe` 与 `concord_tsnet.dll`，校验和记在其 `dist.json`。尚未打进程序包。
+- 内核：`.github/workflows/concord.yml` 按原版方式编译 `1a5fa60`，产物 `concord.exe` 与 `concord_tsnet.dll`，校验和记在其 `dist.json`；发布工作流把它们打进程序包。
 - 传输：`src/concord_ipc.rs`（令牌握手，HMAC-SHA256 用 Windows BCrypt）、`src/concord_core.rs`（管道、JSON-RPC、流与 credit）；真实内核测试通过。
 - 适配：`src/concord_host.rs` 以 Go 事件内核的 `Host` / `Client` 接口驱动 Concord，`event_core::Client` 分为 Go 与 Concord 两种。配置写入数据目录 `config.yaml` 后以 `config.apply`（不带 profile，整份生效）下发，控制器与密钥作为 host 设置；`engine.start` 启动监听。`connection.watch` / `dns.watch` / `route.watch` / `events.watch` / `log.watch` / `traffic.watch` 转成原有的 request、requestTraffic、dns、routeChanged、delay、geoUpdate、dialerLoop 事件与日志行；`config.update` 转 `config.patch`（TUN 只能经它开关），`core.gc` / `core.memory` 转 `core.releaseMemory` / `core.stats`。
-- 开关：仅当环境变量 `FLCLASH_RS_CONCORD` 指向 `concord.exe` 且使用事件内核时启用，默认仍是 Go 事件内核。
+- 开关：环境变量 `FLCLASH_RS_CONCORD` 指向 `concord.exe` 时用它（设为空则强制用 Go 事件内核）；未设时用程序包 `core\concord.exe`（2026-12-16 起 `release.yml` 调用 `concord.yml` 编译，按 `dist.json` 校验后与 `concord_tsnet.dll` 一并打包，见 `core/CONCORD-NOTICE.md`）。cargo 编译的开发版没有它，仍用 Go 事件内核。均需使用事件内核；Go 事件内核与 mihomo 在阶段 1 结束前仍随包保留。
 - 助手服务（2026-12-16）：助手协议升到 9，按 v0.9.6 `hand_over_session` 把会话号作为 IPC 令牌写到内核标准输入，管道名沿用 `FlClashRS-<会话号>`；Concord 的启动按 HelperLauncher / FallbackCoreLauncher，助手就绪时经它启动，启动前被拒才直接启动。开启 TUN 时的授权与重启改为针对 Concord（启用开关时助手登记的就是 `concord.exe`）。旧版助手（协议 8）会被判为未就绪，开 TUN 时重新授权安装一次。
 - 服务检测（2026-12-16）：`probe.services` / `probe.outboundIp` 按 v0.9.6 `service_probe.dart` 映射（`proxy` 参数，`epoch` / `version` 转成原有路由戳）。Concord 不返回路由命中（hits），也没有 `route.check`，路由变化后结果按重测处理，不再核验沿用。
 - 短时调用（2026-12-16）：`shareLink.encode` / `decode`、`proxy.validate`、`filter.validate`、`ruleSet.dump`、`ruleSet.compile`、`config.decrypt`、`proxy.convert` 按 v0.9.6 改名为 `convert.encodeLinks` / `decodeLinks`、`validate.proxies` / `filters`、`ruleSet.*`、`config.decrypt`、`convert.subscription`（文件读取用 profile 引用与内联输出），回复转回原有形状；运行中的 Concord 直接应答，未运行时由短时 Concord 内核（`concord_host::OneShot`）应答。切换节点的 `proxy.select`、其后的 `connection.close` / `network.reset`（proxies.dart changeProxy）与 `delay.test` 一并接入。

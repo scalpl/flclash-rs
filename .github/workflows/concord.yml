@@ -5,6 +5,8 @@ name: concord
 
 on:
   workflow_dispatch:
+  # release.yml bundles the core it builds.
+  workflow_call:
   push:
     branches: ['ci/concord*']
 

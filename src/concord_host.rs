@@ -9,12 +9,19 @@
 //! answer `not_implemented`, which callers already treat as a missing feature.
 use serde_json::{json, Map, Value};
 
-/// The developer switch for stage 1: the path of a Concord `concord.exe`.
-/// Unset, the worker keeps the Go event core.
+/// The developer switch for stage 1: the path of a Concord `concord.exe`,
+/// or empty for the Go event core even where a package bundles Concord.
 pub const ENV: &str = "FLCLASH_RS_CONCORD";
 
+/// The Concord core to run: the switch's, else the one a package bundles in
+/// `core\` beside the program (release.yml). A cargo build has none there, so
+/// development keeps the Go event core unless the switch names one.
 pub fn executable() -> Option<std::path::PathBuf> {
-    let path = std::path::PathBuf::from(std::env::var_os(ENV)?);
+    let path = match std::env::var_os(ENV) {
+        Some(value) if value.is_empty() => return None,
+        Some(value) => std::path::PathBuf::from(value),
+        None => std::env::current_exe().ok()?.parent()?.join("core").join("concord.exe"),
+    };
     path.is_file().then_some(path)
 }
 

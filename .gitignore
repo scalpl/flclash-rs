@@ -4,4 +4,5 @@
 /dist/
 /previews/
 /core/*.exe
+/core/*.dll
 *.log

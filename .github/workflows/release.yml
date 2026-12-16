@@ -24,7 +24,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Upstream v0.9.6's core, built as its build.yaml does; the package
+  # bundles it beside the Go cores (UPSTREAM_SYNC.md, stage 1).
+  concord:
+    uses: ./.github/workflows/concord.yml
   package:
+    needs: concord
     runs-on: windows-latest
     timeout-minutes: 150
     defaults:
@@ -55,6 +60,21 @@ jobs:
         run: |
           try { .\scripts\ci-prepare.ps1 } catch { Write-Host "::error::$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $_"; exit 1 }
           if ($LASTEXITCODE) { Write-Host "::error::exit $LASTEXITCODE"; exit $LASTEXITCODE }
+      - name: Bundle the Concord core
+        uses: actions/download-artifact@v4
+        with:
+          pattern: concord-*-windows-x64
+          path: concord-dist
+          merge-multiple: true
+      - name: Check the Concord core against its manifest
+        run: |
+          $dist = Get-Content concord-dist/dist.json -Raw | ConvertFrom-Json
+          foreach ($entry in $dist.core, $dist.tsnet) {
+            $hash = (Get-FileHash -LiteralPath "concord-dist/$($entry.file)" -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -ne $entry.sha256) { Write-Host "::error::$($entry.file) SHA-256 $hash, manifest $($entry.sha256)"; exit 1 }
+            Copy-Item -LiteralPath "concord-dist/$($entry.file)" -Destination "core/$($entry.file)" -Force
+          }
+          Get-ChildItem core | Format-Table Name, Length | Out-Host
       - name: Compile
         # build.ps1 compiles again in the next step, with nothing left to do.
         # Here the compiler's errors become annotations: the run log needs a
