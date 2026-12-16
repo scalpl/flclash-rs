@@ -1,0 +1,102 @@
+# Builds the Concord core the way upstream FlClash v0.9.6 does
+# (plugins/setup/setup_hooks/lib/src/dist.dart and .github/workflows/build.yaml):
+# `xtask dist` on windows-2022 with MSVC, NASM and Go for the Tailscale library.
+name: concord
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/concord*']
+
+permissions:
+  contents: read
+
+env:
+  # The commit upstream v0.9.6 (dc3f620) pins as its `concord` submodule.
+  CONCORD_REPO: concord-net/concord
+  CONCORD_REV: 1a5fa60285bc2a864a5cd539c55a81f13b31eba0
+  CONCORD_PRODUCT_NAME: FlClash-RS
+  GO_VERSION: '1.27.3'
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+  CARGO_TERM_COLOR: always
+
+jobs:
+  core:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - name: Enable git long paths
+        run: git config --global core.longpaths true
+
+      - name: Checkout Concord
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CONCORD_REPO }}
+          ref: ${{ env.CONCORD_REV }}
+          path: concord
+          submodules: recursive
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      # BoringSSL's x86_64 assembly needs NASM.
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Install the Rust toolchain
+        working-directory: concord
+        shell: bash
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc --version
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: concord
+          key: concord-${{ env.CONCORD_REV }}
+
+      - name: Build the core
+        working-directory: concord
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo run --locked -p xtask -- dist \
+            --target x86_64-pc-windows-msvc \
+            --out "$GITHUB_WORKSPACE/core-dist" \
+            --remap "$GITHUB_WORKSPACE/concord=." 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ls -la "$GITHUB_WORKSPACE/core-dist"
+          cat "$GITHUB_WORKSPACE/core-dist/dist.json"
+
+      - name: Report a failure where it can be read without signing in
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/build.log"
+          [ -f "$log" ] || exit 0
+          grep -n -E "^error|error:|panicked|failed" "$log" | head -40 | while IFS= read -r line; do
+            echo "::error title=concord build::${line//%/%25}"
+          done
+          tail -30 "$log" | while IFS= read -r line; do echo "::notice title=log tail::${line//%/%25}"; done
+
+      - name: Upload the core
+        uses: actions/upload-artifact@v4
+        with:
+          name: concord-${{ env.CONCORD_REV }}-windows-x64
+          path: core-dist
+          retention-days: 30

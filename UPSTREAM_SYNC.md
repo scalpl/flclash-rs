@@ -599,3 +599,19 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 - `models/config.dart:NetworkProps.systemProxy`（默认 true）、`common/proxy.dart:SystemProxyQueue.apply`（isStart && systemProxy）、`providers/actions/system.dart:updateSystemProxy`、`upstream backup networkProps.systemProxy` → `src/network.rs:Network.system_proxy`、worker `system-proxy` 与 `apply_system_proxy`。开关现在是设置：随时可切换并保存，本程序启动的内核运行时按它设置系统代理，停止时撤销而不改开关；仪表盘、网络页和托盘显示开关本身。旧设置没有该字段时按原版默认视为开启，因此升级后首次启动内核会自动设置系统代理。原版备份导入 / 导出带上 systemProxy。
 - 适配：连接到外部本地内核时，切换开关仍即时设置系统代理，但连接时不自动应用；按需暂停期间不重新应用。设置失败以错误横幅提示，内核保持运行。
+
+## v0.9.6 跟进计划（分支 port/upstream-096，2026-12-16）
+
+参照：原版 v0.9.6（`dc3f620`，相对 v0.9.5 改动 1187 个文件）；新内核 Concord 为子模块 `concord`（`1a5fa60`，本地 `.dev/concord-ref`）。
+
+- 内核：Go 内核与 Go 事件内核被删除，改为 Concord（Rust，GPL-3.0）。嵌入方式与现有事件内核同构：本程序开管道，按 `concord <address>` 启动内核，会话令牌经 stdin 交给它，帧为长度前缀；Concord 另有令牌握手。控制接口为 JSON-RPC 2.0（`schema/api.json`，81 个方法），同时保留 Clash REST 接口。
+- 适配层：现用事件内核方法需改名或改形，例如 `shareLink.decode/encode` → `convert.decodeLinks/encodeLinks`、`proxy.validate` → `validate.proxies`、`filter.validate` → `validate.filters`、`core.gc` → `core.releaseMemory`、`config.update` → `config.apply / config.patch`；新增 `connection.watch`、`events.watch`、`usage.*`、`mesh.*`、`mitm.*`。映射集中放在一个适配模块，与业务规则、界面分开。
+- 编译：原版在 windows-2022（MSVC）上用 Rust 1.100、NASM、Go（Tailscale 的 tsnet）编译 `concord-desktop`。本程序本机是 windows-gnu 工具链，内核按原版方式在 GitHub Actions 编译最稳妥。
+- 不兼容处：relay 组须改用 `dialer-proxy`；部分 Shadowsocks 加密方式、智能组 LightGBM 选项被跳过；外部面板不能 `/restart`、`/upgrade`。
+
+阶段（每段结束都能单独运行）：
+1. 内核接入：取得 Concord 内核，打包；改写启动、握手与方法映射；请求、日志、测速、代理选择、TUN 改用 Concord。Go 事件内核在这一段结束前保留作对照。
+2. 原版 v0.9.6 已有行为的对齐：配置下发、订阅更新不覆盖未保存修改、配置模板、测速逐个显示、大策略组搜索。
+3. 新功能：用量统计、MITM 模块（取代本程序自写的 MITM 代理，补上 v0.9.5 遗留的 HTTP/2、脚本、重写、map-local）、Tailscale、请求路由与时间线、出口质量与内存历史。
+4. 界面：按 Prism 外壳调整。
+
