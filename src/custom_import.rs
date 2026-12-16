@@ -1,5 +1,5 @@
-//! Port of FlClash be847366 `lib/providers/state/custom_import.dart`
-//! (readCustomProfileImport / importProxy) with the helpers it calls:
+//! Port of FlClash v0.9.6 `lib/models/custom_profile_import.dart`
+//! (readCustomProfileImport / importProxy, 7e648b0c) with the helpers it calls:
 //! `common/string.dart:uniqueLabelFor`, `providers/state/custom.dart:
 //! linkProxyName / freeProxyName / reservedCustomProxyNames`, the
 //! `ProxyGroup` decoder / `definition` and `ProxyProviderOptions.definition`
@@ -7,9 +7,13 @@
 //! `enum/enum.dart`. This is the planning layer only: it reads a config and
 //! says what a custom profile and the app gain; applying it is the caller's.
 //!
-//! Adaptation: upstream decodes overrides into typed models; here a section
-//! keeps the raw values of the keys upstream knows, and the real core check
-//! that every custom profile save runs validates them.
+//! Only what the custom profile editor can hold comes in: editable proxies
+//! without their dialers, providers, groups and rules. Every other node,
+//! dialer, SUB-RULE line and top-level section is counted as skipped.
+//!
+//! Adaptation: the running core's capabilities (`core.capabilities`) are not
+//! read yet, so a node is judged as for a core that supports everything:
+//! by the editor's own choices only.
 use crate::proxy_schema::{scalar_text, CustomProxy};
 use serde_yaml::{Mapping, Value};
 use std::collections::{HashMap, HashSet};
@@ -19,6 +23,12 @@ pub enum ImportIssue {
     Unreadable,
     RuleType(String),
     Entry { item: String, detail: String },
+    /// invalidProxy
+    Proxy(String),
+    /// invalidProxyProvider
+    Provider(String),
+    /// profiles.dart readCustomImport: nothing left but what was skipped.
+    Skipped(usize),
 }
 impl std::fmt::Display for ImportIssue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -29,6 +39,9 @@ impl std::fmt::Display for ImportIssue {
                 write!(f, "{item}：规则必须以受支持的类型开头，例如 DOMAIN,example.com,DIRECT")
             }
             Self::Entry { item, detail } => write!(f, "{item}：{detail}"),
+            Self::Proxy(item) => write!(f, "{item} 是一个无效的代理"),
+            Self::Provider(item) => write!(f, "{item} 是一个无效的代理集"),
+            Self::Skipped(count) => write!(f, "已跳过 {count} 项界面不支持的设置"),
         }
     }
 }
@@ -52,6 +65,8 @@ pub struct ProviderSource {
 #[derive(Clone, Debug, Default)]
 pub struct ImportApp {
     pub profile_labels: HashSet<String>,
+    /// appProviderNames(.proxy): the labels a group's `use` can name.
+    pub provider_names: HashSet<String>,
     pub profile_sources: Vec<(ProviderSource, String)>,
     pub rule_provider_labels: HashSet<String>,
     pub rule_provider_sources: Vec<(ProviderSource, String)>,
@@ -64,29 +79,19 @@ pub struct CustomProfileImport {
     pub proxy_providers: Vec<ImportedProvider>,
     pub rule_providers: Vec<ImportedProvider>,
     pub proxies: Vec<Mapping>,
-    pub dialers: Vec<(String, String)>,
     pub proxy_groups: Vec<Mapping>,
     pub rules: Vec<String>,
-    /// ProfileOverrides.proxyProviders as each label's provider definition.
+    /// ProfileOverrides.proxyProviders as each used label's provider options.
     pub proxy_provider_options: Vec<(String, Mapping)>,
-    /// dns / ntp / sniffer / tun sections holding only upstream's known keys.
-    pub overrides: Mapping,
-    pub dropped_sub_rules: usize,
+    /// Nodes, dialers, SUB-RULE lines and sections left out.
+    pub skipped: usize,
     /// Adapter: the source mapping of each added rule provider, by label,
     /// since this app keeps rule sets inside the custom profile.
     pub rule_provider_definitions: Vec<(String, Mapping)>,
 }
 
-const IMPORTED_SECTIONS: &[&str] = &[
-    "proxies",
-    "proxy-groups",
-    "proxy-providers",
-    "rule-providers",
-    "rules",
-    "dns",
-    "ntp",
-    "sniffer",
-];
+/// RuleTarget.baseTargetNames.
+const BASE_TARGETS: &[&str] = &["DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE"];
 const DEFAULT_TEST_URL: &str = "https://www.gstatic.com/generate_204";
 /// common/input_limits.dart TextInputLimits.name, in UTF-16 units as Dart counts.
 const NAME_LIMIT: usize = 64;
@@ -208,8 +213,9 @@ fn comparable(definition: &Value) -> Value {
 fn identity_of(definition: &Value) -> Option<Vec<Option<String>>> {
     let proxy = CustomProxy::from_value(definition);
     let server = proxy.server().filter(|s| !s.is_empty())?;
-    let keys = proxy.account_keys();
-    if keys.is_empty() {
+    let account: Vec<Option<String>> =
+        proxy.account_keys().into_iter().map(|k| proxy.value_of(k).map(|v| text(&v))).collect();
+    if !account.iter().flatten().any(|v| !v.trim().is_empty()) {
         return None;
     }
     let mut id = vec![
@@ -218,7 +224,7 @@ fn identity_of(definition: &Value) -> Option<Vec<Option<String>>> {
         Some(server),
         proxy.port().map(|p| p.to_string()),
     ];
-    id.extend(keys.into_iter().map(|k| proxy.value_of(k).map(|v| text(&v))));
+    id.extend(account);
     Some(id)
 }
 
@@ -226,12 +232,26 @@ struct ImportedProxies {
     names: HashMap<String, String>,
     imported_group_names: Vec<String>,
     added: Vec<Mapping>,
-    dialers: Vec<(String, String)>,
+    skipped: HashSet<String>,
+    existing_names: HashSet<String>,
+}
+impl ImportedProxies {
+    /// lookup: a name a skipped node held never binds to an app proxy of it.
+    fn resolve(&self, key: &str) -> Result<Option<String>> {
+        if let Some(name) = self.names.get(key) {
+            return Ok(Some(name.clone()));
+        }
+        if self.skipped.contains(key) && self.existing_names.contains(key) {
+            return Err(ImportIssue::Proxy(key.into()));
+        }
+        Ok(None)
+    }
 }
 
 /// _importProxies. Proxies and groups share one namespace in mihomo.
 fn import_proxies(
     proxies: &[Value],
+    skipped: &HashSet<String>,
     groups: &[Value],
     existing: &[Value],
     group_names: &HashSet<String>,
@@ -266,6 +286,7 @@ fn import_proxies(
         }
     }
     let mut taken: HashSet<String> = reserved.iter().map(|s| s.to_string()).collect();
+    taken.extend(skipped.iter().cloned());
     taken.extend(existing_names.iter().cloned());
     taken.extend(group_names.iter().cloned());
     taken.extend(kept.iter().cloned());
@@ -278,7 +299,6 @@ fn import_proxies(
         }
     };
     let mut names = HashMap::new();
-    let mut proxy_names = Vec::new();
     let mut added = Vec::new();
     let mut repeats: Vec<((String, Value), String)> = Vec::new();
     for proxy in proxies {
@@ -306,8 +326,7 @@ fn import_proxies(
             added.push(map);
             imported
         };
-        names.entry(name_of(proxy)).or_insert_with(|| imported.clone());
-        proxy_names.push(imported);
+        names.entry(name_of(proxy)).or_insert(imported);
     }
     let mut imported_group_names = Vec::new();
     for group in groups {
@@ -315,16 +334,7 @@ fn import_proxies(
         names.entry(name_of(group)).or_insert_with(|| imported.clone());
         imported_group_names.push(imported);
     }
-    let mut dialers: Vec<(String, String)> = Vec::new();
-    for (index, proxy) in proxies.iter().enumerate() {
-        if let Some(dialer) = proxy.get("dialer-proxy").filter(|v| !v.is_null()).map(text) {
-            if !dialer.is_empty() && !dialers.iter().any(|(k, _)| *k == proxy_names[index]) {
-                let target = names.get(&dialer).cloned().unwrap_or(dialer);
-                dialers.push((proxy_names[index].clone(), target));
-            }
-        }
-    }
-    ImportedProxies { names, imported_group_names, added, dialers }
+    ImportedProxies { names, imported_group_names, added, skipped: skipped.clone(), existing_names }
 }
 
 /// importProxy: the name an app proxy is imported as, and what it adds.
@@ -333,7 +343,8 @@ pub fn import_proxy(
     existing: &[Value],
     group_names: &HashSet<String>,
 ) -> (String, Option<Mapping>) {
-    let imported = import_proxies(std::slice::from_ref(definition), &[], existing, group_names);
+    let imported =
+        import_proxies(std::slice::from_ref(definition), &HashSet::new(), &[], existing, group_names);
     let name = imported.names.into_values().next().unwrap_or_default();
     (name, imported.added.into_iter().next())
 }
@@ -352,13 +363,68 @@ impl ImportedProviders {
         self.names.iter().cloned().collect()
     }
 }
+/// The editable nodes of a list, without their dialers; what is left out is
+/// counted, and a left-out node's name stays reserved.
+struct Nodes {
+    skipped: usize,
+    missing: HashSet<String>,
+}
+impl Nodes {
+    fn keep(&mut self, items: &[Value]) -> Vec<Value> {
+        let mut kept = Vec::new();
+        for item in items {
+            if item.is_mapping() && editable_proxy(item) {
+                if item.get("dialer-proxy").is_some() {
+                    self.skipped += 1;
+                }
+                kept.push(without(item, &["dialer-proxy"]));
+            } else {
+                if item.is_mapping() {
+                    let name = name_of(item);
+                    self.missing.insert(name.trim().to_string());
+                    self.missing.insert(name);
+                }
+                self.skipped += 1;
+            }
+        }
+        kept
+    }
+}
+
+/// _editableProxy for a core that reports no capabilities: a type the
+/// editor offers, with a network, transport, protocol or plugin it offers.
+fn editable_proxy(node: &Value) -> bool {
+    use crate::proxy_schema::{ProxyField, CUSTOM_PROXY_TYPES};
+    let proxy = CustomProxy::from_value(node);
+    let kind = proxy.kind();
+    if !CUSTOM_PROXY_TYPES.contains(&kind.as_str())
+        || kind == "zerotier"
+        || (kind == "rematch" && proxy.value_of(ProxyField::TargetSubRule).is_some_and(|v| !v.is_null()))
+    {
+        return false;
+    }
+    let mut fields = vec![if kind == "masque" { ProxyField::MasqueNetwork } else { ProxyField::Network }];
+    match kind.as_str() {
+        "mieru" => fields.push(ProxyField::Transport),
+        "hysteria" => fields.push(ProxyField::Protocol),
+        "ss" => fields.push(ProxyField::Plugin),
+        _ => {}
+    }
+    fields.into_iter().all(|field| match proxy.value_of(field).filter(|v| !v.is_null()) {
+        Some(value) => proxy.choices_of(field).contains(&text(&value).as_str()),
+        None => true,
+    })
+}
+
+/// _importProviders. `nodes` filters a proxy provider's inline payload, and
+/// `options` collects each proxy provider's options by label.
 fn import_providers(
     section: &Value,
     labels: &HashSet<String>,
     sources: &[(ProviderSource, String)],
-    payload_key: &str,
-    reads_age_secret_key: bool,
-) -> ImportedProviders {
+    mut nodes: Option<&mut Nodes>,
+    mut options: Option<&mut Vec<(String, Mapping)>>,
+) -> Result<ImportedProviders> {
     let mut taken = labels.clone();
     let mut by_source: Vec<(ProviderSource, String)> = sources.to_vec();
     let mut by_url: Vec<(String, String)> = Vec::new();
@@ -368,18 +434,35 @@ fn import_providers(
         }
     }
     let mut result = ImportedProviders { names: vec![], added: vec![], definitions: vec![] };
-    for (key, provider) in entries(section) {
+    for (index, (key, provider)) in entries(section).into_iter().enumerate() {
         if !provider.is_mapping() || key.trim().is_empty() {
             continue;
         }
-        let kind = provider.get("type").filter(|v| !v.is_null()).map(text);
-        let url = if kind.as_deref() == Some("http") {
+        let kind = provider.get("type").filter(|v| !v.is_null());
+        if kind.is_some_and(|k| !matches!(k.as_str(), Some("http" | "file" | "inline"))) {
+            continue;
+        }
+        let kind = kind.and_then(Value::as_str);
+        let mut content = String::new();
+        if let (Some("inline"), Some(Value::Sequence(payload))) = (kind, provider.get("payload")) {
+            let values = match nodes.as_deref_mut() {
+                Some(nodes) => nodes.keep(payload),
+                None => payload.clone(),
+            };
+            if !payload.is_empty() && values.is_empty() {
+                continue;
+            }
+            let mut m = Mapping::new();
+            m.insert((if nodes.is_some() { "proxies" } else { "payload" }).into(), Value::Sequence(values));
+            content = serde_yaml::to_string(&m).unwrap_or_default();
+        }
+        let url = if kind == Some("http") {
             provider.get("url").filter(|v| !v.is_null()).map(text).unwrap_or_default().trim().to_string()
         } else {
             String::new()
         };
         let source = ProviderSource {
-            age_secret_key: if reads_age_secret_key && !url.is_empty() {
+            age_secret_key: if nodes.is_some() && !url.is_empty() {
                 provider
                     .get("age-secret-key")
                     .filter(|v| !v.is_null())
@@ -408,15 +491,6 @@ fn import_providers(
                     by_url.push((url.clone(), fresh.clone()));
                 }
             }
-            let payload = provider.get("payload");
-            let content = match (kind.as_deref(), payload) {
-                (Some("inline"), Some(Value::Sequence(items))) => {
-                    let mut m = Mapping::new();
-                    m.insert(payload_key.into(), Value::Sequence(items.clone()));
-                    serde_yaml::to_string(&m).unwrap_or_default()
-                }
-                _ => String::new(),
-            };
             result.definitions.push((fresh.clone(), provider.as_mapping().cloned().unwrap_or_default()));
             result.added.push(ImportedProvider {
                 label: fresh.clone(),
@@ -428,12 +502,23 @@ fn import_providers(
         }
         let label = label.unwrap();
         if let Some(slot) = result.names.iter_mut().find(|(k, _)| *k == key) {
-            slot.1 = label;
+            slot.1 = label.clone();
         } else {
-            result.names.push((key, label));
+            result.names.push((key.clone(), label.clone()));
+        }
+        if let Some(options) = options.as_deref_mut() {
+            let option = proxy_provider_options(&format!("#{} {key}", index + 1), provider)?;
+            // `!= const ProxyProviderOptions()`
+            if !option.is_empty() {
+                if let Some(slot) = options.iter_mut().find(|(l, _)| *l == label) {
+                    slot.1 = option;
+                } else {
+                    options.push((label, option));
+                }
+            }
         }
     }
-    result
+    Ok(result)
 }
 
 /// _stringified: the given keys' non-text values become text.
@@ -503,7 +588,9 @@ const PROXY_GROUP_TEXT_KEYS: &[&str] = &[
     "empty-fallback",
     "icon",
 ];
-const GROUP_TYPES: &[&str] = &["select", "url-test", "fallback", "load-balance", "relay"];
+/// GroupType.selectableValues: the core refuses a relay group. Adaptation:
+/// v0.9.6 also offers smart (Prism shell), which this app has no form for yet.
+const GROUP_TYPES: &[&str] = &["select", "url-test", "fallback", "load-balance"];
 const LOAD_BALANCE_STRATEGIES: &[&str] = &["consistent-hashing", "round-robin", "sticky-sessions"];
 
 fn renamed_list(value: &Value, names: &HashMap<String, String>) -> Vec<String> {
@@ -536,18 +623,50 @@ fn use_position_of(value: &Value, names: &HashMap<String, String>) -> Option<Vec
 }
 
 /// _importGroup, then ProxyGroup.fromJson and ProxyGroupExt.definition.
+/// A group is named by its 1-based position in the file in an error.
 fn import_group(
     group: &Value,
+    position: usize,
     name: &str,
-    names: &HashMap<String, String>,
+    proxies: &ImportedProxies,
     use_names: &HashMap<String, String>,
 ) -> Result<Mapping> {
-    let item = name_of(group);
+    let item = format!("#{position} {}", name_of(group));
+    let item = item.as_str();
     let mut json = group.as_mapping().cloned().unwrap_or_default();
+    // What the editor does not keep for this type is left out, not refused.
+    let kind = json.get("type").cloned().unwrap_or(Value::Null);
+    let is = |t: &str| kind.as_str() == Some(t);
+    let mut dropped = vec!["profileId", "order", "memberLayout"];
+    if !is("smart") {
+        dropped.push("policy-priority");
+    }
+    if !is("smart") && !is("url-test") {
+        dropped.push("tolerance");
+    }
+    if !is("load-balance") {
+        dropped.push("strategy");
+    }
+    if !is("load-balance") || json.get("strategy").and_then(Value::as_str) == Some("round-robin") {
+        dropped.push("hash-key");
+    }
+    if !is("select") {
+        dropped.push("default-selected");
+    }
+    for key in dropped {
+        json.shift_remove(key);
+    }
     json.insert("id".into(), 0.into());
     json.insert("name".into(), name.into());
     if json.contains_key("proxies") {
-        let list = renamed_list(&json["proxies"], names);
+        let mut list: Vec<String> = Vec::new();
+        for member in list_of(&json["proxies"]) {
+            let member = text(member);
+            let resolved = proxies.resolve(&member)?.unwrap_or(member);
+            if !list.contains(&resolved) {
+                list.push(resolved);
+            }
+        }
         json.insert("proxies".into(), list.into_iter().map(Value::from).collect());
     }
     if json.contains_key("use") {
@@ -559,42 +678,44 @@ fn import_group(
         use_position = use_position_of(&json["use-position"], use_names);
         json.shift_remove("use-position");
     }
-    if let Some(selected) = json.get("default-selected").filter(|v| !v.is_null()).map(text) {
-        let renamed = names.get(&selected).cloned().unwrap_or(selected);
-        json.insert("default-selected".into(), renamed.into());
+    for key in ["empty-fallback", "default-selected"] {
+        if let Some(value) = json.get(key).filter(|v| !v.is_null()).map(text).filter(|v| !v.is_empty()) {
+            let resolved = proxies.resolve(&value)?.unwrap_or(value);
+            json.insert(key.into(), resolved.into());
+        }
     }
     stringified(&mut json, PROXY_GROUP_TEXT_KEYS);
     // Decode as ProxyGroup.fromJson would, failing on any mistyped field.
-    let name = opt_str(&json, "name", &item)?.ok_or_else(|| entry_error(&item, "缺少名称"))?;
-    let kind = opt_enum(&json, "type", GROUP_TYPES, &item)?
-        .ok_or_else(|| entry_error(&item, "缺少策略组类型"))?;
-    let proxies = opt_strings(&json, "proxies", &item)?;
-    let use_list = opt_strings(&json, "use", &item)?;
-    let interval = opt_int(&json, "interval", &item)?;
-    let lazy = opt_bool(&json, "lazy", &item)?;
-    let disable_udp = opt_bool(&json, "disable-udp", &item)?;
-    let url = opt_str(&json, "url", &item)?;
-    let timeout = opt_int(&json, "timeout", &item)?;
-    let max_failed = opt_int(&json, "max-failed-times", &item)?;
-    let filter = opt_str(&json, "filter", &item)?;
-    let exclude_filter = opt_str(&json, "exclude-filter", &item)?;
-    let exclude_type = opt_str(&json, "exclude-type", &item)?;
-    let expected_status = opt_str(&json, "expected-status", &item)?;
-    let tolerance = opt_int(&json, "tolerance", &item)?;
-    let strategy = opt_enum(&json, "strategy", LOAD_BALANCE_STRATEGIES, &item)?;
-    let hash_key = opt_str(&json, "hash-key", &item)?;
-    let default_selected = opt_str(&json, "default-selected", &item)?;
-    let empty_fallback = opt_str(&json, "empty-fallback", &item)?;
+    let name = opt_str(&json, "name", item)?.ok_or_else(|| entry_error(item, "缺少名称"))?;
+    let kind = opt_enum(&json, "type", GROUP_TYPES, item)?
+        .ok_or_else(|| entry_error(item, "缺少策略组类型"))?;
+    let proxies = opt_strings(&json, "proxies", item)?;
+    let use_list = opt_strings(&json, "use", item)?;
+    let interval = opt_int(&json, "interval", item)?;
+    let lazy = opt_bool(&json, "lazy", item)?;
+    let disable_udp = opt_bool(&json, "disable-udp", item)?;
+    let url = opt_str(&json, "url", item)?;
+    let timeout = opt_int(&json, "timeout", item)?;
+    let max_failed = opt_int(&json, "max-failed-times", item)?;
+    let filter = opt_str(&json, "filter", item)?;
+    let exclude_filter = opt_str(&json, "exclude-filter", item)?;
+    let exclude_type = opt_str(&json, "exclude-type", item)?;
+    let expected_status = opt_str(&json, "expected-status", item)?;
+    let tolerance = opt_int(&json, "tolerance", item)?;
+    let strategy = opt_enum(&json, "strategy", LOAD_BALANCE_STRATEGIES, item)?;
+    let hash_key = opt_str(&json, "hash-key", item)?;
+    let default_selected = opt_str(&json, "default-selected", item)?;
+    let empty_fallback = opt_str(&json, "empty-fallback", item)?;
     let include_all = json.get("include-all") == Some(&Value::Bool(true));
     let include_all_proxies =
-        if include_all { Some(true) } else { opt_bool(&json, "include-all-proxies", &item)? };
+        if include_all { Some(true) } else { opt_bool(&json, "include-all-proxies", item)? };
     let include_all_providers =
-        if include_all { Some(true) } else { opt_bool(&json, "include-all-providers", &item)? };
-    let hidden = opt_bool(&json, "hidden", &item)?;
-    let icon = opt_str(&json, "icon", &item)?;
-    opt_int(&json, "profileId", &item)?;
-    opt_str(&json, "order", &item)?;
-    opt_strings(&json, "memberLayout", &item)?;
+        if include_all { Some(true) } else { opt_bool(&json, "include-all-providers", item)? };
+    let hidden = opt_bool(&json, "hidden", item)?;
+    let icon = opt_str(&json, "icon", item)?;
+    opt_int(&json, "profileId", item)?;
+    opt_str(&json, "order", item)?;
+    opt_strings(&json, "memberLayout", item)?;
 
     let mut out = Mapping::new();
     let some_text = |v: &Option<String>| v.as_ref().filter(|s| !s.is_empty()).cloned();
@@ -658,27 +779,37 @@ fn import_group(
 }
 
 /// _importRule: `None` marks a SUB-RULE line, which a custom profile drops.
+/// A renamed rule set must read back as itself, so a label the rule line
+/// would cut short (one holding a comma) is refused.
 fn import_rule(
     value: &str,
-    names: &HashMap<String, String>,
+    proxies: &ImportedProxies,
     rule_sets: &HashMap<String, String>,
 ) -> Result<Option<String>> {
     let kind = value.split(',').next().unwrap_or("").trim().to_uppercase();
     if !crate::configuration::ACTIONS.contains(&kind.as_str()) {
         return Err(ImportIssue::RuleType(value.into()));
     }
-    let rule = crate::configuration::Rule::parse(value)
-        .map_err(|_| ImportIssue::RuleType(value.into()))?;
-    let renamed = crate::config_references::renamed_rule(&rule.raw(), rule_sets);
-    let mut rule = crate::configuration::Rule::parse(&renamed)
-        .map_err(|_| ImportIssue::RuleType(value.into()))?;
-    if rule.action == "SUB-RULE" {
+    if kind == "SUB-RULE" {
         return Ok(None);
     }
-    if let Some(target) = names.get(&rule.target) {
-        rule.target = target.clone();
+    let mut rule = crate::configuration::Rule::parse(value)
+        .map_err(|_| ImportIssue::RuleType(value.into()))?;
+    if !rule.target.is_empty() {
+        if let Some(target) = proxies.resolve(&rule.target)? {
+            rule.target = target;
+        }
     }
-    Ok(Some(rule.raw()))
+    let mut sets = HashSet::new();
+    crate::config_references::collect_rule(&rule.raw(), &mut sets);
+    let cut_short = sets.iter().any(|set| rule_sets.get(set).is_some_and(|label| label.contains(',')));
+    let renamed = crate::config_references::renamed_rule(&rule.raw(), rule_sets);
+    let read = crate::configuration::Rule::parse(&renamed)
+        .map_err(|_| ImportIssue::RuleType(value.into()))?;
+    if cut_short || read.target != rule.target {
+        return Err(ImportIssue::RuleType(value.into()));
+    }
+    Ok(Some(renamed))
 }
 
 /// _proxyProviderOptions and ProxyProviderOptions.definition.
@@ -733,145 +864,144 @@ fn proxy_provider_options(name: &str, provider: &Value) -> Result<Mapping> {
     Ok(out)
 }
 
-/// enum.dart DnsOverrideKey / NtpOverrideKey / SnifferOverrideKey / TunOverrideKey paths.
-const DNS_KEYS: &[&str] = &[
-    "enable", "listen", "listen-routing-mark", "use-hosts", "use-system-hosts", "ipv6",
-    "ipv6-timeout", "respect-rules", "prefer-h3", "cache-algorithm", "cache-max-size",
-    "enhanced-mode", "fake-ip-range", "fake-ip-range6", "fake-ip-filter", "fake-ip-filter-mode",
-    "fake-ip-ttl", "default-nameserver", "nameserver-policy", "nameserver", "fallback",
-    "fallback-lazy-query", "proxy-server-nameserver", "proxy-server-nameserver-policy",
-    "direct-nameserver", "direct-nameserver-follow-policy", "fallback-filter.geoip",
-    "fallback-filter.geoip-code", "fallback-filter.geosite", "fallback-filter.ipcidr",
-    "fallback-filter.domain",
-];
-const NTP_KEYS: &[&str] = &["enable", "server", "port", "interval", "dialer-proxy", "write-to-system"];
-const SNIFFER_KEYS: &[&str] = &[
-    "enable", "override-destination", "force-dns-mapping", "parse-pure-ip", "force-domain",
-    "skip-domain", "skip-src-address", "skip-dst-address", "sniff.HTTP", "sniff.TLS", "sniff.QUIC",
-];
-const TUN_KEYS: &[&str] = &[
-    "mtu", "congestion-controller", "strict-route", "route-address", "route-exclude-address",
-    "dns-hijack", "udp-timeout", "disable-icmp-forwarding", "gso", "include-interface",
-    "exclude-interface", "include-uid", "exclude-uid", "exclude-src-port", "exclude-dst-port",
-];
-
-/// _knownKeys: leaves out what the keys cannot hold.
-fn known_keys(section: &Value, keys: &[&str], upper_field: bool) -> Mapping {
-    let parents: HashSet<&str> = keys.iter().filter_map(|k| k.split_once('.').map(|p| p.0)).collect();
-    let mut known = Mapping::new();
-    for (key, value) in entries(section) {
-        if !parents.contains(key.as_str()) {
-            if keys.contains(&key.as_str()) {
-                known.insert(key.into(), value.clone());
-            }
-        } else if let Value::Mapping(inner) = value {
-            let mut kept = Mapping::new();
-            for (field, v) in inner {
-                let field_text = text(field);
-                let normalized = if upper_field { field_text.to_uppercase() } else { field_text };
-                if keys.contains(&format!("{key}.{normalized}").as_str()) {
-                    kept.insert(field.clone(), v.clone());
-                }
-            }
-            known.insert(key.into(), Value::Mapping(kept));
-        }
-    }
-    known
-}
-
-/// readCustomProfileImport.
+/// readCustomProfileImport, with profiles.dart readCustomImport's refusal of
+/// a file that leaves nothing to import.
 pub fn read(bytes: &[u8], app: &ImportApp) -> Result<CustomProfileImport> {
     let text_input = std::str::from_utf8(bytes).map_err(|_| ImportIssue::Unreadable)?;
     let mut document: Value = serde_yaml::from_str(text_input).map_err(|_| ImportIssue::Unreadable)?;
     document.apply_merge().map_err(|_| ImportIssue::Unreadable)?;
-    if !document.is_mapping() || !IMPORTED_SECTIONS.iter().any(|k| document.get(*k).is_some()) {
+    let Some(sections) = document.as_mapping_mut().filter(|m| !m.is_empty()) else {
         return Err(ImportIssue::Unreadable);
-    }
-    let null = Value::Null;
-    let section = |key: &str| document.get(key).unwrap_or(&null);
+    };
+    let mut take = |key: &str| sections.shift_remove(key).unwrap_or(Value::Null);
+    let declared = take("proxy-providers");
+    let rule_provider_section = take("rule-providers");
+    let group_section = take("proxy-groups");
+    let proxy_section = take("proxies");
+    let rule_section = take("rules");
+    let others = sections.len();
+
+    let mut nodes = Nodes { skipped: 0, missing: HashSet::new() };
+    let mut options: Vec<(String, Mapping)> = Vec::new();
     let proxy_providers = import_providers(
-        section("proxy-providers"),
+        &declared,
         &app.profile_labels,
         &app.profile_sources,
-        "proxies",
-        true,
-    );
+        Some(&mut nodes),
+        Some(&mut options),
+    )?;
     let rule_providers = import_providers(
-        section("rule-providers"),
+        &rule_provider_section,
         &app.rule_provider_labels,
         &app.rule_provider_sources,
-        "payload",
-        false,
-    );
-    let groups: Vec<Value> = list_of(section("proxy-groups")).iter().filter(|v| v.is_mapping()).cloned().collect();
-    let proxies: Vec<Value> = list_of(section("proxies")).iter().filter(|v| v.is_mapping()).cloned().collect();
-    let imported = import_proxies(&proxies, &groups, &app.proxies, &app.group_names);
-    let rule_sets = rule_providers.map();
-    let mut rules = Vec::new();
-    let mut dropped = 0;
-    for item in list_of(section("rules")) {
-        match import_rule(&text(item), &imported.names, &rule_sets)? {
-            Some(rule) => rules.push(rule),
-            None => dropped += 1,
+        None,
+        None,
+    )?;
+    let groups: Vec<(usize, Value)> = list_of(&group_section)
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| g.is_mapping())
+        .map(|(i, g)| (i + 1, g.clone()))
+        .collect();
+    // A group's `use` may not reach, through a name the file declares but
+    // left out, a provider the app or this import holds under that name.
+    let use_names = proxy_providers.map();
+    let mut unmapped: HashSet<String> = app.provider_names.clone();
+    unmapped.extend(use_names.values().cloned());
+    for key in use_names.keys() {
+        unmapped.remove(key);
+    }
+    let declared_keys: HashSet<String> = entries(&declared).into_iter().map(|(k, _)| k).collect();
+    for (_, group) in &groups {
+        for item in list_of(group.get("use").unwrap_or(&Value::Null)) {
+            let item = text(item);
+            if declared_keys.contains(&item) && unmapped.contains(&item) {
+                return Err(ImportIssue::Provider(item));
+            }
         }
     }
-    let use_names = proxy_providers.map();
+    let kept = nodes.keep(list_of(&proxy_section));
+    let group_values: Vec<Value> = groups.iter().map(|(_, g)| g.clone()).collect();
+    let imported = import_proxies(&kept, &nodes.missing, &group_values, &app.proxies, &app.group_names);
     let mut proxy_groups = Vec::new();
-    for (index, group) in groups.iter().enumerate() {
-        proxy_groups.push(import_group(group, &imported.imported_group_names[index], &imported.names, &use_names)?);
+    for (index, (position, group)) in groups.iter().enumerate() {
+        proxy_groups.push(import_group(
+            group,
+            *position,
+            &imported.imported_group_names[index],
+            &imported,
+            &use_names,
+        )?);
     }
-    let mut options: Vec<(String, Mapping)> = Vec::new();
-    for (key, provider) in entries(section("proxy-providers")) {
-        let (Some(label), true) = (proxy_providers.get(&key), provider.is_mapping()) else {
+    // CustomProfileData of the result: what a rule or fallback may name.
+    let mut proxy_names: HashSet<String> = app.proxies.iter().map(name_of).collect();
+    proxy_names.extend(imported.added.iter().map(|m| name_of(&Value::Mapping(m.clone()))));
+    let mut rule_targets: HashSet<String> = BASE_TARGETS.iter().map(|s| s.to_string()).collect();
+    rule_targets.extend(imported.imported_group_names.iter().cloned());
+    let named: HashSet<String> = proxy_groups
+        .iter()
+        .flat_map(|g| list_of(g.get("proxies").unwrap_or(&Value::Null)).iter().map(text))
+        .filter(|name| proxy_names.contains(name))
+        .collect();
+    let reserved: HashSet<&str> = crate::configuration::RESERVED.iter().copied().collect();
+    // invalidEmptyFallback: a fallback a group does not list never stands in.
+    for (index, group) in proxy_groups.iter().enumerate() {
+        let target = group.get("empty-fallback").and_then(Value::as_str).unwrap_or("");
+        let invalid = !target.is_empty() && !reserved.contains(target) && !named.contains(target);
+        if (proxy_names.contains(target) || rule_targets.contains(target)) && invalid {
+            let name = group.get("name").and_then(Value::as_str).unwrap_or("");
+            return Err(ImportIssue::Proxy(format!("#{} {name} → {target}", groups[index].0)));
+        }
+    }
+    let rule_sets = rule_providers.map();
+    let mut skipped = nodes.skipped;
+    let mut rules = Vec::new();
+    for (index, item) in list_of(&rule_section).iter().enumerate() {
+        let line = text(item);
+        let Some(rule) = import_rule(&line, &imported, &rule_sets)? else {
+            skipped += 1;
             continue;
         };
-        let definition = proxy_provider_options(&key, provider)?;
-        // `!= const ProxyProviderOptions()`; an option that renders nothing adds nothing here.
-        if definition.is_empty() {
-            continue;
+        // isRuleLineTarget: a node reaches a rule only through a group.
+        let target = crate::configuration::Rule::parse(&rule).map(|r| r.target).unwrap_or_default();
+        let rule_target = (rule_targets.contains(&target) || target == "GLOBAL" || named.contains(&target))
+            && !target.contains(',');
+        if proxy_names.contains(&target) && !rule_target {
+            return Err(ImportIssue::RuleType(format!("#{} {line}", index + 1)));
         }
-        if let Some(slot) = options.iter_mut().find(|(l, _)| l == label) {
-            slot.1 = definition;
-        } else {
-            options.push((label.clone(), definition));
-        }
+        rules.push(rule);
     }
-    let mut overrides = Mapping::new();
-    for (key, keys, upper) in [
-        ("dns", DNS_KEYS, false),
-        ("ntp", NTP_KEYS, false),
-        ("sniffer", SNIFFER_KEYS, true),
-        ("tun", TUN_KEYS, false),
-    ] {
-        if section(key).is_mapping() {
-            overrides.insert(key.into(), Value::Mapping(known_keys(section(key), keys, upper)));
-        }
+    let used: HashSet<String> = proxy_groups
+        .iter()
+        .flat_map(|g| list_of(g.get("use").unwrap_or(&Value::Null)).iter().map(text))
+        .collect();
+    options.retain(|(label, _)| used.contains(label));
+    let skipped = skipped + others;
+    if proxy_groups.is_empty()
+        && rules.is_empty()
+        && imported.added.is_empty()
+        && proxy_providers.added.is_empty()
+        && rule_providers.added.is_empty()
+    {
+        return Err(if skipped == 0 { ImportIssue::Unreadable } else { ImportIssue::Skipped(skipped) });
     }
-    let changed = |names: &HashMap<String, String>| -> HashMap<String, String> {
-        names.iter().filter(|(k, v)| k != v).map(|(k, v)| (k.clone(), v.clone())).collect()
-    };
-    let mut value = Value::Mapping(overrides);
-    crate::config_proxy_references::rename_overrides(&mut value, &changed(&imported.names));
-    crate::config_references::rename_rule_sets(&mut value, &changed(&rule_sets));
-    let Value::Mapping(overrides) = value else { unreachable!() };
     Ok(CustomProfileImport {
         proxy_providers: proxy_providers.added,
         rule_providers: rule_providers.added,
         proxies: imported.added,
-        dialers: imported.dialers,
         proxy_groups,
         rules,
         proxy_provider_options: options,
-        overrides,
-        dropped_sub_rules: dropped,
+        skipped,
         rule_provider_definitions: rule_providers.definitions,
     })
 }
 
 /// profiles.dart importCustomProfile for the custom profile file: groups,
-/// rules, provider options and override sections are replaced,
-/// as upstream replaces the profile's groups, rules and overrides. The
-/// shared proxies and dialers are the caller's (they live outside the file).
+/// rules and provider options are replaced, and the override sections
+/// (dns / ntp / sniffer / tun) cleared, as upstream resets the profile's
+/// overrides to the imported provider options. The shared proxies and the
+/// cleared dialers are the caller's (they live outside the file).
 pub fn apply(raw: &Value, plan: &CustomProfileImport) -> Value {
     let mut y = raw.clone();
     if !y.is_mapping() {
@@ -902,9 +1032,6 @@ pub fn apply(raw: &Value, plan: &CustomProfileImport) -> Value {
     map.shift_remove("rule-providers");
     if !map.contains_key("proxies") {
         map.insert("proxies".into(), Value::Sequence(vec![]));
-    }
-    for (key, section) in &plan.overrides {
-        map.insert(key.clone(), section.clone());
     }
     y
 }

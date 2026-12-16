@@ -1,4 +1,4 @@
-//! Ported from upstream test/providers/custom_import_test.dart (pure planner
+//! Ported from upstream v0.9.6 test/providers/custom_import_test.dart (pure planner
 //! groups). The "importing into a custom profile" group exercises upstream's
 //! SQLite database and is covered by the applying batch instead.
 use super::*;
@@ -13,6 +13,9 @@ struct App {
     proxies: Vec<&'static str>,
     group_names: Vec<&'static str>,
 }
+fn fail(config: &str, app: App) -> ImportIssue {
+    read(config.as_bytes(), &app.build()).unwrap_err()
+}
 fn source(url: &str, key: &str) -> ProviderSource {
     ProviderSource { url: url.into(), age_secret_key: key.into() }
 }
@@ -22,10 +25,12 @@ impl App {
         app.profile_labels.extend(self.profile_labels.iter().map(|s| s.to_string()));
         for (url, label) in &self.profiles {
             app.profile_labels.insert(label.to_string());
+            app.provider_names.insert(label.to_string());
             app.profile_sources.push((source(url, ""), label.to_string()));
         }
         for (url, key, label) in &self.keyed {
             app.profile_labels.insert(label.to_string());
+            app.provider_names.insert(label.to_string());
             app.profile_sources.push((source(url, key), label.to_string()));
         }
         app.rule_provider_labels.extend(self.rule_provider_labels.iter().map(|s| s.to_string()));
@@ -162,11 +167,8 @@ fn renames_every_reference_to_a_moved_rule_set() {
             "MATCH,DIRECT"
         ]
     );
-    let dns = &c.overrides["dns"];
-    let keys: Vec<_> = dns["nameserver-policy"].as_mapping().unwrap().keys().cloned().collect();
-    assert_eq!(keys, vec![Value::from("rule-set:ads(1),China")]);
-    assert_eq!(strings(&dns["fake-ip-filter"]), ["rule-set:ads(1)", "+.lan"]);
-    assert_eq!(strings(&c.overrides["sniffer"]["skip-domain"]), ["rule-set:China"]);
+    // dns and sniffer are not imported, only counted.
+    assert_eq!(c.skipped, 2);
 }
 
 #[test]
@@ -189,7 +191,7 @@ fn keeps_a_proxy_the_app_holds_as_it_is_under_the_app_name() {
 #[test]
 fn reads_the_port_a_share_link_writes_as_text_as_a_number() {
     let c = read_with(
-        "proxies:\n  - {name: Hong Kong, type: ss, server: hk.example.com, port: 443}\n",
+        "proxies:\n  - {name: Hong Kong, type: ss, server: hk.example.com, port: 443}\nproxy-groups: [{name: G, type: select, proxies: [Hong Kong]}]\n",
         App { proxies: vec!["{name: HK, type: ss, server: hk.example.com, port: '443'}"], ..Default::default() },
     );
     assert!(c.proxies.is_empty());
@@ -212,14 +214,14 @@ fn takes_a_proxy_keeping_an_app_proxy_name_server_and_credentials_as_that_proxy(
 }
 
 #[test]
-fn gives_the_dialers_proxies_carry_to_the_profile() {
+fn counts_removed_dialers_even_on_reused_proxies() {
     let c = read_with(
         "proxies:\n  - {name: Hong Kong, type: ss, server: hk.example.com, dialer-proxy: Relay}\n  - {name: Relay, type: ss, server: relay.example.com, dialer-proxy: Chain}\nproxy-groups:\n  - {name: Chain, type: select, proxies: [DIRECT]}\n",
         App { proxies: vec!["{name: HK, type: ss, server: hk.example.com, dialer-proxy: Old}"], ..Default::default() },
     );
     assert_eq!(c.proxies.len(), 1);
     assert_eq!(Value::Mapping(c.proxies[0].clone()), y("{name: Relay, type: ss, server: relay.example.com}"));
-    assert_eq!(c.dialers, [("HK".into(), "Relay".into()), ("Relay".into(), "Chain".into())]);
+    assert_eq!(c.skipped, 2);
 }
 
 #[test]
@@ -233,12 +235,12 @@ fn moves_a_proxy_and_a_group_off_the_names_of_app_proxies() {
     );
     assert_eq!(names(&c.proxies), ["HK-01", "SG"]);
     assert!(!c.proxies[1].contains_key("dialer-proxy"));
-    assert_eq!(c.dialers, [("SG".into(), "Auto-01".into())]);
+    // SG's dialer and the ntp section.
+    assert_eq!(c.skipped, 2);
     assert_eq!(names(&c.proxy_groups), ["Auto-01", "Proxy"]);
     assert_eq!(strings(&c.proxy_groups[0]["proxies"]), ["HK-01"]);
     assert_eq!(strings(&c.proxy_groups[1]["proxies"]), ["Auto-01", "SG"]);
     assert_eq!(c.rules, ["DOMAIN,example.com,Auto-01"]);
-    assert_eq!(c.overrides["ntp"]["dialer-proxy"], "Auto-01");
 }
 
 #[test]
@@ -258,7 +260,7 @@ fn moves_a_name_the_file_repeats_off_its_first_holder() {
     assert_eq!(names(&c.proxies), ["A", "A-01"]);
     assert_eq!(names(&c.proxy_groups), ["G", "G-01"]);
     assert_eq!(strings(&c.proxy_groups[0]["proxies"]), ["A"]);
-    assert_eq!(c.dialers, [("A".into(), "G".into())]);
+    assert_eq!(c.skipped, 1);
     assert_eq!(c.rules, ["MATCH,G"]);
 }
 
@@ -266,7 +268,7 @@ fn moves_a_name_the_file_repeats_off_its_first_holder() {
 fn takes_a_proxy_the_file_repeats_whole_as_its_first_holder() {
     let c = read0("proxies:\n  - {name: A, type: ss, server: a.example.com, dialer-proxy: G}\n  - {name: A, type: ss, server: a.example.com, dialer-proxy: H}\nproxy-groups:\n  - {name: G, type: select, proxies: [A]}\n  - {name: H, type: select, proxies: [A]}\n");
     assert_eq!(names(&c.proxies), ["A"]);
-    assert_eq!(c.dialers, [("A".into(), "G".into())]);
+    assert_eq!(c.skipped, 2);
 }
 
 #[test]
@@ -283,7 +285,8 @@ fn moves_a_proxy_not_the_files_group_of_its_name_off_another_profiles_groups() {
 fn tells_accounts_of_a_type_without_credentials_by_its_key() {
     let held = "{name: S, type: snell, server: s.example.com, psk: old}";
     let names_of = |proxy: &str| {
-        names(&read_with(&format!("proxies:\n  - {proxy}\n"), App { proxies: vec![held], ..Default::default() }).proxies)
+        let config = format!("proxies:\n  - {proxy}\nproxy-groups: [{{name: G, type: select, proxies: [S]}}]\n");
+        names(&read_with(&config, App { proxies: vec![held], ..Default::default() }).proxies)
     };
     assert!(names_of("{name: S, type: snell, server: s.example.com, psk: old, udp: true}").is_empty());
     assert_eq!(names_of("{name: S, type: snell, server: s.example.com, psk: new}"), ["S-01"]);
@@ -326,45 +329,124 @@ fn keeps_the_keys_that_take_in_every_proxy_or_provider() {
 fn drops_the_sub_rule_lines_since_there_are_no_sub_rules() {
     let c = read0("rules:\n  - SUB-RULE,(NETWORK,tcp),streaming\n  - MATCH,DIRECT\nsub-rules:\n  streaming:\n    - DOMAIN,video.example,DIRECT\n");
     assert_eq!(c.rules, ["MATCH,DIRECT"]);
-    assert_eq!(c.dropped_sub_rules, 1);
+    // The SUB-RULE line and the sub-rules section.
+    assert_eq!(c.skipped, 2);
 }
 
 #[test]
-fn renames_the_proxies_dns_servers_dial_through() {
+fn counts_whole_unsupported_sections_without_decoding_their_contents() {
+    let c = read0("rules: ['MATCH,DIRECT']\ndns: {nameserver-policy: [], fallback-filter: false, fake-ip-filter: [a]}\nntp: {enable: true, dialer-proxy: Old}\nsniffer: {sniff: []}\ntun: []\nmixed-port: 7000\n");
+    assert_eq!(c.skipped, 5);
+    assert_eq!(c.rules, ["MATCH,DIRECT"]);
+}
+
+#[test]
+fn refuses_a_file_that_is_not_a_config_or_leaves_nothing_to_import() {
+    for bad in ["- a\n- b\n", "{}\n", "proxies: [\n", "rules: []\n"] {
+        assert_eq!(fail(bad, App::default()), ImportIssue::Unreadable, "{bad}");
+    }
+    for (only_skipped, count) in [
+        ("name: value\n", 1),
+        ("dns: {nameserver: [private]}\n", 1),
+        ("rules: ['SUB-RULE,(NETWORK,tcp),private']\n", 1),
+        ("proxy-providers: {sub: {type: inline, payload: [{type: unknown}]}}\n", 1),
+        ("proxies: [{name: z, type: zerotier, network: abc}]\nntp: {enable: true}\n", 2),
+    ] {
+        assert_eq!(fail(only_skipped, App::default()), ImportIssue::Skipped(count), "{only_skipped}");
+    }
+    assert_eq!(ImportIssue::Skipped(2).to_string(), "已跳过 2 项界面不支持的设置");
+}
+
+#[test]
+fn leaves_out_nodes_the_editor_cannot_edit() {
+    let c = read0("proxies:\n  - {name: A, type: ss, plugin: unknown}\n  - {name: B, type: trojan, network: xhttp}\n  - {name: C, type: masque, network: ws}\n  - {name: D, type: http, dialer-proxy: null}\n  - {name: E, type: hysteria, protocol: tls}\n  - {name: F, type: rematch, target-sub-rule: a}\n  - {name: G, type: tailscale}\nproxy-groups: [{name: Pick, type: select, proxies: [A, B, C, D, external]}]\nrules: ['MATCH,A']\n");
+    assert_eq!(c.skipped, 7);
+    assert_eq!(c.proxies.iter().map(|m| Value::Mapping(m.clone())).collect::<Vec<_>>(), [y("{name: D, type: http}")]);
+    assert_eq!(strings(&c.proxy_groups[0]["proxies"]), ["A", "B", "C", "D", "external"]);
+    assert_eq!(c.rules, ["MATCH,A"]);
+    let inline = read0("proxy-providers:\n  local: {type: inline, payload: [{name: V, type: vmess, network: ws, dialer-proxy: Auto}, {name: Z, type: zerotier}]}\n");
+    assert_eq!(inline.skipped, 2);
+    assert_eq!(y(&inline.proxy_providers[0].content), y("{proxies: [{name: V, type: vmess, network: ws}]}"));
+}
+
+#[test]
+fn a_name_a_skipped_node_held_never_binds_to_an_app_proxy() {
+    let app = || App { proxies: vec!["{name: HK, type: http, server: old.example.com}"], ..Default::default() };
+    for link in [
+        "proxy-groups: [{name: G, type: select, proxies: [HK]}]",
+        "proxy-groups: [{name: G, type: select, default-selected: HK}]",
+        "proxy-groups: [{name: G, type: select, empty-fallback: HK}]",
+        "rules: ['MATCH,HK']",
+    ] {
+        let config = format!("proxies: [{{name: \" HK \", type: unknown}}]\n{link}\n");
+        assert_eq!(fail(&config, app()), ImportIssue::Proxy("HK".into()), "{link}");
+    }
+    assert_eq!(ImportIssue::Proxy("HK".into()).to_string(), "HK 是一个无效的代理");
+    // A generated name steps over the skipped one.
     let c = read_with(
-        "proxies:\n  - {name: Auto, type: ss, server: new.example.com}\n  - {name: TS, type: tailscale}\ndns:\n  nameserver:\n    - https://dns.example.com/dns-query#Auto\n    - tls://1.1.1.1#Auto&h3=true\n    - ts://TS\n    - https://dns.example.com/dns-query#DIRECT\n  nameserver-policy:\n    '+.example.com': https://dns.example.com/dns-query#Auto\n",
-        App {
-            proxies: vec!["{name: Auto, type: ss, server: old.example.com}", "{name: TS, type: ss, server: ts.example.com}"],
-            ..Default::default()
-        },
+        "proxies: [{name: \" HK-01 \", type: zerotier}]\nproxy-groups:\n  - {name: HK, type: select, proxies: [DIRECT]}\n  - {name: Pick, type: select, proxies: [HK, HK-01]}\nrules: ['MATCH,HK']\n",
+        app(),
     );
-    let dns = &c.overrides["dns"];
+    assert_eq!(c.skipped, 1);
+    assert_eq!(names(&c.proxy_groups), ["HK-02", "Pick"]);
+    assert_eq!(strings(&c.proxy_groups[1]["proxies"]), ["HK-02", "HK-01"]);
+    assert_eq!(c.rules, ["MATCH,HK-02"]);
+}
+
+#[test]
+fn only_a_use_that_would_bind_a_filtered_provider_is_refused() {
+    let source = "proxy-providers:\n  local: {type: inline, filter: dropped, payload: [{name: X, type: zerotier}]}\n  sub: {type: http, url: https://example.com, filter: retained}\nproxy-groups:\n  - name: Pick\n    type: select\n    proxies: [DIRECT, REJECT]\n    use: [sub, external]\n    use-position: {local: 1, sub: 0, external: 1}\n";
+    let app = || App { profiles: vec![("https://example.com", "local")], ..Default::default() };
+    let c = read_with(source, app());
+    assert_eq!(c.skipped, 1);
+    assert_eq!(strings(&c.proxy_groups[0]["use"]), ["local", "external"]);
+    assert_eq!(c.proxy_groups[0]["use-position"], y("{local: 0, external: 1}"));
+    assert_eq!(c.proxy_provider_options, vec![("local".to_string(), y("{filter: retained}").as_mapping().unwrap().clone())]);
+    let direct = source.replacen("use: [sub,", "use: [local,", 1);
+    assert_eq!(fail(&direct, app()), ImportIssue::Provider("local".into()));
+    assert_eq!(ImportIssue::Provider("local".into()).to_string(), "local 是一个无效的代理集");
+    let missing = read_with(&direct, App { profile_labels: vec!["local"], ..Default::default() });
+    assert_eq!(missing.skipped, 1);
+    assert_eq!(strings(&missing.proxy_groups[0]["use"]), ["local", "external"]);
+    assert!(missing.proxy_provider_options.is_empty());
+}
+
+#[test]
+fn keeps_only_editable_group_and_provider_settings() {
+    let c = read0("proxy-providers:\n  local: {type: file, filter: A, path: secret, interval: 60, override: {udp: false, extra: true}}\n  unused: {type: file, filter: B}\nproxy-groups:\n  - {name: Pick, type: select, use: [local], order: a, profileId: 5, memberLayout: [x], exclude-type: ss, strategy: invalid, policy-priority: skip, tolerance: bad}\n  - {name: Balance, type: load-balance, strategy: round-robin, hash-key: bad, proxies: [Pick], default-selected: Pick}\n");
+    assert_eq!(c.skipped, 0);
+    assert_eq!(Value::Mapping(c.proxy_groups[0].clone()), y("{name: Pick, type: select, use: [local], exclude-type: ss}"));
+    assert_eq!(Value::Mapping(c.proxy_groups[1].clone()), y("{name: Balance, type: load-balance, proxies: [Pick], strategy: round-robin}"));
+    assert_eq!(c.proxy_provider_options, vec![("local".to_string(), y("{filter: A, override: {udp: false}}").as_mapping().unwrap().clone())]);
+}
+
+#[test]
+fn refuses_a_fallback_or_rule_target_no_group_lists_at_its_position() {
     assert_eq!(
-        strings(&dns["nameserver"]),
-        [
-            "https://dns.example.com/dns-query#Auto-01",
-            "tls://1.1.1.1#Auto-01&h3=true",
-            "ts://TS-01",
-            "https://dns.example.com/dns-query#DIRECT"
-        ]
+        fail("proxies: [{name: A, type: ss}]\nproxy-groups: [null, {name: Pick, type: select, proxies: [DIRECT], empty-fallback: A}]\n", App::default()),
+        ImportIssue::Proxy("#2 Pick → A".into())
     );
-    assert_eq!(dns["nameserver-policy"], y("{'+.example.com': 'https://dns.example.com/dns-query#Auto-01'}"));
+    assert_eq!(
+        fail("proxies: [{name: A, type: http}]\nrules: ['SUB-RULE,(NETWORK,tcp),sub', 'MATCH,A']\n", App::default()),
+        ImportIssue::RuleType("#2 MATCH,A".into())
+    );
 }
 
 #[test]
-fn takes_the_sections_the_profile_can_hold() {
-    let c = read0("dns:\n  enable: true\n  enhanced-mode: fake-ip\n  nameserver: [https://dns.example.com/dns-query]\n  unknown-key: 1\nsniffer:\n  enable: true\n  sniff:\n    tls: {ports: [443]}\ntun:\n  enable: true\n  exclude-interface: [docker0]\n");
-    let o = &c.overrides;
-    assert_eq!(Value::Mapping(o.clone())["dns"], y("{enable: true, enhanced-mode: fake-ip, nameserver: ['https://dns.example.com/dns-query']}"));
-    assert_eq!(Value::Mapping(o.clone())["sniffer"], y("{enable: true, sniff: {tls: {ports: [443]}}}"));
-    assert_eq!(Value::Mapping(o.clone())["tun"], y("{exclude-interface: [docker0]}"));
-    assert!(!o.contains_key("ntp"));
+fn empty_credentials_only_reuse_the_same_definition() {
+    let node = "name: X, type: http, server: a.test, username: ''";
+    let app = || App { proxies: vec!["{name: X, type: http, server: a.test, username: ''}"], ..Default::default() };
+    let group = "proxy-groups: [{name: G, type: select, proxies: [X]}]";
+    assert!(read_with(&format!("proxies: [{{{node}}}]\n{group}\n"), app()).proxies.is_empty());
+    assert_eq!(read_with(&format!("proxies: [{{{node}, tls: true}}]\n{group}\n"), app()).proxies.len(), 1);
 }
 
 #[test]
-fn refuses_a_file_that_is_not_a_config() {
-    for bad in ["- a\n- b\n", "name: value\n", "proxies: [\n"] {
-        assert_eq!(read(bad.as_bytes(), &ImportApp::default()).unwrap_err(), ImportIssue::Unreadable, "{bad}");
+fn rejects_a_rule_set_label_the_rule_line_would_cut_short() {
+    let app = || App { rule_providers: vec![("https://r", "a,b")], ..Default::default() };
+    for rule in ["RULE-SET,r,DIRECT", "NOT,((RULE-SET,r)),DIRECT"] {
+        let config = format!("rule-providers: {{r: {{type: http, url: 'https://r'}}}}\nrules: ['{rule}']\n");
+        assert!(matches!(fail(&config, app()), ImportIssue::RuleType(_)), "{rule}");
     }
 }
 
@@ -377,10 +459,17 @@ fn refuses_a_rule_of_a_type_the_app_does_not_know() {
 }
 
 #[test]
-fn refuses_a_group_the_app_cannot_hold_naming_it() {
-    match read(b"proxy-groups:\n  - {name: Smart, type: smart}\n", &ImportApp::default()).unwrap_err() {
-        ImportIssue::Entry { item, .. } => assert_eq!(item, "Smart"),
-        other => panic!("{other:?}"),
+fn refuses_an_entry_the_app_cannot_hold_at_its_position() {
+    for source in [
+        "proxy-groups: [null, {name: bad, type: odd}]",
+        "proxy-groups: [null, {name: bad, type: relay}]",
+        "proxy-providers: {first: null, bad: {health-check: {enable: true, interval: []}}}",
+        "proxy-providers: {first: null, bad: {override: {udp: []}}}",
+    ] {
+        match fail(source, App::default()) {
+            ImportIssue::Entry { item, .. } => assert_eq!(item, "#2 bad", "{source}"),
+            other => panic!("{source}: {other:?}"),
+        }
     }
 }
 
@@ -396,7 +485,7 @@ fn unique_labels_and_free_names_follow_upstream_counters() {
 }
 
 #[test]
-fn apply_replaces_groups_rules_sets_and_override_sections_only() {
+fn apply_replaces_groups_rules_sets_and_clears_override_sections() {
     let plan = read0("rule-providers:
   web: {type: http, behavior: domain, url: 'https://example.invalid/w', path: ./w.yaml}
   local: {type: file, behavior: ipcidr, path: ./l.yaml}
@@ -422,7 +511,9 @@ rules: []
     let next = apply(&raw, &plan);
     assert_eq!(next["mode"], "rule");
     assert!(next.get("dns").is_none() && next.get("sub-rules").is_none());
-    assert_eq!(next["ntp"], y("{enable: true}"));
+    // ntp is counted, not imported.
+    assert!(next.get("ntp").is_none());
+    assert_eq!(plan.skipped, 1);
     assert_eq!(next["rules"], y("['RULE-SET,web,G', 'MATCH,G']"));
     // The sets are the app's; the profile keeps none of its own.
     assert!(next.get("rule-providers").is_none());

@@ -3804,6 +3804,9 @@ impl Worker {
         let mut app = crate::custom_import::ImportApp::default();
         for p in self.store.profiles()? {
             app.profile_labels.insert(p.name.clone());
+            if !p.custom {
+                app.provider_names.insert(p.name.clone());
+            }
             if !p.custom && p.remote() {
                 app.profile_sources.push((
                     crate::custom_import::ProviderSource {
@@ -3964,7 +3967,8 @@ impl Worker {
                 .iter_mut()
                 .find(|p| p.id == profile)
                 .context("配置不存在")?;
-            target.proxy_dialers = plan.dialers.iter().cloned().collect();
+            // importCustomProfile: the dialers are cleared, as the file's are skipped.
+            target.proxy_dialers.clear();
             let raw =
                 crate::store::validate_profile(&crate::profile_ops::raw(&self.store, profile)?)?;
             let next = serde_yaml::to_string(&crate::custom_import::apply(&raw, &plan))?;
@@ -3985,13 +3989,11 @@ impl Worker {
         }
         self.refresh_custom_view()?;
         self.configuration_saved = self.configuration_saved.wrapping_add(1);
-        if plan.dropped_sub_rules > 0 {
+        // custom.dart _import: customImportSkipped(count).
+        if plan.skipped > 0 {
             self.custom_import_prompt = vec![
                 "notice".into(),
-                format!(
-                    "自定义配置不支持子规则，已丢弃 {} 条 SUB-RULE 规则",
-                    plan.dropped_sub_rules
-                ),
+                format!("已跳过 {} 项界面不支持的设置", plan.skipped),
                 String::new(),
             ];
             self.custom_import_revision = self.custom_import_revision.wrapping_add(1);

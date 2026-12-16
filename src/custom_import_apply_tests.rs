@@ -1,6 +1,6 @@
 //! custom.dart _import / profiles.dart importCustomProfile against the owned
 //! core: replace confirmation, cancellation, the applied profile, providers
-//! saved as profiles, shared proxies and dialers, the dropped SUB-RULE notice
+//! saved as profiles, shared proxies, cleared dialers, the skipped notice
 //! and rollback when the core refuses the result. No remote URL is used.
 use super::*;
 use serde_yaml::Value;
@@ -47,7 +47,8 @@ fn custom_import_replaces_after_confirm_and_rolls_back_refused_results() {
     assert!(done.error_message.is_empty(), "{}", done.error_message);
     let notice = h.wait(|s| s.custom_import_revision > prompt.custom_import_revision);
     assert_eq!(notice.custom_import_prompt[0], "notice");
-    assert!(notice.custom_import_prompt[1].contains("已丢弃 1 条 SUB-RULE"));
+    // SG's dialer, the SUB-RULE line, and the sub-rules and dns sections.
+    assert_eq!(notice.custom_import_prompt[1], "已跳过 4 项界面不支持的设置");
 
     let y = yaml(&h, "profiles/2.yaml");
     let groups: Vec<_> = y["proxy-groups"].as_sequence().unwrap().iter().map(|g| g["name"].as_str().unwrap()).collect();
@@ -63,7 +64,7 @@ fn custom_import_replaces_after_confirm_and_rolls_back_refused_results() {
     let remote = sets.iter().find(|p| p.label == "remote-set").expect("remote-set is shared");
     assert_eq!(remote.url, "https://example.invalid/set.yaml");
     assert_eq!(remote.behavior, "domain");
-    assert_eq!(y["dns"], serde_yaml::from_str::<Value>("{enable: false, ipv6: false}").unwrap());
+    assert!(y.get("dns").is_none());
     assert_eq!(y["proxy-providers"]["inline"]["health-check"]["interval"], 300);
     assert!(y.get("sub-rules").is_none());
     let profiles = h.fixture.0.profiles().unwrap();
@@ -73,7 +74,7 @@ fn custom_import_replaces_after_confirm_and_rolls_back_refused_results() {
     let inline_yaml = yaml(&h, &format!("profiles/{}.yaml", inline.id));
     assert_eq!(inline_yaml["proxies"][0]["name"], "Inline A");
     let target = profiles.iter().find(|p| p.id == "2").unwrap();
-    assert_eq!(target.proxy_dialers.get("SG").map(String::as_str), Some("Relay"));
+    assert!(target.proxy_dialers.is_empty());
     assert!(done
         .settings
         .config_resources
@@ -98,8 +99,12 @@ fn custom_import_replaces_after_confirm_and_rolls_back_refused_results() {
     // A stale token is refused before reading.
     h.fail("custom-import-file", &[&source, "stale"]);
     // An unreadable file reports upstream's message.
-    std::fs::write(&bad, "name: value\n").unwrap();
+    std::fs::write(&bad, "- a\n").unwrap();
     let token = h.section("proxy-groups").configuration_custom_token;
     let unreadable = h.fail("custom-import-file", &[&bad.to_string_lossy(), &token]);
     assert!(unreadable.error_message.contains("此文件不是可导入的配置"), "{}", unreadable.error_message);
+    // A file holding only what the editor cannot hold says how much it left out.
+    std::fs::write(&bad, "name: value\ndns: {enable: true}\n").unwrap();
+    let skipped = h.fail("custom-import-file", &[&bad.to_string_lossy(), &token]);
+    assert!(skipped.error_message.contains("已跳过 2 项界面不支持的设置"), "{}", skipped.error_message);
 }
