@@ -186,6 +186,40 @@ pub fn probe_reply(item: &Value) -> Value {
     reply
 }
 
+/// The Go core's pure calls, which a short-lived core also serves, as
+/// Concord's method and params (shareLink.* became convert.*, the
+/// validators validate.*, file reads take a profile ref and inline output).
+pub fn pure_request(method: &str, arguments: &Value) -> Option<(&'static str, Value)> {
+    let path = || json!({"path": arguments["path"]});
+    Some(match method {
+        "shareLink.encode" => ("convert.encodeLinks", json!({"proxies": arguments["proxies"]})),
+        "shareLink.decode" => ("convert.decodeLinks", json!({"lines": arguments["lines"]})),
+        "proxy.validate" => ("validate.proxies", json!({"proxies": arguments["proxies"]})),
+        "filter.validate" => ("validate.filters", json!({"filters": arguments["filters"]})),
+        "ruleSet.dump" => ("ruleSet.dump", json!({"profile": path(), "output": {"inline": true}})),
+        "ruleSet.compile" => ("ruleSet.compile", json!({"name": arguments["name"], "url": arguments["url"]})),
+        "config.decrypt" => (
+            "config.decrypt",
+            json!({"profile": path(), "key": arguments["age-secret-key"], "output": {"inline": true}}),
+        ),
+        "proxy.convert" => ("convert.subscription", json!({"profile": path()})),
+        _ => return None,
+    })
+}
+
+/// A reply to `pure_request` in the shape the Go core gave it.
+pub fn pure_reply(method: &str, reply: Value) -> Value {
+    let field = match method {
+        "shareLink.encode" => "links",
+        "shareLink.decode" => "results",
+        "proxy.validate" | "filter.validate" => "issues",
+        "ruleSet.dump" | "config.decrypt" => "text",
+        "proxy.convert" => "proxies",
+        _ => return reply,
+    };
+    reply.get(field).cloned().unwrap_or(Value::Null)
+}
+
 /// A LogEntry as the log line the Go core's events gave the log page.
 pub fn log_line(entry: &Value) -> Option<String> {
     let text = entry["text"].as_str()?;
@@ -262,7 +296,7 @@ pub fn controller(endpoint: &str) -> anyhow::Result<String> {
 }
 
 #[cfg(windows)]
-pub use windows::{start, Client};
+pub use windows::{start, Client, OneShot};
 
 #[cfg(windows)]
 mod windows {
@@ -336,8 +370,23 @@ mod windows {
         /// The Go core's method names, mapped onto Concord's.
         pub fn call_checked(&self, method: &str, arguments: Value) -> std::result::Result<Value, CallError> {
             let core = &self.0.core;
+            if let Some((concord, params)) = pure_request(method, &arguments) {
+                return core.call(concord, params).map(|reply| pure_reply(method, reply));
+            }
             match method {
                 "config.update" => core.call("config.patch", patch_params(&arguments)),
+                // proxies.dart changeProxy: selectProxy, then closeConnections
+                // or resetNetwork; a delay test is delay.test.
+                "proxy.select" => core.call(
+                    "proxy.select",
+                    json!({"group": arguments["group-name"], "proxy": arguments["proxy-name"]}),
+                ),
+                "connection.closeAll" => core.call("connection.close", json!({"all": true})),
+                "connection.reset" => core.call("network.reset", json!({})),
+                "proxy.testDelay" => core.call(
+                    "delay.test",
+                    json!({"proxy": arguments["proxy-name"], "url": arguments["test-url"], "timeout": arguments["timeout"]}),
+                ),
                 "proxy.definition" => core.call("proxy.definition", arguments).map(|r| r["proxy"].clone()),
                 // Concord reads GeoIP from the MMDB and keeps no GeoIP.dat (GeoFile::ALL).
                 "geo.update" if arguments["type"] == "GEOIP" => Ok(json!({})),
@@ -454,6 +503,28 @@ mod windows {
     /// Starts a Concord core in `home`, applies `runtime` with the selections
     /// and starts its listeners (controller.dart setupConfig, setup.dart
     /// startEngine); its streams feed the returned events.
+    /// A short-lived core of our own for the pure calls when none runs, as
+    /// event_core::Helper is for the Go core: initialised, no config, no
+    /// listener; dropping it ends the process.
+    pub struct OneShot(Core);
+
+    impl OneShot {
+        pub fn start(executable: &Path, home: &Path) -> std::result::Result<Self, CallError> {
+            Core::start(executable, home).map(Self).map_err(|error| CallError::ipc(format!("{error:#}")))
+        }
+
+        pub fn call(&self, method: &str, arguments: Value) -> std::result::Result<Value, CallError> {
+            match pure_request(method, &arguments) {
+                Some((concord, params)) => self.0.call(concord, params).map(|reply| pure_reply(method, reply)),
+                None => Err(CallError::new(CallError::NOT_IMPLEMENTED, format!("Concord 辅助内核不提供 {method}"))),
+            }
+        }
+
+        pub fn alive(&mut self) -> bool {
+            self.0.alive()
+        }
+    }
+
     pub fn start(
         executable: &Path,
         home: &Path,
@@ -753,6 +824,22 @@ mod tests {
     }
 
     #[test]
+    fn pure_calls_take_concord_names_and_give_go_replies() {
+        let (method, params) = pure_request("shareLink.decode", &json!({"lines": ["a"]})).unwrap();
+        assert_eq!((method, params), ("convert.decodeLinks", json!({"lines": ["a"]})));
+        assert_eq!(pure_reply("shareLink.decode", json!({"results": [[{"name": "x"}]]})), json!([[{"name": "x"}]]));
+        let (method, params) = pure_request("config.decrypt", &json!({"path": "C:/p.yaml", "age-secret-key": "k"})).unwrap();
+        assert_eq!(method, "config.decrypt");
+        assert_eq!(params, json!({"profile": {"path": "C:/p.yaml"}, "key": "k", "output": {"inline": true}}));
+        assert_eq!(pure_reply("config.decrypt", json!({"text": "proxies: []"})), json!("proxies: []"));
+        assert_eq!(pure_request("proxy.convert", &json!({"path": "x"})).unwrap().0, "convert.subscription");
+        let issues = pure_reply("proxy.validate", json!({"issues": [{"index": 1, "message": "bad"}]}));
+        assert_eq!(crate::proxy_link::issue_at(&issues, 1).as_deref(), Some("bad"));
+        assert_eq!(pure_reply("ruleSet.compile", json!({"behavior": "domain", "format": "text"}))["format"], "text");
+        assert!(pure_request("core.init", &json!({})).is_none());
+    }
+
+    #[test]
     fn the_host_keeps_the_controller_out_of_the_profile() {
         let text = profile_text("mixed-port: 7890\nexternal-controller: 0.0.0.0:9090\nsecret: s\nproxies: []\n").unwrap();
         assert!(!text.contains("external-controller") && !text.contains("secret"));
@@ -822,6 +909,29 @@ mod tests {
         assert!(api.traffic(true).unwrap().is_some());
         let memory = api.memory_stats().unwrap();
         assert!(memory.rss > 0);
+        // proxies.dart changeProxy against the running core.
+        let picked = host.client.call("proxy.select", json!({"group-name": "Pick", "proxy-name": "REJECT"})).unwrap();
+        assert_eq!(picked["changed"], true, "{picked}");
+        host.client.call("connection.reset", Value::Null).unwrap();
+        host.client.call("connection.closeAll", Value::Null).unwrap();
+        let delay = host.client.call("proxy.testDelay", json!({"proxy-name": "REJECT", "test-url": "http://127.0.0.1:9/", "timeout": 500})).unwrap();
+        assert!(delay["value"].is_i64(), "{delay}");
+        // The pure calls the worker makes of a running core (helper_call).
+        let links = host.client.call("shareLink.encode", json!({"proxies": [
+            {"name": "Node A", "type": "trojan", "server": "example.invalid", "port": 443, "password": "fixture"}
+        ]})).unwrap();
+        let decoded = host.client.call("shareLink.decode", json!({"lines": [links[0].clone()]})).unwrap();
+        assert_eq!(decoded[0][0]["name"], "Node A", "{decoded}");
+        let issues = host.client.call("proxy.validate", json!({"proxies": [{"name": "bad", "server": "example.invalid", "port": 443}]})).unwrap();
+        assert!(crate::proxy_link::issue_at(&issues, 0).is_some(), "{issues}");
+        // ruleSet.compile writes the binary set beside the source; dump reads it back.
+        let rules = home.join("providers").join("rules");
+        std::fs::create_dir_all(&rules).unwrap();
+        std::fs::write(rules.join("t.yaml"), "payload:\n  - example.test\n").unwrap();
+        let info = host.client.call("ruleSet.compile", json!({"name": "t.yaml", "url": ""})).unwrap();
+        assert_eq!(info["behavior"], "domain", "{info}");
+        let dumped = host.client.call("ruleSet.dump", json!({"path": rules.join("t.yaml.mrs")})).unwrap();
+        assert!(dumped.as_str().is_some_and(|text| text.contains("example.test")), "{dumped}");
         // probe.services answers per service whatever the network does.
         let checked = host.client.call("probe.services", json!({"proxy-name": "DIRECT", "names": ["google"], "timeout": 1500})).unwrap();
         let answer = crate::service_probe::check_answer("google", &checked).expect("a google item");

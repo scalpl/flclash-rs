@@ -570,6 +570,10 @@ mod windows {
         method: &str,
         arguments: Value,
     ) -> std::result::Result<Value, CallError> {
+        // UPSTREAM_SYNC.md v0.9.6 stage 1: Concord serves these itself.
+        if let Some(concord) = crate::concord_host::executable() {
+            return crate::concord_host::OneShot::start(&concord, home)?.call(method, arguments);
+        }
         let (mut child, client, _events) = spawn(executable, home, "", "", 0, false)
             .map_err(|error| CallError::ipc(error.to_string()))?;
         let result = client
@@ -585,32 +589,44 @@ mod windows {
     /// them. No config is applied and no listener starts; dropping it ends
     /// the child process. `home` is a scratch directory the caller owns.
     pub struct Helper {
-        child: CoreChild,
-        client: Option<GoClient>,
+        go: Option<(CoreChild, GoClient)>,
+        concord: Option<crate::concord_host::OneShot>,
     }
     impl Helper {
         pub fn start(executable: &Path, home: &Path) -> std::result::Result<Self, CallError> {
+            // UPSTREAM_SYNC.md v0.9.6 stage 1: a Concord core in its place.
+            if let Some(concord) = crate::concord_host::executable() {
+                let core = crate::concord_host::OneShot::start(&concord, home)?;
+                return Ok(Self { go: None, concord: Some(core) });
+            }
             let (child, client, _events) = spawn(executable, home, "", "", 0, false)
                 .map_err(|error| CallError::ipc(error.to_string()))?;
-            let mut helper = Self { child, client: Some(client) };
+            let mut helper = Self { go: Some((child, client)), concord: None };
             helper.call("core.init", json!({"home-dir":home,"version":0}))?;
             Ok(helper)
         }
         pub fn call(&mut self, method: &str, arguments: Value) -> std::result::Result<Value, CallError> {
-            match &self.client {
-                Some(client) => client.call_checked(method, arguments),
-                None => Err(CallError::ipc("辅助内核已结束")),
+            match (&self.concord, &self.go) {
+                (Some(core), _) => core.call(method, arguments),
+                (None, Some((_, client))) => client.call_checked(method, arguments),
+                (None, None) => Err(CallError::ipc("辅助内核已结束")),
             }
         }
         pub fn alive(&mut self) -> bool {
-            matches!(self.child.try_wait(), Ok(None))
+            match (&mut self.concord, &mut self.go) {
+                (Some(core), _) => core.alive(),
+                (None, Some((child, _))) => matches!(child.try_wait(), Ok(None)),
+                (None, None) => false,
+            }
         }
     }
     impl Drop for Helper {
         fn drop(&mut self) {
-            self.client.take();
-            let _ = self.child.kill();
-            let _ = self.child.wait();
+            if let Some((mut child, client)) = self.go.take() {
+                drop(client);
+                let _ = child.kill();
+                let _ = child.wait();
+            }
         }
     }
     /// core/config.go handleDecryptConfig (`config.decrypt`).
