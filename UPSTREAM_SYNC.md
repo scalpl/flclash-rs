@@ -628,3 +628,4 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 阶段 2 进展（2026-12-16）：
 - 订阅更新保护（`7e648b0c` profiles.dart saveContent / updateProfiles）：下载期间保存配置文件不再被拒绝，保存后结束该配置正在进行或等待的更新（`subscriptions::Jobs::supersede`），迟到的下载被丢弃、不覆盖新内容；“全部更新”同时启动（上限沿用 maxConcurrentImports 4，原版不设上限），运行中再按无效，失败项全部结束后一并提示。
+- 测速（`bf11949a` proxies.dart proxyDelayTest / _runDelayTests）：点单个节点测速不再排在已排队的测试之后（`delay::State::start_now`），该节点已在排队或测试中时保持原位；同一节点与地址在各次请求间只测一次、并发上限 32、结果逐个到达，此前已与原版一致。大策略组的名称索引与排序键（`proxy_index.dart`）、组列表偏移与边缘渐隐绘制属 Flutter 渲染优化，本程序按需刷新原生列表，不移植。

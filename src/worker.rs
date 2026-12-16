@@ -3204,11 +3204,10 @@ impl Worker {
                     .resolve(&self.proxies["proxies"], name, a)
                     .0;
                 let api = self.api()?.clone();
-                self.delays.start(
+                self.delays.start_now(
                     &format!("node:{}\0{}", target.url, target.name),
-                    vec![target],
+                    target,
                     api,
-                    false,
                     self.settings.proxy_behavior.delay_timeout,
                 );
                 return Ok(());

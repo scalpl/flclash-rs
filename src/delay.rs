@@ -146,6 +146,18 @@ impl State {
         self.stable.clear();
         self.http_seen.clear();
     }
+    /// One node's test, as upstream v0.9.6 runs a tap: it does not wait behind
+    /// the queued tests, unless that node is already queued or running.
+    pub fn start_now(&mut self, key: &str, target: Target, api: Api, timeout: u64) {
+        if target.name.is_empty() || self.testing_group(key) {
+            return;
+        }
+        self.batches
+            .insert(key.into(), HashSet::from([target.clone()]));
+        if self.pending.insert(target.clone()) {
+            self.spawn(target, api, timeout);
+        }
+    }
     pub fn start(
         &mut self,
         group: &str,
@@ -184,18 +196,21 @@ impl State {
             let Some((target, api, timeout)) = self.queued.pop_front() else {
                 break;
             };
-            let tx = self.tx.clone();
-            let generation = self.generation;
-            self.running.insert((generation, target.clone()));
-            std::thread::spawn(move || {
-                let result = api.probe(&target.name, &target.url, timeout).ok().flatten();
-                let _ = tx.send(Completed {
-                    generation,
-                    target,
-                    result,
-                });
-            });
+            self.spawn(target, api, timeout);
         }
+    }
+    fn spawn(&mut self, target: Target, api: Api, timeout: u64) {
+        let tx = self.tx.clone();
+        let generation = self.generation;
+        self.running.insert((generation, target.clone()));
+        std::thread::spawn(move || {
+            let result = api.probe(&target.name, &target.url, timeout).ok().flatten();
+            let _ = tx.send(Completed {
+                generation,
+                target,
+                result,
+            });
+        });
     }
     pub fn tick(&mut self) -> bool {
         let completed: Vec<_> = self.rx.try_iter().collect();
@@ -342,6 +357,37 @@ mod tests {
     }
     use super::*;
     use serde_json::json;
+    #[test]
+    fn a_tapped_node_does_not_wait_behind_queued_tests() {
+        let mut s = State::default();
+        let url = "https://example.invalid/";
+        for n in 0..CONCURRENCY {
+            s.running.insert((
+                0,
+                Target {
+                    name: format!("held-{n}"),
+                    url: url.into(),
+                },
+            ));
+        }
+        let api = crate::api::Api::new("http://127.0.0.1:1", "").unwrap();
+        let queued = Target {
+            name: "queued".into(),
+            url: url.into(),
+        };
+        s.start("g", vec![queued.clone()], api.clone(), true, 500);
+        assert_eq!(s.phase(&queued), "queued");
+        s.start_now("node:queued", queued.clone(), api.clone(), 500);
+        assert_eq!(s.phase(&queued), "queued", "an already queued node keeps its place");
+        let tapped = Target {
+            name: "tapped".into(),
+            url: url.into(),
+        };
+        s.start_now("node:tapped", tapped.clone(), api, 500);
+        assert_eq!(s.phase(&tapped), "running");
+        assert_eq!(s.queued.len(), 1);
+        assert!(s.testing_group("node:tapped"));
+    }
     #[test]
     fn health_notifications_coalesce_by_url_without_touching_history_queue() {
         let mut q = Events::default();
