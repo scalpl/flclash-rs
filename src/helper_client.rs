@@ -13,7 +13,7 @@ pub const HELPER_NAME: &str = "FlClashRSHelper.exe";
 /// helper/service.rs PORT_KEY, under the FlClashRSHelperService registration.
 const PORT_KEY: &str = r"SYSTEM\CurrentControlSet\Services\FlClashRSHelperService\Runtime";
 const PROTOCOL_VERSION_HEADER: &str = "x-flclash-helper-protocol";
-const PROTOCOL_VERSION: &str = "8";
+const PROTOCOL_VERSION: &str = "9";
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(300);
 const PING_TIMEOUT: Duration = Duration::from_secs(2);
 /// /start hashes the whole core before spawning it, and Smart App Control adds
@@ -333,11 +333,11 @@ mod tests {
     #[test]
     fn ready_only_for_this_protocol_core_and_installed_copy() {
         let expected = Path::new(r"C:\Program Files\FlClash-RS\Helper\FlClashRSHelper.exe");
-        let ok = reply(200, Some("8"), r"c:\program files\flclash-rs\helper\FlClashRSHelper.exe");
+        let ok = reply(200, Some("9"), r"c:\program files\flclash-rs\helper\FlClashRSHelper.exe");
         assert_eq!(readiness_from(&ok, Some(expected)), Readiness::Ready);
-        assert!(matches!(readiness_from(&reply(200, Some("7"), r"C:\x"), Some(expected)), Readiness::NotReady(_)));
-        assert!(matches!(readiness_from(&reply(200, Some("8"), r"C:\Users\me\FlClashRSHelper.exe"), Some(expected)), Readiness::NotReady(_)));
-        let mismatch = reply(409, Some("8"), r#"{"code":"coreSha256Mismatch","message":"x"}"#);
+        assert!(matches!(readiness_from(&reply(200, Some("8"), r"C:\x"), Some(expected)), Readiness::NotReady(_)));
+        assert!(matches!(readiness_from(&reply(200, Some("9"), r"C:\Users\me\FlClashRSHelper.exe"), Some(expected)), Readiness::NotReady(_)));
+        let mismatch = reply(409, Some("9"), r#"{"code":"coreSha256Mismatch","message":"x"}"#);
         assert_eq!(readiness_from(&mismatch, Some(expected)), Readiness::NotReady("助手登记的内核与当前内核不同".into()));
         assert!(matches!(readiness_from(&ok, None), Readiness::NotReady(_)));
     }
@@ -449,6 +449,80 @@ mod tests {
         // Nothing runs under that session any more.
         let crate::event_core::CoreChild::Helper { session, .. } = &child else { unreachable!() };
         assert_eq!(stop(session), Ok(false));
+        TEST_PORT.set(None);
+    }
+
+    /// The same console-mode helper starting a Concord core (protocol 9 hands
+    /// it the session on stdin), driven through concord_host as the worker does.
+    #[test]
+    #[ignore = "requires FLCLASH_RS_CONCORD and a built FlClashRSHelper.exe"]
+    fn the_helper_starts_a_concord_core_with_its_token() {
+        use std::io::BufRead;
+        let Some(core) = crate::concord_host::executable() else {
+            eprintln!("FLCLASH_RS_CONCORD is not set");
+            return;
+        };
+        let built = std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join(HELPER_NAME);
+        assert!(built.is_file(), "build the helper first: cargo build --bin FlClashRSHelper");
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("flclash-helper-concord-{stamp}"));
+        let home = root.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        let helper = root.join(HELPER_NAME);
+        std::fs::copy(&built, &helper).unwrap();
+        // helper/service.rs install copies the given core under this name.
+        std::fs::copy(&core, root.join("FlClashCore.exe")).unwrap();
+        let digest = core_sha256(&core).unwrap();
+        let sid = {
+            let output = std::process::Command::new("whoami").arg("/user").arg("/fo").arg("csv").arg("/nh").output().unwrap();
+            let text = String::from_utf8_lossy(&output.stdout).to_string();
+            text.trim().rsplit(',').next().unwrap().trim_matches('"').to_string()
+        };
+        let mut server = std::process::Command::new(&helper)
+            .args(["serve", "--owner-sid", &sid, "--core-sha256", &digest])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        struct Cleanup(std::process::Child, PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+                let _ = std::fs::remove_dir_all(&self.1);
+            }
+        }
+        let mut line = String::new();
+        std::io::BufReader::new(server.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        let _cleanup = Cleanup(server, root.clone());
+        let port: u16 = line.trim().strip_prefix("port ").unwrap().parse().unwrap();
+        TEST_PORT.set(Some(port));
+        assert_eq!(readiness_at(&core, Some(&helper)), Readiness::Ready);
+
+        let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (mixed, control) = (free(), free());
+        let runtime = home.join("runtime.yaml");
+        std::fs::write(&runtime, format!("proxies: []\nrules: ['MATCH,DIRECT']\nmixed-port: {mixed}\nallow-lan: false\n")).unwrap();
+        let endpoint = format!("http://127.0.0.1:{control}");
+        let host = crate::concord_host::start(&core, &home, &runtime, &endpoint, "fixture-secret", json!({}), crate::delay::TIMEOUT, true)
+            .unwrap_or_else(|error| {
+                let logs = request("GET", "/logs", None, PING_TIMEOUT).map(|reply| reply.body);
+                panic!("{error:#}; helper logs: {logs:?}")
+            });
+        let mut child = host.child;
+        assert!(child.through_helper(), "the core came from the helper");
+        let crate::event_core::CoreChild::Helper { pid, .. } = child else { unreachable!() };
+        assert!(process_alive(pid));
+        let api = crate::api::Api::new(&endpoint, "fixture-secret").unwrap().with_events(host.client.clone());
+        assert!(api.get(&["version"]).is_ok());
+        // TUN goes through config.patch; this account cannot create the adapter,
+        // so only the call's routing is checked, not the adapter.
+        let _ = api.patch(json!({"tun": {"enable": false}}));
+        drop(api);
+        drop(host.client);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(!process_alive(pid));
         TEST_PORT.set(None);
     }
 

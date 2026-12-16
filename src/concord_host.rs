@@ -160,6 +160,32 @@ pub fn core_event(event: &Value) -> CoreEvent {
     }
 }
 
+/// The Go core's `probe.services` / `probe.outboundIp` arguments as
+/// Concord's (ServicesParams / OutboundIpParams): the proxy under `proxy`,
+/// empty for the route the rules pick.
+pub fn probe_params(arguments: &Value) -> Value {
+    let mut params = arguments.clone();
+    if let Some(map) = params.as_object_mut() {
+        let proxy = map.remove("proxy-name").unwrap_or_else(|| Value::String(String::new()));
+        map.insert("proxy".into(), proxy);
+    }
+    params
+}
+
+/// A ServiceItem or OutboundIp under the Go reply's route stamp keys; Concord
+/// reports no route hits, so a changed route reprobes instead of verifying.
+pub fn probe_reply(item: &Value) -> Value {
+    let mut reply = item.clone();
+    if let Some(map) = reply.as_object_mut() {
+        for (from, to) in [("epoch", "core-epoch"), ("version", "route-version"), ("checkedAt", "checked-at")] {
+            if let Some(value) = map.remove(from) {
+                map.insert(to.into(), value);
+            }
+        }
+    }
+    reply
+}
+
 /// A LogEntry as the log line the Go core's events gave the log page.
 pub fn log_line(entry: &Value) -> Option<String> {
     let text = entry["text"].as_str()?;
@@ -242,7 +268,7 @@ pub use windows::{start, Client};
 mod windows {
     use super::*;
     use crate::concord_core::{CallError, Core, Subscription, WatchEvent};
-    use crate::event_core::{CoreChild, Event, Host};
+    use crate::event_core::{Event, Host};
     use anyhow::{bail, Result};
     use std::{
         collections::VecDeque,
@@ -338,6 +364,10 @@ mod windows {
                     .ok()
                     .and_then(|stamp| stamp.as_ref().and_then(route_state))
                     .ok_or_else(|| CallError::new("unavailable", "Concord 内核尚未报告路由状态")),
+                "probe.services" => core
+                    .call("probe.services", probe_params(&arguments))
+                    .map(|list| Value::Array(list["items"].as_array().into_iter().flatten().map(probe_reply).collect())),
+                "probe.outboundIp" => core.call("probe.outboundIp", probe_params(&arguments)).map(|ip| probe_reply(&ip)),
                 // MITM and the rest call Concord's own methods by name.
                 _ if method.starts_with("mitm.") => core.call(method, arguments),
                 _ => Err(CallError::new(CallError::NOT_IMPLEMENTED, format!("Concord 内核尚未接入 {method}"))),
@@ -432,9 +462,9 @@ mod windows {
         secret: &str,
         selected: Value,
         probe_timeout: u64,
+        through_helper: bool,
     ) -> Result<Host> {
-        let mut core = Core::start(executable, home)?;
-        let mut child = core.take_child().ok_or_else(|| anyhow::anyhow!("Concord 内核进程缺失"))?;
+        let (core, mut child) = Core::launch(executable, home, through_helper)?;
         let session = Arc::new(Session {
             core,
             home: home.to_owned(),
@@ -464,7 +494,7 @@ mod windows {
         })();
         match opened {
             Ok(events) => Ok(Host {
-                child: CoreChild::Direct(child),
+                child,
                 client: crate::event_core::Client::Concord(client),
                 events,
             }),
@@ -705,6 +735,24 @@ mod tests {
     }
 
     #[test]
+    fn probes_take_concord_arguments_and_give_go_stamps() {
+        let services = crate::service_probe::check_arguments("netflix", true);
+        assert_eq!(probe_params(&services), json!({"proxy":"", "names":["netflix"], "timeout": services["timeout"]}));
+        let ip = probe_params(&crate::service_probe::ip_arguments("JP-02"));
+        assert_eq!(ip["proxy"], "JP-02");
+        assert!(ip.get("proxy-name").is_none());
+        let item = json!({"name":"netflix","status":"available","region":"JP","delay":80,"chains":["JP-02"],"checkedAt":5,"epoch":2,"version":9});
+        let reply = Value::Array(vec![probe_reply(&item)]);
+        let answer = crate::service_probe::check_answer("netflix", &reply).unwrap();
+        assert_eq!((answer.core_epoch, answer.version), (Some(2), Some(9)));
+        assert!(answer.hits.is_empty());
+        let outbound = probe_reply(&json!({"url":"https://ipinfo.io/json","body":"{\"ip\":\"198.51.100.1\",\"country\":\"JP\"}","delay":5,"chains":["JP-02"],"epoch":2,"version":9}));
+        let answers = crate::service_probe::ip_answers("JP-02", &outbound);
+        assert_eq!(answers["JP-02"].value.as_ref().unwrap().ip, "198.51.100.1");
+        assert_eq!(answers["JP-02"].version, Some(9));
+    }
+
+    #[test]
     fn the_host_keeps_the_controller_out_of_the_profile() {
         let text = profile_text("mixed-port: 7890\nexternal-controller: 0.0.0.0:9090\nsecret: s\nproxies: []\n").unwrap();
         assert!(!text.contains("external-controller") && !text.contains("secret"));
@@ -735,7 +783,7 @@ mod tests {
         )
         .unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", json!({"Pick":"DIRECT"}), 2000).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", json!({"Pick":"DIRECT"}), 2000, false).unwrap();
         let api = crate::api::Api::new(&endpoint, "s3cret").unwrap().with_events(host.client.clone());
         let proxies = api.get(&["proxies"]).unwrap();
         assert_eq!(proxies["proxies"]["Pick"]["now"], "DIRECT", "{}", proxies["proxies"]["Pick"]);
@@ -774,6 +822,11 @@ mod tests {
         assert!(api.traffic(true).unwrap().is_some());
         let memory = api.memory_stats().unwrap();
         assert!(memory.rss > 0);
+        // probe.services answers per service whatever the network does.
+        let checked = host.client.call("probe.services", json!({"proxy-name": "DIRECT", "names": ["google"], "timeout": 1500})).unwrap();
+        let answer = crate::service_probe::check_answer("google", &checked).expect("a google item");
+        assert!(answer.core_epoch.is_some() && answer.version.is_some(), "{checked}");
+        assert!(host.client.call("route.watch", json!({"watch": true})).unwrap()["route-version"].is_u64());
         host.client.call("log.start", Value::Null).unwrap();
         host.client.call("log.stop", Value::Null).unwrap();
         drop(api);

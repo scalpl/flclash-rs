@@ -1409,12 +1409,20 @@ impl Worker {
     /// on: the helper is installed with one UAC prompt if it is not ready;
     /// a refusal turns the switch off (tunAuthorizationFailed) and the core
     /// starts without it.
+    /// The core the helper is installed for and starts: Concord behind the
+    /// stage 1 switch (UPSTREAM_SYNC.md), otherwise the Go event core.
+    fn event_core_executable(&self) -> Result<std::path::PathBuf> {
+        match crate::concord_host::executable() {
+            Some(concord) => Ok(concord),
+            None => crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包"),
+        }
+    }
     fn authorize_tun(&mut self) -> Result<()> {
         if !self.settings.network.tun_enable || crate::platform::is_elevated() {
             return Ok(());
         }
         let authorized = if self.settings.event_core {
-            crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包").and_then(|core| crate::helper_client::authorize(&core).map(|_| ()))
+            self.event_core_executable().and_then(|core| crate::helper_client::authorize(&core).map(|_| ()))
         } else {
             Err(anyhow::anyhow!("自定义 mihomo 内核需以管理员身份运行本程序"))
         };
@@ -2003,8 +2011,10 @@ impl Worker {
                     );
                 }
                 // UPSTREAM_SYNC.md v0.9.6 stage 1: FLCLASH_RS_CONCORD starts
-                // Concord in the Go event core's place, without the helper.
+                // Concord in the Go event core's place.
                 if let Some(executable) = crate::concord_host::executable().filter(|_| self.settings.event_core) {
+                    let through_helper = crate::helper_client::readiness(&executable)
+                        == crate::helper_client::Readiness::Ready;
                     let host = crate::concord_host::start(
                         &executable,
                         &self.store.dir,
@@ -2013,6 +2023,7 @@ impl Worker {
                         &self.settings.secret,
                         json!(self.selected_for(&self.settings.active_profile)?),
                         self.settings.proxy_behavior.delay_timeout,
+                        through_helper,
                     )?;
                     api = api.with_events(host.client.clone());
                     self.native = Some(host.client);
@@ -2115,11 +2126,8 @@ impl Worker {
                 // tunAuthorizationFailed.
                 let direct = self.child.as_ref().is_some_and(|child| !child.through_helper());
                 let mut restarted = false;
-                // Concord has no helper launch yet (stage 1): it needs this
-                // program elevated, and an unelevated one is refused below.
-                let concord = self.native.as_ref().is_some_and(|core| core.is_concord());
-                if !enabled && direct && self.settings.event_core && !concord && !crate::platform::is_elevated() {
-                    let core = crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包")?;
+                if !enabled && direct && self.settings.event_core && !crate::platform::is_elevated() {
+                    let core = self.event_core_executable()?;
                     if let Err(error) = crate::helper_client::authorize(&core) {
                         bail!("虚拟网卡授权失败，已关闭。{error:#}");
                     }

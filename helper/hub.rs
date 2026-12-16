@@ -26,7 +26,9 @@ pub const CORE_NAME: &str = "FlClashCore.exe";
 /// event_core.rs names its pipe this way; the session is the 32-hex suffix.
 const CORE_PIPE_PREFIX: &str = r"\\.\pipe\FlClashRS-";
 const PROTOCOL_VERSION_HEADER: &str = "x-flclash-helper-protocol";
-const PROTOCOL_VERSION: &str = "8";
+// 9: the session ID also goes to the Core on its standard input, the IPC
+// token a Concord core reads (upstream v0.9.6 core.rs hand_over_session).
+const PROTOCOL_VERSION: &str = "9";
 const LOG_CAPACITY: usize = 100;
 const MAX_REQUEST_BODY_BYTES: usize = 4096;
 const MAX_HEADER_BYTES: usize = 16 * 1024;
@@ -426,7 +428,7 @@ impl Hub {
         let spawned = Command::new(&path)
             .current_dir(path.parent().unwrap_or(Path::new(".")))
             .arg(address)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .creation_flags(CREATE_NO_WINDOW)
@@ -456,6 +458,9 @@ impl Hub {
                 hub.reap(&session);
             });
         }
+        // hand_over_session: one line, then the pipe closes, so the token is
+        // never in the argument list; a core that does not read it ignores it.
+        let token = child.stdin.take().map(|mut stdin| writeln!(stdin, "{session_id}"));
         *managed = match ManagedCore::adopt(session_id.to_string(), child) {
             Ok(core) => Some(core),
             Err(error) => {
@@ -463,6 +468,9 @@ impl Hub {
                 return Response::error("internalError", format!("Core confinement failed: {error}"), 500);
             }
         };
+        if let Some(Err(error)) = token {
+            self.log(format!("Helper could not hand the session to the Core: {error}"));
+        }
         Response::json(&StartResponse { session_id: session_id.into(), pid }, 200)
     }
 

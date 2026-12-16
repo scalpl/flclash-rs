@@ -170,7 +170,8 @@ pub use windows::{Core, Subscription};
 #[cfg(windows)]
 mod windows {
     use super::*;
-    use anyhow::{anyhow, bail, Context, Result};
+    use crate::event_core::CoreChild;
+    use anyhow::{bail, Context, Result};
     use std::{
         fs,
         io::{self, Read, Write},
@@ -346,7 +347,7 @@ mod windows {
     }
 
     pub struct Core {
-        /// Until a host takes it to manage the process itself (`take_child`).
+        /// The process `start` launched; `launch` hands it to its caller instead.
         child: Option<Child>,
         inner: Arc<Inner>,
         reader: Option<thread::JoinHandle<()>>,
@@ -356,26 +357,56 @@ mod windows {
     impl Core {
         /// launcher.dart DirectCoreLauncher: `core <address>`, the token on stdin,
         /// stderr kept in `core.log`; then hello and init as rpc_core_api.dart does.
+        /// The core's process stays with the returned core.
         pub fn start(executable: &Path, home: &Path) -> Result<Self> {
+            let (mut core, child) = Self::launch(executable, home, false)?;
+            if let CoreChild::Direct(child) = child {
+                core.child = Some(child);
+            }
+            Ok(core)
+        }
+
+        /// The core and its process for a host that manages it: started by this
+        /// program, or with system rights by the helper service when
+        /// `through_helper` (HelperLauncher, which hands the token over stdin
+        /// itself); a helper refusal before it spawned anything falls back to a
+        /// direct start as FallbackCoreLauncher does.
+        pub fn launch(executable: &Path, home: &Path, through_helper: bool) -> Result<(Self, CoreChild)> {
             let token = crate::credentials::random_secret()?[..crate::concord_ipc::TOKEN_LEN].to_string();
-            let name = format!(r"\\.\pipe\FlClashRS-concord-{token}");
+            // The helper starts only cores dialing \\.\pipe\FlClashRS-<session>.
+            let name = format!(r"\\.\pipe\FlClashRS-{token}");
             let pipe = create_pipe(&name)?;
             fs::create_dir_all(home)?;
-            let log = fs::OpenOptions::new().create(true).append(true).open(home.join("core.log"))?;
-            let mut child = Command::new(executable)
-                .arg(&name)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::from(log))
-                .creation_flags(0x08000000)
-                .spawn()
-                .map_err(|error| crate::launch_policy::explain(error, executable, "无法启动 Concord 内核"))?;
-            let opened = (|| -> Result<(Arc<Inner>, thread::JoinHandle<()>)> {
-                {
-                    let mut stdin = child.stdin.take().context("内核没有标准输入")?;
-                    // A core that exited before reading it is reported by its exit.
-                    let _ = writeln!(stdin, "{token}");
+            let direct = || -> Result<CoreChild> {
+                let log = fs::OpenOptions::new().create(true).append(true).open(home.join("core.log"))?;
+                let mut child = Command::new(executable)
+                    .arg(&name)
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::from(log))
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .map_err(|error| crate::launch_policy::explain(error, executable, "无法启动 Concord 内核"))?;
+                let mut stdin = child.stdin.take().context("内核没有标准输入")?;
+                // A core that exited before reading it is reported by its exit.
+                let _ = writeln!(stdin, "{token}");
+                Ok(CoreChild::Direct(child))
+            };
+            let mut child = if through_helper {
+                match crate::helper_client::start(&name, &token) {
+                    Ok(pid) => CoreChild::Helper { pid, session: token.clone(), exited: false },
+                    Err(error) => {
+                        let _ = crate::helper_client::stop(&token);
+                        if !error.before_spawn() {
+                            return Err(error.into());
+                        }
+                        direct()?
+                    }
                 }
+            } else {
+                direct()?
+            };
+            let opened = (|| -> Result<(Arc<Inner>, thread::JoinHandle<()>)> {
                 let started = Instant::now();
                 loop {
                     if unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) } != 0 {
@@ -417,7 +448,7 @@ mod windows {
                     return Err(error);
                 }
             };
-            let mut core = Core { child: Some(child), inner, reader: Some(reader), hello: Value::Null };
+            let mut core = Core { child: None, inner, reader: Some(reader), hello: Value::Null };
             let hello = core.call(
                 "core.hello",
                 json!({"protocol":{"min":PROTOCOL,"max":PROTOCOL},"client":{"name":"flclash-rs","version":env!("CARGO_PKG_VERSION")}}),
@@ -426,8 +457,13 @@ mod windows {
                 core.hello = hello;
                 core.call("core.init", json!({"home":home}))
             });
-            init.map_err(|error| anyhow!("Concord 内核初始化失败：{}", error.message))?;
-            Ok(core)
+            if let Err(error) = init {
+                drop(core);
+                let _ = child.kill();
+                let _ = child.wait();
+                bail!("Concord 内核初始化失败：{}", error.message);
+            }
+            Ok((core, child))
         }
 
         pub fn call(&self, method: &str, params: Value) -> std::result::Result<Value, CallError> {
@@ -452,12 +488,6 @@ mod windows {
         pub fn alive(&mut self) -> bool {
             let running = self.child.as_mut().is_none_or(|child| matches!(child.try_wait(), Ok(None)));
             running && !self.inner.quit.load(Ordering::Relaxed)
-        }
-
-        /// The core's process, for a host that stops and waits on it itself;
-        /// dropping the core then only ends the session.
-        pub fn take_child(&mut self) -> Option<Child> {
-            self.child.take()
         }
     }
 

@@ -255,9 +255,6 @@ mod windows {
     }
 
     impl Client {
-        pub fn is_concord(&self) -> bool {
-            matches!(self, Self::Concord(_))
-        }
         pub fn take_logs(&self) -> Vec<String> {
             either!(self, c => c.take_logs())
         }
@@ -805,9 +802,6 @@ mod windows {
 pub struct Client;
 #[cfg(not(windows))]
 impl Client {
-    pub fn is_concord(&self) -> bool {
-        false
-    }
     pub fn set_probe_timeout(&self, _: u64) -> Result<()> {
         bail!("当前事件内核适配仅支持 Windows")
     }
