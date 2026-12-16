@@ -17,9 +17,9 @@
 
 验证入口：`cargo test --offline --locked -- --include-ignored --test-threads=1`，`--render-configuration-preview`、`--render-layout-preview`。`configuration_tests.rs` 组合检查规则 / 脚本 / 共享节点 / 关联订阅 / 文件锁失败回退 / 备份重名 / HTTP 403 与超大响应 / 并发编辑。离屏预览包含真实点击断言与深浅色、窄窗口；不操作用户桌面。
 
-## 原生节点表单（custom_proxies.dart _EditCustomProxyView）
+## 原生节点表单（v0.9.6 custom_proxy_edit.dart / custom_proxy_fields.dart）
 
-`src/proxy_schema.rs` 移植原版 `clash_config.dart` 的 28 种协议类型、85 个 ProxyField 路径 / 类型、必填键、表单字段、账户键、可选项、选项值和大小写无关的嵌套路径编辑。`src/proxy_form.rs` 移植编辑页：基础信息（名称、代理类型、服务器、端口、非凭据字段、UDP）、EasyTier 的网络分区、认证、选项（已显示选项可移除，“添加设置项”按认证 / 传输协议 / TLS / 其他 / 连接分组）；改类型保留同义值、改值移除失效选项并为新解锁的选项加行；名称为空 / 内置名 / 与其它共享节点或任一自定义配置策略组重名的提示沿用原版文案。自定义配置“本地节点”的新增与编辑默认打开表单，可与代码互切；每次修改同步回代码，保存仍走原有真实内核校验的 custom-save。
+`src/proxy_schema.rs` 移植原版 v0.9.6 `clash_config.dart` 的 28 种协议类型（新增 naive，去掉改由 Tailscale 页管理的 tailscale）、251 个 ProxyField 路径 / 类型（含 OpenVPN、NaiveProxy、gRPC / XHTTP、ECH、smux、Realm 等字段，证书与私钥两种类型）、必填键、表单字段、账户键、可选项、选项值、选插件时补上插件模式、改类型时由读取同一键的字段判定（_judgesKey），以及大小写无关的嵌套路径编辑。`src/proxy_form.rs` 移植编辑页：基础信息（名称、代理类型、服务器、端口、非凭据字段、UDP）、EasyTier 的网络分区、认证、选项（已显示选项可移除，“添加设置项”按认证 / 传输协议 / TLS / 其他 / 连接分组）；改类型保留同义值、改值移除失效选项并为新解锁的选项加行（标为 extra 的选项只进“添加设置项”，不自动加行）；证书与私钥字段直接在行内粘贴全文，单行时按文件路径去掉首尾空白（原版 ProxyPemView 为推入页面，显示“已设置”）；名称为空 / 内置名 / 与其它共享节点或任一自定义配置策略组重名的提示沿用原版文案。自定义配置“本地节点”的新增与编辑默认打开表单，可与代码互切；每次修改同步回代码，保存仍走原有真实内核校验的 custom-save。
 
 列表与键值字段按 _buildListItem / _buildMapItem 显示“无 / N 项”，点击进入独立页面（_ProxyValuesView / _ProxyEntriesView）：逐项添加 / 编辑（showListEntryDialog：单值、长度按 ProxyField.maxLength、不重复；_MapEntryForm：键 64 字符、键忽略大小写不重复且不能占用自有字段的键，如 ws-opts.headers 的 Host）、快速编辑（每行一项或“键: 值”，逐行问题最多三条，保留键报“X当前已存在”）、搜索、右键多选与全选 / 删除（“确定删除选中的X吗？”）、拖动排序；每次修改直接写入表单。与原版的适配差异：页面是节点表单上的覆盖层而非推入路由；选择项用原生下拉而非选择面板；只加未填值的选项保存后不保留（YAML 只能存内核读取的内容，原版存在数据库 emptyOptions）。已接入：编辑后 400 ms（及打开时）由内核 `proxy.validate` 校验节点，只采用最新一次回复，内核问题与名称问题一起显示并阻止保存（“无法保存”）；“快速编辑”用内核 `shareLink.encode` 显示本节点链接，确定后经 `shareLink.decode` 读回，按原版保留链接无法携带的字段、无名称时沿用原名、否则避开已占用名称，错误显示在对话框内。调用在自有内核运行时直接使用它，否则使用本程序启动的隔离辅助内核（不加载配置、不监听，闲置 2 分钟后结束）。已有节点的表单底部有“操作 → 删除”（原版 action 分区），沿用依赖提示查询，确认框嵌在编辑弹窗内：取消回到表单，确认后经原有带内核校验的删除。
 

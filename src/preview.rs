@@ -2218,6 +2218,7 @@ dns: {enable: true, enhanced-mode: fake-ip, nameserver: ['223.5.5.5'], nameserve
         for row in app.get_configuration_proxy_rows().iter() {
             let height = match row.kind.as_str() {
                 "header" => 34.0,
+                "pem" => 112.0,
                 _ => 44.0,
             };
             if row.key == key {
@@ -2386,6 +2387,24 @@ http/1.1");
     assert!(code.get("password").is_none());
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-proxy-saved")?;
+    // custom_proxy_pem_field.dart: OpenVPN's CA certificate, pasted whole.
+    click(970.0, 247.0);
+    app.invoke_configuration_proxy_form("choice".into(), "type".into(), "openvpn".into());
+    app.invoke_configuration_proxy_form("pem".into(), "ca".into(), "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----".into());
+    app.invoke_configuration_proxy_form("add".into(), "".into(), "cert".into());
+    frame(app, surface, dir, "configuration-proxy-openvpn")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(600.0, 400.0),
+        delta_x: 0.0,
+        delta_y: -1200.0,
+    });
+    frame(app, surface, dir, "configuration-proxy-openvpn-end")?;
+    assert!(
+        app.get_configuration_proxy_rows().iter().any(|r| r.key == "ca" && r.kind == "pem" && r.value.contains("MIIB")),
+        "OpenVPN's CA is a certificate field"
+    );
+    assert!(has("cert"), "an added client certificate gets a row");
+    app.invoke_configuration_saved();
     // _handleQuickEdit: the node's link, edited and read back through the core.
     click(970.0, 247.0);
     click(972.0, 76.0);

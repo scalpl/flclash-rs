@@ -196,10 +196,10 @@ export component ProxyFormRowView inherits Rectangle {
     // animated_entries.dart: the row as far as it has unfolded (form_rows.rs).
     clip:root.entry.folded>0;opacity:1 - root.entry.faded;
     height:root.full * (1 - root.entry.folded);
-    property <length> full:root.entry.kind=="header" ? 34px : (root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages ? 112px : 44px;
+    property <length> full:root.entry.kind=="header" ? 34px : ((root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages) || root.entry.kind=="pem" ? 112px : 44px;
     if root.entry.kind=="header": Text {x:4px;y:12px;text:I18n.t(root.entry.title);color:Colors.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
     if root.entry.kind!="header": HorizontalLayout {height:root.full;y:root.entry.sort-list=="" ? 0px : DragSort.shift(root.entry.sort-list,root.entry.sort-index);animate y {duration:root.entry.sort-list=="" ? 0ms : DragSort.glide(root.entry.sort-list,root.entry.sort-index);easing:ease-in-out;}spacing:8px;alignment:stretch;
-        if root.entry.removable: IconButton {icon:@image-url("icons/delete.svg");label:@tr("移除 {}", root.entry.title);enabled:!root.busy;clicked=>{root.edit("remove",root.entry.key,"");}}
+        if root.entry.removable: VerticalLayout {alignment:center;IconButton {icon:@image-url("icons/delete.svg");label:@tr("移除 {}", root.entry.title);enabled:!root.busy;clicked=>{root.edit("remove",root.entry.key,"");}}}
         // members.dart _MemberRow: the member, its run as a chip, and a drag
         // within the run from anywhere on the row.
         if root.entry.kind=="member": HorizontalLayout {horizontal-stretch:1;spacing:8px;
@@ -238,6 +238,8 @@ export component ProxyFormRowView inherits Rectangle {
             field-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.open-field(root.entry);}}
         }
         if (root.entry.kind=="list" || root.entry.kind=="map") && !root.subpages: TextEdit {horizontal-stretch:1;height:104px;read-only:root.busy;text:root.entry.value;placeholder-text:root.entry.kind=="map" ? @tr("每行一项：名称: 值") : @tr("每行一项");edited(t)=>{root.edit(root.entry.kind,root.entry.key,t);}}
+        // custom_proxy_pem_field.dart: a certificate or key, pasted whole or as a file path.
+        if root.entry.kind=="pem": TextEdit {horizontal-stretch:1;height:104px;read-only:root.busy;text:root.entry.value;placeholder-text:root.entry.hint;edited(t)=>{root.edit("pem",root.entry.key,t);}}
         if root.entry.kind=="delete": Rectangle {horizontal-stretch:1;height:40px;border-radius:12px;background:delete-touch.has-hover ? Colors.side : transparent;
             Text {x:12px;height:parent.height;text:I18n.t(root.entry.title);color:#c85858;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
             delete-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.edit("delete",root.entry.key,"");}}

@@ -1,4 +1,5 @@
-//! Port of FlClash be847366 `lib/views/profiles/custom/custom_proxies.dart`
+//! Port of FlClash v0.9.6 `lib/views/profiles/custom/custom_proxy_edit.dart`
+//! and `custom_proxy_fields.dart`, formerly be847366 `custom_proxies.dart`
 //! `_EditCustomProxyView` (field labels, sections, shown / untouched option
 //! tracking, add / remove option, type and choice changes) and
 //! `providers/state/custom.dart:customProxyIssues`, as a UI-independent model.
@@ -15,38 +16,23 @@ use anyhow::{bail, Context, Result};
 use serde_yaml::Value;
 use std::collections::HashSet;
 
-/// ProxyFieldExt.label with the zh_CN strings upstream ships.
+/// ProxyFieldExt.label (custom_proxy_fields.dart) with the zh_CN strings
+/// upstream ships: protocol terms, then connection labels, then the rest.
 pub fn label(field: ProxyField) -> String {
     use ProxyField::*;
-    match field {
-        Username => "用户名",
-        Password | AuthStr => "密码",
+    let term = match field {
         Uuid => "UUID",
-        Psk | PreSharedKey => "预共享密钥",
-        Key | PluginKey => "密钥",
-        PrivateKey => "私钥",
-        PublicKey => "公钥",
-        PrivateKeyPassphrase => "私钥密码",
-        Cipher => "加密方式",
         AlterId => "Alter ID",
-        Protocol => "协议",
-        Obfs => "混淆",
-        Transport => "传输协议",
-        Network => "网络",
-        Up => "上行带宽",
-        Down => "下行带宽",
         Flow => "Flow",
         WsPath => "WebSocket Path",
         WsHost => "WebSocket Host",
-        WsHeaders => "WebSocket 请求头",
         WsMaxEarlyData => "Max Early Data",
         WsEarlyDataHeaderName => "Early Data Header",
-        WsHttpUpgrade => "HTTPUpgrade",
-        WsHttpUpgradeFastOpen => "HTTPUpgrade Fast Open",
+        WsHttpUpgrade | PluginHttpUpgrade => "HTTPUpgrade",
+        WsHttpUpgradeFastOpen | PluginHttpUpgradeFastOpen => "HTTPUpgrade Fast Open",
         HttpMethod => "HTTP Method",
         HttpPath => "HTTP Path",
         HttpHost => "HTTP Host",
-        HttpHeaders => "HTTP 请求头",
         H2Host => "HTTP/2 Host",
         H2Path => "HTTP/2 Path",
         GrpcServiceName => "gRPC Service Name",
@@ -55,14 +41,137 @@ pub fn label(field: ProxyField) -> String {
         MkcpSeed => "mKCP Seed",
         MkcpHeader => "mKCP Header",
         MekyaUrl => "Mekya URL",
-        Headers => "请求头",
         Tls | PluginTls => "TLS",
         Sni | Servername => "SNI",
-        Alpn => "ALPN",
-        SkipCertVerify | PluginSkipCertVerify => "跳过证书验证",
-        ClientFingerprint => "客户端指纹",
+        Alpn | PluginAlpn | ObfsOptsAlpn => "ALPN",
         RealityPublicKey => "Reality Public Key",
         RealityShortId => "Reality Short ID",
+        PluginVersionHint => "TLS Version",
+        PluginRestlsScript => "Restls Script",
+        PluginMux | GostMux => "Mux",
+        UdpOverTcp => "UDP over TCP",
+        Ip => "IPv4",
+        Ipv6 => "IPv6",
+        Dns => "DNS",
+        Mtu => "MTU",
+        Tfo => "TCP Fast Open",
+        Mptcp => "MPTCP",
+        HysteriaAuth => "Auth (Base64)",
+        OpenVpnAuth => "HMAC Auth",
+        Xudp => "XUDP",
+        PacketAddr => "PacketAddr",
+        GlobalPadding => "Global Padding",
+        AuthenticatedLength => "Authenticated Length",
+        XhttpMode => "XHTTP Mode",
+        XhttpNoGrpcHeader => "XHTTP No gRPC Header",
+        XhttpPaddingBytes => "X-Padding Bytes",
+        XhttpPaddingObfsMode => "X-Padding Obfs Mode",
+        XhttpPaddingKey => "X-Padding Key",
+        XhttpPaddingHeader => "X-Padding Header",
+        XhttpPaddingPlacement => "X-Padding Placement",
+        XhttpPaddingMethod => "X-Padding Method",
+        XhttpUplinkMethod => "Uplink HTTP Method",
+        XhttpSessionPlacement => "Session Placement",
+        XhttpSessionKey => "Session Key",
+        XhttpSessionTable => "Session Table",
+        XhttpSessionLength => "Session Length",
+        XhttpSeqPlacement => "Seq Placement",
+        XhttpSeqKey => "Seq Key",
+        XhttpUplinkDataPlacement => "Uplink Data Placement",
+        XhttpUplinkDataKey => "Uplink Data Key",
+        XhttpUplinkChunkSize => "Uplink Chunk Size",
+        XhttpReuse => "XHTTP Reuse Settings",
+        MasqueUri => "URI",
+        RealityMlkem => "Reality X25519MLKEM768",
+        Ech | PluginEch => "ECH",
+        EchConfig | PluginEchConfig => "ECH Config",
+        EchQueryServerName | PluginEchQueryServerName => "ECH Query Server Name",
+        TrojanSs => "Shadowsocks AEAD",
+        Cwnd => "CWND",
+        BbrProfile => "BBR Profile",
+        UdpOverStream => "UDP over Stream",
+        FastOpen => "Fast Open",
+        UdpMtu => "UDP MTU",
+        Realm => "Realm",
+        RealmServerUrl => "Realm Server URL",
+        RealmId => "Realm ID",
+        RealmStunServers => "Realm STUN Servers",
+        RealmSni => "Realm SNI",
+        RealmAlpn => "Realm ALPN",
+        AmneziaWg => "AmneziaWG",
+        CompLzo => "Comp-LZO",
+        Smux => "smux",
+        SmuxBrutal => "Brutal",
+        Quic => "QUIC",
+        TlsAuth => "TLS Auth",
+        TlsCrypt => "TLS Crypt",
+        TlsCryptV2 => "TLS Crypt v2",
+        _ => "",
+    };
+    if !term.is_empty() {
+        return term.into();
+    }
+    let text: &str = match field {
+        XhttpMaxPostBytes => "单次 POST 最大字节数",
+        XhttpMinPostsInterval => "POST 最小间隔（毫秒）",
+        UpSpeed => return "上行带宽 (Mbps)".into(),
+        DownSpeed => return "下行带宽 (Mbps)".into(),
+        GrpcUserAgent => "gRPC: 用户代理",
+        GrpcPingInterval => "gRPC: Ping 间隔（秒）",
+        GrpcMaxConnections => "gRPC: 最大连接数",
+        GrpcMinStreams => "gRPC: 最少流数",
+        GrpcMaxStreams => "gRPC: 最大流数",
+        SmuxMaxConnections => "smux: 最大连接数",
+        SmuxMinStreams => "smux: 最少流数",
+        SmuxMaxStreams => "smux: 最大流数",
+        ObfsMinPacketSize => "混淆: 最小数据包大小",
+        ObfsMaxPacketSize => "混淆: 最大数据包大小",
+        QuicVersions => "QUIC 版本",
+        MaxOpenStreams => "最大并发流数",
+        MaxDatagramFrameSize => "数据报帧大小上限",
+        RecvWindowConn | StreamReceiveWindow => "流接收窗口",
+        QuicSessionReceiveWindow => "QUIC: 连接接收窗口",
+        InsecureConcurrency => "不安全并发数",
+        RecvWindow => "连接接收窗口",
+        InitialStreamWindow => "流初始接收窗口",
+        MaxStreamWindow => "流最大接收窗口",
+        InitialConnectionWindow => "连接初始接收窗口",
+        MaxConnectionWindow => "连接最大接收窗口",
+        DisableMtuDiscovery => "禁用 MTU 探测",
+        IdleSessionCheckInterval => "空闲会话检查间隔（秒）",
+        IdleSessionTimeout => "空闲会话超时（秒）",
+        MinIdleSession => "最少空闲会话数",
+        Ping => "Ping 间隔（秒）",
+        PingRestart => "Ping 超时重启（秒）",
+        TranWindow => "密钥过渡时间（秒）",
+        HeartbeatInterval => "心跳间隔（毫秒）",
+        RequestTimeout => "请求超时（毫秒）",
+        HandshakeTimeout => "握手超时（秒）",
+        KeepAliveInterval => "保活间隔（毫秒）",
+        MaxUdpRelayPacketSize => "UDP 中继数据包上限",
+        PersistentKeepalive => "持久保活（秒）",
+        RefreshServerIpInterval => "服务器 IP 刷新间隔（秒）",
+        Username => "用户名",
+        Password | AuthStr => "密码",
+        Psk | PreSharedKey => "预共享密钥",
+        Key | PluginKey => "密钥",
+        PrivateKey | SshPrivateKey => "私钥",
+        Ca => "CA 证书",
+        PublicKey => "公钥",
+        PrivateKeyPassphrase => "私钥密码",
+        Cipher => "加密方式",
+        Protocol | OpenVpnProto => "协议",
+        Obfs => "混淆",
+        Transport => "传输协议",
+        Network | MasqueNetwork => "网络",
+        Up => "上行带宽",
+        Down => "下行带宽",
+        WsHeaders => "WebSocket 请求头",
+        HttpHeaders => "HTTP 请求头",
+        XhttpHeaders => "XHTTP 请求头",
+        Headers | PluginHeaders => "请求头",
+        SkipCertVerify | PluginSkipCertVerify | ObfsOptsSkipCertVerify => "跳过证书验证",
+        ClientFingerprint => "客户端指纹",
         Plugin => "插件",
         PluginMode => "插件模式",
         PluginHost => "插件主机",
@@ -70,42 +179,84 @@ pub fn label(field: ProxyField) -> String {
         PluginUsername => "插件用户名",
         PluginPassword => "插件密码",
         PluginVersion | Version => "协议版本",
-        PluginVersionHint => "TLS Version",
-        PluginRestlsScript => "Restls Script",
         PluginCrypt => "插件加密方式",
-        PluginMux => "Mux",
-        UdpOverTcp => "UDP over TCP",
         ProtocolParam => "协议参数",
         ObfsParam => "混淆参数",
-        ObfsPassword | ObfsSecret => "混淆密码",
+        ObfsPassword | ObfsSecret | ObfsOptsPassword => "混淆密码",
         ObfsMode => "混淆模式",
         ObfsHost => "混淆主机",
         Ports => "端口跳跃",
         HopInterval => "跳跃间隔",
         CongestionController => "拥塞控制",
+        QuicCongestionControl => "QUIC: 拥塞控制",
         UdpRelayMode => "UDP 中继模式",
-        ReduceRtt => "0-RTT",
-        Ip => "IPv4",
-        Ipv6 => "IPv6",
-        AllowedIps => "允许的 IP",
-        Dns => "DNS",
         RemoteDnsResolve => "远程 DNS 解析",
-        Mtu => "MTU",
-        Tfo => "TCP Fast Open",
-        Mptcp => "MPTCP",
         InterfaceName => "网卡名称",
         RoutingMark => "路由标记",
         IpVersion => "IP 版本",
-    }
-    .into()
+        Token => "令牌",
+        Encryption => "加密",
+        PacketEncoding => "数据包编码",
+        DisableSni => "禁用 SNI",
+        Fingerprint | PluginFingerprint | ObfsOptsFingerprint => "证书指纹",
+        NameCertVerify | PluginNameCertVerify | ObfsOptsNameCertVerify => "证书校验名称",
+        ShadowTlsPassword => "ShadowTLS: 密码",
+        ShadowTlsVersion => "ShadowTLS: 协议版本",
+        JlsUsername => "JLS: 用户名",
+        JlsPassword => "JLS: 密码",
+        UdpOverTcpVersion => "UDP over TCP: 协议版本",
+        TrojanSsMethod => "Shadowsocks: 加密方式",
+        TrojanSsPassword => "Shadowsocks: 密码",
+        ObfsOptsUsername => "混淆: 用户名",
+        ObfsOptsVersion => "混淆: 协议版本",
+        SnellMode => "模式",
+        UdpOverStreamVersion => "UDP over Stream: 协议版本",
+        ServerIp => "服务器 IP",
+        RealmToken => "Realm: 令牌",
+        RealmSkipCertVerify => "Realm: 跳过证书验证",
+        RealmFingerprint => "Realm: 证书指纹",
+        OpenVpnCert | Certificate | PluginCertificate | ObfsOptsCertificate => "客户端证书",
+        OpenVpnKey | ClientPrivateKey | PluginPrivateKey | ObfsOptsPrivateKey => "客户端私钥",
+        RealmCertificate => "Realm: 客户端证书",
+        RealmPrivateKey => "Realm: 客户端私钥",
+        RealmNameCertVerify => "Realm: 证书校验名称",
+        PortRange => "端口范围",
+        Multiplexing => "多路复用",
+        HostKey => "主机密钥",
+        HostKeyAlgorithms => "主机密钥算法",
+        IpStackCongestion => "IP Stack: 拥塞控制",
+        SmuxProtocol => "smux: 协议",
+        SmuxBrutalUp => "Brutal: 上行带宽",
+        SmuxBrutalDown => "Brutal: 下行带宽",
+        Userkey => "用户密钥",
+        Reuse => "连接复用",
+        DisableReuse => "禁用连接复用",
+        ClientMetadata => "客户端元数据",
+        HandshakeMode => "握手模式",
+        TrafficPattern => "流量模式",
+        GostForward => "转发",
+        TargetRematchName => "重匹配名称",
+        TargetSubRule => "子规则",
+        KeyDirection => "密钥方向",
+        DataCiphers => "数据加密算法",
+        DataCiphersFallback => "备用数据加密算法",
+        PeerInfo => "对端信息",
+        ObfsProtocol => "混淆: 协议",
+        SmuxPadding => "smux: 填充",
+        SmuxOnlyTcp => "smux: 仅 TCP",
+        SmuxStatistic => "smux: 统计",
+        _ => unreachable!("{field:?} has no label"),
+    };
+    text.into()
 }
 
 fn is_credential(field: ProxyField) -> bool {
     use ProxyField::*;
     matches!(
         field,
-        Username | Password | Uuid | Psk | Key | PrivateKey | PublicKey | PrivateKeyPassphrase
-            | PreSharedKey | AuthStr
+        Username | Password | Uuid | Psk | Key | PrivateKey | SshPrivateKey | PublicKey
+            | PrivateKeyPassphrase | PreSharedKey | AuthStr | Token | HysteriaAuth | Userkey
+            | OpenVpnCert | OpenVpnKey | TlsAuth | TlsCrypt | TlsCryptV2
     )
 }
 
@@ -141,13 +292,20 @@ fn section(field: ProxyField) -> Section {
     if is_credential(field) {
         return Section::Authentication;
     }
+    match field.path()[0] {
+        "grpc-opts" | "xhttp-opts" => return Section::Transport,
+        "ech-opts" | "shadow-tls-opts" | "jls-opts" => return Section::Tls,
+        "smux" => return Section::Connection,
+        _ => {}
+    }
     match field {
         Network | Flow | WsPath | WsHost | WsHeaders | WsMaxEarlyData | WsEarlyDataHeaderName
         | WsHttpUpgrade | WsHttpUpgradeFastOpen | HttpMethod | HttpPath | HttpHost
-        | HttpHeaders | H2Host | H2Path | GrpcServiceName | XhttpPath | XhttpHost | MkcpSeed
-        | MkcpHeader | MekyaUrl => Section::Transport,
-        Tls | Sni | Servername | Alpn | SkipCertVerify | ClientFingerprint | RealityPublicKey
-        | RealityShortId => Section::Tls,
+        | HttpHeaders | H2Host | H2Path | MasqueNetwork | MasqueUri | MkcpSeed | MkcpHeader
+        | MekyaUrl => Section::Transport,
+        Tls | Sni | Servername | Alpn | SkipCertVerify | DisableSni | Fingerprint
+        | Certificate | ClientPrivateKey | NameCertVerify | ClientFingerprint
+        | RealityPublicKey | RealityShortId | RealityMlkem => Section::Tls,
         Tfo | Mptcp | InterfaceName | RoutingMark | IpVersion => Section::Connection,
         _ => Section::Other,
     }
@@ -218,7 +376,7 @@ pub struct ProxyForm {
 }
 
 fn field_by_key(key: &str) -> Option<ProxyField> {
-    ProxyField::VALUES.iter().copied().find(|f| f.path().join(".") == key)
+    ProxyField::by_key(key)
 }
 fn text_of(value: &Option<Value>) -> String {
     match value {
@@ -277,7 +435,7 @@ impl ProxyForm {
     }
 
     fn field_row(&self, field: ProxyField, removable: bool) -> Row {
-        let key = field.path().join(".");
+        let key = field.key();
         let value = self.proxy.value_of(field);
         let hint = hint_text(field).map(str::to_owned).unwrap_or_else(|| self.required_hint(&key));
         let mut row = Row {
@@ -312,6 +470,10 @@ impl ProxyForm {
             ProxyFieldKind::List => {
                 row.kind = "list".into();
                 row.value = self.proxy.strings_of(field.path()).join("\n");
+            }
+            ProxyFieldKind::Certificate | ProxyFieldKind::PrivateKey => {
+                row.kind = "pem".into();
+                row.value = text_of(&value);
             }
             ProxyFieldKind::Map => {
                 row.kind = "map".into();
@@ -397,7 +559,7 @@ impl ProxyForm {
         for group in SECTIONS {
             for field in options.iter().copied().filter(|f| !self.shown.contains(f) && section(*f) == group) {
                 add.choices.push(format!("{} · {}", group.label(), label(field)));
-                add.keys.push(field.path().join("."));
+                add.keys.push(field.key());
             }
         }
         if !add.keys.is_empty() {
@@ -432,7 +594,11 @@ impl ProxyForm {
     fn update_option(&mut self, field: ProxyField, value: Option<Value>) {
         let offered = self.proxy.options();
         let next = self.proxy.with_field(field, value);
-        let unlocked: Vec<_> = next.options().into_iter().filter(|o| !offered.contains(o)).collect();
+        let unlocked: Vec<_> = next
+            .options()
+            .into_iter()
+            .filter(|o| !offered.contains(o) && !o.on_demand())
+            .collect();
         self.sync_shown(next, &unlocked);
     }
 
@@ -470,6 +636,14 @@ impl ProxyForm {
                     Some(field) => self.update_option(field, value),
                     None => self.proxy = self.proxy.with_value_at(&[key], value),
                 }
+            }
+            "pem" => {
+                // A single line can be a file path, which the core reads as written.
+                let field = field_by_key(key).context("未知字段")?;
+                let trimmed = value.trim();
+                let value = if trimmed.contains('\n') { value } else { trimmed };
+                self.proxy = self.proxy.with_field(field, (!value.is_empty()).then(|| value.into()));
+                self.untouched.remove(&field);
             }
             "map" => {
                 let field = field_by_key(key).context("未知字段")?;
@@ -609,15 +783,43 @@ mod tests {
         assert_eq!(f.proxy.definition["port"], 51820);
         f.edit("text", "port", "").unwrap();
         assert!(f.proxy.definition.get("port").is_none());
-        f.edit("add", "", "allowed-ips").unwrap();
-        f.edit("list", "allowed-ips", "0.0.0.0/0\n\n ::/0 ").unwrap();
-        assert_eq!(f.proxy.definition["allowed-ips"], y("['0.0.0.0/0', '::/0']"));
+        f.edit("add", "", "dns").unwrap();
+        f.edit("list", "dns", "1.1.1.1\n\n 8.8.8.8 ").unwrap();
+        assert_eq!(f.proxy.definition["dns"], y("['1.1.1.1', '8.8.8.8']"));
         f.edit("toggle", "udp", "true").unwrap();
         assert_eq!(f.proxy.definition["udp"], true);
         f.edit("add", "", "tfo").unwrap();
         assert_eq!(f.proxy.definition["tfo"], true);
         let code = f.code();
         assert_eq!(ProxyForm::open(&code, HashSet::new(), false).unwrap().proxy, f.proxy);
+    }
+
+    #[test]
+    fn a_choice_shows_what_it_unlocks_but_leaves_the_extra_options_to_add() {
+        let mut f = form("{name: V, type: vless, network: tcp}");
+        f.edit("choice", "network", "grpc").unwrap();
+        let k = kinds(&f);
+        assert!(k.contains(&"text:grpc-opts.grpc-service-name".to_string()));
+        assert!(!k.contains(&"text:grpc-opts.grpc-user-agent".to_string()));
+        let add = f.rows().into_iter().find(|r| r.kind == "add").unwrap();
+        assert!(add.keys.contains(&"grpc-opts.grpc-user-agent".to_string()));
+        assert!(add.choices.contains(&"传输协议 · gRPC: 用户代理".to_string()));
+    }
+
+    #[test]
+    fn a_certificate_keeps_its_lines_and_a_path_is_trimmed() {
+        let mut f = form("{name: O, type: openvpn, server: s.invalid, port: 1194}");
+        assert!(kinds(&f).contains(&"pem:ca".to_string()));
+        f.edit("pem", "ca", "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n").unwrap();
+        assert_eq!(f.proxy.definition["ca"], "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n");
+        f.edit("pem", "ca", "  ./ca.pem \n").unwrap();
+        assert_eq!(f.proxy.definition["ca"], "./ca.pem");
+        f.edit("pem", "ca", "  ").unwrap();
+        assert!(f.proxy.definition.get("ca").is_none());
+        // ssh's PEM key and TLS's client key share `private-key`, so the
+        // form names which one a row edits.
+        let ssh = form("{name: S, type: ssh, private-key: pem}");
+        assert!(kinds(&ssh).contains(&"pem:private-key#SshPrivateKey".to_string()));
     }
 
     #[test]

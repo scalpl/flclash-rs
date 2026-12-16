@@ -90,6 +90,7 @@ pub fn spec(id: &str) -> Spec {
         "peers" | "http-opts.path" | "dns" => URL,
         "exit-nodes" | "allowed-ips" => CIDR,
         "alpn" => NAME,
+        "host-key" => URL,
         _ => DOMAIN,
     };
     spec.ignore_case = true;
@@ -98,7 +99,7 @@ pub fn spec(id: &str) -> Spec {
 }
 
 fn field(key: &str) -> Option<ProxyField> {
-    ProxyField::VALUES.iter().copied().find(|f| f.path().join(".") == key)
+    ProxyField::by_key(key)
 }
 
 /// ownedKeysOf: the map's keys that fields of their own edit.
