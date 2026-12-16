@@ -470,8 +470,10 @@ mod tests {
         std::fs::create_dir_all(&home).unwrap();
         let helper = root.join(HELPER_NAME);
         std::fs::copy(&built, &helper).unwrap();
-        // helper/service.rs install copies the given core under this name.
+        // helper/service.rs install copies the given core under this name,
+        // its Tailscale library beside it.
         std::fs::copy(&core, root.join("FlClashCore.exe")).unwrap();
+        std::fs::copy(core.with_file_name("concord_tsnet.dll"), root.join("concord_tsnet.dll")).unwrap();
         let digest = core_sha256(&core).unwrap();
         let sid = {
             let output = std::process::Command::new("whoami").arg("/user").arg("/fo").arg("csv").arg("/nh").output().unwrap();

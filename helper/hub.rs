@@ -23,6 +23,8 @@ use windows_sys::Win32::System::JobObjects::{
 
 pub const SERVICE_NAME: &str = "FlClashRSHelperService";
 pub const CORE_NAME: &str = "FlClashCore.exe";
+/// A Concord core's Tailscale library, loaded from beside it (v0.9.6 CORE_LIBRARY).
+pub const CORE_LIBRARY: &str = "concord_tsnet.dll";
 /// event_core.rs names its pipe this way; the session is the 32-hex suffix.
 const CORE_PIPE_PREFIX: &str = r"\\.\pipe\FlClashRS-";
 const PROTOCOL_VERSION_HEADER: &str = "x-flclash-helper-protocol";

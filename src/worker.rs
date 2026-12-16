@@ -6028,7 +6028,7 @@ impl Worker {
     /// ResourcesAction.updateAll.
     fn update_all_resources(&mut self) -> Result<()> {
         let mut failures = Vec::new();
-        for geo in &crate::resources::GEO {
+        for geo in crate::resources::files() {
             if let Err(error) = self.update_geo(geo, false) {
                 failures.push(Failure { label: geo.name.into(), message: error.to_string() });
             }
@@ -6067,7 +6067,7 @@ impl Worker {
         let busy = self.icon_set_jobs.active()
             || self.rule_set_compiles.active()
             || self.resource_downloads.active()
-            || crate::resources::GEO.iter().any(|g| self.geo_updates.updating(g.name));
+            || crate::resources::files().any(|g| self.geo_updates.updating(g.name));
         if self.resource_batch.is_none() || busy {
             return;
         }

@@ -430,6 +430,16 @@ fn install(owner_pid: u32, core: &Path) -> Result<()> {
     let installed_core = directory.join(hub::CORE_NAME);
     std::fs::copy(std::env::current_exe()?, &helper).context("copy the helper into Program Files")?;
     std::fs::copy(core, &installed_core).context("copy the core into Program Files")?;
+    // v0.9.6 install_copy_of_helper: a Concord core's Tailscale library
+    // goes with it; a Go core has none, so an old copy is removed.
+    let library = directory.join(hub::CORE_LIBRARY);
+    match core.parent().map(|parent| parent.join(hub::CORE_LIBRARY)).filter(|source| source.is_file()) {
+        Some(source) => {
+            std::fs::copy(source, &library).context("copy the core library into Program Files")?;
+        }
+        None if library.exists() => std::fs::remove_file(&library).context("remove the old core library")?,
+        None => {}
+    }
     let digest = hub::sha256_file(&mut std::fs::File::open(&installed_core)?)?;
     let arguments = run_arguments(&owner_sid, &digest);
     let command = format!("\"{}\" {}", helper.display(), arguments.join(" "));
@@ -492,7 +502,7 @@ fn install(owner_pid: u32, core: &Path) -> Result<()> {
 fn uninstall() -> Result<()> {
     remove_existing(&manager(SC_MANAGER_CONNECT)?)?;
     let directory = install_directory()?;
-    for name in [HELPER_NAME, hub::CORE_NAME] {
+    for name in [HELPER_NAME, hub::CORE_NAME, hub::CORE_LIBRARY] {
         let path = directory.join(name);
         // The running copy of this very file cannot delete itself.
         if path.exists() && std::env::current_exe().ok().as_deref() != Some(path.as_path()) {

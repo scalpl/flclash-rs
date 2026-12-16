@@ -42,7 +42,14 @@ pub const GEO: [Geo; 4] = [
 ];
 
 pub fn geo(name: &str) -> Option<&'static Geo> {
-    GEO.iter().find(|g| g.name.eq_ignore_ascii_case(name))
+    files().find(|g| g.name.eq_ignore_ascii_case(name))
+}
+
+/// The geo files the core reads: v0.9.6 (enum.dart GeoResource) dropped
+/// GEOIP.dat with the Go core, so a Concord core lists MMDB, ASN and GEOSITE.
+pub fn files() -> impl Iterator<Item = &'static Geo> {
+    let concord = crate::concord_host::executable().is_some();
+    GEO.iter().filter(move |geo| !(concord && geo.name == "GEOIP"))
 }
 
 /// PatchClashConfig.geoXUrl, kept as the overrides' `geox-url`.
@@ -171,7 +178,7 @@ pub fn rows(
     };
     section(
         "Geo",
-        GEO.iter()
+        files()
             .map(|geo| {
                 let (chip, time) = sized(&home.join(geo.file));
                 row(format!("geo:{}", geo.name), geo.name, &geo_url(overrides, geo), chip, time, updating.geo.updating(geo.name))
@@ -218,10 +225,10 @@ mod tests {
     #[test]
     fn geo_updates_announce_only_what_was_asked_for() {
         let mut updates = GeoUpdates::default();
-        assert_eq!(updates.handle(&json!({"type": "GEOIP", "updating": true})), Outcome::Silent);
-        assert!(updates.updating("GEOIP"));
-        assert_eq!(updates.handle(&json!({"type": "GeoIp", "updating": false, "error": "x"})), Outcome::Silent);
-        assert!(!updates.updating("GEOIP"));
+        assert_eq!(updates.handle(&json!({"type": "GEOSITE", "updating": true})), Outcome::Silent);
+        assert!(updates.updating("GEOSITE"));
+        assert_eq!(updates.handle(&json!({"type": "GeoSite", "updating": false, "error": "x"})), Outcome::Silent);
+        assert!(!updates.updating("GEOSITE"));
         let mmdb = geo("mmdb").unwrap();
         updates.begin(mmdb, true);
         assert_eq!(updates.handle(&json!({"type": "MMDB", "updating": false})), Outcome::Done("MMDB 已更新".into()));

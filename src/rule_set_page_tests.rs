@@ -214,10 +214,13 @@ fn geo_files_update_one_by_one_from_their_own_links() {
     });
     let h = Harness::new();
     h.tx.send(Command::Navigate(12)).unwrap();
-    let s = h.wait(|s| s.resources.len() >= 4);
-    assert_eq!(s.resources.iter().map(|r| r.title.to_string()).collect::<Vec<_>>(), ["MMDB", "ASN", "GEOIP", "GEOSITE"]);
+    // v0.9.6 lists no GEOIP.dat for a Concord core (resources::files).
+    let concord = crate::concord_host::executable().is_some();
+    let names: Vec<&str> = if concord { vec!["MMDB", "ASN", "GEOSITE"] } else { vec!["MMDB", "ASN", "GEOIP", "GEOSITE"] };
+    let s = h.wait(|s| s.resources.len() >= names.len());
+    assert_eq!(s.resources.iter().take(names.len()).map(|r| r.title.to_string()).collect::<Vec<_>>(), names);
     assert_eq!(s.resources[0].section, "Geo");
-    for (name, path) in [("MMDB", "gone"), ("ASN", "gone"), ("GEOIP", "gone"), ("GEOSITE", "good")] {
+    for (name, path) in [("MMDB", "gone"), ("ASN", "gone"), ("GEOIP", "gone"), ("GEOSITE", "good")].into_iter().filter(|(name, _)| names.contains(name)) {
         let url = format!("http://{address}/{path}");
         h.tool("geo-url", &[name, &url]);
         let s = h.wait(|s| s.resources.iter().any(|r| r.title == name && r.url == url.as_str()) || !s.error_message.is_empty());
@@ -228,7 +231,8 @@ fn geo_files_update_one_by_one_from_their_own_links() {
     let s = h.wait(|s| s.told("GEOSITE 已更新") || !s.error_message.is_empty());
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     assert_eq!(std::fs::read(h.fixture.0.dir.join("GEOSITE.dat")).unwrap(), good);
-    assert!(!s.resources[3].updating && !s.resources[3].chip.is_empty());
+    let site = &s.resources[names.len() - 1];
+    assert!(!site.updating && !site.chip.is_empty());
     h.tool("update-resource", &["geo:GEOSITE"]);
     h.wait(|s| s.told("GEOSITE 已是最新版本"));
     h.tool("update-resource", &["geo:ASN"]);
@@ -236,8 +240,9 @@ fn geo_files_update_one_by_one_from_their_own_links() {
     h.tool("update-resources", &[]);
     let s = h.wait(|s| s.told("项失败"));
     let told = s.notices.last().unwrap();
-    assert_eq!(told.text, "3 项失败，点击查看");
-    assert_eq!(told.failures.iter().map(|f| f.label.as_str()).collect::<std::collections::BTreeSet<_>>(), ["ASN", "GEOIP", "MMDB"].into());
+    let failed: std::collections::BTreeSet<&str> = names.iter().copied().filter(|n| *n != "GEOSITE").collect();
+    assert_eq!(told.text, format!("{} 项失败，点击查看", failed.len()));
+    assert_eq!(told.failures.iter().map(|f| f.label.as_str()).collect::<std::collections::BTreeSet<_>>(), failed);
 }
 
 /// groups.dart _handleSaveProxyGroup with a filter regexp2 refuses.

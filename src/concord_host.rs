@@ -388,7 +388,8 @@ mod windows {
                     json!({"proxy": arguments["proxy-name"], "url": arguments["test-url"], "timeout": arguments["timeout"]}),
                 ),
                 "proxy.definition" => core.call("proxy.definition", arguments).map(|r| r["proxy"].clone()),
-                // Concord reads GeoIP from the MMDB and keeps no GeoIP.dat (GeoFile::ALL).
+                // Concord reads GeoIP from the MMDB and keeps no GeoIP.dat
+                // (GeoFile::ALL); resources::files leaves it out.
                 "geo.update" if arguments["type"] == "GEOIP" => Ok(json!({})),
                 "dns.clearCache" | "geo.update" | "provider.update" => core.call(method, arguments),
                 "profile.clearEffect" => core.call("profile.clearEffect", json!({"profileId": arguments["profile-id"]})),
