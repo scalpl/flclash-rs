@@ -10,7 +10,8 @@ on:
   push:
     tags: ['v*']
     # A push to a ci/* branch builds without uploading, to try the workflow.
-    branches: ['ci/**']
+    # ci/concord* branches belong to concord.yml, which builds only the core.
+    branches: ['ci/**', '!ci/concord*']
   workflow_dispatch:
     inputs:
       upload:

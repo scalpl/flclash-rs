@@ -1,0 +1,785 @@
+//! A Concord core this program starts and drives, behind the same `Host` the
+//! Go event core gives the worker (upstream v0.9.6 lib/core/controller.dart,
+//! lib/core/api/rpc_core_api.dart and core_watch.dart).
+//!
+//! The worker still speaks the Go event core's method names and event shapes;
+//! this adapter maps them onto Concord's JSON-RPC methods and streams so the
+//! rest of the program follows unchanged while the switch is under way
+//! (UPSTREAM_SYNC.md, v0.9.6 stage 1). Calls with no Concord counterpart yet
+//! answer `not_implemented`, which callers already treat as a missing feature.
+use serde_json::{json, Map, Value};
+
+/// The developer switch for stage 1: the path of a Concord `concord.exe`.
+/// Unset, the worker keeps the Go event core.
+pub const ENV: &str = "FLCLASH_RS_CONCORD";
+
+pub fn executable() -> Option<std::path::PathBuf> {
+    let path = std::path::PathBuf::from(std::env::var_os(ENV)?);
+    path.is_file().then_some(path)
+}
+
+/// Unix milliseconds as the RFC 3339 text the Go events carried.
+fn time(ms: &Value) -> Value {
+    ms.as_i64()
+        .and_then(chrono::DateTime::from_timestamp_millis)
+        .map(|t| Value::String(t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)))
+        .unwrap_or(Value::Null)
+}
+
+/// A `connection.watch` ConnectionInfo as the Go core's `request` event
+/// (mihomo's TrackerInfo: an id string, RFC 3339 start, Metadata keys).
+pub fn request_event(info: &Value) -> Option<Value> {
+    let id = info["id"].as_u64()?;
+    let pick = |key: &str| info.get(key).cloned().unwrap_or(Value::Null);
+    let metadata = json!({
+        "network": pick("network"),
+        "type": pick("inboundType"),
+        "sourceIP": pick("sourceIp"),
+        "sourcePort": pick("sourcePort"),
+        "destinationIP": pick("destinationIp"),
+        "destinationPort": pick("destinationPort"),
+        "host": pick("host"),
+        "sniffHost": pick("sniffHost"),
+        "inboundIP": pick("inboundIp"),
+        "inboundPort": pick("inboundPort"),
+        "inboundName": pick("inboundName"),
+        "inboundUser": pick("inboundUser"),
+        "dnsMode": pick("dnsMode"),
+        "uid": pick("uid"),
+        "process": pick("process"),
+        "processPath": pick("processPath"),
+        "remoteDestination": pick("remoteDestination"),
+        "sourceGeoIP": pick("sourceGeoIp"),
+        "destinationGeoIP": pick("destinationGeoIp"),
+        "sourceIPASN": pick("sourceAsn"),
+        "destinationIPASN": pick("destinationAsn"),
+        "specialRules": pick("specialRules"),
+        "specialProxy": pick("specialProxy"),
+        "mitm": info["mitm"].as_bool().unwrap_or(false),
+    });
+    let mut event = json!({
+        "id": id.to_string(),
+        "start": time(&info["start"]),
+        "metadata": metadata,
+        "chains": pick("chains"),
+        "providerChains": pick("providerChains"),
+        "rule": pick("rule"),
+        "rulePayload": pick("rulePayload"),
+        "upload": info["upload"].as_u64().unwrap_or(0),
+        "download": info["download"].as_u64().unwrap_or(0),
+    });
+    for key in ["ruleIndex", "failure", "dnsQueries", "timing"] {
+        if info.get(key).is_some_and(|v| !v.is_null()) {
+            event[key] = pick(key);
+        }
+    }
+    Some(event)
+}
+
+/// One ConnectionDelta as the Go events, in the order the delta asks for:
+/// `opened` first, then the counters, closing the ones in `closed`.
+pub fn connection_events(delta: &Value) -> Vec<(&'static str, Value)> {
+    let mut events: Vec<(&'static str, Value)> = delta["opened"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(request_event)
+        .map(|e| ("request", e))
+        .collect();
+    let closed: std::collections::HashSet<u64> =
+        delta["closed"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
+    let mut traffic: Vec<Value> = delta["counters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let id = c["id"].as_u64()?;
+            let mut item = json!({"id": id.to_string(), "upload": c["upload"], "download": c["download"]});
+            if closed.contains(&id) {
+                item["closed"] = true.into();
+            }
+            Some(item)
+        })
+        .collect();
+    // Every closed id has a counter; one without would still have to close.
+    let counted: std::collections::HashSet<String> =
+        traffic.iter().filter_map(|i| i["id"].as_str().map(str::to_owned)).collect();
+    traffic.extend(
+        closed
+            .iter()
+            .filter(|id| !counted.contains(&id.to_string()))
+            .map(|id| json!({"id": id.to_string(), "closed": true})),
+    );
+    if !traffic.is_empty() {
+        events.push(("requestTraffic", Value::Array(traffic)));
+    }
+    events
+}
+
+/// A `dns.watch` DnsEntry as the Go `dns` event: the same keys, its time as text.
+pub fn dns_event(entry: &Value) -> Value {
+    let mut event = entry.clone();
+    event["time"] = time(&entry["time"]);
+    event
+}
+
+/// A RouteStamp as the Go `routeChanged` state.
+pub fn route_state(stamp: &Value) -> Option<Value> {
+    Some(json!({
+        "core-epoch": stamp["epoch"].as_u64()?,
+        "route-version": stamp["version"].as_u64()?,
+        "running": stamp["running"].as_bool().unwrap_or(false),
+    }))
+}
+
+/// What an `events.watch` CoreEvent means to the worker.
+#[derive(Debug, PartialEq)]
+pub enum CoreEvent {
+    Delay(Value),
+    /// The Go `geoUpdate` event.
+    Geo(Value),
+    /// The Go `dialerLoop` event: the proxy's name.
+    DialerLoop(Value),
+    Other,
+}
+
+pub fn core_event(event: &Value) -> CoreEvent {
+    match event["type"].as_str() {
+        Some("delay") => CoreEvent::Delay(json!({"name": event["name"], "url": event["url"], "value": event["value"]})),
+        Some("dialerLoop") => CoreEvent::DialerLoop(event["name"].clone()),
+        Some("resourceUpdate") if event["kind"] == "geo" => {
+            let phase = event["phase"].as_str().unwrap_or("");
+            CoreEvent::Geo(json!({
+                "type": event["name"],
+                "updating": phase == "updating",
+                "skipped": phase == "unchanged",
+                "error": if phase == "failed" { event["error"].clone() } else { Value::Null },
+            }))
+        }
+        _ => CoreEvent::Other,
+    }
+}
+
+/// A LogEntry as the log line the Go core's events gave the log page.
+pub fn log_line(entry: &Value) -> Option<String> {
+    let text = entry["text"].as_str()?;
+    let level: String = entry["level"].as_str().unwrap_or("info").chars().take(32).collect();
+    Some(format!("[{level}] {text}").chars().take(2048).collect())
+}
+
+/// A Clash `PATCH /configs` body (the Go core's `config.update`) as
+/// `config.patch` params; keys Concord does not change live are left out.
+pub fn patch_params(body: &Value) -> Value {
+    let mut params = Map::new();
+    let Some(body) = body.as_object() else { return Value::Object(params) };
+    for (key, value) in body {
+        let name = match key.as_str() {
+            "allow-lan" => "allowLan",
+            "bind-address" => "bindAddress",
+            "lan-allowed-ips" => "lanAllowedIps",
+            "lan-disallowed-ips" => "lanDisallowedIps",
+            "mixed-port" => "mixedPort",
+            "find-process-mode" => "findProcessMode",
+            "mode" => "mode",
+            "log-level" => "logLevel",
+            "ipv6" => "ipv6",
+            "tcp-concurrent" => "tcpConcurrent",
+            "unified-delay" => "unifiedDelay",
+            "authentication" => "authentication",
+            "geo-auto-update" => "geoAutoUpdate",
+            "geo-update-interval" => "geoUpdateInterval",
+            "geox-url" => "geoxUrl",
+            "tun" => {
+                let mut tun = Map::new();
+                for (k, v) in value.as_object().into_iter().flatten() {
+                    match k.as_str() {
+                        "enable" => tun.insert("enable".into(), v.clone()),
+                        "device" => tun.insert("device".into(), v.clone()),
+                        "auto-route" => tun.insert("autoRoute".into(), v.clone()),
+                        _ => None,
+                    };
+                }
+                if tun.contains_key("enable") {
+                    params.insert("tun".into(), Value::Object(tun));
+                }
+                continue;
+            }
+            "options" => {
+                if let Some(timeout) = value.get("delay-test-timeout") {
+                    params.insert("options".into(), json!({"delayTestTimeout": timeout}));
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        params.insert(name.into(), value.clone());
+    }
+    Value::Object(params)
+}
+
+/// The profile the core applies: this program, as the host, gives the
+/// controller and secret itself (upstream task.dart clears them).
+pub fn profile_text(payload: &str) -> anyhow::Result<String> {
+    let mut yaml: serde_yaml::Value = serde_yaml::from_str(payload)?;
+    for key in ["external-controller", "external-controller-tls", "external-controller-unix", "external-controller-pipe", "secret"] {
+        if let Some(map) = yaml.as_mapping_mut() {
+            map.remove(key);
+        }
+    }
+    Ok(serde_yaml::to_string(&yaml)?)
+}
+
+/// The controller address the core listens on, from the client's endpoint.
+pub fn controller(endpoint: &str) -> anyhow::Result<String> {
+    let address = url::Url::parse(endpoint)?;
+    Ok(format!("127.0.0.1:{}", address.port_or_known_default().unwrap_or(9090)))
+}
+
+#[cfg(windows)]
+pub use windows::{start, Client};
+
+#[cfg(windows)]
+mod windows {
+    use super::*;
+    use crate::concord_core::{CallError, Core, Subscription, WatchEvent};
+    use crate::event_core::{CoreChild, Event, Host};
+    use anyhow::{bail, Result};
+    use std::{
+        collections::VecDeque,
+        fs,
+        path::{Path, PathBuf},
+        sync::{
+            atomic::{AtomicBool, AtomicU64, Ordering},
+            mpsc::{self, SyncSender},
+            Arc, Mutex,
+        },
+        thread,
+        time::Duration,
+    };
+
+    /// How many batches each stream may have in flight.
+    const DEPTH: u64 = 4;
+    const LOG_LIMIT: usize = 256;
+
+    struct Session {
+        core: Core,
+        home: PathBuf,
+        controller: String,
+        secret: String,
+        probe_timeout: AtomicU64,
+        quit: AtomicBool,
+        dropped: AtomicU64,
+        delays: Mutex<crate::delay::Events>,
+        route: Mutex<Option<Value>>,
+        /// The latest RouteStamp, for `route.watch` callers.
+        stamp: Mutex<Option<Value>>,
+        logs: Mutex<VecDeque<String>>,
+        log_watch: Mutex<Option<Subscription>>,
+        traffic: Mutex<Option<(bool, Subscription, Value)>>,
+        pump: Mutex<Option<thread::JoinHandle<()>>>,
+    }
+
+    impl Drop for Session {
+        fn drop(&mut self) {
+            self.quit.store(true, Ordering::Relaxed);
+        }
+    }
+
+    #[derive(Clone)]
+    pub struct Client(Arc<Session>);
+
+    impl Client {
+        pub fn take_logs(&self) -> Vec<String> {
+            self.0.logs.lock().map(|mut logs| logs.drain(..).collect()).unwrap_or_default()
+        }
+        pub fn take_delays(&self) -> Vec<Value> {
+            self.0.delays.lock().map(|mut d| d.take()).unwrap_or_default()
+        }
+        pub fn take_route(&self) -> Option<Value> {
+            self.0.route.lock().ok()?.take()
+        }
+        pub fn dropped(&self) -> u64 {
+            self.0.dropped.load(Ordering::Relaxed)
+        }
+        pub fn set_probe_timeout(&self, timeout: u64) -> Result<()> {
+            self.0.core.call("config.patch", json!({"options":{"delayTestTimeout":timeout}}))?;
+            self.0.probe_timeout.store(timeout, Ordering::Relaxed);
+            Ok(())
+        }
+
+        /// The Go core's method names, mapped onto Concord's.
+        pub fn call_checked(&self, method: &str, arguments: Value) -> std::result::Result<Value, CallError> {
+            let core = &self.0.core;
+            match method {
+                "config.update" => core.call("config.patch", patch_params(&arguments)),
+                "proxy.definition" => core.call("proxy.definition", arguments).map(|r| r["proxy"].clone()),
+                // Concord reads GeoIP from the MMDB and keeps no GeoIP.dat (GeoFile::ALL).
+                "geo.update" if arguments["type"] == "GEOIP" => Ok(json!({})),
+                "dns.clearCache" | "geo.update" | "provider.update" => core.call(method, arguments),
+                "profile.clearEffect" => core.call("profile.clearEffect", json!({"profileId": arguments["profile-id"]})),
+                "core.gc" => core.call("core.releaseMemory", json!({})),
+                // getMemoryStats: Concord reports its resident size, no Go heap.
+                "core.memory" => core.call("core.stats", json!({})).map(|stats| json!({"rss": stats["rss"]})),
+                "traffic.current" | "traffic.total" => self.traffic(method == "traffic.total", arguments["only-proxy"].as_bool().unwrap_or(false)),
+                "log.start" => {
+                    let watch = core.watch("log.watch", json!({}), DEPTH)?;
+                    *self.0.log_watch.lock().map_err(|_| CallError::ipc("IPC 锁异常"))? = Some(watch);
+                    Ok(Value::Null)
+                }
+                "log.stop" => {
+                    self.0.log_watch.lock().map_err(|_| CallError::ipc("IPC 锁异常"))?.take();
+                    Ok(Value::Null)
+                }
+                // The route stream stays open; a watcher is given its latest stamp.
+                "route.watch" => self
+                    .0
+                    .stamp
+                    .lock()
+                    .ok()
+                    .and_then(|stamp| stamp.as_ref().and_then(route_state))
+                    .ok_or_else(|| CallError::new("unavailable", "Concord 内核尚未报告路由状态")),
+                // MITM and the rest call Concord's own methods by name.
+                _ if method.starts_with("mitm.") => core.call(method, arguments),
+                _ => Err(CallError::new(CallError::NOT_IMPLEMENTED, format!("Concord 内核尚未接入 {method}"))),
+            }
+        }
+
+        pub fn call(&self, method: &str, arguments: Value) -> Result<Value> {
+            self.call_checked(method, arguments).map_err(Into::into)
+        }
+
+        /// traffic.watch's latest sample, its subscription kept for the next ask.
+        fn traffic(&self, total: bool, only_proxy: bool) -> std::result::Result<Value, CallError> {
+            let mut slot = self.0.traffic.lock().map_err(|_| CallError::ipc("IPC 锁异常"))?;
+            if slot.as_ref().is_none_or(|(only, _, _)| *only != only_proxy) {
+                let watch = self.0.core.watch("traffic.watch", json!({"onlyProxy": only_proxy}), DEPTH)?;
+                let snapshot = watch.snapshot.clone();
+                *slot = Some((only_proxy, watch, snapshot));
+            }
+            let (_, watch, latest) = slot.as_mut().expect("traffic stream");
+            while let Some(event) = watch.try_next() {
+                match event {
+                    WatchEvent::Batch { data, .. } => {
+                        if let Some(sample) = data.last() {
+                            *latest = sample.clone();
+                        }
+                    }
+                    WatchEvent::Resync => {
+                        slot.take();
+                        drop(slot);
+                        return self.traffic(total, only_proxy);
+                    }
+                }
+            }
+            Ok(if total {
+                json!({"up": latest["totalUp"], "down": latest["totalDown"]})
+            } else {
+                json!({"up": latest["up"], "down": latest["down"]})
+            })
+        }
+
+        fn apply(&self, payload: &str, selected: Value) -> Result<()> {
+            let path = self.0.home.join("config.yaml");
+            fs::write(&path, profile_text(payload)?)?;
+            let applied = self.0.core.call(
+                "config.apply",
+                // No `profile`: the whole file in the home applies (ProfileSource::Working);
+                // a profile path would take only its proxies, groups and rules.
+                json!({
+                    "selection": if selected.is_object() { selected } else { json!({}) },
+                    "options": {"delayTestTimeout": self.0.probe_timeout.load(Ordering::Relaxed)},
+                    "host": {"externalController": self.0.controller, "secret": self.0.secret},
+                }),
+            )?;
+            if let Some(warnings) = applied["warnings"].as_array().filter(|w| !w.is_empty()) {
+                let mut logs = self.0.logs.lock().map_err(|_| anyhow::anyhow!("日志锁异常"))?;
+                for warning in warnings.iter().take(64) {
+                    if let Some(message) = warning["message"].as_str() {
+                        logs.push_back(format!("[warning] {}: {message}", warning["path"].as_str().unwrap_or("")));
+                    }
+                }
+                while logs.len() > LOG_LIMIT {
+                    logs.pop_front();
+                }
+            }
+            Ok(())
+        }
+
+        pub fn reload(&self, payload: &str, selected: Value) -> Result<Value> {
+            self.reload_with_rollback(payload, selected.clone(), selected)
+        }
+
+        pub fn reload_with_rollback(&self, payload: &str, selected: Value, rollback: Value) -> Result<Value> {
+            let old = fs::read_to_string(self.0.home.join("config.yaml"))?;
+            if let Err(error) = self.apply(payload, selected) {
+                if let Err(rollback) = self.apply(&old, rollback) {
+                    bail!("{error}；Concord 内核配置恢复失败：{rollback}");
+                }
+                return Err(error);
+            }
+            Ok(Value::Null)
+        }
+    }
+
+    /// Starts a Concord core in `home`, applies `runtime` with the selections
+    /// and starts its listeners (controller.dart setupConfig, setup.dart
+    /// startEngine); its streams feed the returned events.
+    pub fn start(
+        executable: &Path,
+        home: &Path,
+        runtime: &Path,
+        endpoint: &str,
+        secret: &str,
+        selected: Value,
+        probe_timeout: u64,
+    ) -> Result<Host> {
+        let mut core = Core::start(executable, home)?;
+        let mut child = core.take_child().ok_or_else(|| anyhow::anyhow!("Concord 内核进程缺失"))?;
+        let session = Arc::new(Session {
+            core,
+            home: home.to_owned(),
+            controller: controller(endpoint)?,
+            secret: secret.into(),
+            probe_timeout: AtomicU64::new(probe_timeout),
+            quit: AtomicBool::new(false),
+            dropped: AtomicU64::new(0),
+            delays: Default::default(),
+            route: Default::default(),
+            stamp: Default::default(),
+            logs: Default::default(),
+            log_watch: Default::default(),
+            traffic: Default::default(),
+            pump: Default::default(),
+        });
+        let client = Client(session.clone());
+        let opened = (|| -> Result<mpsc::Receiver<Event>> {
+            client.apply(&fs::read_to_string(runtime)?, selected)?;
+            let (tx, rx) = mpsc::sync_channel(256);
+            let streams = Streams::open(&session.core)?;
+            let pumped = session.clone();
+            let pump = thread::Builder::new().name("concord-events".into()).spawn(move || pump(pumped, streams, tx))?;
+            *session.pump.lock().map_err(|_| anyhow::anyhow!("事件线程锁异常"))? = Some(pump);
+            session.core.call("engine.start", json!({}))?;
+            Ok(rx)
+        })();
+        match opened {
+            Ok(events) => Ok(Host {
+                child: CoreChild::Direct(child),
+                client: crate::event_core::Client::Concord(client),
+                events,
+            }),
+            Err(error) => {
+                session.quit.store(true, Ordering::Relaxed);
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(error)
+            }
+        }
+    }
+
+    /// The streams the Go core pushed as events, each reopened on a resync.
+    struct Streams {
+        connections: Subscription,
+        dns: Subscription,
+        route: Subscription,
+        events: Subscription,
+    }
+
+    impl Streams {
+        fn open(core: &Core) -> std::result::Result<Self, CallError> {
+            Ok(Self {
+                connections: core.watch("connection.watch", json!({"counters": true}), DEPTH)?,
+                dns: core.watch("dns.watch", json!({}), DEPTH)?,
+                route: core.watch("route.watch", json!({}), DEPTH)?,
+                events: core.watch("events.watch", json!({"delays": true}), DEPTH)?,
+            })
+        }
+    }
+
+    fn reopen(core: &Core, slot: &mut Subscription, method: &str, params: Value) -> bool {
+        match core.watch(method, params, DEPTH) {
+            Ok(watch) => {
+                *slot = watch;
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    fn pump(session: Arc<Session>, mut streams: Streams, tx: SyncSender<Event>) {
+        let send = |kind: &str, data: Value| {
+            if data.to_string().len() > 16 * 1024 || tx.try_send(Event { kind: kind.into(), data }).is_err() {
+                session.dropped.fetch_add(1, Ordering::Relaxed);
+            }
+        };
+        let mut route = |stamp: &Value| {
+            if let Ok(mut latest) = session.stamp.lock() {
+                *latest = Some(stamp.clone());
+            }
+            if let (Some(state), Ok(mut route)) = (route_state(stamp), session.route.lock()) {
+                *route = Some(state);
+            }
+        };
+        let open_connections = |snapshot: &Value| {
+            for info in snapshot["connections"].as_array().into_iter().flatten() {
+                if let Some(event) = request_event(info) {
+                    send("request", event);
+                }
+            }
+        };
+        open_connections(&streams.connections.snapshot);
+        route(&streams.route.snapshot);
+        while !session.quit.load(Ordering::Relaxed) {
+            let mut idle = true;
+            while let Some(event) = streams.connections.try_next() {
+                idle = false;
+                match event {
+                    WatchEvent::Batch { data, .. } => {
+                        for delta in &data {
+                            for (kind, event) in connection_events(delta) {
+                                send(kind, event);
+                            }
+                        }
+                    }
+                    WatchEvent::Resync => {
+                        if !reopen(&session.core, &mut streams.connections, "connection.watch", json!({"counters": true})) {
+                            return;
+                        }
+                        open_connections(&streams.connections.snapshot);
+                        break;
+                    }
+                }
+            }
+            while let Some(event) = streams.dns.try_next() {
+                idle = false;
+                match event {
+                    WatchEvent::Batch { data, .. } => data.iter().for_each(|entry| send("dns", dns_event(entry))),
+                    WatchEvent::Resync => {
+                        if !reopen(&session.core, &mut streams.dns, "dns.watch", json!({})) {
+                            return;
+                        }
+                        break;
+                    }
+                }
+            }
+            while let Some(event) = streams.route.try_next() {
+                idle = false;
+                match event {
+                    WatchEvent::Batch { data, .. } => data.last().into_iter().for_each(&mut route),
+                    WatchEvent::Resync => {
+                        if !reopen(&session.core, &mut streams.route, "route.watch", json!({})) {
+                            return;
+                        }
+                        route(&streams.route.snapshot);
+                        break;
+                    }
+                }
+            }
+            while let Some(event) = streams.events.try_next() {
+                idle = false;
+                match event {
+                    WatchEvent::Batch { data, .. } => {
+                        for event in &data {
+                            match core_event(event) {
+                                CoreEvent::Delay(delay) => {
+                                    if let Ok(mut delays) = session.delays.lock() {
+                                        delays.offer(&delay);
+                                    }
+                                }
+                                CoreEvent::Geo(geo) => send("geoUpdate", geo),
+                                CoreEvent::DialerLoop(name) => send("dialerLoop", name),
+                                CoreEvent::Other => {}
+                            }
+                        }
+                    }
+                    WatchEvent::Resync => {
+                        if !reopen(&session.core, &mut streams.events, "events.watch", json!({"delays": true})) {
+                            return;
+                        }
+                        break;
+                    }
+                }
+            }
+            if let Ok(mut slot) = session.log_watch.lock() {
+                let mut resync = false;
+                if let Some(watch) = slot.as_ref() {
+                    while let Some(event) = watch.try_next() {
+                        idle = false;
+                        match event {
+                            WatchEvent::Batch { data, .. } => {
+                                if let Ok(mut logs) = session.logs.lock() {
+                                    logs.extend(data.iter().filter_map(log_line));
+                                    while logs.len() > LOG_LIMIT {
+                                        logs.pop_front();
+                                    }
+                                }
+                            }
+                            WatchEvent::Resync => {
+                                resync = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if resync {
+                    *slot = session.core.watch("log.watch", json!({}), DEPTH).ok();
+                }
+            }
+            if idle {
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_connection_reads_as_the_go_request_event() {
+        let info = json!({
+            "id": 7, "start": 1_700_000_000_123i64, "network": "tcp", "sourceIp": "127.0.0.1", "sourcePort": 50000,
+            "destinationIp": "1.2.3.4", "destinationPort": 443, "host": "example.test", "inboundType": "mixed",
+            "processPath": "C:\\app.exe", "chains": ["node", "Proxy"], "rule": "DOMAIN", "rulePayload": "example.test",
+            "ruleIndex": 3, "upload": 10, "download": 20, "dnsQueries": [5]
+        });
+        let event = request_event(&info).unwrap();
+        assert_eq!(event["id"], "7");
+        assert_eq!(event["start"], "2023-11-14T22:13:20.123Z");
+        assert_eq!(event["metadata"]["destinationIP"], "1.2.3.4");
+        assert_eq!(event["metadata"]["host"], "example.test");
+        assert_eq!(event["ruleIndex"], 3);
+        assert!(event.get("failure").is_none());
+        let tracker = crate::connection_log::Tracker::from_json(&event).unwrap();
+        assert_eq!(tracker.id, "7");
+        assert_eq!(tracker.rule, "DOMAIN");
+    }
+
+    #[test]
+    fn a_delta_opens_then_counts_then_closes() {
+        let delta = json!({
+            "opened": [{"id": 1, "start": 0, "network": "udp", "sourceIp": "", "sourcePort": 0, "destinationPort": 53, "inboundType": "tun", "chains": [], "rule": "", "upload": 0, "download": 0}],
+            "counters": [{"id": 1, "upload": 5, "download": 6}, {"id": 2, "upload": 1, "download": 1}],
+            "closed": [1, 3],
+            "ended": []
+        });
+        let events = connection_events(&delta);
+        assert_eq!(events[0].0, "request");
+        assert_eq!(events[1].0, "requestTraffic");
+        let traffic = events[1].1.as_array().unwrap();
+        assert_eq!(traffic[0], json!({"id":"1","upload":5,"download":6,"closed":true}));
+        assert_eq!(traffic[1], json!({"id":"2","upload":1,"download":1}));
+        assert_eq!(traffic[2], json!({"id":"3","closed":true}));
+    }
+
+    #[test]
+    fn core_events_become_delay_geo_and_loop_events() {
+        assert_eq!(
+            core_event(&json!({"type":"delay","name":"a","url":"u","value":12})),
+            CoreEvent::Delay(json!({"name":"a","url":"u","value":12}))
+        );
+        let CoreEvent::Geo(geo) = core_event(&json!({"type":"resourceUpdate","kind":"geo","name":"GEOSITE","phase":"unchanged"})) else {
+            panic!()
+        };
+        assert_eq!(geo["type"], "GEOSITE");
+        assert_eq!(geo["skipped"], true);
+        assert_eq!(geo["updating"], false);
+        assert_eq!(core_event(&json!({"type":"dialerLoop","name":"n"})), CoreEvent::DialerLoop(json!("n")));
+        assert_eq!(core_event(&json!({"type":"resourceUpdate","kind":"ruleProvider","name":"x","phase":"updated"})), CoreEvent::Other);
+        assert_eq!(route_state(&json!({"epoch":2,"version":5})).unwrap(), json!({"core-epoch":2,"route-version":5,"running":false}));
+    }
+
+    #[test]
+    fn a_clash_patch_becomes_config_patch_params() {
+        let params = patch_params(&json!({
+            "tun": {"enable": true, "auto-route": false, "stack": "gvisor"},
+            "mode": "global", "log-level": "info", "allow-lan": true, "port": 7890,
+            "options": {"delay-test-timeout": 3000}
+        }));
+        assert_eq!(params, json!({
+            "tun": {"enable": true, "autoRoute": false},
+            "mode": "global", "logLevel": "info", "allowLan": true,
+            "options": {"delayTestTimeout": 3000}
+        }));
+    }
+
+    #[test]
+    fn the_host_keeps_the_controller_out_of_the_profile() {
+        let text = profile_text("mixed-port: 7890\nexternal-controller: 0.0.0.0:9090\nsecret: s\nproxies: []\n").unwrap();
+        assert!(!text.contains("external-controller") && !text.contains("secret"));
+        assert!(text.contains("mixed-port: 7890"));
+        assert_eq!(controller("http://127.0.0.1:19090").unwrap(), "127.0.0.1:19090");
+    }
+
+    /// The worker's whole start against a real core: a profile applied, the
+    /// controller answering, the selection kept and a connection's events.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn a_real_core_serves_the_worker() {
+        let Some(executable) = executable() else {
+            eprintln!("{ENV} is not set");
+            return;
+        };
+        let home = std::env::temp_dir().join(format!("flclash-rs-concord-host-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (mixed, control) = (free(), free());
+        let runtime = home.join("runtime.yaml");
+        std::fs::write(
+            &runtime,
+            format!(
+                "mixed-port: {mixed}\nexternal-controller: 127.0.0.1:1\nsecret: ignored\nmode: rule\nproxies: []\nproxy-groups:\n  - {{name: Pick, type: select, proxies: [REJECT, DIRECT]}}\nrules:\n  - MATCH,Pick\n"
+            ),
+        )
+        .unwrap();
+        let endpoint = format!("http://127.0.0.1:{control}");
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", json!({"Pick":"DIRECT"}), 2000).unwrap();
+        let api = crate::api::Api::new(&endpoint, "s3cret").unwrap().with_events(host.client.clone());
+        let proxies = api.get(&["proxies"]).unwrap();
+        assert_eq!(proxies["proxies"]["Pick"]["now"], "DIRECT", "{}", proxies["proxies"]["Pick"]);
+        assert!(crate::api::Api::new(&endpoint, "wrong").unwrap().get(&["proxies"]).is_err());
+        // A connection through the mixed port to a local server is reported.
+        let target = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = target.local_addr().unwrap().port();
+        let _ = std::net::TcpStream::connect(("127.0.0.1", mixed)).and_then(|mut s| {
+            use std::io::{Read, Write};
+            write!(s, "CONNECT 127.0.0.1:{port} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n")?;
+            s.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
+            let mut reply = [0u8; 64];
+            assert!(s.read(&mut reply)? > 0);
+            Ok(())
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut kinds = Vec::new();
+        while std::time::Instant::now() < deadline && !kinds.iter().any(|k: &String| k == "request") {
+            if let Ok(event) = host.events.recv_timeout(std::time::Duration::from_millis(200)) {
+                if event.kind == "request" {
+                    assert_eq!(event.data["metadata"]["destinationPort"], port, "{}", event.data);
+                }
+                kinds.push(event.kind);
+            }
+        }
+        assert!(
+            kinds.iter().any(|k| k == "request"),
+            "{kinds:?} {}",
+            std::fs::read_to_string(home.join("core.log")).unwrap_or_default()
+        );
+        // TUN and mode go through config.patch, which a host-owned core takes.
+        api.patch(json!({"mode": "global"})).unwrap();
+        assert_eq!(api.get(&["configs"]).unwrap()["mode"].as_str().map(str::to_lowercase).as_deref(), Some("global"));
+        // traffic.watch's snapshot answers at once; totals count relayed payload only.
+        assert!(api.traffic(false).unwrap().is_some());
+        assert!(api.traffic(true).unwrap().is_some());
+        let memory = api.memory_stats().unwrap();
+        assert!(memory.rss > 0);
+        host.client.call("log.start", Value::Null).unwrap();
+        host.client.call("log.stop", Value::Null).unwrap();
+        drop(api);
+        drop(host.client);
+        host.child.kill().unwrap();
+        host.child.wait().unwrap();
+        let _ = std::fs::remove_dir_all(home);
+    }
+}

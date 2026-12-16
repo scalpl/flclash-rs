@@ -614,4 +614,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 2. 原版 v0.9.6 已有行为的对齐：配置下发、订阅更新不覆盖未保存修改、配置模板、测速逐个显示、大策略组搜索。
 3. 新功能：用量统计、MITM 模块（取代本程序自写的 MITM 代理，补上 v0.9.5 遗留的 HTTP/2、脚本、重写、map-local）、Tailscale、请求路由与时间线、出口质量与内存历史。
 4. 界面：按 Prism 外壳调整。
-
+
+阶段 1 进展（2026-12-16）：
+- 内核：`.github/workflows/concord.yml` 按原版方式编译 `1a5fa60`，产物 `concord.exe` 与 `concord_tsnet.dll`，校验和记在其 `dist.json`。尚未打进程序包。
+- 传输：`src/concord_ipc.rs`（令牌握手，HMAC-SHA256 用 Windows BCrypt）、`src/concord_core.rs`（管道、JSON-RPC、流与 credit）；真实内核测试通过。
+- 适配：`src/concord_host.rs` 以 Go 事件内核的 `Host` / `Client` 接口驱动 Concord，`event_core::Client` 分为 Go 与 Concord 两种。配置写入数据目录 `config.yaml` 后以 `config.apply`（不带 profile，整份生效）下发，控制器与密钥作为 host 设置；`engine.start` 启动监听。`connection.watch` / `dns.watch` / `route.watch` / `events.watch` / `log.watch` / `traffic.watch` 转成原有的 request、requestTraffic、dns、routeChanged、delay、geoUpdate、dialerLoop 事件与日志行；`config.update` 转 `config.patch`（TUN 只能经它开关），`core.gc` / `core.memory` 转 `core.releaseMemory` / `core.stats`。
+- 开关：仅当环境变量 `FLCLASH_RS_CONCORD` 指向 `concord.exe` 且使用事件内核时启用，默认仍是 Go 事件内核。
+- 尚未接入：助手服务启动 Concord（TUN 需本程序以管理员运行）；`route.check`、`probe.services`、`probe.outboundIp`（服务检测与出口 IP）；`shareLink.*`、`proxy.validate`、`ruleSet.compile`、`config.decrypt`、`proxy.convert` 仍由短时 Go 内核完成；GeoIP.dat 更新（Concord 只有 MMDB / ASN / GEOSITE）。

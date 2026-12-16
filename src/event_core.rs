@@ -233,9 +233,61 @@ mod windows {
             }
         }
     }
+    /// The Go event core's session (core/server.go over the pipe).
     #[derive(Clone)]
-    pub struct Client(Arc<Session>);
+    pub struct GoClient(Arc<Session>);
+
+    /// The core the worker drives: the Go event core, or Concord behind an
+    /// adapter speaking the same calls and events (concord_host).
+    #[derive(Clone)]
+    pub enum Client {
+        Go(GoClient),
+        Concord(crate::concord_host::Client),
+    }
+
+    macro_rules! either {
+        ($self:ident, $client:ident => $body:expr) => {
+            match $self {
+                Client::Go($client) => $body,
+                Client::Concord($client) => $body,
+            }
+        };
+    }
+
     impl Client {
+        pub fn is_concord(&self) -> bool {
+            matches!(self, Self::Concord(_))
+        }
+        pub fn take_logs(&self) -> Vec<String> {
+            either!(self, c => c.take_logs())
+        }
+        pub fn set_probe_timeout(&self, timeout: u64) -> Result<()> {
+            either!(self, c => c.set_probe_timeout(timeout))
+        }
+        pub fn take_delays(&self) -> Vec<Value> {
+            either!(self, c => c.take_delays())
+        }
+        pub fn take_route(&self) -> Option<Value> {
+            either!(self, c => c.take_route())
+        }
+        pub fn dropped(&self) -> u64 {
+            either!(self, c => c.dropped())
+        }
+        pub fn call(&self, method: &str, arguments: Value) -> Result<Value> {
+            either!(self, c => c.call(method, arguments))
+        }
+        pub fn call_checked(&self, method: &str, arguments: Value) -> std::result::Result<Value, CallError> {
+            either!(self, c => c.call_checked(method, arguments))
+        }
+        pub fn reload(&self, payload: &str, selected: Value) -> Result<Value> {
+            either!(self, c => c.reload(payload, selected))
+        }
+        pub fn reload_with_rollback(&self, payload: &str, selected: Value, rollback: Value) -> Result<Value> {
+            either!(self, c => c.reload_with_rollback(payload, selected, rollback))
+        }
+    }
+
+    impl GoClient {
         pub fn take_logs(&self) -> Vec<String> {
             self.0
                 .inner
@@ -492,6 +544,7 @@ mod windows {
         through_helper: bool,
     ) -> Result<Host> {
         let (mut child, client, events) = spawn(executable, home, endpoint, secret, probe_timeout, through_helper)?;
+        let client_go = client.clone();
         let initialize = (|| -> Result<()> {
             client.call("core.init", json!({"home-dir":home,"version":0}))?;
             client.apply(&fs::read_to_string(runtime)?, selected)?;
@@ -501,7 +554,7 @@ mod windows {
         match initialize {
             Ok(()) => Ok(Host {
                 child,
-                client,
+                client: Client::Go(client_go),
                 events,
             }),
             Err(error) => {
@@ -536,7 +589,7 @@ mod windows {
     /// the child process. `home` is a scratch directory the caller owns.
     pub struct Helper {
         child: CoreChild,
-        client: Option<Client>,
+        client: Option<GoClient>,
     }
     impl Helper {
         pub fn start(executable: &Path, home: &Path) -> std::result::Result<Self, CallError> {
@@ -611,7 +664,7 @@ mod windows {
         secret: &str,
         probe_timeout: u64,
         through_helper: bool,
-    ) -> Result<(CoreChild, Client, Receiver<Event>)> {
+    ) -> Result<(CoreChild, GoClient, Receiver<Event>)> {
         // The pipe's 128-bit suffix doubles as the helper's session id.
         let session = crate::credentials::random_secret()?[..32].to_string();
         let name = format!(r"\\.\pipe\FlClashRS-{session}");
@@ -689,7 +742,7 @@ mod windows {
         } else {
             direct()?
         };
-        let initialize = (|| -> Result<(Client, Receiver<Event>)> {
+        let initialize = (|| -> Result<(GoClient, Receiver<Event>)> {
             let started = Instant::now();
             loop {
                 if unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) } != 0 {
@@ -726,7 +779,7 @@ mod windows {
             let join = thread::Builder::new()
                 .name("flclash-events".into())
                 .spawn(move || reader(read_inner, tx))?;
-            let client = Client(Arc::new(Session {
+            let client = GoClient(Arc::new(Session {
                 inner,
                 reader: Mutex::new(Some(join)),
                 home: home.to_owned(),
@@ -752,6 +805,9 @@ mod windows {
 pub struct Client;
 #[cfg(not(windows))]
 impl Client {
+    pub fn is_concord(&self) -> bool {
+        false
+    }
     pub fn set_probe_timeout(&self, _: u64) -> Result<()> {
         bail!("当前事件内核适配仅支持 Windows")
     }

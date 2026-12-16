@@ -2002,7 +2002,23 @@ impl Worker {
                         "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
                     );
                 }
-                if self.settings.event_core {
+                // UPSTREAM_SYNC.md v0.9.6 stage 1: FLCLASH_RS_CONCORD starts
+                // Concord in the Go event core's place, without the helper.
+                if let Some(executable) = crate::concord_host::executable().filter(|_| self.settings.event_core) {
+                    let host = crate::concord_host::start(
+                        &executable,
+                        &self.store.dir,
+                        &runtime,
+                        &self.settings.endpoint,
+                        &self.settings.secret,
+                        json!(self.selected_for(&self.settings.active_profile)?),
+                        self.settings.proxy_behavior.delay_timeout,
+                    )?;
+                    api = api.with_events(host.client.clone());
+                    self.native = Some(host.client);
+                    self.event_rx = Some(host.events);
+                    self.child = Some(host.child);
+                } else if self.settings.event_core {
                     let executable = crate::event_core::bundled()
                         .context("缺少 core/FlClashCore.exe 事件内核，请检查程序包")?;
                     // HelperLauncherResolver: a ready helper starts the core.
@@ -2099,7 +2115,10 @@ impl Worker {
                 // tunAuthorizationFailed.
                 let direct = self.child.as_ref().is_some_and(|child| !child.through_helper());
                 let mut restarted = false;
-                if !enabled && direct && self.settings.event_core && !crate::platform::is_elevated() {
+                // Concord has no helper launch yet (stage 1): it needs this
+                // program elevated, and an unelevated one is refused below.
+                let concord = self.native.as_ref().is_some_and(|core| core.is_concord());
+                if !enabled && direct && self.settings.event_core && !concord && !crate::platform::is_elevated() {
                     let core = crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包")?;
                     if let Err(error) = crate::helper_client::authorize(&core) {
                         bail!("虚拟网卡授权失败，已关闭。{error:#}");
