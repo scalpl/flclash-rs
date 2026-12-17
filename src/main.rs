@@ -364,6 +364,9 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
         view.exit_pending.as_deref().map(|name| if name.is_empty() { "不使用" } else { name }).unwrap_or_default().into(),
     );
     window.set_tailnet_exit_id(status.exit_node.as_str().into());
+    // MeshStatus.exitPeer: the peer whose id is the exit node.
+    let exit_peer = status.peer_list.iter().find(|p| !status.exit_node.is_empty() && p.id == status.exit_node).map(|p| p.name.as_str()).unwrap_or("");
+    window.set_tailnet_exit_peer(exit_peer.into());
     let (online, offline) = status.devices();
     let device = |peer: &&tailscale::Peer| ItemRow {
         id: peer.id.as_str().into(),

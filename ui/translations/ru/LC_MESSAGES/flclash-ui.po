@@ -9323,3 +9323,35 @@ msgstr "Через ретранслятор {}"
 #. worker.rs:4740
 msgid "请核实当前出口节点后重试。"
 msgstr "Проверьте текущий выходной узел и повторите попытку."
+
+#. app.slint:4249
+msgid "查看 Tailscale 状态"
+msgstr "Показать состояние Tailscale"
+
+#. app.slint:4253
+msgid "本机 {}"
+msgstr "Это устройство {}"
+
+#. app.slint:4253
+msgid "{}/{} 在线"
+msgstr "{}/{} в сети"
+
+#. app.slint:4254
+msgid "尚未登录"
+msgstr "Вход не выполнен"
+
+#. app.slint:4264
+msgid "需要登录 Tailscale"
+msgstr "Нужен вход в Tailscale"
+
+#. app.slint:4264
+msgid "Tailscale 已连接"
+msgstr "Tailscale подключён"
+
+#. app.slint:4264
+msgid "正在连接 Tailscale"
+msgstr "Подключение к Tailscale"
+
+#. app.slint:4267
+msgid "出口节点：{}"
+msgstr "Выходной узел: {}"

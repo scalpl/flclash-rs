@@ -3,7 +3,7 @@ import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
-import { TailnetHero, TailnetScene } from "tailnet.slint";
+import { TailnetBadge, TailnetHero, TailnetScene } from "tailnet.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
@@ -1233,13 +1233,16 @@ export component AppWindow inherits Window {
     in property <[string]> mitm-awaiting;
     property <bool> live-has-consent: root.mitm-awaiting.length > 0;
     property <bool> live-has-update: root.update-download != "";
-    property <int> live-count: 1 + (root.live-has-update ? 1 : 0) + (root.live-has-consent ? 1 : 0);
+    // tailnet_status.dart tailnetLive: Tailscale on and the core not stopped.
+    property <bool> live-has-tailnet: root.tailnet-live && root.core-phase != "stopped";
+    property <int> live-count: 1 + (root.live-has-update ? 1 : 0) + (root.live-has-consent ? 1 : 0) + (root.live-has-tailnet ? 1 : 0);
     property <int> live-front;
     pure function live-kind(index: int) -> string {
         let at = Math.mod(index, root.live-count) - (root.core-phase != "running" ? 1 : 0);
         if at >= 0 {
             if root.live-has-update && at == 0 { return root.update-download; }
             if root.live-has-consent && at == (root.live-has-update ? 1 : 0) { return "consent"; }
+            if root.live-has-tailnet && at == (root.live-has-update ? 1 : 0) + (root.live-has-consent ? 1 : 0) { return "tailnet"; }
         }
         return root.core-phase;
     }
@@ -1247,8 +1250,8 @@ export component AppWindow inherits Window {
     property <int> live-pill-count: root.live-count - (root.core-phase == "running" ? 1 : 0);
     // _LiveStatusPill: an update's progress, or how many statuses there are
     // beside others.
-    property <string> live-pill-text: root.live-top == "ready" ? "100%" : root.live-top == "downloading" ? (root.update-percent >= 0 ? root.update-percent + "%" : root.update-received) : root.live-pill-count > 1 ? root.live-pill-count : "";
-    property <color> live-pill-color: root.live-top == "consent" ? LiveColors.on-warning-container : root.live-top == "stopped" ? LiveColors.on-error-container : root.live-top == "ready" || root.live-top == "running" ? LiveColors.on-success-container : white;
+    property <string> live-pill-text: root.live-top == "tailnet" ? "" : root.live-top == "ready" ? "100%" : root.live-top == "downloading" ? (root.update-percent >= 0 ? root.update-percent + "%" : root.update-received) : root.live-pill-count > 1 ? root.live-pill-count : "";
+    property <color> live-pill-color: root.live-top == "tailnet" ? white : root.live-top == "consent" ? LiveColors.on-warning-container : root.live-top == "stopped" ? LiveColors.on-error-container : root.live-top == "ready" || root.live-top == "running" ? LiveColors.on-success-container : white;
     // app_update.dart UpdateDownload: "downloading", "ready" or none.
     in property <string> update-download;
     in property <string> update-download-tag;
@@ -1262,7 +1265,20 @@ export component AppWindow inherits Window {
     // developer.dart 实时状态卡片测试 (showLiveStatusPreview): the deck with
     // sample cards, their actions inert.
     in-out property <bool> live-preview;
-    property <string> card-kind: root.live-preview ? ["stopped", "starting", "ready", "downloading", "consent", "running"][Math.mod(root.live-front, 6)] : root.live-kind(root.live-front);
+    property <string> card-kind: root.live-preview ? ["stopped", "starting", "ready", "downloading", "consent", "tailnet-connected", "tailnet-connecting", "tailnet-needsLogin", "tailnet-needsApproval", "tailnet-failed", "running"][Math.mod(root.live-front, 11)] : root.live-kind(root.live-front);
+    // TailnetLiveStatus: the phase, and tailnetStatusPreviews' status.
+    property <bool> card-tailnet: root.card-tailnet-phase != "";
+    property <string> card-tailnet-phase: root.card-kind == "tailnet" ? root.tailnet-phase
+        : root.card-kind == "tailnet-connected" ? "connected" : root.card-kind == "tailnet-connecting" ? "connecting"
+        : root.card-kind == "tailnet-needsLogin" ? "needsLogin" : root.card-kind == "tailnet-needsApproval" ? "needsApproval"
+        : root.card-kind == "tailnet-failed" ? "failed" : "";
+    property <string> card-tailnet-name: root.live-preview ? "example.ts.net" : root.tailnet-name;
+    property <string> card-tailnet-address: root.live-preview ? "100.101.2.3" : root.tailnet-own-addrs.length > 0 ? root.tailnet-own-addrs[0].title : "";
+    property <int> card-tailnet-online: root.live-preview ? 2 : root.tailnet-online;
+    property <int> card-tailnet-peers: root.live-preview ? 3 : root.tailnet-peers;
+    property <string> card-tailnet-exit: root.live-preview ? "router" : root.tailnet-exit-peer;
+    property <string> card-tailnet-error: root.live-preview ? "control server unreachable" : root.tailnet-error;
+    property <string> card-tailnet-login-error: root.live-preview ? "" : root.tailnet-login-error;
     changed card-kind => { root.live-asking = false; }
     property <string> card-phase: root.card-kind;
     property <bool> card-consent: root.card-kind == "consent";
@@ -1272,7 +1288,7 @@ export component AppWindow inherits Window {
     property <string> card-total: root.live-preview ? "43.0 MB" : root.update-total;
     property <int> card-percent: root.live-preview ? 41 : root.update-percent;
     property <[string]> card-awaiting: root.live-preview ? ["Ads", "Scripts"] : root.mitm-awaiting;
-    property <int> card-count: root.live-preview ? 6 : root.live-count;
+    property <int> card-count: root.live-preview ? 11 : root.live-count;
     in property <string> version: "未连接";
     in property <string> mode: "rule";
     in property <bool> tun: false;
@@ -1683,6 +1699,8 @@ export component AppWindow inherits Window {
     in property <bool> tailnet-exit-busy;
     in property <string> tailnet-exit-pending;
     in property <string> tailnet-exit-id;
+    // MeshStatus.exitPeer's name, or "".
+    in property <string> tailnet-exit-peer;
     // id: the device, title: its name, detail: its address, tail: the badge.
     in property <[ItemRow]> tailnet-online-devices;
     in property <[ItemRow]> tailnet-offline-devices;
@@ -2319,7 +2337,7 @@ export component AppWindow inherits Window {
                 height: 44px; spacing: 10px;
                 if root.page == 18 || root.page == 20 || root.page == 23: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "mitm"; root.go-to(11); } }
                 if root.page == 29: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "custom"; root.go-to(11); } }
-                if root.page == 30: Action { label: @tr("返回 Tailscale 设置"); clicked => { root.go-to(root.tailnet-view-back); } }
+                if root.page == 30: Action { label: root.tailnet-view-back == 29 ? @tr("返回 Tailscale 设置") : @tr("返回"); clicked => { root.go-to(root.tailnet-view-back); } }
                 if root.page == 25 || root.page == 26 || root.page == 27: Action { label: @tr("返回常规"); clicked => { root.ua-sorting = false; root.hosts-sorting = false; root.go-to(9); } }
                 if root.page == 22: Action { label: @tr("返回选项"); clicked => { root.go-to(18); } }
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
@@ -2455,8 +2473,12 @@ export component AppWindow inherits Window {
                 // leaves a check. It opens the status card.
                 if root.page == 0 && CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/check.svg");label:@tr("完成");clicked=>{CardSort.done();}}
                 if root.page == 0 && !CardSort.editing: Rectangle { width:root.live-pill-text != "" ? 50px + pill-text.preferred-width : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:@tr("实时状态"); accessible-value:root.live-pill-text;
-                    background: root.live-top == "consent" ? LiveColors.warning-container : root.live-top == "stopped" ? LiveColors.error-container : root.live-top == "starting" || root.live-top == "downloading" ? Theme.accent : LiveColors.success-container;
+                    background: root.live-top == "tailnet" ? Theme.accent : root.live-top == "consent" ? LiveColors.warning-container : root.live-top == "stopped" ? LiveColors.error-container : root.live-top == "starting" || root.live-top == "downloading" ? Theme.accent : LiveColors.success-container;
                     if root.live-top == "consent": Image { source:@image-url("icons/puzzle.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
+                    // TailnetLiveStatus.pillOf / pillBadgeOf: the computer, and the
+                    // phase's badge on the button's corner.
+                    if root.live-top == "tailnet": Image { source:@image-url("icons/computer.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
+                    if root.live-top == "tailnet": TailnetBadge { width:44px; height:44px; phase:root.tailnet-phase; ring:Theme.page; }
                     if root.live-top == "starting": TurningIcon { kind:"spinner"; colorize:white; width:20px; height:20px; x:12px; y:12px; turn:root.core-turn; }
                     if root.live-top == "downloading": Image { source:root.update-ring(max(0, root.update-percent) / 100, white, #ffffff60); width:24px; height:24px; x:10px; y:10px; }
                     if root.live-top == "stopped" || root.live-top == "running" || root.live-top == "ready": Image { source:root.live-top == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.live-pill-color; width:24px; height:24px; x:10px; y:10px; }
@@ -4221,7 +4243,39 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            if !root.card-consent && !root.card-update: VerticalLayout { padding:8px; spacing:0px;
+            // TailnetLiveStatus.cardOf: the scene and its chips, which open
+            // the status page, then the phase's title, text and action.
+            if root.card-tailnet: VerticalLayout { padding:8px; spacing:0px;
+                Rectangle { height:156px; border-radius:20px; background:Theme.side; accessible-role:button; accessible-label:@tr("查看 Tailscale 状态");
+                    VerticalLayout { alignment:center; spacing:8px; padding-left:8px; padding-right:8px;
+                        TailnetScene { phase:root.card-tailnet-phase; ring:Theme.side; }
+                        HorizontalLayout { alignment:center; spacing:8px;
+                            for chip[i] in root.card-tailnet-phase == "connected" ? [root.card-tailnet-address == "" ? "" : @tr("本机 {}", root.card-tailnet-address), @tr("{}/{} 在线", root.card-tailnet-online, root.card-tailnet-peers)]
+                                : root.card-tailnet-phase == "needsLogin" ? [@tr("尚未登录")]
+                                : root.card-tailnet-phase == "needsApproval" ? [root.card-tailnet-name]
+                                : root.card-tailnet-phase == "failed" ? [root.card-tailnet-error]
+                                : [@tr("控制服务器")]: Rectangle { visible:chip != ""; width:chip == "" ? 0px : min(tailnet-chip-label.preferred-width + 20px, 136px); height:22px; border-radius:11px; background:Theme.card;
+                                tailnet-chip-label := Text { x:10px; width:parent.width - 20px; height:parent.height; text:chip; font-size:12px * Appearance.text-scale; font-weight:root.card-tailnet-phase == "connected" && i == 0 ? 600 : 400; color:root.card-tailnet-phase == "connected" && i == 0 ? Theme.text : Theme.muted; vertical-alignment:center; overflow:elide; } }
+                        }
+                    }
+                    TouchArea { mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } }
+                }
+                VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
+                    Text { text:root.card-tailnet-phase == "needsLogin" ? @tr("需要登录 Tailscale") : root.card-tailnet-phase == "needsApproval" ? @tr("等待管理员批准") : root.card-tailnet-phase == "connected" ? @tr("Tailscale 已连接") : root.card-tailnet-phase == "failed" ? @tr("Tailscale 连接失败") : @tr("正在连接 Tailscale"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
+                    Text { text:root.card-tailnet-phase == "needsLogin" ? (root.card-tailnet-login-error != "" ? root.card-tailnet-login-error : @tr("在浏览器中完成登录后自动连接。"))
+                            : root.card-tailnet-phase == "needsApproval" ? @tr("已登录，管理员批准此设备后自动连接。")
+                            : root.card-tailnet-phase == "connected" ? root.card-tailnet-name + (root.card-tailnet-name != "" && root.card-tailnet-exit != "" ? "\n" : "") + (root.card-tailnet-exit != "" ? @tr("出口节点：{}", root.card-tailnet-exit) : "")
+                            : root.card-tailnet-phase == "failed" ? root.card-tailnet-error : @tr("正在向控制服务器获取网络信息。");
+                        color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
+                    if root.card-tailnet-phase == "needsLogin": Rectangle { height:44px; border-radius:22px; background:LiveColors.warning;
+                        Text { text:root.tailnet-signing-in && !root.live-preview ? @tr("正在获取登录链接…") : @tr("登录"); color:LiveColors.on-warning; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { enabled:!root.tailnet-signing-in; mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("tailscale", "sign-in", "", "", ""); } } } }
+                    if root.card-tailnet-phase != "needsLogin" && root.card-tailnet-phase != "off" && root.card-tailnet-phase != "idle": Rectangle { height:44px; border-radius:22px; background:root.card-tailnet-phase == "failed" ? LiveColors.error : Theme.side;
+                        Text { text:@tr("查看"); color:root.card-tailnet-phase == "failed" ? LiveColors.on-error : Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
+                        TouchArea { mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } } }
+                }
+            }
+            if !root.card-consent && !root.card-update && !root.card-tailnet: VerticalLayout { padding:8px; spacing:0px;
                 // _CoreHero: the app and the core, joined by what lies between them.
                 Rectangle { height:156px; border-radius:20px;
                     background: root.card-phase == "stopped" ? LiveColors.error-container : root.card-phase == "starting" ? LiveColors.primary-container : Theme.side;

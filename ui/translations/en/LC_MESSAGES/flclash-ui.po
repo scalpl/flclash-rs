@@ -9323,3 +9323,35 @@ msgstr "Relayed via {}"
 #. worker.rs:4740
 msgid "请核实当前出口节点后重试。"
 msgstr "Check the current exit node before trying again."
+
+#. app.slint:4249
+msgid "查看 Tailscale 状态"
+msgstr "View Tailscale status"
+
+#. app.slint:4253
+msgid "本机 {}"
+msgstr "This device {}"
+
+#. app.slint:4253
+msgid "{}/{} 在线"
+msgstr "{}/{} online"
+
+#. app.slint:4254
+msgid "尚未登录"
+msgstr "Not signed in"
+
+#. app.slint:4264
+msgid "需要登录 Tailscale"
+msgstr "Sign in to Tailscale"
+
+#. app.slint:4264
+msgid "Tailscale 已连接"
+msgstr "Tailscale connected"
+
+#. app.slint:4264
+msgid "正在连接 Tailscale"
+msgstr "Connecting to Tailscale"
+
+#. app.slint:4267
+msgid "出口节点：{}"
+msgstr "Exit node: {}"

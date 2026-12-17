@@ -315,7 +315,7 @@ fn developer_examples(
     app.set_connected(true);
     app.set_mitm_awaiting(slint::ModelRc::new(slint::VecModel::from(Vec::<slint::SharedString>::new())));
     click(400.0, 336.0);
-    for name in ["stopped", "starting", "ready", "downloading", "consent", "running"] {
+    for name in ["stopped", "starting", "ready", "downloading", "consent", "tailnet-connected", "tailnet-connecting", "tailnet-needsLogin", "tailnet-needsApproval", "tailnet-failed", "running"] {
         frame(app, surface, dir, &format!("developer-live-{name}"))?;
         wheel(1000.0, 250.0);
     }
@@ -4995,6 +4995,31 @@ pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         app.set_tailnet_phase(phase.id().into());
         frame(&app, &surface, dir, name)?;
     }
+    // tailnet_status.dart TailnetLiveStatus: the dashboard's status button
+    // and its card, ahead of the running core's.
+    crate::set_tailnet(&app, &settings, &view);
+    app.set_tailnet_phase("connected".into());
+    app.set_connected(true);
+    app.set_page(0);
+    frame(&app, &surface, dir, "live-pill-connected")?;
+    app.invoke_open_live_status();
+    frame(&app, &surface, dir, "live-connected")?;
+    app.invoke_escape_dialog();
+    for (phase, name) in [(crate::tailscale::Phase::NeedsLogin, "needs-login"), (crate::tailscale::Phase::Failed, "failed")] {
+        let mut s = status.clone();
+        s.state = if phase == crate::tailscale::Phase::Failed { "failed".into() } else { "needsLogin".into() };
+        s.error = if phase == crate::tailscale::Phase::Failed { "control server unreachable".into() } else { String::new() };
+        let v = crate::worker::Tailnet { phase, status: Some(s), concord: true, ..Default::default() };
+        crate::set_tailnet(&app, &settings, &v);
+        frame(&app, &surface, dir, &format!("live-pill-{name}"))?;
+        app.invoke_open_live_status();
+        frame(&app, &surface, dir, &format!("live-{name}"))?;
+        app.invoke_escape_dialog();
+    }
+    // A stopped core leaves only its own card (tailnetLive).
+    app.set_connected(false);
+    frame(&app, &surface, dir, "live-pill-core-stopped")?;
+    app.set_connected(true);
     crate::set_tailnet(&app, &settings, &view);
     app.set_tailnet_phase("connected".into());
     surface.set_size(PhysicalSize::new(380, 740));

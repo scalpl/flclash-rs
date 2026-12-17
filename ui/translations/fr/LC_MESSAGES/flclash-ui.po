@@ -9323,3 +9323,35 @@ msgstr "Relayé par {}"
 #. worker.rs:4740
 msgid "请核实当前出口节点后重试。"
 msgstr "Vérifiez le nœud de sortie actif avant de réessayer."
+
+#. app.slint:4249
+msgid "查看 Tailscale 状态"
+msgstr "Voir l’état de Tailscale"
+
+#. app.slint:4253
+msgid "本机 {}"
+msgstr "Cet appareil {}"
+
+#. app.slint:4253
+msgid "{}/{} 在线"
+msgstr "{}/{} en ligne"
+
+#. app.slint:4254
+msgid "尚未登录"
+msgstr "Non connecté"
+
+#. app.slint:4264
+msgid "需要登录 Tailscale"
+msgstr "Connectez-vous à Tailscale"
+
+#. app.slint:4264
+msgid "Tailscale 已连接"
+msgstr "Tailscale connecté"
+
+#. app.slint:4264
+msgid "正在连接 Tailscale"
+msgstr "Connexion à Tailscale"
+
+#. app.slint:4267
+msgid "出口节点：{}"
+msgstr "Nœud de sortie : {}"

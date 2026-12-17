@@ -9323,3 +9323,35 @@ msgstr "{} 経由で中継"
 #. worker.rs:4740
 msgid "请核实当前出口节点后重试。"
 msgstr "現在の出口ノードを確認してから再試行してください。"
+
+#. app.slint:4249
+msgid "查看 Tailscale 状态"
+msgstr "Tailscale の状態を表示"
+
+#. app.slint:4253
+msgid "本机 {}"
+msgstr "このデバイス {}"
+
+#. app.slint:4253
+msgid "{}/{} 在线"
+msgstr "{}/{} オンライン"
+
+#. app.slint:4254
+msgid "尚未登录"
+msgstr "未ログイン"
+
+#. app.slint:4264
+msgid "需要登录 Tailscale"
+msgstr "Tailscale へのログインが必要です"
+
+#. app.slint:4264
+msgid "Tailscale 已连接"
+msgstr "Tailscale に接続しました"
+
+#. app.slint:4264
+msgid "正在连接 Tailscale"
+msgstr "Tailscale に接続中"
+
+#. app.slint:4267
+msgid "出口节点：{}"
+msgstr "出口ノード：{}"
