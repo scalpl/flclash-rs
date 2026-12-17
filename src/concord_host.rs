@@ -429,6 +429,12 @@ mod windows {
                 _ if method.starts_with("mitm.") => core.call(method, arguments),
                 // rpc_core_api.dart: the tailnet's calls name the network.
                 "mesh.status" | "mesh.login" | "mesh.logout" => core.call(method, json!({"network": "tailscale"})),
+                // mesh_api.dart setExitNode / pingPeer.
+                "mesh.setExitNode" => core.call(method, json!({"network": "tailscale", "exitNode": arguments["exitNode"]})),
+                "mesh.ping" => core.call(
+                    method,
+                    json!({"network": "tailscale", "addr": arguments["addr"], "timeoutMs": arguments["timeoutMs"].as_u64().unwrap_or(5000)}),
+                ),
                 _ => Err(CallError::new(CallError::NOT_IMPLEMENTED, format!("Concord 内核尚未接入 {method}"))),
             }
         }

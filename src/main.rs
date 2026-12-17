@@ -343,6 +343,60 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
     }
     window.set_tailnet_online(status.online as i32);
     window.set_tailnet_peers(status.peers as i32);
+    // tailscale_status.dart: what the status view shows once connected.
+    window.set_tailnet_watch_failed(!view.error.is_empty());
+    window.set_tailnet_stopped(status.state == "stopped");
+    let (received, sent) = status.traffic();
+    window.set_tailnet_received(api::bytes(received).into());
+    window.set_tailnet_sent(api::bytes(sent).into());
+    let exits = status.exit_choices(&settings.exit_node);
+    let options: Vec<ItemRow> =
+        exits.options.iter().map(|(id, label)| ItemRow { id: id.into(), title: label.into(), detail: SharedString::new(), tail: SharedString::new() }).collect();
+    if window.get_tailnet_exit_options().iter().ne(options.iter().cloned()) {
+        window.set_tailnet_exit_options(model(options));
+    }
+    window.set_tailnet_exit_current(exits.current.as_deref().unwrap_or("?").into());
+    window.set_tailnet_exit_label(exits.current_label.as_str().into());
+    window.set_tailnet_exit_mismatch(exits.mismatch);
+    window.set_tailnet_exit_none(exits.none);
+    window.set_tailnet_exit_busy(view.exit_pending.is_some() || exits.none && exits.current.as_deref() == Some(""));
+    window.set_tailnet_exit_pending(
+        view.exit_pending.as_deref().map(|name| if name.is_empty() { "不使用" } else { name }).unwrap_or_default().into(),
+    );
+    window.set_tailnet_exit_id(status.exit_node.as_str().into());
+    let (online, offline) = status.devices();
+    let device = |peer: &&tailscale::Peer| ItemRow {
+        id: peer.id.as_str().into(),
+        title: peer.name.as_str().into(),
+        detail: peer.addrs.first().map(String::as_str).unwrap_or_default().into(),
+        tail: status.badge(peer).map(|(text, _)| text).unwrap_or_default().into(),
+    };
+    for (rows, current, set) in [
+        (online.iter().map(device).collect::<Vec<_>>(), window.get_tailnet_online_devices(), AppWindow::set_tailnet_online_devices as fn(&AppWindow, ModelRc<ItemRow>)),
+        (offline.iter().map(device).collect(), window.get_tailnet_offline_devices(), AppWindow::set_tailnet_offline_devices),
+    ] {
+        if current.iter().ne(rows.iter().cloned()) {
+            set(window, model(rows));
+        }
+    }
+    // _PeerSheet: the open device, looked up again on each status.
+    let peer = view.peer.as_ref().and_then(|id| status.peer_list.iter().find(|p| p.id == *id));
+    window.set_tailnet_peer_gone(view.peer.is_some() && peer.is_none());
+    window.set_tailnet_peer_name(peer.map(|p| p.name.as_str()).unwrap_or_default().into());
+    let rows: Vec<ItemRow> = peer
+        .map(|p| status.details(p))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(title, value, copy)| ItemRow { id: if copy { "copy" } else { "" }.into(), title: title.into(), detail: value.into(), tail: SharedString::new() })
+        .collect();
+    if window.get_tailnet_peer_rows().iter().ne(rows.iter().cloned()) {
+        window.set_tailnet_peer_rows(model(rows));
+    }
+    let address = peer.filter(|p| p.online).and_then(|p| p.addrs.first()).cloned().unwrap_or_default();
+    let ping = view.ping.as_ref().filter(|(a, _)| *a == address);
+    window.set_tailnet_peer_ping_address(address.as_str().into());
+    window.set_tailnet_peer_pinging(ping.is_some_and(|(_, label)| label.is_none()));
+    window.set_tailnet_peer_ping_label(ping.and_then(|(_, label)| label.as_deref()).unwrap_or_default().into());
     let (profile, proxy) = view.profile.clone().unwrap_or_default();
     let proxy = proxy.unwrap_or_default();
     window.set_tailnet_proxy_missing(!proxy.is_empty() && !view.targets.iter().any(|(_, name, _)| *name == proxy));

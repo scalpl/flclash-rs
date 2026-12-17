@@ -4945,8 +4945,62 @@ pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.invoke_tailnet_change("control-url".into(), "https://c".into(), false, true);
     frame(&app, &surface, dir, "confirm-change")?;
     app.invoke_escape_dialog();
+    // tailscale_status.dart TailnetView, filled as the worker fills it.
+    let settings = crate::tailscale::Tailscale { enable: true, exit_node: "100.64.0.2".into(), ..Default::default() };
+    let status = crate::tailscale::Status::from_json(&serde_json::json!({
+        "state": "running", "name": "example.ts.net", "exitNode": "n2",
+        "own": {"id": "me", "name": "desktop-pc", "addrs": ["100.64.0.7", "fd7a:115c:a1e0::7"]},
+        "peers": [
+            {"id": "n1", "name": "nas", "dnsName": "nas.example.ts.net.", "addrs": ["100.64.0.3", "fd7a:115c:a1e0::3"], "os": "linux", "online": true, "exitOption": false, "routes": ["192.168.1.0/24"], "rx": 52_428_800u64, "tx": 1_048_576u64},
+            {"id": "n2", "name": "router", "dnsName": "", "addrs": ["100.64.0.2"], "os": "linux", "online": true, "exitOption": true, "rx": 7_340_032u64, "tx": 2_097_152u64},
+            {"id": "n3", "name": "phone", "dnsName": "", "addrs": ["100.64.0.4"], "os": "android", "online": true, "exitOption": true},
+            {"id": "n4", "name": "laptop", "dnsName": "", "addrs": ["100.64.0.5"], "os": "windows", "online": false, "lastSeen": 1_700_000_000_000i64, "keyExpiry": 1_800_000_000_000i64}
+        ]
+    }));
+    let mut view = crate::worker::Tailnet { phase: crate::tailscale::Phase::Connected, status: Some(status.clone()), concord: true, ..Default::default() };
+    crate::set_tailnet(&app, &settings, &view);
+    app.set_page(30);
+    frame(&app, &surface, dir, "view-connected")?;
+    app.invoke_open_tailnet_exit();
+    frame(&app, &surface, dir, "view-exit-picker")?;
+    app.invoke_escape_dialog();
+    view.exit_pending = Some("phone".into());
+    crate::set_tailnet(&app, &settings, &view);
+    frame(&app, &surface, dir, "view-exit-switching")?;
+    view.exit_pending = None;
+    view.peer = Some("n1".into());
+    view.ping = Some(("100.64.0.3".into(), Some("直连 12 ms".into())));
+    crate::set_tailnet(&app, &settings, &view);
+    app.invoke_open_tailnet_peer();
+    frame(&app, &surface, dir, "view-peer")?;
+    app.invoke_escape_dialog();
+    for (phase, name) in [
+        (crate::tailscale::Phase::Off, "view-off"),
+        (crate::tailscale::Phase::NeedsLogin, "view-needs-login"),
+        (crate::tailscale::Phase::NeedsApproval, "view-approval"),
+        (crate::tailscale::Phase::Failed, "view-failed"),
+        (crate::tailscale::Phase::Connecting, "view-connecting"),
+    ] {
+        let mut s = status.clone();
+        s.state = match phase {
+            crate::tailscale::Phase::NeedsLogin => "needsLogin",
+            crate::tailscale::Phase::NeedsApproval => "needsApproval",
+            crate::tailscale::Phase::Failed => "failed",
+            _ => "starting",
+        }
+        .into();
+        s.login_url = if phase == crate::tailscale::Phase::NeedsLogin { "https://login.example/a/1".into() } else { String::new() };
+        let v = crate::worker::Tailnet { phase, status: Some(s), concord: true, ..Default::default() };
+        crate::set_tailnet(&app, &settings, &v);
+        app.set_tailnet_phase(phase.id().into());
+        frame(&app, &surface, dir, name)?;
+    }
+    crate::set_tailnet(&app, &settings, &view);
+    app.set_tailnet_phase("connected".into());
     surface.set_size(PhysicalSize::new(380, 740));
     app.set_dark(true);
+    frame(&app, &surface, dir, "view-connected-narrow-dark")?;
+    app.set_page(29);
     frame(&app, &surface, dir, "connected-narrow-dark")?;
     Ok(())
 }

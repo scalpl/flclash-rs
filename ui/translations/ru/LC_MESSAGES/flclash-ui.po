@@ -9219,3 +9219,107 @@ msgstr "Неизвестный параметр Tailscale"
 #. worker.rs:4682
 msgid "Tailscale 设置已保存，但应用到内核失败"
 msgstr "Настройки Tailscale сохранены, но применить их к ядру не удалось"
+
+#. app.slint:2322
+msgid "返回 Tailscale 设置"
+msgstr "Назад к настройкам Tailscale"
+
+#. app.slint:3335
+msgid "已断开"
+msgstr "Отключено"
+
+#. app.slint:3340
+msgid "启用 Tailscale 后，可连接同一网络中的设备。"
+msgstr "Включите Tailscale для подключения к устройствам вашей сети."
+
+#. app.slint:3341
+msgid "FlClash 服务启动后，Tailscale 会自动连接。"
+msgstr "Tailscale подключится автоматически после запуска службы FlClash."
+
+#. app.slint:3343
+msgid "重试会重新读取 Tailscale 状态，不会重新连接。"
+msgstr "При повторной попытке приложение проверит состояние Tailscale без переподключения."
+
+#. app.slint:3352
+msgid "打开设置"
+msgstr "Открыть настройки"
+
+#. app.slint:3370
+msgid "正在切换到{}"
+msgstr "Переключение на {}…"
+
+#. app.slint:3374
+msgid "无可用设备"
+msgstr "Нет доступных устройств"
+
+#. app.slint:3381
+msgid "出口节点只用于规则或代理组中指向 TAILSCALE 的流量。"
+msgstr "Выходной узел используется только для трафика, который правила или группы направляют в TAILSCALE."
+
+#. app.slint:3387
+msgid "设备"
+msgstr "Устройства"
+
+#. app.slint:3388
+msgid "暂无其他设备"
+msgstr "Других устройств нет"
+
+#. app.slint:3389
+msgid "在线 {}"
+msgstr "В сети {}"
+
+#. app.slint:3389
+msgid "离线 {}"
+msgstr "Не в сети {}"
+
+#. app.slint:3856
+msgid "此设备已不在当前网络中。"
+msgstr "Устройство больше недоступно."
+
+#. tailnet.slint:114
+msgid "接收"
+msgstr "Получение"
+
+#. tailnet.slint:115
+msgid "发送"
+msgstr "Отправить"
+
+#. main.rs:364
+msgid "不使用"
+msgstr "Не использовать"
+
+#. tailscale.rs:283
+msgid "当前出口"
+msgstr "Текущий выход"
+
+#. tailscale.rs:285
+msgid "可作出口"
+msgstr "Доступен для выхода"
+
+#. tailscale.rs:287
+msgid "{} 条子网路由"
+msgstr "Маршруты подсетей ({})"
+
+#. tailscale.rs:316
+msgid "子网路由"
+msgstr "Маршруты подсетей"
+
+#. tailscale.rs:319
+msgid "上次在线 {}"
+msgstr "Был в сети {}"
+
+#. tailscale.rs:322
+msgid "密钥到期"
+msgstr "Срок действия ключа"
+
+#. tailscale.rs:388
+msgid "经节点 {} 中继"
+msgstr "Через узел {}"
+
+#. tailscale.rs:389
+msgid "经 {} 中继"
+msgstr "Через ретранслятор {}"
+
+#. worker.rs:4740
+msgid "请核实当前出口节点后重试。"
+msgstr "Проверьте текущий выходной узел и повторите попытку."

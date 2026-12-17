@@ -194,7 +194,53 @@ pub struct Status {
     pub own_addrs: Vec<String>,
     pub peers: usize,
     pub online: usize,
+    /// The `id` of the exit node in use, empty for none.
     pub exit_node: String,
+    pub own_id: String,
+    pub peer_list: Vec<Peer>,
+}
+
+/// mesh_dto.dart MeshPeer.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Peer {
+    pub id: String,
+    pub name: String,
+    pub dns_name: String,
+    pub addrs: Vec<String>,
+    pub os: String,
+    pub online: bool,
+    pub exit_option: bool,
+    /// Unix milliseconds; zero when unknown.
+    pub last_seen: i64,
+    /// Unix milliseconds; zero when the key does not expire.
+    pub key_expiry: i64,
+    pub routes: Vec<String>,
+    pub rx: u64,
+    pub tx: u64,
+}
+
+fn strings(v: &Json) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(|a| a.as_str().map(str::to_owned)).collect()
+}
+
+impl Peer {
+    pub fn from_json(json: &Json) -> Self {
+        let text = |v: &Json| v.as_str().unwrap_or_default().to_owned();
+        Self {
+            id: text(&json["id"]),
+            name: text(&json["name"]),
+            dns_name: text(&json["dnsName"]),
+            addrs: strings(&json["addrs"]),
+            os: text(&json["os"]),
+            online: json["online"] == true,
+            exit_option: json["exitOption"] == true,
+            last_seen: json["lastSeen"].as_i64().unwrap_or_default(),
+            key_expiry: json["keyExpiry"].as_i64().unwrap_or_default(),
+            routes: strings(&json["routes"]),
+            rx: json["rx"].as_u64().unwrap_or_default(),
+            tx: json["tx"].as_u64().unwrap_or_default(),
+        }
+    }
 }
 
 impl Status {
@@ -213,8 +259,136 @@ impl Status {
             peers: peers.len(),
             online: peers.iter().filter(|p| p["online"] == true).count(),
             exit_node: text(&json["exitNode"]),
+            own_id: text(&json["own"]["id"]),
+            peer_list: peers.iter().map(Peer::from_json).collect(),
         }
     }
+
+    /// tailnet_hero.dart _TailnetHeroState.poll: the bytes through every peer.
+    pub fn traffic(&self) -> (u64, u64) {
+        self.peer_list.iter().fold((0, 0), |(rx, tx), p| (rx + p.rx, tx + p.tx))
+    }
+
+    /// tailscale_devices.dart TailnetDevices: by name, then id; online first.
+    pub fn devices(&self) -> (Vec<&Peer>, Vec<&Peer>) {
+        let mut peers: Vec<&Peer> = self.peer_list.iter().collect();
+        peers.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
+        peers.into_iter().partition(|p| p.online)
+    }
+
+    /// _PeerItem's badge: the exit in use, a possible exit, or its routes;
+    /// the bool marks the exit in use.
+    pub fn badge(&self, peer: &Peer) -> Option<(String, bool)> {
+        if !self.exit_node.is_empty() && peer.id == self.exit_node {
+            Some(("当前出口".into(), true))
+        } else if peer.exit_option {
+            Some(("可作出口".into(), false))
+        } else if !peer.routes.is_empty() {
+            Some((format!("{} 条子网路由", peer.routes.len()), false))
+        } else {
+            None
+        }
+    }
+
+    /// _PeerSheet's rows: (title, value, copyable).
+    pub fn details(&self, peer: &Peer) -> Vec<(String, String, bool)> {
+        let date = |millis: i64| {
+            chrono::DateTime::from_timestamp_millis(millis)
+                .map(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+                .unwrap_or_default()
+        };
+        let mut rows = vec![("设备名称".to_string(), peer.name.clone(), true)];
+        let current = !self.exit_node.is_empty() && self.exit_node == peer.id;
+        if peer.exit_option || current {
+            rows.push(("出口节点".into(), if current { "当前出口" } else { "可作出口" }.into(), false));
+        }
+        for address in &peer.addrs {
+            rows.push(("地址".into(), address.clone(), true));
+        }
+        let dns = peer.dns_name.strip_suffix('.').unwrap_or(&peer.dns_name);
+        if !dns.is_empty() {
+            rows.push(("域名".into(), dns.to_owned(), true));
+        }
+        if !peer.os.is_empty() {
+            rows.push(("系统".into(), peer.os.clone(), false));
+        }
+        if !peer.routes.is_empty() {
+            rows.push(("子网路由".into(), peer.routes.join("\n"), true));
+        }
+        if !peer.online && peer.last_seen > 0 {
+            rows.push(("状态".into(), format!("上次在线 {}", date(peer.last_seen)), false));
+        }
+        if peer.key_expiry > 0 {
+            rows.push(("密钥到期".into(), date(peer.key_expiry), false));
+        }
+        rows
+    }
+
+    /// _ExitNodeItem: the choices (id, label) after 不使用 (""), the one in
+    /// use (None when the saved exit is not the one running), and whether
+    /// the saved exit differs from it.
+    pub fn exit_choices(&self, saved: &str) -> ExitChoices {
+        let candidates: Vec<&Peer> = self.peer_list.iter().filter(|p| p.exit_option && p.online && !p.addrs.is_empty()).collect();
+        let mut seen = std::collections::HashSet::new();
+        let duplicate: std::collections::HashSet<&str> =
+            candidates.iter().filter(|p| !seen.insert(p.name.as_str())).map(|p| p.name.as_str()).collect();
+        let actual = self.peer_list.iter().find(|p| !self.exit_node.is_empty() && p.id == self.exit_node);
+        let mismatch = !saved.is_empty() && actual.is_none_or(|a| saved != a.name && !a.addrs.iter().any(|x| x == saved));
+        let current = if !self.exit_node.is_empty() {
+            Some(self.exit_node.clone())
+        } else if mismatch {
+            None
+        } else {
+            Some(String::new())
+        };
+        let label = |id: Option<&str>| match id {
+            Some("") => "不使用".to_string(),
+            Some(id) => match candidates.iter().find(|p| p.id == id) {
+                Some(p) if duplicate.contains(p.name.as_str()) => format!("{} ({})", p.name, p.addrs[0]),
+                Some(p) => p.name.clone(),
+                None => actual.map_or_else(|| "不可用".into(), |a| a.name.clone()),
+            },
+            None => actual.map_or_else(|| "不可用".into(), |a| a.name.clone()),
+        };
+        ExitChoices {
+            options: std::iter::once((String::new(), label(Some(""))))
+                .chain(candidates.iter().map(|p| (p.id.clone(), label(Some(&p.id)))))
+                .collect(),
+            current_label: label(current.as_deref()),
+            current,
+            mismatch,
+            none: candidates.is_empty(),
+        }
+    }
+
+    /// The address setExitNode takes for a choice, if it is still one.
+    pub fn exit_address(&self, id: &str) -> Option<String> {
+        self.peer_list
+            .iter()
+            .find(|p| p.id == id && p.online && p.exit_option)
+            .and_then(|p| p.addrs.first().cloned())
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ExitChoices {
+    pub options: Vec<(String, String)>,
+    pub current: Option<String>,
+    pub current_label: String,
+    pub mismatch: bool,
+    /// No device offers itself as an exit.
+    pub none: bool,
+}
+
+/// tailscale_devices.dart _PingItemState._label.
+pub fn ping_label(result: &Json) -> String {
+    let via = result["via"].as_str().unwrap_or_default();
+    let path = match result["path"].as_str() {
+        Some("direct") => crate::i18n::t("直连").into_owned(),
+        Some("peer") => crate::i18n::tf("经节点 {} 中继", &[&via]),
+        _ => crate::i18n::tf("经 {} 中继", &[&via]),
+    };
+    format!("{path} {} ms", result["latencyUs"].as_u64().unwrap_or_default() / 1000)
 }
 
 /// tailnet.dart tailnetPhase.
@@ -329,5 +503,63 @@ mod tests {
         assert!(!valid_control_url("login.example.com"));
         assert!(valid_host("my-pc") && valid_host("a.b_c") && valid_host("::1"));
         assert!(!valid_host("-pc") && !valid_host("a..b") && !valid_host("a b"));
+    }
+
+    fn status() -> Status {
+        Status::from_json(&serde_json::json!({
+            "state": "running", "name": "example.ts.net", "exitNode": "n2",
+            "own": {"id": "me", "name": "desk", "addrs": ["100.64.0.7"]},
+            "peers": [
+                {"id": "n3", "name": "beta", "dnsName": "beta.example.ts.net.", "addrs": ["100.64.0.3"], "os": "linux", "online": true, "exitOption": true, "lastSeen": 0, "keyExpiry": 0, "routes": [], "rx": 10, "tx": 1},
+                {"id": "n2", "name": "Alpha", "dnsName": "", "addrs": ["100.64.0.2"], "os": "", "online": true, "exitOption": true, "lastSeen": 0, "keyExpiry": 0, "routes": [], "rx": 5, "tx": 2},
+                {"id": "n4", "name": "beta", "dnsName": "", "addrs": ["100.64.0.4"], "os": "", "online": true, "exitOption": true, "lastSeen": 0, "keyExpiry": 0, "routes": [], "rx": 0, "tx": 0},
+                {"id": "n1", "name": "gamma", "dnsName": "", "addrs": [], "os": "", "online": false, "exitOption": false, "lastSeen": 1700000000000i64, "keyExpiry": 0, "routes": ["10.0.0.0/8", "192.168.1.0/24"], "rx": 0, "tx": 0}
+            ]
+        }))
+    }
+
+    #[test]
+    fn devices_sort_by_name_and_split_by_presence() {
+        let s = status();
+        let (online, offline) = s.devices();
+        assert_eq!(online.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["n2", "n3", "n4"]);
+        assert_eq!(offline[0].id, "n1");
+        assert_eq!(s.badge(online[0]), Some(("当前出口".into(), true)));
+        assert_eq!(s.badge(online[1]), Some(("可作出口".into(), false)));
+        assert_eq!(s.badge(offline[0]), Some(("2 条子网路由".into(), false)));
+        assert_eq!(s.traffic(), (15, 3));
+        let rows = s.details(online[1]);
+        assert!(rows.contains(&("域名".into(), "beta.example.ts.net".into(), true)));
+        assert!(rows.contains(&("出口节点".into(), "可作出口".into(), false)));
+        let gone = s.details(offline[0]);
+        assert!(gone.iter().any(|(t, v, _)| t == "状态" && v.starts_with("上次在线 2023-11-1")));
+        assert!(gone.contains(&("子网路由".into(), "10.0.0.0/8\n192.168.1.0/24".into(), true)));
+    }
+
+    #[test]
+    fn exit_choices_follow_the_exit_node_item() {
+        let s = status();
+        let c = s.exit_choices("100.64.0.2");
+        assert_eq!(c.current.as_deref(), Some("n2"));
+        assert!(!c.mismatch);
+        assert_eq!(c.current_label, "Alpha");
+        // Two devices called beta carry their address.
+        let labels: Vec<&str> = c.options.iter().map(|(_, l)| l.as_str()).collect();
+        assert_eq!(labels, ["不使用", "beta (100.64.0.3)", "Alpha", "beta (100.64.0.4)"]);
+        let mut idle = s.clone();
+        idle.exit_node.clear();
+        let c = idle.exit_choices("100.64.0.9");
+        assert!(c.mismatch);
+        assert_eq!(c.current, None);
+        assert_eq!(idle.exit_choices("").current.as_deref(), Some(""));
+        assert_eq!(s.exit_address("n3").as_deref(), Some("100.64.0.3"));
+        assert_eq!(s.exit_address("n1"), None);
+    }
+
+    #[test]
+    fn ping_labels_name_the_path() {
+        assert_eq!(ping_label(&serde_json::json!({"latencyUs": 12_400, "path": "direct", "via": ""})), "直连 12 ms");
+        assert_eq!(ping_label(&serde_json::json!({"latencyUs": 80_000, "path": "relay", "via": "hkg"})), "经 hkg 中继 80 ms");
+        assert_eq!(ping_label(&serde_json::json!({"latencyUs": 5_000, "path": "peer", "via": "n2"})), "经节点 n2 中继 5 ms");
     }
 }

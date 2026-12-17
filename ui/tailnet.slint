@@ -1,0 +1,120 @@
+// tailnet_hero.dart: the scene of this device and the tailnet, drawn with
+// shapes, and the page's hero card. Upstream animates the trail while it
+// connects or traffic flows; here it stands still.
+import { Appearance } from "appearance.slint";
+import { Colors } from "configuration.slint";
+import { LiveColors } from "dashboard.slint";
+import { TurningIcon } from "motion.slint";
+
+// _ComputerPainter: a screen and its base line.
+component Computer inherits Rectangle {
+    in property <bool> inactive;
+    property <color> fill: root.inactive ? LiveColors.inset : LiveColors.primary-container;
+    property <color> line: root.inactive ? Colors.muted : LiveColors.on-primary-container;
+    // Drawn at 72 by 94 and scaled with the scene.
+    property <float> u: root.width / 72px;
+    Rectangle { x: 0px; y: 8px * root.u; width: root.width; height: 58px * root.u; border-radius: 10px * root.u; background: root.fill; border-width: 3px * root.u; border-color: root.line; }
+    Rectangle { x: (root.width - 10px * root.u) / 2; y: 66px * root.u; width: 10px * root.u; height: 10px * root.u; background: root.line; }
+    Rectangle { x: (root.width - 40px * root.u) / 2; y: 76px * root.u; width: 40px * root.u; height: 4px * root.u; border-radius: 2px * root.u; background: root.line; }
+}
+
+// TailnetBadge: the corner mark that tells a computer's state.
+export component TailnetBadge inherits Rectangle {
+    in property <string> phase;
+    in property <color> ring;
+    property <bool> connected: root.phase == "connected";
+    property <length> size: root.width * (root.connected ? 0.33 : 0.44);
+    Rectangle { x: root.width - root.size; y: root.height - root.size; width: root.size; height: root.size; border-radius: self.width / 2; background: root.ring;
+        Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px; border-radius: self.width / 2;
+            background: root.connected ? LiveColors.success
+                : root.phase == "needsLogin" || root.phase == "needsApproval" ? LiveColors.warning
+                : root.phase == "failed" ? LiveColors.error
+                : root.phase == "connecting" ? LiveColors.inset : Colors.muted;
+            property <color> ink: Colors.dark ? #1b1b1f : white;
+            if root.phase == "needsLogin": Image { x: parent.width * 0.2; y: parent.height * 0.2; width: parent.width * 0.6; height: parent.height * 0.6; source: @image-url("icons/account.svg"); colorize: parent.ink; }
+            if root.phase == "off": Image { x: parent.width * 0.22; y: parent.height * 0.22; width: parent.width * 0.56; height: parent.height * 0.56; source: @image-url("icons/power.svg"); colorize: parent.ink; }
+            if root.phase == "failed": Text { width: parent.width; height: parent.height; text: "!"; color: parent.ink; font-size: parent.height * 0.6; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+            // AppGlyphs.clock and AppGlyphs.block, drawn.
+            if root.phase == "needsApproval": Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24; stroke: parent.ink; stroke-width: 2px; fill: transparent;
+                commands: "M 12 5 A 7 7 0 1 1 11.99 5 M 12 8.5 L 12 12 L 14.5 13.5"; }
+            if root.phase == "idle": Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24; stroke: parent.ink; stroke-width: 2px; fill: transparent;
+                commands: "M 12 5 A 7 7 0 1 1 11.99 5 M 7 7 L 17 17"; }
+            if root.phase == "connecting": TurningIcon { kind: "spinner"; x: parent.width * 0.1; y: parent.height * 0.1; width: parent.width * 0.8; height: parent.height * 0.8; colorize: Colors.accent; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
+        }
+    }
+}
+
+// TailnetScene: two computers, the trail between them and the badge, on a
+// 304 by 96 canvas scaled to fit.
+export component TailnetScene inherits Rectangle {
+    in property <string> phase;
+    in property <bool> stopped;
+    in property <color> ring: Colors.card;
+    property <float> k: min(1, root.width / 304px);
+    property <color> on: Colors.accent;
+    property <color> off: Colors.dark ? #44474e : #c4c6d0;
+    preferred-height: 96px * root.k;
+    min-height: 96px * root.k;
+    // Each dot's colour; a gap (failed, or stopped) is transparent.
+    pure function dot(i: int) -> color {
+        if root.phase == "idle" && root.stopped { return i == 2 ? transparent : root.off; }
+        if root.phase == "off" || root.phase == "idle" { return root.off; }
+        if root.phase == "needsLogin" { return i < 3 ? root.on : root.off; }
+        if root.phase == "needsApproval" { return i < 4 ? root.on : root.off; }
+        if root.phase == "failed" { return i < 2 ? root.on : i == 2 ? transparent : root.off; }
+        return root.on;
+    }
+    Rectangle { x: (root.width - 304px * root.k) / 2; width: 304px * root.k; height: 96px * root.k;
+        Computer { x: (66px - 36px) * root.k; y: 1px * root.k; width: 72px * root.k; height: 94px * root.k; inactive: root.phase == "off"; }
+        Computer { x: (238px - 36px) * root.k; y: 1px * root.k; width: 72px * root.k; height: 94px * root.k; inactive: root.phase == "off"; }
+        for i in 5: Rectangle { x: (108px + i * 22px - 4px) * root.k; y: (38px - 4px) * root.k; width: 8px * root.k; height: 8px * root.k; border-radius: self.width / 2; background: root.dot(i); }
+        if root.stopped || root.phase != "idle": TailnetBadge {
+            x: ((root.phase == "off" ? 66px : 238px) - 44px) * root.k; y: (48px - 10px - 44px) * root.k; width: 88px * root.k; height: 88px * root.k;
+            phase: root.stopped ? "idle" : root.phase; ring: root.ring;
+        }
+    }
+}
+
+// FigureCard: a dot, its label and a figure.
+component Figure inherits Rectangle {
+    in property <color> dot;
+    in property <string> label;
+    in property <string> figure;
+    height: 72px;
+    border-radius: 18px;
+    background: LiveColors.block;
+    VerticalLayout { padding: 14px; spacing: 4px;
+        HorizontalLayout { spacing: 6px;
+            Rectangle { width: 8px; Rectangle { y: (parent.height - 8px) / 2; width: 8px; height: 8px; border-radius: 4px; background: root.dot; } }
+            Text { text: root.label; color: Colors.muted; font-size: 13px * Appearance.text-scale; }
+        }
+        Text { text: root.figure; color: Colors.text; font-size: 20px * Appearance.text-scale; font-weight: 600; }
+    }
+}
+
+// TailnetHero with pageTitle: the title and the tailnet's name beside the
+// scene, then what came in and went out through the peers.
+export component TailnetHero inherits Rectangle {
+    in property <string> title;
+    in property <string> name;
+    in property <string> received;
+    in property <string> sent;
+    border-radius: 28px;
+    background: Colors.card;
+    border-width: 1px;
+    border-color: Colors.dark ? Appearance.border-dark : Appearance.border-light;
+    height: body.preferred-height;
+    body := VerticalLayout { padding: 18px; spacing: 18px;
+        HorizontalLayout { spacing: 12px;
+            VerticalLayout { horizontal-stretch: 1; alignment: center; spacing: 2px;
+                Text { text: root.title; color: Colors.text; font-size: 22px * Appearance.text-scale; font-weight: 650; }
+                if root.name != "": Text { text: root.name; color: Colors.muted; font-size: 14px * Appearance.text-scale; overflow: elide; }
+            }
+            TailnetScene { horizontal-stretch: 1; phase: "connected"; ring: Colors.card; }
+        }
+        HorizontalLayout { spacing: 12px;
+            Figure { horizontal-stretch: 1; dot: Colors.accent; label: @tr("接收"); figure: root.received; }
+            Figure { horizontal-stretch: 1; dot: Colors.accent.mix(Colors.card, 45%); label: @tr("发送"); figure: root.sent; }
+        }
+    }
+}

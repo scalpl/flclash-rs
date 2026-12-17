@@ -9219,3 +9219,107 @@ msgstr "Paramètre Tailscale inconnu"
 #. worker.rs:4682
 msgid "Tailscale 设置已保存，但应用到内核失败"
 msgstr "Paramètres Tailscale enregistrés, mais leur application au noyau a échoué"
+
+#. app.slint:2322
+msgid "返回 Tailscale 设置"
+msgstr "Retour aux paramètres Tailscale"
+
+#. app.slint:3335
+msgid "已断开"
+msgstr "Déconnecté"
+
+#. app.slint:3340
+msgid "启用 Tailscale 后，可连接同一网络中的设备。"
+msgstr "Activez Tailscale pour vous connecter aux appareils de votre réseau."
+
+#. app.slint:3341
+msgid "FlClash 服务启动后，Tailscale 会自动连接。"
+msgstr "Tailscale se connectera automatiquement au démarrage du service FlClash."
+
+#. app.slint:3343
+msgid "重试会重新读取 Tailscale 状态，不会重新连接。"
+msgstr "Réessayer vérifie à nouveau l’état de Tailscale sans relancer la connexion."
+
+#. app.slint:3352
+msgid "打开设置"
+msgstr "Ouvrir les paramètres"
+
+#. app.slint:3370
+msgid "正在切换到{}"
+msgstr "Passage à {}…"
+
+#. app.slint:3374
+msgid "无可用设备"
+msgstr "Aucun appareil disponible"
+
+#. app.slint:3381
+msgid "出口节点只用于规则或代理组中指向 TAILSCALE 的流量。"
+msgstr "Le nœud de sortie ne sert qu’au trafic que les règles ou groupes envoient vers TAILSCALE."
+
+#. app.slint:3387
+msgid "设备"
+msgstr "Appareils"
+
+#. app.slint:3388
+msgid "暂无其他设备"
+msgstr "Aucun autre appareil"
+
+#. app.slint:3389
+msgid "在线 {}"
+msgstr "En ligne {}"
+
+#. app.slint:3389
+msgid "离线 {}"
+msgstr "Hors ligne {}"
+
+#. app.slint:3856
+msgid "此设备已不在当前网络中。"
+msgstr "Cet appareil n’est plus disponible."
+
+#. tailnet.slint:114
+msgid "接收"
+msgstr "Réception"
+
+#. tailnet.slint:115
+msgid "发送"
+msgstr "Envoyer"
+
+#. main.rs:364
+msgid "不使用"
+msgstr "Aucune sortie"
+
+#. tailscale.rs:283
+msgid "当前出口"
+msgstr "Sortie actuelle"
+
+#. tailscale.rs:285
+msgid "可作出口"
+msgstr "Sortie possible"
+
+#. tailscale.rs:287
+msgid "{} 条子网路由"
+msgstr "Routes de sous-réseau ({})"
+
+#. tailscale.rs:316
+msgid "子网路由"
+msgstr "Routes de sous-réseau"
+
+#. tailscale.rs:319
+msgid "上次在线 {}"
+msgstr "Vu {}"
+
+#. tailscale.rs:322
+msgid "密钥到期"
+msgstr "Expiration de la clé"
+
+#. tailscale.rs:388
+msgid "经节点 {} 中继"
+msgstr "Relayé par le pair {}"
+
+#. tailscale.rs:389
+msgid "经 {} 中继"
+msgstr "Relayé par {}"
+
+#. worker.rs:4740
+msgid "请核实当前出口节点后重试。"
+msgstr "Vérifiez le nœud de sortie actif avant de réessayer."

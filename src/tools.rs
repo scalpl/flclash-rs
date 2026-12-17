@@ -82,6 +82,10 @@ pub(crate) struct Backup {
     /// appSetting.developerMode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     developer_mode: Option<bool>,
+    /// config.dart Tailscale. This program's own archives leave the auth key
+    /// (DPAPI-bound to this machine) out, and restoring keeps the current one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tailscale: Option<crate::tailscale::Tailscale>,
     /// appSetting.locale: "" for 默认; absent in backups made before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     locale: Option<String>,
@@ -215,6 +219,7 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         auto_check_update: Some(settings.auto_check_update),
         update_channel: Some(settings.update_channel.clone()),
         developer_mode: Some(settings.developer_mode),
+        tailscale: Some(crate::tailscale::Tailscale { auth_key: String::new(), ..settings.tailscale.clone() }),
         locale: Some(settings.locale.clone().unwrap_or_default()),
         overrides: overrides(store)?,
         profiles,
@@ -509,6 +514,12 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup, mode: Re
         if let Some(on) = backup.developer_mode {
             restored_settings.developer_mode = on;
         }
+        if let Some(mut tailscale) = backup.tailscale {
+            if tailscale.auth_key.is_empty() {
+                tailscale.auth_key = restored_settings.tailscale.auth_key.clone();
+            }
+            restored_settings.tailscale = tailscale;
+        }
         if let Some(channel) = backup.update_channel.filter(|c| ["stable", "pre"].contains(&c.as_str())) {
             restored_settings.update_channel = channel;
         }
@@ -670,6 +681,7 @@ mod tests {
             auto_check_update: None,
             update_channel: None,
             developer_mode: None,
+            tailscale: None,
             locale: None,
             rule_set_contents: Vec::new(),
             format: "flclash-rs-config".into(),
@@ -765,6 +777,7 @@ mod tests {
             network: crate::network::Network { stack: "gvisor".into(), keep_alive_idle: 60, ..Default::default() },
             appearance: crate::appearance::Appearance { pure_black: true, font_family: Some("Segoe UI".into()), text_scale_enable: true, text_scale: 1.2, primary_color: None, color_style: crate::theme_color::ColorStyle::Soft, ..Default::default() },
             secret: "never-export".into(),
+            tailscale: crate::tailscale::Tailscale { enable: true, hostname: "desk".into(), auth_key: "tskey-never-export".into(), ..Default::default() },
             ..Default::default()
         };
         save_overrides(&source, "dns:\n  enable: true\n").unwrap();
@@ -781,15 +794,18 @@ mod tests {
             .read_to_string(&mut manifest)
             .unwrap();
         assert!(!manifest.contains("never-export"));
+        assert!(!manifest.contains("authKey"), "the auth key stays on this machine");
         assert!(!manifest.contains("external-controller"));
         drop(zip);
         assert!(create_backup(&source, &settings, &archive).is_err());
         let mut local = Settings {
             endpoint: "http://127.0.0.1:19090".into(),
             secret: "local-secret".into(),
+            tailscale: crate::tailscale::Tailscale { auth_key: "tskey-local".into(), ..Default::default() },
             ..Default::default()
         };
         assert_eq!(restore_backup(&target, &mut local, &archive).unwrap(), 1);
+        assert_eq!(local.tailscale, crate::tailscale::Tailscale { auth_key: "tskey-local".into(), ..settings.tailscale.clone() });
         assert_eq!(local.secret, "local-secret");
         assert_eq!(local.endpoint, "http://127.0.0.1:19090");
         assert!(local.dark);
@@ -861,6 +877,7 @@ mod tests {
             auto_check_update: None,
             update_channel: None,
             developer_mode: None,
+            tailscale: None,
             locale: None,
             rule_set_contents: Vec::new(),
             config_resources: None,

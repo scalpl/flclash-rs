@@ -573,6 +573,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         auto_check_update: Some(restored.auto_check_update),
         update_channel: Some(restored.update_channel.clone()),
         developer_mode: Some(restored.developer_mode),
+        tailscale: config.get("tailscale").and(Some(restored.tailscale.clone())),
         locale: Some(restored.locale.clone().unwrap_or_default()),
         overrides,
         profiles,

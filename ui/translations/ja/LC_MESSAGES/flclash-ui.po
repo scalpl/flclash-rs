@@ -9219,3 +9219,107 @@ msgstr "不明な Tailscale 設定"
 #. worker.rs:4682
 msgid "Tailscale 设置已保存，但应用到内核失败"
 msgstr "Tailscale の設定を保存しましたが、コアへの適用に失敗しました"
+
+#. app.slint:2322
+msgid "返回 Tailscale 设置"
+msgstr "Tailscale 設定に戻る"
+
+#. app.slint:3335
+msgid "已断开"
+msgstr "切断済み"
+
+#. app.slint:3340
+msgid "启用 Tailscale 后，可连接同一网络中的设备。"
+msgstr "Tailscale を有効にすると、同じネットワークのデバイスに接続できます。"
+
+#. app.slint:3341
+msgid "FlClash 服务启动后，Tailscale 会自动连接。"
+msgstr "FlClash サービスの起動後に Tailscale が自動的に接続します。"
+
+#. app.slint:3343
+msgid "重试会重新读取 Tailscale 状态，不会重新连接。"
+msgstr "再試行すると、再接続せずに Tailscale の状態を再取得します。"
+
+#. app.slint:3352
+msgid "打开设置"
+msgstr "設定を開く"
+
+#. app.slint:3370
+msgid "正在切换到{}"
+msgstr "{} に切り替え中"
+
+#. app.slint:3374
+msgid "无可用设备"
+msgstr "利用できるデバイスなし"
+
+#. app.slint:3381
+msgid "出口节点只用于规则或代理组中指向 TAILSCALE 的流量。"
+msgstr "出口ノードは、ルールやプロキシグループが TAILSCALE に向けた通信にのみ使われます。"
+
+#. app.slint:3387
+msgid "设备"
+msgstr "デバイス"
+
+#. app.slint:3388
+msgid "暂无其他设备"
+msgstr "ほかのデバイスはありません"
+
+#. app.slint:3389
+msgid "在线 {}"
+msgstr "オンライン {}"
+
+#. app.slint:3389
+msgid "离线 {}"
+msgstr "オフライン {}"
+
+#. app.slint:3856
+msgid "此设备已不在当前网络中。"
+msgstr "このデバイスは利用できなくなりました。"
+
+#. tailnet.slint:114
+msgid "接收"
+msgstr "受信"
+
+#. tailnet.slint:115
+msgid "发送"
+msgstr "送信"
+
+#. main.rs:364
+msgid "不使用"
+msgstr "使用しない"
+
+#. tailscale.rs:283
+msgid "当前出口"
+msgstr "使用中の出口"
+
+#. tailscale.rs:285
+msgid "可作出口"
+msgstr "出口に使用可"
+
+#. tailscale.rs:287
+msgid "{} 条子网路由"
+msgstr "サブネット経路 {} 件"
+
+#. tailscale.rs:316
+msgid "子网路由"
+msgstr "サブネットルート"
+
+#. tailscale.rs:319
+msgid "上次在线 {}"
+msgstr "最終接続 {}"
+
+#. tailscale.rs:322
+msgid "密钥到期"
+msgstr "キーの有効期限"
+
+#. tailscale.rs:388
+msgid "经节点 {} 中继"
+msgstr "ピア {} 経由で中継"
+
+#. tailscale.rs:389
+msgid "经 {} 中继"
+msgstr "{} 経由で中継"
+
+#. worker.rs:4740
+msgid "请核实当前出口节点后重试。"
+msgstr "現在の出口ノードを確認してから再試行してください。"

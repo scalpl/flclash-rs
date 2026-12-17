@@ -204,6 +204,17 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "appendSystemDns": s.append_system_dns,
             "authentication": { "enable": n.authentication.enable, "username": n.authentication.username, "password": n.authentication.password },
         },
+        // _$TailscaleToJson: the auth key travels in the clear, as upstream.
+        "tailscale": {
+            "enable": s.tailscale.enable,
+            "hostname": s.tailscale.hostname,
+            "authKey": s.tailscale.auth_key,
+            "controlUrl": s.tailscale.control_url,
+            "ephemeral": s.tailscale.ephemeral,
+            "acceptRoutes": s.tailscale.accept_routes,
+            "exitNode": s.tailscale.exit_node,
+            "exitNodeAllowLanAccess": s.tailscale.exit_node_allow_lan_access,
+        },
         "hotKeyActions": s.hotkeys,
         "excludeSSIDs": s.exclude_ssids,
         "patchClashConfig": Json::Object(patch),
@@ -403,6 +414,10 @@ pub fn export(store: &Store, settings: &Settings, destination: &Path) -> Result<
                     insert_rule(&tx, rule_id, Some(id), rule, position)?;
                 }
             }
+            // ProfileOverrides.tailscaleDialerProxy, for both kinds.
+            if let Some(proxy) = &profile.tailscale_dialer_proxy {
+                profile_overrides.insert("tailscale-dialer-proxy".into(), proxy.clone().into());
+            }
             if !profile_overrides.is_empty() {
                 tx.execute("UPDATE profiles SET overrides = ?1 WHERE id = ?2", params![Json::Object(profile_overrides).to_string(), id])?;
             }
@@ -562,6 +577,7 @@ mod tests {
         sub.selected_map.insert("Proxy".into(), "HK".into());
         let mut mine = crate::store::Profile { id: "200".into(), name: "Mine".into(), custom: true, ..Default::default() };
         mine.proxy_dialers.insert("node-a".into(), "Chain".into());
+        mine.tailscale_dialer_proxy = Some("Chain".into());
         std::fs::write(
             store.dir.join("profiles/100.yaml"),
             "proxies: [{name: HK, type: direct}]\nproxy-groups: [{name: Proxy, type: select, proxies: [HK]}]\nrules: ['MATCH,Proxy']\nsecret: never-export\n",
@@ -580,6 +596,13 @@ mod tests {
         settings.dashboard_view.cards = crate::dashboard_list::Cards::read(&Some(vec!["memoryInfo".into(), "currentOutbound".into()]));
         settings.hosts = vec![("a.invalid".into(), "1.2.3.4".into())];
         settings.network.stack = "gvisor".into();
+        settings.tailscale = crate::tailscale::Tailscale {
+            enable: true,
+            hostname: "desk".into(),
+            auth_key: "tskey-fixture".into(),
+            exit_node: "100.64.0.9".into(),
+            ..Default::default()
+        };
         crate::tools::save_overrides(store, "allow-lan: true\nipv6: true\ndns: {nameserver: [1.1.1.1]}\ntun: {mtu: 1500}\nfoo: 1\n").unwrap();
         let attachment = b"console.log(1)".to_vec();
         let attachment_name = crate::mitm::modules::resource_name("a.js", &attachment);
@@ -661,6 +684,9 @@ mod tests {
         assert_eq!(restored.proxy_layout, "标签页");
         assert_eq!(restored.hosts, settings.hosts);
         assert_eq!(restored.network.stack, "gvisor");
+        assert_eq!(restored.tailscale, settings.tailscale);
+        assert_eq!(mine.tailscale_dialer_proxy.as_deref(), Some("Chain"));
+        assert_eq!(sub.tailscale_dialer_proxy, None);
         let overrides: Value = serde_yaml::from_str(&crate::tools::overrides(&target.0).unwrap()).unwrap();
         assert_eq!(overrides["allow-lan"], true);
         assert_eq!(overrides["ipv6"], true);

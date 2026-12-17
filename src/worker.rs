@@ -127,6 +127,12 @@ pub struct Tailnet {
     pub targets: Vec<(String, String, String)>,
     /// The current profile's name and the proxy Tailscale dials through.
     pub profile: Option<(String, Option<String>)>,
+    /// The device whose sheet is open (_PeerSheet).
+    pub peer: Option<String>,
+    /// _PingItemState: the address pinged, and its label once answered.
+    pub ping: Option<(String, Option<String>)>,
+    /// TailnetExit: the name being switched to ("" for none).
+    pub exit_pending: Option<String>,
 }
 
 #[derive(Default)]
@@ -460,6 +466,11 @@ struct Worker {
     tailnet_targets: Vec<(String, String, String)>,
     /// The current profile's name and its pick, read with the targets.
     tailnet_profile: Option<(String, Option<String>)>,
+    tailnet_peer: Option<String>,
+    tailnet_ping: Option<(String, Option<String>)>,
+    tailnet_ping_rx: Option<mpsc::Receiver<(String, String)>>,
+    /// The name switched to, the address saved on success, and the answer.
+    tailnet_exit: Option<(String, String, mpsc::Receiver<std::result::Result<(), String>>)>,
     on_demand: crate::on_demand::Status,
     /// What the current suspension parked; None when not parked.
     on_demand_park: Option<crate::on_demand::Park>,
@@ -598,6 +609,10 @@ pub fn run(
         tailnet_sign_in: None,
         tailnet_targets: Vec::new(),
         tailnet_profile: None,
+        tailnet_peer: None,
+        tailnet_ping: None,
+        tailnet_ping_rx: None,
+        tailnet_exit: None,
         on_demand: Default::default(),
         on_demand_park: None,
         on_demand_request: None,
@@ -4509,11 +4524,47 @@ impl Worker {
             .as_ref()
             .filter(|core| self.settings.tailscale.enable && self.child.is_some() && core.is_concord());
         let Some(core) = core else {
-            let changed = self.tailnet.is_some() || self.tailnet_sign_in.is_some();
+            let changed = self.tailnet.is_some() || self.tailnet_sign_in.is_some() || self.tailnet_exit.is_some();
             self.tailnet = None;
             self.tailnet_sign_in = None;
+            self.tailnet_exit = None;
+            self.tailnet_ping_rx = None;
             return changed;
         };
+        let mut answered = false;
+        if let Some(rx) = &self.tailnet_ping_rx {
+            if let Ok((address, label)) = rx.try_recv() {
+                self.tailnet_ping_rx = None;
+                if self.tailnet_ping.as_ref().is_some_and(|(a, _)| *a == address) {
+                    self.tailnet_ping = Some((address, Some(label)));
+                }
+                answered = true;
+            }
+        }
+        if let Some((_, address, rx)) = &self.tailnet_exit {
+            if let Ok(result) = rx.try_recv() {
+                let address = address.clone();
+                self.tailnet_exit = None;
+                answered = true;
+                self.tailnet_polled = None;
+                match result {
+                    // selectTailnetExit: the pick is saved once the core took it.
+                    Ok(()) => {
+                        let mut settings = self.settings.clone();
+                        settings.tailscale.exit_node = address;
+                        self.settings_revision += 1;
+                        match self.store.save_settings(&settings) {
+                            Ok(()) => self.settings = settings,
+                            Err(error) => self.notices.error(format!("{error:#}")),
+                        }
+                    }
+                    Err(error) => self.notices.error(error),
+                }
+            }
+        }
+        if answered && self.tailnet_polled.is_some() {
+            return true;
+        }
         if self.tailnet_polled.is_some_and(|at| at.elapsed() < Duration::from_secs(1)) {
             return false;
         }
@@ -4563,6 +4614,9 @@ impl Worker {
             signing_in: self.tailnet_sign_in.is_some(),
             targets: self.tailnet_targets.clone(),
             profile: self.tailnet_profile.clone(),
+            peer: self.tailnet_peer.clone(),
+            ping: self.tailnet_ping.clone(),
+            exit_pending: self.tailnet_exit.as_ref().map(|(name, _, _)| name.clone()),
         }
     }
     /// tailscale.dart: each row applies as it changes; the running core
@@ -4643,6 +4697,63 @@ impl Worker {
                 let core = self.native.as_ref().filter(|c| c.is_concord()).context("Tailscale 需要 Concord 内核")?;
                 core.call("mesh.logout", json!({}))?;
                 self.tailnet_polled = None;
+                return Ok(());
+            }
+            // _ConnectionPrompt's 重试: read the status again, nothing more.
+            "retry" => {
+                self.tailnet_polled = None;
+                return Ok(());
+            }
+            // _PeerItem.onTap / the sheet closing.
+            "peer" => {
+                self.tailnet_peer = (!value.is_empty()).then(|| value.to_owned());
+                self.tailnet_ping = None;
+                self.tailnet_ping_rx = None;
+                return Ok(());
+            }
+            // _PingItemState._ping: five seconds at most, off the worker.
+            "ping" => {
+                if self.tailnet_ping_rx.is_some() {
+                    return Ok(());
+                }
+                let core = self.native.clone().filter(|c| c.is_concord()).context("Tailscale 需要 Concord 内核")?;
+                let (tx, rx) = mpsc::sync_channel(1);
+                let address = value.to_owned();
+                self.tailnet_ping = Some((address.clone(), None));
+                self.tailnet_ping_rx = Some(rx);
+                std::thread::spawn(move || {
+                    let label = core
+                        .call_checked("mesh.ping", json!({"addr": address, "timeoutMs": 5000}))
+                        .map(|r| crate::tailscale::ping_label(&r))
+                        .unwrap_or_else(|e| e.message);
+                    let _ = tx.send((address, label));
+                });
+                return Ok(());
+            }
+            // TailnetExit.select / selectTailnetExit: only a device still
+            // offering itself, while the tailnet runs.
+            "exit" => {
+                if self.tailnet_exit.is_some() {
+                    return Ok(());
+                }
+                let core = self.native.clone().filter(|c| c.is_concord()).context("Tailscale 需要 Concord 内核")?;
+                let Some(Ok(status)) = &self.tailnet else { bail!("请核实当前出口节点后重试。") };
+                if status.state != "running" {
+                    bail!("请核实当前出口节点后重试。");
+                }
+                let (name, address) = if value.is_empty() {
+                    (String::new(), String::new())
+                } else {
+                    let address = status.exit_address(value).context("请核实当前出口节点后重试。")?;
+                    let name = status.peer_list.iter().find(|p| p.id == value).map(|p| p.name.clone()).unwrap_or_default();
+                    (name, address)
+                };
+                let (tx, rx) = mpsc::sync_channel(1);
+                let sent = address.clone();
+                self.tailnet_exit = Some((name, address, rx));
+                std::thread::spawn(move || {
+                    let _ = tx.send(core.call_checked("mesh.setExitNode", json!({"exitNode": sent})).map(|_| ()).map_err(|e| e.message));
+                });
                 return Ok(());
             }
             _ => bail!("未知的 Tailscale 设置"),

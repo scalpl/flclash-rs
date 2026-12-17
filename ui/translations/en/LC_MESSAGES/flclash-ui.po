@@ -9219,3 +9219,107 @@ msgstr "Unknown Tailscale setting"
 #. worker.rs:4682
 msgid "Tailscale 设置已保存，但应用到内核失败"
 msgstr "Tailscale settings saved, but applying them to the core failed"
+
+#. app.slint:2322
+msgid "返回 Tailscale 设置"
+msgstr "Back to Tailscale settings"
+
+#. app.slint:3335
+msgid "已断开"
+msgstr "Disconnected"
+
+#. app.slint:3340
+msgid "启用 Tailscale 后，可连接同一网络中的设备。"
+msgstr "Enable Tailscale to connect to devices on your network."
+
+#. app.slint:3341
+msgid "FlClash 服务启动后，Tailscale 会自动连接。"
+msgstr "Tailscale will connect automatically when the FlClash service starts."
+
+#. app.slint:3343
+msgid "重试会重新读取 Tailscale 状态，不会重新连接。"
+msgstr "Retrying checks the Tailscale status again without restarting the connection."
+
+#. app.slint:3352
+msgid "打开设置"
+msgstr "Open settings"
+
+#. app.slint:3370
+msgid "正在切换到{}"
+msgstr "Switching to {}…"
+
+#. app.slint:3374
+msgid "无可用设备"
+msgstr "No available devices"
+
+#. app.slint:3381
+msgid "出口节点只用于规则或代理组中指向 TAILSCALE 的流量。"
+msgstr "The exit node only carries traffic that rules or proxy groups send to TAILSCALE."
+
+#. app.slint:3387
+msgid "设备"
+msgstr "Devices"
+
+#. app.slint:3388
+msgid "暂无其他设备"
+msgstr "No other devices"
+
+#. app.slint:3389
+msgid "在线 {}"
+msgstr "Online {}"
+
+#. app.slint:3389
+msgid "离线 {}"
+msgstr "Offline {}"
+
+#. app.slint:3856
+msgid "此设备已不在当前网络中。"
+msgstr "This device is no longer available."
+
+#. tailnet.slint:114
+msgid "接收"
+msgstr "Receiving"
+
+#. tailnet.slint:115
+msgid "发送"
+msgstr "Send"
+
+#. main.rs:364
+msgid "不使用"
+msgstr "No exit node"
+
+#. tailscale.rs:283
+msgid "当前出口"
+msgstr "Current exit"
+
+#. tailscale.rs:285
+msgid "可作出口"
+msgstr "Can be an exit"
+
+#. tailscale.rs:287
+msgid "{} 条子网路由"
+msgstr "Subnet routes ({})"
+
+#. tailscale.rs:316
+msgid "子网路由"
+msgstr "Subnet routes"
+
+#. tailscale.rs:319
+msgid "上次在线 {}"
+msgstr "Last seen {}"
+
+#. tailscale.rs:322
+msgid "密钥到期"
+msgstr "Key expiry"
+
+#. tailscale.rs:388
+msgid "经节点 {} 中继"
+msgstr "Relayed by peer {}"
+
+#. tailscale.rs:389
+msgid "经 {} 中继"
+msgstr "Relayed via {}"
+
+#. worker.rs:4740
+msgid "请核实当前出口节点后重试。"
+msgstr "Check the current exit node before trying again."
