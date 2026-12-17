@@ -80,6 +80,7 @@ mod rule_form;
 mod override_form;
 mod proxy_link;
 mod proxy_schema;
+mod tailscale;
 mod fonts;
 mod launch;
 mod system_proxy;
@@ -269,6 +270,16 @@ pub(crate) fn install_general_input_check(window: &AppWindow) {
         _ if key == "geo-interval" => resources::interval_issue(&value).unwrap_or_default().into(),
         _ if key.starts_with("geo-url:") => resources::geo_url_issue(&value).unwrap_or_default().into(),
         _ if key == "dav-file" => webdav::Dav::file_name_issue(&value).unwrap_or_default().into(),
+        // tailscale.dart _ServerOrName: empty keeps the default.
+        _ if key == "tailscale-hostname" => {
+            let text = value.trim();
+            if text.is_empty() || tailscale::valid_host(text) { SharedString::new() } else { "请输入域名或 IP 地址".into() }
+        }
+        _ if key == "tailscale-control-url" => {
+            let text = value.trim();
+            if text.is_empty() || tailscale::valid_control_url(text) { SharedString::new() } else { "控制服务器必须为URL".into() }
+        }
+        _ if key == "tailscale-auth-key" => SharedString::new(),
         _ if key == "controller-secret" => {
             if value.trim().chars().count() > network::PASSWORD_MAX {
                 format!("外部控制器密钥最多 {} 个字符", network::PASSWORD_MAX).into()
@@ -293,6 +304,58 @@ pub(crate) fn install_port_check(window: &AppWindow) {
         let controller = weak.upgrade().and_then(|w| u16::try_from(w.get_port_controller()).ok()).filter(|p| *p > 0);
         ports::issue(&[m.as_str(), h.as_str(), s.as_str(), r.as_str(), t.as_str()], controller).map_or(-1, |i| i.0 as i32)
     });
+}
+
+/// tailscale.dart: the settings page from the saved settings and the core's status.
+fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worker::Tailnet) {
+    window.set_tailnet_enable(settings.enable);
+    window.set_tailnet_hostname(settings.hostname.as_str().into());
+    window.set_tailnet_default_hostname(tailscale::device_hostname().into());
+    window.set_tailnet_control_url(settings.control_url.as_str().into());
+    window.set_tailnet_auth_set(!settings.auth_key.is_empty());
+    window.set_tailnet_ephemeral(settings.ephemeral);
+    window.set_tailnet_accept_routes(settings.accept_routes);
+    window.set_tailnet_exit_lan(settings.exit_node_allow_lan_access);
+    window.set_tailnet_saved_exit(settings.exit_node.as_str().into());
+    window.set_tailnet_phase(view.phase.id().into());
+    window.set_tailnet_phase_label(view.phase.label().into());
+    window.set_tailnet_concord(view.concord);
+    window.set_tailnet_signing_in(view.signing_in);
+    window.set_tailnet_error(view.error.as_str().into());
+    let status = view.status.clone().unwrap_or_default();
+    // _runningNode.retiresKey: the key is set and the node is not ephemeral.
+    window.set_tailnet_auth_retires(!settings.auth_key.is_empty() && !settings.ephemeral);
+    window.set_tailnet_login_url(status.login_url.as_str().into());
+    window.set_tailnet_login_error(status.login_error.as_str().into());
+    if view.error.is_empty() && !status.error.is_empty() {
+        window.set_tailnet_error(status.error.as_str().into());
+    }
+    window.set_tailnet_name(status.name.as_str().into());
+    window.set_tailnet_own_name(status.own_name.as_str().into());
+    // _Summary: each address, copied on a tap upstream, labelled by family.
+    let addrs: Vec<ItemRow> = status
+        .own_addrs
+        .iter()
+        .map(|a| ItemRow { id: a.into(), title: a.into(), detail: if a.contains(':') { "IPv6" } else { "IPv4" }.into(), tail: SharedString::new() })
+        .collect();
+    if window.get_tailnet_own_addrs().iter().ne(addrs.iter().cloned()) {
+        window.set_tailnet_own_addrs(model(addrs));
+    }
+    window.set_tailnet_online(status.online as i32);
+    window.set_tailnet_peers(status.peers as i32);
+    let (profile, proxy) = view.profile.clone().unwrap_or_default();
+    let proxy = proxy.unwrap_or_default();
+    window.set_tailnet_proxy_missing(!proxy.is_empty() && !view.targets.iter().any(|(_, name, _)| *name == proxy));
+    window.set_tailnet_profile(profile.into());
+    window.set_tailnet_proxy(proxy.into());
+    let rows: Vec<ItemRow> = view
+        .targets
+        .iter()
+        .map(|(section, name, kind)| ItemRow { id: name.into(), title: name.into(), detail: kind.into(), tail: section.into() })
+        .collect();
+    if window.get_tailnet_targets().iter().ne(rows.iter().cloned()) {
+        window.set_tailnet_targets(model(rows));
+    }
 }
 
 pub(crate) fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
@@ -350,6 +413,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return preview::render_configuration(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
         ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-tailscale-preview") {
+        return preview::render_tailscale(std::path::Path::new(args.get(2).ok_or("missing output directory")?));
     }
     if args.get(1).is_some_and(|a| a == "--render-general-preview") {
         return preview::render_general(std::path::Path::new(
@@ -1171,6 +1237,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let tx = command_tx.clone();
     let weak = window.as_weak();
     window.on_tool_action(move |action, a, b, c, d| {
+        // tailscale_status.dart: Copy link.
+        if action == "copy" {
+            banners::copy(&a, banners::Level::Success);
+            return;
+        }
         if action == "module-import-file" || action == "module-attach" {
             if let Some(window) = weak.upgrade() {
                 match platform::choose_mitm_file(action == "module-attach") {
@@ -1472,6 +1543,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_check_certificate(s.settings.requests.check_certificate);
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
+                set_tailnet(&window, &s.settings.tailscale, &s.tailnet);
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
                 mitm_hosts_ui::set_lines(&window, &s.settings.mitm.hostname);
                 window.set_mitm_capture(s.settings.mitm.capture);

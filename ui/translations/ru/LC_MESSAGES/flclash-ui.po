@@ -8495,3 +8495,727 @@ msgstr "Выключено"
 #. configuration.slint
 msgid "{} 个代理"
 msgstr "{} прокси"
+
+#. app.slint:1681
+msgid "关闭 Tailscale？"
+msgstr "Выключить Tailscale?"
+
+#. app.slint:1682
+msgid "如有正在使用的 Tailscale 连接，它会断开。本机将不再自动连接。"
+msgstr "Активное подключение Tailscale завершится. Устройство не будет подключаться автоматически."
+
+#. app.slint:1685
+msgid "更改 Tailscale 设置？"
+msgstr "Изменить настройки Tailscale?"
+
+#. app.slint:1687
+msgid "Tailscale 会重新发起连接，可能需要重新登录或申请批准。"
+msgstr "Tailscale начнёт подключение заново. Может потребоваться повторный вход или одобрение."
+
+#. app.slint:1689
+msgid "Tailscale 会断开并重新连接。"
+msgstr "Tailscale отключится и подключится заново."
+
+#. app.slint:1689
+msgid "更改可能会中断当前的 Tailscale 连接。"
+msgstr "Текущее подключение Tailscale может прерваться."
+
+#. app.slint:1689
+msgid "可能需要重新登录。"
+msgstr "Может потребоваться повторный вход."
+
+#. app.slint:1691
+msgid "更改并重连"
+msgstr "Изменить и переподключиться"
+
+#. app.slint:1697
+msgid "退出登录"
+msgstr "Выйти"
+
+#. app.slint:1698
+msgid "退出后本机将离开 tailnet，需重新登录才能连接。"
+msgstr "Устройство покинет tailnet до следующего входа."
+
+#. app.slint:1698
+msgid "本机的当前节点将不再自动使用这把认证密钥。"
+msgstr "Текущий узел на этом устройстве больше не будет автоматически использовать этот ключ авторизации."
+
+#. app.slint:2299
+msgid "Tailscale 设置"
+msgstr "Настройки Tailscale"
+
+#. app.slint:3082
+msgid "组网"
+msgstr "Mesh-сеть"
+
+#. app.slint:3260
+msgid "Tailscale 由 Concord 内核提供，当前内核不支持；设置会保存，换用 Concord 内核后生效。"
+msgstr "Tailscale предоставляет ядро Concord, а текущее ядро его не поддерживает; настройки сохранятся и вступят в силу после перехода на Concord."
+
+#. app.slint:3262
+msgid "启用 Tailscale"
+msgstr "Включить Tailscale"
+
+#. app.slint:3265
+msgid "未开启 TUN 时，只有支持代理的应用能访问此网络。"
+msgstr "Без TUN эта сеть доступна только приложениям, использующим прокси."
+
+#. app.slint:3268
+msgid "未能登录"
+msgstr "Не удалось войти"
+
+#. app.slint:3268
+msgid "需要登录"
+msgstr "Нужен вход"
+
+#. app.slint:3269
+msgid "等待管理员批准"
+msgstr "Ожидается одобрение администратора"
+
+#. app.slint:3270
+msgid "已连接"
+msgstr "Подключено"
+
+#. app.slint:3271
+msgid "无法读取网络状态"
+msgstr "Не удалось получить состояние сети"
+
+#. app.slint:3271
+msgid "Tailscale 连接失败"
+msgstr "Не удалось подключить Tailscale"
+
+#. app.slint:3272
+msgid "连接中…"
+msgstr "Подключение…"
+
+#. app.slint:3274
+msgid "正在获取登录链接…"
+msgstr "Получение ссылки для входа…"
+
+#. app.slint:3274
+msgid "在浏览器中完成登录后自动连接。"
+msgstr "Подключение начнётся после входа в браузере."
+
+#. app.slint:3275
+msgid "已登录，管理员批准此设备后自动连接。"
+msgstr "Вход выполнен. Подключение после одобрения устройства."
+
+#. app.slint:3276
+msgid "{} 台设备在线，共 {} 台"
+msgstr "В сети {} из {} устройств"
+
+#. app.slint:3277
+msgid "请检查网络连接和控制服务器地址。"
+msgstr "Проверьте подключение к сети и адрес сервера управления."
+
+#. app.slint:3278
+msgid "正在向控制服务器获取网络信息。"
+msgstr "Получение сведений о сети от сервера управления."
+
+#. app.slint:3279
+msgid "设备名称"
+msgstr "Имя устройства"
+
+#. app.slint:3282
+msgid "登录"
+msgstr "Войти"
+
+#. app.slint:3282
+msgid "重新获取链接"
+msgstr "Получить новую ссылку"
+
+#. app.slint:3288
+msgid "已保存的出口为 {}"
+msgstr "Сохранённый выход — {}"
+
+#. app.slint:3291
+msgid "前置代理"
+msgstr "Вышестоящий прокси"
+
+#. app.slint:3293
+msgid "选择一个配置后可设置"
+msgstr "Выберите профиль для настройки прокси."
+
+#. app.slint:3293
+msgid "Tailscale 自身的连接经此代理。仅对当前配置「{}」生效，切换配置后按各自的设置"
+msgstr "Tailscale использует этот прокси для собственных подключений. Настройка действует только для профиля «{}». У каждого профиля своя настройка."
+
+#. app.slint:3294
+msgid "本机"
+msgstr "Это устройство"
+
+#. app.slint:3297
+msgid "临时设备"
+msgstr "Временное устройство"
+
+#. app.slint:3299
+msgid "路由"
+msgstr "Маршрутизация"
+
+#. app.slint:3301
+msgid "接受子网路由"
+msgstr "Принимать маршруты подсетей"
+
+#. app.slint:3302
+msgid "使用出口节点时允许访问局域网"
+msgstr "Доступ к локальной сети при выходном узле"
+
+#. app.slint:3304
+msgid "开启“绕过私有路由地址”时，10.0.0.0/8 和 192.168.0.0/16 内的子网路由不经过 FlClash。"
+msgstr "Пока частные адреса идут в обход, маршруты в 10.0.0.0/8 и 192.168.0.0/16 не проходят через FlClash."
+
+#. app.slint:3307
+msgid "控制服务器"
+msgstr "Сервер управления"
+
+#. app.slint:3307
+msgid "Tailscale 官方"
+msgstr "Tailscale"
+
+#. app.slint:3308
+msgid "认证密钥"
+msgstr "Ключ авторизации"
+
+#. app.slint:3308
+msgid "使用浏览器登录"
+msgstr "Вход через браузер"
+
+#. concord_core.rs:280
+msgid "内核调用超过 16 MiB"
+msgstr ""
+
+#. concord_core.rs:290
+msgid "Concord 内核已断开"
+msgstr ""
+
+#. concord_core.rs:307
+msgid "Concord 内核调用 {} 超时或连接中断"
+msgstr ""
+
+#. concord_core.rs:389
+msgid "无法启动 Concord 内核"
+msgstr ""
+
+#. concord_core.rs:390
+msgid "内核没有标准输入"
+msgstr ""
+
+#. concord_core.rs:423
+msgid "Concord 内核在连接管道前退出，请检查 core.log"
+msgstr ""
+
+#. concord_core.rs:426
+msgid "Concord 内核连接管道超时"
+msgstr ""
+
+#. concord_core.rs:464
+msgid "Concord 内核初始化失败：{}"
+msgstr ""
+
+#. concord_core.rs:481
+msgid "{} 没有返回订阅号"
+msgstr ""
+
+#. concord_core.rs:522
+msgid "Concord 内核的管道已关闭"
+msgstr ""
+
+#. concord_core.rs:547
+msgid "Concord 内核发来超过 16 MiB 的消息"
+msgstr ""
+
+#. concord_host.rs:423
+msgid "Concord 内核尚未报告路由状态"
+msgstr ""
+
+#. concord_host.rs:432
+msgid "Concord 内核尚未接入 {}"
+msgstr ""
+
+#. concord_host.rs:484
+msgid "日志锁异常"
+msgstr ""
+
+#. concord_host.rs:505
+msgid "{}；Concord 内核配置恢复失败：{}"
+msgstr ""
+
+#. concord_host.rs:529
+msgid "Concord 辅助内核不提供 {}"
+msgstr ""
+
+#. concord_host.rs:572
+msgid "事件线程锁异常"
+msgstr ""
+
+#. concord_ipc.rs:31
+msgid "会话令牌不是 32 位十六进制数字"
+msgstr ""
+
+#. concord_ipc.rs:40
+msgid "内核不知道本次会话令牌"
+msgstr ""
+
+#. concord_ipc.rs:53
+msgid "对端不知道本次会话令牌"
+msgstr ""
+
+#. concord_ipc.rs:83
+msgid "内核握手中断"
+msgstr ""
+
+#. concord_ipc.rs:85
+msgid "内核发来的不是握手"
+msgstr ""
+
+#. concord_ipc.rs:100
+msgid "无法生成握手随机数"
+msgstr ""
+
+#. concord_ipc.rs:121
+msgid "无法计算握手校验值"
+msgstr ""
+
+#. concord_ipc.rs:128
+msgid "Concord 握手仅在 Windows 上实现"
+msgstr ""
+
+#. custom_import.rs:42
+msgid "{} 是一个无效的代理"
+msgstr "{} — недопустимый прокси"
+
+#. custom_import.rs:44
+msgid "已跳过 {} 项界面不支持的设置"
+msgstr ""
+
+#. main.rs:280
+msgid "控制服务器必须为URL"
+msgstr "Значение «Сервер управления» должно быть URL"
+
+#. proxy_form.rs:115
+msgid "单次 POST 最大字节数"
+msgstr "Макс. байт на один POST"
+
+#. proxy_form.rs:116
+msgid "POST 最小间隔（毫秒）"
+msgstr "Мин. интервал между POST (мс)"
+
+#. proxy_form.rs:117
+msgid "上行带宽 (Mbps)"
+msgstr ""
+
+#. proxy_form.rs:118
+msgid "下行带宽 (Mbps)"
+msgstr ""
+
+#. proxy_form.rs:119
+msgid "gRPC: 用户代理"
+msgstr ""
+
+#. proxy_form.rs:120
+msgid "gRPC: Ping 间隔（秒）"
+msgstr ""
+
+#. proxy_form.rs:121
+msgid "gRPC: 最大连接数"
+msgstr ""
+
+#. proxy_form.rs:122
+msgid "gRPC: 最少流数"
+msgstr ""
+
+#. proxy_form.rs:123
+msgid "gRPC: 最大流数"
+msgstr ""
+
+#. proxy_form.rs:124
+msgid "smux: 最大连接数"
+msgstr ""
+
+#. proxy_form.rs:125
+msgid "smux: 最少流数"
+msgstr ""
+
+#. proxy_form.rs:126
+msgid "smux: 最大流数"
+msgstr ""
+
+#. proxy_form.rs:127
+msgid "混淆: 最小数据包大小"
+msgstr ""
+
+#. proxy_form.rs:128
+msgid "混淆: 最大数据包大小"
+msgstr ""
+
+#. proxy_form.rs:129
+msgid "QUIC 版本"
+msgstr "Версии QUIC"
+
+#. proxy_form.rs:130
+msgid "最大并发流数"
+msgstr "Макс. число открытых потоков"
+
+#. proxy_form.rs:131
+msgid "数据报帧大小上限"
+msgstr "Макс. размер кадра датаграммы"
+
+#. proxy_form.rs:132
+msgid "流接收窗口"
+msgstr "Окно приёма потока"
+
+#. proxy_form.rs:133
+msgid "QUIC: 连接接收窗口"
+msgstr ""
+
+#. proxy_form.rs:134
+msgid "不安全并发数"
+msgstr "Небезопасный параллелизм"
+
+#. proxy_form.rs:135
+msgid "连接接收窗口"
+msgstr "Окно приёма соединения"
+
+#. proxy_form.rs:136
+msgid "流初始接收窗口"
+msgstr "Начальное окно приёма потока"
+
+#. proxy_form.rs:137
+msgid "流最大接收窗口"
+msgstr "Макс. окно приёма потока"
+
+#. proxy_form.rs:138
+msgid "连接初始接收窗口"
+msgstr "Начальное окно приёма соединения"
+
+#. proxy_form.rs:139
+msgid "连接最大接收窗口"
+msgstr "Макс. окно приёма соединения"
+
+#. proxy_form.rs:140
+msgid "禁用 MTU 探测"
+msgstr "Отключить определение MTU"
+
+#. proxy_form.rs:141
+msgid "空闲会话检查间隔（秒）"
+msgstr "Интервал проверки простаивающих сессий (с)"
+
+#. proxy_form.rs:142
+msgid "空闲会话超时（秒）"
+msgstr "Тайм-аут простаивающей сессии (с)"
+
+#. proxy_form.rs:143
+msgid "最少空闲会话数"
+msgstr "Мин. число простаивающих сессий"
+
+#. proxy_form.rs:144
+msgid "Ping 间隔（秒）"
+msgstr "Интервал ping (с)"
+
+#. proxy_form.rs:145
+msgid "Ping 超时重启（秒）"
+msgstr "Тайм-аут перезапуска по ping (с)"
+
+#. proxy_form.rs:146
+msgid "密钥过渡时间（秒）"
+msgstr "Окно смены ключей (с)"
+
+#. proxy_form.rs:147
+msgid "心跳间隔（毫秒）"
+msgstr "Интервал пульса (мс)"
+
+#. proxy_form.rs:148
+msgid "请求超时（毫秒）"
+msgstr "Тайм-аут запроса (мс)"
+
+#. proxy_form.rs:149
+msgid "握手超时（秒）"
+msgstr "Тайм-аут рукопожатия (с)"
+
+#. proxy_form.rs:150
+msgid "保活间隔（毫秒）"
+msgstr "Интервал keep-alive (мс)"
+
+#. proxy_form.rs:151
+msgid "UDP 中继数据包上限"
+msgstr "Макс. размер UDP-пакета ретрансляции"
+
+#. proxy_form.rs:152
+msgid "持久保活（秒）"
+msgstr "Постоянный keepalive (с)"
+
+#. proxy_form.rs:153
+msgid "服务器 IP 刷新间隔（秒）"
+msgstr "Интервал обновления IP сервера (с)"
+
+#. proxy_form.rs:159
+msgid "CA 证书"
+msgstr "Сертификат ЦС"
+
+#. proxy_form.rs:171
+msgid "XHTTP 请求头"
+msgstr ""
+
+#. proxy_form.rs:191
+msgid "QUIC: 拥塞控制"
+msgstr ""
+
+#. proxy_form.rs:197
+msgid "令牌"
+msgstr "Токен"
+
+#. proxy_form.rs:198
+msgid "加密"
+msgstr "Шифрование"
+
+#. proxy_form.rs:199
+msgid "数据包编码"
+msgstr "Кодирование пакетов"
+
+#. proxy_form.rs:200
+msgid "禁用 SNI"
+msgstr "Отключить SNI"
+
+#. proxy_form.rs:201
+msgid "证书指纹"
+msgstr "Отпечаток сертификата"
+
+#. proxy_form.rs:202
+msgid "证书校验名称"
+msgstr "Проверяемое имя сертификата"
+
+#. proxy_form.rs:203
+msgid "ShadowTLS: 密码"
+msgstr ""
+
+#. proxy_form.rs:204
+msgid "ShadowTLS: 协议版本"
+msgstr ""
+
+#. proxy_form.rs:205
+msgid "JLS: 用户名"
+msgstr ""
+
+#. proxy_form.rs:206
+msgid "JLS: 密码"
+msgstr ""
+
+#. proxy_form.rs:207
+msgid "UDP over TCP: 协议版本"
+msgstr ""
+
+#. proxy_form.rs:208
+msgid "Shadowsocks: 加密方式"
+msgstr ""
+
+#. proxy_form.rs:209
+msgid "Shadowsocks: 密码"
+msgstr ""
+
+#. proxy_form.rs:210
+msgid "混淆: 用户名"
+msgstr ""
+
+#. proxy_form.rs:211
+msgid "混淆: 协议版本"
+msgstr ""
+
+#. proxy_form.rs:212
+msgid "模式"
+msgstr "Режим"
+
+#. proxy_form.rs:213
+msgid "UDP over Stream: 协议版本"
+msgstr ""
+
+#. proxy_form.rs:214
+msgid "服务器 IP"
+msgstr "IP сервера"
+
+#. proxy_form.rs:215
+msgid "Realm: 令牌"
+msgstr ""
+
+#. proxy_form.rs:216
+msgid "Realm: 跳过证书验证"
+msgstr ""
+
+#. proxy_form.rs:217
+msgid "Realm: 证书指纹"
+msgstr ""
+
+#. proxy_form.rs:218
+msgid "客户端证书"
+msgstr "Сертификат клиента"
+
+#. proxy_form.rs:219
+msgid "客户端私钥"
+msgstr "Закрытый ключ клиента"
+
+#. proxy_form.rs:220
+msgid "Realm: 客户端证书"
+msgstr ""
+
+#. proxy_form.rs:221
+msgid "Realm: 客户端私钥"
+msgstr ""
+
+#. proxy_form.rs:222
+msgid "Realm: 证书校验名称"
+msgstr ""
+
+#. proxy_form.rs:223
+msgid "端口范围"
+msgstr "Диапазон портов"
+
+#. proxy_form.rs:224
+msgid "多路复用"
+msgstr "Мультиплексирование"
+
+#. proxy_form.rs:225
+msgid "主机密钥"
+msgstr "Ключи хоста"
+
+#. proxy_form.rs:226
+msgid "主机密钥算法"
+msgstr "Алгоритмы ключей хоста"
+
+#. proxy_form.rs:227
+msgid "IP Stack: 拥塞控制"
+msgstr ""
+
+#. proxy_form.rs:228
+msgid "smux: 协议"
+msgstr ""
+
+#. proxy_form.rs:229
+msgid "Brutal: 上行带宽"
+msgstr ""
+
+#. proxy_form.rs:230
+msgid "Brutal: 下行带宽"
+msgstr ""
+
+#. proxy_form.rs:231
+msgid "用户密钥"
+msgstr "Ключ пользователя"
+
+#. proxy_form.rs:232
+msgid "连接复用"
+msgstr "Повторное использование соединений"
+
+#. proxy_form.rs:233
+msgid "禁用连接复用"
+msgstr "Не использовать соединения повторно"
+
+#. proxy_form.rs:234
+msgid "客户端元数据"
+msgstr "Метаданные клиента"
+
+#. proxy_form.rs:235
+msgid "握手模式"
+msgstr "Режим рукопожатия"
+
+#. proxy_form.rs:236
+msgid "流量模式"
+msgstr "Шаблон трафика"
+
+#. proxy_form.rs:237
+msgid "转发"
+msgstr "Переадресация"
+
+#. proxy_form.rs:238
+msgid "重匹配名称"
+msgstr "Имя повторного сопоставления"
+
+#. proxy_form.rs:239
+msgid "子规则"
+msgstr "Подправило"
+
+#. proxy_form.rs:240
+msgid "密钥方向"
+msgstr "Направление ключа"
+
+#. proxy_form.rs:241
+msgid "数据加密算法"
+msgstr "Шифры данных"
+
+#. proxy_form.rs:242
+msgid "备用数据加密算法"
+msgstr "Резервный шифр данных"
+
+#. proxy_form.rs:243
+msgid "对端信息"
+msgstr "Сведения об узле"
+
+#. proxy_form.rs:244
+msgid "混淆: 协议"
+msgstr ""
+
+#. proxy_form.rs:245
+msgid "smux: 填充"
+msgstr ""
+
+#. proxy_form.rs:246
+msgid "smux: 仅 TCP"
+msgstr ""
+
+#. proxy_form.rs:247
+msgid "smux: 统计"
+msgstr ""
+
+#. request_view.rs:92
+msgid "无效请求分段"
+msgstr ""
+
+#. request_view.rs:102
+msgid "无效请求筛选"
+msgstr ""
+
+#. tailscale.rs:160
+msgid "未开启"
+msgstr "Выключено"
+
+#. tailscale.rs:161
+msgid "启动后连接"
+msgstr "Подключится после запуска"
+
+#. tailscale.rs:164
+msgid "等待批准"
+msgstr "Ожидает одобрения"
+
+#. tailscale.rs:166
+msgid "出错"
+msgstr "Ошибка"
+
+#. worker.rs:1476
+msgid "自定义 mihomo 内核需以管理员身份运行本程序"
+msgstr ""
+
+#. worker.rs:2333
+msgid "内核没有启用 HTTP 或 mixed 代理端口，未设置系统代理"
+msgstr ""
+
+#. worker.rs:4543
+msgid "外部链接：{}"
+msgstr "Внешняя ссылка: {}"
+
+#. worker.rs:4574
+msgid "无效的开关"
+msgstr "Недопустимое значение переключателя"
+
+#. worker.rs:4606
+msgid "当前配置没有这个代理"
+msgstr "В текущем профиле нет такого прокси"
+
+#. worker.rs:4629
+msgid "Tailscale 需要 Concord 内核"
+msgstr "Для Tailscale нужно ядро Concord"
+
+#. worker.rs:4648
+msgid "未知的 Tailscale 设置"
+msgstr "Неизвестный параметр Tailscale"
+
+#. worker.rs:4682
+msgid "Tailscale 设置已保存，但应用到内核失败"
+msgstr "Настройки Tailscale сохранены, но применить их к ядру не удалось"

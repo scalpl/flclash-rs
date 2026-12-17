@@ -113,8 +113,26 @@ impl UpdateState {
     }
 }
 
+/// What the Tailscale page shows (tailscale.dart).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tailnet {
+    pub phase: crate::tailscale::Phase,
+    pub status: Option<crate::tailscale::Status>,
+    /// Why the status could not be read.
+    pub error: String,
+    /// Whether the core is (or would start as) Concord, the only one with a tailnet.
+    pub concord: bool,
+    pub signing_in: bool,
+    /// (group | node, name, type).
+    pub targets: Vec<(String, String, String)>,
+    /// The current profile's name and the proxy Tailscale dials through.
+    pub profile: Option<(String, Option<String>)>,
+}
+
 #[derive(Default)]
 pub struct Snapshot {
+    /// tailnet.dart: the tailnet's phase and the core's latest status.
+    pub tailnet: Tailnet,
     /// on_demand.dart / system.dart suspend.
     pub on_demand: crate::on_demand::Status,
     pub configuration_view: u64,
@@ -432,6 +450,16 @@ struct Worker {
     native_log_running: bool,
     connected: bool,
     proxy_enabled: bool,
+    /// mesh.status, read once a second while the tailnet is on; Err holds
+    /// why it could not be read.
+    tailnet: Option<std::result::Result<crate::tailscale::Status, String>>,
+    tailnet_polled: Option<Instant>,
+    /// TailnetSignIn: since when a login link is awaited, and the link before it.
+    tailnet_sign_in: Option<(Instant, String)>,
+    /// tailnetTargetsProvider: the current profile's groups and nodes.
+    tailnet_targets: Vec<(String, String, String)>,
+    /// The current profile's name and its pick, read with the targets.
+    tailnet_profile: Option<(String, Option<String>)>,
     on_demand: crate::on_demand::Status,
     /// What the current suspension parked; None when not parked.
     on_demand_park: Option<crate::on_demand::Park>,
@@ -565,6 +593,11 @@ pub fn run(
         visible: true,
         // SystemProxyQueue: only a start of this run is ever undone.
         proxy_enabled: false,
+        tailnet: None,
+        tailnet_polled: None,
+        tailnet_sign_in: None,
+        tailnet_targets: Vec::new(),
+        tailnet_profile: None,
         on_demand: Default::default(),
         on_demand_park: None,
         on_demand_request: None,
@@ -861,6 +894,7 @@ pub fn run(
         if quit.load(Ordering::Relaxed) {
             break;
         }
+        emit |= worker.tick_tailnet();
         match worker.tick_on_demand() {
             Ok(changed) => emit |= changed,
             Err(error) => {
@@ -3484,6 +3518,7 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
             }
+            "tailscale" => self.tailscale_action(a, args.get(1).map(String::as_str).unwrap_or(""))?,
             "open-link" => crate::app_update::open(match a {
                 "project" => "https://git.eula.uk/scalp/flclash-rs",
                 "upstream" => "https://github.com/chen08209/FlClash",
@@ -4466,6 +4501,186 @@ impl Worker {
     /// Saves the MITM settings and applies them: the proxy restarts when it
     /// is turned on or off or its hosts or limits change, and otherwise
     /// takes the capture switch and options in place.
+    /// tailnet.dart: the core's status once a second while the tailnet is
+    /// on and this app's Concord core runs; a sign-in opens the link it gives.
+    fn tick_tailnet(&mut self) -> bool {
+        let core = self
+            .native
+            .as_ref()
+            .filter(|core| self.settings.tailscale.enable && self.child.is_some() && core.is_concord());
+        let Some(core) = core else {
+            let changed = self.tailnet.is_some() || self.tailnet_sign_in.is_some();
+            self.tailnet = None;
+            self.tailnet_sign_in = None;
+            return changed;
+        };
+        if self.tailnet_polled.is_some_and(|at| at.elapsed() < Duration::from_secs(1)) {
+            return false;
+        }
+        self.tailnet_polled = Some(Instant::now());
+        let next = Some(
+            core.call_checked("mesh.status", json!({}))
+                .map(|status| crate::tailscale::Status::from_json(&status))
+                .map_err(|error| error.message),
+        );
+        let mut changed = next != self.tailnet;
+        self.tailnet = next;
+        if let Some((since, before)) = self.tailnet_sign_in.clone() {
+            let status = self.tailnet.as_ref().and_then(|s| s.as_ref().ok());
+            match status {
+                Some(s) if s.state == "needsLogin" && since.elapsed() < Duration::from_secs(30) => {
+                    if !s.login_url.is_empty() && s.login_url != before {
+                        self.tailnet_sign_in = None;
+                        changed = true;
+                        let url = s.login_url.clone();
+                        // TailnetSignIn.signIn: a link that is not a web page is
+                        // only shown, as upstream asks before opening one.
+                        if url.starts_with("http://") || url.starts_with("https://") {
+                            if let Err(error) = crate::app_update::open(&url) {
+                                self.notices.error(format!("{error:#}"));
+                            }
+                        } else {
+                            self.notices.info(format!("外部链接：{url}"));
+                        }
+                    }
+                }
+                _ => {
+                    self.tailnet_sign_in = None;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+    fn tailnet_view(&self) -> Tailnet {
+        let started = self.child.is_some() && self.native.is_some();
+        let status = self.tailnet.as_ref();
+        Tailnet {
+            phase: crate::tailscale::phase(self.settings.tailscale.enable, started, status),
+            status: status.and_then(|s| s.as_ref().ok()).cloned(),
+            error: status.and_then(|s| s.as_ref().err()).cloned().unwrap_or_default(),
+            concord: self.native.as_ref().map_or_else(|| crate::concord_host::executable().is_some(), |c| c.is_concord()),
+            signing_in: self.tailnet_sign_in.is_some(),
+            targets: self.tailnet_targets.clone(),
+            profile: self.tailnet_profile.clone(),
+        }
+    }
+    /// tailscale.dart: each row applies as it changes; the running core
+    /// takes the new config at once.
+    fn tailscale_action(&mut self, key: &str, value: &str) -> Result<()> {
+        let flag = || match value {
+            "true" => Ok(true),
+            "false" => Ok(false),
+            _ => Err(anyhow!("无效的开关")),
+        };
+        let mut next = self.settings.tailscale.clone();
+        match key {
+            "enable" => next.enable = flag()?,
+            "ephemeral" => next.ephemeral = flag()?,
+            "accept-routes" => next.accept_routes = flag()?,
+            "exit-node-lan" => next.exit_node_allow_lan_access = flag()?,
+            "exit-node-clear" => next.exit_node.clear(),
+            "hostname" => {
+                let text = value.trim();
+                if !text.is_empty() && !crate::tailscale::valid_host(text) {
+                    bail!("请输入域名或 IP 地址");
+                }
+                next.hostname = text.into();
+            }
+            "control-url" => {
+                let text = value.trim();
+                if !text.is_empty() && !crate::tailscale::valid_control_url(text) {
+                    bail!("控制服务器必须为URL");
+                }
+                next.control_url = text.into();
+            }
+            "auth-key" => next.auth_key = value.trim().into(),
+            // _TailnetProxy: the pick belongs to the current profile.
+            "proxy" => {
+                let id = self.settings.active_profile.clone();
+                if id.is_empty() {
+                    bail!("选择一个配置后可设置");
+                }
+                let name = (!value.is_empty()).then(|| value.to_owned());
+                if name.as_ref().is_some_and(|n| !self.tailnet_targets.iter().any(|(_, t, _)| t == n)) {
+                    bail!("当前配置没有这个代理");
+                }
+                self.store.update_proxy_state(&id, |p| p.tailscale_dialer_proxy = name.clone())?;
+                if let Some(profile) = &mut self.tailnet_profile {
+                    profile.1 = name;
+                }
+                if self.settings.tailscale.enable {
+                    self.apply_tailnet()?;
+                }
+                return Ok(());
+            }
+            "targets" => {
+                let id = &self.settings.active_profile;
+                self.tailnet_profile = self
+                    .store
+                    .profiles()?
+                    .into_iter()
+                    .find(|p| p.id == *id)
+                    .map(|p| (p.name, p.tailscale_dialer_proxy));
+                self.tailnet_targets = self.tailnet_targets_of_profile().unwrap_or_default();
+                return Ok(());
+            }
+            "sign-in" => {
+                let core = self.native.as_ref().filter(|c| c.is_concord()).context("Tailscale 需要 Concord 内核")?;
+                let before = match &self.tailnet {
+                    Some(Ok(s)) if s.state == "needsLogin" => s.login_url.clone(),
+                    _ => return Ok(()),
+                };
+                if self.tailnet_sign_in.is_some() {
+                    return Ok(());
+                }
+                core.call("mesh.login", json!({}))?;
+                self.tailnet_sign_in = Some((Instant::now(), before));
+                self.tailnet_polled = None;
+                return Ok(());
+            }
+            "sign-out" => {
+                let core = self.native.as_ref().filter(|c| c.is_concord()).context("Tailscale 需要 Concord 内核")?;
+                core.call("mesh.logout", json!({}))?;
+                self.tailnet_polled = None;
+                return Ok(());
+            }
+            _ => bail!("未知的 Tailscale 设置"),
+        }
+        if next == self.settings.tailscale {
+            return Ok(());
+        }
+        self.settings_revision += 1;
+        let mut settings = self.settings.clone();
+        settings.tailscale = next;
+        self.store.save_settings(&settings)?;
+        self.settings = settings;
+        self.tailnet_polled = None;
+        self.apply_tailnet()
+    }
+    /// tailnetTargetsProvider: the current profile as it would run.
+    fn tailnet_targets_of_profile(&self) -> Result<Vec<(String, String, String)>> {
+        let raw = crate::profile_ops::raw(&self.store, &self.settings.active_profile)?;
+        let content = self.store.runtime_content(&self.settings, &raw)?;
+        let config: serde_yaml::Value = serde_yaml::from_slice(&content)?;
+        let (groups, nodes) = crate::tailscale::proxies(&config);
+        Ok(groups
+            .into_iter()
+            .map(|(n, t)| ("group".to_owned(), n, t))
+            .chain(nodes.into_iter().map(|(n, t)| ("node".to_owned(), n, t)))
+            .collect())
+    }
+    /// The running core takes the profile again with the new `mesh`.
+    fn apply_tailnet(&mut self) -> Result<()> {
+        if self.child.is_none() || self.api.is_none() || self.settings.active_profile.is_empty() {
+            return Ok(());
+        }
+        let raw = crate::profile_ops::raw(&self.store, &self.settings.active_profile)?;
+        let candidate = self.store.runtime_content(&self.settings, &raw)?;
+        self.reload_profile(&String::from_utf8_lossy(&candidate), &self.settings.active_profile)
+            .and_then(|_| self.store.write("runtime.yaml", &candidate))
+            .context("Tailscale 设置已保存，但应用到内核失败")
+    }
     fn apply_mitm(&mut self, next: crate::mitm::Mitm) -> Result<()> {
         self.settings_revision += 1;
         let restart = self.settings.mitm.enable != next.enable
@@ -6909,6 +7124,7 @@ impl Worker {
             "—".into()
         };
         let snapshot = Snapshot {
+            tailnet: self.tailnet_view(),
             on_demand: self.on_demand.clone(),
             mitm_modules: self.mitm_modules.view(),
             configuration_view: self.configuration_view,

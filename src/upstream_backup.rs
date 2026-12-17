@@ -515,6 +515,8 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
                     current_group_name: current.unwrap_or_default(),
                     selected_map: json_or(selected),
                     unfold_set: json_or(unfold),
+                    // profiles.dart: the pick stays with its profile.
+                    tailscale_dialer_proxy: overrides["tailscale-dialer-proxy"].as_str().map(str::to_owned),
                 },
                 yaml,
             });
@@ -606,6 +608,13 @@ fn checked<T>(next: T, current: &mut T, check: impl FnOnce(&T) -> Result<()>, la
 fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides: &mut Value, notes: &mut Vec<String>) {
     let empty = Json::Object(Default::default());
     let app = config.get("appSettingProps").filter(|v| v.is_object()).unwrap_or(&empty);
+    // config.dart Tailscale; its auth key is kept here under DPAPI.
+    if let Some(ts) = config.get("tailscale").filter(|v| v.is_object()) {
+        if let Ok(mut read) = serde_json::from_value::<crate::tailscale::Tailscale>(ts.clone()) {
+            read.auth_key = ts["authKey"].as_str().unwrap_or_default().to_owned();
+            settings.tailscale = read;
+        }
+    }
     if let Some(v) = field(app, "onlyStatisticsProxy") {
         settings.only_statistics_proxy = v;
     }

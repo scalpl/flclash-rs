@@ -267,6 +267,9 @@ mod windows {
         pub fn take_route(&self) -> Option<Value> {
             either!(self, c => c.take_route())
         }
+        pub fn is_concord(&self) -> bool {
+            matches!(self, Client::Concord(_))
+        }
         pub fn dropped(&self) -> u64 {
             either!(self, c => c.dropped())
         }

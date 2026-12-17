@@ -1637,6 +1637,69 @@ export component AppWindow inherits Window {
     in property <string> controller-secret;
     in property <string> auth-username;
     in property <string> auth-password;
+    // tailscale.dart TailscaleView and tailnet.dart: the settings, the
+    // core's status and the current profile's pick.
+    in property <bool> tailnet-enable;
+    in property <string> tailnet-hostname;
+    in property <string> tailnet-default-hostname;
+    in property <string> tailnet-control-url;
+    in property <bool> tailnet-auth-set;
+    in property <bool> tailnet-auth-retires;
+    in property <bool> tailnet-ephemeral;
+    in property <bool> tailnet-accept-routes;
+    in property <bool> tailnet-exit-lan;
+    in property <string> tailnet-saved-exit;
+    // off / idle / connecting / needsLogin / needsApproval / connected / failed.
+    in property <string> tailnet-phase: "off";
+    in property <string> tailnet-phase-label;
+    in property <bool> tailnet-concord: true;
+    in property <bool> tailnet-signing-in;
+    in property <string> tailnet-login-url;
+    in property <string> tailnet-login-error;
+    in property <string> tailnet-error;
+    in property <string> tailnet-name;
+    in property <string> tailnet-own-name;
+    // title: the address, detail: IPv4 / IPv6.
+    in property <[ItemRow]> tailnet-own-addrs;
+    in property <int> tailnet-online;
+    in property <int> tailnet-peers;
+    in property <string> tailnet-profile;
+    in property <string> tailnet-proxy;
+    in property <bool> tailnet-proxy-missing;
+    in property <[ItemRow]> tailnet-targets;
+    property <bool> tailnet-live: root.tailnet-phase != "off" && root.tailnet-phase != "idle";
+    property <string> tailnet-pending-key;
+    property <string> tailnet-pending-value;
+    property <string> tailnet-confirm-title;
+    property <string> tailnet-confirm-text;
+    property <string> tailnet-confirm-label;
+    property <bool> tailnet-confirm-danger;
+    // _updateTailscale: a change to a live tailnet asks first.
+    public function tailnet-change(key: string, value: string, disabling: bool, identity: bool) {
+        if !root.tailnet-live { root.tool-action("tailscale", key, value, "", ""); return; }
+        root.tailnet-pending-key = key; root.tailnet-pending-value = value; root.tailnet-confirm-danger = disabling;
+        if disabling {
+            root.tailnet-confirm-title = @tr("关闭 Tailscale？");
+            root.tailnet-confirm-text = @tr("如有正在使用的 Tailscale 连接，它会断开。本机将不再自动连接。");
+            root.tailnet-confirm-label = @tr("关闭");
+        } else {
+            root.tailnet-confirm-title = @tr("更改 Tailscale 设置？");
+            if root.tailnet-phase == "needsLogin" || root.tailnet-phase == "needsApproval" || root.tailnet-phase == "connecting" {
+                root.tailnet-confirm-text = @tr("Tailscale 会重新发起连接，可能需要重新登录或申请批准。");
+            } else {
+                root.tailnet-confirm-text = (root.tailnet-phase == "connected" ? @tr("Tailscale 会断开并重新连接。") : @tr("更改可能会中断当前的 Tailscale 连接。")) + (identity ? " " + @tr("可能需要重新登录。") : "");
+            }
+            root.tailnet-confirm-label = root.tailnet-phase == "connected" ? @tr("更改并重连") : @tr("保存");
+        }
+        root.open-tailnet-confirm();
+    }
+    function tailnet-sign-out() {
+        root.tailnet-pending-key = "sign-out"; root.tailnet-pending-value = ""; root.tailnet-confirm-danger = true;
+        root.tailnet-confirm-title = @tr("退出登录");
+        root.tailnet-confirm-text = @tr("退出后本机将离开 tailnet，需重新登录才能连接。") + (root.tailnet-auth-retires ? "\n\n" + @tr("本机的当前节点将不再自动使用这把认证密钥。") : "");
+        root.tailnet-confirm-label = @tr("退出登录");
+        root.open-tailnet-confirm();
+    }
     // ListItem.input: the field being edited, its title and text.
     in-out property <string> general-input-key;
     in-out property <string> general-input-title;
@@ -1658,6 +1721,9 @@ export component AppWindow inherits Window {
         else if root.general-input-key == "dav-file" { root.tool-action("dav-file", root.general-input-value, "", "", ""); }
         else if root.general-input-key == "geo-interval" { root.tool-action("geo-update", root.geo-auto-update ? "true" : "false", root.general-input-value, "", ""); }
         else if root.general-input-key == "geo-url:" + root.general-input-title { root.tool-action("geo-url", root.general-input-title, root.general-input-value, "", ""); }
+        else if root.general-input-key == "tailscale-hostname" { if root.general-input-value != root.tailnet-hostname { root.tailnet-change("hostname", root.general-input-value, false, false); } }
+        else if root.general-input-key == "tailscale-control-url" { if root.general-input-value != root.tailnet-control-url { root.tailnet-change("control-url", root.general-input-value, false, true); } }
+        else if root.general-input-key == "tailscale-auth-key" { root.tailnet-change("auth-key", root.general-input-value, false, true); }
         else { root.tool-action("network", root.general-input-key, root.general-input-value, "", ""); }
         return true;
     }
@@ -2225,12 +2291,13 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 height: 44px; spacing: 10px;
                 if root.page == 18 || root.page == 20 || root.page == 23: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "mitm"; root.go-to(11); } }
+                if root.page == 29: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "custom"; root.go-to(11); } }
                 if root.page == 25 || root.page == 26 || root.page == 27: Action { label: @tr("返回常规"); clicked => { root.ua-sorting = false; root.hosts-sorting = false; root.go-to(9); } }
                 if root.page == 22: Action { label: @tr("返回选项"); clicked => { root.go-to(18); } }
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
                 if root.page == 21: Action {label:@tr("返回交换记录");clicked=>{root.go-to(19);}}
-                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27: Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29: Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置")][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.close-request-search();}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
@@ -3012,6 +3079,12 @@ export component AppWindow inherits Window {
                 if root.app-override-page == "yaml": Caption { text: @tr("用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"); wrap: word-wrap; }
                 if root.app-override-page == "yaml": HorizontalLayout { Rectangle { horizontal-stretch: 1; } IconAction { icon: @image-url("icons/open-external.svg"); label: @tr("用外部编辑器打开"); enabled: !root.busy; clicked => { ExternalEdit.open("override","yaml",root.override-text); } } }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
+                // advanced.dart: the mesh networks, then the custom resources.
+                if root.app-override-page == "custom": Heading { text: @tr("组网"); }
+                if root.app-override-page == "custom": Card { height: mesh-rows.preferred-height; mesh-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    MenuRow { label: "Tailscale"; detail: root.tailnet-phase-label; clicked => { if !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.go-to(29); } } }
+                } }
+                if root.app-override-page == "custom": Heading { text: @tr("自定义"); }
                 // advanced.dart customItems: the app's own shared resources.
                 if root.app-override-page == "custom": Card { height: custom-resources.preferred-height; custom-resources := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                     for entry in [{id:"proxies",name:@tr("代理")},{id:"global",name:@tr("附加规则")},{id:"scripts",name:@tr("脚本")},{id:"rule-sets",name:@tr("规则集")},{id:"filters",name:@tr("筛选")},{id:"icon-sets",name:@tr("图标集")}]: MenuRow { label: entry.name; clicked => { if !root.busy { root.configuration-tab = entry.id; root.configuration-action("open","","","",""); } } }
@@ -3182,6 +3255,63 @@ export component AppWindow inherits Window {
             }
             // views/developer.dart: the switch, then 选项. Left out: 崩溃测试
             // (debug builds only upstream).
+            // tailscale.dart TailscaleView, with the status page's prompt
+            // (tailscale_status.dart _ConnectionPrompt) under the status row.
+            if root.page == 29: tailnet-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: tailnet-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
+                if !root.tailnet-concord: Caption { text: @tr("Tailscale 由 Concord 内核提供，当前内核不支持；设置会保存，换用 Concord 内核后生效。"); wrap: word-wrap; }
+                Card { height: tailnet-main.preferred-height; tailnet-main := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    SwitchRow { label: @tr("启用 Tailscale"); checked: root.tailnet-enable; enabled: !root.busy; toggled => { root.tailnet-change("enable", root.tailnet-enable ? "false" : "true", root.tailnet-enable, false); } }
+                    if root.tailnet-live: MenuRow { label: @tr("状态"); detail: root.tailnet-phase-label; has-submenu: false; }
+                } }
+                if !root.tun: Caption { text: @tr("未开启 TUN 时，只有支持代理的应用能访问此网络。"); wrap: word-wrap; }
+                if root.tailnet-live: Card { height: tailnet-prompt.preferred-height; tailnet-prompt := VerticalLayout { padding: 18px; spacing: 8px;
+                    Text { color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; wrap: word-wrap;
+                        text: root.tailnet-phase == "needsLogin" ? (root.tailnet-login-error != "" ? @tr("未能登录") : @tr("需要登录"))
+                            : root.tailnet-phase == "needsApproval" ? @tr("等待管理员批准")
+                            : root.tailnet-phase == "connected" ? (root.tailnet-name != "" ? root.tailnet-name : @tr("已连接"))
+                            : root.tailnet-phase == "failed" ? (root.tailnet-error != "" ? @tr("无法读取网络状态") : @tr("Tailscale 连接失败"))
+                            : @tr("连接中…"); }
+                    Caption { wrap: word-wrap;
+                        text: root.tailnet-phase == "needsLogin" ? (root.tailnet-login-error != "" ? root.tailnet-login-error : root.tailnet-signing-in ? @tr("正在获取登录链接…") : @tr("在浏览器中完成登录后自动连接。"))
+                            : root.tailnet-phase == "needsApproval" ? (root.tailnet-own-name != "" ? root.tailnet-own-name + "\n" : "") + @tr("已登录，管理员批准此设备后自动连接。")
+                            : root.tailnet-phase == "connected" ? @tr("{} 台设备在线，共 {} 台", root.tailnet-online, root.tailnet-peers)
+                            : root.tailnet-phase == "failed" ? (root.tailnet-error != "" ? root.tailnet-error : @tr("请检查网络连接和控制服务器地址。"))
+                            : @tr("正在向控制服务器获取网络信息。"); }
+                    if root.tailnet-phase == "connected" && root.tailnet-own-name != "": HorizontalLayout { spacing: 8px; Caption { text: @tr("设备名称"); horizontal-stretch: 1; } Text { text: root.tailnet-own-name; color: Theme.text; } }
+                    for address in root.tailnet-own-addrs: HorizontalLayout { spacing: 8px; Caption { text: address.detail; horizontal-stretch: 1; } Text { text: address.title; color: Theme.text; } }
+                    if root.tailnet-phase == "needsLogin" && !root.tailnet-signing-in: HorizontalLayout { spacing: 8px;
+                        Action { label: root.tailnet-login-url == "" ? @tr("登录") : @tr("重新获取链接"); primary: true; clicked => { root.tool-action("tailscale", "sign-in", "", "", ""); } }
+                        if root.tailnet-login-url != "": Action { label: @tr("复制链接"); clicked => { root.tool-action("copy", root.tailnet-login-url, "", "", ""); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                } }
+                if root.tailnet-saved-exit != "" && root.tailnet-phase != "connected": Card { height: tailnet-exit.preferred-height; tailnet-exit := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    MenuRow { label: @tr("已保存的出口为 {}", root.tailnet-saved-exit); detail: @tr("清空"); has-submenu: false; clicked => { root.tailnet-change("exit-node-clear", "", false, false); } }
+                } }
+                Card { height: tailnet-proxy-row.preferred-height; tailnet-proxy-row := VerticalLayout { padding-top: 4px; padding-bottom: 4px; opacity: root.tailnet-profile == "" ? 0.38 : 1;
+                    MenuRow { label: @tr("前置代理"); detail: root.tailnet-proxy == "" ? @tr("直连") : root.tailnet-proxy; danger: root.tailnet-proxy-missing; clicked => { if root.tailnet-profile != "" && !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.open-tailnet-proxy(); } } }
+                } }
+                Caption { text: root.tailnet-profile == "" ? @tr("选择一个配置后可设置") : @tr("Tailscale 自身的连接经此代理。仅对当前配置「{}」生效，切换配置后按各自的设置", root.tailnet-profile); wrap: word-wrap; }
+                Heading { text: @tr("本机"); }
+                Card { height: tailnet-device.preferred-height; tailnet-device := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    MenuRow { label: @tr("设备名称"); detail: root.tailnet-hostname != "" ? root.tailnet-hostname : root.tailnet-default-hostname != "" ? root.tailnet-default-hostname : @tr("可选"); has-submenu: false; clicked => { root.ask-general-input("tailscale-hostname", "设备名称", root.tailnet-hostname, ""); } }
+                    SwitchRow { label: @tr("临时设备"); checked: root.tailnet-ephemeral; enabled: !root.busy; toggled => { root.tailnet-change("ephemeral", root.tailnet-ephemeral ? "false" : "true", false, true); } }
+                } }
+                Heading { text: @tr("路由"); }
+                Card { height: tailnet-routing.preferred-height; tailnet-routing := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    SwitchRow { label: @tr("接受子网路由"); checked: root.tailnet-accept-routes; enabled: !root.busy; toggled => { root.tailnet-change("accept-routes", root.tailnet-accept-routes ? "false" : "true", false, false); } }
+                    SwitchRow { label: @tr("使用出口节点时允许访问局域网"); checked: root.tailnet-exit-lan; enabled: !root.busy; toggled => { root.tailnet-change("exit-node-lan", root.tailnet-exit-lan ? "false" : "true", false, false); } }
+                } }
+                if root.net-bypass-private && root.tailnet-accept-routes: Caption { text: @tr("开启“绕过私有路由地址”时，10.0.0.0/8 和 192.168.0.0/16 内的子网路由不经过 FlClash。"); wrap: word-wrap; }
+                Heading { text: @tr("登录"); }
+                Card { height: tailnet-sign.preferred-height; tailnet-sign := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    MenuRow { label: @tr("控制服务器"); detail: root.tailnet-control-url != "" ? root.tailnet-control-url : @tr("Tailscale 官方"); has-submenu: false; clicked => { root.ask-general-input("tailscale-control-url", "控制服务器", root.tailnet-control-url, ""); } }
+                    MenuRow { label: @tr("认证密钥"); detail: root.tailnet-auth-set ? "••••••••" : @tr("使用浏览器登录"); has-submenu: false; clicked => { root.ask-general-input("tailscale-auth-key", "认证密钥", "", ""); } }
+                } }
+                if root.tailnet-enable && root.tailnet-phase == "connected": Card { height: tailnet-out.preferred-height; tailnet-out := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    MenuRow { label: @tr("退出登录"); danger: true; has-submenu: false; clicked => { root.tailnet-sign-out(); } }
+                } }
+            } }
             if root.page == 28: developer-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
                 VerticalLayout { padding-bottom: root.foot; width: developer-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
                     Card { height: developer-switch.preferred-height; developer-switch := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
@@ -3582,6 +3712,30 @@ export component AppWindow inherits Window {
                 clicked=>{root.mitm-rule-target-chosen(row.id);}
             }}}
         }}
+    }
+    // tailscale.dart _updateTailscale / _SignOutSection: dialogs.showMessage.
+    tailnet-confirm := PopupWindow { x: (root.width - self.width) / 2; y: 100px; width: min(460px, root.width - 40px); height: tailnet-confirm-body.preferred-height; close-policy: no-auto-close;
+        Card { tailnet-confirm-body := VerticalLayout { padding: 24px; spacing: 14px;
+            Heading { text: root.tailnet-confirm-title; }
+            Caption { text: root.tailnet-confirm-text; wrap: word-wrap; }
+            HorizontalLayout { spacing: 8px; Rectangle { horizontal-stretch: 1; }
+                Action { label: @tr("取消"); clicked => { tailnet-confirm.close(); } }
+                Action { label: root.tailnet-confirm-label; primary: true; clicked => { tailnet-confirm.close(); root.tool-action("tailscale", root.tailnet-pending-key, root.tailnet-pending-value, "", ""); } }
+            }
+        } }
+    }
+    // _TailnetProxy._choose: direct, then the profile's groups and nodes.
+    tailnet-proxy-popup := PopupWindow { x: (root.width - self.width) / 2; y: 80px; width: min(420px, root.width - 40px); height: min(root.height - 160px, tailnet-proxy-list.preferred-height + 72px); close-policy: close-on-click-outside;
+        Card { VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
+            HorizontalLayout { padding-left: 22px; padding-right: 22px; Heading { text: @tr("前置代理"); } }
+            ScrollView { horizontal-scrollbar-policy: always-off; tailnet-proxy-list := VerticalLayout {
+                MenuRow { label: @tr("直连"); detail: root.tailnet-proxy == "" ? "✓" : ""; has-submenu: false; clicked => { tailnet-proxy-popup.close(); if root.tailnet-proxy != "" { root.tailnet-change("proxy", "", false, false); } } }
+                for row[i] in root.tailnet-targets: VerticalLayout {
+                    if i == 0 || row.tail != root.tailnet-targets[i - 1].tail: HorizontalLayout { padding-left: 22px; padding-top: 10px; height: 32px; Caption { text: row.tail == "group" ? @tr("策略组") : @tr("代理"); } }
+                    MenuRow { label: row.title; detail: row.title == root.tailnet-proxy ? "✓" : row.detail; has-submenu: false; clicked => { tailnet-proxy-popup.close(); if row.title != root.tailnet-proxy { root.tailnet-change("proxy", row.title, false, false); } } }
+                }
+            } }
+        } }
     }
     mitm-enable-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:220px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("HTTPS 解密");}Caption {text:@tr("开启后，FlClash 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-enable-confirm.close();}}Action {label:@tr("确定");primary:true;clicked=>{mitm-enable-confirm.close();root.tool-action("mitm-enable","true","","","");}}}}}
@@ -4129,6 +4283,7 @@ export component AppWindow inherits Window {
         if root.page == 27 && root.on-demand-selected > 0 { root.on-demand("clear", "", ""); return true; }
         if root.page == 27 && root.on-demand-sorting { root.on-demand-sorting = false; return true; }
         if root.page == 18 || root.page == 20 || root.page == 23 { root.app-override-page = "mitm"; root.go-to(11); return true; }
+        if root.page == 29 { root.app-override-page = "custom"; root.go-to(11); return true; }
         if root.page == 25 || root.page == 26 || root.page == 27 { root.go-to(9); return true; }
         if root.page == 22 { root.go-to(18); return true; }
         if root.page == 19 { root.go-to(22); return true; }
@@ -4144,6 +4299,8 @@ export component AppWindow inherits Window {
     // its caller, which would undo that.
     public function open-ua-entry() { ua-entry.show(); }
     public function open-mitm-enable-confirm() { mitm-enable-confirm.show(); }
+    public function open-tailnet-confirm() { tailnet-confirm.show(); }
+    public function open-tailnet-proxy() { tailnet-proxy-popup.show(); }
     public function open-mitm-host-entry() { mitm-host-entry.show(); }
     public function open-mitm-host-delete() { mitm-host-delete.show(); }
     public function open-port-form() { port-form.show(); }
@@ -4172,6 +4329,8 @@ export component AppWindow inherits Window {
         if profile-link-offer.is-open { root.close-link-offer(false); return true; }
         if ua-entry.is-open { ua-entry.close(); return true; }
         if mitm-enable-confirm.is-open { mitm-enable-confirm.close(); return true; }
+        if tailnet-confirm.is-open { tailnet-confirm.close(); return true; }
+        if tailnet-proxy-popup.is-open { tailnet-proxy-popup.close(); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }
         if mitm-host-delete.is-open { mitm-host-delete.close(); return true; }
         if port-form.is-open { Sheets.leave("port-form"); return true; }

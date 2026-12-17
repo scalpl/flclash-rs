@@ -427,6 +427,8 @@ mod windows {
                 "probe.outboundIp" => core.call("probe.outboundIp", probe_params(&arguments)).map(|ip| probe_reply(&ip)),
                 // MITM and the rest call Concord's own methods by name.
                 _ if method.starts_with("mitm.") => core.call(method, arguments),
+                // rpc_core_api.dart: the tailnet's calls name the network.
+                "mesh.status" | "mesh.login" | "mesh.logout" => core.call(method, json!({"network": "tailscale"})),
                 _ => Err(CallError::new(CallError::NOT_IMPLEMENTED, format!("Concord 内核尚未接入 {method}"))),
             }
         }
@@ -862,6 +864,51 @@ mod tests {
 
     /// The worker's whole start against a real core: a profile applied, the
     /// controller answering, the selection kept and a connection's events.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn a_real_core_takes_the_tailnet() {
+        // task_mesh.dart _applyMesh against the real core, its control server
+        // a closed local port so nothing leaves the machine.
+        let Some(executable) = executable() else {
+            eprintln!("{ENV} is not set");
+            return;
+        };
+        let home = std::env::temp_dir().join(format!("flclash-rs-concord-mesh-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (mixed, control, closed) = (free(), free(), free());
+        let mut config: serde_yaml::Value = serde_yaml::from_str(&format!(
+            "mixed-port: {mixed}\nmode: rule\nproxies: []\nproxy-groups:\n  - {{name: Pick, type: select, proxies: [DIRECT]}}\nrules:\n  - DOMAIN-SUFFIX,ts.net,TAILSCALE\n  - MATCH,Pick\n"
+        ))
+        .unwrap();
+        let settings = crate::tailscale::Tailscale {
+            enable: true,
+            control_url: format!("http://127.0.0.1:{closed}"),
+            ephemeral: true,
+            ..Default::default()
+        };
+        assert_eq!(crate::tailscale::apply_mesh(&mut config, &settings, Some("Pick"), "flclash-test").as_deref(), Some("Pick"));
+        let runtime = home.join("runtime.yaml");
+        std::fs::write(&runtime, serde_yaml::to_string(&config).unwrap()).unwrap();
+        let endpoint = format!("http://127.0.0.1:{control}");
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", json!({}), 2000, false).unwrap();
+        let mut states = Vec::new();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
+            let status = host.client.call("mesh.status", Value::Null).unwrap();
+            let read = crate::tailscale::Status::from_json(&status);
+            assert!(["starting", "needsLogin", "needsApproval", "running", "stopped", "failed"].contains(&read.state.as_str()), "{status}");
+            states.push(read.state);
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        eprintln!("mesh states: {states:?}");
+        drop(host.client);
+        host.child.kill().unwrap();
+        host.child.wait().unwrap();
+        let _ = std::fs::remove_dir_all(home);
+    }
+
     #[cfg(windows)]
     #[test]
     #[ignore]

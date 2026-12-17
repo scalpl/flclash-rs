@@ -43,6 +43,9 @@ pub struct Settings {
     pub hotkeys: Vec<crate::hotkeys::Binding>,
     /// The app's own `mitm` section; the fixed upstream core has no handler yet.
     pub mitm: crate::mitm::Mitm,
+    /// config.dart Tailscale (v0.9.6): the app's tailnet, sent to the core as
+    /// `mesh.tailscale`.
+    pub tailscale: crate::tailscale::Tailscale,
     /// network.dart's desktop rows.
     pub network: crate::network::Network,
     /// theme.dart: pure black, font and text scale.
@@ -116,6 +119,7 @@ impl Default for Settings {
             proxy_behavior: Default::default(),
             hotkeys: Vec::new(),
             mitm: Default::default(),
+            tailscale: Default::default(),
             network: Default::default(),
             appearance: Default::default(),
             requests: Default::default(),
@@ -216,6 +220,10 @@ pub struct Profile {
     pub selected_map: std::collections::HashMap<String, String>,
     #[serde(default)]
     pub unfold_set: std::collections::HashSet<String>,
+    /// clash_config.dart ProfileOverrides.tailscaleDialerProxy: the group or
+    /// node Tailscale dials through while this profile runs.
+    #[serde(default, rename = "tailscale-dialer-proxy", skip_serializing_if = "Option::is_none")]
+    pub tailscale_dialer_proxy: Option<String>,
 }
 impl Default for Profile {
     fn default() -> Self {
@@ -234,6 +242,7 @@ impl Default for Profile {
             current_group_name: String::new(),
             selected_map: Default::default(),
             unfold_set: Default::default(),
+            tailscale_dialer_proxy: None,
         }
     }
 }
@@ -792,7 +801,7 @@ impl Store {
             map.remove(serde_yaml::Value::String("mitm".into()));
         }
         if !profile.custom {
-            crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources)?;
+            crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources, settings.tailscale.enable)?;
         }
         // FlClash common/task.dart: choices belong to the host profile, not
         // mihomo's shared cache keyed only by group name.
@@ -834,6 +843,13 @@ impl Store {
             &crate::mitm::runtime::routing(&self.dir, settings.mitm.enable)?,
             &profile.extension.exit_targets,
         )?;
+        // task.dart: _applyMesh after the rules and groups.
+        crate::tailscale::apply_mesh(
+            &mut yaml,
+            &settings.tailscale,
+            profile.tailscale_dialer_proxy.as_deref(),
+            crate::tailscale::device_hostname(),
+        );
         Ok(serde_yaml::to_string(&yaml)?.into_bytes())
     }
 }

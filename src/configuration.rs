@@ -717,7 +717,7 @@ pub fn resolve_exit(exit: &str, targets: &std::collections::BTreeMap<String, Str
 }
 /// Added rules go ahead of the rules the script returned; a rule sent to a
 /// custom exit takes the exit's target (task.dart _makeRealProfileTask).
-pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> Result<()> {
+pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources, tailnet: bool) -> Result<()> {
     extension.validate()?;
     let old = match base.get("rules") {
         None | Some(Value::Null) => Vec::new(),
@@ -732,6 +732,8 @@ pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources) -> 
         .iter()
         .chain(resources.rules.iter())
         .filter(|r| !extension.disabled_global.contains(&r.id))
+        // task.dart: a rule sent to TAILSCALE waits until the tailnet is on.
+        .filter(|r| tailnet || r.custom_exit || r.target != crate::tailscale::OUTBOUND)
     {
         let mut rule = rule.clone();
         if rule.custom_exit {
@@ -835,7 +837,8 @@ mod tests {
         assert!(rules(
             &mut serde_yaml::from_str("rules: invalid").unwrap(),
             &Extension::default(),
-            &resources
+            &resources,
+            false
         )
         .is_err());
     }
@@ -858,11 +861,25 @@ mod tests {
                 rules: vec![global, hidden],
                 ..Default::default()
             },
+            false,
         )
         .unwrap();
         assert_eq!(base["rules"][0], "DOMAIN,own.invalid,last");
         assert_eq!(base["rules"][1], "DOMAIN,global.invalid,REJECT");
         assert_eq!(base["rules"].as_sequence().unwrap().len(), 4);
+    }
+    #[test]
+    fn added_rules_to_tailscale_wait_for_the_tailnet() {
+        // task.dart _applyRulesAndGroups.
+        let to_tailnet = Rule::parse("DOMAIN,host.ts.net,TAILSCALE").unwrap();
+        let e = Extension { rules: vec![to_tailnet], ..Default::default() };
+        let run = |tailnet: bool| {
+            let mut base: Value = serde_yaml::from_str("rules: [\"MATCH,DIRECT\"]").unwrap();
+            rules(&mut base, &e, &Resources::default(), tailnet).unwrap();
+            base["rules"].as_sequence().unwrap().len()
+        };
+        assert_eq!(run(false), 1);
+        assert_eq!(run(true), 2);
     }
     #[test]
     fn script_and_added_rules_run_together_and_old_modes_merge_once() {
@@ -884,7 +901,7 @@ mod tests {
         };
         let mut base: Value = serde_yaml::from_str("rules: ['MATCH,DIRECT']").unwrap();
         script(&mut base, &e, &resources).unwrap();
-        rules(&mut base, &e, &resources).unwrap();
+        rules(&mut base, &e, &resources, false).unwrap();
         let got: Vec<&str> = base["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
         assert_eq!(got, ["DOMAIN,own.invalid,from-script", "DOMAIN,global.invalid,REJECT", "DOMAIN,script.invalid,DIRECT", "MATCH,from-script"]);
         assert!(!e.merge_modes(["x"]), "a new profile is already merged");
@@ -923,7 +940,7 @@ mod tests {
             exit_targets: std::collections::BTreeMap::from([("AI".into(), "US".into())]),
             ..Default::default()
         };
-        rules(&mut base, &e, &Resources::default()).unwrap();
+        rules(&mut base, &e, &Resources::default(), false).unwrap();
         let got: Vec<&str> = base["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
         assert_eq!(got, ["DOMAIN,a.invalid,US", "DOMAIN,b.invalid,Stream", "DOMAIN,c.invalid,Proxy", "DOMAIN,d.invalid,US", "MATCH,Proxy"]);
         assert_eq!(custom_exits(&e.rules), ["AI", "Stream", "MATCH"]);

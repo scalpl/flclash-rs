@@ -4890,6 +4890,67 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 /// disclaimerNoServiceStatement.
 const STATEMENT: &str = "本软件自身不提供任何代理服务器、节点、订阅、机场或网络接入服务，也不与任何此类服务的提供者存在合作、代理或担保关系。";
 
+/// tailscale.dart: the entry, the page in each phase, its dialogs.
+pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.on_tool_action(|_, _, _, _, _| {});
+    app.set_app_override_page("custom".into());
+    app.set_tailnet_phase_label("未开启".into());
+    app.set_page(11);
+    frame(&app, &surface, dir, "entry")?;
+    app.set_page(29);
+    app.set_tailnet_default_hostname("desktop-pc".into());
+    app.set_tailnet_profile("示例配置".into());
+    frame(&app, &surface, dir, "off")?;
+    app.set_tailnet_enable(true);
+    app.set_tun(true);
+    app.set_tailnet_phase("needsLogin".into());
+    app.set_tailnet_phase_label("需要登录".into());
+    app.set_tailnet_login_url("https://login.example/a/1".into());
+    app.set_tailnet_control_url("https://headscale.example.com".into());
+    app.set_tailnet_auth_set(true);
+    frame(&app, &surface, dir, "needs-login")?;
+    app.set_tailnet_phase("connected".into());
+    app.set_tailnet_phase_label("已连接".into());
+    app.set_tailnet_login_url("".into());
+    app.set_tailnet_name("example.ts.net".into());
+    app.set_tailnet_own_name("desktop-pc".into());
+    app.set_tailnet_own_addrs(ModelRc::new(VecModel::from(
+        [("100.64.0.7", "IPv4"), ("fd7a:115c:a1e0::7", "IPv6")]
+            .iter()
+            .map(|(a, k)| crate::ItemRow { id: (*a).into(), title: (*a).into(), detail: (*k).into(), tail: Default::default() })
+            .collect::<Vec<_>>(),
+    )));
+    app.set_tailnet_online(3);
+    app.set_tailnet_peers(5);
+    app.set_tailnet_proxy("香港".into());
+    app.set_tailnet_accept_routes(true);
+    frame(&app, &surface, dir, "connected")?;
+    let rows = [("group", "节点选择", "select"), ("group", "香港", "url-test"), ("node", "HK 01", "ss"), ("node", "JP 01", "trojan")];
+    app.set_tailnet_targets(ModelRc::new(VecModel::from(
+        rows.iter().map(|(s, n, t)| crate::ItemRow { id: (*n).into(), title: (*n).into(), detail: (*t).into(), tail: (*s).into() }).collect::<Vec<_>>(),
+    )));
+    app.invoke_open_tailnet_proxy();
+    frame(&app, &surface, dir, "proxy-picker")?;
+    app.invoke_escape_dialog();
+    app.invoke_tailnet_change("enable".into(), "false".into(), true, false);
+    frame(&app, &surface, dir, "confirm-off")?;
+    app.invoke_escape_dialog();
+    app.invoke_tailnet_change("control-url".into(), "https://c".into(), false, true);
+    frame(&app, &surface, dir, "confirm-change")?;
+    app.invoke_escape_dialog();
+    surface.set_size(PhysicalSize::new(380, 740));
+    app.set_dark(true);
+    frame(&app, &surface, dir, "connected-narrow-dark")?;
+    Ok(())
+}
+
 pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
