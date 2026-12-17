@@ -139,6 +139,8 @@ pub struct Tailnet {
 pub struct Snapshot {
     /// tailnet.dart: the tailnet's phase and the core's latest status.
     pub tailnet: Tailnet,
+    /// usage.dart: what 流量统计 shows, while it is open.
+    pub usage: Option<crate::usage_ui::View>,
     /// on_demand.dart / system.dart suspend.
     pub on_demand: crate::on_demand::Status,
     pub configuration_view: u64,
@@ -469,6 +471,19 @@ struct Worker {
     tailnet_peer: Option<String>,
     tailnet_ping: Option<(String, Option<String>)>,
     tailnet_ping_rx: Option<mpsc::Receiver<(String, String)>>,
+    /// database/usage.dart: opened on first use.
+    usage_db: Option<std::sync::Arc<std::sync::Mutex<crate::usage::Db>>>,
+    /// core_manager.dart _usageTimer: the last take.
+    usage_taken: Option<Instant>,
+    /// A take in hand; it answers whether a batch was stored.
+    usage_rx: Option<mpsc::Receiver<std::result::Result<bool, String>>>,
+    /// UsageAction._stopOwed: a usage.stop not yet delivered.
+    usage_stop_owed: bool,
+    /// Whether a core of ours that records usage was there at the last tick.
+    usage_present: bool,
+    usage_ui: crate::usage_ui::State,
+    usage_view: Option<crate::usage_ui::View>,
+    usage_dirty: bool,
     /// The name switched to, the address saved on success, and the answer.
     tailnet_exit: Option<(String, String, mpsc::Receiver<std::result::Result<(), String>>)>,
     on_demand: crate::on_demand::Status,
@@ -612,6 +627,14 @@ pub fn run(
         tailnet_peer: None,
         tailnet_ping: None,
         tailnet_ping_rx: None,
+        usage_db: None,
+        usage_taken: None,
+        usage_rx: None,
+        usage_stop_owed: false,
+        usage_present: false,
+        usage_ui: Default::default(),
+        usage_view: None,
+        usage_dirty: true,
         tailnet_exit: None,
         on_demand: Default::default(),
         on_demand_park: None,
@@ -850,6 +873,7 @@ pub fn run(
                             | "hotkey-save"
                             | "hotkey-remove"
                             | "client-error"
+                            | "usage"
                     ),
                     _ => false,
                 };
@@ -910,6 +934,7 @@ pub fn run(
             break;
         }
         emit |= worker.tick_tailnet();
+        emit |= worker.tick_usage();
         match worker.tick_on_demand() {
             Ok(changed) => emit |= changed,
             Err(error) => {
@@ -998,6 +1023,7 @@ pub fn run(
     worker.update_cancel.store(true, Ordering::Relaxed);
     worker.updates.shutdown();
     worker.stop_logs();
+    worker.usage_collect_last();
     if let Some(mut child) = worker.child.take() {
         let _ = child.kill();
         let _ = child.wait();
@@ -1701,6 +1727,10 @@ impl Worker {
             }
             Command::Navigate(page) => {
                 if self.page == 21 && page != 21 { self.mitm_body_view = None; }
+                // _UsageViewState.didStartPolling: shown afresh, it takes at once.
+                if page == 31 && !matches!(self.page, 31 | 32) {
+                    self.usage_action("open", "")?;
+                }
                 self.page = page;
                 if page == 20 || (matches!(page, 11 | 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
@@ -2174,6 +2204,9 @@ impl Worker {
                 self.action("start")?;
             }
             "stop" => {
+                // actions/core.dart _relaunch / system.dart closeCore: the
+                // last batches go first.
+                self.usage_collect_last();
                 let child = self.child.as_mut().context("只能停止本客户端启动的内核")?;
                 child.kill().context("停止内核失败")?;
                 child.wait()?;
@@ -3534,6 +3567,26 @@ impl Worker {
                 self.settings_revision += 1;
             }
             "tailscale" => self.tailscale_action(a, args.get(1).map(String::as_str).unwrap_or(""))?,
+            "usage" => self.usage_action(a, args.get(1).map(String::as_str).unwrap_or(""))?,
+            // general.dart _connectionItems 流量统计: the runtime config's
+            // process lookup follows it (forTrafficStatistics).
+            "traffic-statistics" => {
+                let on = match a {
+                    "true" => true,
+                    "false" => false,
+                    _ => bail!("无效的开关"),
+                };
+                let mut next = self.settings.clone();
+                next.traffic_statistics = on;
+                self.settings_revision += 1;
+                self.save_runtime_settings(next, "流量统计")?;
+                self.usage_dirty = true;
+                // core_manager.dart: turned off, the core's last batches are
+                // taken and it stops recording.
+                if !on {
+                    self.usage_end();
+                }
+            }
             "open-link" => crate::app_update::open(match a {
                 "project" => "https://git.eula.uk/scalp/flclash-rs",
                 "upstream" => "https://github.com/chen08209/FlClash",
@@ -4603,6 +4656,197 @@ impl Worker {
         }
         changed
     }
+    /// database/usage.dart: `usage.sqlite` in the data directory.
+    fn usage_db(&mut self) -> Option<std::sync::Arc<std::sync::Mutex<crate::usage::Db>>> {
+        if self.usage_db.is_none() {
+            match crate::usage::Db::open(&self.store.dir.join("usage.sqlite")) {
+                Ok(db) => self.usage_db = Some(std::sync::Arc::new(std::sync::Mutex::new(db))),
+                Err(error) => self.push_log(format!("[客户端] {error:#}")),
+            }
+        }
+        self.usage_db.clone()
+    }
+
+    /// The core of ours that records usage: only Concord does.
+    fn usage_core(&self) -> Option<crate::event_core::Client> {
+        self.native.as_ref().filter(|core| self.child.is_some() && self.connected && core.is_concord()).cloned()
+    }
+
+    /// UsageAction._collect: take a batch, store it, then acknowledge it;
+    /// two for the last of a run (the first may only answer one left over),
+    /// and [stop] tells the core to stop recording after.
+    fn usage_take(&mut self, takes: usize, stop: bool) -> Option<mpsc::Receiver<std::result::Result<bool, String>>> {
+        let core = self.usage_core()?;
+        let db = self.usage_db()?;
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = (|| -> std::result::Result<bool, String> {
+                let mut stored = false;
+                for _ in 0..takes {
+                    let reply = core.call_checked("usage.take", json!({})).map_err(|e| e.message)?;
+                    let (id, samples) = crate::usage::batch_of(&reply);
+                    if id != 0 {
+                        db.lock()
+                            .map_err(|_| "流量统计数据库不可用".to_string())?
+                            .ingest_all(&[(id, samples)])
+                            .map_err(|e| format!("{e:#}"))?;
+                        core.call_checked("usage.ack", json!({"id": id})).map_err(|e| e.message)?;
+                        stored = true;
+                    }
+                }
+                if stop {
+                    core.call_checked("usage.stop", json!({})).map_err(|e| e.message)?;
+                }
+                Ok(stored)
+            })();
+            let _ = tx.send(result);
+        });
+        Some(rx)
+    }
+
+    /// UsageAction.collectLast: before the core goes, its last batches, for
+    /// a second at most.
+    fn usage_collect_last(&mut self) {
+        if !self.settings.traffic_statistics {
+            return;
+        }
+        if let Some(rx) = self.usage_take(2, false) {
+            let _ = rx.recv_timeout(Duration::from_secs(1));
+        }
+    }
+
+    /// UsageAction.end: turned off with the core there, its last batches,
+    /// then usage.stop; with none, the stop waits for the next core.
+    fn usage_end(&mut self) {
+        match self.usage_take(2, true) {
+            Some(rx) => self.usage_rx = Some(rx),
+            None => self.usage_stop_owed = true,
+        }
+    }
+
+    /// core_manager.dart _syncUsage: a take every minute while a core of ours
+    /// records; the page is read again as batches land.
+    fn tick_usage(&mut self) -> bool {
+        let mut changed = false;
+        if let Some(rx) = &self.usage_rx {
+            match rx.try_recv() {
+                Ok(result) => {
+                    self.usage_rx = None;
+                    match result {
+                        Ok(stored) => self.usage_dirty |= stored,
+                        Err(error) => self.push_log(format!("[客户端] 流量统计收集失败：{error}")),
+                    }
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.usage_rx = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        let present = self.usage_core().is_some();
+        if present && !self.usage_present && !self.settings.traffic_statistics {
+            self.usage_stop_owed = true;
+        }
+        self.usage_present = present;
+        if present && self.usage_rx.is_none() {
+            if self.usage_stop_owed && !self.settings.traffic_statistics {
+                self.usage_stop_owed = false;
+                // UsageAction.stop: only the stop.
+                self.usage_rx = self.usage_take(0, true);
+            } else if self.settings.traffic_statistics
+                && self.usage_taken.is_none_or(|at| at.elapsed() >= Duration::from_secs(60))
+            {
+                self.usage_taken = Some(Instant::now());
+                self.usage_rx = self.usage_take(1, false);
+            }
+        }
+        if !present {
+            self.usage_taken = None;
+        }
+        if matches!(self.page, 31 | 32) {
+            let today = chrono::Local::now().date_naive();
+            if self.usage_ui.today != Some(today) {
+                self.usage_ui.today = Some(today);
+                self.usage_ui.selected = None;
+                self.usage_dirty = true;
+            }
+            let recording = self.settings.traffic_statistics;
+            if self.usage_view.as_ref().is_none_or(|v| v.recording != recording) {
+                self.usage_dirty = true;
+            }
+            if self.usage_dirty {
+                self.usage_dirty = false;
+                if let Some(db) = self.usage_db() {
+                    let period = crate::usage::Period::parse(&self.settings.usage_period);
+                    let view = match db.lock() {
+                        Ok(db) => crate::usage_ui::read(&db, &self.usage_ui, period, recording, today),
+                        Err(_) => crate::usage_ui::View { error: "流量统计数据库不可用".into(), ..Default::default() },
+                    };
+                    if self.usage_view.as_ref() != Some(&view) {
+                        self.usage_view = Some(view);
+                        changed = true;
+                    }
+                }
+            }
+        } else if self.usage_view.is_some() {
+            self.usage_view = None;
+            self.usage_ui.detail = None;
+            self.usage_ui.all = None;
+            self.usage_dirty = true;
+            changed = true;
+        }
+        changed
+    }
+
+    /// usage.dart: what the page picks.
+    fn usage_action(&mut self, key: &str, value: &str) -> Result<()> {
+        let dimension = |id: &str| crate::usage::Dimension::parse(id).context("未知的统计维度");
+        match key {
+            // _UsageViewState.didStartPolling: showing the page takes at once.
+            "open" => {
+                self.usage_taken = None;
+                self.usage_ui.offset = 0;
+                self.usage_ui.selected = None;
+                self.usage_ui.detail = None;
+                self.usage_ui.all = None;
+            }
+            "period" => {
+                let period = crate::usage::Period::parse(value);
+                self.usage_ui.offset = 0;
+                self.usage_ui.selected = None;
+                if self.settings.usage_period != period.id() {
+                    let mut next = self.settings.clone();
+                    next.usage_period = period.id().into();
+                    self.store.save_settings(&next)?;
+                    self.settings = next;
+                    self.settings_revision += 1;
+                }
+            }
+            "older" => {
+                self.usage_ui.offset += 1;
+                self.usage_ui.selected = None;
+            }
+            "newer" => {
+                self.usage_ui.offset = (self.usage_ui.offset - 1).max(0);
+                self.usage_ui.selected = None;
+            }
+            "select" => self.usage_ui.selected = value.parse().ok().filter(|i| self.usage_ui.selected != Some(*i)),
+            "detail" => {
+                let (id, name) = value.split_once('|').context("无效的统计项")?;
+                self.usage_ui.detail = Some((dimension(id)?, name.to_string()));
+            }
+            "detail-close" => self.usage_ui.detail = None,
+            "all" => self.usage_ui.all = Some((dimension(value)?, String::new())),
+            "all-query" => {
+                if let Some((_, query)) = self.usage_ui.all.as_mut() {
+                    *query = value.to_string();
+                }
+            }
+            "all-close" => self.usage_ui.all = None,
+            _ => bail!("未知的流量统计操作"),
+        }
+        self.usage_dirty = true;
+        Ok(())
+    }
+
     fn tailnet_view(&self) -> Tailnet {
         let started = self.child.is_some() && self.native.is_some();
         let status = self.tailnet.as_ref();
@@ -7236,6 +7480,7 @@ impl Worker {
         };
         let snapshot = Snapshot {
             tailnet: self.tailnet_view(),
+            usage: self.usage_view.clone(),
             on_demand: self.on_demand.clone(),
             mitm_modules: self.mitm_modules.view(),
             configuration_view: self.configuration_view,

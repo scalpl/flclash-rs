@@ -82,6 +82,11 @@ pub(crate) struct Backup {
     /// appSetting.developerMode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     developer_mode: Option<bool>,
+    /// appSetting.trafficStatistics / usagePeriod (v0.9.6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    traffic_statistics: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    usage_period: Option<String>,
     /// config.dart Tailscale. This program's own archives leave the auth key
     /// (DPAPI-bound to this machine) out, and restoring keeps the current one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -219,6 +224,8 @@ pub fn create_backup(store: &Store, settings: &Settings, destination: &Path) -> 
         auto_check_update: Some(settings.auto_check_update),
         update_channel: Some(settings.update_channel.clone()),
         developer_mode: Some(settings.developer_mode),
+        traffic_statistics: Some(settings.traffic_statistics),
+        usage_period: Some(settings.usage_period.clone()),
         tailscale: Some(crate::tailscale::Tailscale { auth_key: String::new(), ..settings.tailscale.clone() }),
         locale: Some(settings.locale.clone().unwrap_or_default()),
         overrides: overrides(store)?,
@@ -514,6 +521,12 @@ fn apply_backup(store: &Store, settings: &mut Settings, backup: Backup, mode: Re
         if let Some(on) = backup.developer_mode {
             restored_settings.developer_mode = on;
         }
+        if let Some(on) = backup.traffic_statistics {
+            restored_settings.traffic_statistics = on;
+        }
+        if let Some(period) = backup.usage_period.filter(|p| ["day", "week", "month"].contains(&p.as_str())) {
+            restored_settings.usage_period = period;
+        }
         if let Some(mut tailscale) = backup.tailscale {
             if tailscale.auth_key.is_empty() {
                 tailscale.auth_key = restored_settings.tailscale.auth_key.clone();
@@ -681,6 +694,8 @@ mod tests {
             auto_check_update: None,
             update_channel: None,
             developer_mode: None,
+            traffic_statistics: None,
+            usage_period: None,
             tailscale: None,
             locale: None,
             rule_set_contents: Vec::new(),
@@ -877,6 +892,8 @@ mod tests {
             auto_check_update: None,
             update_channel: None,
             developer_mode: None,
+            traffic_statistics: None,
+            usage_period: None,
             tailscale: None,
             locale: None,
             rule_set_contents: Vec::new(),

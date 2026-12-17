@@ -72,6 +72,14 @@ pub fn select(code: &str) {
     ACTIVE.store(index, Ordering::Relaxed);
 }
 
+/// The language Rust-side text is in: "zh" or a catalog's code.
+pub fn active() -> &'static str {
+    match ACTIVE.load(Ordering::Relaxed) {
+        0 => "zh",
+        n => CATALOGS[n - 1].code,
+    }
+}
+
 /// The current language's text for a Chinese source string, or the string
 /// itself when there is no translation. Text Rust formats at run time (a
 /// message with a name or a number in it, an error with its cause) is matched

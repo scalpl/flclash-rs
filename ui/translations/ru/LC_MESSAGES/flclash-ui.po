@@ -9355,3 +9355,143 @@ msgstr "Подключение к Tailscale"
 #. app.slint:4267
 msgid "出口节点：{}"
 msgstr "Выходной узел: {}"
+
+#. app.slint:1153
+msgid "流量统计"
+msgstr "Статистика трафика"
+
+#. app.slint:2842
+msgid "不记录新流量"
+msgstr "Не записывается"
+
+#. usage.slint:139
+msgid "暂无流量"
+msgstr "Трафика пока нет"
+
+#. usage.slint:139
+msgid "代理占 {}%"
+msgstr "Через прокси: {}%"
+
+#. usage.slint:210
+msgid "上一段"
+msgstr "Назад"
+
+#. usage.slint:214
+msgid "下一段"
+msgstr "Вперёд"
+
+#. usage.slint:274
+msgid "流量统计已关闭"
+msgstr "Статистика трафика выключена"
+
+#. usage.slint:275
+msgid "开启后记录应用、域名和节点的用量，数据只保存在本机"
+msgstr "Включите, чтобы учитывать трафик по приложениям, доменам и узлам. Данные хранятся только на этом устройстве."
+
+#. usage.slint:290
+msgid "之后的流量不会记录"
+msgstr "Новый трафик не записывается"
+
+#. usage.slint:298
+msgid "流量统计由 Concord 内核记录，当前内核不记录新流量。"
+msgstr "Статистику трафика записывает ядро Concord; текущее ядро новый трафик не записывает."
+
+#. usage.slint:303
+msgid "日"
+msgstr "День"
+
+#. usage.slint:303
+msgid "周"
+msgstr "Неделя"
+
+#. usage.slint:303
+msgid "月"
+msgstr "Месяц"
+
+#. usage.slint:347
+msgid "仅显示用量最大的 {} 项"
+msgstr "Показаны только {} с наибольшим расходом"
+
+#. usage.rs:274
+msgid "打开流量统计数据库失败：{}"
+msgstr "Не удалось открыть базу статистики трафика: {}"
+
+#. usage_ui.rs:127
+msgid "今天"
+msgstr "Сегодня"
+
+#. usage_ui.rs:128
+msgid "昨天"
+msgstr "Вчера"
+
+#. usage_ui.rs:129
+msgid "本周"
+msgstr "Эта неделя"
+
+#. usage_ui.rs:130
+msgid "上周"
+msgstr "Прошлая неделя"
+
+#. usage_ui.rs:131
+msgid "本月"
+msgstr "Этот месяц"
+
+#. usage_ui.rs:132
+msgid "上月"
+msgstr "Прошлый месяц"
+
+#. usage_ui.rs:156
+msgid "{} 周前"
+msgstr "{} нед. назад"
+
+#. usage_ui.rs:200
+msgid "{}全天"
+msgstr "{}, весь день"
+
+#. usage_ui.rs:234
+msgid "全部应用"
+msgstr "Все приложения"
+
+#. usage_ui.rs:235
+msgid "全部域名"
+msgstr "Все домены"
+
+#. usage_ui.rs:236
+msgid "全部节点"
+msgstr "Все узлы"
+
+#. usage_ui.rs:243
+msgid "应用详情"
+msgstr "О приложении"
+
+#. usage_ui.rs:244
+msgid "域名详情"
+msgstr "О домене"
+
+#. usage_ui.rs:245
+msgid "节点详情"
+msgstr "Об узле"
+
+#. usage_ui.rs:369
+msgid "占 {}%"
+msgstr "{}% от общего"
+
+#. worker.rs:4690
+msgid "流量统计数据库不可用"
+msgstr "База статистики трафика недоступна"
+
+#. worker.rs:4737
+msgid "[客户端] 流量统计收集失败：{}"
+msgstr "[Клиент] Не удалось собрать статистику трафика: {}"
+
+#. worker.rs:4801
+msgid "未知的统计维度"
+msgstr "Неизвестный раздел статистики"
+
+#. worker.rs:4833
+msgid "无效的统计项"
+msgstr "Недопустимый элемент статистики"
+
+#. worker.rs:4844
+msgid "未知的流量统计操作"
+msgstr "Неизвестное действие статистики трафика"

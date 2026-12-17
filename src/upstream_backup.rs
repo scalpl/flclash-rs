@@ -573,6 +573,8 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         auto_check_update: Some(restored.auto_check_update),
         update_channel: Some(restored.update_channel.clone()),
         developer_mode: Some(restored.developer_mode),
+        traffic_statistics: Some(restored.traffic_statistics),
+        usage_period: Some(restored.usage_period.clone()),
         tailscale: config.get("tailscale").and(Some(restored.tailscale.clone())),
         locale: Some(restored.locale.clone().unwrap_or_default()),
         overrides,
@@ -651,6 +653,12 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     }
     if let Some(v) = field(app, "developerMode") {
         settings.developer_mode = v;
+    }
+    if let Some(v) = field(app, "trafficStatistics") {
+        settings.traffic_statistics = v;
+    }
+    if let Some(v) = app.get("usagePeriod").and_then(Json::as_str).filter(|s| ["day", "week", "month"].contains(s)) {
+        settings.usage_period = v.into();
     }
     if let Some(v) = app.get("updateChannel").and_then(Json::as_str).filter(|s| ["stable", "pre"].contains(s)) {
         settings.update_channel = v.into();
@@ -1101,7 +1109,7 @@ mod tests {
     }
 
     const UPSTREAM_CONFIG: &str = r#"{"version":1,"currentProfileId":2,
-        "appSettingProps":{"onlyStatisticsProxy":true,"minimizeOnExit":false,"autoCheckUpdate":false,"updateChannel":"pre","developerMode":true,"delayTestTimeout":2000,"userAgents":["ua-a"],
+        "appSettingProps":{"onlyStatisticsProxy":true,"minimizeOnExit":false,"autoCheckUpdate":false,"updateChannel":"pre","developerMode":true,"trafficStatistics":false,"usagePeriod":"week","delayTestTimeout":2000,"userAgents":["ua-a"],
           "filters":[{"label":"HK only","regex":"港"}],"locale":"en"},
         "themeProps":{"themeMode":"dark","primaryColor":4278190335,"colorStyle":"monochrome","textScale":{"enable":true,"scale":1.2}},
         "proxiesStyleProps":{"type":"tab","sortType":"delay","iconStyle":"icon","cardType":"min"},
@@ -1247,6 +1255,8 @@ hostname = %APPEND% a.invalid
         assert_eq!(settings.exclude_ssids, ["Home"]);
         assert!(!settings.auto_check_update && settings.update_channel == "pre");
         assert!(settings.developer_mode);
+        assert!(!settings.traffic_statistics);
+        assert_eq!(settings.usage_period, "week");
         assert_eq!(settings.locale.as_deref(), Some("en"));
         let dav = settings.dav.as_ref().unwrap();
         assert_eq!((dav.uri.as_str(), dav.user.as_str(), dav.password.as_str(), dav.file_name.as_str()), ("https://dav.invalid/dav", "me", "pässwörd-0123456789", "mine.zip"));

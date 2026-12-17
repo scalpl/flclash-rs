@@ -81,6 +81,8 @@ mod override_form;
 mod proxy_link;
 mod proxy_schema;
 mod tailscale;
+mod usage;
+mod usage_ui;
 mod fonts;
 mod launch;
 mod system_proxy;
@@ -470,6 +472,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return preview::render_configuration(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
         ));
+    }
+    if args.get(1).is_some_and(|a| a == "--render-usage-preview") {
+        return preview::render_usage(std::path::Path::new(args.get(2).ok_or("missing output directory")?));
     }
     if args.get(1).is_some_and(|a| a == "--render-tailscale-preview") {
         return preview::render_tailscale(std::path::Path::new(args.get(2).ok_or("missing output directory")?));
@@ -1293,6 +1298,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
+    {
+        let (tx, weak) = (tx.clone(), weak.clone());
+        let usage = window.global::<Usage>();
+        usage.on_ring(|value, on, off| update_ui::percent_ring(value, on, off));
+        usage.on_action(move |key, value| send(&tx, Command::Tool("usage".into(), vec![key.into(), value.into()]), &weak));
+    }
     window.on_tool_action(move |action, a, b, c, d| {
         // tailscale_status.dart: Copy link.
         if action == "copy" {
@@ -1601,6 +1612,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
                 set_tailnet(&window, &s.settings.tailscale, &s.tailnet);
+                window.set_traffic_statistics(s.settings.traffic_statistics);
+                usage_ui::apply(&window, s.usage.as_ref(), s.tailnet.concord);
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
                 mitm_hosts_ui::set_lines(&window, &s.settings.mitm.hostname);
                 window.set_mitm_capture(s.settings.mitm.capture);

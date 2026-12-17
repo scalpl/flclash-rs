@@ -9355,3 +9355,143 @@ msgstr "Tailscale 연결 중"
 #. app.slint:4267
 msgid "出口节点：{}"
 msgstr "출구 노드: {}"
+
+#. app.slint:1153
+msgid "流量统计"
+msgstr "트래픽 사용량"
+
+#. app.slint:2842
+msgid "不记录新流量"
+msgstr "새 트래픽 기록 안 함"
+
+#. usage.slint:139
+msgid "暂无流量"
+msgstr "아직 트래픽 없음"
+
+#. usage.slint:139
+msgid "代理占 {}%"
+msgstr "프록시 {}%"
+
+#. usage.slint:210
+msgid "上一段"
+msgstr "이전"
+
+#. usage.slint:214
+msgid "下一段"
+msgstr "다음"
+
+#. usage.slint:274
+msgid "流量统计已关闭"
+msgstr "트래픽 통계가 꺼져 있습니다"
+
+#. usage.slint:275
+msgid "开启后记录应用、域名和节点的用量，数据只保存在本机"
+msgstr "켜면 앱, 도메인, 노드별 사용량을 기록합니다. 데이터는 이 기기에만 저장됩니다"
+
+#. usage.slint:290
+msgid "之后的流量不会记录"
+msgstr "이후의 트래픽은 기록되지 않습니다"
+
+#. usage.slint:298
+msgid "流量统计由 Concord 内核记录，当前内核不记录新流量。"
+msgstr "트래픽 통계는 Concord 코어가 기록합니다. 현재 코어는 새 트래픽을 기록하지 않습니다."
+
+#. usage.slint:303
+msgid "日"
+msgstr "일"
+
+#. usage.slint:303
+msgid "周"
+msgstr "주"
+
+#. usage.slint:303
+msgid "月"
+msgstr "월"
+
+#. usage.slint:347
+msgid "仅显示用量最大的 {} 项"
+msgstr "사용량이 많은 상위 {}개만 표시"
+
+#. usage.rs:274
+msgid "打开流量统计数据库失败：{}"
+msgstr "트래픽 통계 데이터베이스를 열지 못했습니다: {}"
+
+#. usage_ui.rs:127
+msgid "今天"
+msgstr "오늘"
+
+#. usage_ui.rs:128
+msgid "昨天"
+msgstr "어제"
+
+#. usage_ui.rs:129
+msgid "本周"
+msgstr "이번 주"
+
+#. usage_ui.rs:130
+msgid "上周"
+msgstr "지난주"
+
+#. usage_ui.rs:131
+msgid "本月"
+msgstr "이번 달"
+
+#. usage_ui.rs:132
+msgid "上月"
+msgstr "지난달"
+
+#. usage_ui.rs:156
+msgid "{} 周前"
+msgstr "{}주 전"
+
+#. usage_ui.rs:200
+msgid "{}全天"
+msgstr "{} 하루 전체"
+
+#. usage_ui.rs:234
+msgid "全部应用"
+msgstr "모든 앱"
+
+#. usage_ui.rs:235
+msgid "全部域名"
+msgstr "모든 도메인"
+
+#. usage_ui.rs:236
+msgid "全部节点"
+msgstr "모든 노드"
+
+#. usage_ui.rs:243
+msgid "应用详情"
+msgstr "앱 상세"
+
+#. usage_ui.rs:244
+msgid "域名详情"
+msgstr "도메인 상세"
+
+#. usage_ui.rs:245
+msgid "节点详情"
+msgstr "노드 상세"
+
+#. usage_ui.rs:369
+msgid "占 {}%"
+msgstr "전체의 {}%"
+
+#. worker.rs:4690
+msgid "流量统计数据库不可用"
+msgstr "트래픽 통계 데이터베이스를 사용할 수 없습니다"
+
+#. worker.rs:4737
+msgid "[客户端] 流量统计收集失败：{}"
+msgstr "[클라이언트] 트래픽 통계 수집 실패: {}"
+
+#. worker.rs:4801
+msgid "未知的统计维度"
+msgstr "알 수 없는 통계 항목"
+
+#. worker.rs:4833
+msgid "无效的统计项"
+msgstr "잘못된 통계 항목"
+
+#. worker.rs:4844
+msgid "未知的流量统计操作"
+msgstr "알 수 없는 트래픽 통계 작업"

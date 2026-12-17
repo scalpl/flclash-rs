@@ -9355,3 +9355,143 @@ msgstr "Conectando a Tailscale"
 #. app.slint:4267
 msgid "出口节点：{}"
 msgstr "Nodo de salida: {}"
+
+#. app.slint:1153
+msgid "流量统计"
+msgstr "Uso de tráfico"
+
+#. app.slint:2842
+msgid "不记录新流量"
+msgstr "Sin registrar"
+
+#. usage.slint:139
+msgid "暂无流量"
+msgstr "Aún no hay tráfico"
+
+#. usage.slint:139
+msgid "代理占 {}%"
+msgstr "{} % por proxy"
+
+#. usage.slint:210
+msgid "上一段"
+msgstr "Anterior"
+
+#. usage.slint:214
+msgid "下一段"
+msgstr "Siguiente"
+
+#. usage.slint:274
+msgid "流量统计已关闭"
+msgstr "Las estadísticas de tráfico están desactivadas"
+
+#. usage.slint:275
+msgid "开启后记录应用、域名和节点的用量，数据只保存在本机"
+msgstr "Actívalas para registrar el uso por aplicación, dominio y nodo. Los datos se quedan en este dispositivo."
+
+#. usage.slint:290
+msgid "之后的流量不会记录"
+msgstr "El tráfico nuevo no se registra"
+
+#. usage.slint:298
+msgid "流量统计由 Concord 内核记录，当前内核不记录新流量。"
+msgstr "El núcleo Concord registra el uso de tráfico; el núcleo actual no registra tráfico nuevo."
+
+#. usage.slint:303
+msgid "日"
+msgstr "Día"
+
+#. usage.slint:303
+msgid "周"
+msgstr "Semana"
+
+#. usage.slint:303
+msgid "月"
+msgstr "Mes"
+
+#. usage.slint:347
+msgid "仅显示用量最大的 {} 项"
+msgstr "Solo se muestran los {} de mayor uso"
+
+#. usage.rs:274
+msgid "打开流量统计数据库失败：{}"
+msgstr "No se pudo abrir la base de datos de uso de tráfico: {}"
+
+#. usage_ui.rs:127
+msgid "今天"
+msgstr "Hoy"
+
+#. usage_ui.rs:128
+msgid "昨天"
+msgstr "Ayer"
+
+#. usage_ui.rs:129
+msgid "本周"
+msgstr "Esta semana"
+
+#. usage_ui.rs:130
+msgid "上周"
+msgstr "Semana pasada"
+
+#. usage_ui.rs:131
+msgid "本月"
+msgstr "Este mes"
+
+#. usage_ui.rs:132
+msgid "上月"
+msgstr "Mes pasado"
+
+#. usage_ui.rs:156
+msgid "{} 周前"
+msgstr "Hace {} semanas"
+
+#. usage_ui.rs:200
+msgid "{}全天"
+msgstr "{}, todo el día"
+
+#. usage_ui.rs:234
+msgid "全部应用"
+msgstr "Todas las aplicaciones"
+
+#. usage_ui.rs:235
+msgid "全部域名"
+msgstr "Todos los dominios"
+
+#. usage_ui.rs:236
+msgid "全部节点"
+msgstr "Todos los nodos"
+
+#. usage_ui.rs:243
+msgid "应用详情"
+msgstr "Detalles de la aplicación"
+
+#. usage_ui.rs:244
+msgid "域名详情"
+msgstr "Detalles del dominio"
+
+#. usage_ui.rs:245
+msgid "节点详情"
+msgstr "Detalles del nodo"
+
+#. usage_ui.rs:369
+msgid "占 {}%"
+msgstr "{} % del total"
+
+#. worker.rs:4690
+msgid "流量统计数据库不可用"
+msgstr "La base de datos de uso de tráfico no está disponible"
+
+#. worker.rs:4737
+msgid "[客户端] 流量统计收集失败：{}"
+msgstr "[Cliente] No se pudo recopilar el uso de tráfico: {}"
+
+#. worker.rs:4801
+msgid "未知的统计维度"
+msgstr "Dimensión de uso desconocida"
+
+#. worker.rs:4833
+msgid "无效的统计项"
+msgstr "Elemento de uso no válido"
+
+#. worker.rs:4844
+msgid "未知的流量统计操作"
+msgstr "Acción de uso de tráfico desconocida"

@@ -26,3 +26,18 @@ HTTP Archive (*.har)\0*
 程序 (*.exe)\0*
 # Compared in src/worker.rs, shown inside "MITM {}".
 未启动：
+# intl date parts, chosen in src/usage_ui.rs by language.
+周一
+周二
+周三
+周四
+周五
+周六
+周日
+火
+水
+木
+金
+土
+{}月{}日
+{}年{}月

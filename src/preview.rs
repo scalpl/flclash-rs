@@ -4891,6 +4891,98 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 const STATEMENT: &str = "本软件自身不提供任何代理服务器、节点、订阅、机场或网络接入服务，也不与任何此类服务的提供者存在合作、代理或担保关系。";
 
 /// tailscale.dart: the entry, the page in each phase, its dialogs.
+/// views/usage: 流量统计 over a week of made-up traffic, wide and narrow,
+/// with an hour picked, the detail sheet and the full list.
+pub fn render_usage(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::usage::{Db, Dimension, Period, Sample};
+    use chrono::{Duration, Local, TimeZone};
+    std::fs::create_dir_all(dir)?;
+    let path = dir.join("usage.sqlite");
+    let _ = std::fs::remove_file(&path);
+    let mut db = Db::open(&path)?;
+    let today = Local::now().date_naive();
+    let apps = ["chrome.exe", "Code.exe", "Telegram.exe", "steam.exe", "", "WeChat.exe", "git.exe"];
+    let domains = ["youtube.com", "github.com", "telegram.org", "steamcontent.com", "", "qq.com", "googlevideo.com"];
+    let nodes = ["香港 01", "日本 02", "新加坡 01", "美国 03"];
+    let mut samples = Vec::new();
+    for back in 0..9i64 {
+        let date = today - Duration::days(back);
+        for hour in 0..24u32 {
+            if back == 0 && hour > 15 {
+                break;
+            }
+            for (i, app) in apps.iter().enumerate() {
+                let weight = ((hour as i64 * 7 + i as i64 * 13 + back * 5) % 17 + 1) * (if (8..23).contains(&hour) { 6 } else { 1 });
+                let time = Local.from_local_datetime(&date.and_hms_opt(hour, 30, 0).unwrap()).single().unwrap();
+                samples.push(Sample {
+                    slot: time.timestamp_millis(),
+                    app: app.to_string(),
+                    domain: domains[i].into(),
+                    host: format!("www.{}", domains[i]),
+                    node: nodes[i % nodes.len()].into(),
+                    direct: i == 5 || i == 6,
+                    up: weight * 90_000 / (i as i64 + 1),
+                    down: weight * 2_400_000 / (i as i64 + 1),
+                });
+            }
+        }
+    }
+    db.ingest_all(&[(1, samples)])?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    app.global::<crate::Usage>().on_ring(crate::update_ui::percent_ring);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_traffic_statistics(true);
+    app.set_page(31);
+    let mut state = crate::usage_ui::State::default();
+    let show = |state: &crate::usage_ui::State, period: Period, recording: bool| {
+        let view = crate::usage_ui::read(&db, state, period, recording, today);
+        crate::usage_ui::apply(&app, Some(&view), true);
+    };
+    show(&state, Period::Day, true);
+    frame(&app, &surface, dir, "wide-day")?;
+    state.selected = Some(10);
+    show(&state, Period::Day, true);
+    frame(&app, &surface, dir, "wide-day-hour")?;
+    state.selected = None;
+    show(&state, Period::Week, true);
+    frame(&app, &surface, dir, "wide-week")?;
+    state.detail = Some((Dimension::App, "chrome.exe".into()));
+    show(&state, Period::Week, true);
+    app.invoke_open_usage_detail();
+    frame(&app, &surface, dir, "wide-detail")?;
+    app.invoke_escape_dialog();
+    state.detail = None;
+    surface.set_size(PhysicalSize::new(560, 900));
+    show(&state, Period::Month, false);
+    frame(&app, &surface, dir, "narrow-month-off")?;
+    state.offset = 3;
+    show(&state, Period::Day, true);
+    frame(&app, &surface, dir, "narrow-day-old")?;
+    state.offset = 0;
+    state.all = Some((Dimension::Domain, String::new()));
+    show(&state, Period::Week, true);
+    app.set_page(32);
+    frame(&app, &surface, dir, "narrow-all")?;
+    state.all = None;
+    app.set_page(31);
+    drop(db);
+    let empty = dir.join("usage-empty.sqlite");
+    let _ = std::fs::remove_file(&empty);
+    let blank = Db::open(&empty)?;
+    let view = crate::usage_ui::read(&blank, &state, Period::Day, false, today);
+    crate::usage_ui::apply(&app, Some(&view), false);
+    app.set_dark(true);
+    frame(&app, &surface, dir, "narrow-empty-dark")?;
+    drop(blank);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&empty);
+    Ok(())
+}
+
 pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);

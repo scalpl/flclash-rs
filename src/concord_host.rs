@@ -428,6 +428,9 @@ mod windows {
                 // MITM and the rest call Concord's own methods by name.
                 _ if method.starts_with("mitm.") => core.call(method, arguments),
                 // rpc_core_api.dart: the tailnet's calls name the network.
+                // core_manager.dart / actions/usage.dart: the traffic batches.
+                "usage.take" | "usage.stop" => core.call(method, json!({})),
+                "usage.ack" => core.call(method, json!({"id": arguments["id"]})),
                 "mesh.status" | "mesh.login" | "mesh.logout" => core.call(method, json!({"network": "tailscale"})),
                 // mesh_api.dart setExitNode / pingPeer.
                 "mesh.setExitNode" => core.call(method, json!({"network": "tailscale", "exitNode": arguments["exitNode"]})),
@@ -971,6 +974,53 @@ mod tests {
             "{kinds:?} {}",
             std::fs::read_to_string(home.join("core.log")).unwrap_or_default()
         );
+        // usage.dart: what went through is taken, stored and acknowledged.
+        // The core records from the first take on.
+        assert_eq!(crate::usage::batch_of(&host.client.call_checked("usage.take", json!({})).unwrap()).0, 0);
+        let echo = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let echo_port = echo.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            if let Ok((mut s, _)) = echo.accept() {
+                let mut buf = [0u8; 4];
+                if s.read_exact(&mut buf).is_ok() {
+                    let _ = s.write_all(&buf);
+                }
+            }
+        });
+        {
+            use std::io::{Read, Write};
+            let mut s = std::net::TcpStream::connect(("127.0.0.1", mixed)).unwrap();
+            s.set_read_timeout(Some(std::time::Duration::from_secs(3))).unwrap();
+            write!(s, "CONNECT 127.0.0.1:{echo_port} HTTP/1.1\r\nHost: 127.0.0.1:{echo_port}\r\n\r\n").unwrap();
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") && s.read(&mut byte).unwrap() == 1 {
+                head.push(byte[0]);
+            }
+            s.write_all(b"ping").unwrap();
+            let mut back = [0u8; 4];
+            s.read_exact(&mut back).unwrap();
+            assert_eq!(&back, b"ping");
+        }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let (id, samples) = loop {
+            let (id, samples) = crate::usage::batch_of(&host.client.call_checked("usage.take", json!({})).unwrap());
+            if samples.iter().any(|s| s.host == "127.0.0.1" && s.up >= 4 && s.down >= 4) || std::time::Instant::now() > deadline {
+                break (id, samples);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        };
+        assert!(id != 0 && samples.iter().any(|s| s.direct && s.up >= 4 && s.down >= 4), "{samples:?}");
+        let mut db = crate::usage::Db::open(&home.join("usage.sqlite")).unwrap();
+        db.ingest_all(&[(id, samples)]).unwrap();
+        host.client.call_checked("usage.ack", json!({"id": id})).unwrap();
+        assert_eq!(crate::usage::batch_of(&host.client.call_checked("usage.take", json!({})).unwrap()).0, 0);
+        let today = crate::usage::day_of(chrono::Local::now().date_naive());
+        let nodes = db.ranking(crate::usage::Dimension::Node, today - 1, today, None, &[], None).unwrap();
+        assert!(nodes.iter().any(|r| r.name == "DIRECT" && r.up >= 4), "{nodes:?}");
+        host.client.call_checked("usage.stop", json!({})).unwrap();
+        drop(db);
         // TUN and mode go through config.patch, which a host-owned core takes.
         api.patch(json!({"mode": "global"})).unwrap();
         assert_eq!(api.get(&["configs"]).unwrap()["mode"].as_str().map(str::to_lowercase).as_deref(), Some("global"));

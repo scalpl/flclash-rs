@@ -16,8 +16,10 @@ import { CardChip, CardHeader, CardSurface, CardTap, Dash, DashboardSheet, LanCa
 import { AddCardRow, CardBadge, CardSort } from "card_sort.slint";
 import { BannerLayer, BannerRow, Banners, FailureGroup } from "banners.slint";
 export { BannerRow, Sheets, Banners, FailureGroup }
+export { Usage, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView }
 import { RuleTypes, Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, CustomOverview, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
+import { Usage, UsageView, UsageAllView, UsageDetailView, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView } from "usage.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
 global Theme {
@@ -1146,11 +1148,15 @@ export component AppWindow inherits Window {
     property <bool> foot-controls: root.page == 21 || (root.page == 11 && root.app-override-page != "network" && root.app-override-page != "custom" && root.app-override-page != "mitm");
     property <length> foot: root.narrow && root.floating-bar && !root.foot-controls ? dock.height + 8px : 0px;
     property <length> dock-room: root.narrow && root.foot == 0px ? dock.height : 0px;
+    // navigation.dart: 日志 while logs are kept, 流量统计 while it records.
     property <[NavEntry]> entries: root.open-logs
-        ? [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("日志"), icon: @image-url("icons/logs.svg"), target: 5}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ]
-        : [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ];
+        ? (root.traffic-statistics ? [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("日志"), icon: @image-url("icons/logs.svg"), target: 5}, {label: @tr("流量统计"), icon: @image-url("icons/data-usage.svg"), target: 31}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ] : [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("日志"), icon: @image-url("icons/logs.svg"), target: 5}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ])
+        : (root.traffic-statistics ? [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("流量统计"), icon: @image-url("icons/data-usage.svg"), target: 31}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ] : [ {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}, {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}, {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}, {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}, {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6} ]);
     pure function tab-of(page: int) -> int {
-        return page <= 2 ? page : page <= 4 || page == 15 || page == 16 || page == 24 ? 3 : root.open-logs ? (page == 5 ? 4 : 5) : 4;
+        return page <= 2 ? page : page <= 4 || page == 15 || page == 16 || page == 24 ? 3
+            : root.open-logs && page == 5 ? 4
+            : root.traffic-statistics && (page == 31 || page == 32) ? (root.open-logs ? 5 : 4)
+            : 4 + (root.open-logs ? 1 : 0) + (root.traffic-statistics ? 1 : 0);
     }
     // home.dart _toPage: between two tabs of a narrow window the new page
     // slides or fades over a picture of the old one.
@@ -1599,6 +1605,8 @@ export component AppWindow inherits Window {
     in property <string> app-version: "0.31.0";
     in-out property <bool> only-statistics-proxy: false;
     in-out property <bool> open-logs: false;
+    // appSetting.trafficStatistics: 流量统计 records, and has a tab.
+    in-out property <bool> traffic-statistics: true;
     in-out property <bool> mitm-enabled: false;
     in-out property <string> mitm-hosts;
     in-out property <bool> mitm-capture: false;
@@ -1947,6 +1955,12 @@ export component AppWindow inherits Window {
                 height: 48px; label: style.label; has-submenu: false; detail: root.theme-color-style == style.key ? "✓" : "";
                 clicked => { theme-style-popup.close(); root.tool-action("appearance", "color-style", style.key, "", ""); }
             }
+        }
+    }
+    // usage_detail.dart: an item of 流量统计, over the page.
+    usage-detail := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "usage-detail"; fill: Theme.card; dismiss => { Sheets.leave(self.name); } closed => { Usage.action("detail-close", ""); usage-detail.close(); }
+            UsageDetailView { width: 100%; height: 100%; close => { Sheets.leave("usage-detail"); } }
         }
     }
     // _CustomColorSheet: the light and dark previews and the hex field.
@@ -2338,12 +2352,13 @@ export component AppWindow inherits Window {
                 if root.page == 18 || root.page == 20 || root.page == 23: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "mitm"; root.go-to(11); } }
                 if root.page == 29: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "custom"; root.go-to(11); } }
                 if root.page == 30: Action { label: root.tailnet-view-back == 29 ? @tr("返回 Tailscale 设置") : @tr("返回"); clicked => { root.go-to(root.tailnet-view-back); } }
+                if root.page == 32: Action { label: @tr("返回"); clicked => { Usage.action("all-close", ""); root.go-to(31); } }
                 if root.page == 25 || root.page == 26 || root.page == 27: Action { label: @tr("返回常规"); clicked => { root.ua-sorting = false; root.hosts-sorting = false; root.go-to(9); } }
                 if root.page == 22: Action { label: @tr("返回选项"); clicked => { root.go-to(18); } }
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
                 if root.page == 21: Action {label:@tr("返回交换记录");clicked=>{root.go-to(19);}}
-                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29 && root.page != 30: Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置"),"Tailscale"][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29 && root.page != 30 && root.page != 32 && !(root.page == 31 && root.traffic-statistics): Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置"),"Tailscale",@tr("流量统计"),Usage.all-title][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.close-request-search();}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
@@ -2819,10 +2834,12 @@ export component AppWindow inherits Window {
                 }
             }
 
+            if root.page == 31: UsageView { vertical-stretch: 1; foot: root.foot; open-detail => { root.open-usage-detail(); } turn-on => { root.traffic-statistics = true; root.tool-action("traffic-statistics", "true", "", "", ""); } }
+            if root.page == 32: UsageAllView { vertical-stretch: 1; foot: root.foot; open-detail => { root.open-usage-detail(); } }
             if root.page == 6: ScrollView {
                 VerticalLayout { padding-bottom: root.foot;
                     spacing: 18px;
-                    Card { height: root.open-logs ? 224px : 168px; VerticalLayout { spacing: 0px; MenuRow {label:@tr("规则");clicked=>{root.go-to(4);}} if root.open-logs: MenuRow {label:@tr("日志");clicked=>{root.go-to(5);}} MenuRow { label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.go-to(16); } } MenuRow { label: @tr("资源"); detail: @tr("地理数据库、图标集、规则集与脚本"); clicked => { root.go-to(12); } } } }
+                    Card { height: root.open-logs ? 280px : 224px; VerticalLayout { spacing: 0px; MenuRow {label:@tr("规则");clicked=>{root.go-to(4);}} if root.open-logs: MenuRow {label:@tr("日志");clicked=>{root.go-to(5);}} MenuRow { label: @tr("流量统计"); detail: root.traffic-statistics ? "" : @tr("不记录新流量"); clicked => { root.go-to(31); } } MenuRow { label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.go-to(16); } } MenuRow { label: @tr("资源"); detail: @tr("地理数据库、图标集、规则集与脚本"); clicked => { root.go-to(12); } } } }
                     Heading { text: @tr("设置"); }
                     Card { height: 392px;
                         VerticalLayout { spacing: 0px;
@@ -3018,7 +3035,10 @@ export component AppWindow inherits Window {
                     Card { height: connection-rows.preferred-height; connection-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                         MenuRow { label: @tr("延迟测试超时"); detail: root.delay-timeout; has-submenu: false; clicked => { delay-timeout-popup.show(); } }
                         // general.dart (v0.9.4 044f5b5): always, else strict (a process is looked up when a rule needs one).
-                        SwitchRow { label: @tr("始终查找进程"); checked: root.find-process-mode == "always"; enabled: !root.busy; toggled => { root.find-process-mode = root.find-process-mode == "always" ? "strict" : "always"; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
+                        // general.dart _connectionItems (v0.9.6): 流量统计, which
+                        // keeps the process lookup on while it records.
+                        SwitchRow { label: @tr("流量统计"); checked: root.traffic-statistics; enabled: !root.busy; toggled => { root.traffic-statistics = !root.traffic-statistics; root.tool-action("traffic-statistics", root.traffic-statistics ? "true" : "false", "", "", ""); } }
+                        SwitchRow { label: @tr("始终查找进程"); checked: root.find-process-mode == "always" || (root.traffic-statistics && root.tailnet-concord); enabled: !root.busy && !(root.traffic-statistics && root.tailnet-concord); toggled => { root.find-process-mode = root.find-process-mode == "always" ? "strict" : "always"; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
                         SwitchRow { label: @tr("自动关闭连接"); checked: root.auto-close-connections; enabled: !root.busy; toggled => { root.auto-close-connections = !root.auto-close-connections; root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
                         SwitchRow { label: @tr("仅统计代理流量"); checked: root.only-statistics-proxy; enabled: !root.busy; toggled => { root.only-statistics-proxy = !root.only-statistics-proxy; root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
                     } }
@@ -4478,6 +4498,8 @@ export component AppWindow inherits Window {
         if root.page == 18 || root.page == 20 || root.page == 23 { root.app-override-page = "mitm"; root.go-to(11); return true; }
         if root.page == 29 { root.app-override-page = "custom"; root.go-to(11); return true; }
         if root.page == 30 { root.go-to(root.tailnet-view-back); return true; }
+        if root.page == 32 { Usage.action("all-close", ""); root.go-to(31); return true; }
+        if root.page == 31 && root.traffic-statistics { return false; }
         if root.page == 25 || root.page == 26 || root.page == 27 { root.go-to(9); return true; }
         if root.page == 22 { root.go-to(18); return true; }
         if root.page == 19 { root.go-to(22); return true; }
@@ -4492,6 +4514,7 @@ export component AppWindow inherits Window {
     // Public, because the compiler moves a function with a single use into
     // its caller, which would undo that.
     public function open-ua-entry() { ua-entry.show(); }
+    public function open-usage-detail() { usage-detail.show(); }
     public function open-mitm-enable-confirm() { mitm-enable-confirm.show(); }
     public function open-tailnet-confirm() { tailnet-confirm.show(); }
     public function open-tailnet-proxy() { tailnet-proxy-popup.show(); }
@@ -4530,6 +4553,7 @@ export component AppWindow inherits Window {
         if tailnet-proxy-popup.is-open { tailnet-proxy-popup.close(); return true; }
         if tailnet-exit-popup.is-open { tailnet-exit-popup.close(); return true; }
         if tailnet-peer-popup.is-open { root.close-tailnet-peer(); return true; }
+        if usage-detail.is-open { Sheets.leave("usage-detail"); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }
         if mitm-host-delete.is-open { mitm-host-delete.close(); return true; }
         if port-form.is-open { Sheets.leave("port-form"); return true; }

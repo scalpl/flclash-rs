@@ -25,6 +25,12 @@ fn ring(lit: usize, on: slint::Color, off: slint::Color) -> String {
     svg + "</svg>"
 }
 
+/// percent_ring.dart PercentRingPainter, as 流量统计 draws it.
+pub fn percent_ring(value: f32, on: slint::Color, off: slint::Color) -> slint::Image {
+    let lit = (value.clamp(0.0, 1.0) * COUNT as f32).round() as usize;
+    slint::Image::load_from_svg_data(ring(lit, on, off).as_bytes()).unwrap_or_default()
+}
+
 pub fn install(window: &AppWindow) {
     window.on_tag_version(|tag| tag.strip_prefix('v').unwrap_or(&tag).into());
     window.on_update_ring(|value, on, off| {

@@ -1,0 +1,400 @@
+// views/usage (v0.9.6 58bf395f, 2cc4f111): 流量统计. The period's card of
+// figures and bars, then the rankings by app, domain and node; an item's
+// detail (usage_detail.dart) and the full list (usage_all.dart). Rust reads
+// the database and fills the Usage global; the pages only lay it out.
+import { Appearance } from "appearance.slint";
+import { Colors } from "configuration.slint";
+import { LiveColors } from "dashboard.slint";
+import { Figure } from "tailnet.slint";
+import { I18n } from "i18n.slint";
+import { ScrollView, LineEdit } from "std-widgets.slint";
+
+// UsageRankRow: a name, its traffic and a bar against the largest.
+export struct UsageRankItem { name: string, shown: string, traffic: string, fraction: float, folded: bool, mark: string }
+// UsageBar: its total against the peak, and the proxy's part of it.
+export struct UsageBarItem { total: float, proxy: float }
+// _Ranking: a dimension's top rows and the way to all of them.
+export struct UsageRanking { id: string, title: string, rows: [UsageRankItem], all-label: string, count: string, more: bool }
+// UsageFigures and UsageSplit.
+export struct UsageSumView { total: string, unit: string, down: string, up: string, percent: int, empty: bool, proxy: string, direct: string }
+
+export global Usage {
+    in property <bool> ready;
+    // Only Concord records; with another core the page says so.
+    in property <bool> concord: true;
+    in property <bool> recording: true;
+    in property <bool> recorded: true;
+    in property <string> period: "day";
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> can-newer;
+    in property <UsageSumView> sum;
+    in property <string> peak;
+    in property <[UsageBarItem]> bars;
+    in property <[string]> axis-narrow;
+    in property <[string]> axis-wide;
+    in property <int> selected: -1;
+    in property <bool> week;
+    in property <string> note;
+    in property <[UsageRanking]> rankings;
+    in property <string> error;
+    // usage_detail.dart UsageDetailSheet.
+    in property <bool> detail-ready;
+    in property <string> detail-title;
+    in property <string> detail-name;
+    in property <string> detail-raw;
+    in property <string> detail-mark;
+    in property <string> detail-share;
+    in property <string> detail-scope;
+    in property <UsageSumView> detail-sum;
+    in property <[UsageBarItem]> detail-bars;
+    in property <int> detail-selected: -1;
+    in property <[UsageRanking]> detail-parts;
+    // usage_all.dart UsageAllView.
+    in property <string> all-id;
+    in property <string> all-title;
+    in property <string> all-scope;
+    in property <string> all-total;
+    in property <[UsageRankItem]> all-rows;
+    in property <bool> all-more;
+    in property <bool> all-ready;
+    in property <string> all-query;
+    // PercentRingPainter, drawn by Rust.
+    pure callback ring(float, color, color) -> image;
+    callback action(string, string);
+}
+
+component Card inherits Rectangle {
+    border-radius: 28px;
+    background: Colors.card;
+    border-width: 1px;
+    border-color: Colors.dark ? Appearance.border-dark : Appearance.border-light;
+    @children
+}
+
+component Muted inherits Text { color: Colors.muted; font-size: 12px * Appearance.text-scale; overflow: elide; }
+
+// ListHeader: a group's title, with a note at its end.
+component Header inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> note;
+    padding-left: 16px; padding-right: 16px; padding-top: 6px; spacing: 8px; height: 30px;
+    Text { text: root.title; color: Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+    if root.note != "": Text { text: root.note; color: Colors.muted; font-size: 12px * Appearance.text-scale; vertical-alignment: center; }
+}
+
+export component UsageRankRow inherits Rectangle {
+    in property <UsageRankItem> item;
+    in property <bool> tappable: true;
+    callback clicked;
+    property <bool> live: root.tappable && !root.item.folded;
+    min-height: root.item.mark != "" ? 58px : 56px;
+    background: touch.has-hover && root.live ? Colors.selected : transparent;
+    accessible-role: button;
+    accessible-label: root.item.shown + ", " + root.item.traffic;
+    HorizontalLayout { padding-left: 16px; padding-right: 16px; padding-top: 11px; padding-bottom: 11px; spacing: 12px;
+        // UsageAppMark: the app's first letter in a well.
+        if root.item.mark != "": Rectangle { width: 36px; height: 36px; y: (parent.height - 36px) / 2; border-radius: 10px; background: LiveColors.inset;
+            Text { text: root.item.mark; color: Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        VerticalLayout { spacing: 7px; alignment: center;
+            HorizontalLayout { spacing: 12px;
+                Text { text: root.item.shown; color: root.item.folded ? Colors.muted : Colors.text; font-size: 15px * Appearance.text-scale; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+                Text { text: root.item.traffic; color: Colors.muted; font-size: 14px * Appearance.text-scale; }
+            }
+            Rectangle { height: 4px; border-radius: 2px; background: LiveColors.inset; clip: true;
+                Rectangle { x: 0px; width: parent.width * clamp(root.item.fraction, 0.02, 1); height: 4px; border-radius: 2px; background: Colors.accent; }
+            }
+        }
+    }
+    touch := TouchArea { enabled: root.live; mouse-cursor: root.live ? pointer : default; clicked => { root.clicked(); } }
+}
+
+// UsageFigures: the total, down and up, and the proxy's share in a ring.
+component Figures inherits HorizontalLayout {
+    in property <UsageSumView> sum;
+    in property <string> caption;
+    in property <length> figure-size: 34px;
+    in property <length> ring: 76px;
+    spacing: 16px;
+    VerticalLayout { horizontal-stretch: 1; spacing: 2px; alignment: center;
+        if root.caption != "": Muted { text: root.caption; }
+        HorizontalLayout { spacing: 4px; alignment: start;
+            Text { text: root.sum.total; color: Colors.text; font-size: root.figure-size * Appearance.text-scale; font-weight: 650; }
+            Text { text: root.sum.unit; color: Colors.muted; font-size: 15px * Appearance.text-scale; vertical-alignment: bottom; }
+        }
+        HorizontalLayout { spacing: 12px; alignment: start;
+            HorizontalLayout { spacing: 3px; accessible-role: text; accessible-label: @tr("下载") + " " + root.sum.down;
+                Image { width: 12px; height: 12px; y: (parent.height - 12px) / 2; source: @image-url("icons/arrow-down.svg"); colorize: Colors.muted; }
+                Muted { text: root.sum.down; }
+            }
+            HorizontalLayout { spacing: 3px; accessible-role: text; accessible-label: @tr("上传") + " " + root.sum.up;
+                Image { width: 12px; height: 12px; y: (parent.height - 12px) / 2; source: @image-url("icons/arrow-up.svg"); colorize: Colors.muted; }
+                Muted { text: root.sum.up; }
+            }
+        }
+    }
+    // _UsageRing.
+    Rectangle { width: root.ring; height: root.ring;
+        accessible-role: text; accessible-label: root.sum.empty ? @tr("暂无流量") : @tr("代理占 {}%", root.sum.percent);
+        Image { width: 100%; height: 100%; source: Usage.ring(root.sum.percent / 100, Colors.accent, root.sum.empty ? LiveColors.inset : LiveColors.series2); }
+        VerticalLayout { alignment: center;
+            Text { text: root.sum.empty ? "—" : root.sum.percent + "%"; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 650; horizontal-alignment: center; }
+            if !root.sum.empty: Text { text: @tr("代理"); color: Colors.muted; font-size: 11px * Appearance.text-scale; horizontal-alignment: center; }
+        }
+    }
+}
+
+// UsageSplit: 代理 and 直连.
+component Split inherits HorizontalLayout {
+    in property <UsageSumView> sum;
+    spacing: 10px;
+    Figure { horizontal-stretch: 1; dot: Colors.accent; label: @tr("代理"); figure: root.sum.proxy; }
+    Figure { horizontal-stretch: 1; dot: LiveColors.series2; label: @tr("直连"); figure: root.sum.direct; }
+}
+
+// UsageBars: proxy at the foot, direct over it; the others dim while one is picked.
+component Bars inherits Rectangle {
+    in property <[UsageBarItem]> bars;
+    in property <int> selected: -1;
+    in property <bool> wide;
+    in property <bool> week;
+    in property <bool> tappable;
+    callback picked(int);
+    out property <length> gap: root.week ? (root.wide ? 28px : 14px) : (root.wide ? 6px : 3px);
+    out property <length> slot: (root.width - root.gap * max(0, root.bars.length - 1)) / max(1, root.bars.length);
+    property <length> bar-width: min(root.slot, root.wide ? 44px : 28px);
+    for bar[i] in root.bars: cell := Rectangle {
+        x: i * (root.slot + root.gap); width: root.slot; height: root.height;
+        property <float> alpha: root.selected < 0 || root.selected == i ? 1 : 0.35;
+        property <length> total: bar.total <= 0 ? 0px : max(3px, root.height * bar.total);
+        property <length> lower: bar.proxy <= 0 ? 0px : min(self.total, max(2px, self.total * bar.proxy));
+        Rectangle { x: (cell.width - root.bar-width) / 2; y: cell.height - cell.total; width: root.bar-width; height: cell.total;
+            border-radius: min(8px, round(root.bar-width / 4px) * 1px); clip: true;
+            Rectangle { x: 0px; y: 0px; width: parent.width; height: cell.total - cell.lower; background: LiveColors.series2.with-alpha(cell.alpha); }
+            Rectangle { x: 0px; y: cell.total - cell.lower; width: parent.width; height: cell.lower; background: Colors.accent.with-alpha(cell.alpha); }
+        }
+        if root.tappable && bar.total > 0: TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+    }
+}
+
+// _Chart: the peak, the bars and their axis.
+component Chart inherits VerticalLayout {
+    in property <bool> wide;
+    Rectangle { height: 16px;
+        HorizontalLayout { spacing: 8px;
+            Text { text: Usage.peak; color: Colors.muted; font-size: 11px * Appearance.text-scale; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: Colors.dark ? Appearance.border-dark : Appearance.border-light; } }
+        }
+    }
+    bars := Bars { height: root.wide ? 202px : 132px; bars: Usage.bars; selected: Usage.selected; wide: root.wide; week: Usage.week; tappable: true; picked(i) => { Usage.action("select", i); } }
+    Rectangle { height: 6px; }
+    Rectangle { height: 14px;
+        property <[string]> axis: root.wide ? Usage.axis-wide : Usage.axis-narrow;
+        for label[i] in self.axis: Text {
+            x: i * (bars.slot + bars.gap) + bars.slot / 2 - 20px; width: 40px;
+            text: label; color: Colors.muted; font-size: 11px * Appearance.text-scale; horizontal-alignment: center; overflow: clip;
+        }
+    }
+}
+
+// _Header: the range, and the way to the one before and after.
+component RangeHeader inherits HorizontalLayout {
+    spacing: 8px;
+    VerticalLayout { horizontal-stretch: 1; alignment: center;
+        Text { text: Usage.title; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 600; overflow: elide; }
+        Muted { text: Usage.subtitle; }
+    }
+    Rectangle { width: 76px; height: 36px; y: (parent.height - 36px) / 2; border-radius: 18px; background: LiveColors.block;
+        HorizontalLayout {
+            Rectangle { accessible-role: button; accessible-label: @tr("上一段");
+                Image { width: 20px; height: 20px; source: @image-url("icons/chevron-left.svg"); colorize: Colors.text; }
+                TouchArea { mouse-cursor: pointer; clicked => { Usage.action("older", ""); } }
+            }
+            Rectangle { accessible-role: button; accessible-label: @tr("下一段"); opacity: Usage.can-newer ? 1 : 0.38;
+                Image { width: 20px; height: 20px; source: @image-url("icons/chevron-right.svg"); colorize: Colors.text; }
+                TouchArea { enabled: Usage.can-newer; mouse-cursor: pointer; clicked => { Usage.action("newer", ""); } }
+            }
+        }
+    }
+}
+
+// UsageSummary: side by side from 840 wide, stacked below.
+component Summary inherits Card {
+    in property <bool> wide;
+    height: body.preferred-height;
+    body := VerticalLayout {
+    if root.wide: HorizontalLayout { padding: 24px; spacing: 32px;
+        VerticalLayout { width: 280px; spacing: 14px;
+            RangeHeader { }
+            Figures { sum: Usage.sum; }
+            Rectangle { vertical-stretch: 1; }
+            Split { sum: Usage.sum; }
+        }
+        Chart { horizontal-stretch: 1; wide: true; }
+    }
+    if !root.wide: VerticalLayout { padding: 18px; spacing: 14px;
+        RangeHeader { }
+        Figures { sum: Usage.sum; }
+        Chart { wide: false; }
+        Split { sum: Usage.sum; }
+    }
+    }
+}
+
+// _Ranking: a dimension's top items, and 全部… when there are more.
+component Ranking inherits VerticalLayout {
+    in property <UsageRanking> ranking;
+    in property <string> note;
+    callback open(string);
+    spacing: 4px;
+    Header { title: root.ranking.title; note: root.note; }
+    Card { height: rows.preferred-height; clip: true;
+        rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+            for row in root.ranking.rows: UsageRankRow { item: row; clicked => { root.open(row.name); } }
+            if root.ranking.more: Rectangle { height: 52px; background: all-touch.has-hover ? Colors.selected : transparent; accessible-role: button; accessible-label: root.ranking.all-label;
+                HorizontalLayout { padding-left: 16px; padding-right: 12px; spacing: 8px;
+                    Text { text: root.ranking.all-label; color: Colors.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: root.ranking.count; color: Colors.muted; font-size: 14px * Appearance.text-scale; vertical-alignment: center; }
+                    Image { width: 18px; height: 18px; y: (parent.height - 18px) / 2; source: @image-url("icons/chevron-right.svg"); colorize: Colors.muted; }
+                }
+                all-touch := TouchArea { mouse-cursor: pointer; clicked => { Usage.action("all", root.ranking.id); } }
+            }
+        }
+    }
+}
+
+// UsageView.
+export component UsageView inherits Rectangle {
+    in property <length> foot;
+    callback open-detail();
+    callback turn-on();
+    property <bool> wide: self.width >= 840px;
+    if Usage.ready && !Usage.recorded: VerticalLayout { alignment: center; spacing: 10px; padding-bottom: root.foot;
+        Text { text: @tr("流量统计已关闭"); color: Colors.text; font-size: 20px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; }
+        Text { text: @tr("开启后记录应用、域名和节点的用量，数据只保存在本机"); color: Colors.muted; font-size: 14px * Appearance.text-scale; horizontal-alignment: center; wrap: word-wrap; }
+        HorizontalLayout { alignment: center; padding-top: 8px;
+            Rectangle { width: 200px; height: 40px; border-radius: 20px; background: LiveColors.primary-container; accessible-role: button; accessible-label: @tr("开启");
+                Text { text: @tr("开启"); color: LiveColors.on-primary-container; font-size: 14px * Appearance.text-scale; font-weight: 600; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.turn-on(); } }
+            }
+        }
+    }
+    if Usage.ready && Usage.recorded: scroll := ScrollView { horizontal-scrollbar-policy: always-off;
+        VerticalLayout { width: scroll.visible-width; padding-right: 12px; padding-bottom: root.foot + 8px; spacing: 12px; alignment: start;
+            // _OffNotice.
+            if !Usage.recording: Card { height: 72px;
+                HorizontalLayout { padding-left: 16px; padding-right: 14px; spacing: 12px;
+                    VerticalLayout { alignment: center; horizontal-stretch: 1;
+                        Text { text: @tr("流量统计已关闭"); color: Colors.text; font-size: 15px * Appearance.text-scale; }
+                        Muted { text: @tr("之后的流量不会记录"); }
+                    }
+                    Rectangle { width: 72px; height: 34px; y: (parent.height - 34px) / 2; border-radius: 17px; background: LiveColors.primary-container; accessible-role: button; accessible-label: @tr("开启");
+                        Text { text: @tr("开启"); color: LiveColors.on-primary-container; font-size: 13px * Appearance.text-scale; font-weight: 600; }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.turn-on(); } }
+                    }
+                }
+            }
+            if !Usage.concord: Text { text: @tr("流量统计由 Concord 内核记录，当前内核不记录新流量。"); color: Colors.muted; font-size: 13px * Appearance.text-scale; wrap: word-wrap; }
+            if Usage.error != "": Text { text: Usage.error; color: LiveColors.error; font-size: 13px * Appearance.text-scale; wrap: word-wrap; }
+            // SegmentedControl 日 / 周 / 月.
+            HorizontalLayout { alignment: start;
+                Rectangle { width: root.wide ? 300px : scroll.visible-width - 12px; height: 36px; border-radius: 18px; background: Colors.dark ? Appearance.side-dark : Appearance.side-light;
+                    for period[i] in [{key: "day", label: @tr("日")}, {key: "week", label: @tr("周")}, {key: "month", label: @tr("月")}]: Rectangle {
+                        x: 3px + i * (parent.width - 6px) / 3; y: 3px; width: (parent.width - 6px) / 3; height: 30px; border-radius: 15px;
+                        background: Usage.period == period.key ? Colors.card : transparent;
+                        accessible-role: tab; accessible-label: period.label;
+                        Text { text: period.label; color: Colors.text; font-size: 13px * Appearance.text-scale; font-weight: Usage.period == period.key ? 600 : 400; }
+                        TouchArea { mouse-cursor: pointer; clicked => { Usage.action("period", period.key); } }
+                    }
+                }
+            }
+            Summary { wide: root.wide; }
+            if root.wide: HorizontalLayout { spacing: 16px; alignment: stretch;
+                for ranking in Usage.rankings: VerticalLayout { horizontal-stretch: 1; alignment: start;
+                    if ranking.rows.length > 0: Ranking { ranking: ranking; note: Usage.note; open(name) => { Usage.action("detail", ranking.id + "|" + name); root.open-detail(); } }
+                }
+            }
+            if !root.wide: VerticalLayout { spacing: 12px;
+                for ranking in Usage.rankings: VerticalLayout {
+                    if ranking.rows.length > 0: Ranking { ranking: ranking; note: Usage.note; open(name) => { Usage.action("detail", ranking.id + "|" + name); root.open-detail(); } }
+                }
+            }
+        }
+    }
+}
+
+// UsageAllView: the dimension's items, searched after a short pause.
+export component UsageAllView inherits Rectangle {
+    in property <length> foot;
+    callback open-detail();
+    property <string> typed;
+    property <bool> waiting;
+    search-timer := Timer { interval: 250ms; running: root.waiting; triggered => { root.waiting = false; Usage.action("all-query", root.typed); } }
+    VerticalLayout { spacing: 10px;
+        LineEdit { placeholder-text: @tr("搜索"); text: Usage.all-query; edited(text) => { root.typed = text; root.waiting = false; root.waiting = true; } }
+        if Usage.all-ready && Usage.all-rows.length == 0: Rectangle { vertical-stretch: 1;
+            Text { text: @tr("暂无数据"); color: Colors.muted; font-size: 15px * Appearance.text-scale; }
+        }
+        if Usage.all-rows.length > 0: scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off;
+            VerticalLayout { width: scroll.visible-width; padding-right: 12px; padding-bottom: root.foot + 8px; spacing: 4px; alignment: start;
+                Header { title: Usage.all-scope; note: Usage.all-total; }
+                Card { height: rows.preferred-height; clip: true;
+                    rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                        for row in Usage.all-rows: UsageRankRow { item: row; clicked => { Usage.action("detail", Usage.all-id + "|" + row.name); root.open-detail(); } }
+                    }
+                }
+                if Usage.all-more: Text { text: @tr("仅显示用量最大的 {} 项", 2000); color: Colors.muted; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; }
+            }
+        }
+    }
+}
+
+// UsageDetailSheet: the item, its share, its card, and what it is made of.
+export component UsageDetailView inherits Rectangle {
+    callback close();
+    VerticalLayout { padding: 20px; padding-right: 8px; spacing: 12px;
+        HorizontalLayout { padding-right: 12px; spacing: 8px;
+            Text { text: Usage.detail-title; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+            Rectangle { width: 36px; height: 36px; border-radius: 18px; background: close-touch.has-hover ? Colors.selected : transparent; accessible-role: button; accessible-label: @tr("关闭");
+                Image { width: 20px; height: 20px; source: @image-url("icons/close.svg"); colorize: Colors.text; }
+                close-touch := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+            }
+        }
+        if Usage.detail-ready: scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off;
+            VerticalLayout { width: scroll.visible-width; padding-right: 12px; padding-bottom: 12px; spacing: 4px; alignment: start;
+                // DetailHeader.
+                HorizontalLayout { spacing: 14px; padding-bottom: 20px;
+                    if Usage.detail-mark != "": Rectangle { width: 52px; height: 52px; border-radius: 14px; background: LiveColors.inset;
+                        Text { text: Usage.detail-mark; color: Colors.text; font-size: 22px * Appearance.text-scale; font-weight: 600; }
+                    }
+                    VerticalLayout { alignment: center; spacing: 4px; horizontal-stretch: 1;
+                        Text { text: Usage.detail-name; color: Colors.text; font-size: 22px * Appearance.text-scale; font-weight: 650; wrap: word-wrap; }
+                        HorizontalLayout { spacing: 8px; alignment: start;
+                            if Usage.detail-raw != "": Muted { text: Usage.detail-raw; }
+                            Rectangle { height: 22px; width: share.preferred-width + 16px; border-radius: 11px; background: LiveColors.block;
+                                share := Text { text: Usage.detail-share; color: Colors.muted; font-size: 12px * Appearance.text-scale; }
+                            }
+                        }
+                    }
+                }
+                Card { height: detail-card.preferred-height;
+                    detail-card := VerticalLayout { padding: 18px; spacing: 14px;
+                        Figures { sum: Usage.detail-sum; caption: Usage.detail-scope; figure-size: 28px; ring: 70px; }
+                        if Usage.detail-bars.length > 0: Bars { height: 72px; bars: Usage.detail-bars; selected: Usage.detail-selected; week: Usage.week; wide: false; }
+                        Split { sum: Usage.detail-sum; }
+                    }
+                }
+                for part in Usage.detail-parts: VerticalLayout { spacing: 4px; padding-top: 10px;
+                    Header { title: part.title; }
+                    Card { height: part-rows.preferred-height; clip: true;
+                        part-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                            for row in part.rows: UsageRankRow { item: row; tappable: false; }
+                        }
+                    }
+                }
+            }
+        }
+        if !Usage.detail-ready: Rectangle { vertical-stretch: 1; }
+    }
+}

@@ -19,6 +19,10 @@ pub struct Settings {
     pub external_editor: String,
     /// appSetting.developerMode: shows 开发者模式 under 工具 → 其他.
     pub developer_mode: bool,
+    /// appSetting.trafficStatistics (v0.9.6): 流量统计, on by default.
+    pub traffic_statistics: bool,
+    /// appSetting.usagePeriod: day, week or month on 流量统计.
+    pub usage_period: String,
     pub open_logs: bool,
     #[serde(default)]
     pub theme_mode: Option<String>,
@@ -99,6 +103,8 @@ impl Default for Settings {
             only_statistics_proxy: false,
             external_editor: String::new(),
             developer_mode: false,
+            traffic_statistics: true,
+            usage_period: "day".into(),
             open_logs: false,
             theme_mode: Some("system".into()),
             managed_port: None,
@@ -784,6 +790,12 @@ impl Store {
         }
         settings.network.after_overrides(&mut yaml);
         crate::tools::apply_app_settings(&mut yaml, &overrides);
+        // PatchClashConfig.forTrafficStatistics: statistics rank by app, which
+        // takes a process lookup for every connection. Only Concord records
+        // them, so the Go cores keep the saved mode.
+        if settings.traffic_statistics && settings.event_core && crate::concord_host::executable().is_some() {
+            yaml["find-process-mode"] = "always".into();
+        }
         // task.dart (v0.9.4 5766b05): module hosts and DNS edits go over the
         // profile and the app's overrides; their TUN routes feed only
         // Android's VPN upstream.

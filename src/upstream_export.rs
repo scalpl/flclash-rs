@@ -167,6 +167,8 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "autoCheckUpdate": s.auto_check_update,
             "updateChannel": s.update_channel,
             "developerMode": s.developer_mode,
+            "trafficStatistics": s.traffic_statistics,
+            "usagePeriod": s.usage_period,
             "locale": s.locale,
             "closeConnections": s.proxy_behavior.close_connections,
             "delayTestTimeout": s.proxy_behavior.delay_timeout,
