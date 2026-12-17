@@ -2,13 +2,13 @@
 
 记录日期：2026-11-10（Asia/Shanghai）。此文档先于 MITM 生产代码修改落盘。
 
-后续状态：同日晚已开始 MITM 实现，本文仍是开工前快照，不代表当前进度；当前能力与缺口见 `docs/MITM_PLAN.md`。
+后续状态：同日晚已开始 MITM 实现，本文仍是开工前快照，不代表当前进度；当前能力与缺口见 `docs/mitm/MITM_PLAN.md`。
 
 ## 1. 当前状态与文档使用顺序
 
 当前已验收版本 **0.30.0**；Rust + Slint 软件渲染原生 GUI，无 Flutter / Electron / WebView。界面重写并不代表全部功能等价。主入口 `启动.cmd` → `scripts/run.ps1` → `dist/current.json` → 版本化 EXE。当前项目根目录未使用 Git 版本管理，不能把编译目录当作源码历史。
 
-先读本文了解全局；逐项状态读 FUNCTIONAL_PARITY.md；配置管线读 CONFIGURATION_PARITY.md；请求与代理分别读 REQUEST_PARITY.md、PROXY_PARITY.md；来源读 UPSTREAM_SYNC.md；测试证据读 VALIDATION.md。旧版本记录保留用于追溯，不代表当前缺口仍完全相同。本文是 0.30.0 基线快照，后续变更须追加日期和结果。
+先读本文了解全局；逐项状态读 ../../FUNCTIONAL_PARITY.md；配置管线读 ../../CONFIGURATION_PARITY.md；请求与代理分别读 ../../REQUEST_PARITY.md、../../PROXY_PARITY.md；来源读 ../../UPSTREAM_SYNC.md；测试证据读 VALIDATION.md。旧版本记录保留用于追溯，不代表当前缺口仍完全相同。本文是 0.30.0 基线快照，后续变更须追加日期和结果。
 
 用户最新决定：**MITM 也需要实现**，撤销此前暂缓决定。现阶段状态是“已授权、待实现”，不是已经可用。不得为了显示入口就声称内核可用。
 
@@ -37,7 +37,7 @@
 
 ## 3. 未做与部分完成（不能作为完成项）
 
-1. **MITM 全链路**：证书 / 信任状态、选择解密主机、模块 / 脚本、交换记录 / body / 重放等尚无本项目实现；详见 MITM_PLAN.md。
+1. **MITM 全链路**：证书 / 信任状态、选择解密主机、模块 / 脚本、交换记录 / body / 重放等尚无本项目实现；详见 ../mitm/MITM_PLAN.md。
 2. 自定义配置整份导入、拆分共享资源、原版完整账号 / 协议 / provider 表单、关联删除提示、嵌套集合引用改名、标签自动消歧的所有场景。现有 YAML 能编辑字段，不等于表单已移植。
 3. 代码编辑器高亮、行号、查找替换、原版统一暂存再提交生命周期。
 4. 主题主色与颜色风格、纯黑、字体 / 缩放、侧栏模糊、玻璃和导航 / 标签动画；当前只有主题模式。
@@ -98,7 +98,7 @@ UI 回调 → Command → Worker 独立线程 → API / 原版事件 RPC；Worke
 
 - FlClash 固定提交：be84736605527034689c95bf27828ff27d912c5e。
 - Prism：63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185。
-- 核心二进制来源见 core/EVENT-CORE-NOTICE.md、core/NOTICE.md。接口 v1.19.33 不代表二进制恰好由上述参考提交构建。
+- 核心二进制来源见 ../../core/EVENT-CORE-NOTICE.md、../../core/NOTICE.md。接口 v1.19.33 不代表二进制恰好由上述参考提交构建。
 - 本项目 GPL-3.0-or-later；脚本引擎底层 QuickJS / rquickjs 为 MIT，Twemoji / 其他组件按各 NOTICE / licenses 文件处理。
 - 上游更新先比较业务与协议 / 默认值 / 测试，再更新独立适配层；Slint 不能直接合并 Flutter 页面。记录新提交、功能差异及验证结果，不宣称自动合并完成。
 
@@ -223,7 +223,7 @@ cargo build --release --offline --locked
 
 ### core/
 
-- `EVENT-CORE-NOTICE.md`
+- `../../core/EVENT-CORE-NOTICE.md`
 - `FlClashCore.exe`
 - `mihomo.exe`
 - `NOTICE.md`
@@ -232,7 +232,7 @@ cargo build --release --offline --locked
 
 - `qrcode-MIT.txt`
 - `quickjs-MIT.txt`
-- `README.md`
+- `../../README.md`
 - `regex-MIT.txt`
 - `rquickjs-MIT.txt`
 - `unicode-segmentation-MIT.txt`

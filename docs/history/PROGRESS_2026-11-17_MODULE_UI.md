@@ -14,7 +14,7 @@
 
 ## 安装链接与编辑辅助
 
-`src/mitm/module/links.rs` 对照 `lib/common/mitm_module.dart`，解析 HTTP/HTTPS、Surge、Loon、Shadowrocket、Stash/Clash、Quantumult X 安装链接；仅导入其中的模块 URL，不把节点订阅 / 其它资源混入。还移植了 URL 转拒绝 / map-local 规则、附件命名和 INI 节追加辅助；这些辅助已在后续批次接入交换详情菜单（`MITM_EXCHANGE_RULES.md`）。
+`src/mitm/module/links.rs` 对照 `lib/common/mitm_module.dart`，解析 HTTP/HTTPS、Surge、Loon、Shadowrocket、Stash/Clash、Quantumult X 安装链接；仅导入其中的模块 URL，不把节点订阅 / 其它资源混入。还移植了 URL 转拒绝 / map-local 规则、附件命名和 INI 节追加辅助；这些辅助已在后续批次接入交换详情菜单（`../mitm/MITM_EXCHANGE_RULES.md`）。
 
 ## 当前验证
 
@@ -31,6 +31,6 @@
 
 ## 实现边界
 
-模块管理与运行能力分开。模块主机列表的代理接线在界面批次中完成；普通 `[Rule]` 的 mihomo 配置注入及自有内核更新已在后续批次完成（`MITM_MODULE_ROUTING.md`）。URL / 头 / 正文重写、map-local、MITM JS、定时脚本执行及 HTTP/2 / WebSocket / QUIC 仍待实施。原版声明了相关 RPC，但固定参考内核没有这些方法的处理器，当前 Rust 适配仍不会假装调用成功。
+模块管理与运行能力分开。模块主机列表的代理接线在界面批次中完成；普通 `[Rule]` 的 mihomo 配置注入及自有内核更新已在后续批次完成（`../mitm/MITM_MODULE_ROUTING.md`）。URL / 头 / 正文重写、map-local、MITM JS、定时脚本执行及 HTTP/2 / WebSocket / QUIC 仍待实施。原版声明了相关 RPC，但固定参考内核没有这些方法的处理器，当前 Rust 适配仍不会假装调用成功。
 
-后续批次已接 RS 本地 / WebDAV 模块备份恢复，见 `docs/MITM_MODULE_BACKUP.md`。原版 SQLite 互通、完整拖放排序、富文本编辑器与全部测试样例仍未完成。详细剩余清单继续维护在 `docs/MITM_MODULE_PORT.md`。
+后续批次已接 RS 本地 / WebDAV 模块备份恢复，见 `docs/mitm/MITM_MODULE_BACKUP.md`。原版 SQLite 互通、完整拖放排序、富文本编辑器与全部测试样例仍未完成。详细剩余清单继续维护在 `docs/mitm/MITM_MODULE_PORT.md`。

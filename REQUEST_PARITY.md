@@ -24,4 +24,4 @@
 
 请求业务规则集中在 `src/request_view.rs`，UI 映射集中在 `src/request_ui.rs`；内核与事件线程只传递可跨线程的数据，不传递 Slint 模型。显示偏好进入本项目 ZIP 备份，旧备份缺少此字段仍可读取。更新上游时先比对本表入口及其调用方，再更新规则和离屏检查。
 
-验证使用合成域名 `example.invalid`、文档保留 IP 与假进程；`--render-request-preview` 不启动内核、不联网、不打开桌面窗口、不写真实剪贴板。完整业务和真实核心回归见 `VALIDATION.md`。
+验证使用合成域名 `example.invalid`、文档保留 IP 与假进程；`--render-request-preview` 不启动内核、不联网、不打开桌面窗口、不写真实剪贴板。完整业务和真实核心回归见 `docs/history/VALIDATION.md`。

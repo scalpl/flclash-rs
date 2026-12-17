@@ -58,10 +58,7 @@ try {
     Copy-Item -LiteralPath "$projectRoot\CONFIGURATION_PARITY.md" -Destination "$projectRoot\dist\CONFIGURATION_PARITY.md" -Force
     Copy-Item -LiteralPath "$projectRoot\REQUEST_PARITY.md" -Destination "$projectRoot\dist\REQUEST_PARITY.md" -Force
     Copy-Item -LiteralPath "$projectRoot\PROXY_PARITY.md" -Destination "$projectRoot\dist\PROXY_PARITY.md" -Force
-    Copy-Item -LiteralPath "$projectRoot\UI_AUDIT.md" -Destination "$projectRoot\dist\UI_AUDIT.md" -Force
-    if (Test-Path "$projectRoot\VALIDATION.md") {
-        Copy-Item -LiteralPath "$projectRoot\VALIDATION.md" -Destination "$projectRoot\dist\VALIDATION.md" -Force
-    }
+    Copy-Item -LiteralPath "$projectRoot\CHANGELOG.md" -Destination "$projectRoot\dist\CHANGELOG.md" -Force
     if (Test-Path "$projectRoot\licenses") { Copy-Item -LiteralPath "$projectRoot\licenses" -Destination "$projectRoot\dist" -Recurse -Force }
     if (Test-Path "$projectRoot\previews") {
         Copy-Item -LiteralPath "$projectRoot\previews" -Destination "$projectRoot\dist" -Recurse -Force

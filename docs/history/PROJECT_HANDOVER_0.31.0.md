@@ -76,12 +76,12 @@ io.open(path, "w", encoding="utf-8", newline="\n").write(text)
 
 0.30.0 已验收的 Rust + Slint 原生 GUI、配置 / 订阅、策略组、测速、请求 / DNS / 日志、扩展、脚本、自定义配置、备份恢复、快捷键、主题模式等仍在。详细范围和缺口见：
 
-- `FUNCTIONAL_PARITY.md`
-- `CONFIGURATION_PARITY.md`
-- `PROXY_PARITY.md`
-- `REQUEST_PARITY.md`
+- `../../FUNCTIONAL_PARITY.md`
+- `../../CONFIGURATION_PARITY.md`
+- `../../PROXY_PARITY.md`
+- `../../REQUEST_PARITY.md`
 - `VALIDATION.md`
-- `docs/PROJECT_HANDOVER_0.30.0.md`
+- `docs/history/PROJECT_HANDOVER_0.30.0.md`
 
 ### 3.2 本轮 MITM 完成项
 
@@ -190,7 +190,7 @@ mihomo / FlClashCore
 | `src/main.rs` | 应用版本 setter、MITM snapshot → Slint 属性 |
 | `ui/app.slint` | MITM 设置页（18）、交换记录页（19）、信任 UI、Tool 入口 |
 | `src/preview.rs` | 离屏 UI 状态，含 MITM 设置 / 交换记录样例 |
-| `docs/MITM_PLAN.md` | MITM 计划、进度、限制 |
+| `docs/mitm/MITM_PLAN.md` | MITM 计划、进度、限制 |
 | `VALIDATION.md` | 测试与验收证据 |
 
 ---

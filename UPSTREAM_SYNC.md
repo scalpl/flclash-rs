@@ -4,7 +4,7 @@
 
 参考仓库：https://github.com/chen08209/FlClash
 
-当前源码基线：v0.9.4 `89791d7c11978bf9b580ba71bffcb00506a17659`（2026-11-23 起，此前为 `be84736605527034689c95bf27828ff27d912c5e`），本地只读参考目录 `.dev/flclash-reference`。下文早期条目写的 be84736 指当时的基线；v0.9.4 带来的差异逐项列在“v0.9.4 跟进”一节。界面框架不同，不能直接合并 Flutter 页面；协议与业务规则需要逐项对照迁移。
+当前源码基线：0.38 发布线（`port/mitm-live-capture`）为 v0.9.5 `deba70d`；`port/upstream-096` 跟进 v0.9.6 `dc3f620`，见文末“v0.9.6 跟进计划”。本地只读参考目录 `.dev/flclash-reference`。更早的基线依次为 v0.9.4 `89791d7`（2026-11-23 起）与 `be84736`，下文早期条目写的 be84736 指当时的基线，各版本差异分别列在“v0.9.4 跟进”“v0.9.5 跟进”两节。界面框架不同，不能直接合并 Flutter 页面；协议与业务规则需要逐项对照迁移。
 
 | 功能 | 上游源码入口 | Rust 适配入口 |
 | --- | --- | --- |
@@ -25,18 +25,18 @@
 | 原版内核 IPC | `core` 中消息、管道与事件协议 | `src/event_core.rs`；HTTP 兼容接口集中在 `src/api.rs` |
 | 订阅调度与编辑 | `lib/models/profile.dart`、`lib/providers/actions/profiles.dart`、`lib/views/profiles/edit.dart`、`lib/application.dart`、`lib/common/request.dart` | `src/subscriptions.rs`（20 分钟扫描 / 后台下载 / 解压 / 取消）、`src/store.rs`（持久化和事务回退）、`src/worker.rs`（最新编辑与运行内核协调）、`ui/app.slint`；默认与重试规则随上游核对，不另加退避算法 |
 | 配置、备份、资源 | `lib/providers/actions/backup.dart`、`lib/views/config`、`lib/views/resources.dart` | `src/store.rs`、`src/tools.rs`、`src/bootstrap.rs` |
-| MITM 模块解析 / 管理 / 备份 | `lib/common/mitm_module.dart`、`lib/providers/actions/mitm_modules.dart`、`lib/common/backup.dart:BackupEntries` | `src/mitm/module.rs`、`src/mitm/modules.rs`、`src/mitm/manager.rs`、`src/mitm/backup.rs`、`src/mitm_ui.rs`、`ui/mitm-modules.slint`；具体映射和剩余项见 docs/MITM_MODULE_PORT.md |
+| MITM 模块解析 / 管理 / 备份 | `lib/common/mitm_module.dart`、`lib/providers/actions/mitm_modules.dart`、`lib/common/backup.dart:BackupEntries` | `src/mitm/module.rs`、`src/mitm/modules.rs`、`src/mitm/manager.rs`、`src/mitm/backup.rs`、`src/mitm_ui.rs`、`ui/mitm-modules.slint`；具体映射和剩余项见 docs/mitm/MITM_MODULE_PORT.md |
 | MITM 设置（进阶配置分组、选项、抓包、证书） | `lib/views/config/advanced.dart`（MITM 分组）、`lib/views/config/mitm.dart`、`lib/common/mitm_trust.dart` | `ui/app.slint`（进阶配置 MITM 标签、第 18 / 22 / 23 页及确认弹窗）、`src/worker.rs:apply_mitm / mitm_module_settings`、`src/mitm/ca.rs:read_info / remove`、`src/mitm/proxy.rs:ModuleSettings.pass_tls`；阻止 QUIC / HTTP/2 仅保存；主机名列表 `src/mitm_hosts_ui.rs`（ListEditorPage、list_edit_view.dart showListEntryDialog、quick_edit.dart、input_entries.dart parseListInput、search.dart SearchQuery） |
-| 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/MITM_MODULE_ROUTING.md |
-| MITM 交换导出及生成规则 | `lib/features/connection/mitm_exchange_menu.dart`、`lib/features/mitm/module_editor.dart`、`lib/common/mitm_export.dart` | `src/mitm/export.rs`、`src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule`、`ui/app.slint`；详情菜单、规则草稿与附件保存见 docs/MITM_EXCHANGE_RULES.md，重写执行仍未完成 |
-| MITM 交换列表 | `lib/features/connection/mitm_exchanges.dart:_pathOf / _millis / _MitmExchangeItem / MitmExchangesView` | `src/mitm/list.rs`、`src/mitm_ui.rs:exchange_row`、`src/worker.rs:mitm_rows`、`ui/mitm-exchange-item.slint`；列表规则 / 空态已接，桌面详情侧栏见 docs/MITM_DETAIL_SHEET.md；连接级请求标签见下文“解密连接的 HTTP 请求（2026-12-12）” |
-| MITM 桌面详情弹层 | `mitm_exchanges.dart:showInSheet / MitmExchangeView`；Prism 63450c0 的 `paged_sheet.dart / sheet.dart / side_sheet.dart`；`test/widgets/side_sheet_width_test.dart` | `ui/app.slint:desktop-sheet-width / mitm-detail-sheet`、`src/main.rs`、`src/worker.rs`、`src/mitm/hex.rs:ticket`；宽度 / 返回 / 取消、独立 popup parent 与剩余差异见 docs/MITM_DETAIL_SHEET.md |
-| MITM 交换详情标签 | `lib/features/connection/mitm_exchanges.dart:_MitmExchangeDetail / _MitmSideView`、`detail_tabs.dart` | `src/mitm/detail.rs`、`src/worker.rs:load_mitm_detail`、`src/main.rs`、`ui/app.slint`；概览 / 请求 / 响应、重复头与 pending 状态，原生文本控件适配范围和缺口见 docs/MITM_DETAIL_TABS.md |
-| MITM 正文十六进制 | `lib/features/connection/mitm_body.dart:_MitmHexView`、`lib/common/mitm_body.dart` | `src/mitm/hex.rs`、`src/mitm_ui.rs:HexRows / body`、`src/worker.rs:mitm-body / mitm-body-copy64`、`ui/app.slint`；全量已捕获字节、字体宽度自适应列数及冻结快照 Base64，见 docs/MITM_HEX_VIEW.md |
-| MITM 正文图片 / 全文 | `lib/features/connection/mitm_body.dart:MitmBodySection`、`lib/pages/editor.dart` | `src/mitm/hex.rs:View / preview_image`、`src/mitm_ui.rs:body`、`ui/app.slint`；静态图片 240px、完整文本只读查看、原始字节导出不受显示影响；保留缺口及 codec 许可见 docs/MITM_BODY_CONTENT.md |
-| MITM 正文查找 | `lib/pages/editor.dart:FindPanel`、`plugins/code_forge/lib/code_forge/find_controller.dart / keyboard_shortcuts.dart / controller.dart` | `src/mitm/find.rs`、`src/mitm_find_ui.rs`、`ui/body-text.slint`；后台 ECMAScript 查询、原生字节偏移选择、大小写 / 正则 / 快捷键、440px 换行；高亮及光标差异见 docs/MITM_BODY_FIND.md |
+| 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/mitm/MITM_MODULE_ROUTING.md |
+| MITM 交换导出及生成规则 | `lib/features/connection/mitm_exchange_menu.dart`、`lib/features/mitm/module_editor.dart`、`lib/common/mitm_export.dart` | `src/mitm/export.rs`、`src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule`、`ui/app.slint`；详情菜单、规则草稿与附件保存见 docs/mitm/MITM_EXCHANGE_RULES.md，重写执行仍未完成 |
+| MITM 交换列表 | `lib/features/connection/mitm_exchanges.dart:_pathOf / _millis / _MitmExchangeItem / MitmExchangesView` | `src/mitm/list.rs`、`src/mitm_ui.rs:exchange_row`、`src/worker.rs:mitm_rows`、`ui/mitm-exchange-item.slint`；列表规则 / 空态已接，桌面详情侧栏见 docs/mitm/MITM_DETAIL_SHEET.md；连接级请求标签见下文“解密连接的 HTTP 请求（2026-12-12）” |
+| MITM 桌面详情弹层 | `mitm_exchanges.dart:showInSheet / MitmExchangeView`；Prism 63450c0 的 `paged_sheet.dart / sheet.dart / side_sheet.dart`；`test/widgets/side_sheet_width_test.dart` | `ui/app.slint:desktop-sheet-width / mitm-detail-sheet`、`src/main.rs`、`src/worker.rs`、`src/mitm/hex.rs:ticket`；宽度 / 返回 / 取消、独立 popup parent 与剩余差异见 docs/mitm/MITM_DETAIL_SHEET.md |
+| MITM 交换详情标签 | `lib/features/connection/mitm_exchanges.dart:_MitmExchangeDetail / _MitmSideView`、`detail_tabs.dart` | `src/mitm/detail.rs`、`src/worker.rs:load_mitm_detail`、`src/main.rs`、`ui/app.slint`；概览 / 请求 / 响应、重复头与 pending 状态，原生文本控件适配范围和缺口见 docs/mitm/MITM_DETAIL_TABS.md |
+| MITM 正文十六进制 | `lib/features/connection/mitm_body.dart:_MitmHexView`、`lib/common/mitm_body.dart` | `src/mitm/hex.rs`、`src/mitm_ui.rs:HexRows / body`、`src/worker.rs:mitm-body / mitm-body-copy64`、`ui/app.slint`；全量已捕获字节、字体宽度自适应列数及冻结快照 Base64，见 docs/mitm/MITM_HEX_VIEW.md |
+| MITM 正文图片 / 全文 | `lib/features/connection/mitm_body.dart:MitmBodySection`、`lib/pages/editor.dart` | `src/mitm/hex.rs:View / preview_image`、`src/mitm_ui.rs:body`、`ui/app.slint`；静态图片 240px、完整文本只读查看、原始字节导出不受显示影响；保留缺口及 codec 许可见 docs/mitm/MITM_BODY_CONTENT.md |
+| MITM 正文查找 | `lib/pages/editor.dart:FindPanel`、`plugins/code_forge/lib/code_forge/find_controller.dart / keyboard_shortcuts.dart / controller.dart` | `src/mitm/find.rs`、`src/mitm_find_ui.rs`、`ui/body-text.slint`；后台 ECMAScript 查询、原生字节偏移选择、大小写 / 正则 / 快捷键、440px 换行；高亮及光标差异见 docs/mitm/MITM_BODY_FIND.md |
 
-自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/MITM_HOP_HEADERS.md。
+自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
 
 ## 跟进步骤
 
@@ -127,7 +127,7 @@ ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时�
 
 原版上传位于配置编辑页文件项的菜单；当前入口位于配置文件编辑器右上角，名称“上传：从文件替换当前草稿”，不进行网络上传。原版暂存在元数据编辑页再统一保存、CodeForge 高亮 / 搜索替换及完整扩展仍待迁移。（后续：暂存已于 2026-12-06 对齐；CodeForge 不移植。）
 
-0.27.0 失败的策略组缓存 / 测速测试复核时，错误链定位到周期刷新 /version 的本地 TCP 10054。只修改测试服务器：策略组服务器按 Content-Length 处理持续 HTTP/1.1 请求；订阅 / WebDAV 的单次回复不再主动半关闭写端，保留读完客户端关闭的清理。真实生产 Api 的超时、重试、并发和错误分类均未改；1103 节点缓存 / 切组耗时 / 不同 URL 延迟值等原有断言不放宽。最终结果和仍存在的环境性失败以 VALIDATION.md 为准，不宣称所有生产连接重置都已修复。
+0.27.0 失败的策略组缓存 / 测速测试复核时，错误链定位到周期刷新 /version 的本地 TCP 10054。只修改测试服务器：策略组服务器按 Content-Length 处理持续 HTTP/1.1 请求；订阅 / WebDAV 的单次回复不再主动半关闭写端，保留读完客户端关闭的清理。真实生产 Api 的超时、重试、并发和错误分类均未改；1103 节点缓存 / 切组耗时 / 不同 URL 延迟值等原有断言不放宽。最终结果和仍存在的环境性失败以 docs/history/VALIDATION.md 为准，不宣称所有生产连接重置都已修复。
 
 ## 0.30.0 配置管线批次
 
@@ -138,17 +138,17 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 ## 0.31 开发分支：规则集合引用改名
 
-固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库仍待补（2026-12-05 已改为全局共享规则集合）；节点 / 选择状态续补见下节，详见 docs/CONFIGURATION_REFERENCES.md。
+固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库仍待补（2026-12-05 已改为全局共享规则集合）；节点 / 选择状态续补见下节，详见 docs/design/CONFIGURATION_REFERENCES.md。
 
 
 ## 0.31 开发分支：节点与策略组引用
 
-同一固定 FlClash 的 `models/references.dart`（renamedDnsServer / renamedProxies / renamedPicks）、`providers/database.dart:_renameProxyIn` 及 `test/models/references_test.dart` → `src/config_proxy_references.rs`、`custom_profiles.rs`、worker 配置事务及 tools 备份恢复。保留按配置的同名组判定、显式成员选择和严格转义语义，详见 docs/PROXY_REFERENCE_RENAMES.md。
+同一固定 FlClash 的 `models/references.dart`（renamedDnsServer / renamedProxies / renamedPicks）、`providers/database.dart:_renameProxyIn` 及 `test/models/references_test.dart` → `src/config_proxy_references.rs`、`custom_profiles.rs`、worker 配置事务及 tools 备份恢复。保留按配置的同名组判定、显式成员选择和严格转义语义，详见 docs/design/PROXY_REFERENCE_RENAMES.md。
 
 
 ## 0.31 开发分支：删除依赖查询
 
-固定 FlClash `providers/actions/profiles.dart:proxyUsers / groupsInUse`、`models/references.dart:proxyNamesInUse / dnsServerProxies`、`views/profiles/custom/groups.dart` / `custom_proxies.dart`、`arb/intl_zh_CN.arb` → config_dependencies.rs、worker 只读预查询及原生确认弹层。依赖读取与 UI 分离，查询上下文和请求序号保护异步结果，范围见 docs/CONFIGURATION_DELETE_DEPENDENCIES.md。
+固定 FlClash `providers/actions/profiles.dart:proxyUsers / groupsInUse`、`models/references.dart:proxyNamesInUse / dnsServerProxies`、`views/profiles/custom/groups.dart` / `custom_proxies.dart`、`arb/intl_zh_CN.arb` → config_dependencies.rs、worker 只读预查询及原生确认弹层。依赖读取与 UI 分离，查询上下文和请求序号保护异步结果，范围见 docs/design/CONFIGURATION_DELETE_DEPENDENCIES.md。
 
 集合删除依赖续补：`providers/actions/clash_providers.dart:profilesReferencing`、`views/config/providers.dart:_handleDelete`、`models/references.dart:RuleReferences.ruleSets / ProfileOverrides.ruleSets` → config_references.rs 的 rule_sets 读取与 config_dependencies.rs 的集合提示。与改名共用 matcher 名称范围解析，保留单配置定义的存储适配边界。
 

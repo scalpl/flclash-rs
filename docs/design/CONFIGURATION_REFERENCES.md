@@ -17,10 +17,10 @@
 
 ## 存储适配边界与未完成项
 
-2026-12-05 更新：规则集合已迁为应用级共享集合（见 CONFIGURATION_PARITY.md “全局共享规则集合”），改名按 v0.9.5 `ClashProviders.put` / `renameRuleProvider` 改写全部自定义配置的直接 / 嵌套规则、DNS 与 sniffer 引用；原版同样不改全局规则与订阅配置。本节以下为当时（be84736，单配置存储）的历史记录：规则集合定义曾在单个自定义配置内，改名只更新该配置。
+2026-12-05 更新：规则集合已迁为应用级共享集合（见 ../../CONFIGURATION_PARITY.md “全局共享规则集合”），改名按 v0.9.5 `ClashProviders.put` / `renameRuleProvider` 改写全部自定义配置的直接 / 嵌套规则、DNS 与 sniffer 引用；原版同样不改全局规则与订阅配置。本节以下为当时（be84736，单配置存储）的历史记录：规则集合定义曾在单个自定义配置内，改名只更新该配置。
 
 后续已补节点 DNS 参数、NTP dialer、group default-selected / empty-fallback 与 renamedPicks，含同名策略组保护和备份冲突改名，详见 PROXY_REFERENCE_RENAMES.md；仍不能视为全局资源模型全部对齐。子规则自身名称及目标重命名也未完整迁移；原版 references 测试明确注明自定义表单不写 sub-rules，本版原始 YAML 入口不能据此声称已有同等上游流程。SUB-RULE 条件内部的 RULE-SET 则属于本次已覆盖范围。
 
 ## 验证
 
-`config_references::tests` 采用原版测试语义，另验证替换字面量、交换名称、不修改未知字段。`configuration_tests::reference_tests` 在隔离自有事件内核中检查保存、真实应用、陈旧编辑拒绝、同名拒绝、Windows 文件锁失败回退及备份恢复。最终执行结果记录在 `PROGRESS_2026-11-18.md`，测试入口不代表测试已通过。
+`config_references::tests` 采用原版测试语义，另验证替换字面量、交换名称、不修改未知字段。`configuration_tests::reference_tests` 在隔离自有事件内核中检查保存、真实应用、陈旧编辑拒绝、同名拒绝、Windows 文件锁失败回退及备份恢复。最终执行结果记录在 `../history/PROGRESS_2026-11-18.md`，测试入口不代表测试已通过。

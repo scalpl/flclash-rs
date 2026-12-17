@@ -26,4 +26,4 @@ DNS 按原版处理 `ts / tailscale / et / easytier` 主机名与 `#` 后不带�
 
 当前实现针对自定义配置原始 YAML 与每配置元数据，不把单个配置的名称替换写进全局 overrides.yaml，也不处理标准订阅的任意原始文件改名。原版完整共享 provider 数据库、自定义整份导入、依赖删除提示、子规则名称 / 目标等仍未完整迁移。
 
-验证入口：`config_proxy_references::tests` 与 `configuration_tests::reference_tests::proxy_renames_keep_dns_picks_shadowed_groups_and_rollback_consistent`。实际测试结果与日志见 `PROGRESS_2026-11-18.md`。
+验证入口：`config_proxy_references::tests` 与 `configuration_tests::reference_tests::proxy_renames_keep_dns_picks_shadowed_groups_and_rollback_consistent`。实际测试结果与日志见 `../history/PROGRESS_2026-11-18.md`。

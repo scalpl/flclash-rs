@@ -22,7 +22,7 @@ try {
     Copy-Item -LiteralPath $executable -Destination "$folder\FlClash-RS.exe"
     Copy-Item -LiteralPath "$dist\core" -Destination $folder -Recurse
     Copy-Item -LiteralPath "$dist\licenses" -Destination $folder -Recurse
-    foreach ($file in 'EnableLoopback.exe', 'uninstall-helper.ps1', 'README.md', 'LICENSE', 'TWEMOJI-NOTICE.md', 'FUNCTIONAL_PARITY.md', 'CONFIGURATION_PARITY.md', 'REQUEST_PARITY.md', 'PROXY_PARITY.md', 'UPSTREAM_SYNC.md') {
+    foreach ($file in 'EnableLoopback.exe', 'uninstall-helper.ps1', 'README.md', 'CHANGELOG.md', 'LICENSE', 'TWEMOJI-NOTICE.md', 'FUNCTIONAL_PARITY.md', 'CONFIGURATION_PARITY.md', 'REQUEST_PARITY.md', 'PROXY_PARITY.md', 'UPSTREAM_SYNC.md') {
         Copy-Item -LiteralPath "$dist\$file" -Destination $folder
     }
     $setup = "FlClash-RS-$version-windows-amd64-setup"

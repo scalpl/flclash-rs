@@ -23,8 +23,8 @@
 
 ## 仍有差异
 
-这一批只对齐列表项及基础空态，不能称为完整 MitmExchangesView。当时仍是本项目全局捕获列表；连接级分组、closed / since 生命周期、抓包开启前 / 淘汰记录缺失提示与按连接每 2 秒刷新已于 2026-12-12 在请求页连接详情接入（见 UPSTREAM_SYNC.md“解密连接的 HTTP 请求”），本节列表项仍用于进阶配置 → MITM 的交换记录页。桌面详情侧栏已按 showInSheet / SideSheet 接入，生命周期及剩余嵌套 / 移动差异见 MITM_DETAIL_SHEET.md；完整空态插图、加载 / 错误状态、触摸长按 / 键盘上下文手势和转场尚未全部迁移。
+这一批只对齐列表项及基础空态，不能称为完整 MitmExchangesView。当时仍是本项目全局捕获列表；连接级分组、closed / since 生命周期、抓包开启前 / 淘汰记录缺失提示与按连接每 2 秒刷新已于 2026-12-12 在请求页连接详情接入（见 ../../UPSTREAM_SYNC.md“解密连接的 HTTP 请求”），本节列表项仍用于进阶配置 → MITM 的交换记录页。桌面详情侧栏已按 showInSheet / SideSheet 接入，生命周期及剩余嵌套 / 移动差异见 MITM_DETAIL_SHEET.md；完整空态插图、加载 / 错误状态、触摸长按 / 键盘上下文手势和转场尚未全部迁移。
 
 URL 仍通过现有 url crate 解析，特殊或非标准 URI 的容错及规范化不保证与 Dart Uri 完全相同；原始捕获 URL 不修改。界面框架、字体和全局缩放不同，不宣称 Flutter 像素一致。现有 MITM 主窗口最小宽度仍为 1000px；620px 是列表组件的离屏布局验证，桌面详情侧栏已复用原版宽度规则，不能当作主窗口最小宽度已调整。
 
-HTTP/2、WebSocket / QUIC、重写 / map-local / 脚本执行和间歇性回环 10054 仍是独立剩余项。具体验证结果见 PROGRESS_2026-11-18.md。本批继续放在 port/mitm-live-capture，不替换 dist 或改变用户系统代理 / TUN / 证书 / 原版配置。
+HTTP/2、WebSocket / QUIC、重写 / map-local / 脚本执行和间歇性回环 10054 仍是独立剩余项。具体验证结果见 ../history/PROGRESS_2026-11-18.md。本批继续放在 port/mitm-live-capture，不替换 dist 或改变用户系统代理 / TUN / 证书 / 原版配置。

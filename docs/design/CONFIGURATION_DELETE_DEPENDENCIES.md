@@ -26,6 +26,6 @@
 
 `selected_groups_are_checked_and_deleted_together`（隔离事件内核）检查多项提示的三种文案、内核拒绝时文件不变、批量删除与复制命名；`--render-configuration-preview` 增加右键选择、常用 / 窄窗选择栏、批量删除请求与确认、取消选择各帧。
 
-`config_dependencies::tests` 检查引用读取语义。隔离事件内核测试 `configuration_tests::reference_tests::dependency_delete_preview_is_fresh_read_only_and_keeps_validation` 检查跨配置查询、新增同名组后重新查询、只读、不存在 / 陈旧项目拒绝和删除失败保留原配置。`--render-configuration-preview` 增加待查询、错误配置结果、确认、深色 / 窄窗、取消、重复回调、确认动作及关闭后迟到结果等断言；实际结果见 `PROGRESS_2026-11-18.md`。
+`config_dependencies::tests` 检查引用读取语义。隔离事件内核测试 `configuration_tests::reference_tests::dependency_delete_preview_is_fresh_read_only_and_keeps_validation` 检查跨配置查询、新增同名组后重新查询、只读、不存在 / 陈旧项目拒绝和删除失败保留原配置。`--render-configuration-preview` 增加待查询、错误配置结果、确认、深色 / 窄窗、取消、重复回调、确认动作及关闭后迟到结果等断言；实际结果见 `../history/PROGRESS_2026-11-18.md`。
 
 后续规则集合集成复用 provider_references_survive_apply_rejected_edits_and_backup：删除前给出当前配置依赖提示，内核拒绝缺失集合后，原文件与 runtime.yaml 保持不变；之后仍可继续改名与备份往返。最新结果见进度文档。
