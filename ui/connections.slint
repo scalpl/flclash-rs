@@ -225,6 +225,9 @@ export component ConnectionsView inherits Rectangle {
     in property <[ConnStatus]> statuses;
     in property <string> status;
     in property <string> status-label; in property <string> status-count;
+    // connectionOrderButton: what the list ranks by, none where the status
+    // keeps to time.
+    in property <[ConnStatus]> orders; in property <string> order; in property <string> order-label;
     in property <[ConnConditionRow]> conditions;
     in property <string> selected-id;
     in property <string> detail-title;
@@ -277,7 +280,7 @@ export component ConnectionsView inherits Rectangle {
         }
         // ConditionFilterRow: the status menu and the add button.
         HorizontalLayout {height:36px;spacing:8px;
-            status-button := Rectangle {width:min(parent.width - 52px,status-line.preferred-width);border-radius:18px;background:root.card;
+            status-button := Rectangle {width:min(parent.width - 52px - (root.orders.length > 0 ? min(order-line.preferred-width,120px) + 8px : 0px),status-line.preferred-width);border-radius:18px;background:root.card;
                 status-line := HorizontalLayout {padding-left:14px;padding-right:10px;spacing:6px;
                     Text {text:I18n.t(root.status-label);color:root.ink;font-weight:600;vertical-alignment:center;font-size: 14px * Appearance.text-scale;overflow:elide;}
                     Text {text:root.status-count;color:root.muted;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
@@ -285,6 +288,14 @@ export component ConnectionsView inherits Rectangle {
                 }
                 TouchArea {mouse-cursor:pointer;clicked=>{status-menu.show();}}
                 accessible-role:combobox;accessible-label:@tr("状态 {}", root.status-label);
+            }
+            order-button := Rectangle {visible:root.orders.length > 0;width:root.orders.length > 0 ? min(order-line.preferred-width,120px) : 0px;border-radius:18px;background:root.card;
+                order-line := HorizontalLayout {padding-left:14px;padding-right:10px;spacing:6px;
+                    Text {text:I18n.t(root.order-label);color:root.ink;vertical-alignment:center;font-size: 14px * Appearance.text-scale;overflow:elide;}
+                    VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:root.muted;}}
+                }
+                TouchArea {mouse-cursor:pointer;clicked=>{order-menu.show();}}
+                accessible-role:combobox;accessible-label:@tr("排序 {}", root.order-label);
             }
             Rectangle {horizontal-stretch:1;}
             Rectangle {width:36px;border-radius:18px;background:root.card;
@@ -451,6 +462,14 @@ export component ConnectionsView inherits Rectangle {
             VerticalLayout {padding:8px;
                 for s in root.statuses: MenuItem {label:s.label;detail:s.count;checked:s.key == root.status;ink:root.ink;muted:root.muted;hover:root.hover;
                     clicked=>{root.event("status",s.key,"");status-menu.close();}}
+            }
+        }
+    }
+    order-menu := PopupWindow {x:order-button.x;y:list-column.y + 4px + 36px + 12px + 40px;width:180px;height:root.orders.length * 40px + 16px;
+        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+            VerticalLayout {padding:8px;
+                for o in root.orders: MenuItem {label:o.label;checked:o.key == root.order;ink:root.ink;muted:root.muted;hover:root.hover;
+                    clicked=>{root.event("order",o.key,"");order-menu.close();}}
             }
         }
     }

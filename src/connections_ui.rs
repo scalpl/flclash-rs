@@ -2,7 +2,8 @@
 //! (lib/views/connection/requests.dart). The log lives in the worker; this
 //! keeps the page's filters, selection and following, and turns a snapshot
 //! of the log into rows under the minute each connection opened in.
-use crate::connection_filter::{self as filter, Condition, Field, Filters, Status};
+use crate::connection_filter::{self as filter, Condition, Field, Filters, Order, Status};
+use crate::request_view::RecordFilterProps;
 use crate::connection_log::{FailureKind, Tracker};
 use crate::{AppWindow, ConnChip, ConnConditionRow, ConnRow, ConnSegment, ConnStatus};
 use chrono::{DateTime, Local, Utc};
@@ -27,6 +28,29 @@ pub struct Controller {
     /// The pointer rests on the list: new rows wait, as on upstream's desktop.
     hovered: bool,
     shown: Vec<ConnRow>,
+    /// The filters as last remembered, which a change is told against.
+    remembered: Option<RecordFilterProps>,
+    /// TrackerSamples.rankSpeeds: each connection's speed, smoothed so a
+    /// burst does not throw a row ranked by speed up and back.
+    rank_speeds: HashMap<String, f64>,
+    /// Where each row sat in the last ranking by speed, top first.
+    speed_places: HashMap<String, usize>,
+}
+
+/// tracker_speed_sampler.dart _rankSmoothing.
+const RANK_SMOOTHING: f64 = 0.5;
+
+/// connection_rows_rank.dart _bucketOf: speeds within a doubling rank alike.
+fn bucket_of(speed: f64) -> i32 {
+    if speed < 1.0 { 0 } else { speed.log2().floor() as i32 + 1 }
+}
+
+fn total_of(t: &Tracker) -> u64 {
+    t.upload.saturating_add(t.download)
+}
+
+fn speed_of(t: &Tracker) -> u64 {
+    t.upload_speed.unwrap_or(0).saturating_add(t.download_speed.unwrap_or(0))
 }
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -195,17 +219,91 @@ impl Controller {
         self.trackers.iter().find(|t| t.id == id)
     }
 
-    /// RequestsView(status:): the status a page opens on.
+    /// RequestsEntryExt.filters: a dashboard entry opens on its status
+    /// alone, which is not remembered.
     pub fn open_on(&mut self, status: Status) {
-        self.filters.status = status;
+        let props = RecordFilterProps { status: Some(status.key().into()), ..Default::default() };
+        self.restore(&props);
+    }
+
+    /// rememberFilters: the filters a list opens on.
+    pub fn restore(&mut self, props: &RecordFilterProps) {
+        self.filters.restore(props);
+        self.remembered = Some(self.filters.props());
         self.following = true;
+        self.shown.clear();
+    }
+
+    /// What changed since the filters were last remembered, as
+    /// (previous, next).
+    pub fn take_change(&mut self) -> Option<(RecordFilterProps, RecordFilterProps)> {
+        let next = self.filters.props();
+        let previous = self.remembered.replace(next.clone())?;
+        (previous != next).then_some((previous, next))
+    }
+
+    /// ConnectionRows._compare, highest first: by total, or by speed within
+    /// a doubling keeping the last places, then by total; then newest.
+    fn rank<'a>(&mut self, mut shown: Vec<&'a Tracker>, order: Order) -> Vec<&'a Tracker> {
+        let places = std::mem::take(&mut self.speed_places);
+        let bucket = |t: &Tracker| bucket_of(self.rank_speeds.get(&t.id).copied().unwrap_or(0.0));
+        shown.sort_by(|a, b| {
+            let by_total = total_of(b).cmp(&total_of(a));
+            match order {
+                Order::Time => std::cmp::Ordering::Equal,
+                Order::Total => by_total,
+                Order::Speed => {
+                    let (ba, bb) = (bucket(a), bucket(b));
+                    bb.cmp(&ba)
+                        .then_with(|| {
+                            if ba > 0 {
+                                let at = |t: &Tracker| places.get(&t.id).copied().unwrap_or(usize::MAX);
+                                at(a).cmp(&at(b))
+                            } else {
+                                std::cmp::Ordering::Equal
+                            }
+                        })
+                        .then(by_total)
+                }
+            }
+            .then_with(|| b.start.cmp(&a.start))
+        });
+        if order == Order::Speed {
+            self.speed_places = shown.iter().enumerate().map(|(i, t)| (t.id.clone(), i)).collect();
+        }
+        shown
     }
 
     /// The rows the filters show: newest first, under the minute each opened
     /// in, with Failed merging repeated dials into the newest.
-    fn rows(&self, now: DateTime<Utc>) -> Vec<ConnRow> {
-        let matches = self.filters.matcher();
-        let shown: Vec<&Tracker> = self.trackers.iter().rev().filter(|t| matches(t)).collect();
+    fn rows(&mut self, now: DateTime<Utc>) -> Vec<ConnRow> {
+        let trackers = self.trackers.clone();
+        let shown: Vec<&Tracker> = {
+            let matches = self.filters.matcher();
+            trackers.iter().rev().filter(|t| matches(t)).collect()
+        };
+        let order = self.filters.shown_order();
+        if order != Order::Time {
+            // A ranking stands alone, without the minutes; the scrollbar
+            // reads what it ranks by.
+            return self
+                .rank(shown, order)
+                .into_iter()
+                .map(|t| {
+                    let mut row = row_of(t, 1, now);
+                    row.time = match order {
+                        Order::Speed => format!("{}/s", crate::api::bytes(speed_of(t))),
+                        _ => crate::api::bytes(total_of(t)),
+                    }
+                    .into();
+                    if let Some(image) = self.icon_of(t) {
+                        row.icon = image;
+                        row.has_icon = true;
+                    }
+                    row
+                })
+                .collect();
+        }
         let mut picked: Vec<(&Tracker, usize)> = Vec::new();
         if self.filters.status == Status::Failed {
             let mut at: HashMap<_, usize> = HashMap::new();
@@ -246,6 +344,18 @@ impl Controller {
 
     pub fn accept(&mut self, w: &AppWindow, trackers: Option<Arc<Vec<Tracker>>>, context: Option<Arc<crate::connection_log::Context>>) {
         if let Some(trackers) = trackers {
+            // _sample: each snapshot moves a connection's ranked speed half
+            // way to its speed now.
+            let rank_speeds = trackers
+                .iter()
+                .filter(|t| t.is_active())
+                .map(|t| {
+                    let last = self.rank_speeds.get(&t.id).copied().unwrap_or(0.0);
+                    let rank = last + (speed_of(t) as f64 - last) * RANK_SMOOTHING;
+                    (t.id.clone(), if rank < 1.0 { 0.0 } else { rank })
+                })
+                .collect();
+            self.rank_speeds = rank_speeds;
             self.trackers = trackers;
         }
         if let Some(context) = context {
@@ -273,6 +383,12 @@ impl Controller {
                 .collect(),
         ));
         w.set_conn_status(self.filters.status.key().into());
+        // connectionOrderButton: none where the status keeps to time.
+        w.set_conn_orders(model(
+            self.filters.orders().iter().map(|o| ConnStatus { key: o.key().into(), label: o.label().into(), count: "".into() }).collect(),
+        ));
+        w.set_conn_order(self.filters.shown_order().key().into());
+        w.set_conn_order_label(self.filters.shown_order().label().into());
         let at = Status::ALL.iter().position(|s| *s == self.filters.status).unwrap_or(0);
         w.set_conn_status_label(self.filters.status.label().into());
         w.set_conn_status_count(group_digits(counts[at]).into());
@@ -365,6 +481,17 @@ impl Controller {
                 if let Some(status) = Status::from_key(a) {
                     self.filters.status = status;
                     self.following = true;
+                }
+            }
+            "order" => {
+                if let Some(order) = Order::from_key(a) {
+                    self.filters.order = order;
+                    self.following = true;
+                }
+            }
+            "entry" => {
+                if let Some(status) = Status::from_key(a) {
+                    self.open_on(status);
                 }
             }
             "search" => {
@@ -465,7 +592,7 @@ impl Controller {
             }
             _ => return,
         }
-        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "only-app" | "hide-host" | "follow") {
+        if matches!(kind, "status" | "order" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "only-app" | "hide-host" | "follow") {
             self.shown.clear();
         }
         self.render(w);
@@ -500,6 +627,65 @@ mod tests {
         assert_eq!(endpoint("1.2.3.4", ""), "1.2.3.4");
         assert_eq!(group_digits(1234567), "1,234,567");
         assert_eq!(group_digits(12), "12");
+    }
+
+    fn ranked(id: &str, start: &str, total: u64, speed: u64) -> Tracker {
+        let mut t = Tracker::from_json(&serde_json::json!({
+            "id": id, "start": start, "download": total,
+            "metadata": {"host": format!("{id}.example"), "process": "app.exe"},
+            "chains": ["DIRECT"],
+        }))
+        .unwrap();
+        t.download_speed = Some(speed);
+        t
+    }
+
+    fn ids(rows: &[ConnRow]) -> Vec<String> {
+        rows.iter().map(|r| if r.minute.is_empty() { r.id.to_string() } else { format!("[{}]", r.minute) }).collect()
+    }
+
+    /// connection_rows_test.dart: a ranking stands without the minutes,
+    /// highest first and the newest of a tie first; its hint reads the value.
+    #[test]
+    fn a_ranking_orders_by_total_then_time() {
+        let mut c = Controller::new();
+        c.trackers = Arc::new(vec![
+            ranked("a", "2026-12-01T00:00:00Z", 500, 0),
+            ranked("b", "2026-12-01T00:01:00Z", 2048, 0),
+            ranked("c", "2026-12-01T00:02:00Z", 500, 0),
+        ]);
+        let now = Utc::now();
+        assert_eq!(ids(&c.rows(now)).len(), 6, "time keeps a header a minute");
+        c.filters.order = Order::Total;
+        let rows = c.rows(now);
+        assert_eq!(ids(&rows), ["b", "c", "a"]);
+        assert_eq!(rows[0].time, crate::api::bytes(2048));
+        c.filters.status = Status::Failed;
+        assert_eq!(c.filters.shown_order(), Order::Time);
+    }
+
+    /// _bucketOf and _speedPlaces: speeds within a doubling keep their last
+    /// places, so a row does not jump up and back on each sample.
+    #[test]
+    fn a_ranking_by_speed_keeps_places_within_a_doubling() {
+        let mut c = Controller::new();
+        c.filters = Filters { status: Status::Active, order: Order::Speed, ..Default::default() };
+        let at = "2026-12-01T00:00:00Z";
+        let feed = |c: &mut Controller, speeds: [u64; 3]| {
+            let trackers: Vec<Tracker> = ["a", "b", "c"].iter().zip(speeds).map(|(id, s)| ranked(id, at, 0, s)).collect();
+            c.rank_speeds.clear();
+            for t in &trackers {
+                c.rank_speeds.insert(t.id.clone(), speed_of(t) as f64);
+            }
+            c.trackers = Arc::new(trackers);
+            ids(&c.rows(Utc::now()))
+        };
+        assert_eq!(feed(&mut c, [1100, 1200, 100]), ["b", "a", "c"]);
+        // a passes b inside the same doubling: they keep their places.
+        assert_eq!(feed(&mut c, [1300, 1200, 100]), ["b", "a", "c"]);
+        // A doubling apart, it moves.
+        assert_eq!(feed(&mut c, [3000, 1200, 100]), ["a", "b", "c"]);
+        assert_eq!(c.rows(Utc::now())[0].time, format!("{}/s", crate::api::bytes(3000)));
     }
 
     #[test]

@@ -94,6 +94,25 @@ impl Controller {
     fn save(&self) {
         (self.sink)(Effect::Save(self.state.prefs.clone()));
     }
+    /// RequestsViewPropsExt.filtersOf.
+    pub fn filters_of(&self, segment: &str) -> view::RecordFilterProps {
+        self.state.prefs.filters.get(segment).cloned().unwrap_or_default()
+    }
+    /// rememberFilters: what moved in a segment's filters is kept.
+    pub fn remember(&mut self, segment: &str, previous: &view::RecordFilterProps, next: &view::RecordFilterProps) {
+        let kept = self.filters_of(segment).changed(previous, next);
+        if self.state.prefs.filters.get(segment) != Some(&kept) {
+            self.state.prefs.filters.insert(segment.into(), kept);
+            self.save();
+        }
+    }
+    /// _pickSegment: the segment the page opens on next.
+    pub fn remember_segment(&mut self, segment: &str) {
+        if self.state.prefs.segment != segment {
+            self.state.prefs.segment = segment.into();
+            self.save();
+        }
+    }
     fn record(&self, id: &str) -> Option<Record> {
         self.state
             .records

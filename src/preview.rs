@@ -5293,6 +5293,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
     };
     use slint::platform::PointerEventButton::{Left, Right};
+    const ORDER_X: f32 = 360.0;
     press(1011.0, 160.0, Left);
     frame(&app, &surface, dir, "connections-detail-info")?;
     // trackerDetailMenuItems behind the head's ⋯.
@@ -5327,8 +5328,20 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     frame(&app, &surface, dir, "connections-no-match")?;
     controller.event(&app, "search", "", "", &sink);
     controller.event(&app, "status", "all", "", &sink);
+    // connectionOrderButton: All ranks by time or total, Active by speed too.
+    controller.event(&app, "order", "total", "", &sink);
+    frame(&app, &surface, dir, "connections-ranked-total")?;
+    controller.event(&app, "status", "active", "", &sink);
+    controller.event(&app, "order", "speed", "", &sink);
+    frame(&app, &surface, dir, "connections-ranked-speed")?;
+    press(ORDER_X, 154.0, Left);
+    frame(&app, &surface, dir, "connections-order-menu")?;
+    press(900.0, 700.0, Left);
     surface.set_size(PhysicalSize::new(380, 740));
     controller.event(&app, "select", "", "", &sink);
+    frame(&app, &surface, dir, "connections-narrow-ranked")?;
+    controller.event(&app, "status", "all", "", &sink);
+    controller.event(&app, "order", "time", "", &sink);
     frame(&app, &surface, dir, "connections-narrow")?;
     controller.event(&app, "select", "e", "", &sink);
     frame(&app, &surface, dir, "connections-narrow-sheet")?;

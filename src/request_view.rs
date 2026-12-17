@@ -15,6 +15,59 @@ pub struct Preferences {
     pub recent: bool,
     pub grouping: String,
     pub widths: BTreeMap<String, BTreeMap<String, f64>>,
+    /// RequestsViewProps.segment: the list style's last segment.
+    pub segment: String,
+    /// RequestsViewProps.filters: each segment's filters as last left.
+    pub filters: BTreeMap<String, RecordFilterProps>,
+}
+/// RecordFilterProps (lib/models/config.dart): a status by its name in the
+/// list's own enum, the connections' order, the conditions and the values
+/// picked on the facets. The search text is not kept.
+#[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct RecordFilterProps {
+    pub status: Option<String>,
+    pub order: String,
+    pub conditions: Vec<ConditionProps>,
+    pub facets: Vec<FacetProps>,
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ConditionProps {
+    pub field: String,
+    pub value: String,
+    pub excludes: bool,
+    /// ConditionMatch: "contains" or "equals".
+    #[serde(rename = "match")]
+    pub matching: String,
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct FacetProps {
+    /// RecordFacetKind's name.
+    pub kind: String,
+    pub value: String,
+}
+impl RecordFilterProps {
+    /// The order as saved; anything else keeps time.
+    pub fn order(&self) -> &str {
+        match self.order.as_str() {
+            "total" | "speed" => &self.order,
+            _ => "time",
+        }
+    }
+    /// requests_memory.dart _changed: what moved between [previous] and
+    /// [next] goes into [self]; the conditions and the picked values change
+    /// as one filter.
+    pub fn changed(&self, previous: &Self, next: &Self) -> Self {
+        let refiltered = previous.conditions != next.conditions || previous.facets != next.facets;
+        Self {
+            status: if next.status == previous.status { self.status.clone() } else { next.status.clone() },
+            order: if next.order == previous.order { self.order.clone() } else { next.order.clone() },
+            conditions: if refiltered { next.conditions.clone() } else { self.conditions.clone() },
+            facets: if refiltered { next.facets.clone() } else { self.facets.clone() },
+        }
+    }
 }
 impl Preferences {
     pub fn table(&self) -> bool {
@@ -35,6 +88,18 @@ impl Preferences {
                         .values()
                         .all(|n| n.is_finite() && *n >= 1.0 && *n <= 10000.0)),
             "无效列宽设置"
+        );
+        anyhow::ensure!(["", "connections", "http", "dns"].contains(&self.segment.as_str()), "无效请求分段");
+        anyhow::ensure!(
+            self.filters.len() <= 3
+                && self.filters.iter().all(|(segment, f)| ["connections", "http", "dns"].contains(&segment.as_str())
+                    && f.status.as_ref().is_none_or(|s| s.len() <= 32)
+                    && f.order.len() <= 16
+                    && f.conditions.len() <= 64
+                    && f.facets.len() <= 64
+                    && f.conditions.iter().all(|c| c.field.len() <= 32 && c.value.len() <= 1024 && c.matching.len() <= 16)
+                    && f.facets.iter().all(|c| c.kind.len() <= 32 && c.value.len() <= 1024)),
+            "无效请求筛选"
         );
         Ok(())
     }

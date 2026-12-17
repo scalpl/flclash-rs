@@ -2436,6 +2436,18 @@ msgstr "Protocols"
 msgid "状态 {}"
 msgstr "Status {}"
 
+#. connections.slint
+msgid "排序 {}"
+msgstr "Sort {}"
+
+#. connection_filter.rs
+msgid "总流量"
+msgstr "Total traffic"
+
+#. connection_filter.rs
+msgid "速度"
+msgstr "Speed"
+
 #. connections.slint:293
 msgid "添加条件"
 msgstr "Add condition"

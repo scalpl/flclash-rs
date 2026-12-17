@@ -1370,6 +1370,7 @@ export component AppWindow inherits Window {
     in property <string> conn-failure-title; in property <string> conn-failure;
     in property <string> conn-down; in property <string> conn-up; in property <string> conn-down-speed; in property <string> conn-up-speed; in property <string> conn-empty;
     in property <bool> conn-searching; in property <bool> conn-following:true; in property <int> conn-active-count;
+    in property <[ConnStatus]> conn-orders; in property <string> conn-order; in property <string> conn-order-label;
     callback conn-event(string,string,string);
     in property <[ConnStatus]> conn-suggestions; in property <string> conn-values-in; in property <string> conn-shows;
     in property <[ConnStatus]> dns-suggestions; in property <string> dns-values-in; in property <string> dns-shows;
@@ -1385,6 +1386,19 @@ export component AppWindow inherits Window {
     in property <[ConnRow]> http-rows; in property <[ConnStatus]> http-statuses; in property <string> http-status; in property <string> http-status-label; in property <string> http-status-count;
     in property <[ConnConditionRow]> http-conditions; in property <string> http-empty; in property <bool> http-following:true;
     callback http-event(string,string,string);
+    // RequestsViewProps.segment: the list style opens on the segment last
+    // picked; HTTP only while capture shows it.
+    in-out property <string> request-segment-kept;
+    callback request-segment(string);
+    pure function nav-target(target: int) -> int {
+        return target != 3 || root.request-table-style ? target
+            : root.request-segment-kept == "dns" ? 16
+            : root.request-segment-kept == "http" && root.mitm-enabled && root.mitm-capture ? 24 : 3;
+    }
+    function pick-segment(key: string) {
+        root.request-segment-kept = key; root.request-segment(key);
+        root.page = key == "dns" ? 16 : key == "http" ? 24 : 3; root.navigate(root.page);
+    }
     out property <[ConnSegment]> request-segments: root.mitm-enabled && root.mitm-capture
         ? [{key:"connections",label:@tr("连接")},{key:"http",label:"HTTP"},{key:"dns",label:"DNS"}]
         : [{key:"connections",label:@tr("连接")},{key:"dns",label:"DNS"}];
@@ -2201,7 +2215,7 @@ export component AppWindow inherits Window {
         entries: root.entries; current: root.tab-of(root.page); pinned: root.window-pinned; connected: root.connected; version: root.app-version;
         toggle => { if root.wide { root.sidebar-expanded = !root.sidebar-expanded; root.tool-action("appearance", "sidebar-expanded", root.sidebar-expanded ? "true" : "false", "", ""); } else { root.side-over = true; } }
         pin => { root.window-pinned = !root.window-pinned; }
-        chosen(target) => { root.go-to(target); }
+        chosen(target) => { root.go-to(root.nav-target(target)); }
     }
     Rectangle { x: root.narrow ? 0px : side.width; y: 0px; width: root.width - self.x; height: root.height - root.dock-room; clip: true;
         if root.narrow: IconAction { x: parent.width - 40px; y: 4px; tonal: false; icon: root.window-pinned ? @image-url("icons/pin-filled.svg") : @image-url("icons/pin.svg"); label: root.window-pinned ? @tr("取消置顶") : @tr("窗口置顶"); clicked => { root.window-pinned = !root.window-pinned; } }
@@ -2379,8 +2393,8 @@ export component AppWindow inherits Window {
                     else if kind=="switch-profile" {root.go-to(2);}
                     else if kind=="sync-profile" {root.profile-action(Dash.profile-id,"update");}
                     else if kind=="groups" {root.open-proxy-picker("");}
-                    else if value=="dns" {root.go-to(16);}
-                    else {root.go-to(3);root.conn-event("status",value,"");}
+                    else if value=="dns" {root.go-to(16);root.dns-event("entry","","");}
+                    else {root.go-to(3);root.conn-event("entry",value,"");}
                 }
             }
             if root.page == 0 && !root.dashboard-mobile: dashboard-scroll := ScrollView {
@@ -2439,7 +2453,7 @@ export component AppWindow inherits Window {
                                     }
                                     DashboardTable {vertical-stretch:1;compact:root.dashboard-compact;scale:root.dashboard-grow;feed:root.dashboard-feed;columns:root.dashboard-feed==0 ? root.dashboard-live-columns : root.dashboard-feed==1 ? root.dashboard-recent-columns : root.dashboard-dns-columns;event(kind,id,n)=>{root.dashboard-event(root.dashboard-feed,kind,id,n);}
                                         rows:root.dashboard-feed==0 ? root.dashboard-live : root.dashboard-feed==1 ? root.dashboard-recent : root.dashboard-dns;
-                                        detail(id)=>{if root.dashboard-feed==2 {root.go-to(16);root.tool-action("history-detail",id,"","","");}else{root.go-to(3);root.conn-event("open",root.dashboard-feed==0 ? "active" : "all",id);}}
+                                        detail(id)=>{if root.dashboard-feed==2 {root.go-to(16);root.dns-event("entry","","");root.tool-action("history-detail",id,"","","");}else{root.go-to(3);root.conn-event("open",root.dashboard-feed==0 ? "active" : "all",id);}}
                                     }
 
                                 }
@@ -2460,9 +2474,9 @@ export component AppWindow inherits Window {
                             if !page.tables: Card {
                                 x:0px;y:page.lists-y;width:(root.dashboard-span - root.dashboard-gap)/2;height:page.lists-height;
                                 HorizontalLayout {padding:8px;
-                                    DashboardStat {count:root.connection-count;label:@tr("实时连接");clicked=>{root.go-to(3);root.conn-event("status","active","");}}
-                                    DashboardStat {count:root.recent-count;label:@tr("最近请求");clicked=>{root.go-to(3);root.conn-event("status","all","");}}
-                                    DashboardStat {count:root.dns-count;label:"DNS";clicked=>{root.go-to(16);}}
+                                    DashboardStat {count:root.connection-count;label:@tr("实时连接");clicked=>{root.go-to(3);root.conn-event("entry","active","");}}
+                                    DashboardStat {count:root.recent-count;label:@tr("最近请求");clicked=>{root.go-to(3);root.conn-event("entry","all","");}}
+                                    DashboardStat {count:root.dns-count;label:"DNS";clicked=>{root.go-to(16);root.dns-event("entry","","");}}
                                 }
                             }
                             if !page.tables: Card {
@@ -2623,13 +2637,14 @@ export component AppWindow inherits Window {
             if (root.page == 3 || root.page == 15) && !root.request-table-style: ConnectionsView {vertical-stretch:1;suggestions:root.conn-suggestions;values-in:root.conn-values-in;shows:root.conn-shows;
                 condition-tip:@tr("同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack");
                 segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
+                orders:root.conn-orders;order:root.conn-order;order-label:root.conn-order-label;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:@tr("连接详情");detail-host:root.conn-detail-host;detail-destination:root.conn-detail-destination;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
                 detail-http:root.conn-http;detail-http-label:root.conn-http-label;detail-exchanges:root.conn-exchanges;detail-http-empty:root.conn-http-empty;detail-http-hint:root.conn-http-hint;detail-http-footer:root.conn-http-footer;
                 detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
                 empty-text:I18n.t(root.conn-empty);searching:root.conn-searching;following:root.conn-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
-                event(kind,a,b)=>{if kind == "segment" {if a != "connections" {root.page=a == "dns" ? 16 : 24;root.navigate(root.page);}}else if kind == "exchange" {root.mitm-detail-open(a,b);}else{root.conn-event(kind,a,b);}}
+                event(kind,a,b)=>{if kind == "segment" {if a != "connections" {root.pick-segment(a);}}else if kind == "exchange" {root.mitm-detail-open(a,b);}else{root.conn-event(kind,a,b);}}
             }
             if root.page == 16: ConnectionsView {vertical-stretch:1;dns:true;suggestions:root.dns-suggestions;values-in:root.dns-values-in;shows:root.dns-shows;
                 segments:root.request-segments;segment:"dns";
@@ -2639,7 +2654,7 @@ export component AppWindow inherits Window {
                 dns-domain:root.dns-detail-domain;dns-kind:root.dns-detail-type;dns-chips:root.dns-detail-chips;dns-error-title:root.dns-detail-error-title;dns-error:root.dns-detail-error;
                 dns-answers:root.dns-detail-answers;dns-related:root.dns-detail-related;dns-fields:root.dns-detail-fields;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
-                event(kind,a,b)=>{if kind == "segment" {if a != "dns" {root.page=a == "connections" ? 3 : 24;root.navigate(root.page);}}else{root.dns-event(kind,a,b);}}
+                event(kind,a,b)=>{if kind == "segment" {if a != "dns" {root.pick-segment(a);}}else{root.dns-event(kind,a,b);}}
             }
             if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;suggestions:root.http-suggestions;values-in:root.http-values-in;shows:root.http-shows;
                 segments:root.request-segments;segment:"http";
@@ -2647,7 +2662,7 @@ export component AppWindow inherits Window {
                 rows:root.http-rows;statuses:root.http-statuses;status:root.http-status;status-label:root.http-status-label;status-count:root.http-status-count;
                 conditions:root.http-conditions;selected-id:"";empty-text:I18n.t(root.http-empty);following:root.http-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
-                event(kind,a,b)=>{if kind == "segment" {if a != "http" {root.page=a == "dns" ? 16 : 3;root.navigate(root.page);}}else{root.http-event(kind,a,b);}}
+                event(kind,a,b)=>{if kind == "segment" {if a != "http" {root.pick-segment(a);}}else{root.http-event(kind,a,b);}}
             }
             if root.page == 5: VerticalLayout {
                 spacing:12px;
@@ -3421,7 +3436,7 @@ export component AppWindow inherits Window {
         // The page left, drawn once as it was.
         if root.switching: Image { x: root.tab-fade ? 0px : -root.switch-side * parent.width * root.switch-progress; y: 0px; width: root.width; height: root.height; source: root.shot; opacity: root.tab-fade ? 1 - root.switch-progress : 1; }
     }
-    dock := NavDock { visible: root.narrow; x: 0px; y: root.height - self.height; width: root.width; entries: root.entries; current: root.tab-of(root.page); floating: root.floating-bar; chosen(target) => { if target != root.page { root.go-to(target); } } }
+    dock := NavDock { visible: root.narrow; x: 0px; y: root.height - self.height; width: root.width; entries: root.entries; current: root.tab-of(root.page); floating: root.floating-bar; chosen(target) => { if root.nav-target(target) != root.page { root.go-to(root.nav-target(target)); } } }
     // _SidebarOverlay: where the page is too narrow to make room.
     if root.side-over || root.over-progress > 0: Rectangle { x: 0px; y: 0px; width: root.width; height: root.height;
         TouchArea { clicked => { root.side-over = false; } scroll-event(e) => { return accept; } }
@@ -3430,7 +3445,7 @@ export component AppWindow inherits Window {
             entries: root.entries; current: root.tab-of(root.page); pinned: root.window-pinned; connected: root.connected; version: root.app-version;
             toggle => { root.side-over = false; }
             pin => { root.window-pinned = !root.window-pinned; }
-            chosen(target) => { root.side-over = false; root.go-to(target); }
+            chosen(target) => { root.side-over = false; root.go-to(root.nav-target(target)); }
         }
     }
     property <float> over-progress: root.side-over ? 1 : 0;

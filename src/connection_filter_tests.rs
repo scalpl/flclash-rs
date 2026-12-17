@@ -121,3 +121,69 @@ fn rule_text_names_unruled_routes() {
     let failed = &sample()[2];
     assert_eq!(repeat_key(failed).2, "203.0.113.7");
 }
+
+/// connection_filters_test.dart: failed rows keep to time, and All ranks by
+/// total where speed was asked.
+#[test]
+fn the_order_follows_the_status() {
+    let mut filters = Filters { order: Order::Speed, ..Default::default() };
+    assert_eq!(filters.orders(), [Order::Time, Order::Total]);
+    assert_eq!(filters.shown_order(), Order::Total);
+    filters.status = Status::Active;
+    assert_eq!(filters.orders(), Order::ALL);
+    assert_eq!(filters.shown_order(), Order::Speed);
+    filters.status = Status::Failed;
+    assert!(filters.orders().is_empty());
+    assert_eq!(filters.shown_order(), Order::Time);
+}
+
+/// requests_memory_test.dart: the filters are kept by upstream's names and
+/// read back as they were, the search left out.
+#[test]
+fn filters_are_kept_by_upstream_names() {
+    let mut filters = Filters { status: Status::Active, order: Order::Total, query: "github".into(), ..Default::default() };
+    filters.add_condition(Condition { field: Field::Host, value: "example.com".into(), excludes: true, equals: false });
+    filters.add_condition(Condition { field: Field::Ip, value: "203.0.113.7".into(), excludes: false, equals: true });
+    filters.toggle_pick(Facet::Exit, "香港 01");
+    filters.toggle_pick(Facet::Net, "udp");
+    let props = filters.props();
+    assert_eq!(
+        serde_json::to_value(&props).unwrap(),
+        json!({
+            "status": "active", "order": "total",
+            "conditions": [
+                {"field": "host", "value": "example.com", "excludes": true, "match": "contains"},
+                {"field": "ip", "value": "203.0.113.7", "excludes": false, "match": "equals"},
+            ],
+            "facets": [{"kind": "proxy", "value": "香港 01"}, {"kind": "network", "value": "udp"}],
+        })
+    );
+    let mut restored = Filters { query: "kept".into(), ..Default::default() };
+    restored.restore(&props);
+    assert_eq!(restored, Filters { query: "kept".into(), ..filters });
+    // What it does not know is left out.
+    let unknown: crate::request_view::RecordFilterProps = serde_json::from_value(json!({
+        "status": "cached", "order": "nope",
+        "conditions": [{"field": "path", "value": "/"}, {"field": "app", "value": "code"}],
+        "facets": [{"kind": "level", "value": "info"}],
+    }))
+    .unwrap();
+    restored.restore(&unknown);
+    assert_eq!((restored.status, restored.order, restored.picked.len()), (Status::All, Order::Time, 0));
+    assert_eq!(restored.conditions, [Condition { field: Field::App, value: "code".into(), excludes: false, equals: false }]);
+}
+
+/// requests_memory.dart _changed: an entry's status is not kept, while what
+/// the user moves is.
+#[test]
+fn only_what_moved_is_kept() {
+    use crate::request_view::{ConditionProps, RecordFilterProps};
+    let kept = RecordFilterProps { status: Some("all".into()), order: "total".into(), ..Default::default() };
+    let entry = RecordFilterProps { status: Some("active".into()), order: "time".into(), ..Default::default() };
+    let condition = ConditionProps { field: "host".into(), value: "a".into(), excludes: false, matching: "contains".into() };
+    let next = RecordFilterProps { conditions: vec![condition.clone()], ..entry.clone() };
+    assert_eq!(kept.changed(&entry, &next), RecordFilterProps { conditions: vec![condition], ..kept.clone() });
+    let ordered = RecordFilterProps { order: "speed".into(), ..entry.clone() };
+    assert_eq!(kept.changed(&entry, &ordered).order, "speed");
+    assert_eq!(kept.changed(&entry, &ordered).status.as_deref(), Some("all"));
+}

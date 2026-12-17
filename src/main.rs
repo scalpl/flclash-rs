@@ -723,10 +723,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let weak = window.as_weak();
     // requests.dart: the connections segment's filters, selection and rows.
     let connections = Rc::new(std::cell::RefCell::new(connections_ui::Controller::new()));
+    connections.borrow_mut().restore(&request_controller.borrow().filters_of("connections"));
+    window.set_request_segment_kept(request_controller.borrow().state.prefs.segment.as_str().into());
     {
         let tx = command_tx.clone();
         let weak = window.as_weak();
         let c = connections.clone();
+        let requests = request_controller.clone();
         window.on_conn_event(move |kind, a, b| {
             let Some(w) = weak.upgrade() else { return };
             let sink = |effect| match effect {
@@ -743,16 +746,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     c.event(&w, &kind, &a, &b, &sink);
                 }
+                // requests_memory.dart rememberFilters.
+                if let Some((previous, next)) = c.take_change() {
+                    if let Ok(mut r) = requests.try_borrow_mut() {
+                        r.remember("connections", &previous, &next);
+                    }
+                }
             }
         });
     }
     // dns_queries.dart: the DNS segment's filters, selection and rows.
     let dns_segment = Rc::new(std::cell::RefCell::new(dns_ui::Controller::new()));
+    dns_segment.borrow_mut().restore(&request_controller.borrow().filters_of("dns"));
     {
         let tx = command_tx.clone();
         let weak = window.as_weak();
         let d = dns_segment.clone();
         let c = connections.clone();
+        let requests = request_controller.clone();
         window.on_dns_event(move |kind, a, b| {
             let Some(w) = weak.upgrade() else { return };
             let open = std::cell::RefCell::new(None);
@@ -764,6 +775,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             };
             if let Ok(mut d) = d.try_borrow_mut() {
                 d.event(&w, &kind, &a, &b, &sink);
+                if let Some((previous, next)) = d.take_change() {
+                    if let Ok(mut r) = requests.try_borrow_mut() {
+                        r.remember("dns", &previous, &next);
+                    }
+                }
             }
             // _openConnection: the connections segment, with it selected.
             if let Some(id) = open.into_inner() {
@@ -779,9 +795,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // http_requests.dart: the HTTP segment's filters and rows; a request opens
     // the MITM detail sheet.
     let http_segment = Rc::new(std::cell::RefCell::new(http_ui::Controller::new()));
+    http_segment.borrow_mut().restore(&request_controller.borrow().filters_of("http"));
     {
         let weak = window.as_weak();
         let h = http_segment.clone();
+        let requests = request_controller.clone();
         window.on_http_event(move |kind, a, b| {
             let Some(w) = weak.upgrade() else { return };
             if kind == "select" {
@@ -793,14 +811,46 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             if let Ok(mut h) = h.try_borrow_mut() {
                 h.event(&w, &kind, &a, &b);
+                if let Some((previous, next)) = h.take_change() {
+                    if let Ok(mut r) = requests.try_borrow_mut() {
+                        r.remember("http", &previous, &next);
+                    }
+                }
+            }
+        });
+    }
+    {
+        let requests = request_controller.clone();
+        window.on_request_segment(move |segment| {
+            if let Ok(mut r) = requests.try_borrow_mut() {
+                r.remember_segment(&segment);
             }
         });
     }
     let request_nav = request_controller.clone();
     let log_nav = log_controller.clone();
+    let (entry_connections, entry_dns, entry_http) = (connections.clone(), dns_segment.clone(), http_segment.clone());
+    let left_page = std::cell::Cell::new(0);
     window.on_navigate(move |page| {
         let mut page = page;
         if let Some(window) = weak.upgrade() {
+            // A requests page opened afresh starts from the filters as last
+            // left; a dashboard entry then puts its own over them.
+            let requests_page = |p: i32| matches!(p, 3 | 15 | 16 | 24);
+            if requests_page(page) && !requests_page(left_page.get()) {
+                if let Ok(r) = request_nav.try_borrow() {
+                    if let Ok(mut c) = entry_connections.try_borrow_mut() {
+                        c.restore(&r.filters_of("connections"));
+                    }
+                    if let Ok(mut d) = entry_dns.try_borrow_mut() {
+                        d.restore(&r.filters_of("dns"));
+                    }
+                    if let Ok(mut h) = entry_http.try_borrow_mut() {
+                        h.restore(&r.filters_of("http"));
+                    }
+                }
+            }
+            left_page.set(page);
             if window.get_proxy_picker_open() {
                 window.invoke_close_proxy_picker();
             }

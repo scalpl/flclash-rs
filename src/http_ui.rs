@@ -220,6 +220,33 @@ pub struct Filters {
 }
 
 impl Filters {
+    /// ConditionFilterController.props: the status and the conditions.
+    pub fn props(&self) -> crate::request_view::RecordFilterProps {
+        crate::request_view::RecordFilterProps {
+            status: Some(self.status.key().into()),
+            order: "time".into(),
+            conditions: self
+                .conditions
+                .iter()
+                .map(|c| crate::request_view::ConditionProps {
+                    field: c.field.name().into(),
+                    value: c.value.clone(),
+                    excludes: c.excludes,
+                    matching: if c.equals { "equals" } else { "contains" }.into(),
+                })
+                .collect(),
+            facets: Vec::new(),
+        }
+    }
+    /// restore: what it does not know is left out; the search stays.
+    pub fn restore(&mut self, props: &crate::request_view::RecordFilterProps) {
+        self.status = Status::ALL.into_iter().find(|s| props.status.as_deref() == Some(s.key())).unwrap_or_default();
+        self.conditions = props
+            .conditions
+            .iter()
+            .filter_map(|c| Some(Condition { field: Field::from_name(&c.field)?, value: c.value.clone(), excludes: c.excludes, equals: c.matching == "equals" }))
+            .collect();
+    }
     pub fn narrows_past_status(&self) -> bool {
         !self.conditions.is_empty() || !self.query.trim().is_empty()
     }
@@ -256,6 +283,8 @@ pub struct Controller {
     /// The pointer rests on the list: new rows wait, as on upstream's desktop.
     hovered: bool,
     shown: Vec<ConnRow>,
+    /// The filters as last remembered, which a change is told against.
+    remembered: Option<crate::request_view::RecordFilterProps>,
 }
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -303,6 +332,22 @@ fn row_of(e: &MitmExchangeSummary) -> ConnRow {
 impl Controller {
     pub fn new() -> Self {
         Self { following: true, ..Default::default() }
+    }
+
+    /// rememberFilters: the filters a list opens on.
+    pub fn restore(&mut self, props: &crate::request_view::RecordFilterProps) {
+        self.filters.restore(props);
+        self.remembered = Some(self.filters.props());
+        self.following = true;
+        self.shown.clear();
+    }
+
+    /// What changed since the filters were last remembered, as
+    /// (previous, next).
+    pub fn take_change(&mut self) -> Option<(crate::request_view::RecordFilterProps, crate::request_view::RecordFilterProps)> {
+        let next = self.filters.props();
+        let previous = self.remembered.replace(next.clone())?;
+        (previous != next).then_some((previous, next))
     }
 
     /// The URL of a captured request, which the detail sheet opens by.

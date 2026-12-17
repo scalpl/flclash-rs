@@ -56,6 +56,39 @@ impl Status {
     }
 }
 
+/// ConnectionOrder: what the list ranks by, highest first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Order {
+    #[default]
+    Time,
+    Total,
+    Speed,
+}
+
+impl Order {
+    pub const ALL: [Order; 3] = [Order::Time, Order::Total, Order::Speed];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Order::Time => "time",
+            Order::Total => "total",
+            Order::Speed => "speed",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|o| o.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Order::Time => "时间",
+            Order::Total => "总流量",
+            Order::Speed => "速度",
+        }
+    }
+}
+
 /// ConnectionField, named in a query as in `host:github.com`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Field {
@@ -296,6 +329,20 @@ impl Facet {
         Self::ALL.into_iter().find(|f| f.key() == key)
     }
 
+    /// RecordFacetKind's name, as the filters are kept.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Facet::App => "app",
+            Facet::Exit => "proxy",
+            Facet::Rule => "rule",
+            Facet::Net => "network",
+        }
+    }
+
+    pub fn from_kind(kind: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.kind() == kind)
+    }
+
     pub fn label(self) -> &'static str {
         self.field().label()
     }
@@ -358,6 +405,8 @@ fn search_text(tracker: &Tracker) -> String {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Filters {
     pub status: Status,
+    /// The order asked for; [Filters::shown_order] is the one that holds.
+    pub order: Order,
     pub conditions: Vec<Condition>,
     /// Values picked on the facets.
     pub picked: Vec<(Facet, String)>,
@@ -365,6 +414,59 @@ pub struct Filters {
 }
 
 impl Filters {
+    /// ConnectionFilterController.orders: failed rows carry no traffic, so
+    /// they keep to time.
+    pub fn orders(&self) -> &'static [Order] {
+        match self.status {
+            Status::All => &[Order::Time, Order::Total],
+            Status::Active => &Order::ALL,
+            Status::Failed => &[],
+        }
+    }
+
+    /// shownOrder.
+    pub fn shown_order(&self) -> Order {
+        match (self.status, self.order) {
+            (Status::Failed, _) => Order::Time,
+            (Status::All, Order::Speed) => Order::Total,
+            (_, order) => order,
+        }
+    }
+
+    /// ConditionFilterController.props, with the order.
+    pub fn props(&self) -> crate::request_view::RecordFilterProps {
+        use crate::request_view::{ConditionProps, FacetProps, RecordFilterProps};
+        RecordFilterProps {
+            status: Some(self.status.key().into()),
+            order: self.order.key().into(),
+            conditions: self
+                .conditions
+                .iter()
+                .map(|c| ConditionProps {
+                    field: c.field.name().into(),
+                    value: c.value.clone(),
+                    excludes: c.excludes,
+                    matching: if c.equals { "equals" } else { "contains" }.into(),
+                })
+                .collect(),
+            facets: self.picked.iter().map(|(f, v)| FacetProps { kind: f.kind().into(), value: v.clone() }).collect(),
+        }
+    }
+
+    /// restore: what it does not know is left out; the search stays.
+    pub fn restore(&mut self, props: &crate::request_view::RecordFilterProps) {
+        self.status = props.status.as_deref().and_then(Status::from_key).unwrap_or_default();
+        self.order = Order::from_key(props.order()).unwrap_or_default();
+        self.conditions = props
+            .conditions
+            .iter()
+            .filter_map(|c| {
+                Some(Condition { field: Field::from_name(&c.field)?, value: c.value.clone(), excludes: c.excludes, equals: c.matching == "equals" })
+            })
+            .collect();
+        self.picked = props.facets.iter().filter_map(|f| Some((Facet::from_kind(&f.kind)?, f.value.clone()))).collect();
+    }
+
     /// isFiltering past the status: a search, a facet or a condition.
     pub fn narrows_past_status(&self) -> bool {
         !self.conditions.is_empty() || !self.picked.is_empty() || !self.query.trim().is_empty()

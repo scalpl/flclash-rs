@@ -8326,6 +8326,11 @@ mod tests {
                 "recent".into(),
                 std::collections::BTreeMap::from([("process".into(), 192.0)]),
             )]),
+            segment: "dns".into(),
+            filters: std::collections::BTreeMap::from([(
+                "connections".into(),
+                crate::request_view::RecordFilterProps { status: Some("active".into()), order: "speed".into(), ..Default::default() },
+            )]),
         };
         for timeout in crate::selection::TIMEOUTS {
             commands

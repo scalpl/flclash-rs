@@ -2436,6 +2436,18 @@ msgstr "プロトコル"
 msgid "状态 {}"
 msgstr "状態 {}"
 
+#. connections.slint
+msgid "排序 {}"
+msgstr "並べ替え {}"
+
+#. connection_filter.rs
+msgid "总流量"
+msgstr "合計トラフィック"
+
+#. connection_filter.rs
+msgid "速度"
+msgstr "速度"
+
 #. connections.slint:293
 msgid "添加条件"
 msgstr "条件を追加"
