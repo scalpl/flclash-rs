@@ -569,6 +569,11 @@ mod windows {
             let pump = thread::Builder::new().name("concord-events".into()).spawn(move || pump(pumped, streams, tx))?;
             *session.pump.lock().map_err(|_| anyhow::anyhow!("事件线程锁异常"))? = Some(pump);
             session.core.call("engine.start", json!({}))?;
+            // core.dart _loadCapabilities: a core that cannot tell keeps
+            // everything.
+            if let Ok(reply) = session.core.call("core.capabilities", json!({})) {
+                crate::core_capabilities::set(crate::core_capabilities::Capabilities::from_reply(&reply));
+            }
             Ok(rx)
         })();
         match opened {
@@ -883,6 +888,10 @@ mod tests {
         let proxies = api.get(&["proxies"]).unwrap();
         assert_eq!(proxies["proxies"]["Pick"]["now"], "DIRECT", "{}", proxies["proxies"]["Pick"]);
         assert!(crate::api::Api::new(&endpoint, "wrong").unwrap().get(&["proxies"]).is_err());
+        // core.dart _loadCapabilities: Concord reports what it runs.
+        let capabilities = crate::core_capabilities::current();
+        assert!(capabilities.restricted && capabilities.supports_proxy_type("ss"), "{capabilities:?}");
+        assert!(capabilities.supports_network("ws") && !capabilities.transports.is_empty(), "{capabilities:?}");
         // A connection through the mixed port to a local server is reported.
         let target = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = target.local_addr().unwrap().port();

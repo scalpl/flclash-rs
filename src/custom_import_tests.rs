@@ -520,3 +520,19 @@ rules: []
     assert_eq!(plan.rule_providers.len(), 2);
     assert_eq!(next["proxies"], y("[]"));
 }
+
+/// _editableProxy: a node the running core cannot run is skipped, as one
+/// whose network or plugin it lacks.
+#[test]
+fn nodes_the_core_cannot_run_are_skipped() {
+    let config = "proxies:\n  - {name: a, type: ss, server: 1.1.1.1, port: 1, cipher: aes-128-gcm, password: p}\n  - {name: b, type: vless, server: 1.1.1.1, port: 1, uuid: 6c4c0d2e-3f8a-4b8e-9a43-2c1c8f0e5b11}\n  - {name: c, type: vmess, server: 1.1.1.1, port: 1, uuid: 6c4c0d2e-3f8a-4b8e-9a43-2c1c8f0e5b11, cipher: auto, network: h2}\n  - {name: d, type: ss, server: 1.1.1.1, port: 1, cipher: aes-128-gcm, password: p, plugin: v2ray-plugin}\n";
+    let all = read0(config);
+    assert_eq!(names(&all.proxies), ["a", "b", "c", "d"]);
+    let mut app = App::default().build();
+    app.capabilities = crate::core_capabilities::Capabilities::from_reply(&serde_json::json!({
+        "proxyTypes": ["ss", "vmess"], "transports": ["ws"], "ssPlugins": ["obfs"], "congestionControllers": [],
+    }));
+    let c = read(config.as_bytes(), &app).unwrap();
+    assert_eq!(names(&c.proxies), ["a"]);
+    assert_eq!(c.skipped, 3);
+}

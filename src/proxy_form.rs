@@ -465,7 +465,12 @@ impl ProxyForm {
             ProxyFieldKind::Choice => {
                 row.kind = "choice".into();
                 row.value = text_of(&value);
-                row.choices = self.proxy.choices_of(field).iter().map(|s| s.to_string()).collect();
+                // _handleSelectChoice: what the running core can run.
+                row.choices = crate::core_capabilities::current()
+                    .supported_choices(field, self.proxy.choices_of(field))
+                    .into_iter()
+                    .map(String::from)
+                    .collect();
             }
             ProxyFieldKind::List => {
                 row.kind = "list".into();
@@ -510,7 +515,11 @@ impl ProxyForm {
             key: "type".into(),
             title: "代理类型".into(),
             value: kind.clone(),
-            choices: CUSTOM_PROXY_TYPES.iter().map(|s| s.to_string()).collect(),
+            // _handleSelectType: the types the running core supports.
+            choices: {
+                let core = crate::core_capabilities::current();
+                CUSTOM_PROXY_TYPES.iter().filter(|t| core.supports_proxy_type(t)).map(|s| s.to_string()).collect()
+            },
             ..Default::default()
         });
         if !easytier {

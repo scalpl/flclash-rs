@@ -487,10 +487,21 @@ impl OverrideForm {
                 )),
                 Field::Number { .. } => rows.push(row("number", value.map(text).unwrap_or_default())),
                 Field::Text { .. } => rows.push(Row { hint: "可选".into(), ..row("text", value.map(text).unwrap_or_default()) }),
-                Field::Options { default, choices } => rows.push(Row {
-                    choices: choices.iter().map(|c| c.to_string()).collect(),
-                    ..row("choice", value.map(text).filter(|v| !v.is_empty()).unwrap_or_else(|| default.into()))
-                }),
+                Field::Options { default, choices } => {
+                    let current = value.map(text).filter(|v| !v.is_empty()).unwrap_or_else(|| default.into());
+                    // tun.dart tunCongestionAvailable: the controllers the
+                    // running core has, and the one set.
+                    let core = crate::core_capabilities::current();
+                    let congestion = self.spec.id == "tun" && key.path == "congestion-controller";
+                    rows.push(Row {
+                        choices: choices
+                            .iter()
+                            .filter(|c| !congestion || **c == current || core.supports_tun_congestion_controller(c))
+                            .map(|c| c.to_string())
+                            .collect(),
+                        ..row("choice", current)
+                    })
+                }
                 Field::List(_) => rows.push(row("list", lines(value))),
                 Field::Map => rows.push(row("map", entries(value))),
                 Field::Sniff => {

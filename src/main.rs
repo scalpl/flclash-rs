@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod core_capabilities;
 mod developer;
 mod startup_error;
 mod external_editor;

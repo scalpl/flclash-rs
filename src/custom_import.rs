@@ -11,9 +11,9 @@
 //! without their dialers, providers, groups and rules. Every other node,
 //! dialer, SUB-RULE line and top-level section is counted as skipped.
 //!
-//! Adaptation: the running core's capabilities (`core.capabilities`) are not
-//! read yet, so a node is judged as for a core that supports everything:
-//! by the editor's own choices only.
+//! A node is judged against the running core's capabilities
+//! (`core.capabilities`, src/core_capabilities.rs); a core that reports
+//! nothing supports everything, which leaves the editor's own choices.
 use crate::proxy_schema::{scalar_text, CustomProxy};
 use serde_yaml::{Mapping, Value};
 use std::collections::{HashMap, HashSet};
@@ -72,6 +72,8 @@ pub struct ImportApp {
     pub rule_provider_sources: Vec<(ProviderSource, String)>,
     pub proxies: Vec<Value>,
     pub group_names: HashSet<String>,
+    /// CustomImportApp.capabilities.
+    pub capabilities: crate::core_capabilities::Capabilities,
 }
 /// CustomProfileImport. Ordered vectors stand in for Dart's insertion-ordered maps.
 #[derive(Clone, Debug, Default)]
@@ -368,12 +370,13 @@ impl ImportedProviders {
 struct Nodes {
     skipped: usize,
     missing: HashSet<String>,
+    core: crate::core_capabilities::Capabilities,
 }
 impl Nodes {
     fn keep(&mut self, items: &[Value]) -> Vec<Value> {
         let mut kept = Vec::new();
         for item in items {
-            if item.is_mapping() && editable_proxy(item) {
+            if item.is_mapping() && editable_proxy(item, &self.core) {
                 if item.get("dialer-proxy").is_some() {
                     self.skipped += 1;
                 }
@@ -391,13 +394,14 @@ impl Nodes {
     }
 }
 
-/// _editableProxy for a core that reports no capabilities: a type the
-/// editor offers, with a network, transport, protocol or plugin it offers.
-fn editable_proxy(node: &Value) -> bool {
+/// _editableProxy: a type the editor offers and the core runs, with a
+/// network, transport, protocol or plugin both offer.
+fn editable_proxy(node: &Value, core: &crate::core_capabilities::Capabilities) -> bool {
     use crate::proxy_schema::{ProxyField, CUSTOM_PROXY_TYPES};
     let proxy = CustomProxy::from_value(node);
     let kind = proxy.kind();
     if !CUSTOM_PROXY_TYPES.contains(&kind.as_str())
+        || !core.supports_proxy_type(&kind)
         || kind == "zerotier"
         || (kind == "rematch" && proxy.value_of(ProxyField::TargetSubRule).is_some_and(|v| !v.is_null()))
     {
@@ -411,7 +415,7 @@ fn editable_proxy(node: &Value) -> bool {
         _ => {}
     }
     fields.into_iter().all(|field| match proxy.value_of(field).filter(|v| !v.is_null()) {
-        Some(value) => proxy.choices_of(field).contains(&text(&value).as_str()),
+        Some(value) => core.supported_choices(field, proxy.choices_of(field)).contains(&text(&value).as_str()),
         None => true,
     })
 }
@@ -881,7 +885,7 @@ pub fn read(bytes: &[u8], app: &ImportApp) -> Result<CustomProfileImport> {
     let rule_section = take("rules");
     let others = sections.len();
 
-    let mut nodes = Nodes { skipped: 0, missing: HashSet::new() };
+    let mut nodes = Nodes { skipped: 0, missing: HashSet::new(), core: app.capabilities.clone() };
     let mut options: Vec<(String, Mapping)> = Vec::new();
     let proxy_providers = import_providers(
         &declared,

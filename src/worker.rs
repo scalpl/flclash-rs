@@ -2025,6 +2025,9 @@ impl Worker {
                         "控制器端口已被占用。已有内核请使用“连接”并核对 Secret，或更换控制器地址。"
                     );
                 }
+                // A core that reports nothing supports everything; Concord
+                // reports its own as it starts.
+                crate::core_capabilities::set(crate::core_capabilities::Capabilities::everything());
                 // UPSTREAM_SYNC.md v0.9.6 stage 1: FLCLASH_RS_CONCORD starts
                 // Concord in the Go event core's place.
                 if let Some(executable) = crate::concord_host::executable().filter(|_| self.settings.event_core) {
@@ -3845,6 +3848,7 @@ impl Worker {
             .iter()
             .map(|p| p.as_ref().clone())
             .collect();
+        app.capabilities = crate::core_capabilities::current();
         Ok(app)
     }
     fn custom_import_read(&mut self, profile: &str, token: &str, bytes: &[u8]) -> Result<()> {
