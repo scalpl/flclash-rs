@@ -13,7 +13,7 @@ import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine,
 import { StartupErrorView } from "startup-error.slint";
 import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint";
 import { CardChip, CardHeader, CardSurface, CardTap, Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, ModeCard, NetworkSpeedCard, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverCard, TakeoverTile, Toggle } from "dashboard.slint";
-import { AddCardRow, CardBadge, CardSort } from "card_sort.slint";
+import { AddCardRow, CardBadge, CardSort, FlowRect } from "card_sort.slint";
 import { BannerLayer, BannerRow, Banners, FailureGroup } from "banners.slint";
 export { BannerRow, Sheets, Banners, FailureGroup }
 export { Usage, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView }
@@ -684,13 +684,14 @@ component SlotCard inherits Rectangle {
 component EditBadge inherits Rectangle {
     in property <string> label;
     in property <image> icon: @image-url("icons/swap.svg");
+    in property <color> ink: Theme.text;
     callback clicked;
     width: 26px; height: 26px; border-radius: 13px;
     background: touch.pressed ? Theme.card.darker(0.06) : Theme.card;
     drop-shadow-color: #00000030; drop-shadow-blur: 6px; drop-shadow-offset-y: 1px;
     accessible-role: button; accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
-    Image { width: 15px; height: 15px; source: root.icon; colorize: Theme.text; }
+    Image { width: 15px; height: 15px; source: root.icon; colorize: root.ink; }
     touch := TouchArea { x: -9px; y: -9px; width: 44px; height: 44px; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 // _Dimmed: the page's color over what an edit leaves alone.
@@ -741,6 +742,206 @@ component MobileCard inherits VerticalLayout {
     if root.card=="intranetIp": LanCard {mobile:true;ip:root.state.ip;port:root.state.port;enabled:!root.state.busy;allow-lan(on)=>{root.act("allow-lan",on ? "true" : "false");}}
     if root.card=="memoryInfo": MemoryCard {mobile:true;}
     if root.card=="usageToday": UsageTodayCard {mobile:true;recording:root.state.recording;open=>{root.act("usage","");}turn-on=>{root.act("usage-on","");}}
+}
+// grid.dart gridCard: a saved card at the two columns' fixed row heights.
+component FlowCard inherits Rectangle {
+    in property <string> card;
+    in property <CardState> state;
+    in property <string> uptime;
+    in property <bool> compact;
+    in property <length> gap;
+    in property <int> service-columns: 2;
+    callback act(string,string);
+    if root.card=="currentOutbound": OutboundCard {width:100%;height:100%;compact:root.compact;suspended:root.state.suspended;uptime:root.uptime;enabled:!root.state.busy;setup:root.state.setup;mode:root.state.mode;
+        toggle=>{root.act("toggle","");}
+        open-ip=>{Dash.open-ip(Dash.ip,"");}
+        choose-mode(mode)=>{root.act("mode",mode);}
+        switch-profile=>{root.act("switch-profile","");}
+    }
+    if root.card=="networkSpeed": HorizontalLayout {spacing:root.gap;
+        SpeedCard {upload:true;compact:root.compact;horizontal-stretch:1;}
+        SpeedCard {upload:false;compact:root.compact;horizontal-stretch:1;}
+    }
+    if root.card=="outboundMode": ModeBar {width:100%;height:100%;compact:root.compact;mode:root.state.mode;enabled:root.state.connected && !root.state.busy;choose(mode)=>{root.act("mode",mode);}}
+    if root.card=="networkTakeover": HorizontalLayout {spacing:root.gap;
+        TakeoverTile {horizontal-stretch:1;compact:root.compact;icon:@image-url("icons/shuffle.svg");title:@tr("系统代理");on:root.state.port=="—" ? @tr("已开启") : @tr("端口 {}", root.state.port);
+            checked:root.state.system-proxy;enabled:!root.state.busy;toggled=>{root.act("system-proxy","");}}
+        TakeoverTile {horizontal-stretch:1;compact:root.compact;icon:@image-url("icons/vpn.svg");title:@tr("虚拟网卡");on:@tr("已开启");
+            checked:root.state.tun;enabled:root.state.connected && !root.state.busy;toggled=>{root.act("tun","");}}
+    }
+    if root.card=="proxyGroups": Card {
+        VerticalLayout {padding:16px;padding-left:20px;padding-right:20px;
+            DashboardGroupsHeader {count:root.state.groups.length;timeouts:root.state.timeouts;open=>{root.act("groups","");}}
+            DashboardGroupsFigure {vertical-stretch:1;groups:root.state.groups;compact:root.compact;connected:root.state.connected;}
+        }
+    }
+    if root.card=="connectionStats": Card {
+        HorizontalLayout {padding:8px;
+            DashboardStat {count:root.state.connections;label:@tr("实时连接");clicked=>{root.act("feed","active");}}
+            DashboardStat {count:root.state.recent;label:@tr("最近请求");clicked=>{root.act("feed","all");}}
+            DashboardStat {count:root.state.dns;label:"DNS";clicked=>{root.act("feed","dns");}}
+        }
+    }
+    if root.card=="intranetIp" || root.card=="profiles" || root.card=="serviceStatus" || root.card=="memoryInfo" || root.card=="usageToday": SlotCard {width:100%;height:100%;
+        card:root.card;compact:root.compact;service-columns:root.service-columns;ip:root.state.ip;port:root.state.port;busy:root.state.busy;recording:root.state.recording;
+        act(kind,value)=>{root.act(kind,value);}}
+}
+// dashboard.dart _FlowDashboard and flow.dart DashboardFlow: the saved cards
+// in two columns of fixed rows. While editing each bobs in place and wears its
+// badges; a held card drags anywhere and, once it has hung over another place
+// for 150 ms, the others make way.
+component FlowDashboard inherits Rectangle {
+    in property <CardState> state;
+    in property <string> uptime;
+    in property <bool> compact;
+    in property <length> gap;
+    in property <length> span;
+    in property <[length]> heights;
+    in property <float> scale: 1;
+    callback act(string,string);
+    function key(cards:[string]) -> string {
+        // The names joined by commas; twelve cards at most.
+        return (cards.length>0 ? cards[0] : "") + (cards.length>1 ? ","+cards[1] : "") + (cards.length>2 ? ","+cards[2] : "") + (cards.length>3 ? ","+cards[3] : "")
+            + (cards.length>4 ? ","+cards[4] : "") + (cards.length>5 ? ","+cards[5] : "") + (cards.length>6 ? ","+cards[6] : "") + (cards.length>7 ? ","+cards[7] : "")
+            + (cards.length>8 ? ","+cards[8] : "") + (cards.length>9 ? ","+cards[9] : "") + (cards.length>10 ? ","+cards[10] : "") + (cards.length>11 ? ","+cards[11] : "");
+    }
+    // The order shown: the saved one, or the one a held card has made.
+    property <string> saved:root.key(CardSort.cards);
+    property <string> moved;
+    property <string> order:CardSort.lifted=="" ? root.saved : root.moved;
+    property <[FlowRect]> rects:CardSort.flow(root.saved,root.order,root.span,root.gap,root.heights);
+    property <length> extent:CardSort.flow-height(root.order,root.span,root.gap,root.heights);
+    // The held card: its place when lifted, the pointer then and now, the
+    // scroll then, and where it hangs now.
+    property <FlowRect> from;
+    property <length> grab-x; property <length> grab-y;
+    property <length> pointer-x; property <length> pointer-y;
+    property <length> grab-scroll;
+    property <FlowRect> hangs:{x:root.from.x + root.pointer-x - root.grab-x,y:root.from.y + root.pointer-y - root.grab-y + root.grab-scroll - view.viewport-y,width:root.from.width,height:root.from.height};
+    // _aimed and _makeWay: an order taken once it has been aimed at a while.
+    property <string> aimed;
+    property <duration> aimed-at;
+    // Let go: the card flies to its place before the order is saved.
+    property <bool> settling;
+    property <int> held-index:-1;
+    // The scrollbar and the badges' overhang stand in the page's margin.
+    property <length> box-x:max(0px,(root.width - 14px - root.span)/2);
+    property <length> lifted-top:root.hangs.y + view.viewport-y;
+    property <length> over:CardSort.lifted=="" || root.settling ? 0px : root.lifted-top<0px ? max(root.lifted-top,-20px) : root.lifted-top+root.hangs.height>root.height ? min(root.lifted-top+root.hangs.height - root.height,20px) : 0px;
+    init=>{CardSort.viewport=0px;if !CardSort.services && Dash.shown-count != 0 {Dash.shown-count=0;Dash.watch();}}
+    function hold(index:int,card:string,x:length,y:length) {
+        if CardSort.lifted!="" || CardSort.leaving!="" || CardSort.entering!="" {return;}
+        root.from=root.rects[index];root.held-index=index;
+        root.grab-x=x;root.grab-y=y;root.pointer-x=x;root.pointer-y=y;root.grab-scroll=view.viewport-y;
+        root.moved=root.saved;root.aimed="";root.settling=false;
+        CardSort.lifted=card;
+    }
+    function follow(x:length,y:length) {
+        if CardSort.lifted=="" || root.settling {return;}
+        root.pointer-x=x;root.pointer-y=y;
+        root.aim();
+    }
+    function aim() {
+        if CardSort.lifted=="" || root.settling {return;}
+        root.aim-at(CardSort.aim(root.order,CardSort.lifted,root.hangs,root.span,root.gap,root.heights));
+    }
+    function aim-at(nearest:string) {
+        if nearest==root.order {root.aimed="";}
+        else if nearest!=root.aimed {root.aimed=nearest;root.aimed-at=animation-tick();}
+    }
+    function drop() {
+        if CardSort.lifted=="" || root.settling {return;}
+        if root.aimed!="" {root.moved=root.aimed;root.aimed="";}
+        root.settling=true;
+    }
+    function settle() {
+        if root.moved!=root.saved {CardSort.edit("order",root.moved,0);}
+        root.settling=false;CardSort.lifted="";root.held-index=-1;
+    }
+    function scroll(to:length) {view.viewport-y=clamp(to,min(0px,view.visible-height - view.viewport-height),0px);}
+    Timer {interval:20ms;running:root.aimed!="" && !root.settling;triggered=>{if animation-tick() - root.aimed-at>=150ms {root.moved=root.aimed;root.aimed="";}}}
+    // EdgeDraggingAutoScroller.
+    Timer {interval:20ms;running:root.over!=0px;triggered=>{root.scroll(view.viewport-y - root.over);root.aim();}}
+    Timer {interval:300ms;running:root.settling;triggered=>{root.settle();}}
+    property <bool> revealing;
+    property <string> entering:CardSort.entering;
+    changed entering=>{if root.entering!="" {root.revealing=true;}}
+    Timer {interval:20ms;running:root.revealing;triggered=>{root.scroll(view.visible-height - view.viewport-height);}}
+    Timer {interval:480ms;running:root.revealing;triggered=>{root.revealing=false;}}
+    Timer {interval:30ms;running:CardSort.entering!="";triggered=>{CardSort.entering="";}}
+    Timer {interval:460ms;running:CardSort.leaving!="";triggered=>{CardSort.part();}}
+    Timer {interval:40ms;running:CardSort.editing;triggered=>{CardSort.phase=mod(animation-tick(),3.6s)/3.6s;}}
+    view := ScrollView {
+        x:0px;width:root.width+14px;height:100%;
+        changed viewport-y=>{CardSort.viewport=self.viewport-y;}
+        VerticalLayout {alignment:start;padding-bottom:Sheets.foot;
+            Rectangle {
+                property <length> shown:root.extent;
+                animate shown {duration:CardSort.editing ? 400ms : 0ms;easing:cubic-bezier(0.2,0.9,0.3,1);}
+                height:self.shown;
+                for card[index] in CardSort.cards: slot := Rectangle {
+                    property <FlowRect> place:root.rects[index];
+                    property <bool> held:CardSort.lifted==card;
+                    property <bool> gone:CardSort.leaving==card || CardSort.entering==card;
+                    property <float> appear:self.gone ? 0 : 1;
+                    animate appear {duration:200ms;delay:slot.gone ? 0ms : 120ms;easing:cubic-bezier(0.215,0.61,0.355,1);}
+                    // flow.dart _wideCardSway: a card a row wide sways less.
+                    property <float> sway:card=="currentOutbound" || card=="networkSpeed" || card=="outboundMode" || card=="networkTakeover" ? 0.5 : 1;
+                    property <length> bob:CardSort.editing && !self.held ? 1.25px*self.sway*cos(CardSort.phase*360deg*(mod(index,3)==0 ? 6 : mod(index,3)==1 ? 7 : 5) + index*97.4deg) : 0px;
+                    // The place glides; the bob rides on top, apart from it.
+                    property <length> left:self.place.x;
+                    property <length> top:self.place.y;
+                    property <length> wide:self.place.width;
+                    property <length> tall:self.place.height;
+                    animate left, top, wide, tall {duration:CardSort.editing && !slot.gone ? 400ms : 0ms;easing:cubic-bezier(0.2,0.9,0.3,1);}
+                    x:root.box-x + self.left;y:self.top + self.bob;width:self.wide;height:self.tall;
+                    opacity:self.appear;
+                    // Hidden, not gone: its touch area keeps the drag.
+                    FlowCard {width:100%;height:100%;visible:!slot.held;card:card;state:root.state;uptime:root.uptime;compact:root.compact;gap:root.gap;
+                        service-columns:self.width>=290px*root.scale ? 2 : 1;act(kind,value)=>{root.act(kind,value);}}
+                    // AbsorbPointer and the drag recognizers.
+                    if CardSort.editing: TouchArea {
+                        width:100%;height:100%;mouse-cursor:self.pressed ? grabbing : grab;
+                        moved=>{root.follow(self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}
+                        pointer-event(event)=>{
+                            if event.kind==PointerEventKind.down && event.button==PointerEventButton.left {root.hold(index,card,self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}
+                            if event.kind==PointerEventKind.cancel {CardSort.cancel();}
+                            if event.kind==PointerEventKind.up && event.button==PointerEventButton.left {root.drop();}
+                        }
+                    }
+                    if CardSort.editing && card!="currentOutbound" && !slot.held: EditBadge {x:parent.width - 20px;y:-6px;icon:@image-url("icons/minus.svg");ink:LiveColors.error;
+                        label:@tr("移除")+" "+CardSort.label(card);clicked=>{CardSort.remove(card);}}
+                    if CardSort.editing && card=="currentOutbound" && !slot.held: EditBadge {x:parent.width - 20px;y:-6px;icon:@image-url("icons/sliders.svg");label:@tr("状态卡设置");clicked=>{root.act("status-settings","");}}
+                    if CardSort.editing && card=="memoryInfo" && !slot.held: EditBadge {x:parent.width - 20px - 44px;y:-6px;icon:@image-url("icons/sliders.svg");label:@tr("内存卡设置");clicked=>{root.act("memory-settings","");}}
+                }
+            }
+            // _addable: two to a row.
+            if CardSort.editing && CardSort.addable.length>0: HorizontalLayout {alignment:start;padding-left:root.box-x;
+                VerticalLayout {width:root.span;padding-top:14px;spacing:8px;
+                    HorizontalLayout {padding:8px;padding-top:4px;padding-bottom:2px;Caption {text:@tr("可添加");font-weight:600;}}
+                    for row in ceil(CardSort.addable.length/2): HorizontalLayout {spacing:root.gap;
+                        AddCardRow {horizontal-stretch:1;card:CardSort.addable[row*2];fill:Theme.card;text:Theme.text;muted:Theme.muted;accent:Theme.accent;on-accent:Theme.on-accent;}
+                        if row*2+1<CardSort.addable.length: AddCardRow {horizontal-stretch:1;card:CardSort.addable[row*2+1];fill:Theme.card;text:Theme.text;muted:Theme.muted;accent:Theme.accent;on-accent:Theme.on-accent;}
+                        if row*2+1>=CardSort.addable.length: Rectangle {horizontal-stretch:1;}
+                    }
+                }
+            }
+            Rectangle {height:CardSort.editing ? 16px : 0px;}
+        }
+    }
+    // The held card rides over the rest, and flies to its place when let go.
+    if CardSort.lifted!="" && root.held-index>=0: Rectangle {
+        property <FlowRect> at:root.settling ? root.rects[root.held-index] : root.hangs;
+        property <length> left:root.box-x + self.at.x;
+        property <length> top:self.at.y + view.viewport-y;
+        property <length> wide:self.at.width;
+        property <length> tall:self.at.height;
+        animate left, top, wide, tall {duration:root.settling ? 280ms : 0ms;easing:cubic-bezier(0.2,0.9,0.3,1);}
+        x:self.left;y:self.top;width:self.wide;height:self.tall;
+        drop-shadow-color:#00000038;drop-shadow-blur:24px;drop-shadow-offset-y:10px;border-radius:24px;
+        FlowCard {width:100%;height:100%;card:CardSort.lifted;state:root.state;uptime:root.uptime;compact:root.compact;gap:root.gap;
+            service-columns:self.width>=290px*root.scale ? 2 : 1;}
+    }
 }
 // dashboard.dart _MobileDashboard and edit.dart DashboardEditor: the chosen
 // cards in one column. While editing each bobs in place, wears a remove badge
@@ -1097,7 +1298,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { Motion, DockCell, ElasticState, CardSort, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { Motion, DockCell, ElasticState, CardSort, FlowRect, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 export component AppWindow inherits Window {
     // WindowCaptionController.togglePin: for this run only.
     in-out property <bool> window-pinned;
@@ -2624,7 +2825,7 @@ export component AppWindow inherits Window {
                     pill-text := Text { x:38px; height:parent.height; text:root.live-pill-text; vertical-alignment:center; font-weight:600; color:root.live-pill-color; }
                     TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
                 }
-                if root.page == 0 && (root.dashboard-mobile || root.dashboard-columns == 4) && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
+                if root.page == 0 && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
             }
             if root.page == 4: HorizontalLayout {
                 spacing: 8px;
@@ -2632,9 +2833,11 @@ export component AppWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
             }
 
-            // dashboard.dart _DesktopDashboard: four columns whose tables fill the
-            // window; a window too short for the tables, and every two column one,
-            // gets the summary cards, so no list scrolls inside a page that scrolls.
+            // dashboard.dart: a phone lists the saved cards, a mid-width window
+            // flows them into two columns, and _DesktopDashboard's four columns
+            // keep a fixed grid whose tables fill the window; one too short for
+            // the tables gets the summary cards, so no list scrolls inside a page
+            // that scrolls.
             if root.page == 0 && root.dashboard-mobile: MobileDashboard {
                 vertical-stretch:1;gap:root.narrow ? 8px : 12px;uptime:root.uptime;
                 state:{suspended:root.on-demand-suspended,busy:root.busy,setup:root.needs-setup,connected:root.connected,mode:root.mode,system-proxy:root.system-proxy,tun:root.tun,ip:root.local-ip,port:root.proxy-port,
@@ -2642,16 +2845,24 @@ export component AppWindow inherits Window {
                 init=>{root.dashboard-tables=false;}
                 act(kind,value)=>{root.dashboard-act(kind,value);}
             }
-            if root.page == 0 && !root.dashboard-mobile: dashboard-scroll := ScrollView {
+            if root.page == 0 && !root.dashboard-mobile && root.dashboard-columns == 2: FlowDashboard {
+                vertical-stretch:1;gap:root.dashboard-gap;span:root.dashboard-span;compact:root.dashboard-compact;uptime:root.uptime;scale:root.dashboard-grow;
+                heights:[root.dashboard-top,root.dashboard-control,root.dashboard-middle,root.dashboard-summary-min];
+                state:{suspended:root.on-demand-suspended,busy:root.busy,setup:root.needs-setup,connected:root.connected,mode:root.mode,system-proxy:root.system-proxy,tun:root.tun,ip:root.local-ip,port:root.proxy-port,
+                    connections:root.connection-count,recent:root.recent-count,dns:root.dns-count,groups:root.group-summary,timeouts:root.group-timeouts,recording:root.traffic-statistics};
+                init=>{root.dashboard-tables=false;}
+                act(kind,value)=>{root.dashboard-act(kind,value);}
+            }
+            if root.page == 0 && !root.dashboard-mobile && root.dashboard-columns == 4: dashboard-scroll := ScrollView {
                 VerticalLayout {
                     page := Rectangle {
-                        property <length> control-y:(root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-top + root.dashboard-gap);
-                        property <length> middle-y:self.control-y + (root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-control + root.dashboard-gap);
-                        property <length> lists-y:self.middle-y + (root.dashboard-columns==2 ? 2 : 1)*(root.dashboard-middle + root.dashboard-gap);
+                        property <length> control-y:(root.dashboard-top + root.dashboard-gap);
+                        property <length> middle-y:self.control-y + (root.dashboard-control + root.dashboard-gap);
+                        property <length> lists-y:self.middle-y + (root.dashboard-middle + root.dashboard-gap);
                         // A pixel short, or rounding shows a scrollbar.
                         property <length> room:dashboard-scroll.visible-height - self.lists-y - 1px;
-                        property <bool> tables:root.dashboard-columns==4 && self.room>=root.dashboard-tables-min;
-                        property <length> lists-height:self.tables || root.dashboard-columns==4 ? max(root.dashboard-summary-min,self.room) : root.dashboard-summary-min;
+                        property <bool> tables:self.room>=root.dashboard-tables-min;
+                        property <length> lists-height:max(root.dashboard-summary-min,self.room);
                         property <length> table-width:(root.dashboard-span - root.dashboard-gap)*0.6;
                         changed tables=>{root.dashboard-tables=self.tables;}
                         init=>{root.dashboard-tables=self.tables;}
@@ -2664,26 +2875,26 @@ export component AppWindow inherits Window {
                                 choose-mode(mode)=>{root.dashboard-act("mode",mode);}
                                 switch-profile=>{root.dashboard-act("switch-profile","");}
                             }
-                            SpeedCard {upload:true;x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
-                            SpeedCard {upload:false;x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
+                            SpeedCard {upload:true;x:2*(root.dashboard-column + root.dashboard-gap);y:0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
+                            SpeedCard {upload:false;x:3*(root.dashboard-column + root.dashboard-gap);y:0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
                             ModeBar {x:0px;y:page.control-y;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-control;compact:root.dashboard-compact;
                                 mode:root.mode;enabled:root.connected && !root.busy;choose(mode)=>{if mode!=root.mode {root.set-mode(mode);}}
                             }
-                            TakeoverTile {x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
+                            TakeoverTile {x:2*(root.dashboard-column + root.dashboard-gap);y:page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
                                 icon:@image-url("icons/shuffle.svg");title:@tr("系统代理");on:root.proxy-port=="—" ? @tr("已开启") : @tr("端口 {}", root.proxy-port);
                                 checked:root.system-proxy;enabled:!root.busy;toggled=>{root.action("system-proxy");}
                             }
-                            TakeoverTile {x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? page.control-y + root.dashboard-control + root.dashboard-gap : page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
+                            TakeoverTile {x:3*(root.dashboard-column + root.dashboard-gap);y:page.control-y;width:root.dashboard-column;height:root.dashboard-control;compact:root.dashboard-compact;
                                 icon:@image-url("icons/vpn.svg");title:@tr("虚拟网卡");on:@tr("已开启");
                                 checked:root.tun;enabled:root.connected && !root.busy;toggled=>{root.action("tun");}
                             }
                             // _DesktopDashboard: the third row is dashboardSlots; an edit
                             // replaces its cards in place and dims the rest.
                             for slot[i] in CardSort.slots: Rectangle {
-                                x:(root.dashboard-columns==2 ? mod(i,2) : i)*(root.dashboard-column + root.dashboard-gap);
-                                y:root.dashboard-columns==2 ? page.middle-y + floor(i/2)*(root.dashboard-middle + root.dashboard-gap) : page.middle-y;
+                                x:i*(root.dashboard-column + root.dashboard-gap);
+                                y:page.middle-y;
                                 width:root.dashboard-column;height:root.dashboard-middle;
-                                SlotCard {card:slot;compact:root.dashboard-compact;service-columns:root.dashboard-columns==2 || root.dashboard-column>=290px*root.dashboard-grow ? 2 : 1;
+                                SlotCard {card:slot;compact:root.dashboard-compact;service-columns:root.dashboard-column>=290px*root.dashboard-grow ? 2 : 1;
                                     ip:root.local-ip;port:root.proxy-port;busy:root.busy;recording:root.traffic-statistics;act(kind,value)=>{root.dashboard-act(kind,value);}}
                                 if root.slot-editing: TouchArea {}
                                 if root.slot-editing: EditBadge {x:parent.width - 20px;y:-6px;label:@tr("替换「{}」",CardSort.label(slot));clicked=>{root.open-slot-sheet(i);}}
@@ -2743,12 +2954,12 @@ export component AppWindow inherits Window {
                                 }
                             }
                             // _Dimmed and the status card's AbsorbPointer.
-                            if root.dashboard-columns==4: Rectangle {x:0px;y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;
+                            Rectangle {x:0px;y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;
                                 if root.slot-editing: TouchArea {}
                             }
-                            if root.dashboard-columns==4: Dimmed {x:2*(root.dashboard-column + root.dashboard-gap);y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;dimmed:root.slot-editing;}
-                            if root.dashboard-columns==4: Dimmed {x:0px;y:page.control-y;width:root.dashboard-span;height:root.dashboard-control;dimmed:root.slot-editing;}
-                            if root.dashboard-columns==4: Dimmed {x:0px;y:page.lists-y;width:root.dashboard-span;height:page.lists-height;dimmed:root.slot-editing;}
+                            Dimmed {x:2*(root.dashboard-column + root.dashboard-gap);y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;dimmed:root.slot-editing;}
+                            Dimmed {x:0px;y:page.control-y;width:root.dashboard-span;height:root.dashboard-control;dimmed:root.slot-editing;}
+                            Dimmed {x:0px;y:page.lists-y;width:root.dashboard-span;height:page.lists-height;dimmed:root.slot-editing;}
                             // StatusSettingsBadge: the status card is never replaced, so
                             // it wears its settings where the others wear the swap.
                             if root.slot-editing: EditBadge {x:root.dashboard-column*2 + root.dashboard-gap - 20px;y:-6px;icon:@image-url("icons/sliders.svg");label:@tr("状态卡设置");clicked=>{root.open-status-settings();}}

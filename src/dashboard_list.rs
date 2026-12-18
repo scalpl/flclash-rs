@@ -4,9 +4,13 @@
 //! cards themselves are `ui/app.slint` MobileCard. The wide window's third
 //! row is v0.9.6 `dashboardSlots`: four of five cards, each replaced in place.
 //!
+//! A two column window flows the same saved list: v0.9.6 `grid.dart`
+//! (fillsRow, gridRowHeight, dashboardFlowRows, dashboardFlowLayout) and
+//! `flow.dart` (_coverOf, _follow: where a held card is aimed).
+//!
 //! The VPN switch is Android's: it keeps its place in the saved list, as
 //! upstream keeps the cards a platform cannot show, and is never shown.
-use crate::{AppWindow, CardSort};
+use crate::{AppWindow, CardSort, FlowRect};
 use serde::{Deserialize, Serialize};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -115,6 +119,100 @@ impl Cards {
     }
 }
 
+/// fillsRow: the cards a row of two columns wide.
+pub fn fills_row(card: &str) -> bool {
+    matches!(card, OUTBOUND | "networkSpeed" | "outboundMode" | VPN | "networkTakeover")
+}
+
+/// DashboardRowHeights: top, control, middle and summary.
+pub type Heights = [f32; 4];
+
+/// gridRowHeight.
+fn row_height(card: &str, heights: &Heights) -> f32 {
+    match card {
+        OUTBOUND | "networkSpeed" => heights[0],
+        "outboundMode" | VPN | "networkTakeover" => heights[1],
+        "proxyGroups" | "connectionStats" => heights[3],
+        _ => heights[2],
+    }
+}
+
+/// dashboardFlowRows: a card half a row wide sits beside the earlier one
+/// still without a partner, whatever rows lie between.
+pub fn flow_rows<S: AsRef<str>>(cards: &[S]) -> Vec<Vec<usize>> {
+    let mut rows: Vec<Vec<usize>> = Vec::new();
+    let mut unpaired: Option<usize> = None;
+    for (index, card) in cards.iter().enumerate() {
+        if fills_row(card.as_ref()) {
+            rows.push(vec![index]);
+        } else if let Some(row) = unpaired.take() {
+            rows[row].push(index);
+        } else {
+            unpaired = Some(rows.len());
+            rows.push(vec![index]);
+        }
+    }
+    rows
+}
+
+/// A card's place: x, y, width and height.
+pub type Place = [f32; 4];
+
+/// dashboardFlowLayout with two columns: each card's place, in the order
+/// given, and the height they take.
+pub fn flow_layout<S: AsRef<str>>(cards: &[S], width: f32, gap: f32, heights: &Heights) -> (Vec<Place>, f32) {
+    let mut places = vec![[0.0; 4]; cards.len()];
+    let half = (width - gap) / 2.0;
+    let mut top = 0.0;
+    for row in flow_rows(cards) {
+        let height = row.iter().map(|&i| row_height(cards[i].as_ref(), heights)).fold(0.0, f32::max);
+        if fills_row(cards[row[0]].as_ref()) {
+            places[row[0]] = [0.0, top, width, height];
+        } else {
+            places[row[0]] = [0.0, top, half, height];
+            if let Some(&second) = row.get(1) {
+                places[second] = [half + gap, top, half, height];
+            }
+        }
+        top += height + gap;
+    }
+    (places, (top - gap).max(0.0))
+}
+
+/// _coverOf: how much two places lie over each other, as a share of what
+/// they cover together.
+fn cover(a: &Place, b: &Place) -> f32 {
+    let width = (a[0] + a[2]).min(b[0] + b[2]) - a[0].max(b[0]);
+    let height = (a[1] + a[3]).min(b[1] + b[3]) - a[1].max(b[1]);
+    if width <= 0.0 || height <= 0.0 {
+        return 0.0;
+    }
+    let shared = width * height;
+    shared / (a[2] * a[3] + b[2] * b[3] - shared)
+}
+
+/// _follow: the order whose place for the held card it covers most, the
+/// order as it is unless another is better. Two columns seat a card beside
+/// an earlier one, so the order is the one the rows read in.
+pub fn aim(cards: &[String], held: &str, hangs: &Place, width: f32, gap: f32, heights: &Heights) -> Vec<String> {
+    let Some(at) = cards.iter().position(|c| c == held) else { return cards.to_vec() };
+    let mut nearest = cards.to_vec();
+    let mut best = cover(hangs, &flow_layout(cards, width, gap, heights).0[at]);
+    let others: Vec<&String> = cards.iter().filter(|c| *c != held).collect();
+    for index in 0..=others.len() {
+        let mut placed = others.clone();
+        placed.insert(index, &cards[at]);
+        let order: Vec<String> = flow_rows(&placed).into_iter().flatten().map(|i| placed[i].clone()).collect();
+        let place = flow_layout(&order, width, gap, heights).0[order.iter().position(|c| c == held).unwrap()];
+        let covered = cover(hangs, &place);
+        if covered - best > 1e-6 {
+            nearest = order;
+            best = covered;
+        }
+    }
+    nearest
+}
+
 /// appSetting.dashboardSlots: the cards of the wide window's third row.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
@@ -211,6 +309,28 @@ pub fn apply(window: &AppWindow, cards: &Cards) {
 /// `save` gets the shown cards after every edit.
 pub fn install(window: &AppWindow, cards: &Cards, save: impl Fn(Vec<String>) + 'static) {
     let weak = window.as_weak();
+    let sort = window.global::<CardSort>();
+    let names = |key: &SharedString| key.split(',').filter(|c| !c.is_empty()).map(String::from).collect::<Vec<_>>();
+    let heights = |h: ModelRc<f32>| -> Heights { std::array::from_fn(|i| h.row_data(i).unwrap_or_default()) };
+    sort.on_flow(move |cards, order, width, gap, h| {
+        let order = names(&order);
+        let (places, _) = flow_layout(&order, width, gap, &heights(h));
+        let rects: Vec<FlowRect> = names(&cards)
+            .iter()
+            .map(|card| {
+                let p = order.iter().position(|c| c == card).map(|i| places[i]).unwrap_or_default();
+                FlowRect { x: p[0], y: p[1], width: p[2], height: p[3] }
+            })
+            .collect();
+        ModelRc::new(VecModel::from(rects))
+    });
+    sort.on_flow_height(move |order, width, gap, h| flow_layout(&names(&order), width, gap, &heights(h)).1);
+    sort.on_aim(move |order, held, hangs, width, gap, h| {
+        let hangs = [hangs.x, hangs.y, hangs.width, hangs.height];
+        aim(&names(&order), &held, &hangs, width, gap, &heights(h)).join(",").into()
+    });
+    sort.on_split(move |key| ModelRc::new(VecModel::from(names(&key).into_iter().map(SharedString::from).collect::<Vec<_>>())));
+    let weak = window.as_weak();
     window.global::<CardSort>().on_edit(move |action, card, to| {
         let Some(window) = weak.upgrade() else { return };
         let list = window.global::<CardSort>();
@@ -225,6 +345,23 @@ pub fn install(window: &AppWindow, cards: &Cards, save: impl Fn(Vec<String>) + '
             ("move", Some(at)) => {
                 let card = cards.remove(at);
                 cards.insert((to.max(0) as usize).min(cards.row_count()), card);
+            }
+            // The two columns' order, held to the same cards: each moved
+            // where it goes, so the cards that stay keep their state.
+            ("order", None) => {
+                let order: Vec<&str> = card.split(',').filter(|c| !c.is_empty()).collect();
+                let now: Vec<SharedString> = cards.iter().collect();
+                if order.len() != now.len() || !order.iter().all(|c| now.iter().any(|n| n == c)) {
+                    return;
+                }
+                for (index, want) in order.iter().enumerate() {
+                    if cards.row_data(index).is_some_and(|c| c == *want) {
+                        continue;
+                    }
+                    let from = (index..cards.row_count()).find(|&i| cards.row_data(i).is_some_and(|c| c == *want)).unwrap();
+                    let moved = cards.remove(from);
+                    cards.insert(index, moved);
+                }
             }
             _ => return,
         }
@@ -256,6 +393,45 @@ mod tests {
         assert_eq!(serde_json::from_str::<Cards>("null").unwrap(), Cards::default());
         assert_eq!(serde_json::from_str::<Cards>(r#"["currentOutbound",3]"#).unwrap().0, ["currentOutbound"]);
         assert_eq!(read(&["currentOutbound", "usageToday"]), ["currentOutbound", "usageToday"]);
+    }
+
+    const HEIGHTS: Heights = [208.0, 64.0, 176.0, 120.0];
+
+    fn strings(names: &[&str]) -> Vec<String> {
+        names.iter().map(|n| n.to_string()).collect()
+    }
+
+    #[test]
+    fn two_columns_pair_half_cards_as_upstream() {
+        // A half card sits beside the earlier unpaired one across a wide row.
+        assert_eq!(flow_rows(&["profiles", "networkSpeed", "memoryInfo", "intranetIp"]), [vec![0, 2], vec![1], vec![3]]);
+        let (places, height) = flow_layout(&["currentOutbound", "profiles", "proxyGroups", "connectionStats"], 814.0, 14.0, &HEIGHTS);
+        assert_eq!(places[0], [0.0, 0.0, 814.0, 208.0]);
+        // A row is as tall as its tallest card.
+        assert_eq!(places[1], [0.0, 222.0, 400.0, 176.0]);
+        assert_eq!(places[2], [414.0, 222.0, 400.0, 176.0]);
+        assert_eq!(places[3], [0.0, 412.0, 400.0, 120.0]);
+        assert_eq!(height, 532.0);
+        assert_eq!(flow_layout::<&str>(&[], 814.0, 14.0, &HEIGHTS).1, 0.0);
+    }
+
+    #[test]
+    fn a_held_card_goes_where_it_covers_most() {
+        let cards = strings(&["currentOutbound", "networkSpeed", "profiles", "memoryInfo"]);
+        let (places, _) = flow_layout(&cards, 814.0, 14.0, &HEIGHTS);
+        // Where it stands, or barely moved, it stays.
+        assert_eq!(aim(&cards, "memoryInfo", &places[3], 814.0, 14.0, &HEIGHTS), cards);
+        let mut nudged = places[3];
+        nudged[0] -= 60.0;
+        assert_eq!(aim(&cards, "memoryInfo", &nudged, 814.0, 14.0, &HEIGHTS), cards);
+        // Over the profiles card's place it takes it, the rows read in order.
+        assert_eq!(aim(&cards, "memoryInfo", &places[2], 814.0, 14.0, &HEIGHTS), strings(&["currentOutbound", "networkSpeed", "memoryInfo", "profiles"]));
+        // A wide card over the first row goes first.
+        assert_eq!(aim(&cards, "networkSpeed", &places[0], 814.0, 14.0, &HEIGHTS), strings(&["networkSpeed", "currentOutbound", "profiles", "memoryInfo"]));
+        // A half card dropped above the wide ones opens a row there, and the
+        // next half card comes up beside it.
+        let hangs = [0.0, 0.0, 400.0, 176.0];
+        assert_eq!(aim(&cards, "memoryInfo", &hangs, 814.0, 14.0, &HEIGHTS), strings(&["memoryInfo", "profiles", "currentOutbound", "networkSpeed"]));
     }
 
     #[test]

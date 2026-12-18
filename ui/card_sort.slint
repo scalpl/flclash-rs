@@ -2,6 +2,9 @@ import { Appearance } from "appearance.slint";
 
 // The narrow window's cards (views/dashboard/dashboard.dart _MobileDashboard)
 // and their editor (edit.dart). src/dashboard_list.rs holds the saved list.
+// A card's place in the two columns.
+export struct FlowRect { x: length, y: length, width: length, height: length }
+
 export global CardSort {
     // The shown cards in order, by their upstream names, and those to add.
     in property <[string]> cards;
@@ -37,6 +40,18 @@ export global CardSort {
     in-out property <bool> settling;
     in-out property <length> offset;
     in-out property <int> to;
+
+    // The two columns, orders given as names joined by commas: each of the
+    // cards placed as the second order lays them out (names, not the model,
+    // so a change of order is seen), their height, the order a held card
+    // hanging at a place aims at, and an order's names. The heights are the
+    // rows'.
+    pure callback flow(string, string, length, length, [length]) -> [FlowRect];
+    pure callback flow-height(string, length, length, [length]) -> length;
+    pure callback aim(string, string, FlowRect, length, length, [length]) -> string;
+    pure callback split(string) -> [string];
+    // The card held in the two columns, "" for none.
+    in-out property <string> lifted;
 
     // _Sway: one loop of 3.6 s.
     in-out property <float> phase;
@@ -116,6 +131,7 @@ export global CardSort {
     }
     /// Escape puts the held card back.
     public function cancel() -> bool {
+        if root.lifted != "" { root.lifted = ""; return true; }
         if root.from < 0 { return false; }
         root.from = -1;
         root.offset = 0px;

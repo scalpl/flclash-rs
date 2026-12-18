@@ -4662,7 +4662,7 @@ pub fn render_cards(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "cards-removing")?;
     settled("cards-removed")?;
     assert!(!shown().contains(&"outboundMode".to_string()));
-    assert_eq!(sort.get_addable().iter().collect::<Vec<_>>(), ["outboundMode"]);
+    assert_eq!(sort.get_addable().iter().collect::<Vec<_>>(), ["outboundMode", "usageToday"]);
     calls.borrow_mut().clear();
     for card in shown() {
         if card != list::OUTBOUND {
@@ -4672,7 +4672,10 @@ pub fn render_cards(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     }
     assert_eq!(shown(), [list::OUTBOUND]);
     assert!(!sort.get_services());
+    // The status card wears its settings where the others are removed.
     click(362.0, top(list::OUTBOUND) + 14.0);
+    settled("cards-status-settings")?;
+    assert!(app.invoke_escape_dialog());
     settled("cards-only-outbound")?;
     assert_eq!(shown(), [list::OUTBOUND]);
     surface.set_size(PhysicalSize::new(380, 740));
@@ -4733,6 +4736,83 @@ pub fn render_cards(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         settled(&format!("cards-editing-{code}"))?;
         sort.set_editing(false);
     }
+    // _FlowDashboard: the same cards in two columns, and their editor.
+    app.set_locale("zh".into());
+    crate::i18n::select("zh");
+    slint::select_bundled_translation("").unwrap();
+    let global = app.global::<crate::I18n>();
+    global.set_revision(global.get_revision() + 1);
+    let mut every = list::Cards::default().shown();
+    every.push("memoryInfo".into());
+    let every = list::Cards::read(&Some(every));
+    *saved.borrow_mut() = every.clone();
+    list::apply(&app, &every);
+    surface.set_size(PhysicalSize::new(1000, 1400));
+    settled("flow")?;
+    assert_eq!(app.get_dashboard_columns(), 2);
+    assert!(!app.get_dashboard_mobile());
+    sort.set_editing(true);
+    settled("flow-editing")?;
+    // The memory card, held over the LAN card's place, takes it once it has
+    // hung there; the cards make way, and the order the rows read in is saved.
+    let (x, y) = (236.0 + 375.0 + 120.0, 85.0 + 980.0 + 60.0);
+    // The badges answer while editing.
+    click(236.0 + 736.0 - 7.0 - 44.0, 85.0 + 980.0);
+    settled("flow-memory-settings")?;
+    let opened = app.invoke_escape_dialog();
+    settled("flow-memory-settings-closed")?;
+    assert!(opened, "the memory card's settings open from its badge");
+    event("move", x, y);
+    event("down", x, y);
+    frame(&app, &surface, dir, "flow-pressed")?;
+    let pressed = sort.get_lifted();
+    wait(300);
+    frame(&app, &surface, dir, "flow-pressed")?;
+    assert_eq!(sort.get_lifted(), "memoryInfo", "at once {pressed:?}");
+    for step in 1..=8 {
+        event("move", x - 375.0 * step as f32 / 8.0, y - 380.0 * step as f32 / 8.0);
+    }
+    wait(60);
+    frame(&app, &surface, dir, "flow-held")?;
+    settled("flow-made-way")?;
+    assert_eq!(shown()[4], "intranetIp", "the order waits for the drop");
+    event("up", x - 375.0, y - 380.0);
+    settled("flow-dropped")?;
+    assert_eq!(shown()[4..], ["memoryInfo", "intranetIp", "serviceStatus", "profiles", "proxyGroups", "connectionStats"]);
+    assert_eq!(saved.borrow().shown(), shown());
+    // A wide card above the first row goes first; Escape puts one back.
+    let y = 85.0 + 222.0 + 100.0;
+    event("move", 500.0, y);
+    event("down", 500.0, y);
+    event("move", 500.0, y - 200.0);
+    event("move", 500.0, y - 222.0);
+    settled("flow-wide-held")?;
+    event("up", 500.0, y - 222.0);
+    settled("flow-wide-dropped")?;
+    assert_eq!(shown()[..2], ["networkSpeed", "currentOutbound"]);
+    event("move", 500.0, y);
+    event("down", 500.0, y);
+    event("move", 500.0, y + 400.0);
+    settled("flow-escape-held")?;
+    assert!(app.invoke_escape_back());
+    event("up", 500.0, y + 400.0);
+    settled("flow-put-back")?;
+    assert_eq!(shown()[..2], ["networkSpeed", "currentOutbound"]);
+    assert!(sort.get_editing());
+    // Removing the LAN card, now beside the memory card, closes its gap; the
+    // addable ones sit two to a row.
+    click(236.0 + 736.0 - 7.0, 85.0 + 600.0 - 0.0);
+    frame(&app, &surface, dir, "flow-removing")?;
+    settled("flow-removed")?;
+    assert!(!shown().contains(&"intranetIp".to_string()), "{:?}", shown());
+    assert_eq!(sort.get_addable().iter().collect::<Vec<_>>(), ["intranetIp", "usageToday"]);
+    app.set_dark(true);
+    settled("flow-editing-dark")?;
+    app.set_dark(false);
+    sort.set_editing(false);
+    surface.set_size(PhysicalSize::new(1000, 740));
+    settled("flow-window")?;
+
     // A wider window has no editor.
     sort.set_editing(true);
     surface.set_size(PhysicalSize::new(1176, 816));
