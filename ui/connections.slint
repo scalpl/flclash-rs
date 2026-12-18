@@ -9,6 +9,7 @@ import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
 import { BannerLayer } from "banners.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
+import { CaptureOverview } from "capture.slint";
 
 /// A row: a minute header when `minute` is set, else a connection.
 export struct ConnLabel { text:string, error:bool }
@@ -405,12 +406,9 @@ export component ConnectionsView inherits Rectangle {
         }
     }
     // RequestsDetailPane beside the list, or the selection's side sheet.
-    if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.card;
-        // requests_detail_pane.dart: nothing picked yet.
-        if root.selected-id == "": VerticalLayout {alignment:center;spacing:6px;padding:24px;
-            Text {text:root.dns ? @tr("选择一次查询") : @tr("选择一条连接");color:root.ink;horizontal-alignment:center;wrap:word-wrap;font-size:16px * Appearance.text-scale;font-weight:600;}
-            Text {text:root.dns ? @tr("这里会显示它的应答、上游，以及相关的连接") : @tr("这里会显示它的时间线、HTTP 请求和连接信息");color:root.muted;horizontal-alignment:center;wrap:word-wrap;font-size:14px * Appearance.text-scale;}
-        }
+    if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.selected-id == "" ? transparent : root.card;
+        // requests_detail_pane.dart: nothing picked yet, the capture overview.
+        if root.selected-id == "": CaptureOverview {event(kind,a)=>{root.event("overview-" + kind,a,"");}}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=TouchArea {mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}}
             if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;

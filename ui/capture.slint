@@ -1,0 +1,265 @@
+// The requests page's capture overview (v0.9.6 views/connection/
+// capture_overview.dart, capture_hosts.dart): beside the list while nothing
+// is picked, the counts, the live throughput, how the recent connections left
+// and the hosts they went to. src/capture_overview.rs fills Capture.
+import { I18n } from "i18n.slint";
+import { Appearance } from "appearance.slint";
+import { Colors } from "configuration.slint";
+import { CardChip, CardHeader, CardSurface, Dash, LiveColors, Small } from "dashboard.slint";
+
+export struct CaptureHost { host: string, letter: string, exit: string, count: string, traffic: string, time: string, decrypted: bool, selected: bool }
+
+export global Capture {
+    in property <string> status;
+    in property <string> live: "—";
+    in property <string> live-total: "—";
+    in property <string> http: "—";
+    in property <string> rewritten: "—";
+    in property <string> dns: "—";
+    in property <string> dns-cache: "—";
+    in property <string> failures: "—";
+    in property <bool> failed;
+    in property <bool> available;
+    in property <int> recent;
+    in property <int> other;
+    in property <int> direct;
+    in property <int> blocked;
+    in property <string> http-mean: "—";
+    in property <string> http-success: "—";
+    in property <string> dns-mean: "—";
+    in property <string> dns-hit: "—";
+    in property <bool> by-traffic;
+    in property <[CaptureHost]> hosts;
+}
+
+// _Metric: a label, a figure and what it stands beside.
+component Metric inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> detail;
+    in property <bool> error;
+    in property <bool> small;
+    property <float> s: Appearance.text-scale;
+    border-radius: root.small ? 12px : 16px;
+    background: LiveColors.block;
+    VerticalLayout {
+        padding-left: root.small ? 10px : 12px; padding-right: self.padding-left;
+        alignment: center; spacing: 4px;
+        Small { text: root.label; }
+        Text { text: root.value; color: root.error ? LiveColors.error : Colors.text; font-size: (root.small ? 17px : 22px) * root.s; font-weight: 700; overflow: elide; min-width: 0px; }
+        Small { text: root.detail; }
+    }
+}
+
+// The routing bar's legend: a dot and its count.
+component Legend inherits HorizontalLayout {
+    in property <string> label;
+    in property <color> dot;
+    spacing: 4px;
+    Rectangle { width: 7px; Rectangle { y: (parent.height - 7px) / 2; width: 7px; height: 7px; border-radius: 3.5px; background: root.dot; } }
+    Small { text: root.label; }
+}
+
+// ConnectedButton of the hosts' sort.
+component SortButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> first;
+    callback clicked;
+    width: label-text.preferred-width + 24px;
+    border-radius: 15px;
+    background: root.selected ? Colors.accent : touch.has-hover ? LiveColors.inset : LiveColors.block;
+    label-text := Text { text: root.label; color: root.selected ? Colors.on-accent : Colors.text; font-size: 12px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    accessible-role: button; accessible-label: root.label; accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+}
+
+export component CaptureOverview inherits Rectangle {
+    callback event(string, string);
+    property <float> s: Appearance.text-scale;
+    property <length> gap: 12px;
+    property <length> summary-height: 32px + 126px * root.s;
+    property <length> quality-height: 32px + 166px * root.s;
+    property <length> top-height: root.summary-height + root.quality-height + 2 * root.gap;
+    property <length> row-height: 38px * root.s;
+    property <length> heading-height: 16px + 30px * root.s + 10px + 30px * root.s + 4px;
+    // _CaptureHostsState: a pane too short for three rows below the cards
+    // scrolls as a whole, the table at its full length.
+    property <bool> short: root.height < root.top-height + 42px + 60px * root.s + 3 * root.row-height;
+    property <length> table-height: root.heading-height + max(3, Capture.hosts.length) * root.row-height + 12px;
+    property <length> inner: hosts-card.width - 32px;
+    property <bool> shows-time: root.inner / root.s >= 510px;
+    property <bool> shows-exit: root.inner / root.s >= 390px;
+    property <length> count-width: 64px * root.s;
+    property <length> traffic-width: 88px * root.s;
+    property <length> time-width: root.shows-time ? 82px * root.s : 0px;
+    property <length> flexible: max(0px, root.inner - 16px - root.count-width - root.traffic-width - root.time-width);
+    property <length> host-width: root.shows-exit ? root.flexible * 2 / 3 : root.flexible;
+    property <length> exit-width: root.shows-exit ? root.flexible / 3 : 0px;
+
+    outer := Flickable {
+        viewport-height: root.short ? root.top-height + root.table-height : root.height;
+        interactive: root.short;
+        VerticalLayout {
+            width: outer.width; height: outer.viewport-height;
+            spacing: root.gap;
+            // _Summary.
+            CardSurface {
+                height: root.summary-height;
+                VerticalLayout {
+                    padding: 16px; spacing: 12px;
+                    CardHeader {
+                        icon: @image-url("icons/target.svg"); title: @tr("抓包概览");
+                        Rectangle { horizontal-stretch: 1; }
+                        CardChip { label: I18n.t(Capture.status); dot: true; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Metric { horizontal-stretch: 1; label: @tr("活跃连接"); value: Capture.live; detail: @tr("累计 {}", Capture.live-total); }
+                        Metric { horizontal-stretch: 1; label: @tr("HTTP 请求"); value: Capture.http; detail: @tr("已改写") + " " + Capture.rewritten; }
+                        Metric { horizontal-stretch: 1; label: @tr("DNS 查询"); value: Capture.dns; detail: @tr("缓存") + " " + Capture.dns-cache; }
+                        Metric { horizontal-stretch: 1; label: @tr("失败连接"); value: Capture.failures; detail: @tr("保留记录内"); error: Capture.failed; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: root.quality-height;
+                spacing: root.gap;
+                // _Throughput: the download and upload over one scale.
+                CardSurface {
+                    horizontal-stretch: 1; clip: true;
+                    for upload in [true, false]: Image {
+                        x: 1px; y: parent.height - self.height - 1px; width: parent.width - 2px; height: 72px * root.s;
+                        visible: Dash.connected;
+                        source: Dash.shared-chart(upload, self.width / 1px, self.height / 1px, 27, Dash.samples);
+                        colorize: upload ? LiveColors.series2 : Colors.accent;
+                    }
+                    VerticalLayout {
+                        padding: 16px; spacing: 6px; alignment: start;
+                        CardHeader {
+                            icon: @image-url("icons/arrow-down.svg"); title: @tr("实时吞吐");
+                            Small { horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center; text: Dash.connected ? @tr("峰值 {}", Dash.download-peak) : ""; }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px; alignment: start;
+                            Text { text: Dash.connected ? Dash.download : "—"; color: Colors.text; font-size: 30px * root.s; font-weight: 700; vertical-alignment: bottom; }
+                            if Dash.connected: Text { text: Dash.download-unit; color: Colors.muted; font-size: 14px * root.s; font-weight: 600; vertical-alignment: bottom; }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px; alignment: start;
+                            Image { width: 13px; source: @image-url("icons/arrow-down.svg"); colorize: Colors.accent; }
+                            Small { text: @tr("累计 {}", Dash.connected ? Dash.download-total : "—"); }
+                            Rectangle { width: 4px; }
+                            Image { width: 13px; source: @image-url("icons/arrow-up.svg"); colorize: Colors.muted; }
+                            Small { text: Dash.connected ? Dash.upload + " " + Dash.upload-unit : "—"; }
+                        }
+                    }
+                }
+                // _Routing: where the recent connections left, and how
+                // quickly HTTP and DNS answered.
+                CardSurface {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 16px; spacing: 9px;
+                        CardHeader {
+                            icon: @image-url("icons/connections.svg"); title: @tr("分流与质量");
+                            Small { horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center; text: Capture.available ? @tr("最近 {} 条连接", Capture.recent) : @tr("暂无数据"); }
+                        }
+                        HorizontalLayout {
+                            height: 9px; spacing: 3px;
+                            if Capture.other > 0: Rectangle { horizontal-stretch: Capture.other; min-width: 0px; border-radius: 4.5px; background: Colors.accent; }
+                            if Capture.direct > 0: Rectangle { horizontal-stretch: Capture.direct; min-width: 0px; border-radius: 4.5px; background: LiveColors.series2; }
+                            if Capture.blocked > 0: Rectangle { horizontal-stretch: Capture.blocked; min-width: 0px; border-radius: 4.5px; background: Colors.muted.with-alpha(0.45); }
+                        }
+                        HorizontalLayout {
+                            spacing: 14px; alignment: start;
+                            Legend { dot: Colors.accent; label: @tr("其他") + " " + (Capture.available ? "\{Capture.other}" : "—"); }
+                            Legend { dot: LiveColors.series2; label: @tr("直连") + " " + (Capture.available ? "\{Capture.direct}" : "—"); }
+                            Legend { dot: Colors.muted.with-alpha(0.45); label: @tr("拦截") + " " + (Capture.available ? "\{Capture.blocked}" : "—"); }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px; vertical-stretch: 1;
+                            Metric { small: true; horizontal-stretch: 1; label: @tr("HTTP 均时"); value: Capture.http-mean; detail: @tr("成功率") + " " + Capture.http-success; }
+                            Metric { small: true; horizontal-stretch: 1; label: @tr("DNS 均时"); value: Capture.dns-mean; detail: @tr("缓存命中") + " " + Capture.dns-hit; }
+                        }
+                    }
+                }
+            }
+            // CaptureHosts: the hosts of the recent connections; one narrows
+            // the list to it, again widens it.
+            hosts-card := CardSurface {
+                vertical-stretch: 1;
+                min-height: root.short ? root.table-height : 0px;
+                VerticalLayout {
+                    padding-left: 16px; padding-right: 16px; padding-top: 16px; padding-bottom: 12px; spacing: 0px;
+                    HorizontalLayout {
+                        height: 30px * root.s;
+                        VerticalLayout { alignment: center; CardHeader { icon: @image-url("icons/devices.svg"); title: @tr("热点主机"); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        HorizontalLayout {
+                            spacing: 2px;
+                            SortButton { first: true; label: @tr("按连接"); selected: !Capture.by-traffic; clicked => { root.event("sort", "count"); } }
+                            SortButton { label: @tr("按流量"); selected: Capture.by-traffic; clicked => { root.event("sort", "traffic"); } }
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    Rectangle {
+                        height: 30px * root.s; border-radius: 10px; background: LiveColors.block;
+                        HorizontalLayout {
+                            padding-left: 8px; padding-right: 8px;
+                            Text { width: root.host-width; text: @tr("主机"); color: Colors.muted; font-size: 12px * root.s; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                            if root.shows-exit: Text { width: root.exit-width; text: @tr("出口"); color: Colors.muted; font-size: 12px * root.s; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                            Text { width: root.count-width; text: @tr("连接"); color: Colors.muted; font-size: 12px * root.s; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                            Text { width: root.traffic-width; text: @tr("流量"); color: Colors.muted; font-size: 12px * root.s; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                            if root.shows-time: Text { width: root.time-width; text: @tr("握手"); color: Colors.muted; font-size: 12px * root.s; font-weight: 600; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                        }
+                    }
+                    Rectangle { height: 4px; }
+                    if Capture.hosts.length == 0: Rectangle {
+                        height: 3 * root.row-height;
+                        Small { text: @tr("暂无数据"); horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    if Capture.hosts.length > 0: list := Flickable {
+                        vertical-stretch: 1;
+                        viewport-height: Capture.hosts.length * root.row-height;
+                        interactive: !root.short;
+                        for item[index] in Capture.hosts: Rectangle {
+                            y: index * root.row-height; height: root.row-height;
+                            border-radius: 10px;
+                            background: item.selected ? Colors.selected : row-touch.has-hover ? LiveColors.inset : mod(index, 2) == 1 ? LiveColors.block : transparent;
+                            HorizontalLayout {
+                                padding-left: 8px; padding-right: 8px;
+                                HorizontalLayout {
+                                    width: root.host-width; spacing: 7px;
+                                    if root.host-width > 140px: Rectangle {
+                                        width: 22px;
+                                        Rectangle {
+                                            y: (parent.height - 22px) / 2; height: 22px; border-radius: 11px; background: LiveColors.inset;
+                                            Text { text: item.letter; color: Colors.muted; font-size: 11px * root.s; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                                        }
+                                    }
+                                    Text { text: item.host; color: item.selected ? Colors.accent : Colors.text; font-size: 13px * root.s; font-weight: 600; vertical-alignment: center; overflow: elide; min-width: 0px; horizontal-stretch: 1; }
+                                    if item.decrypted && root.host-width / root.s > 220px: Rectangle {
+                                        width: mitm-text.preferred-width + 10px;
+                                        Rectangle {
+                                            y: (parent.height - self.height) / 2; height: mitm-text.preferred-height + 4px; border-radius: 6px; background: LiveColors.inset;
+                                            mitm-text := Small { text: "MITM"; horizontal-alignment: center; vertical-alignment: center; }
+                                        }
+                                    }
+                                }
+                                if root.shows-exit: Text { width: root.exit-width; text: item.exit; color: Colors.text; font-size: 13px * root.s; vertical-alignment: center; overflow: elide; }
+                                Text { width: root.count-width; text: item.count; color: Colors.text; font-size: 13px * root.s; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                                Text { width: root.traffic-width; text: item.traffic; color: Colors.text; font-size: 13px * root.s; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                                if root.shows-time: Text { width: root.time-width; text: item.time; color: Colors.muted; font-size: 12px * root.s; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                            }
+                            row-touch := TouchArea { mouse-cursor: pointer; clicked => { root.event("host", item.host); } }
+                            accessible-role: button; accessible-label: item.host; accessible-checked: item.selected;
+                            accessible-action-default => { root.event("host", item.host); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

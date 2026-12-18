@@ -9575,3 +9575,107 @@ msgstr "Floración"
 #. worker.rs:3375
 msgid "未知状态卡设置"
 msgstr "Ajuste de tarjeta de estado desconocido"
+
+#. connection_detail.rs:75
+msgid "握手 {}"
+msgstr "Negociación {}"
+
+#. connection_log.rs:118
+msgid "本地关闭"
+msgstr "Cerrada localmente"
+
+#. connection_log.rs:118
+msgid "对端关闭"
+msgstr "Cerrada por el remoto"
+
+#. connection_log.rs:118
+msgid "已结束"
+msgstr "Terminada"
+
+#. connection_log.rs:118
+msgid "被重置"
+msgstr "Restablecida"
+
+#. connection_log.rs:118
+msgid "被核心关闭"
+msgstr "Cerrada por el Core"
+
+#. capture.slint:113
+msgid "抓包概览"
+msgstr "Resumen de captura"
+
+#. capture.slint:119
+msgid "活跃连接"
+msgstr "Conexiones activas"
+
+#. capture.slint:122
+msgid "失败连接"
+msgstr "Conexiones fallidas"
+
+#. capture.slint:122
+msgid "保留记录内"
+msgstr "En el registro"
+
+#. capture.slint:141
+msgid "实时吞吐"
+msgstr "Velocidad"
+
+#. capture.slint:166
+msgid "分流与质量"
+msgstr "Rutas y calidad"
+
+#. capture.slint:167
+msgid "最近 {} 条连接"
+msgstr "Últimas conexiones ({})"
+
+#. capture.slint:179
+msgid "拦截"
+msgstr "Bloqueado"
+
+#. capture.slint:183
+msgid "HTTP 均时"
+msgstr "Media HTTP"
+
+#. capture.slint:183
+msgid "成功率"
+msgstr "Éxito"
+
+#. capture.slint:184
+msgid "DNS 均时"
+msgstr "Media DNS"
+
+#. capture.slint:184
+msgid "缓存命中"
+msgstr "En caché"
+
+#. capture.slint:198
+msgid "热点主机"
+msgstr "Hosts principales"
+
+#. capture.slint:202
+msgid "按连接"
+msgstr "Por cantidad"
+
+#. capture.slint:203
+msgid "按流量"
+msgstr "Por tráfico"
+
+#. capture.slint:215
+msgid "握手"
+msgstr "Negociación"
+
+#. capture_overview.rs:204
+msgid "抓包已关闭"
+msgstr "Captura HTTP desactivada"
+
+#. capture_overview.rs:206
+msgid "尚未读取 HTTP"
+msgstr "HTTP sin leer"
+
+#. capture_overview.rs:208
+msgid "HTTP 快照"
+msgstr "Instantánea HTTP"
+
+#. capture_overview.rs:238
+msgid "多个出口"
+msgstr "Varios"

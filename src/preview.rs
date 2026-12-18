@@ -5597,7 +5597,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         if closed.is_none() { t.download_speed = Some(down / 10); t.upload_speed = Some(up / 10); }
         t
     };
-    let trackers = vec![
+    let mut trackers = vec![
         tracker("a", "", "svchost.exe", &["DIRECT"], 400, Some(395), None, 1200, 3400),
         tracker("b", "telemetry.example.net", "app.exe", &["日本 02", "Proxy"], 200, Some(200), Some("timeout"), 0, 0),
         tracker("c", "telemetry.example.net", "app.exe", &["日本 02", "Proxy"], 190, Some(190), Some("timeout"), 0, 0),
@@ -5605,8 +5605,44 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         tracker("e", "www.example.com", "chrome.exe", &["香港 01", "Proxy"], 75, None, None, 52_000, 8_400_000),
         tracker("f", "a-very-long-host-name-for-the-narrow-window.cdn.example.org", "msedge.exe", &["DIRECT"], 20, None, None, 900, 12_000),
     ];
+    // Concord times each step of the GitHub one.
+    trackers[3].timing = Some(crate::connection_log::Timing {
+        accepted: now - chrono::Duration::seconds(150) - chrono::Duration::milliseconds(40),
+        dns_start: Some(300),
+        dns_end: Some(12_800),
+        routed: Some(13_200),
+        dial_start: Some(14_000),
+        connected: Some(52_000),
+        tls: Some(96_000),
+        dial_end: Some(1_101_000),
+        decrypted: None,
+    });
     let trackers_for_dns = trackers.clone();
     let mut controller = crate::connections_ui::Controller::new();
+    // CaptureOverview beside the list while nothing is picked.
+    crate::dashboard_cards::install(&app, |_, _| {});
+    let dash = app.global::<crate::Dash>();
+    dash.set_connected(true);
+    dash.set_download("2.7".into());
+    dash.set_download_unit("MB/s".into());
+    dash.set_download_peak("6.0 MB/s".into());
+    dash.set_download_total("3.0 GB".into());
+    dash.set_upload("38.4".into());
+    dash.set_upload_unit("KB/s".into());
+    let wave = |scale: f32| (0..60).map(|i| scale * (1.2 + (i as f32 / 5.0).sin()).max(0.1)).collect::<Vec<f32>>();
+    crate::dashboard_cards::set_samples(&dash, &wave(40_000.0), &wave(2_000_000.0));
+    crate::capture_overview::accept(Some(std::sync::Arc::new(crate::capture_overview::Overview {
+        connected: true,
+        count: 1204,
+        logged: trackers.len(),
+        active: 3,
+        failures: 2,
+        enabled: false,
+        http: None,
+        rewritten: 0,
+        dns: crate::capture_overview::Quality { count: 562, mean_ms: Some(18), fraction: Some(0.62) },
+        recent: crate::capture_overview::Recent::of(trackers.iter().rev()),
+    })));
     let sink = |_effect: crate::connections_ui::Effect| {};
     let mut context = crate::connection_log::Context::default();
     context.hops.insert("Proxy".into(), crate::connection_log::Hop { group: true, kind: "Selector".into(), delay: None });
@@ -5620,10 +5656,24 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         }
     }
     controller.accept(&app, Some(std::sync::Arc::new(trackers)), Some(std::sync::Arc::new(context)));
+    crate::capture_overview::render(&app, &|h| controller.host_picked(h));
     frame(&app, &surface, dir, "connections-wide")?;
     app.set_dark(true);
     frame(&app, &surface, dir, "connections-wide-dark")?;
     app.set_dark(false);
+    // HostFilter.toggle from the hosts' table, and the sort by traffic.
+    controller.event(&app, "overview-host", "telemetry.example.net", "", &sink);
+    crate::capture_overview::rank_by_traffic(true);
+    crate::capture_overview::render(&app, &|h| controller.host_picked(h));
+    assert!(controller.host_picked("telemetry.example.net"));
+    frame(&app, &surface, dir, "connections-overview-host")?;
+    controller.event(&app, "overview-host", "telemetry.example.net", "", &sink);
+    crate::capture_overview::rank_by_traffic(false);
+    crate::capture_overview::render(&app, &|h| controller.host_picked(h));
+    assert!(!controller.host_picked("telemetry.example.net"));
+    surface.set_size(PhysicalSize::new(1176, 600));
+    frame(&app, &surface, dir, "connections-overview-short")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     controller.event(&app, "select", "d", "", &sink);
     frame(&app, &surface, dir, "connections-wide-selected")?;
     let press = |x: f32, y: f32, button: slint::platform::PointerEventButton| {

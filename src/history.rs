@@ -54,6 +54,11 @@ struct Dns {
     time: String,
 }
 impl History {
+    /// dnsQuality: every query held, whether it was cached and how long it took.
+    pub fn dns_quality(&self) -> crate::capture_overview::Quality {
+        crate::capture_overview::dns_quality(self.dns.iter().map(|d| (d.cached, d.delay)))
+    }
+
     pub fn event(&mut self, kind: &str, data: &Value) -> bool {
         match kind {
             "request" => {

@@ -129,6 +129,8 @@ export global Dash {
     in property <[DetailEntry]> quality-sources;
 
     pure callback chart(bool, float, float, float, int) -> image;
+    // capture_overview.dart _Throughput: one series over the scale of both.
+    pure callback shared-chart(bool, float, float, float, int) -> image;
     // The last int is the density: 0 standard, 1 compact, 2 mobile.
     pure callback decoration(float, float, float, int, float) -> image;
     // current_outbound.dart _MorphPainter and AppGlyphs.playPause, by how far

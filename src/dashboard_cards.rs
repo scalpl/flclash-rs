@@ -196,9 +196,14 @@ impl Counter {
 
 /// line_chart.dart: blurred samples as a Catmull-Rom curve from zero.
 fn curve(values: &[f32], width: f32, baseline: f32) -> String {
+    curve_over(values, width, baseline, 0.0)
+}
+
+/// The samples blurred as [curve] draws them.
+fn smoothed(values: &[f32]) -> Vec<f32> {
     const SIGMA: f32 = 1.5;
     let radius = (SIGMA * 2.5).ceil() as usize;
-    let heights: Vec<f32> = (0..values.len())
+    (0..values.len())
         .map(|i| {
             let (mut sum, mut weight) = (0.0, 0.0);
             for j in i.saturating_sub(radius)..=(i + radius).min(values.len() - 1) {
@@ -209,9 +214,15 @@ fn curve(values: &[f32], width: f32, baseline: f32) -> String {
             }
             sum / weight
         })
-        .collect();
+        .collect()
+}
+
+/// The curve drawn to a scale no lower than `floor`, so two series can
+/// share one.
+fn curve_over(values: &[f32], width: f32, baseline: f32, floor: f32) -> String {
+    let heights = smoothed(values);
     let last = heights.len() - 1;
-    let top = heights.iter().copied().fold(8.0 * 1024.0, f32::max);
+    let top = heights.iter().copied().fold(floor.max(8.0 * 1024.0), f32::max);
     let scale = (baseline - 2.0) / top;
     let step = width / last.max(1) as f32;
     let slope = |i: usize| {
@@ -247,6 +258,28 @@ fn chart(values: &[f32], width: f32, height: f32, radius: f32) -> Image {
     }
     let (w, h) = (width + 2.0 * BLEED, height + BLEED);
     let line = curve(values, w, h);
+    svg(
+        width,
+        height,
+        &format!(
+            r##"<clipPath id="c"><path d="M0,0H{width}V{v}A{radius},{radius} 0 0 1 {r},{height}H{radius}A{radius},{radius} 0 0 1 0,{v}Z"/></clipPath><g clip-path="url(#c)"><g transform="translate(-{BLEED} 0)"><path d="{line}V{h}H0Z" fill-opacity="0.14"/><path d="{line}" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round"/></g></g>"##,
+            v = height - radius,
+            r = width - radius,
+        ),
+    )
+}
+
+/// capture_overview.dart _Throughput: download or upload over the scale of
+/// both (LineChart minScale), each line under its own colour.
+fn shared_chart(samples: &[Vec<f32>; 2], upload: bool, width: f32, height: f32, radius: f32) -> Image {
+    const BLEED: f32 = 3.0;
+    let values = &samples[usize::from(!upload)];
+    if values.is_empty() || width < 2.0 * radius || height < 4.0 {
+        return Image::default();
+    }
+    let top = samples.iter().filter(|s| !s.is_empty()).flat_map(|s| smoothed(s)).fold(0.0, f32::max);
+    let (w, h) = (width + 2.0 * BLEED, height + BLEED);
+    let line = curve_over(values, w, h, top);
     svg(
         width,
         height,
@@ -730,7 +763,7 @@ fn waiting_rows() -> (Vec<ScoreEntry>, Vec<DetailEntry>) {
 }
 
 /// dashboardCount.
-fn grouped(value: u64) -> String {
+pub fn grouped(value: u64) -> String {
     let digits = value.to_string();
     if value >= 100_000 {
         let (n, unit) = if value >= 1_000_000 { (value as f64 / 1e6, "M") } else { (value as f64 / 1e3, "K") };
@@ -774,6 +807,7 @@ pub fn set_samples(dash: &Dash, upload: &[f32], download: &[f32]) {
 pub fn install(window: &AppWindow, run: impl Fn(&str, Vec<String>) + 'static) {
     let dash = window.global::<Dash>();
     dash.on_chart(|upload, width, height, radius, _| SAMPLES.with_borrow(|s| chart(&s[usize::from(!upload)], width, height, radius)));
+    dash.on_shared_chart(|upload, width, height, radius, _| SAMPLES.with_borrow(|s| shared_chart(s, upload, width, height, radius)));
     dash.on_decoration(decoration);
     dash.on_start_shape(start_shape);
     dash.on_bloom_layer(bloom_layer);

@@ -215,6 +215,11 @@ impl Controller {
         self.images.get(file).cloned()
     }
 
+    /// HostFilter.selected: the list is narrowed to this host.
+    pub fn host_picked(&self, host: &str) -> bool {
+        self.filters.conditions.iter().any(|c| c.field == Field::Host && !c.excludes && c.equals && c.value.to_lowercase() == host)
+    }
+
     pub fn tracker(&self, id: &str) -> Option<&Tracker> {
         self.trackers.iter().find(|t| t.id == id)
     }
@@ -534,6 +539,20 @@ impl Controller {
                 }
             }
             "conditions-clear" => self.filters.clear_conditions(),
+            // HostFilter.toggle: the overview's host narrows the list to it,
+            // dropping the other host conditions, and widens it again.
+            "overview-host" => {
+                match self.filters.conditions.iter().position(|c| c.field == Field::Host && !c.excludes && c.equals && c.value.to_lowercase() == a) {
+                    Some(i) => {
+                        self.filters.conditions.remove(i);
+                    }
+                    None => {
+                        self.filters.conditions.retain(|c| c.excludes || c.field != Field::Host);
+                        self.filters.conditions.push(Condition { field: Field::Host, value: a.into(), excludes: false, equals: true });
+                    }
+                }
+                self.following = true;
+            }
             // ConnectionConditionForm: the values the field holds, and what the
             // draft would show.
             "draft" => {
@@ -592,7 +611,7 @@ impl Controller {
             }
             _ => return,
         }
-        if matches!(kind, "status" | "order" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "only-app" | "hide-host" | "follow") {
+        if matches!(kind, "status" | "order" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "overview-host" | "only-app" | "hide-host" | "follow") {
             self.shown.clear();
         }
         self.render(w);

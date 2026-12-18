@@ -1,9 +1,10 @@
 //! A connection's detail (tracker_info_detail.dart, tracker_timeline.dart,
 //! tracker_detail_parts.dart): the timeline from its address to now, the
 //! path from its app through the rule to the node, its traffic and its
-//! addresses. The open core times no steps, so the timeline carries none.
+//! addresses. The steps Concord timed carry their time; the Go cores time
+//! none, so their timeline carries no times.
 use crate::connection_filter::rule_text;
-use crate::connection_log::{Context, Tracker};
+use crate::connection_log::{Context, EndReason, Tracker};
 use crate::connections_ui::{endpoint, failure_label, lifetime_text};
 use crate::{ConnInfoRow, ConnLabel, ConnRail};
 use chrono::{DateTime, Local, Utc};
@@ -59,8 +60,38 @@ fn notes(parts: &[Option<String>]) -> Vec<(String, bool)> {
     parts.iter().flatten().filter(|p| !p.is_empty()).map(|p| (p.clone(), false)).collect()
 }
 
+/// _milliseconds: the span between two step offsets.
+fn milliseconds(from: u32, to: u32) -> String {
+    format!("{} ms", ((f64::from(to) - f64::from(from)) / 1000.0).round())
+}
+
+/// _timeLabels: each second in full, and only the milliseconds in one
+/// already given; a step without a time is blank, the open one "now".
+fn time_labels(events: &mut [Rail], times: &[(Option<DateTime<Utc>>, bool)]) {
+    let mut shown: Option<i64> = None;
+    for (event, (at, now)) in events.iter_mut().zip(times) {
+        let Some(at) = at.map(|t| t.with_timezone(&Local)) else {
+            event.trailing = if *now { "现在".into() } else { String::new() };
+            continue;
+        };
+        let second = at.timestamp_millis().div_euclid(1000);
+        event.trailing = if shown == Some(second) {
+            format!(".{:03}", at.timestamp_subsec_millis())
+        } else {
+            at.format("%H:%M:%S").to_string()
+        };
+        shown = Some(second);
+    }
+}
+
 /// trackerTimelineEvents.
 pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail> {
+    let timing = t.timing.as_ref();
+    let at = |offset: Option<u32>| timing.and_then(|timing| timing.at(offset));
+    // When each event happened, and whether it is the open one's "now".
+    let mut times: Vec<(Option<DateTime<Utc>>, bool)> = Vec::new();
+    let dns_time = timing.and_then(|t| Some(milliseconds(t.dns_start?, t.dns_end?)));
+    let dial_time = timing.and_then(|t| Some(crate::i18n::tf("握手 {}", &[&milliseconds(t.dial_start?, t.dial_end?)])));
     let dns_mode = dns_mode_label(meta(t, "dnsMode")).map(String::from);
     let bytes = crate::api::bytes;
     let traffic = [Some(format!("下载 {}", bytes(t.download))), Some(format!("上传 {}", bytes(t.upload)))];
@@ -76,10 +107,12 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
             mark: if q.failed { "error" } else { "step" },
             action: "",
         });
+        times.push((at(timing.and_then(|t| t.dns_start)), false));
     }
     let host = meta(t, "host");
-    if queries.is_empty() && !host.is_empty() && dns_mode.is_some() {
-        events.push(Rail { kind: "DNS".into(), title: host.into(), notes: notes(&[dns_mode.clone()]), trailing: String::new(), mark: "step", action: "" });
+    if queries.is_empty() && !host.is_empty() && (dns_mode.is_some() || dns_time.is_some()) {
+        events.push(Rail { kind: "DNS".into(), title: host.into(), notes: notes(&[dns_mode.clone(), dns_time]), trailing: String::new(), mark: "step", action: "" });
+        times.push((at(timing.and_then(|t| t.dns_start)), false));
     }
     events.push(Rail {
         kind: "规则".into(),
@@ -92,10 +125,12 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
         mark: "step",
         action: "",
     });
+    times.push((at(timing.and_then(|t| t.routed)), false));
     if t.chains.len() > 1 {
         let picked = context.hops.get(&t.chains[1]).filter(|h| h.group).map(|h| h.kind.clone());
         let delay = context.hops.get(&t.chains[0]).and_then(|h| h.delay).map(|d| format!("延迟 {d} ms"));
         events.push(Rail { kind: "节点".into(), title: t.chains[0].clone(), notes: notes(&[picked, delay]), trailing: String::new(), mark: "step", action: "" });
+        times.push((at(timing.and_then(|t| t.dial_start)), false));
     }
     let address = if meta(t, "destinationIP").is_empty() { host } else { meta(t, "destinationIP") };
     let target = endpoint(address, &port(t, "destinationPort"));
@@ -108,12 +143,13 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
                 n.extend(notes(&[Some(f.message.clone())]));
                 n
             }
-            None => Vec::new(),
+            None => notes(&[dial_time]),
         },
         trailing: String::new(),
         mark: if t.failure.is_some() { "error" } else { "step" },
         action: "",
     });
+    times.push((at(timing.and_then(|t| t.dial_end.or(t.connected))), false));
     // The decryption and the requests on it: upstream's core marks the
     // connection itself; here the MITM proxy's own connection to mihomo is
     // the one marked (`proxy::Link`).
@@ -126,6 +162,7 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
             mark: "step",
             action: "",
         });
+        times.push((at(timing.and_then(|t| t.decrypted)), false));
     }
     let exchanges = context.mitm.get(&t.id).filter(|l| l.capturing).map(|l| l.exchanges.as_slice()).unwrap_or_default();
     let first = exchanges.iter().min_by(|a, b| a.start.cmp(&b.start));
@@ -148,20 +185,32 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
             mark: "step",
             action: "requests",
         });
+        let first = first.and_then(|e| DateTime::parse_from_rfc3339(&e.start).ok()).map(|s| s.with_timezone(&Utc));
+        times.push((timing.and(first), false));
     }
     let lifetime = lifetime_text(t, now);
-    events.push(if t.is_active() {
-        Rail { kind: "状态".into(), title: format!("活动 {lifetime}"), notes: notes(&traffic), trailing: "现在".into(), mark: "end", action: "" }
+    let reason = t.end.as_ref().map(|e| e.reason);
+    let failed = t.failure.is_some() || matches!(reason, Some(EndReason::Error | EndReason::Failed));
+    if t.is_active() {
+        events.push(Rail { kind: "状态".into(), title: format!("活动 {lifetime}"), notes: notes(&traffic), trailing: String::new(), mark: "end", action: "" });
+        times.push((None, true));
     } else {
-        Rail {
+        let mut parts = vec![reason.and_then(EndReason::label).map(String::from)];
+        parts.extend(traffic);
+        events.push(Rail {
             kind: "状态".into(),
             title: format!("已关闭 {lifetime}"),
-            notes: notes(&traffic),
+            notes: notes(&parts),
             trailing: String::new(),
-            mark: if t.failure.is_some() { "error" } else { "end" },
+            mark: if failed { "error" } else { "end" },
             action: "",
-        }
-    });
+        });
+        times.push((timing.and(t.ended_at()), false));
+    }
+    // The steps carry times only where the core timed the connection.
+    if timing.is_some() {
+        time_labels(&mut events, &times);
+    }
     events
 }
 
@@ -368,7 +417,8 @@ mod tests {
         assert_eq!(events[0].notes, [("fake-ip 映射".to_string(), false), ("缓存".into(), false), ("12 ms".into(), false)]);
         assert_eq!(events[1].notes, [("第 5 条".to_string(), false), ("→ Proxy".into(), false)]);
         assert_eq!(events[2].notes, [("Selector".to_string(), false), ("延迟 88 ms".into(), false)]);
-        assert_eq!((events[4].mark, events[4].trailing.as_str()), ("end", "现在"));
+        // The Go cores time no steps, so none carries a time, not even "now".
+        assert_eq!((events[4].mark, events[4].trailing.as_str()), ("end", ""));
         // A rule the reload moved shows no index.
         let moved = timeline(&sample(false), &Context { standing: Default::default(), ..context() }, now);
         assert_eq!(moved[1].notes, [("→ Proxy".to_string(), false)]);
@@ -378,6 +428,48 @@ mod tests {
         let connection = failed.iter().find(|e| e.kind == "连接").unwrap();
         assert_eq!((connection.mark, connection.notes[0].clone()), ("error", ("连接被拒绝".to_string(), true)));
         assert_eq!(failed.last().unwrap().title, "已关闭 3 s");
+    }
+
+    /// Concord's ConnectionTiming and ConnectionEnd on the steps.
+    #[test]
+    fn timed_steps_carry_their_times_and_the_end_its_reason() {
+        let now = DateTime::parse_from_rfc3339("2027-01-15T08:01:05Z").unwrap().with_timezone(&Utc);
+        let accepted = DateTime::parse_from_rfc3339("2027-01-15T07:59:59.400Z").unwrap().with_timezone(&Utc);
+        let mut data = json!({
+            "id": "1", "start": "2027-01-15T08:00:00Z", "upload": 1024, "download": 2048,
+            "metadata": {"host": "api.example.com", "network": "tcp", "destinationIP": "1.2.3.4", "destinationPort": "443"},
+            "chains": ["香港 01", "Proxy"], "rule": "MATCH",
+            // dnsStart 0.1 ms, dnsEnd 12.6 ms, routed 13 ms, dial 20–700.4 ms.
+            "timing": {"accepted": accepted.timestamp_millis(), "dnsStart": 100, "dnsEnd": 12_600, "routed": 13_000, "dialStart": 20_000, "dialEnd": 700_400},
+        });
+        let open = timeline(&Tracker::from_json(&data).unwrap(), &Context::default(), now);
+        let local = |ms: i64| (accepted + chrono::Duration::milliseconds(ms)).with_timezone(&Local).format("%H:%M:%S").to_string();
+        let times: Vec<_> = open.iter().map(|e| e.trailing.as_str()).collect();
+        // 07:59:59.400 and .413 share a second; the dial ends in the next.
+        assert_eq!(times, [local(0).as_str(), ".413", ".420", local(700).as_str(), "现在"]);
+        assert_eq!(open[0].notes, [("13 ms".to_string(), false)]);
+        assert_eq!(open[3].notes, [("握手 680 ms".to_string(), false)]);
+        // A reset after it closed: the core's end time and why.
+        data["closedAt"] = json!("2027-01-15T08:00:09Z");
+        let mut log = crate::connection_log::ConnectionLog::new(10);
+        let mut tracker = Tracker::from_json(&data).unwrap();
+        tracker.closed_at = None;
+        log.open(tracker);
+        let ended = json!([{"id": "1", "closed": true, "end": {"reason": "reset", "endedAt": "2027-01-15T08:00:05.250Z", "message": "reset by peer"}}]);
+        log.event("requestTraffic", &ended, now);
+        let closed = timeline(log.get("1").unwrap(), &Context::default(), now);
+        let status = closed.last().unwrap();
+        assert_eq!(status.notes[0], ("被重置".to_string(), false));
+        assert_eq!(status.trailing, local(5850));
+        assert_eq!(status.mark, "end");
+        // An error ends it marked as one.
+        let mut log = crate::connection_log::ConnectionLog::new(10);
+        let mut tracker = Tracker::from_json(&data).unwrap();
+        tracker.closed_at = None;
+        log.open(tracker);
+        log.event("requestTraffic", &json!([{"id": "1", "closed": true, "end": {"reason": "error", "endedAt": "2027-01-15T08:00:05Z"}}]), now);
+        let status = timeline(log.get("1").unwrap(), &Context::default(), now).pop().unwrap();
+        assert_eq!((status.mark, status.notes[0].0.as_str()), ("error", "错误"));
     }
 
     fn exchange(id: i64, start: &str, status: i64, pending: bool, error: &str) -> crate::mitm::MitmExchangeSummary {

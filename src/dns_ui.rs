@@ -325,6 +325,11 @@ impl Controller {
         Self { following: true, ..Default::default() }
     }
 
+    /// HostFilter.selected over the domain.
+    pub fn host_picked(&self, host: &str) -> bool {
+        self.filters.conditions.iter().any(|c| c.field == Field::Domain && !c.excludes && c.equals && c.value.to_lowercase() == host)
+    }
+
     /// rememberFilters: the filters a list opens on.
     pub fn restore(&mut self, props: &crate::request_view::RecordFilterProps) {
         self.filters.restore(props);
@@ -549,6 +554,19 @@ impl Controller {
                 }
             }
             "conditions-clear" => self.filters.conditions.clear(),
+            // HostFilter.toggle over the domain.
+            "overview-host" => {
+                match self.filters.conditions.iter().position(|c| c.field == Field::Domain && !c.excludes && c.equals && c.value.to_lowercase() == a) {
+                    Some(i) => {
+                        self.filters.conditions.remove(i);
+                    }
+                    None => {
+                        self.filters.conditions.retain(|c| c.excludes || c.field != Field::Domain);
+                        self.filters.conditions.push(Condition { field: Field::Domain, value: a.into(), excludes: false, equals: true });
+                    }
+                }
+                self.following = true;
+            }
             "draft" => {
                 let (name, excludes, equals) = crate::connection_filter::draft_parts(a);
                 let Some(field) = Field::from_name(name) else { return };
@@ -588,7 +606,7 @@ impl Controller {
             "entry" => self.restore(&Default::default()),
             _ => return,
         }
-        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "only-domain" | "follow") {
+        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "overview-host" | "only-domain" | "follow") {
             self.shown.clear();
         }
         self.render(w);

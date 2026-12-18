@@ -9575,3 +9575,107 @@ msgstr "Bloom"
 #. worker.rs:3375
 msgid "未知状态卡设置"
 msgstr "Unknown status card setting"
+
+#. connection_detail.rs:75
+msgid "握手 {}"
+msgstr "Handshake {}"
+
+#. connection_log.rs:118
+msgid "本地关闭"
+msgstr "Closed locally"
+
+#. connection_log.rs:118
+msgid "对端关闭"
+msgstr "Closed by the remote"
+
+#. connection_log.rs:118
+msgid "已结束"
+msgstr "Finished"
+
+#. connection_log.rs:118
+msgid "被重置"
+msgstr "Reset"
+
+#. connection_log.rs:118
+msgid "被核心关闭"
+msgstr "Closed by the Core"
+
+#. capture.slint:113
+msgid "抓包概览"
+msgstr "Capture overview"
+
+#. capture.slint:119
+msgid "活跃连接"
+msgstr "Live now"
+
+#. capture.slint:122
+msgid "失败连接"
+msgstr "Dial failures"
+
+#. capture.slint:122
+msgid "保留记录内"
+msgstr "In the log"
+
+#. capture.slint:141
+msgid "实时吞吐"
+msgstr "Throughput"
+
+#. capture.slint:166
+msgid "分流与质量"
+msgstr "Routing & quality"
+
+#. capture.slint:167
+msgid "最近 {} 条连接"
+msgstr "Last {} connections"
+
+#. capture.slint:179
+msgid "拦截"
+msgstr "Blocked"
+
+#. capture.slint:183
+msgid "HTTP 均时"
+msgstr "Avg. HTTP"
+
+#. capture.slint:183
+msgid "成功率"
+msgstr "Success"
+
+#. capture.slint:184
+msgid "DNS 均时"
+msgstr "Avg. DNS"
+
+#. capture.slint:184
+msgid "缓存命中"
+msgstr "Hit rate"
+
+#. capture.slint:198
+msgid "热点主机"
+msgstr "Top hosts"
+
+#. capture.slint:202
+msgid "按连接"
+msgstr "By count"
+
+#. capture.slint:203
+msgid "按流量"
+msgstr "By traffic"
+
+#. capture.slint:215
+msgid "握手"
+msgstr "Handshake"
+
+#. capture_overview.rs:204
+msgid "抓包已关闭"
+msgstr "HTTP capture off"
+
+#. capture_overview.rs:206
+msgid "尚未读取 HTTP"
+msgstr "HTTP not read yet"
+
+#. capture_overview.rs:208
+msgid "HTTP 快照"
+msgstr "HTTP snapshot"
+
+#. capture_overview.rs:238
+msgid "多个出口"
+msgstr "Multiple"

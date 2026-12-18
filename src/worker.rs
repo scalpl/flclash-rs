@@ -198,6 +198,8 @@ pub struct Snapshot {
     pub connection_log: Option<std::sync::Arc<Vec<crate::connection_log::Tracker>>>,
     pub active_connections: usize,
     pub connection_context: Option<std::sync::Arc<crate::connection_log::Context>>,
+    /// The requests page's capture overview, when it has moved.
+    pub capture_overview: Option<std::sync::Arc<crate::capture_overview::Overview>>,
     /// The DNS queries, when they changed since the DNS segment last took them.
     pub dns_queries: Option<std::sync::Arc<Vec<crate::dns_ui::DnsQuery>>>,
     pub dashboard_live: Vec<crate::FeedRow>,
@@ -390,6 +392,8 @@ struct Worker {
     /// The log revision the requests page last took.
     connection_log_sent: std::cell::Cell<Option<u64>>,
     connection_context_sent: std::cell::Cell<Option<(u64, u64)>>,
+    /// What the last overview was gathered over.
+    capture_overview_sent: std::cell::Cell<Option<(u64, u64, u64, u64, bool, bool)>>,
     /// Whether a decrypted connection is open or has a request in progress,
     /// so the request page keeps refreshing its requests.
     connection_mitm_unsettled: std::cell::Cell<bool>,
@@ -608,6 +612,7 @@ pub fn run(
         connection_log: crate::connection_log::ConnectionLog::new(crate::connection_log::CAPACITY),
         connection_log_sent: std::cell::Cell::new(None),
         connection_context_sent: std::cell::Cell::new(None),
+        capture_overview_sent: std::cell::Cell::new(None),
         connection_mitm_unsettled: std::cell::Cell::new(false),
         app_icons: Default::default(),
         rules_stale: std::cell::Cell::new(false),
@@ -7069,6 +7074,34 @@ impl Worker {
         self.connection_mitm_unsettled.set(unsettled);
         lists
     }
+    /// CaptureOverview's inputs, gathered on the requests page when the
+    /// connections, the DNS queries or the captured HTTP have moved.
+    fn capture_overview(&self, connected: bool) -> Option<std::sync::Arc<crate::capture_overview::Overview>> {
+        if !matches!(self.page, 3 | 15 | 16) {
+            return None;
+        }
+        let enabled = self.settings.mitm.enable && self.settings.mitm.capture;
+        let key = (self.connection_log.revision(), self.history.dns_revision, self.mitm_revision, self.history.request_total, connected, enabled);
+        if self.capture_overview_sent.get() == Some(key) {
+            return None;
+        }
+        self.capture_overview_sent.set(Some(key));
+        // httpCapturing with a feed that reads: the proxy is up to read from.
+        let captured = enabled.then(|| self.mitm.as_ref().map(|p| p.capture().summaries())).flatten();
+        Some(std::sync::Arc::new(crate::capture_overview::Overview {
+            connected,
+            count: self.history.request_total,
+            logged: self.connection_log.len(),
+            active: self.connection_log.active_count(),
+            failures: self.connection_log.failed_count(),
+            enabled,
+            http: captured.as_deref().map(crate::capture_overview::http_quality),
+            rewritten: captured.as_deref().map_or(0, |c| c.iter().filter(|e| !e.action_kinds.is_empty()).count()),
+            dns: self.history.dns_quality(),
+            recent: crate::capture_overview::Recent::of(self.connection_log.iter().rev()),
+        }))
+    }
+
     /// tracker_timeline.dart / TrackerPathSection: the DNS queries the
     /// connections' addresses came from and each chain hop's type and delay.
     fn connection_context(&self) -> crate::connection_log::Context {
@@ -7690,6 +7723,7 @@ impl Worker {
             } else {
                 None
             },
+            capture_overview: self.capture_overview(connected),
             proxy_picker: self.proxy_picker,
             request_records: if self.page == 3 {
                 self.rates.records(&self.connections)

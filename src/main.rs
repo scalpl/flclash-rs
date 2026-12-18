@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod capture_overview;
 mod core_capabilities;
 mod developer;
 mod startup_error;
@@ -869,6 +870,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 connections_ui::Effect::Close(id) => send(&tx, Command::Close(id), &weak),
             };
+            if kind == "overview-sort" {
+                capture_overview::rank_by_traffic(a == "traffic");
+                if let Ok(c) = c.try_borrow() {
+                    capture_overview::render(&w, &|host| c.host_picked(host));
+                }
+                return;
+            }
             if let Ok(mut c) = c.try_borrow_mut() {
                 if kind == "open" {
                     // The dashboard's feeds open on the status their count is of.
@@ -882,6 +890,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     if let Ok(mut r) = requests.try_borrow_mut() {
                         r.remember("connections", &previous, &next);
                     }
+                }
+                if kind == "overview-host" {
+                    capture_overview::render(&w, &|host| c.host_picked(host));
                 }
             }
         });
@@ -904,12 +915,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 dns_ui::Effect::OpenConnection(id) => *open.borrow_mut() = Some(id),
             };
+            if kind == "overview-sort" {
+                capture_overview::rank_by_traffic(a == "traffic");
+            }
             if let Ok(mut d) = d.try_borrow_mut() {
                 d.event(&w, &kind, &a, &b, &sink);
                 if let Some((previous, next)) = d.take_change() {
                     if let Ok(mut r) = requests.try_borrow_mut() {
                         r.remember("dns", &previous, &next);
                     }
+                }
+                if kind.starts_with("overview-") {
+                    capture_overview::render(&w, &|host| d.host_picked(host));
                 }
             }
             // _openConnection: the connections segment, with it selected.
@@ -1908,9 +1925,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .borrow_mut()
                 .accept(&window, s.request_page, s.request_records);
             window.set_conn_active_count(s.active_connections as i32);
+            capture_overview::accept(s.capture_overview);
             if matches!(window.get_page(), 3 | 15) {
                 if let Ok(mut c) = connections.try_borrow_mut() {
                     c.accept(&window, s.connection_log, s.connection_context);
+                    capture_overview::render(&window, &|host| c.host_picked(host));
                 }
             } else if window.get_page() == 24 {
                 // The segment leaves for connections once capture stops.
@@ -1923,6 +1942,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             } else if window.get_page() == 16 {
                 if let Ok(mut d) = dns_segment.try_borrow_mut() {
                     d.accept(&window, s.dns_queries, s.connection_log);
+                    capture_overview::render(&window, &|host| d.host_picked(host));
                 }
             }
             window.set_event_source(s.event_source);

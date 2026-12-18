@@ -95,6 +95,19 @@ pub fn connection_events(delta: &Value) -> Vec<(&'static str, Value)> {
         .collect();
     let closed: std::collections::HashSet<u64> =
         delta["closed"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
+    // Why each closed one ended, its time as text like the rest.
+    let ended: std::collections::HashMap<u64, Value> = delta["ended"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let mut end = json!({"reason": e["reason"], "endedAt": time(&e["endedAt"])});
+            if let Some(message) = e["message"].as_str() {
+                end["message"] = message.into();
+            }
+            Some((e["id"].as_u64()?, end))
+        })
+        .collect();
     let mut traffic: Vec<Value> = delta["counters"]
         .as_array()
         .into_iter()
@@ -104,6 +117,9 @@ pub fn connection_events(delta: &Value) -> Vec<(&'static str, Value)> {
             let mut item = json!({"id": id.to_string(), "upload": c["upload"], "download": c["download"]});
             if closed.contains(&id) {
                 item["closed"] = true.into();
+                if let Some(end) = ended.get(&id) {
+                    item["end"] = end.clone();
+                }
             }
             Some(item)
         })
@@ -115,7 +131,13 @@ pub fn connection_events(delta: &Value) -> Vec<(&'static str, Value)> {
         closed
             .iter()
             .filter(|id| !counted.contains(&id.to_string()))
-            .map(|id| json!({"id": id.to_string(), "closed": true})),
+            .map(|id| {
+                let mut item = json!({"id": id.to_string(), "closed": true});
+                if let Some(end) = ended.get(id) {
+                    item["end"] = end.clone();
+                }
+                item
+            }),
     );
     if !traffic.is_empty() {
         events.push(("requestTraffic", Value::Array(traffic)));
@@ -787,7 +809,7 @@ mod tests {
             "opened": [{"id": 1, "start": 0, "network": "udp", "sourceIp": "", "sourcePort": 0, "destinationPort": 53, "inboundType": "tun", "chains": [], "rule": "", "upload": 0, "download": 0}],
             "counters": [{"id": 1, "upload": 5, "download": 6}, {"id": 2, "upload": 1, "download": 1}],
             "closed": [1, 3],
-            "ended": []
+            "ended": [{"id": 3, "reason": "remote", "endedAt": 1_768_464_000_000_i64}]
         });
         let events = connection_events(&delta);
         assert_eq!(events[0].0, "request");
@@ -795,7 +817,8 @@ mod tests {
         let traffic = events[1].1.as_array().unwrap();
         assert_eq!(traffic[0], json!({"id":"1","upload":5,"download":6,"closed":true}));
         assert_eq!(traffic[1], json!({"id":"2","upload":1,"download":1}));
-        assert_eq!(traffic[2], json!({"id":"3","closed":true}));
+        // Why it ended rides with the close, its time as text.
+        assert_eq!(traffic[2], json!({"id":"3","closed":true,"end":{"reason":"remote","endedAt":"2026-01-15T08:00:00.000Z"}}));
     }
 
     #[test]

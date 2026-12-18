@@ -38,6 +38,107 @@ impl FailureKind {
     }
 }
 
+/// ConnectionTiming: when each step of setting the connection up happened,
+/// in microseconds after `accepted`; a step it did not take is absent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timing {
+    pub accepted: DateTime<Utc>,
+    pub dns_start: Option<u32>,
+    pub dns_end: Option<u32>,
+    pub routed: Option<u32>,
+    pub dial_start: Option<u32>,
+    pub connected: Option<u32>,
+    pub tls: Option<u32>,
+    pub dial_end: Option<u32>,
+    pub decrypted: Option<u32>,
+}
+
+impl Timing {
+    /// ConnectionTiming.fromJson: `accepted` in Unix milliseconds.
+    fn parse(data: &Value) -> Option<Self> {
+        let accepted = DateTime::from_timestamp_millis(data["accepted"].as_i64()?)?;
+        let at = |key: &str| data[key].as_u64().and_then(|v| u32::try_from(v).ok());
+        Some(Self {
+            accepted,
+            dns_start: at("dnsStart"),
+            dns_end: at("dnsEnd"),
+            routed: at("routed"),
+            dial_start: at("dialStart"),
+            connected: at("connected"),
+            tls: at("tls"),
+            dial_end: at("dialEnd"),
+            decrypted: at("decrypted"),
+        })
+    }
+
+    /// The time `offset` microseconds after it was accepted.
+    pub fn at(&self, offset: Option<u32>) -> Option<DateTime<Utc>> {
+        offset.map(|o| self.accepted + chrono::Duration::microseconds(o.into()))
+    }
+}
+
+/// enum.dart ConnectionEndReason; an unknown reason reads as `Error`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndReason {
+    Local,
+    Remote,
+    Finished,
+    Timeout,
+    Reset,
+    Core,
+    Error,
+    Failed,
+}
+
+impl EndReason {
+    fn parse(text: &str) -> Self {
+        match text {
+            "local" => Self::Local,
+            "remote" => Self::Remote,
+            "finished" => Self::Finished,
+            "timeout" => Self::Timeout,
+            "reset" => Self::Reset,
+            "core" => Self::Core,
+            "failed" => Self::Failed,
+            _ => Self::Error,
+        }
+    }
+
+    /// l10n_labels.dart ConnectionEndReasonL10n.label; a failed dial says
+    /// so by its failure instead.
+    pub fn label(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Local => "本地关闭",
+            Self::Remote => "对端关闭",
+            Self::Finished => "已结束",
+            Self::Timeout => "超时",
+            Self::Reset => "被重置",
+            Self::Core => "被核心关闭",
+            Self::Error => "错误",
+            Self::Failed => return None,
+        })
+    }
+}
+
+/// ConnectionEnd: why a connection ended and when, as the core tells it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct End {
+    pub reason: EndReason,
+    pub ended_at: DateTime<Utc>,
+    pub message: String,
+}
+
+impl End {
+    /// connectionEndOf over a closed `requestTraffic` item's `end`.
+    pub fn parse(data: &Value) -> Option<Self> {
+        Some(Self {
+            reason: EndReason::parse(data["reason"].as_str()?),
+            ended_at: time(&data["endedAt"])?,
+            message: text(&data["message"], 1024),
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
     pub kind: FailureKind,
@@ -63,6 +164,9 @@ pub struct Tracker {
     pub rule_index: Option<i64>,
     /// DnsQuery ids of the queries that gave its address.
     pub dns_queries: Vec<u64>,
+    /// Concord times each step; the Go cores do not.
+    pub timing: Option<Timing>,
+    pub end: Option<End>,
 }
 
 fn text(value: &Value, limit: usize) -> String {
@@ -101,11 +205,19 @@ impl Tracker {
             }),
             rule_index: data["ruleIndex"].as_i64(),
             dns_queries: data["dnsQueries"].as_array().into_iter().flatten().filter_map(Value::as_u64).take(64).collect(),
+            timing: Timing::parse(&data["timing"]),
+            end: None,
         })
     }
 
     pub fn is_active(&self) -> bool {
         self.closed_at.is_none()
+    }
+
+    /// endedAt: when a closed connection ended, the core's time where it
+    /// gave one, else when the app saw it go.
+    pub fn ended_at(&self) -> Option<DateTime<Utc>> {
+        self.closed_at.map(|at| self.end.as_ref().map_or(at, |e| e.ended_at))
     }
 }
 
@@ -272,12 +384,15 @@ impl ConnectionLog {
         changed && self.changed()
     }
 
-    fn close_one(&mut self, id: &str, at: DateTime<Utc>) -> bool {
+    fn close_one(&mut self, id: &str, at: DateTime<Utc>, end: Option<End>) -> bool {
         let Some(tracker) = self.get_mut(id) else { return false };
         if !tracker.is_active() {
             return false;
         }
         tracker.closed_at = Some(at);
+        if end.is_some() {
+            tracker.end = end;
+        }
         tracker.upload_speed = None;
         tracker.download_speed = None;
         self.closed_order.push_back(id.to_string());
@@ -286,9 +401,15 @@ impl ConnectionLog {
 
     /// onRequestsClosed.
     pub fn close(&mut self, ids: &[String], at: DateTime<Utc>) -> bool {
+        let ended: Vec<(String, Option<End>)> = ids.iter().map(|id| (id.clone(), None)).collect();
+        self.close_ended(&ended, at)
+    }
+
+    /// _close with the core's ConnectionEnd where it sent one.
+    fn close_ended(&mut self, ids: &[(String, Option<End>)], at: DateTime<Utc>) -> bool {
         let mut changed = false;
-        for id in ids {
-            changed |= self.close_one(id, at);
+        for (id, end) in ids {
+            changed |= self.close_one(id, at, end.clone());
         }
         if changed {
             self.trim();
@@ -329,6 +450,9 @@ impl ConnectionLog {
                     if next.dns_queries.is_empty() {
                         next.dns_queries = std::mem::take(&mut known.dns_queries);
                     }
+                    if next.timing.is_none() {
+                        next.timing = known.timing;
+                    }
                     next.start = known.start;
                     // metadata.mitm is the app's mark from the opening
                     // event; a snapshot does not carry it.
@@ -351,7 +475,7 @@ impl ConnectionLog {
             .map(|t| t.id.clone())
             .collect();
         for id in gone {
-            changed |= self.close_one(&id, requested_at);
+            changed |= self.close_one(&id, requested_at, None);
         }
         if changed {
             self.trim();
@@ -372,13 +496,13 @@ impl ConnectionLog {
                         Some((i["id"].as_str()?.to_string(), i["upload"].as_u64().unwrap_or(0), i["download"].as_u64().unwrap_or(0)))
                     })
                     .collect();
-                let closed: Vec<String> = items
+                let closed: Vec<(String, Option<End>)> = items
                     .iter()
                     .filter(|i| i["closed"].as_bool() == Some(true))
-                    .filter_map(|i| i["id"].as_str().map(String::from))
+                    .filter_map(|i| Some((i["id"].as_str()?.to_string(), End::parse(&i["end"]))))
                     .collect();
                 let moved = self.update_traffic(&traffic);
-                self.close(&closed, now) || moved
+                self.close_ended(&closed, now) || moved
             }
             _ => false,
         }
