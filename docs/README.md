@@ -37,7 +37,8 @@ MITM 是本项目在原版之外自建的能力，只在 `port/mitm-live-capture
 - [FlClash RS 0.31.0 开发交接](history/PROJECT_HANDOVER_0.31.0.md)
 - [项目交接：2026-11-18](history/HANDOVER_2026-11-18.md)
 - [项目交接：2026-11-24](history/HANDOVER_2026-11-24.md)
-- [交接入口（2026-11-19 时）](history/HANDOVER_CURRENT.md)
+- [项目交接：2026-12-18](history/HANDOVER_2026-12-18.md)（最新：分支分工、构建测试、发版流程、v0.9.6 进度）
+- [交接入口（2026-11-19 时，顶部指向最新交接）](history/HANDOVER_CURRENT.md)
 - [2026-11-16 接续记录](history/PROGRESS_2026-11-16.md)
 - [2026-11-17 MITM 上传流式转发](history/PROGRESS_2026-11-17.md)
 - [MITM 模块管理接线记录](history/PROGRESS_2026-11-17_MODULE_UI.md)
