@@ -633,6 +633,12 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(v) = field(app, "dashboardSlots") {
         settings.dashboard_view.slots = v;
     }
+    if let Some(v) = field::<String>(app, "statusCardStyle") {
+        settings.dashboard_view.status_classic = v == "classic";
+    }
+    if let Some(v) = field::<bool>(app, "statusCardExitAddress") {
+        settings.dashboard_view.status_no_exit = !v;
+    }
     if let Some(v) = field(app, "memoryTrend") {
         settings.dashboard_view.memory_trend = v;
     }

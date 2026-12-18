@@ -1005,7 +1005,7 @@ mod tests {
         let shown = [&TARGETS[0], &TARGETS[1]];
         let begun = Instant::now();
         loop {
-            probes.watch(true, &shown, &[]);
+            probes.watch(true, true, &shown, &[]);
             probes.tick();
             if let Some(route) = client.take_route() {
                 probes.route_changed(&route);

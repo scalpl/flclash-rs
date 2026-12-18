@@ -178,13 +178,17 @@ impl Probes {
     }
 
     /// What is on screen: the services checked by themselves, and whether the
-    /// outbound address and each listed service's node are shown.
-    pub fn watch(&mut self, visible: bool, shown: &[&'static service::Target], listed: &[&'static service::Target]) {
+    /// outbound address and each listed service's node are shown. EXIT is
+    /// appSetting.statusCardExitAddress: off, the status card shows no
+    /// address and none is looked up.
+    pub fn watch(&mut self, visible: bool, exit: bool, shown: &[&'static service::Target], listed: &[&'static service::Target]) {
         let mut targets = HashSet::new();
         let mut addresses = HashSet::new();
         if visible {
             targets.extend(shown.iter().map(|t| t.id.to_string()));
-            addresses.insert(service::ROUTED.to_string());
+            if exit {
+                addresses.insert(service::ROUTED.to_string());
+            }
             for target in listed {
                 if let Some(check) = self.services.entry(target.id).value.filter(|c| c.ip.is_empty() && !c.node.is_empty()) {
                     addresses.insert(check.node);

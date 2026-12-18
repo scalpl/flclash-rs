@@ -134,6 +134,14 @@ export global Dash {
     // current_outbound.dart _MorphPainter and AppGlyphs.playPause, by how far
     // they are toward running; the clover by its turns.
     pure callback start-shape(float) -> image;
+    // The bloom style: a layer's opening at a time and delay, and the card's
+    // light at its width, height, corner, button centre from the end, resting
+    // size, time and darkness.
+    pure callback bloom-layer(float, float) -> float;
+    pure callback glow(float, float, float, float, float, float, bool) -> image;
+    // appSetting.statusCardStyle is classic, and statusCardExitAddress.
+    in property <bool> status-classic;
+    in property <bool> status-exit: true;
     pure callback start-glyph(float) -> image;
     pure callback badge-shape(float) -> image;
     pure callback wave(float, float, bool) -> image;
@@ -260,27 +268,75 @@ component FitText inherits Rectangle {
     Text { width: parent.width; height: parent.height; text: root.text; color: root.ink; font-size: root.size * clamp(root.width / max(1px, measure.preferred-width), 0.75, 1); font-weight: 700; vertical-alignment: center; overflow: elide; }
 }
 
+// run_status.dart _Cell: a label over a value that is pressed to pick
+// another, the press surface reaching 8 px past the text.
+component StatusPick inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> picks;
+    in property <bool> enabled: true;
+    callback clicked;
+    border-radius: 8px;
+    background: touch.has-hover && root.enabled ? LiveColors.block : transparent;
+    accessible-role: button; accessible-action-default => { if root.enabled { root.clicked(); } }
+    VerticalLayout {
+        padding-left: 8px; padding-right: 8px; padding-top: 4px; padding-bottom: 4px; spacing: 2px;
+        Small { text: root.label; overflow: elide; }
+        HorizontalLayout { spacing: 2px; alignment: start;
+            Text { text: root.value; color: Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; overflow: elide; min-width: 0px; }
+            if root.picks: Image { width: 14px; y: (parent.height - 14px) / 2; height: 14px; source: @image-url("icons/chevron-down.svg"); colorize: Colors.muted; }
+        }
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 export component OutboundCard inherits CardSurface {
     in property <bool> suspended;
     in property <string> uptime;
     in property <bool> compact;
     in property <bool> enabled;
     in property <bool> setup;
+    // status_card.dart StatusCard: the saved style unless one is given, and
+    // whether the exit address shows; a preview shows an example address.
+    in property <bool> classic: Dash.status-classic;
+    in property <bool> exit: Dash.status-exit;
+    in property <bool> preview;
+    in property <string> mode;
     callback toggle;
     callback open-ip;
+    callback choose-mode(string);
+    callback switch-profile;
     property <bool> active: Dash.connected;
+    property <string> ip: root.preview ? "203.0.113.1" : Dash.ip;
+    property <bool> ip-failed: !root.preview && Dash.ip-failed;
+    property <bool> ip-loading: !root.preview && Dash.ip-loading;
+    property <string> ip-type: root.preview ? "" : Dash.ip-type;
+    property <string> ip-level: root.preview ? "" : Dash.ip-level;
+    property <string> organization: root.preview ? "" : Dash.organization;
+    property <string> country: root.preview ? "" : Dash.country;
     property <float> s: Appearance.text-scale;
     property <float> morph: root.active ? 1 : 0;
     animate morph { duration: 450ms; easing: ease-out-back; }
-    property <length> disc: root.mobile ? 88px : root.compact ? 84px : 104px;
+    // _buttonOf: the button's size, its slot and the space after it.
+    property <length> disc: root.mobile ? (root.classic ? 88px : 100px) : root.compact ? 84px : 104px;
+    property <length> slot: root.mobile ? (root.classic ? 88px : 100px) : root.compact ? 100px : 120px;
+    property <length> end: root.mobile ? (root.classic ? 16px : 18px) : root.compact ? 20px : 22px;
+    // GlowBackdrop: 700 ms open, 420 ms closed.
+    property <float> glow: root.active ? 1 : 0;
+    animate glow { duration: root.active ? 700ms : 420ms; }
     accessible-role: groupbox; accessible-label: @tr("状态");
-    Image {
+    if root.classic: Image {
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
         source: Dash.decoration(self.width / 1px, self.height / 1px, root.border-radius / 1px - 1, root.mobile ? 2 : root.compact ? 1 : 0, root.morph);
         colorize: Colors.accent.mix(Colors.card, 10%).mix(LiveColors.block, clamp(root.morph, 0, 1));
     }
+    if !root.classic: Image {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        source: Dash.glow(self.width / 1px, self.height / 1px, root.border-radius / 1px - 1, (root.end + root.slot / 2) / 1px - 1, (root.disc * 0.92 + 16px) / 1px, root.glow, Colors.dark);
+        colorize: Colors.accent;
+    }
     HorizontalLayout {
-        padding-left: root.mobile || root.compact ? 20px : 22px; padding-right: root.mobile ? 16px : self.padding-left;
+        padding-left: root.mobile || root.compact ? 20px : 22px; padding-right: root.end;
         padding-top: root.mobile ? 18px : root.compact ? 16px : 20px; padding-bottom: self.padding-top;
         spacing: root.mobile ? 10px : 16px;
         VerticalLayout {
@@ -295,7 +351,13 @@ export component OutboundCard inherits CardSurface {
                 Rectangle { horizontal-stretch: 1; }
             }
             Rectangle { height: root.mobile ? 12px : root.compact ? 8px : 10px; }
-            HorizontalLayout {
+            // RunTimeStatusContent: the run time where the address would be.
+            if !root.exit: Rectangle {
+                height: root.compact ? 40px : 48px;
+                FitText { x: 0px; width: parent.width; height: parent.height; text: root.active ? root.uptime : "00:00:00"; ink: root.active ? Colors.text : Colors.muted;
+                    size: (root.mobile || root.compact ? 22px : 28px) * root.s; accessible-role: text; accessible-label: @tr("运行时长") + " " + self.text; }
+            }
+            if root.exit: HorizontalLayout {
                 spacing: 12px;
                 // _CountryBadge: checks the exit again when tapped.
                 VerticalLayout {
@@ -303,7 +365,7 @@ export component OutboundCard inherits CardSurface {
                     badge := Rectangle {
                         width: root.compact ? 40px : 48px; height: self.width;
                         accessible-role: button; accessible-label: @tr("重试");
-                        accessible-action-default => { if badge-touch.enabled { Dash.tool("dashboard-check", "ip", "", ""); } }
+                        accessible-action-default => { if badge-touch.enabled && !root.preview { Dash.tool("dashboard-check", "ip", "", ""); } }
                         property <ElasticState> elastic: Motion.elastic[1];
                         // A clover looks the same every quarter turn, so it
                         // stops on the next.
@@ -323,9 +385,9 @@ export component OutboundCard inherits CardSurface {
                             source: Dash.badge-shape(badge.turns);
                             colorize: badge-touch.has-hover && badge-touch.enabled ? LiveColors.inset.darker(0.08) : LiveColors.inset;
                         }
-                        if Dash.country == "": Image { width: parent.width * 0.42; height: self.width; source: @image-url("icons/proxies.svg"); colorize: root.active ? Colors.text : Colors.muted; }
-                        if Dash.country != "": Text { text: Dash.country; color: root.active ? Colors.text : Colors.muted; font-size: 13px * root.s; font-weight: 600; }
-                        badge-touch := TouchArea { enabled: root.active && !Dash.ip-checking; mouse-cursor: pointer;
+                        if root.country == "": Image { width: parent.width * 0.42; height: self.width; source: @image-url("icons/proxies.svg"); colorize: root.active ? Colors.text : Colors.muted; }
+                        if root.country != "": Text { text: root.country; color: root.active ? Colors.text : Colors.muted; font-size: 13px * root.s; font-weight: 600; }
+                        badge-touch := TouchArea { enabled: root.active && !Dash.ip-checking && !root.preview; mouse-cursor: pointer;
                             pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(1, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
                             moved => { Motion.press(1, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
                             clicked => { Dash.tool("dashboard-check", "ip", "", ""); } }
@@ -336,33 +398,67 @@ export component OutboundCard inherits CardSurface {
                     figure := Rectangle {
                         height: (root.mobile || root.compact ? 28px : 34px) * max(1, root.s);
                         property <length> size: (root.mobile || root.compact ? 22px : 28px) * root.s;
-                        if Dash.ip != "": FitText {
-                            text: Dash.hide-ip ? "*****" : Dash.ip; ink: root.active ? Colors.text : Colors.muted; size: figure.size;
+                        if root.ip != "": FitText {
+                            text: Dash.hide-ip && !root.preview ? "*****" : root.ip; ink: root.active ? Colors.text : Colors.muted; size: figure.size;
                             accessible-role: button; accessible-label: @tr("出站 IP详情"); accessible-action-default => { root.open-ip(); }
-                            TouchArea { mouse-cursor: pointer; clicked => { root.open-ip(); } }
+                            TouchArea { enabled: !root.preview; mouse-cursor: pointer; clicked => { root.open-ip(); } }
                         }
-                        if Dash.ip == "" && Dash.ip-failed: FitText { text: @tr("检测失败"); ink: LiveColors.error; size: figure.size; }
-                        if Dash.ip == "" && !Dash.ip-failed && root.active: Skeleton { x: 0px; width: min(140px, parent.width); height: figure.size * 0.8; }
-                        if Dash.ip == "" && !Dash.ip-failed && !root.active: FitText { text: "—"; ink: Colors.muted; size: figure.size; }
+                        if root.ip == "" && root.ip-failed: FitText { text: @tr("检测失败"); ink: LiveColors.error; size: figure.size; }
+                        if root.ip == "" && !root.ip-failed && root.active: Skeleton { x: 0px; width: min(140px, parent.width); height: figure.size * 0.8; }
+                        if root.ip == "" && !root.ip-failed && !root.active: FitText { text: "—"; ink: Colors.muted; size: figure.size; }
                     }
                     // _IpChips: a chip that does not fit is left to the details.
                     strip := Rectangle {
                         height: root.mobile ? 28px : 24px; clip: true;
-                        if Dash.ip-failed: Small { x: 0px; width: parent.width; height: parent.height; text: @tr("点击图标重试"); vertical-alignment: center; }
-                        if !Dash.ip-failed && (Dash.ip-loading || Dash.ip != ""): HorizontalLayout {
+                        if root.ip-failed: Small { x: 0px; width: parent.width; height: parent.height; text: @tr("点击图标重试"); vertical-alignment: center; }
+                        if !root.ip-failed && (root.ip-loading || root.ip != ""): HorizontalLayout {
                             x: 0px; y: 0px; height: parent.height; spacing: 6px; alignment: start;
-                            if Dash.ip-type == "" && Dash.ip-loading: Skeleton { width: 48px; height: parent.height; }
-                            if Dash.ip-type == "" && Dash.ip-loading: Skeleton { width: 72px; height: parent.height; }
-                            if Dash.ip-type == "" && !Dash.ip-loading: CardChip { large: root.mobile; label: @tr("类型未知"); }
-                            if Dash.ip-type != "": CardChip { large: root.mobile; label: I18n.t(Dash.ip-type); }
-                            if Dash.ip-level != "": CardChip { visible: self.x + self.width <= strip.width; large: root.mobile; label: @tr("质量") + " " + I18n.t(Dash.ip-level); tone: Dash.ip-level-tone == 1 ? 1 : Dash.ip-level-tone == 3 ? 2 : 0; }
+                            if root.ip-type == "" && root.ip-loading: Skeleton { width: 48px; height: parent.height; }
+                            if root.ip-type == "" && root.ip-loading: Skeleton { width: 72px; height: parent.height; }
+                            if root.ip-type == "" && !root.ip-loading: CardChip { large: root.mobile; label: @tr("类型未知"); }
+                            if root.ip-type != "": CardChip { large: root.mobile; label: I18n.t(root.ip-type); }
+                            if root.ip-level != "": CardChip { visible: self.x + self.width <= strip.width; large: root.mobile; label: @tr("质量") + " " + I18n.t(root.ip-level); tone: Dash.ip-level-tone == 1 ? 1 : Dash.ip-level-tone == 3 ? 2 : 0; }
                         }
                         if !root.active && root.setup: Small { x: 0px; width: parent.width; height: parent.height; text: @tr("点击启动以初始化独立内核"); vertical-alignment: center; }
                     }
                 }
             }
             Rectangle { vertical-stretch: 1; min-height: root.mobile ? 16px : 0px; }
-            HorizontalLayout {
+            // run_status.dart _Cells: the profile and the outbound mode, each
+            // pressed to pick another.
+            if !root.exit: Rectangle {
+              height: cells.preferred-height;
+              cells := HorizontalLayout {
+                x: -8px; y: 4px; width: parent.width + 8px; height: parent.height;
+                spacing: (root.mobile ? 24px : root.compact ? 22px : 28px) - 16px;
+                StatusPick { horizontal-stretch: 1; max-width: self.preferred-width; label: @tr("配置"); value: Dash.profile-present ? Dash.profile-name : @tr("添加配置");
+                    picks: Dash.profile-present && Dash.profile-switchable; enabled: !root.preview; accessible-label: @tr("切换配置");
+                    clicked => { root.switch-profile(); } }
+                mode-pick := StatusPick { label: @tr("出站模式"); value: !Dash.profile-present ? "—" : root.mode == "global" ? @tr("全局") : root.mode == "direct" ? @tr("直连") : @tr("规则");
+                    picks: Dash.profile-present; enabled: Dash.profile-present && !root.preview && root.enabled;
+                    clicked => { modes.show(); }
+                    modes := PopupWindow { x: 0px; y: 0px; width: 180px;
+                        Rectangle { background: Colors.card; border-radius: 14px; drop-shadow-color: #00000030; drop-shadow-blur: 12px; drop-shadow-offset-y: 3px;
+                            VerticalLayout { padding: 6px;
+                                for item in [{key: "rule", label: @tr("规则"), icon: @image-url("icons/rules.svg")}, {key: "global", label: @tr("全局"), icon: @image-url("icons/proxies.svg")}, {key: "direct", label: @tr("直连"), icon: @image-url("icons/target.svg")}]: Rectangle {
+                                    height: 40px; border-radius: 10px; background: pick.has-hover ? LiveColors.block : transparent;
+                                    accessible-role: button; accessible-label: item.label; accessible-checked: root.mode == item.key;
+                                    accessible-action-default => { root.choose-mode(item.key); }
+                                    HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 10px;
+                                        Image { width: 18px; y: (parent.height - 18px) / 2; height: 18px; source: item.icon; colorize: Colors.text; }
+                                        Text { text: item.label; color: Colors.text; font-size: 14px * root.s; vertical-alignment: center; horizontal-stretch: 1; }
+                                        if root.mode == item.key: Image { width: 16px; y: (parent.height - 16px) / 2; height: 16px; source: @image-url("icons/check.svg"); colorize: Colors.accent; }
+                                    }
+                                    pick := TouchArea { mouse-cursor: pointer; clicked => { root.choose-mode(item.key); } }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 0.0001; }
+              }
+            }
+            if root.exit: HorizontalLayout {
                 spacing: root.mobile ? 24px : root.compact ? 22px : 28px;
                 VerticalLayout {
                     spacing: 2px;
@@ -374,16 +470,16 @@ export component OutboundCard inherits CardSurface {
                     Small { text: @tr("组织"); }
                     Rectangle {
                         height: organization.preferred-height;
-                        if Dash.organization == "" && Dash.ip-loading: Skeleton { x: 0px; width: min(96px, parent.width); }
-                        organization := Text { width: parent.width; text: Dash.organization != "" ? Dash.organization : Dash.ip-loading ? "" : "—"; color: Colors.text; font-size: 15px * root.s; font-weight: 600; overflow: elide; }
+                        if root.organization == "" && root.ip-loading: Skeleton { x: 0px; width: min(96px, parent.width); }
+                        organization := Text { width: parent.width; text: root.organization != "" ? root.organization : root.ip-loading ? "" : "—"; color: Colors.text; font-size: 15px * root.s; font-weight: 600; overflow: elide; }
                     }
                 }
             }
         }
         // _StartToggle: a circle with a play glyph that turns into a cookie.
         Rectangle {
-            width: root.mobile ? 88px : root.compact ? 100px : 120px;
-            starter := Rectangle {
+            width: root.slot;
+            if root.classic: starter := Rectangle {
                 width: root.disc; height: root.disc;
                 property <color> fill: root.enabled ? Colors.accent : LiveColors.inset;
                 property <color> shade: start-touch.has-hover && root.enabled ? self.fill.mix(Colors.on-accent, 92%) : self.fill;
@@ -405,7 +501,44 @@ export component OutboundCard inherits CardSurface {
                     x: (parent.width - self.width) / 2 + starter.elastic.x * 1px; y: (parent.height - self.height) / 2 + starter.elastic.y * 1px;
                     source: root.active && root.suspended ? @image-url("icons/wifi-off.svg") : Dash.start-glyph(root.morph);
                 }
-                start-touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer;
+                start-touch := TouchArea { enabled: root.enabled && !root.preview; mouse-cursor: pointer;
+                    pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(0, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
+                    moved => { Motion.press(0, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
+                    clicked => { root.toggle(); } }
+            }
+            // BloomStartToggle: the circle opens into a cookie and a disc of
+            // the card's color rises in it, 40 ms behind; the power glyph
+            // takes the primary as the disc passes under it.
+            if !root.classic: bloom := Rectangle {
+                width: root.disc; height: root.disc;
+                property <float> time: root.active ? 1 : 0;
+                animate time { duration: root.active ? 540ms : 420ms; }
+                property <float> cookie: Dash.bloom-layer(self.time, 0);
+                property <float> inner: Dash.bloom-layer(self.time, 40);
+                property <color> fill: root.enabled ? Colors.accent : LiveColors.inset;
+                property <color> shade: bloom-touch.has-hover && root.enabled ? self.fill.mix(Colors.on-accent, 92%) : self.fill;
+                animate shade { duration: 150ms; }
+                property <ElasticState> elastic: Motion.elastic[0];
+                property <color> ink: root.enabled ? Colors.on-accent : Colors.muted;
+                accessible-role: button; accessible-label: root.active && root.suspended ? @tr("挂起中…") : root.active ? @tr("停止") : @tr("启动"); accessible-enabled: root.enabled;
+                accessible-action-default => { if root.enabled && !root.preview { root.toggle(); } }
+                Image {
+                    width: root.disc * (0.92 + 0.18 * bloom.cookie) * bloom.elastic.scale-x; height: root.disc * (0.92 + 0.18 * bloom.cookie) * bloom.elastic.scale-y;
+                    x: (parent.width - self.width) / 2 + bloom.elastic.x * 1px; y: (parent.height - self.height) / 2 + bloom.elastic.y * 1px;
+                    source: Dash.start-shape(bloom.cookie); colorize: bloom.shade;
+                }
+                if bloom.inner > 0: Rectangle {
+                    width: root.disc * 0.66 * bloom.inner * bloom.elastic.scale-x; height: root.disc * 0.66 * bloom.inner * bloom.elastic.scale-y; border-radius: min(self.width, self.height) / 2;
+                    x: (parent.width - self.width) / 2 + bloom.elastic.x * 1px; y: (parent.height - self.height) / 2 + bloom.elastic.y * 1px;
+                    background: Colors.card; drop-shadow-color: #00000029; drop-shadow-blur: 6px; drop-shadow-offset-y: 2px * bloom.inner;
+                }
+                Image {
+                    width: root.disc * 0.26 * bloom.elastic.scale-x; height: root.disc * 0.26 * bloom.elastic.scale-y;
+                    x: (parent.width - self.width) / 2 + bloom.elastic.x * 1px; y: (parent.height - self.height) / 2 + bloom.elastic.y * 1px;
+                    source: root.active && root.suspended ? @image-url("icons/wifi-off.svg") : @image-url("icons/power.svg");
+                    colorize: root.enabled ? Colors.accent.mix(bloom.ink, clamp(bloom.inner / 0.6, 0, 1)) : bloom.ink;
+                }
+                bloom-touch := TouchArea { enabled: root.enabled && !root.preview; mouse-cursor: pointer;
                     pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(0, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
                     moved => { Motion.press(0, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
                     clicked => { root.toggle(); } }

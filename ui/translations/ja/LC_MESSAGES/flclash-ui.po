@@ -9551,3 +9551,27 @@ msgstr "推移"
 #. dashboard.slint:880
 msgid "{} 秒前"
 msgstr "{} 秒前"
+
+#. app.slint:812
+msgid "状态卡设置"
+msgstr "ステータスカードの設定"
+
+#. app.slint:2065
+msgid "出口 IP 检测"
+msgstr "出口 IP の確認"
+
+#. app.slint:2066
+msgid "关闭后显示运行时长、配置和出站模式"
+msgstr "オフにすると稼働時間、プロファイル、アウトバウンドモードを表示します"
+
+#. app.slint:2069
+msgid "经典"
+msgstr "クラシック"
+
+#. app.slint:2069
+msgid "盛开"
+msgstr "開花"
+
+#. worker.rs:3375
+msgid "未知状态卡设置"
+msgstr "不明なステータスカードの設定"

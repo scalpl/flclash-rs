@@ -706,9 +706,11 @@ component MobileCard inherits VerticalLayout {
     in property <CardState> state;
     in property <string> uptime;
     callback act(string,string);
-    if root.card=="currentOutbound": OutboundCard {mobile:true;suspended:root.state.suspended;uptime:root.uptime;enabled:!root.state.busy;setup:root.state.setup;
+    if root.card=="currentOutbound": OutboundCard {mobile:true;suspended:root.state.suspended;uptime:root.uptime;enabled:!root.state.busy;setup:root.state.setup;mode:root.state.mode;
         toggle=>{root.act("toggle","");}
         open-ip=>{Dash.open-ip(Dash.ip,"");}
+        choose-mode(mode)=>{root.act("mode",mode);}
+        switch-profile=>{root.act("switch-profile","");}
     }
     if root.card=="networkSpeed": NetworkSpeedCard {}
     if root.card=="outboundMode": ModeCard {mode:root.state.mode;enabled:root.state.connected && !root.state.busy;choose(mode)=>{root.act("mode",mode);}}
@@ -806,6 +808,9 @@ component MobileDashboard inherits Rectangle {
                         }
                         if card!="currentOutbound" && !slot.held: CardBadge {x:parent.width - 28px;y:slot.step+slot.bob;opacity:slot.appear;icon:@image-url("icons/minus.svg");label:@tr("移除")+" "+CardSort.label(card);
                             background:LiveColors.error-container;ink:LiveColors.on-error-container;clicked=>{CardSort.remove(card);}}
+                        // flow.dart: the status card, never removed, wears its settings there.
+                        if card=="currentOutbound" && !slot.held: CardBadge {x:parent.width - 28px;y:slot.step+slot.bob;opacity:slot.appear;icon:@image-url("icons/sliders.svg");label:@tr("状态卡设置");
+                            background:Theme.card;ink:Theme.text;drop-shadow-color:#00000030;drop-shadow-blur:6px;drop-shadow-offset-y:1px;clicked=>{root.act("status-settings","");}}
                         // flow.dart: the memory card's settings, beside its remove badge.
                         if card=="memoryInfo" && !slot.held: CardBadge {x:parent.width - 28px - 44px;y:slot.step+slot.bob;opacity:slot.appear;icon:@image-url("icons/sliders.svg");label:@tr("内存卡设置");
                             background:Theme.card;ink:Theme.text;drop-shadow-color:#00000030;drop-shadow-blur:6px;drop-shadow-offset-y:1px;clicked=>{root.act("memory-settings","");}}
@@ -2047,6 +2052,35 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // status_settings.dart StatusSettingsSheet: whether the exit address is
+    // looked up, then the card drawn in each style, the chosen one badged.
+    status-settings := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "status-settings"; fill: Theme.page; dismiss => { Sheets.leave(self.name); } closed => { status-settings.close(); }
+            Flickable { width: 100%; height: 100%; viewport-height: status-body.preferred-height;
+            status-body := VerticalLayout { width: parent.width; padding: 16px; spacing: 16px; alignment: start;
+                HorizontalLayout { spacing: 8px; Heading { text: @tr("状态卡设置"); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("status-settings"); } } }
+                VerticalLayout { spacing: 6px;
+                    Rectangle { background: Theme.card; border-radius: 16px; height: 56px;
+                        SwitchRow { label: @tr("出口 IP 检测"); checked: Dash.status-exit; toggled => { Dash.tool("dashboard-status", "exit", Dash.status-exit ? "false" : "true", ""); } } }
+                    HorizontalLayout { padding-left: 16px; padding-right: 16px; Caption { text: @tr("关闭后显示运行时长、配置和出站模式"); wrap: word-wrap; } }
+                }
+                HorizontalLayout { padding-left: 16px; Caption { text: @tr("样式"); font-weight: 600; } }
+                for option in [{classic: true, title: @tr("经典")}, {classic: false, title: @tr("盛开")}]: Rectangle {
+                    property <bool> selected: Dash.status-classic == option.classic;
+                    height: root.dashboard-mobile ? status-face.preferred-height : root.dashboard-top;
+                    status-face := OutboundCard { width: 100%; height: root.dashboard-mobile ? self.preferred-height : parent.height; mobile: root.dashboard-mobile; compact: root.dashboard-compact;
+                        preview: true; classic: option.classic; suspended: root.on-demand-suspended; uptime: root.uptime; enabled: !root.busy; setup: root.needs-setup; mode: root.mode; }
+                    TouchArea { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-status", "style", option.classic ? "classic" : "bloom", ""); } }
+                    accessible-role: button; accessible-label: option.title; accessible-checked: self.selected;
+                    accessible-action-default => { Dash.tool("dashboard-status", "style", option.classic ? "classic" : "bloom", ""); }
+                    if self.selected: Rectangle { x: parent.width - 12px - 24px; y: 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.accent;
+                        Image { x: 5px; y: 5px; width: 14px; height: 14px; source: @image-url("icons/check.svg"); colorize: Theme.on-accent; } }
+                }
+            }
+            }
+        }
+    }
     // usage_detail.dart: an item of 流量统计, over the page.
     usage-detail := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
         SheetFrame { name: "usage-detail"; fill: Theme.card; dismiss => { Sheets.leave(self.name); } closed => { Usage.action("detail-close", ""); usage-detail.close(); }
@@ -2624,9 +2658,11 @@ export component AppWindow inherits Window {
                         height:self.lists-y + self.lists-height;
                         Rectangle {x:(page.width - self.width)/2;width:root.dashboard-span;height:page.height;
                             OutboundCard {x:0px;y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;compact:root.dashboard-compact;
-                                suspended:root.on-demand-suspended;uptime:root.uptime;enabled:!root.busy;setup:root.needs-setup;
+                                suspended:root.on-demand-suspended;uptime:root.uptime;enabled:!root.busy;setup:root.needs-setup;mode:root.mode;
                                 toggle=>{root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : root.needs-setup ? "setup" : "start");}
                                 open-ip=>{Dash.open-ip(Dash.ip,"");}
+                                choose-mode(mode)=>{root.dashboard-act("mode",mode);}
+                                switch-profile=>{root.dashboard-act("switch-profile","");}
                             }
                             SpeedCard {upload:true;x:(root.dashboard-columns==2 ? 0 : 2)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
                             SpeedCard {upload:false;x:(root.dashboard-columns==2 ? 1 : 3)*(root.dashboard-column + root.dashboard-gap);y:root.dashboard-columns==2 ? root.dashboard-top + root.dashboard-gap : 0px;width:root.dashboard-column;height:root.dashboard-top;compact:root.dashboard-compact;}
@@ -2713,6 +2749,9 @@ export component AppWindow inherits Window {
                             if root.dashboard-columns==4: Dimmed {x:2*(root.dashboard-column + root.dashboard-gap);y:0px;width:root.dashboard-column*2 + root.dashboard-gap;height:root.dashboard-top;dimmed:root.slot-editing;}
                             if root.dashboard-columns==4: Dimmed {x:0px;y:page.control-y;width:root.dashboard-span;height:root.dashboard-control;dimmed:root.slot-editing;}
                             if root.dashboard-columns==4: Dimmed {x:0px;y:page.lists-y;width:root.dashboard-span;height:page.lists-height;dimmed:root.slot-editing;}
+                            // StatusSettingsBadge: the status card is never replaced, so
+                            // it wears its settings where the others wear the swap.
+                            if root.slot-editing: EditBadge {x:root.dashboard-column*2 + root.dashboard-gap - 20px;y:-6px;icon:@image-url("icons/sliders.svg");label:@tr("状态卡设置");clicked=>{root.open-status-settings();}}
                         }
                     }
                 }
@@ -4611,6 +4650,7 @@ export component AppWindow inherits Window {
     public function open-usage-detail() { usage-detail.show(); }
     public function open-slot-sheet(index: int) { root.slot-sheet-index = index; slot-sheet.show(); }
     public function open-memory-settings() { memory-settings.show(); }
+    public function open-status-settings() { status-settings.show(); }
     // What a dashboard card asks for, from either layout.
     function dashboard-act(kind: string, value: string) {
         if kind=="toggle" {root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : root.needs-setup ? "setup" : "start");}
@@ -4623,6 +4663,7 @@ export component AppWindow inherits Window {
         else if kind=="groups" {root.open-proxy-picker("");}
         else if kind=="usage" {root.go-to(31);}
         else if kind=="memory-settings" {root.open-memory-settings();}
+        else if kind=="status-settings" {root.open-status-settings();}
         else if kind=="usage-on" {root.traffic-statistics = true; root.tool-action("traffic-statistics", "true", "", "", "");}
         else if value=="dns" {root.go-to(16);root.dns-event("entry","","");}
         else {root.go-to(3);root.conn-event("entry",value,"");}
@@ -4668,6 +4709,7 @@ export component AppWindow inherits Window {
         if usage-detail.is-open { Sheets.leave("usage-detail"); return true; }
         if slot-sheet.is-open { Sheets.leave("slot-sheet"); return true; }
         if memory-settings.is-open { Sheets.leave("memory-settings"); return true; }
+        if status-settings.is-open { Sheets.leave("status-settings"); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }
         if mitm-host-delete.is-open { mitm-host-delete.close(); return true; }
         if port-form.is-open { Sheets.leave("port-form"); return true; }

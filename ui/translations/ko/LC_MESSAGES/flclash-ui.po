@@ -9551,3 +9551,27 @@ msgstr "추이"
 #. dashboard.slint:880
 msgid "{} 秒前"
 msgstr "{}초 전"
+
+#. app.slint:812
+msgid "状态卡设置"
+msgstr "상태 카드 설정"
+
+#. app.slint:2065
+msgid "出口 IP 检测"
+msgstr "출구 IP 확인"
+
+#. app.slint:2066
+msgid "关闭后显示运行时长、配置和出站模式"
+msgstr "끄면 카드에 실행 시간, 프로필, 아웃바운드 모드가 표시됩니다"
+
+#. app.slint:2069
+msgid "经典"
+msgstr "클래식"
+
+#. app.slint:2069
+msgid "盛开"
+msgstr "개화"
+
+#. worker.rs:3375
+msgid "未知状态卡设置"
+msgstr "알 수 없는 상태 카드 설정"

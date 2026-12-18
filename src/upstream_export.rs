@@ -181,6 +181,8 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "dashboardWidgets": s.dashboard_view.cards.names(),
             "dashboardSlots": s.dashboard_view.slots.names(),
             "memoryTrend": s.dashboard_view.memory_trend,
+            "statusCardStyle": if s.dashboard_view.status_classic { "classic" } else { "bloom" },
+            "statusCardExitAddress": !s.dashboard_view.status_no_exit,
         },
         "themeProps": {
             "primaryColor": a.primary_color,

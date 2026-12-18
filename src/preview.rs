@@ -7596,6 +7596,47 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     cards::apply(&app, &dashboard_sample());
     surface.set_size(PhysicalSize::new(1440, 960));
 
+    // status_card.dart: the bloom style stopped and running (light and dark),
+    // the classic one, the run time in place of the exit address, and the
+    // settings badge and sheet in both layouts.
+    frame(&app, &surface, dir, "dashboard-status-bloom")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "dashboard-status-bloom-dark")?;
+    app.set_dark(false);
+    app.set_connected(false);
+    let mut stopped = dashboard_sample();
+    stopped.connected = false;
+    cards::apply(&app, &stopped);
+    frame(&app, &surface, dir, "dashboard-status-bloom-stopped")?;
+    app.set_connected(true);
+    let mut classic = dashboard_sample();
+    classic.settings.dashboard_view.status_classic = true;
+    cards::apply(&app, &classic);
+    frame(&app, &surface, dir, "dashboard-status-classic")?;
+    let mut runtime = dashboard_sample();
+    runtime.settings.dashboard_view.status_no_exit = true;
+    cards::apply(&app, &runtime);
+    frame(&app, &surface, dir, "dashboard-status-runtime")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(&app, &surface, dir, "dashboard-status-runtime-compact")?;
+    surface.set_size(PhysicalSize::new(1440, 960));
+    app.global::<crate::CardSort>().set_editing(true);
+    frame(&app, &surface, dir, "dashboard-status-editing")?;
+    app.invoke_open_status_settings();
+    frame(&app, &surface, dir, "dashboard-status-settings")?;
+    app.invoke_escape_dialog();
+    cards::apply(&app, &dashboard_sample());
+    surface.set_size(PhysicalSize::new(560, 900));
+    frame(&app, &surface, dir, "dashboard-status-narrow-editing")?;
+    app.invoke_open_status_settings();
+    frame(&app, &surface, dir, "dashboard-status-narrow-settings")?;
+    app.invoke_escape_dialog();
+    app.global::<crate::CardSort>().set_editing(false);
+    cards::apply(&app, &runtime);
+    frame(&app, &surface, dir, "dashboard-status-narrow-runtime")?;
+    cards::apply(&app, &dashboard_sample());
+    surface.set_size(PhysicalSize::new(1440, 960));
+
     // Probing: nothing known yet, then a failure, a hidden address, no
     // subscription traffic and a nearly used one.
     let mut s = dashboard_sample();

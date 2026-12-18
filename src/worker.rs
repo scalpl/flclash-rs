@@ -848,6 +848,7 @@ pub fn run(
                             | "dashboard-cards"
                             | "dashboard-slot"
                             | "dashboard-memory-trend"
+                            | "dashboard-status"
                             | "dashboard-probes"
                             | "dashboard-services"
                             | "dashboard-check"
@@ -3362,6 +3363,21 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
                 self.usage_recent_dirty = true;
+                return Ok(());
+            }
+            // StatusSettingsSheet: appSetting.statusCardStyle and statusCardExitAddress.
+            "dashboard-status" => {
+                let b = args.get(1).map(String::as_str).unwrap_or("");
+                let mut next = self.settings.clone();
+                match a {
+                    "style" => next.dashboard_view.status_classic = b == "classic",
+                    "exit" => next.dashboard_view.status_no_exit = b != "true",
+                    _ => bail!("未知状态卡设置"),
+                }
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.tick_probes();
                 return Ok(());
             }
             // _MemorySettingsSheet: appSetting.memoryTrend.
@@ -6794,7 +6810,8 @@ impl Worker {
             Vec::new()
         };
         // Worker tests drive a whole worker; they must not reach the internet.
-        self.probes.watch(self.visible && self.page == 0 && !cfg!(test), &shown, &listed);
+        let exit = !self.settings.dashboard_view.status_no_exit;
+        self.probes.watch(self.visible && self.page == 0 && !cfg!(test), exit, &shown, &listed);
         self.probes.tick()
     }
     fn tick_counts(&mut self) -> bool {

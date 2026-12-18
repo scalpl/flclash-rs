@@ -20,6 +20,10 @@ pub struct Preferences {
     /// appSetting.memoryTrend: the memory card draws the last readings as a
     /// line instead of the app / core split.
     pub memory_trend: bool,
+    /// appSetting.statusCardStyle is classic (bloom by default, as v0.9.6's
+    /// migration sets it) and statusCardExitAddress is off.
+    pub status_classic: bool,
+    pub status_no_exit: bool,
 }
 impl Preferences {
     pub fn validate(&self) -> anyhow::Result<()> {

@@ -266,19 +266,67 @@ fn svg(width: f32, height: f32, body: &str) -> Image {
 fn path_of(shape: &str) -> &str {
     shape.split("d=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or_default()
 }
-/// _morphPath: each corner of the cookie on its way out from the circle,
-/// while the whole turns by one of its nine sides.
-fn start_shape(progress: f32) -> Image {
+/// Morph(circle, SHAPE): each corner of the shape on its way out from the
+/// circle, centred on 0, 0 in a 100-unit box.
+fn morph(shape: &str, progress: f32) -> String {
     use std::fmt::Write;
     let mut path = String::new();
-    for point in path_of(include_str!("../ui/icons/shape-cookie9.svg")).trim_end_matches('Z').split(['M', 'L']) {
+    for point in path_of(shape).trim_end_matches('Z').split(['M', 'L']) {
         let mut at = point.split([' ', ',']).filter_map(|n| n.parse::<f32>().ok());
         let (Some(x), Some(y)) = (at.next(), at.next()) else { continue };
         let (x, y) = (x - 50.0, y - 50.0);
         let scale = 1.0 + (50.0 / x.hypot(y).max(1.0) - 1.0) * (1.0 - progress);
         let _ = write!(path, "{}{:.3} {:.3}", if path.is_empty() { 'M' } else { 'L' }, x * scale, y * scale);
     }
-    svg(100.0, 100.0, &format!(r#"<path transform="translate(50 50) rotate({})" d="{path}Z"/>"#, 40.0 * progress))
+    path + "Z"
+}
+/// _morphPath: the cookie on its way out from the circle, while the whole
+/// turns by one of its nine sides.
+fn start_shape(progress: f32) -> Image {
+    let path = morph(include_str!("../ui/icons/shape-cookie9.svg"), progress);
+    svg(100.0, 100.0, &format!(r#"<path transform="translate(50 50) rotate({})" d="{path}"/>"#, 40.0 * progress))
+}
+/// Flutter's Cubic: the curve through (0, 0), (A, B), (C, D) and (1, 1), at X.
+fn cubic(a: f32, b: f32, c: f32, d: f32, x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    let at = |t: f32, p1: f32, p2: f32| 3.0 * (1.0 - t) * (1.0 - t) * t * p1 + 3.0 * (1.0 - t) * t * t * p2 + t * t * t;
+    let (mut low, mut high) = (0.0f32, 1.0f32);
+    for _ in 0..24 {
+        let mid = (low + high) / 2.0;
+        if at(mid, a, c) < x { low = mid } else { high = mid }
+    }
+    at((low + high) / 2.0, b, d)
+}
+/// current_outbound_toggle.dart _layerAt: how far through its own opening a
+/// layer that waits DELAY ms is at TIME, the 540 ms bloom's share.
+fn bloom_layer(time: f32, delay: f32) -> f32 {
+    cubic(0.3, 1.25, 0.5, 1.0, (time * 540.0 - delay) / 500.0)
+}
+/// status_backdrop.dart _GlowPainter: a disc of the primary's light that
+/// opens into a six-lobed cookie as the tunnel starts, cut to the card.
+/// TIME runs 0 to 1 over the 700 ms opening.
+fn glow(width: f32, height: f32, radius: f32, from_end: f32, rest: f32, time: f32, dark: bool) -> Image {
+    if width < 2.0 * radius || height < 4.0 {
+        return Image::default();
+    }
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let tint = (time * 700.0 / 450.0).clamp(0.0, 1.0);
+    let open = cubic(0.2, 0.9, 0.3, 1.0, time);
+    let strength = if dark { 1.4 } else { 1.0 };
+    let path = morph(include_str!("../ui/icons/shape-cookie6.svg"), open);
+    svg(
+        width,
+        height,
+        &format!(
+            r##"<defs><clipPath id="c"><rect width="{width}" height="{height}" rx="{radius}"/></clipPath><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="50"><stop offset="0" stop-color="#000" stop-opacity="{}"/><stop offset="1" stop-color="#000" stop-opacity="{}"/></radialGradient></defs><g clip-path="url(#c)"><path transform="translate({} {}) rotate({}) scale({})" d="{path}" fill="url(#g)"/></g>"##,
+            strength * lerp(0.2, 0.16, tint),
+            strength * lerp(0.1, 0.03, tint),
+            width - from_end - 0.064 * height * open,
+            height / 2.0,
+            lerp(-88.0, -28.0, open),
+            lerp(rest, 1.4 * height, open) / 100.0,
+        ),
+    )
 }
 /// AppGlyphs.playPause: the triangle's halves part into two bars, turning.
 fn start_glyph(progress: f32) -> Image {
@@ -423,6 +471,8 @@ pub fn apply(window: &AppWindow, s: &Snapshot) {
     let quality = |ip: &str| s.probes.qualities.get(ip);
     dash.set_connected(s.connected);
     dash.set_hide_ip(view.hide_ip);
+    dash.set_status_classic(view.status_classic);
+    dash.set_status_exit(!view.status_no_exit);
 
     // CurrentOutboundCard.
     let outbound = &s.probes.outbound;
@@ -726,6 +776,8 @@ pub fn install(window: &AppWindow, run: impl Fn(&str, Vec<String>) + 'static) {
     dash.on_chart(|upload, width, height, radius, _| SAMPLES.with_borrow(|s| chart(&s[usize::from(!upload)], width, height, radius)));
     dash.on_decoration(decoration);
     dash.on_start_shape(start_shape);
+    dash.on_bloom_layer(bloom_layer);
+    dash.on_glow(glow);
     dash.on_start_glyph(start_glyph);
     dash.on_badge_shape(badge_shape);
     dash.on_wave(wave);

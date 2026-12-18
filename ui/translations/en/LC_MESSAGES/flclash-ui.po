@@ -9551,3 +9551,27 @@ msgstr "Trend"
 #. dashboard.slint:880
 msgid "{} 秒前"
 msgstr "{}s ago"
+
+#. app.slint:812
+msgid "状态卡设置"
+msgstr "Status card settings"
+
+#. app.slint:2065
+msgid "出口 IP 检测"
+msgstr "Exit IP check"
+
+#. app.slint:2066
+msgid "关闭后显示运行时长、配置和出站模式"
+msgstr "When off, the card shows the run time, profile and outbound mode"
+
+#. app.slint:2069
+msgid "经典"
+msgstr "Classic"
+
+#. app.slint:2069
+msgid "盛开"
+msgstr "Bloom"
+
+#. worker.rs:3375
+msgid "未知状态卡设置"
+msgstr "Unknown status card setting"
