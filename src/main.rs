@@ -2000,6 +2000,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_resource_rows(ui_models::sync(&window.get_resource_rows(), s.resources));
             }
             window.set_version(s.version.into());
+            let show_proxies = proxies::show_in_navigation(
+                &s.mode,
+                !s.profiles.is_empty(),
+                s.groups_ready.then_some(s.groups.len()),
+            );
+            window.set_nav_has_proxies(show_proxies);
+            // shownPageLabelOf falls back to the dashboard if a tab vanishes.
+            if !show_proxies && window.get_page() == 1 && s.request_page == 1 {
+                window.invoke_navigate(0);
+            }
             window.set_mode(s.mode.into());
             window.set_tun(s.tun);
             window.global::<GroupIcons>().set_revision(s.icon_revision as i32);

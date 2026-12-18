@@ -287,6 +287,7 @@ pub struct Snapshot {
     /// upload first.
     pub traffic_totals: [u64; 2],
     pub traffic_peaks: [u64; 2],
+    pub groups_ready: bool,
     pub groups: Vec<String>,
     pub selected_group: String,
     pub group_testing: bool,
@@ -7941,6 +7942,7 @@ impl Worker {
                 }
             }),
             traffic_peaks: [&self.upload_bars, &self.download_bars].map(|b| b.iter().copied().max().unwrap_or(0)),
+            groups_ready: self.proxies["proxies"].is_object(),
             groups: self.groups(),
             selected_group: self.group.clone(),
             group_testing: self.delays.testing_group(&self.group),

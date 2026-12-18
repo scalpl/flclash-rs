@@ -3229,6 +3229,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     scroll_general(-1200.0);
     frame(&app, &surface, dir, "general-external-editor-chosen")?;
     app.global::<crate::ExternalEdit>().set_editor("".into());
+    app.set_nav_has_proxies(true);
+    frame(&app, &surface, dir, "general-logs-sidebar")?;
     click(65.0, 255.0);
     assert_eq!(app.get_page(), 5, "enabled log sidebar entry must navigate");
     let log_fixture = vec![
@@ -4326,6 +4328,7 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     crate::motion::install(&app, true);
     crate::dashboard_cards::install(&app, |_, _| {});
     surface.set_size(PhysicalSize::new(400, 740));
+    app.set_nav_has_proxies(true);
     app.set_page(0);
     settled("dock-rest")?;
     let moved = |x: f32| send(WindowEvent::PointerMoved { position: at(x, 690.0) });
@@ -4336,7 +4339,9 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         }
         Ok(())
     };
-    moved(130.0);
+    // Four mobile tabs: the proxy cell is centred near x=158 at 400px.
+    let proxy_x = 158.0;
+    moved(proxy_x);
     steps("dock-hover", 3, 60)?;
     click(330.0, 690.0);
     send(WindowEvent::PointerExited);
@@ -4348,11 +4353,11 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     for n in 1..=8 {
         wait(16);
         look("dock-drag")?;
-        moved(330.0 - 28.0 * n as f32);
+        moved(330.0 + (proxy_x - 330.0) * n as f32 / 8.0);
     }
     steps("dock-drag", 3, 40)?;
     wait(120);
-    send(WindowEvent::PointerReleased { position: at(106.0, 690.0), button: Left });
+    send(WindowEvent::PointerReleased { position: at(proxy_x, 690.0), button: Left });
     send(WindowEvent::PointerExited);
     settled("dock-dragged")?;
     assert_eq!(app.get_page(), 1, "a drag ends on the destination under it");
@@ -4903,6 +4908,37 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         wait(450);
         frame(&app, &surface, dir, name)
     };
+    // views/navigation.dart: cover every combination of the four gates.
+    let targets = || app.get_entries().iter().map(|entry| entry.target).collect::<Vec<_>>();
+    for width in [601, 600] {
+        surface.set_size(PhysicalSize::new(width, 740));
+        settled(&format!("nav-breakpoint-{width}"))?;
+        for mask in 0..16 {
+            let proxies = mask & 1 != 0;
+            let capture = mask & 2 != 0;
+            let logs = mask & 4 != 0;
+            let usage = mask & 8 != 0;
+            app.set_nav_has_proxies(proxies);
+            app.set_mitm_enabled(capture);
+            app.set_mitm_capture(true);
+            app.set_open_logs(logs);
+            app.set_traffic_statistics(usage);
+            let mut expected = vec![0];
+            if capture { expected.push(3); }
+            if proxies { expected.push(1); }
+            expected.push(2);
+            if width > 600 {
+                if !capture { expected.push(3); }
+                if logs { expected.push(5); }
+                if usage { expected.push(31); }
+            }
+            expected.push(6);
+            assert_eq!(targets(), expected, "width={width}, mask={mask}");
+        }
+    }
+    app.set_mitm_capture(false);
+    app.set_open_logs(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
     settled("sidebar-expanded")?;
     assert_eq!(app.get_side_width(), 220.0);
     click(24.0, 26.0);
@@ -4953,7 +4989,7 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     assert!(app.get_narrow());
     surface.set_size(PhysicalSize::new(380, 740));
     settled("dock-profiles")?;
-    click(58.0, 690.0);
+    click(80.0, 690.0);
     assert_eq!(app.get_page(), 0);
     frame(&app, &surface, dir, "tab-fading-start")?;
     wait(100);
@@ -4961,13 +4997,13 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     settled("tab-faded")?;
     appearance = appearance.edit("tab-animation", "slide")?;
     crate::apply_appearance(&app, &appearance);
-    click(322.0, 690.0);
+    click(310.0, 690.0);
     assert_eq!(app.get_page(), 6);
     wait(80);
     frame(&app, &surface, dir, "tab-sliding")?;
     settled("tab-slid")?;
     // Dragging the lens: it lands on the nearest destination.
-    press(322.0, 690.0);
+    press(310.0, 690.0);
     for x in [300.0, 260.0, 200.0, 150.0, 130.0] {
         app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(x, 690.0) });
     }
@@ -4978,6 +5014,37 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_open_logs(true);
     click(190.0, 20.0);
     settled("dock-logs")?;
+    assert_eq!(targets(), [0, 1, 2, 6]);
+    app.set_page(6);
+    settled("tools-narrow")?;
+    click(120.0, 126.0);
+    assert_eq!(app.get_page(), 3);
+    settled("tools-requests")?;
+    assert!(app.invoke_escape_back());
+    assert_eq!(app.get_page(), 6);
+    settled("tools-returned")?;
+    click(120.0, 238.0);
+    assert_eq!(app.get_page(), 5);
+    settled("tools-logs")?;
+    assert!(app.invoke_escape_back());
+    settled("tools-after-logs")?;
+    click(120.0, 294.0);
+    assert_eq!(app.get_page(), 31);
+    assert!(app.invoke_escape_back());
+    app.set_mitm_capture(true);
+    settled("dock-capturing")?;
+    assert_eq!(targets(), [0, 3, 1, 2, 6]);
+    click(124.0, 690.0);
+    assert_eq!(app.get_page(), 3);
+    assert!(!app.invoke_escape_back());
+    settled("dock-request-selected")?;
+    app.set_nav_has_proxies(false);
+    settled("dock-no-groups")?;
+    assert_eq!(targets(), [0, 3, 2, 6]);
+    app.set_nav_has_proxies(true);
+    app.set_mitm_enabled(false);
+    app.set_mitm_capture(false);
+    app.set_page(2);
     appearance = appearance.edit("floating-bar", "false")?;
     crate::apply_appearance(&app, &appearance);
     settled("docked")?;

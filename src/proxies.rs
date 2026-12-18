@@ -55,6 +55,12 @@ pub struct Group {
     pub icon: String,
     pub nodes: Vec<NodeRow>,
 }
+/// v0.9.6 navigationItemsState: the absence of the first core response
+/// must not be mistaken for an initialized profile with no visible groups.
+pub fn show_in_navigation(mode: &str, has_profiles: bool, shown: Option<usize>) -> bool {
+    mode != "direct" && shown.map_or(has_profiles, |count| count > 0)
+}
+
 pub fn groups(all: &Value, mode: &str, order: &[String]) -> Vec<String> {
     if mode == "direct" {
         return Vec::new();
@@ -340,6 +346,16 @@ pub fn position_groups(
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn proxy_navigation_uses_profiles_only_until_groups_arrive() {
+        assert!(show_in_navigation("rule", true, None));
+        assert!(!show_in_navigation("rule", false, None));
+        assert!(!show_in_navigation("direct", true, None));
+        assert!(!show_in_navigation("rule", true, Some(0)));
+        assert!(show_in_navigation("global", false, Some(1)));
+        assert!(!show_in_navigation("direct", true, Some(1)));
+    }
+
     #[test]
     fn computed_pins_are_separate_from_live_selection_and_local_import_eligibility() {
         let all = serde_json::json!({"g":{"type":"URLTest","now":"a","fixed":"b","all":["a","b","DIRECT","nested"]},"a":{"type":"Shadowsocks"},"b":{"type":"Shadowsocks","providerName":"subscription"},"DIRECT":{"type":"Direct"},"nested":{"type":"Selector","all":["a"]}});

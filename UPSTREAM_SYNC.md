@@ -629,7 +629,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 阶段 1：已完成；真实系统服务下开 TUN、Tailscale 登录与出口节点仍未实测。Go 事件内核与 mihomo 仍随包保留。
 - 阶段 2：配置下发、订阅更新保护、测速、节点表单、整份导入、内核能力已对齐，见下文“阶段 2 进展”。配置模板与大策略组搜索的界面差异未逐项核对。
 - 阶段 3：已移植流量统计、Tailscale（设置、状态页、设备、仪表盘实时状态）、出站 IP 纯净度评分、内存卡趋势样式。状态卡样式与出口地址开关、两列仪表盘（2026-12-18）也已移植，`c7b27778` 已全部跟进。请求时间线的计时与结束原因、请求页抓包概览（`11a31709`，2026-12-18）已移植。未移植：MITM 模块（按约定暂缓）；`11a31709` 中 HTTP 分段的右侧详情窗格随 MITM 模块一并处理。
-- 阶段 4：进行中（2026-12-18）。`0fd5a454` 的日志页已按 Prism 外壳移植（`views/logs.dart`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns`、`features/connection/connection_filter_row.dart:_StatusTabs / _StatusMenuButton`、`widgets/record.dart:RecordSelectedRow` → `ui/logs.slint`、`src/logs.rs:STATUSES / COLUMNS / column_widths / resize_columns`、`src/log_ui.rs`）；主题页与工具行进展见下。导航、其余列表行 / 弹层组件与图标仍需跟进，扫描页仅适用于移动端。
+- 阶段 4：进行中（2026-12-18）。`0fd5a454` 的日志页已按 Prism 外壳移植（`views/logs.dart`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns`、`features/connection/connection_filter_row.dart:_StatusTabs / _StatusMenuButton`、`widgets/record.dart:RecordSelectedRow` → `ui/logs.slint`、`src/logs.rs:STATUSES / COLUMNS / column_widths / resize_columns`、`src/log_ui.rs`）；主题页与工具行进展见下。导航入口见下，其余列表行 / 弹层组件与图标仍需跟进，扫描页仅适用于移动端。
 
 阶段 1 进展（2026-12-16）：
 - 内核：`.github/workflows/concord.yml` 按原版方式编译 `1a5fa60`，产物 `concord.exe` 与 `concord_tsnet.dll`，校验和记在其 `dist.json`；发布工作流把它们打进程序包。
@@ -666,3 +666,9 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - FlClash v0.9.6 的 `lib/views/theme.dart` 在同页组合 `theme_color.dart` 和 `theme_text_scale.dart`。拆分发生在源码层面。`ui/app.slint` 保持同页，缩放草稿只影响 Aa、示例和百分比，松开时走已有 `appearance` 保存路径。
 - `lib/views/tools.dart`、`lib/ui/icons/{app_glyphs,glyph_tones}.dart` → `ui/icons/*.svg` 和 `MenuRow`。`lib/models/config.dart:ThemeProps.filledPrefixIcons` 默认 false，`src/appearance.rs` 管理，`src/upstream_{backup,export}.rs` 与原版字段双向映射。
 - Prism `be311026` 的 `lib/{list_leading_style,glyph_badge,metrics,color}.dart` → `src/theme_color.rs:glyph_fills`、`src/main.rs:apply_appearance`、`ui/appearance.slint`。按连接、数据、设置、系统顺序传递底色和前景色，底板 30，字形 20，标题间距 12。当前只覆盖工具页，部分曲线简化为折线，填充态仍用线形图标。内核连接是本程序已有的独立入口。
+
+### 2026-12-19 导航与工具入口
+
+- `lib/views/navigation.dart:getItems`、`lib/providers/state/navigation.dart:navigationItemsState / currentNavigationItemsState / moreToolsSelectorState`、`lib/views/tools.dart` → `ui/app.slint:entry-at / tab-of / tools-child`。600 及以下用底栏。开启解密并抓取 HTTP 时请求排第二，否则桌面端在配置后，窄窗口从工具打开。日志开启时仅在桌面侧栏或窄窗口工具页显示。流量统计关闭时仍可从工具进入。资源常驻工具页。
+- `src/worker.rs:Snapshot.groups_ready` 区分首份代理响应和空策略组。`src/proxies.rs:show_in_navigation` 加载期间参考是否有配置，加载后参考按模式过滤的组数，直连始终隐藏。`src/main.rs` 从全页快照更新入口，已打开的代理页失去入口时回仪表盘。
+- 桌面适配保留原有规则和 DNS 查询快捷入口。窄窗口子页用返回按钮或 Esc 回工具，沿用现有页面模型，未实现 Flutter 完整的 stackedDestinations 栈。`--render-navigation-preview` 覆盖两个宽度下的 32 种入口组合、选中与拖动、工具子页往返、抓包切换。
