@@ -51,7 +51,7 @@ Rust + Slint 编写的 Windows 原生桌面客户端，以原版 [chen08209/FlCl
 
 `settings.json` 不含 Secret；`secret.dpapi` 是按当前 Windows 用户加密的密钥。内核运行所需的 `runtime.yaml` 仍含 Secret，订阅内容和完整 YAML 也在数据目录中，不要把自己的数据目录当作程序分发。
 
-界面显示的应用内存是本进程 WorkingSetSize，内核内存来自 `/memory`，两者不直接相加。日志、请求和 DNS 历史都有上限，隐藏窗口时降低刷新频率并清理图表等缓存；请求历史策略见 [REQUEST_PARITY.md](REQUEST_PARITY.md)。
+仪表盘的应用内存是本进程 WorkingSetSize，内核内存是内核报告的常驻内存（连接外部控制器时取 `/memory` 的使用量）；内存卡按原版显示两者之和，“分布”样式另列各自的值，“趋势”样式画最近 40 次合计。日志、请求和 DNS 历史都有上限，隐藏窗口时降低刷新频率并清理图表等缓存；请求历史策略见 [REQUEST_PARITY.md](REQUEST_PARITY.md)。
 
 ## 构建与验证
 

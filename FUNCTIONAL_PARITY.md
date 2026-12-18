@@ -1,6 +1,6 @@
 # 功能迁移清单
 
-核对日期：2026-12-17（Asia/Shanghai）。目标是功能等价，当前仍在迁移；“部分”“未迁移”如实标注。
+核对日期：2026-12-18（Asia/Shanghai）。目标是功能等价，当前仍在迁移；“部分”“未迁移”如实标注。
 
 参考源码位于 `.dev/flclash-reference`，上游为 https://github.com/chen08209/FlClash 。
 
