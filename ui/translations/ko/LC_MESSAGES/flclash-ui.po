@@ -9495,3 +9495,19 @@ msgstr "잘못된 통계 항목"
 #. worker.rs:4844
 msgid "未知的流量统计操作"
 msgstr "알 수 없는 트래픽 통계 작업"
+
+#. app.slint:2008
+msgid "替换「{}」"
+msgstr "{} 교체"
+
+#. usage.slint:452
+msgid "流量统计详情"
+msgstr "트래픽 사용량 상세 정보"
+
+#. usage_ui.rs:147
+msgid "今"
+msgstr "오늘"
+
+#. worker.rs:3340
+msgid "位置无效"
+msgstr "잘못된 위치"

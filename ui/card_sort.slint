@@ -8,6 +8,11 @@ export global CardSort {
     in property <[string]> addable;
     // Whether the service card is among them: without it nothing is checked.
     in property <bool> services: true;
+    // dashboardSlots: the wide window's third row, what may replace its
+    // cards, and whether the service card is among them.
+    in property <[string]> slots: ["intranetIp", "profiles", "serviceStatus", "memoryInfo"];
+    in property <[string]> slot-candidates: ["usageToday"];
+    in property <bool> slot-services: true;
     in-out property <bool> editing;
     // A card on its way in or out.
     in-out property <string> entering;
@@ -122,7 +127,7 @@ export global CardSort {
     public pure function label(card: string) -> string {
         return card == "currentOutbound" ? @tr("状态") : card == "networkSpeed" ? @tr("网络速度") : card == "outboundMode" ? @tr("出站模式")
             : card == "networkTakeover" ? @tr("网络接管") : card == "serviceStatus" ? @tr("服务状态") : card == "profiles" ? @tr("配置")
-            : card == "proxyGroups" ? @tr("策略组") : card == "connectionStats" ? @tr("连接统计") : card == "intranetIp" ? @tr("内网 IP") : @tr("内存信息");
+            : card == "proxyGroups" ? @tr("策略组") : card == "connectionStats" ? @tr("连接统计") : card == "intranetIp" ? @tr("内网 IP") : card == "usageToday" ? @tr("流量统计") : @tr("内存信息");
     }
     public pure function about(card: string) -> string {
         return card == "connectionStats" ? @tr("实时连接、最近请求、DNS查询") : card == "memoryInfo" ? @tr("应用与内核占用的内存") : "";
@@ -130,7 +135,7 @@ export global CardSort {
     public pure function icon(card: string) -> image {
         return card == "currentOutbound" ? @image-url("icons/status.svg") : card == "networkSpeed" ? @image-url("icons/speed.svg") : card == "outboundMode" ? @image-url("icons/split.svg")
             : card == "networkTakeover" ? @image-url("icons/shuffle.svg") : card == "serviceStatus" ? @image-url("icons/radar.svg") : card == "profiles" ? @image-url("icons/profiles.svg")
-            : card == "proxyGroups" ? @image-url("icons/proxies.svg") : card == "connectionStats" ? @image-url("icons/connections.svg") : card == "intranetIp" ? @image-url("icons/devices.svg") : @image-url("icons/memory.svg");
+            : card == "proxyGroups" ? @image-url("icons/proxies.svg") : card == "connectionStats" ? @image-url("icons/connections.svg") : card == "intranetIp" ? @image-url("icons/devices.svg") : card == "usageToday" ? @image-url("icons/data-usage.svg") : @image-url("icons/memory.svg");
     }
 }
 

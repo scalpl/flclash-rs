@@ -141,6 +141,8 @@ pub struct Snapshot {
     pub tailnet: Tailnet,
     /// usage.dart: what 流量统计 shows, while it is open.
     pub usage: Option<crate::usage_ui::View>,
+    /// usageRecentProvider: the last seven days, while a dashboard card shows them.
+    pub usage_recent: Option<crate::usage_ui::Recent>,
     /// on_demand.dart / system.dart suspend.
     pub on_demand: crate::on_demand::Status,
     pub configuration_view: u64,
@@ -484,6 +486,8 @@ struct Worker {
     usage_ui: crate::usage_ui::State,
     usage_view: Option<crate::usage_ui::View>,
     usage_dirty: bool,
+    usage_recent: Option<crate::usage_ui::Recent>,
+    usage_recent_dirty: bool,
     /// The name switched to, the address saved on success, and the answer.
     tailnet_exit: Option<(String, String, mpsc::Receiver<std::result::Result<(), String>>)>,
     on_demand: crate::on_demand::Status,
@@ -635,6 +639,8 @@ pub fn run(
         usage_ui: Default::default(),
         usage_view: None,
         usage_dirty: true,
+        usage_recent: None,
+        usage_recent_dirty: true,
         tailnet_exit: None,
         on_demand: Default::default(),
         on_demand_park: None,
@@ -825,6 +831,7 @@ pub fn run(
                             | "request-preferences"
                             | "dashboard-preferences"
                             | "dashboard-cards"
+                            | "dashboard-slot"
                             | "dashboard-probes"
                             | "dashboard-services"
                             | "dashboard-check"
@@ -3325,6 +3332,20 @@ impl Worker {
                 self.store.save_settings(&next)?;
                 self.settings = next;
                 self.settings_revision += 1;
+                self.usage_recent_dirty = true;
+                return Ok(());
+            }
+            // slot_sheet.dart _replace: ARGS slot index and the card.
+            "dashboard-slot" => {
+                let slot = a.parse::<usize>().context("位置无效")?;
+                let card = args.get(1).map(String::as_str).unwrap_or("");
+                let Some(slots) = self.settings.dashboard_view.slots.replacing(slot, card) else { return Ok(()) };
+                let mut next = self.settings.clone();
+                next.dashboard_view.slots = slots;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                self.usage_recent_dirty = true;
                 return Ok(());
             }
             // _syncShown / ServiceStatusSheet: what the window has on screen.
@@ -3581,6 +3602,7 @@ impl Worker {
                 self.settings_revision += 1;
                 self.save_runtime_settings(next, "流量统计")?;
                 self.usage_dirty = true;
+                self.usage_recent_dirty = true;
                 // core_manager.dart: turned off, the core's last batches are
                 // taken and it stops recording.
                 if !on {
@@ -4733,7 +4755,10 @@ impl Worker {
                 Ok(result) => {
                     self.usage_rx = None;
                     match result {
-                        Ok(stored) => self.usage_dirty |= stored,
+                        Ok(stored) => {
+                            self.usage_dirty |= stored;
+                            self.usage_recent_dirty |= stored;
+                        }
                         Err(error) => self.push_log(format!("[客户端] 流量统计收集失败：{error}")),
                     }
                 }
@@ -4792,6 +4817,23 @@ impl Worker {
             self.usage_ui.all = None;
             self.usage_dirty = true;
             changed = true;
+        }
+        // usage_today.dart: read while the dashboard shows the card.
+        let view = &self.settings.dashboard_view;
+        let shown = [view.cards.names(), view.slots.names()].iter().any(|n| n.iter().any(|c| c == "usageToday"));
+        if self.page == 0 && shown && self.settings.traffic_statistics {
+            let today = chrono::Local::now().date_naive();
+            if self.usage_recent_dirty || self.usage_recent.as_ref().is_none_or(|r| r.today != today) {
+                self.usage_recent_dirty = false;
+                let recent = match self.usage_db().map(|db| db.lock().map_err(|_| ()).and_then(|db| crate::usage::recent(&db, today).map_err(|_| ()))) {
+                    Some(Ok(days)) => crate::usage_ui::Recent { today, days, error: false },
+                    _ => crate::usage_ui::Recent { today, days: Vec::new(), error: true },
+                };
+                if self.usage_recent.as_ref() != Some(&recent) {
+                    self.usage_recent = Some(recent);
+                    changed = true;
+                }
+            }
         }
         changed
     }
@@ -7481,6 +7523,7 @@ impl Worker {
         let snapshot = Snapshot {
             tailnet: self.tailnet_view(),
             usage: self.usage_view.clone(),
+            usage_recent: self.usage_recent.clone(),
             on_demand: self.on_demand.clone(),
             mitm_modules: self.mitm_modules.view(),
             configuration_view: self.configuration_view,

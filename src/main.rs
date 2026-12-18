@@ -737,6 +737,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     banners::install(&window);
     window.global::<Sheets>().on_animated(|| true);
     motion::install(&window, true);
+    dashboard_list::apply_slots(&window, &settings.dashboard_view.slots);
     dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
         send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)
     });
@@ -1587,6 +1588,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .borrow_mut()
                     .preferences(&window, s.settings.dashboard_view.clone());
                 dashboard_list::apply(&window, &s.settings.dashboard_view.cards);
+                dashboard_list::apply_slots(&window, &s.settings.dashboard_view.slots);
                 window.set_endpoint(s.settings.endpoint.as_str().into());
                 window.set_secret(s.settings.secret.as_str().into());
                 window.set_core_path(s.settings.core_path.into());
@@ -1614,6 +1616,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 set_tailnet(&window, &s.settings.tailscale, &s.tailnet);
                 window.set_traffic_statistics(s.settings.traffic_statistics);
                 usage_ui::apply(&window, s.usage.as_ref(), s.tailnet.concord);
+                usage_ui::apply_recent(&window, s.usage_recent.as_ref());
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
                 mitm_hosts_ui::set_lines(&window, &s.settings.mitm.hostname);
                 window.set_mitm_capture(s.settings.mitm.capture);

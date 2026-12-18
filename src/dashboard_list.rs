@@ -1,7 +1,8 @@
 //! The narrow window's dashboard cards: FlClash v0.9.5
 //! `models/config.dart` (DashboardWidget's saved list, its legacy names and
 //! defaults) and `views/dashboard/edit.dart` (what an edit saves). The
-//! cards themselves are `ui/app.slint` MobileCard.
+//! cards themselves are `ui/app.slint` MobileCard. The wide window's third
+//! row is v0.9.6 `dashboardSlots`: four of five cards, each replaced in place.
 //!
 //! The VPN switch is Android's: it keeps its place in the saved list, as
 //! upstream keeps the cards a platform cannot show, and is never shown.
@@ -14,9 +15,13 @@ pub const OUTBOUND: &str = "currentOutbound";
 const VPN: &str = "vpnButton";
 
 /// enum DashboardWidget, in the order the addable ones are listed.
-const CARDS: [&str; 11] = [
+const CARDS: [&str; 12] = [
     OUTBOUND, "networkSpeed", "outboundMode", VPN, "networkTakeover", "serviceStatus", "profiles", "proxyGroups", "connectionStats", "intranetIp", "memoryInfo",
+    "usageToday",
 ];
+/// dashboardSlotWidgets, and dashboardSlotCount of them shown.
+const SLOT_CARDS: [&str; 5] = ["intranetIp", "profiles", "serviceStatus", "memoryInfo", "usageToday"];
+const SLOT_COUNT: usize = 4;
 const DEFAULT: [&str; 10] = [
     OUTBOUND, "networkSpeed", "outboundMode", VPN, "networkTakeover", "intranetIp", "serviceStatus", "profiles", "proxyGroups", "connectionStats",
 ];
@@ -110,6 +115,74 @@ impl Cards {
     }
 }
 
+/// appSetting.dashboardSlots: the cards of the wide window's third row.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct Slots(Vec<String>);
+
+impl Default for Slots {
+    fn default() -> Self {
+        Self::read(&None)
+    }
+}
+
+impl<'de> Deserialize<'de> for Slots {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(Self::read(&Option::<Vec<serde_json::Value>>::deserialize(d)?.map(|v| {
+            v.iter().map(|name| name.as_str().unwrap_or_default().to_string()).collect::<Vec<_>>()
+        })))
+    }
+}
+
+impl Slots {
+    /// dashboardSlotsFromJson: the known ones in their order, filled from the
+    /// rest, since the grid has no hole to leave.
+    pub fn read(names: &Option<Vec<String>>) -> Self {
+        let mut slots = Vec::<String>::new();
+        let named = names.iter().flatten().map(String::as_str);
+        for name in named.chain(SLOT_CARDS) {
+            if SLOT_CARDS.contains(&name) && !slots.iter().any(|s| s == name) {
+                slots.push(name.into());
+            }
+        }
+        slots.truncate(SLOT_COUNT);
+        Self(slots)
+    }
+
+    pub fn names(&self) -> &[String] {
+        &self.0
+    }
+
+    /// slot_sheet.dart _replace.
+    pub fn replacing(&self, slot: usize, card: &str) -> Option<Self> {
+        if slot >= self.0.len() || !SLOT_CARDS.contains(&card) || self.0.iter().any(|s| s == card) {
+            return None;
+        }
+        let mut slots = self.0.clone();
+        slots[slot] = card.into();
+        Some(Self(slots))
+    }
+
+    /// DashboardSlotSheet's candidates: the cards no cell shows.
+    pub fn candidates(&self) -> Vec<&'static str> {
+        SLOT_CARDS.into_iter().filter(|c| !self.0.iter().any(|s| s == c)).collect()
+    }
+}
+
+/// The wide window's cells and what may replace them.
+pub fn apply_slots(window: &AppWindow, slots: &Slots) {
+    let list = window.global::<CardSort>();
+    let names: Vec<SharedString> = slots.names().iter().map(Into::into).collect();
+    if !list.get_slots().iter().eq(names.iter().cloned()) {
+        list.set_slots(ModelRc::new(VecModel::from(names)));
+    }
+    let candidates: Vec<SharedString> = slots.candidates().into_iter().map(Into::into).collect();
+    if !list.get_slot_candidates().iter().eq(candidates.iter().cloned()) {
+        list.set_slot_candidates(ModelRc::new(VecModel::from(candidates)));
+    }
+    list.set_slot_services(slots.names().iter().any(|s| s == "serviceStatus"));
+}
+
 fn model(list: &CardSort) -> Option<ModelRc<SharedString>> {
     let cards = list.get_cards();
     cards.as_any().is::<VecModel<SharedString>>().then_some(cards)
@@ -182,6 +255,24 @@ mod tests {
         assert_eq!(read(&["runTime", "overrideDnsButton"]), ["currentOutbound"]);
         assert_eq!(serde_json::from_str::<Cards>("null").unwrap(), Cards::default());
         assert_eq!(serde_json::from_str::<Cards>(r#"["currentOutbound",3]"#).unwrap().0, ["currentOutbound"]);
+        assert_eq!(read(&["currentOutbound", "usageToday"]), ["currentOutbound", "usageToday"]);
+    }
+
+    #[test]
+    fn slots_read_and_replace_as_upstream() {
+        let slots = |names: &[&str]| Slots::read(&Some(names.iter().map(|n| n.to_string()).collect())).0;
+        assert_eq!(Slots::default().0, ["intranetIp", "profiles", "serviceStatus", "memoryInfo"]);
+        // Known ones keep their order; the rest fill the row from the list.
+        assert_eq!(slots(&["usageToday", "memoryInfo"]), ["usageToday", "memoryInfo", "intranetIp", "profiles"]);
+        assert_eq!(slots(&["proxyGroups", "profiles", "profiles"]), ["profiles", "intranetIp", "serviceStatus", "memoryInfo"]);
+        assert_eq!(serde_json::from_str::<Slots>(r#"["usageToday",1]"#).unwrap().0, ["usageToday", "intranetIp", "profiles", "serviceStatus"]);
+        let slots = Slots::default();
+        assert_eq!(slots.candidates(), ["usageToday"]);
+        assert_eq!(slots.replacing(3, "usageToday").unwrap().0, ["intranetIp", "profiles", "serviceStatus", "usageToday"]);
+        // A shown card, an unknown one or a slot past the row changes nothing.
+        assert!(slots.replacing(0, "profiles").is_none());
+        assert!(slots.replacing(0, "proxyGroups").is_none());
+        assert!(slots.replacing(4, "usageToday").is_none());
     }
 
     #[test]

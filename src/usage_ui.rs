@@ -95,6 +95,66 @@ pub fn weekday(date: NaiveDate) -> String {
     .to_string()
 }
 
+/// intl DateFormat ccccc: the narrow weekday.
+pub fn weekday_narrow(date: NaiveDate) -> String {
+    let i = date.weekday().num_days_from_monday() as usize;
+    match crate::i18n::active() {
+        "zh" => ["一", "二", "三", "四", "五", "六", "日"][i],
+        "ja" => ["月", "火", "水", "木", "金", "土", "日"][i],
+        "ko" => ["월", "화", "수", "목", "금", "토", "일"][i],
+        "es" => ["L", "M", "X", "J", "V", "S", "D"][i],
+        "fr" => ["L", "M", "M", "J", "V", "S", "D"][i],
+        "ru" => ["П", "В", "С", "Ч", "П", "С", "В"][i],
+        _ => ["M", "T", "W", "T", "F", "S", "S"][i],
+    }
+    .to_string()
+}
+
+/// usageRecentProvider: the week to today, oldest first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recent {
+    pub today: NaiveDate,
+    pub days: Vec<Sum>,
+    pub error: bool,
+}
+
+/// UsageTodayCard: today's total and the week's bars.
+pub fn apply_recent(window: &crate::AppWindow, recent: Option<&Recent>) {
+    use slint::{ComponentHandle, ModelRc, VecModel};
+    thread_local! {
+        static SHOWN: std::cell::RefCell<Option<(Option<Recent>, &'static str)>> = const { std::cell::RefCell::new(None) };
+    }
+    let key = (recent.cloned(), crate::i18n::active());
+    if SHOWN.with(|s| s.borrow().as_ref() == Some(&key)) {
+        return;
+    }
+    SHOWN.with(|s| *s.borrow_mut() = Some(key));
+    let g = window.global::<crate::Usage>();
+    let Some(recent) = recent.filter(|r| !r.error && !r.days.is_empty()) else {
+        g.set_today_ready(false);
+        g.set_today_error(recent.is_some_and(|r| r.error));
+        return;
+    };
+    let today = recent.days.last().copied().unwrap_or_default();
+    let (value, unit) = traffic_parts(today.total());
+    g.set_today_value(value.into());
+    g.set_today_unit(unit.into());
+    g.set_today_bars(ModelRc::new(VecModel::from(bar_items(&recent.days))));
+    let count = recent.days.len() as i64;
+    let labels: Vec<slint::SharedString> = (0..count)
+        .map(|i| {
+            if i == count - 1 {
+                crate::i18n::t("今").into_owned().into()
+            } else {
+                weekday_narrow(recent.today - chrono::Duration::days(count - 1 - i)).into()
+            }
+        })
+        .collect();
+    g.set_today_labels(ModelRc::new(VecModel::from(labels)));
+    g.set_today_error(false);
+    g.set_today_ready(true);
+}
+
 /// intl DateFormat.MMMd: month and day.
 pub fn month_day(date: NaiveDate) -> String {
     let (m, d) = (date.month() as usize, date.day());

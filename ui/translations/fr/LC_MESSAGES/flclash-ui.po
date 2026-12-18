@@ -9495,3 +9495,19 @@ msgstr "Élément d'utilisation invalide"
 #. worker.rs:4844
 msgid "未知的流量统计操作"
 msgstr "Action d'utilisation du trafic inconnue"
+
+#. app.slint:2008
+msgid "替换「{}」"
+msgstr "Remplacer « {} »"
+
+#. usage.slint:452
+msgid "流量统计详情"
+msgstr "Détails de Trafic utilisé"
+
+#. usage_ui.rs:147
+msgid "今"
+msgstr "Auj."
+
+#. worker.rs:3340
+msgid "位置无效"
+msgstr "Emplacement non valide"

@@ -9495,3 +9495,19 @@ msgstr "Invalid usage item"
 #. worker.rs:4844
 msgid "未知的流量统计操作"
 msgstr "Unknown traffic usage action"
+
+#. app.slint:2008
+msgid "替换「{}」"
+msgstr "Replace {}"
+
+#. usage.slint:452
+msgid "流量统计详情"
+msgstr "Traffic usage details"
+
+#. usage_ui.rs:147
+msgid "今"
+msgstr "Now"
+
+#. worker.rs:3340
+msgid "位置无效"
+msgstr "Invalid slot"

@@ -9495,3 +9495,19 @@ msgstr "無効な統計項目"
 #. worker.rs:4844
 msgid "未知的流量统计操作"
 msgstr "不明な通信量統計の操作"
+
+#. app.slint:2008
+msgid "替换「{}」"
+msgstr "「{}」を置き換え"
+
+#. usage.slint:452
+msgid "流量统计详情"
+msgstr "トラフィック統計の詳細"
+
+#. usage_ui.rs:147
+msgid "今"
+msgstr "今"
+
+#. worker.rs:3340
+msgid "位置无效"
+msgstr "位置が無効です"

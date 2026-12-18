@@ -4,7 +4,7 @@
 // the database and fills the Usage global; the pages only lay it out.
 import { Appearance } from "appearance.slint";
 import { Colors } from "configuration.slint";
-import { LiveColors } from "dashboard.slint";
+import { CardButton, CardHeader, CardSurface, CardTap, LiveColors } from "dashboard.slint";
 import { Figure } from "tailnet.slint";
 import { I18n } from "i18n.slint";
 import { ScrollView, LineEdit } from "std-widgets.slint";
@@ -58,6 +58,13 @@ export global Usage {
     in property <[UsageRankItem]> all-rows;
     in property <bool> all-more;
     in property <bool> all-ready;
+    // usage_today.dart UsageTodayCard: today and the six days before it.
+    in property <bool> today-ready;
+    in property <bool> today-error;
+    in property <string> today-value;
+    in property <string> today-unit;
+    in property <[UsageBarItem]> today-bars;
+    in property <[string]> today-labels;
     in property <string> all-query;
     // PercentRingPainter, drawn by Rust.
     pure callback ring(float, color, color) -> image;
@@ -396,5 +403,105 @@ export component UsageDetailView inherits Rectangle {
             }
         }
         if !Usage.detail-ready: Rectangle { vertical-stretch: 1; }
+    }
+}
+
+// usage_today.dart _TodayTag.
+component TodayTag inherits Rectangle {
+    width: tag.preferred-width + 14px; height: tag.preferred-height + 4px; border-radius: self.height / 2;
+    background: LiveColors.block;
+    tag := Text { text: @tr("今天"); color: Colors.muted; font-size: 11px * Appearance.text-scale; font-weight: 600; }
+}
+
+// UsageBar with emptyHeight 3: a day without traffic is still drawn.
+component DayBar inherits Rectangle {
+    in property <UsageBarItem> bar;
+    in property <length> widest;
+    property <length> total: root.bar.total <= 0 ? 3px : max(3px, root.height * root.bar.total);
+    property <length> lower: root.bar.proxy <= 0 ? 0px : min(self.total, max(2px, self.total * root.bar.proxy));
+    property <length> bar-width: min(root.width, root.widest);
+    Rectangle { x: (root.width - root.bar-width) / 2; y: root.height - root.total; width: root.bar-width; height: root.total;
+        border-radius: min(8px, round(root.bar-width / 4px) * 1px); clip: true;
+        Rectangle { x: 0px; y: 0px; width: parent.width; height: root.total - root.lower; background: LiveColors.series2; }
+        Rectangle { x: 0px; y: root.total - root.lower; width: parent.width; height: root.lower; background: Colors.accent; }
+    }
+}
+
+// TonalButton: 开启.
+component TurnOn inherits Rectangle {
+    callback clicked;
+    width: label.preferred-width + 32px; height: 36px * max(1, Appearance.text-scale); border-radius: self.height / 2;
+    background: touch.pressed ? LiveColors.primary-container.darker(0.08) : LiveColors.primary-container;
+    accessible-role: button; accessible-label: @tr("开启");
+    accessible-action-default => { root.clicked(); }
+    label := Text { text: @tr("开启"); color: LiveColors.on-primary-container; font-size: 13px * Appearance.text-scale; font-weight: 600; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component OffTitle inherits Text { text: @tr("已关闭"); color: Colors.muted; font-size: 20px * Appearance.text-scale; font-weight: 700; overflow: elide; }
+component OffNote inherits Text { text: @tr("不记录新流量"); color: Colors.muted; font-size: 12px * Appearance.text-scale; overflow: elide; }
+
+// usage_today.dart UsageTodayCard: today's total and the week's bars; off,
+// the way to turn recording on. Both open 流量统计.
+export component UsageTodayCard inherits CardSurface {
+    in property <bool> compact;
+    in property <bool> recording;
+    callback open;
+    callback turn-on;
+    accessible-role: groupbox; accessible-label: @tr("流量统计");
+    CardTap { border-radius: root.border-radius; label: @tr("流量统计详情"); clicked => { root.open(); } }
+    VerticalLayout {
+        padding-left: root.mobile || root.compact ? 20px : 22px; padding-right: self.padding-left; padding-top: root.mobile ? 18px : root.compact ? 16px : 20px; padding-bottom: self.padding-top;
+        spacing: root.mobile ? 12px : root.compact ? 6px : 8px;
+        CardHeader {
+            mobile: root.mobile; chevron: root.mobile; icon: @image-url("icons/data-usage.svg"); title: @tr("流量统计");
+            Rectangle { horizontal-stretch: 1; }
+            if !root.mobile: CardButton { icon: @image-url("icons/chevron-right.svg"); label: @tr("流量统计详情"); clicked => { root.open(); } }
+        }
+        // The grid's cell: the notice over its button.
+        if !root.mobile && !root.recording: VerticalLayout { vertical-stretch: 1;
+            OffTitle { }
+            OffNote { }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout { alignment: start; TurnOn { clicked => { root.turn-on(); } } }
+        }
+        if root.mobile && !root.recording: HorizontalLayout { height: 66px * max(1, Appearance.text-scale); spacing: 16px;
+            VerticalLayout { horizontal-stretch: 1; alignment: center; OffTitle { } OffNote { } }
+            VerticalLayout { alignment: center; TurnOn { clicked => { root.turn-on(); } } }
+        }
+        if root.recording && Usage.today-error: Text { vertical-stretch: 1; text: @tr("错误"); color: Colors.muted; font-size: 12px * Appearance.text-scale; }
+        if root.recording && !Usage.today-ready && !Usage.today-error: Rectangle { vertical-stretch: 1; min-height: root.mobile ? 66px * max(1, Appearance.text-scale) : 0px; }
+        // _Total over _CellBars.
+        if !root.mobile && root.recording && Usage.today-ready: VerticalLayout { vertical-stretch: 1; spacing: root.compact ? 12px : 16px;
+            HorizontalLayout { spacing: 6px; alignment: start;
+                Text { text: Usage.today-value; color: Colors.text; font-size: 22px * Appearance.text-scale; font-weight: 700; vertical-alignment: bottom; }
+                VerticalLayout { alignment: end; padding-bottom: 3px; Text { text: Usage.today-unit; color: Colors.muted; font-size: 13px * Appearance.text-scale; font-weight: 600; } }
+                VerticalLayout { alignment: center; TodayTag { } }
+            }
+            cell := Rectangle { vertical-stretch: 1; min-height: 12px;
+                property <length> slot: (self.width - 6px * max(0, Usage.today-bars.length - 1)) / max(1, Usage.today-bars.length);
+                for bar[i] in Usage.today-bars: DayBar { x: i * (cell.slot + 6px); width: cell.slot; height: cell.height; bar: bar; widest: 28px; }
+            }
+        }
+        // _MobileTotal beside _Bars, each day named under its bar.
+        if root.mobile && root.recording && Usage.today-ready: HorizontalLayout { height: 66px * max(1, Appearance.text-scale); spacing: 16px;
+            VerticalLayout { horizontal-stretch: 1; alignment: space-between;
+                HorizontalLayout { spacing: 5px; alignment: start;
+                    Text { text: Usage.today-value; color: Colors.text; font-size: 28px * Appearance.text-scale; font-weight: 700; vertical-alignment: bottom; }
+                    VerticalLayout { alignment: end; padding-bottom: 5px; Text { text: Usage.today-unit; color: Colors.muted; font-size: 13px * Appearance.text-scale; font-weight: 600; } }
+                }
+                HorizontalLayout { alignment: start; TodayTag { } }
+            }
+            week := Rectangle {
+                property <length> label-height: 15px * Appearance.text-scale + 4px;
+                width: Usage.today-bars.length * 12px + max(0, Usage.today-bars.length - 1) * 6px;
+                for bar[i] in Usage.today-bars: Rectangle { x: i * 18px; width: 12px;
+                    DayBar { y: 0px; width: 12px; height: max(0px, week.height - 5px - week.label-height); bar: bar; widest: 12px; }
+                    Text { x: -3px; y: week.height - week.label-height; width: 18px; height: week.label-height; horizontal-alignment: center; vertical-alignment: center;
+                        text: Usage.today-labels[i]; font-size: 11px * Appearance.text-scale; overflow: clip;
+                        color: i == Usage.today-bars.length - 1 ? Colors.text : Colors.muted; font-weight: i == Usage.today-bars.length - 1 ? 600 : 400; }
+                }
+            }
+        }
     }
 }

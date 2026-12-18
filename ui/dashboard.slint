@@ -167,7 +167,7 @@ export component CardSurface inherits Rectangle {
 export component Small inherits Text { color: Colors.muted; font-size: 12px * Appearance.text-scale; overflow: elide; min-width: 0px; }
 
 // DashboardIconButton: a 32 px circle that may stand taller than its header.
-component CardButton inherits Rectangle {
+export component CardButton inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <bool> enabled: true;

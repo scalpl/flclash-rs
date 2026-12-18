@@ -4969,6 +4969,33 @@ pub fn render_usage(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "narrow-all")?;
     state.all = None;
     app.set_page(31);
+    // usage_today.dart on the dashboard: a slot of the wide grid, its edit
+    // and slot sheet, and the narrow window's card, on and off.
+    dashboard_cards(&app);
+    let recent = crate::usage_ui::Recent { today, days: crate::usage::recent(&db, today)?, error: false };
+    crate::usage_ui::apply_recent(&app, Some(&recent));
+    let slots = crate::dashboard_list::Slots::default().replacing(3, "usageToday").unwrap();
+    crate::dashboard_list::apply_slots(&app, &slots);
+    app.set_connected(true);
+    app.set_page(0);
+    surface.set_size(PhysicalSize::new(1440, 960));
+    frame(&app, &surface, dir, "dash-wide")?;
+    app.global::<crate::CardSort>().set_editing(true);
+    frame(&app, &surface, dir, "dash-wide-editing")?;
+    app.invoke_open_slot_sheet(3);
+    frame(&app, &surface, dir, "dash-slot-sheet")?;
+    app.invoke_escape_dialog();
+    app.global::<crate::CardSort>().set_editing(false);
+    app.set_traffic_statistics(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(&app, &surface, dir, "dash-compact-off")?;
+    let names = ["currentOutbound", "usageToday", "networkSpeed"].map(String::from).to_vec();
+    crate::dashboard_list::apply(&app, &crate::dashboard_list::Cards::read(&Some(names)));
+    surface.set_size(PhysicalSize::new(560, 900));
+    frame(&app, &surface, dir, "dash-narrow-off")?;
+    app.set_traffic_statistics(true);
+    frame(&app, &surface, dir, "dash-narrow")?;
+    app.set_page(31);
     drop(db);
     let empty = dir.join("usage-empty.sqlite");
     let _ = std::fs::remove_file(&empty);

@@ -179,6 +179,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "disabledServices": s.dashboard_view.disabled_services,
             "hideIp": s.dashboard_view.hide_ip,
             "dashboardWidgets": s.dashboard_view.cards.names(),
+            "dashboardSlots": s.dashboard_view.slots.names(),
         },
         "themeProps": {
             "primaryColor": a.primary_color,
