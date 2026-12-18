@@ -9511,3 +9511,27 @@ msgstr "Auj."
 #. worker.rs:3340
 msgid "位置无效"
 msgstr "Emplacement non valide"
+
+#. dashboard.slint:1049
+msgid "暂无评分"
+msgstr "Aucun score"
+
+#. dashboard.slint:1049
+msgid "纯净度"
+msgstr "Pureté"
+
+#. dashboard.slint:1060
+msgid "{}/{} 个来源命中"
+msgstr "{}/{} sources"
+
+#. dashboard.slint:1083
+msgid "评分明细"
+msgstr "Détail du score"
+
+#. dashboard_cards.rs:631
+msgid "无扣分"
+msgstr "Aucune déduction"
+
+#. dashboard_cards.rs:638
+msgid "无记录"
+msgstr "Aucun signalement"

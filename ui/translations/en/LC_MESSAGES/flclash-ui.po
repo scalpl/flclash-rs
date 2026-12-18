@@ -9511,3 +9511,27 @@ msgstr "Now"
 #. worker.rs:3340
 msgid "位置无效"
 msgstr "Invalid slot"
+
+#. dashboard.slint:1049
+msgid "暂无评分"
+msgstr "No score"
+
+#. dashboard.slint:1049
+msgid "纯净度"
+msgstr "Purity"
+
+#. dashboard.slint:1060
+msgid "{}/{} 个来源命中"
+msgstr "{}/{} sources"
+
+#. dashboard.slint:1083
+msgid "评分明细"
+msgstr "Score breakdown"
+
+#. dashboard_cards.rs:631
+msgid "无扣分"
+msgstr "Nothing deducted"
+
+#. dashboard_cards.rs:638
+msgid "无记录"
+msgstr "None"

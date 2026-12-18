@@ -1,5 +1,5 @@
-//! common/ip_quality.dart: what kind of network an address belongs to, asked
-//! of several free lookups in waves, the first one that states a type winning.
+//! common/ip_quality.dart: what kind of network an address belongs to and how
+//! clean it looks, merged from several free lookups asked in two waves.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -13,7 +13,6 @@ use std::{
 const MAX_AGE: u64 = 3 * 24 * 3600;
 pub const COOLDOWN: Duration = Duration::from_secs(5 * 60);
 const TIMEOUT: Duration = Duration::from_secs(8);
-const HEDGE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,14 +49,10 @@ impl Source {
     }
 }
 
-/// A later wave only starts while the earlier ones are still unanswered, so
-/// the sources with the tightest free quotas are asked last and rarely.
-const WAVES: [&[Source]; 4] = [
-    &[Source::IdentMe, Source::IpApiCom, Source::IpQuery],
-    &[Source::IpLocate],
-    &[Source::IpApiIs],
-    &[Source::ProxyCheck],
-];
+/// _scoring and _fallbacks: every scoring source is asked and waited for, so
+/// an address scores the same whichever of them is fastest; the others only
+/// while the type is still unknown. [organization] and [asn] merge in order.
+const WAVES: [&[Source]; 2] = [&[Source::IpLocate, Source::IpQuery, Source::ProxyCheck], &[Source::IdentMe, Source::IpApiCom, Source::IpApiIs]];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Failure {
@@ -100,56 +95,147 @@ impl Kind {
     }
 }
 
+/// IpFlag of models/ip_quality.dart, in its order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Flag {
+    Vpn,
+    Proxy,
+    Tor,
+    Abuser,
+}
+
+impl Flag {
+    pub const ALL: [Flag; 4] = [Flag::Vpn, Flag::Proxy, Flag::Tor, Flag::Abuser];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Vpn => "VPN",
+            Self::Proxy => "代理",
+            Self::Tor => "Tor",
+            Self::Abuser => "滥用记录",
+        }
+    }
+}
+
+/// IpSourceReport: what one source says about an address. A None flag is one
+/// that source does not report, which is not the same as reporting it clear.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub source: Source,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vpn: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tor: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abuser: Option<bool>,
+}
+
+impl Report {
+    fn new(source: Source) -> Self {
+        Self { source, vpn: None, proxy: None, tor: None, abuser: None }
+    }
+    fn of(&self, flag: Flag) -> Option<bool> {
+        match flag {
+            Flag::Vpn => self.vpn,
+            Flag::Proxy => self.proxy,
+            Flag::Tor => self.tor,
+            Flag::Abuser => self.abuser,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IpQuality {
     pub ip: String,
-    pub source: Source,
     #[serde(rename = "type")]
     pub kind: Kind,
+    pub reports: Vec<Report>,
     #[serde(default)]
     pub organization: Option<String>,
     #[serde(default)]
     pub asn: Option<u64>,
-    #[serde(default)]
-    pub is_proxy: bool,
-    #[serde(default)]
-    pub is_vpn: bool,
-    #[serde(default)]
-    pub is_tor: bool,
-    #[serde(default)]
-    pub is_abuser: bool,
 }
 
+/// ipScoreGood and ipScoreNormal.
+pub const SCORE_GOOD: u32 = 80;
+pub const SCORE_NORMAL: u32 = 50;
+
 impl IpQuality {
-    /// IpQualityLevel: 1 good, 2 normal, 3 risky.
+    /// tallyOf: how many sources flag it, of those that report the flag.
+    pub fn tally(&self, flag: Flag) -> (u32, u32) {
+        let answers: Vec<bool> = self.reports.iter().filter_map(|r| r.of(flag)).collect();
+        (answers.iter().filter(|hit| **hit).count() as u32, answers.len() as u32)
+    }
+    /// deductions: the type's points (flag None), then each flag's.
+    pub fn deductions(&self) -> Vec<(Option<Flag>, u32)> {
+        let type_points = match self.kind {
+            Kind::Residential | Kind::Mobile => 0,
+            Kind::Business => 10,
+            Kind::Hosting => 25,
+        };
+        let mut list = Vec::new();
+        if type_points > 0 {
+            list.push((None, type_points));
+        }
+        for flag in Flag::ALL {
+            let (hits, reporters) = self.tally(flag);
+            if hits > 0 {
+                let share = |weight: f64| (weight * hits as f64 / reporters as f64).round() as u32;
+                let points = match flag {
+                    Flag::Vpn => share(15.0),
+                    Flag::Proxy => share(20.0),
+                    Flag::Tor => 70,
+                    Flag::Abuser => 55,
+                };
+                list.push((Some(flag), points));
+            }
+        }
+        list
+    }
+    /// 100 is cleanest. None unless some source reports VPN, proxy and Tor, as
+    /// an address nobody checked would otherwise score as a clean one.
+    pub fn score(&self) -> Option<u32> {
+        let checked = self.reports.iter().any(|r| r.vpn.is_some() && r.proxy.is_some() && r.tor.is_some());
+        checked.then(|| 100u32.saturating_sub(self.deductions().iter().map(|(_, p)| p).sum()))
+    }
+    /// IpQualityLevel: 1 good, 2 normal, 3 risky; 0 with no score.
     pub fn level(&self) -> i32 {
-        if self.is_tor || self.is_abuser {
-            3
-        } else if self.kind == Kind::Hosting {
-            2
-        } else {
-            1
+        match self.score() {
+            None => 0,
+            Some(s) if s >= SCORE_GOOD => 1,
+            Some(s) if s >= SCORE_NORMAL => 2,
+            Some(_) => 3,
         }
     }
     pub fn level_label(&self) -> &'static str {
-        ["优", "普通", "风险"][self.level() as usize - 1]
+        ["", "优", "普通", "风险"][self.level() as usize]
     }
-    pub fn flags(&self) -> Vec<&'static str> {
-        [(self.is_tor, "Tor"), (self.is_abuser, "滥用记录"), (self.is_vpn, "VPN"), (self.is_proxy, "代理")]
-            .into_iter()
-            .filter(|(on, _)| *on)
-            .map(|(_, label)| label)
-            .collect()
+    pub fn sources(&self) -> String {
+        self.reports.iter().map(|r| r.source.label()).collect::<Vec<_>>().join(" · ")
     }
 }
 
-/// An inferred type is the source's silence about hosting and mobile taken as
-/// residential; it only stands in when no source states a type.
-type Parsed = Result<(IpQuality, bool), Failure>;
+/// _Answer: one source's report, the type it states, and whether its silence
+/// on hosting and mobile stands for residential.
+#[derive(Clone, Debug)]
+struct Answer {
+    report: Report,
+    kind: Option<Kind>,
+    assumes_residential: bool,
+    organization: Option<String>,
+    asn: Option<u64>,
+}
+
+type Parsed = Result<Answer, Failure>;
 
 fn flag(value: &Value) -> bool {
     value == &Value::Bool(true)
+}
+fn reported(value: &Value) -> Option<bool> {
+    value.as_bool()
 }
 fn text(value: &Value) -> Option<String> {
     value.as_str().filter(|t| !t.is_empty()).map(Into::into)
@@ -179,53 +265,65 @@ fn pick(hosting: bool, mobile: bool, declared: Option<Kind>) -> Option<Kind> {
         declared
     }
 }
+fn required(value: &Value) -> Result<&Value, Failure> {
+    if value.is_object() { Ok(value) } else { Err(Failure::Failed) }
+}
+
+/// _answer: an answer that says nothing about the address is NoType.
+fn answer(report: Report, kind: Option<Kind>, assumes_residential: bool, organization: Option<String>, asn: Option<u64>) -> Parsed {
+    let silent = kind.is_none() && !assumes_residential && report == Report::new(report.source);
+    if silent {
+        return Err(Failure::NoType);
+    }
+    Ok(Answer { report, kind, assumes_residential, organization, asn })
+}
 
 fn parse(source: Source, ip: &str, json: &Value) -> Parsed {
-    let build = |kind: Option<Kind>, organization: Option<String>, number: Option<u64>, flags: [bool; 4]| {
-        let [is_proxy, is_vpn, is_tor, is_abuser] = flags;
-        let kind = kind.ok_or(Failure::NoType)?;
-        Ok(IpQuality { ip: ip.into(), source, kind, organization, asn: number, is_proxy, is_vpn, is_tor, is_abuser })
+    let report = |vpn: &Value, proxy: &Value, tor: &Value, abuser: &Value| Report {
+        source,
+        vpn: reported(vpn),
+        proxy: reported(proxy),
+        tor: reported(tor),
+        abuser: reported(abuser),
     };
-    let stated = |quality: Result<IpQuality, Failure>| quality.map(|q| (q, false));
     match source {
         Source::IdentMe => {
             if json["ip"] != ip {
                 return Err(Failure::IpMismatch);
             }
-            stated(build(declared(&json["type"]), text(&json["aso"]), asn(&json["asn"]), [false; 4]))
+            answer(Report::new(source), declared(&json["type"]), false, text(&json["aso"]), asn(&json["asn"]))
         }
         Source::IpApiCom => {
             if json["status"] != "success" {
                 return Err(Failure::Failed);
             }
-            let kind = pick(flag(&json["hosting"]), flag(&json["mobile"]), None);
-            build(
-                kind.or(Some(Kind::Residential)),
+            answer(
+                Report { proxy: reported(&json["proxy"]), ..Report::new(source) },
+                pick(flag(&json["hosting"]), flag(&json["mobile"]), None),
+                true,
                 text(&json["org"]).or_else(|| text(&json["isp"])),
                 asn(&json["as"]),
-                [flag(&json["proxy"]), false, false, false],
             )
-            .map(|q| (q, kind.is_none()))
         }
         Source::IpQuery => {
-            let (risk, isp) = (&json["risk"], &json["isp"]);
-            let kind = pick(flag(&risk["is_datacenter"]), flag(&risk["is_mobile"]), None);
-            build(
-                kind.or(Some(Kind::Residential)),
+            let (risk, isp) = (required(&json["risk"])?, &json["isp"]);
+            answer(
+                report(&risk["is_vpn"], &risk["is_proxy"], &risk["is_tor"], &Value::Null),
+                pick(flag(&risk["is_datacenter"]), flag(&risk["is_mobile"]), None),
+                true,
                 text(&isp["org"]).or_else(|| text(&isp["isp"])),
                 asn(&isp["asn"]),
-                [flag(&risk["is_proxy"]), flag(&risk["is_vpn"]), flag(&risk["is_tor"]), false],
             )
-            .map(|q| (q, kind.is_none()))
         }
         Source::IpLocate => {
             let (privacy, company, network) = (&json["privacy"], &json["company"], &json["asn"]);
-            stated(build(
+            answer(
+                report(&privacy["is_vpn"], &privacy["is_proxy"], &privacy["is_tor"], &privacy["is_abuser"]),
                 pick(flag(&privacy["is_hosting"]), false, declared(&company["type"]).or_else(|| declared(&network["type"]))),
+                false,
                 text(&company["name"]).or_else(|| text(&network["name"])),
                 asn(&network["asn"]),
-                [flag(&privacy["is_proxy"]), flag(&privacy["is_vpn"]), flag(&privacy["is_tor"]), flag(&privacy["is_abuser"])],
-            ))
+            )
         }
         Source::ProxyCheck => {
             match json["status"].as_str() {
@@ -233,33 +331,58 @@ fn parse(source: Source, ip: &str, json: &Value) -> Parsed {
                 Some("denied") => return Err(Failure::RateLimited),
                 _ => return Err(Failure::Failed),
             }
-            let (network, detections) = (&json[ip]["network"], &json[ip]["detections"]);
+            let result = required(&json[ip])?;
+            let (network, detections) = (&result["network"], &result["detections"]);
             let stated_kind = match network["type"].as_str() {
                 Some("Residential") => Some(Kind::Residential),
                 Some("Business") => Some(Kind::Business),
                 _ => None,
             };
-            stated(build(
+            let (compromised, scraper) = (reported(&detections["compromised"]), reported(&detections["scraper"]));
+            let abuser = if compromised.is_none() && scraper.is_none() { None } else { Some(compromised == Some(true) || scraper == Some(true)) };
+            answer(
+                Report { abuser, ..report(&detections["vpn"], &detections["proxy"], &detections["tor"], &Value::Null) },
                 pick(flag(&detections["hosting"]) || network["type"] == "Hosting", network["type"] == "Wireless", stated_kind),
+                false,
                 text(&network["organisation"]),
                 asn(&network["asn"]),
-                [flag(&detections["proxy"]), flag(&detections["vpn"]), flag(&detections["tor"]), false],
-            ))
+            )
         }
         Source::IpApiIs => {
             let (company, network) = (&json["company"], &json["asn"]);
-            stated(build(
-                pick(
-                    flag(&json["is_datacenter"]),
-                    flag(&json["is_mobile"]),
-                    declared(&company["type"]).or_else(|| declared(&network["type"])),
-                ),
+            answer(
+                report(&json["is_vpn"], &json["is_proxy"], &json["is_tor"], &json["is_abuser"]),
+                pick(flag(&json["is_datacenter"]), flag(&json["is_mobile"]), declared(&company["type"]).or_else(|| declared(&network["type"]))),
+                false,
                 text(&company["name"]).or_else(|| text(&network["org"])),
                 asn(&network["asn"]),
-                [flag(&json["is_proxy"]), flag(&json["is_vpn"]), flag(&json["is_tor"]), flag(&json["is_abuser"])],
-            ))
+            )
         }
     }
+}
+
+/// _merge: hosting over mobile over the first stated type, else residential
+/// when a source takes silence so; None while nothing determines the type.
+fn merge(ip: &str, answers: &[Answer]) -> Option<IpQuality> {
+    let stated: Vec<Kind> = answers.iter().filter_map(|a| a.kind).collect();
+    let kind = if stated.contains(&Kind::Hosting) {
+        Kind::Hosting
+    } else if stated.contains(&Kind::Mobile) {
+        Kind::Mobile
+    } else if let Some(first) = stated.first() {
+        *first
+    } else if answers.iter().any(|a| a.assumes_residential) {
+        Kind::Residential
+    } else {
+        return None;
+    };
+    Some(IpQuality {
+        ip: ip.into(),
+        kind,
+        reports: answers.iter().map(|a| a.report.clone()).collect(),
+        organization: answers.iter().find_map(|a| a.organization.clone()),
+        asn: answers.iter().find_map(|a| a.asn),
+    })
 }
 
 /// The status and body of one GET, or why there was none.
@@ -289,55 +412,38 @@ fn query(fetch: &Fetch, source: Source, ip: &str) -> Parsed {
 }
 
 pub fn lookup(fetch: Fetch, ip: &str) -> Result<IpQuality, Vec<(Source, Failure)>> {
-    lookup_within(fetch, ip, HEDGE)
+    lookup_within(fetch, ip, TIMEOUT + Duration::from_secs(1))
 }
 
-fn lookup_within(fetch: Fetch, ip: &str, hedge: Duration) -> Result<IpQuality, Vec<(Source, Failure)>> {
-    let (tx, rx) = mpsc::channel::<(Source, Parsed)>();
-    let mut waves = WAVES.iter();
-    let mut in_flight = 0;
+fn lookup_within(fetch: Fetch, ip: &str, timeout: Duration) -> Result<IpQuality, Vec<(Source, Failure)>> {
+    let mut answers = Vec::new();
     let mut failures = Vec::new();
-    let mut fallback = None;
-    let mut next = Instant::now();
-    let mut more = true;
-    loop {
-        if more && (in_flight == 0 || Instant::now() >= next) {
-            match waves.next() {
-                Some(sources) => {
-                    for source in *sources {
-                        let (tx, fetch, ip, source) = (tx.clone(), fetch.clone(), ip.to_string(), *source);
-                        in_flight += 1;
-                        std::thread::spawn(move || {
-                            let _ = tx.send((source, query(&fetch, source, &ip)));
-                        });
-                    }
-                    next = Instant::now() + hedge;
-                }
-                None => more = false,
+    for wave in WAVES {
+        let replies: Vec<_> = wave
+            .iter()
+            .map(|source| {
+                let (fetch, ip, source) = (fetch.clone(), ip.to_string(), *source);
+                let (tx, rx) = mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(query(&fetch, source, &ip));
+                });
+                (source, rx)
+            })
+            .collect();
+        // Future.wait keeps the wave's order, whichever answers first.
+        let deadline = Instant::now() + timeout;
+        for (source, rx) in replies {
+            match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or(Err(Failure::Timeout)) {
+                Ok(answer) => answers.push(answer),
+                Err(failure) => failures.push((source, failure)),
             }
-            continue;
         }
-        if in_flight == 0 {
-            break;
-        }
-        let wait = if more { next.saturating_duration_since(Instant::now()) } else { TIMEOUT * 2 };
-        match rx.recv_timeout(wait) {
-            Ok((source, answer)) => {
-                in_flight -= 1;
-                match answer {
-                    Ok((quality, false)) => return Ok(quality),
-                    Ok((quality, true)) => fallback = fallback.or(Some(quality)),
-                    Err(failure) => failures.push((source, failure)),
-                }
-            }
-            Err(_) if more => {}
-            Err(_) => break,
+        if let Some(quality) = merge(ip, &answers) {
+            return Ok(quality);
         }
     }
-    fallback.ok_or_else(|| {
-        failures.sort_by_key(|(source, _)| *source);
-        failures
-    })
+    failures.sort_by_key(|(source, _)| *source);
+    Err(failures)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -381,7 +487,7 @@ mod tests {
     const IP: &str = "203.0.113.9";
 
     type Reply = (u16, Value, u64);
-    fn run(replies: Vec<(&'static str, Reply)>, hedge: u64) -> (Result<IpQuality, Vec<(Source, Failure)>>, Vec<String>) {
+    fn run(replies: Vec<(&'static str, Reply)>, timeout: u64) -> (Result<IpQuality, Vec<(Source, Failure)>>, Vec<String>) {
         let asked = Arc::new(Mutex::new(Vec::new()));
         let seen = asked.clone();
         let fetch: Fetch = Arc::new(move |url| {
@@ -390,83 +496,129 @@ mod tests {
             std::thread::sleep(Duration::from_millis(delay));
             Ok((status, body.to_string()))
         });
-        let result = lookup_within(fetch, IP, Duration::from_millis(hedge));
+        let result = lookup_within(fetch, IP, Duration::from_millis(timeout));
         let asked = asked.lock().unwrap().clone();
         (result, asked)
     }
-    fn quality(source: Source, kind: Kind, organization: &str, asn: u64) -> IpQuality {
-        IpQuality { ip: IP.into(), source, kind, organization: Some(organization.into()), asn: Some(asn), is_proxy: false, is_vpn: false, is_tor: false, is_abuser: false }
+    fn ok(body: Value) -> Reply {
+        (200, body, 0)
     }
+    fn report(source: Source, flags: [Option<bool>; 4]) -> Report {
+        let [vpn, proxy, tor, abuser] = flags;
+        Report { source, vpn, proxy, tor, abuser }
+    }
+    fn quality(kind: Kind, report: Report, organization: &str, asn: u64) -> IpQuality {
+        IpQuality { ip: IP.into(), kind, reports: vec![report], organization: Some(organization.into()), asn: Some(asn) }
+    }
+    const N: Option<bool> = None;
+    const F: Option<bool> = Some(false);
+    const T: Option<bool> = Some(true);
 
     #[test]
     fn reads_the_type_and_flags_from_each_source() {
-        // The samples of upstream's ip_quality_test.dart.
+        // The samples of upstream v0.9.6 ip_quality_test.dart.
         let samples = [
-            ("ident.me", json!({"ip":IP,"aso":"Example Broadband","asn":64500,"type":"isp","cc":"GB"}), quality(Source::IdentMe, Kind::Residential, "Example Broadband", 64500)),
+            ("ident.me", json!({"ip":IP,"aso":"Example Broadband","asn":64500,"type":"isp","cc":"GB"}), quality(Kind::Residential, report(Source::IdentMe, [N; 4]), "Example Broadband", 64500)),
             ("ip-api.com", json!({"status":"success","isp":"Example Hosting","org":"Example Cloud","as":"AS64501 Example Hosting","mobile":false,"proxy":true,"hosting":true}),
-                IpQuality { is_proxy: true, ..quality(Source::IpApiCom, Kind::Hosting, "Example Cloud", 64501) }),
-            ("api.ipquery.io", json!({"ip":IP,"isp":{"asn":"AS64502","org":"Example Mobile","isp":"Example"},"risk":{"is_mobile":true,"is_vpn":false,"is_tor":true,"is_proxy":false,"is_datacenter":false}}),
-                IpQuality { is_tor: true, ..quality(Source::IpQuery, Kind::Mobile, "Example Mobile", 64502) }),
-            ("iplocate.io", json!({"ip":IP,"asn":{"asn":"AS64503","name":"Example Broadband","type":"isp"},"privacy":{"is_hosting":true},"company":{"name":"Example Leasing","type":"hosting"}}),
-                quality(Source::IpLocate, Kind::Hosting, "Example Leasing", 64503)),
-            ("proxycheck.io", json!({"status":"ok",IP:{"network":{"asn":"AS64504","organisation":"Example Business","type":"Business"},"detections":{"vpn":true}}}),
-                IpQuality { is_vpn: true, ..quality(Source::ProxyCheck, Kind::Business, "Example Business", 64504) }),
-            ("api.ipapi.is", json!({"ip":IP,"is_datacenter":true,"is_tor":true,"is_abuser":true,"company":{"name":"VPS ACE","type":"business"},"asn":{"asn":36352,"org":"HostPapa","type":"hosting"}}),
-                IpQuality { is_tor: true, is_abuser: true, ..quality(Source::IpApiIs, Kind::Hosting, "VPS ACE", 36352) }),
+                quality(Kind::Hosting, report(Source::IpApiCom, [N, T, N, N]), "Example Cloud", 64501)),
+            ("api.ipquery.io", json!({"ip":IP,"isp":{"asn":"AS64502","org":"Example Mobile","isp":"Example"},"risk":{"is_mobile":true,"is_vpn":false,"is_tor":true,"is_proxy":false,"is_datacenter":false,"risk_score":0}}),
+                quality(Kind::Mobile, report(Source::IpQuery, [F, F, T, N]), "Example Mobile", 64502)),
+            ("iplocate.io", json!({"ip":IP,"asn":{"asn":"AS64503","name":"Example Broadband","type":"isp"},"privacy":{"is_abuser":false,"is_hosting":true,"is_proxy":false,"is_tor":false,"is_vpn":false},"company":{"name":"Example Leasing","type":"hosting"}}),
+                quality(Kind::Hosting, report(Source::IpLocate, [F, F, F, F]), "Example Leasing", 64503)),
+            ("proxycheck.io", json!({"status":"ok",IP:{"network":{"asn":"AS64504","organisation":"Example Business","type":"Business"},"detections":{"proxy":false,"vpn":true,"tor":false,"hosting":false,"compromised":false,"scraper":true,"risk":0}}}),
+                quality(Kind::Business, report(Source::ProxyCheck, [T, F, F, T]), "Example Business", 64504)),
+            ("api.ipapi.is", json!({"ip":IP,"is_datacenter":true,"is_mobile":false,"is_vpn":false,"is_proxy":false,"is_tor":true,"is_abuser":true,"company":{"name":"VPS ACE","type":"business"},"asn":{"asn":36352,"org":"HostPapa","type":"hosting"}}),
+                quality(Kind::Hosting, report(Source::IpApiIs, [F, F, T, T]), "VPS ACE", 36352)),
         ];
         for (host, body, expected) in samples {
-            assert_eq!(run(vec![(host, (200, body, 0))], 1000).0, Ok(expected), "{host}");
+            assert_eq!(run(vec![(host, ok(body))], 1000).0, Ok(expected), "{host}");
         }
     }
 
     #[test]
-    fn asks_later_waves_only_while_the_earlier_ones_fail() {
-        let (result, asked) = run(vec![("iplocate.io", (200, json!({"company":{"type":"hosting"}}), 0))], 1000);
-        assert_eq!(result.unwrap().source, Source::IpLocate);
-        assert_eq!(asked.len(), 4);
+    fn waits_for_every_scoring_source_and_merges_what_they_say() {
         let (result, asked) = run(
-            vec![("ident.me", (200, json!({"ip":IP,"type":"isp"}), 600)), ("iplocate.io", (200, json!({"company":{"type":"business"}}), 10)), ("ip-api.com", (503, Value::Null, 600))],
-            50,
-        );
-        assert_eq!(result.unwrap().kind, Kind::Business);
-        assert!(asked.iter().any(|u| u.contains("iplocate")));
-    }
-
-    #[test]
-    fn an_inferred_type_only_stands_in_when_no_source_states_one() {
-        let silent = (200, json!({"status":"success","isp":"Example Broadband","hosting":false,"mobile":false}), 0);
-        let (result, asked) = run(vec![("ip-api.com", silent.clone())], 10);
-        let quality = result.unwrap();
-        assert_eq!((quality.source, quality.kind, quality.level()), (Source::IpApiCom, Kind::Residential, 1));
-        assert_eq!(asked.len(), 6);
-        let (result, _) = run(vec![("ip-api.com", silent), ("ident.me", (200, json!({"ip":IP,"type":"business"}), 40))], 1000);
-        assert_eq!(result.unwrap().source, Source::IdentMe);
-    }
-
-    #[test]
-    fn reports_why_each_source_failed() {
-        let (result, _) = run(
-            vec![("ident.me", (200, json!({"ip":"198.51.100.1","type":"isp"}), 0)), ("iplocate.io", (200, json!({}), 0)), ("api.ipapi.is", (429, Value::Null, 0))],
+            vec![
+                ("api.ipquery.io", ok(json!({"isp":{"org":"Example Query","asn":"AS64510"},"risk":{"is_datacenter":false,"is_vpn":true}}))),
+                ("iplocate.io", (200, json!({"company":{"name":"Example Leasing","type":"business"},"privacy":{"is_vpn":false}}), 40)),
+                ("proxycheck.io", ok(json!({"status":"ok",IP:{"detections":{"hosting":true}}}))),
+            ],
             1000,
+        );
+        let quality = result.unwrap();
+        assert_eq!(quality.kind, Kind::Hosting);
+        assert_eq!(quality.organization.as_deref(), Some("Example Leasing"));
+        assert_eq!(quality.asn, Some(64510));
+        assert_eq!(quality.reports.iter().map(|r| r.source).collect::<Vec<_>>(), [Source::IpLocate, Source::IpQuery, Source::ProxyCheck]);
+        assert_eq!(quality.tally(Flag::Vpn), (1, 2));
+        assert_eq!(asked.len(), 3);
+    }
+
+    #[test]
+    fn asks_the_others_only_while_the_type_is_unknown() {
+        let (result, asked) = run(vec![("ident.me", ok(json!({"ip":IP,"type":"business"})))], 1000);
+        let quality = result.unwrap();
+        assert_eq!((quality.kind, quality.score(), quality.level()), (Kind::Business, None, 0));
+        assert_eq!(asked.len(), 6);
+        let (result, _) = run(vec![("api.ipquery.io", ok(json!({"risk":{"is_datacenter":false,"is_mobile":false}})))], 1000);
+        assert_eq!(result.unwrap().kind, Kind::Residential);
+    }
+
+    #[test]
+    fn lists_why_each_source_failed() {
+        let (result, asked) = run(
+            vec![
+                ("ident.me", ok(json!({"ip":"198.51.100.1","type":"isp"}))),
+                ("ip-api.com", ok(json!({"status":"fail","message":"private range"}))),
+                ("api.ipquery.io", (429, Value::Null, 0)),
+                ("iplocate.io", ok(json!({"company":{"name":"Example Leasing"}}))),
+                ("proxycheck.io", ok(json!({"status":"denied","message":"limit reached"}))),
+                ("api.ipapi.is", (200, json!({"is_datacenter":true}), 300)),
+            ],
+            100,
         );
         assert_eq!(
             result.unwrap_err(),
             vec![
                 (Source::IdentMe, Failure::IpMismatch),
                 (Source::IpApiCom, Failure::Failed),
-                (Source::IpQuery, Failure::Failed),
+                (Source::IpQuery, Failure::RateLimited),
                 (Source::IpLocate, Failure::NoType),
-                (Source::ProxyCheck, Failure::Failed),
-                (Source::IpApiIs, Failure::RateLimited),
+                (Source::ProxyCheck, Failure::RateLimited),
+                (Source::IpApiIs, Failure::Timeout),
             ]
         );
+        assert_eq!(asked.len(), 6);
+    }
+
+    #[test]
+    fn scores_as_upstream() {
+        // models/ip_quality.dart: deductions, score and level.
+        let clean = quality(Kind::Residential, report(Source::IpLocate, [F, F, F, F]), "A", 1);
+        assert_eq!((clean.score(), clean.level(), clean.level_label()), (Some(100), 1, "优"));
+        assert!(clean.deductions().is_empty());
+        let mut hosting = quality(Kind::Hosting, report(Source::IpLocate, [T, F, F, N]), "A", 1);
+        hosting.reports.push(report(Source::IpQuery, [F, T, F, N]));
+        // 25 for the type, 15 × 1/2 rounds to 8, 20 × 1/2 to 10.
+        assert_eq!(hosting.deductions(), vec![(None, 25), (Some(Flag::Vpn), 8), (Some(Flag::Proxy), 10)]);
+        assert_eq!((hosting.score(), hosting.level()), (Some(57), 2));
+        let tor = quality(Kind::Business, report(Source::IpQuery, [F, F, T, N]), "A", 1);
+        assert_eq!((tor.score(), tor.level(), tor.level_label()), (Some(20), 3, "风险"));
+        let worst = quality(Kind::Hosting, report(Source::IpApiIs, [T, T, T, T]), "A", 1);
+        assert_eq!(worst.score(), Some(0));
+        let unchecked = quality(Kind::Residential, report(Source::IpApiCom, [N, F, N, N]), "A", 1);
+        assert_eq!((unchecked.score(), unchecked.level_label()), (None, ""));
+        assert_eq!(unchecked.tally(Flag::Tor), (0, 0));
     }
 
     #[test]
     fn records_last_three_days() {
         let dir = std::env::temp_dir().join(format!("flclash-ip-quality-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let quality = quality(Source::IdentMe, Kind::Hosting, "A", 1);
+        // A record kept by v0.9.5 is dropped rather than read as clean.
+        std::fs::write(dir.join("ip-quality.json"), br#"{"203.0.113.9":{"quality":{"ip":"203.0.113.9","source":"identMe","type":"hosting"},"checkedAt":1000}}"#).unwrap();
+        assert_eq!(Records::load(&dir).fresh(IP, 1000), None);
+        let quality = quality(Kind::Hosting, report(Source::IdentMe, [N; 4]), "A", 1);
         Records::load(&dir).put(quality.clone(), 1000);
         let records = Records::load(&dir);
         assert_eq!(records.fresh(IP, 1000 + MAX_AGE - 1), Some(quality));

@@ -35,6 +35,9 @@ export global LiveColors {
 
 export struct ServiceEntry { id: string, label: string, icon: image, enabled: bool, loading: bool, checked: bool, abnormal: bool, status: string, tone: int, dot: int, address: string, ip: string, address-tone: int, flag: string, pending: bool, node: string }
 export struct DetailEntry { title: string, value: string, tone: int, translate: bool }
+// IpScoreBreakdown's _ScoreRow: hits -1 is the type's row, under which
+// stands 类型; reporters 0 a row with nothing under it. Tone 5 is the text.
+export struct ScoreEntry { title: string, hits: int, reporters: int, value: string, tone: int, waiting: bool }
 export struct ProviderEntry { id: string, name: string, proxies: bool, vehicle: string, count: int, updated: string, remote: bool }
 
 // What the cards and their sheets show; src/dashboard_cards.rs fills it.
@@ -107,7 +110,12 @@ export global Dash {
     in-out property <string> sheet-ip;
     in-out property <string> sheet-back;
     in property <bool> quality-loading;
-    in property <[DetailEntry]> quality-basic;
+    in property <bool> quality-failed;
+    // IpQuality.score, -1 without one, and its level (0 none, 1 good, 2 normal, 3 risky).
+    in property <int> quality-score: -1;
+    in property <int> quality-level;
+    in property <[ScoreEntry]> quality-breakdown;
+    in property <string> quality-sources-text;
     in property <[DetailEntry]> quality-network;
     in property <[DetailEntry]> quality-sources;
 
@@ -338,7 +346,7 @@ export component OutboundCard inherits CardSurface {
                             if Dash.ip-type == "" && Dash.ip-loading: Skeleton { width: 72px; height: parent.height; }
                             if Dash.ip-type == "" && !Dash.ip-loading: CardChip { large: root.mobile; label: @tr("类型未知"); }
                             if Dash.ip-type != "": CardChip { large: root.mobile; label: I18n.t(Dash.ip-type); }
-                            if Dash.ip-type != "": CardChip { visible: self.x + self.width <= strip.width; large: root.mobile; label: @tr("质量") + " " + I18n.t(Dash.ip-level); tone: Dash.ip-level-tone == 1 ? 1 : Dash.ip-level-tone == 3 ? 2 : 0; }
+                            if Dash.ip-level != "": CardChip { visible: self.x + self.width <= strip.width; large: root.mobile; label: @tr("质量") + " " + I18n.t(Dash.ip-level); tone: Dash.ip-level-tone == 1 ? 1 : Dash.ip-level-tone == 3 ? 2 : 0; }
                         }
                         if !root.active && root.setup: Small { x: 0px; width: parent.width; height: parent.height; text: @tr("点击启动以初始化独立内核"); vertical-alignment: center; }
                     }
@@ -987,19 +995,116 @@ component Details inherits Group {
     }
 }
 
+// ip_score.dart _DialPainter: an arc of the dial, its angles measured as
+// Canvas measures them, clockwise from three o'clock.
+component DialArc inherits Path {
+    in property <angle> from;
+    in property <angle> to;
+    in property <color> ink;
+    width: 222px; height: 172px; viewbox-width: 222; viewbox-height: 172;
+    stroke: root.ink; stroke-width: 14px; stroke-line-cap: round; fill: transparent;
+    commands: "M " + (111 + 100 * cos(root.from)) + " " + (111 + 100 * sin(root.from))
+        + " A 100 100 0 " + (root.to - root.from > 180deg ? "1" : "0") + " 1 "
+        + (111 + 100 * cos(max(root.to, root.from + 0.06deg))) + " " + (111 + 100 * sin(max(root.to, root.from + 0.06deg)));
+}
+
+// IpScoreDial: the score on an arc whose bands are the levels' ranges.
+component ScoreDial inherits Rectangle {
+    property <bool> loading: Dash.quality-score < 0 && Dash.quality-loading;
+    property <angle> origin: 150deg;
+    property <angle> sweep: 240deg;
+    // The round caps reach half a stroke past each end, so (14 + 6) / 2 / 100 rad.
+    property <angle> inset: 0.1rad;
+    property <bool> scored: Dash.quality-score >= 0;
+    property <color> fill: Dash.quality-level == 1 ? LiveColors.success : Dash.quality-level == 2 ? LiveColors.warning : LiveColors.error;
+    property <angle> end: root.origin + root.sweep * max(0, Dash.quality-score) / 100;
+    property <color> backdrop: Colors.dark ? Appearance.page-dark : Appearance.page-light;
+    property <float> wave: mod(animation-tick(), 2600ms) / 1300ms;
+    property <float> scan: (1 - cos((root.wave > 1 ? 2 - root.wave : root.wave) * 180deg)) / 2;
+    height: 172px + 32px;
+    Rectangle {
+        x: (parent.width - 222px) / 2; y: 16px; width: 222px; height: 172px;
+        DialArc { from: root.origin; to: root.origin + root.sweep * 0.5 - root.inset; ink: root.scored ? LiveColors.error.with-alpha(0.24) : LiveColors.inset; }
+        DialArc { from: root.origin + root.sweep * 0.5 + root.inset; to: root.origin + root.sweep * 0.8 - root.inset; ink: root.scored ? LiveColors.warning.with-alpha(0.24) : LiveColors.inset; }
+        DialArc { from: root.origin + root.sweep * 0.8 + root.inset; to: root.origin + root.sweep; ink: root.scored ? LiveColors.success.with-alpha(0.24) : LiveColors.inset; }
+        if root.loading: DialArc {
+            from: root.origin + (root.sweep - 0.64rad) * root.scan; to: self.from + 0.64rad;
+            ink: Colors.muted.mix(root.backdrop, 45%);
+        }
+        if root.scored && Dash.quality-level > 0: DialArc { from: root.origin; to: root.end; ink: root.fill; }
+        if root.scored && Dash.quality-level > 0: Rectangle {
+            x: 111px + 100px * cos(root.end) - 11px; y: 111px + 100px * sin(root.end) - 11px; width: 22px; height: 22px;
+            border-radius: 11px; background: root.fill;
+            Rectangle { width: 11px; height: 11px; border-radius: 5.5px; background: root.backdrop; }
+        }
+        VerticalLayout {
+            padding-left: 32px; padding-right: 32px; padding-top: 54px; spacing: 4px; alignment: start;
+            if root.loading: Rectangle { height: 60px; Rectangle { width: 72px; height: 48px; border-radius: 24px; background: LiveColors.inset; } }
+            if !root.loading: Text {
+                height: 60px; text: root.scored ? Dash.quality-score : "—"; color: Colors.text;
+                font-size: 56px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center;
+            }
+            if root.loading: Rectangle { height: 18px; Skeleton { width: 80px; } }
+            if !root.loading: Text {
+                text: Dash.quality-failed ? @tr("类型查询失败") : Dash.quality-level == 0 ? @tr("暂无评分") : @tr("纯净度") + " · " + (Dash.quality-level == 1 ? @tr("优") : Dash.quality-level == 2 ? @tr("普通") : @tr("风险"));
+                color: Dash.quality-failed ? LiveColors.error : Dash.quality-level == 0 ? Colors.muted : root.fill;
+                font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; max-height: 44px * Appearance.text-scale; overflow: elide;
+            }
+        }
+    }
+}
+
+// _ScoreRow.
+component ScoreLine inherits Rectangle {
+    in property <ScoreEntry> entry;
+    property <string> under: root.entry.hits < 0 ? @tr("类型") : root.entry.reporters > 0 ? @tr("{}/{} 个来源命中", root.entry.hits, root.entry.reporters) : "";
+    property <string> shown: root.entry.value == "" ? "" : I18n.t(root.entry.value);
+    height: (root.under == "" ? 48px : 64px) * max(1, Appearance.text-scale);
+    accessible-role: text; accessible-label: I18n.t(root.entry.title) + " " + root.under + " " + root.shown;
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; spacing: 12px;
+        VerticalLayout {
+            alignment: center; spacing: 2px; horizontal-stretch: 1; min-width: 0px;
+            if root.entry.waiting && root.entry.title == "": Rectangle { height: 18px * Appearance.text-scale; Skeleton { x: 0; width: 48px; } }
+            if !(root.entry.waiting && root.entry.title == ""): Text { text: I18n.t(root.entry.title); color: Colors.text; font-size: 15px * Appearance.text-scale; overflow: elide; }
+            if root.under != "": Small { text: root.under; font-size: 13px * Appearance.text-scale; }
+        }
+        if root.entry.waiting: Rectangle { width: 40px; Skeleton { y: (parent.height - self.height) / 2; width: 40px; } }
+        if !root.entry.waiting: Text {
+            text: root.shown; vertical-alignment: center; min-width: self.preferred-width;
+            color: root.entry.tone == 5 ? Colors.text : root.entry.tone == 0 ? Colors.muted : LiveColors.tone(root.entry.tone);
+            font-size: 15px * Appearance.text-scale;
+        }
+    }
+}
+
 component IpSheet inherits VerticalLayout {
-    HorizontalLayout { padding-left: 16px; padding-right: 16px; Small { text: @tr("依赖第三方api，仅供参考"); font-size: 13px * Appearance.text-scale; wrap: word-wrap; } }
-    SectionTitle { title: @tr("基础信息"); }
+    ScoreDial { }
+    if !Dash.quality-failed: SectionTitle { title: @tr("评分明细"); }
+    if !Dash.quality-failed: Group { for row in Dash.quality-breakdown: ScoreLine { entry: row; } }
+    SectionTitle { title: @tr("网络"); }
     Group {
         Line {
             title: @tr("IP 地址"); value: Dash.hide-ip ? "*****" : Dash.sheet-ip; copy: Dash.sheet-ip;
-            ink: Dash.quality-basic.length > 0 && Dash.quality-basic[0].tone > 0 && Dash.quality-basic[0].tone < 4 ? LiveColors.tone(Dash.quality-basic[0].tone) : Colors.muted;
+            // IpQualityLevelView.color: the address stays plain while normal.
+            ink: Dash.quality-level == 1 || Dash.quality-level == 3 ? LiveColors.tone(Dash.quality-level) : Colors.muted;
         }
-        for row in Dash.quality-basic: Line { title: I18n.t(row.title); value: row.translate ? I18n.t(row.value) : row.value; waiting: row.value == ""; ink: row.tone == 0 ? Colors.muted : LiveColors.tone(row.tone); }
+        for row in Dash.quality-failed ? [] : Dash.quality-network: Line {
+            title: I18n.t(row.title); value: row.translate ? I18n.t(row.value) : row.value; waiting: row.value == ""; ink: Colors.muted;
+            copy: row.value == "—" ? "" : row.value;
+        }
+        // DetailRow.stacked.
+        if !Dash.quality-failed: VerticalLayout {
+            padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 4px;
+            Text { text: @tr("来源"); color: Colors.text; font-size: 15px * Appearance.text-scale; }
+            if Dash.quality-loading && Dash.quality-sources-text == "": Rectangle { height: 18px * Appearance.text-scale; Skeleton { x: 0; width: 120px; } }
+            if !(Dash.quality-loading && Dash.quality-sources-text == ""): Text {
+                text: Dash.quality-sources-text == "" ? "—" : Dash.quality-sources-text; color: Colors.muted;
+                font-size: 15px * Appearance.text-scale; wrap: word-wrap;
+            }
+        }
     }
-    if Dash.quality-network.length > 0: SectionTitle { title: @tr("网络"); }
-    if Dash.quality-network.length > 0: Details { rows: Dash.quality-network; }
-    if Dash.quality-sources.length > 0: SectionTitle { title: @tr("各来源"); }
+    if Dash.quality-sources.length > 0: SectionTitle { title: @tr("来源"); }
     if Dash.quality-sources.length > 0: Details { rows: Dash.quality-sources; }
     SectionTitle { title: @tr("其他"); }
     Group {
@@ -1010,6 +1115,8 @@ component IpSheet inherits VerticalLayout {
             Toggle { x: parent.width - 65px; label: @tr("隐藏 IP"); checked: Dash.hide-ip; clicked => { Dash.tool("dashboard-services", "hide-ip", Dash.hide-ip ? "false" : "true", ""); } }
         }
     }
+    // ListFooter detectionTip.
+    HorizontalLayout { padding: 16px; Small { text: @tr("依赖第三方api，仅供参考"); font-size: 13px * Appearance.text-scale; wrap: word-wrap; } }
 }
 
 component MemorySheet inherits VerticalLayout {

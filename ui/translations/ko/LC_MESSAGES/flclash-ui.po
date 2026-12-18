@@ -9511,3 +9511,27 @@ msgstr "오늘"
 #. worker.rs:3340
 msgid "位置无效"
 msgstr "잘못된 위치"
+
+#. dashboard.slint:1049
+msgid "暂无评分"
+msgstr "점수 없음"
+
+#. dashboard.slint:1049
+msgid "纯净度"
+msgstr "청결도"
+
+#. dashboard.slint:1060
+msgid "{}/{} 个来源命中"
+msgstr "소스 {}/{} 감지"
+
+#. dashboard.slint:1083
+msgid "评分明细"
+msgstr "점수 내역"
+
+#. dashboard_cards.rs:631
+msgid "无扣分"
+msgstr "감점 없음"
+
+#. dashboard_cards.rs:638
+msgid "无记录"
+msgstr "기록 없음"

@@ -7463,16 +7463,17 @@ fn dashboard_sample() -> crate::worker::Snapshot {
             }
         })
         .collect();
+    let report = |source, vpn: Option<bool>, abuser: Option<bool>| ip_quality::Report { source, vpn, proxy: Some(false), tor: Some(false), abuser };
     let quality = ip_quality::IpQuality {
         ip: address.ip.clone(),
-        source: ip_quality::Source::IpQuery,
         kind: ip_quality::Kind::Hosting,
+        reports: vec![
+            report(ip_quality::Source::IpLocate, Some(true), Some(false)),
+            report(ip_quality::Source::IpQuery, Some(false), None),
+            report(ip_quality::Source::ProxyCheck, Some(false), Some(false)),
+        ],
         organization: Some("Example Networks Limited".into()),
         asn: Some(64500),
-        is_proxy: false,
-        is_vpn: true,
-        is_tor: false,
-        is_abuser: false,
     };
     let samples = |scale: f32| (0..60).map(|i| ((i as f32 / 5.0).sin() + 1.1) * scale * if i % 17 < 5 { 2.0 } else { 0.7 }).collect();
     Snapshot {
@@ -7628,6 +7629,20 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     failed.probes.qualities.insert("203.0.113.7".into(), Quality::Failed(vec![(ip_quality::Source::IdentMe, ip_quality::Failure::Timeout), (ip_quality::Source::IpApiCom, ip_quality::Failure::RateLimited)]));
     cards::apply(&app, &failed);
     frame(&app, &surface, dir, "dashboard-sheet-ip-failed")?;
+    // Only ident.me answered: a type, but nothing to score.
+    let mut unscored = dashboard_sample();
+    unscored.probes.qualities.insert(
+        "203.0.113.7".into(),
+        Quality::Known(ip_quality::IpQuality {
+            ip: "203.0.113.7".into(),
+            kind: ip_quality::Kind::Business,
+            reports: vec![ip_quality::Report { source: ip_quality::Source::IdentMe, vpn: None, proxy: None, tor: None, abuser: None }],
+            organization: None,
+            asn: None,
+        }),
+    );
+    cards::apply(&app, &unscored);
+    frame(&app, &surface, dir, "dashboard-sheet-ip-unscored")?;
 
     // ServiceManageView: a drag moves a row, a press turns it off.
     dash.invoke_open("manage".into());

@@ -3,12 +3,13 @@
 //! The worker fills `Cards`; `apply` turns a snapshot into what `Dash` shows.
 use crate::{
     api::{bytes, Api},
+    ip_quality::Flag,
     probes::{Address, Quality},
     routed_probe::Phase,
     service_probe::Status,
     store::SubscriptionInfo,
     worker::Snapshot,
-    AppWindow, Dash, DetailEntry, FlagIcons, ProviderEntry, ServiceEntry,
+    AppWindow, Dash, DetailEntry, FlagIcons, ProviderEntry, ScoreEntry, ServiceEntry,
 };
 use serde::de::{Deserialize, Deserializer, IgnoredAny, SeqAccess, Visitor};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
@@ -599,39 +600,73 @@ pub fn apply(window: &AppWindow, s: &Snapshot) {
     apply_quality(&dash, s);
 }
 
-/// _IpQualityDetail for the address its sheet is open on.
+/// _IpQualityDetail, IpScoreDial and IpScoreBreakdown for the address its
+/// sheet is open on.
 fn apply_quality(dash: &Dash, s: &Snapshot) {
     let ip = dash.get_sheet_ip().to_string();
     if ip.is_empty() {
         return;
     }
     let quality = s.probes.qualities.get(&ip);
+    let known = match quality {
+        Some(Quality::Known(q)) => Some(q),
+        _ => None,
+    };
+    let failed = matches!(quality, Some(Quality::Failed(_)));
     dash.set_quality_loading(matches!(quality, None | Some(Quality::Loading)));
-    let mut basic = Vec::new();
+    dash.set_quality_failed(failed);
+    dash.set_quality_score(known.and_then(|q| q.score()).map_or(-1, |s| s as i32));
+    dash.set_quality_level(known.map_or(0, |q| q.level()));
+    let row = |title: &str, value: &str, tone: i32| ScoreEntry { title: title.into(), hits: 0, reporters: 0, value: value.into(), tone, waiting: false };
+    let mut breakdown = Vec::new();
     let mut network = Vec::new();
     let mut sources = Vec::new();
-    match quality {
-        Some(Quality::Known(q)) => {
-            basic.push(DetailEntry { tone: q.level(), ..detail("等级", q.level_label()) });
-            basic.push(detail("类型", q.kind.label()));
-            let flags = q.flags();
-            basic.push(if flags.is_empty() { detail("命中标记", "无") } else { literal("命中标记", &flags.iter().map(|f| crate::i18n::t(f)).collect::<Vec<_>>().join(" · ")) });
+    match (known, quality) {
+        (Some(q), _) => {
+            let scored = q.score().is_some();
+            let points: Vec<_> = if scored { q.deductions() } else { Vec::new() };
+            let points_of = |flag: Option<Flag>| points.iter().find(|(f, _)| *f == flag).map(|(_, p)| *p);
+            let type_value = match points_of(None) {
+                Some(p) => format!("−{p}"),
+                None if scored => "无扣分".into(),
+                None => "—".into(),
+            };
+            breakdown.push(ScoreEntry { hits: -1, ..row(q.kind.label(), &type_value, if points_of(None).is_some() { 5 } else { 0 }) });
+            for flag in Flag::ALL {
+                match q.tally(flag) {
+                    (_, 0) => {}
+                    (0, _) => breakdown.push(row(flag.label(), "无记录", 0)),
+                    (hits, reporters) => {
+                        let tone = if matches!(flag, Flag::Tor | Flag::Abuser) { 3 } else { 2 };
+                        let value = points_of(Some(flag)).map_or("—".into(), |p| format!("−{p}"));
+                        breakdown.push(ScoreEntry { hits: hits as i32, reporters: reporters as i32, ..row(flag.label(), &value, tone) });
+                    }
+                }
+            }
             network.push(literal("组织", q.organization.as_deref().filter(|o| !o.is_empty()).unwrap_or("—")));
             network.push(literal("ASN", &q.asn.map_or("—".into(), |n| format!("AS{n}"))));
-            network.push(literal("采用来源", q.source.label()));
+            dash.set_quality_sources_text(q.sources().into());
         }
-        Some(Quality::Failed(failures)) => {
-            basic.push(DetailEntry { tone: 4, ..detail("类型", "类型查询失败") });
+        (None, Some(Quality::Failed(failures))) => {
             sources.extend(failures.iter().map(|(source, failure)| DetailEntry { title: source.label().into(), ..detail("", failure.label()) }));
         }
         _ => {
-            basic.extend(["等级", "类型", "命中标记"].map(|t| detail(t, "")));
-            network.extend(["组织", "ASN", "采用来源"].map(|t| detail(t, "")));
+            (breakdown, network) = waiting_rows();
+            dash.set_quality_sources_text("".into());
         }
     }
-    set(dash.get_quality_basic(), basic, |rows| dash.set_quality_basic(rows));
+    set(dash.get_quality_breakdown(), breakdown, |rows| dash.set_quality_breakdown(rows));
     set(dash.get_quality_network(), network, |rows| dash.set_quality_network(rows));
     set(dash.get_quality_sources(), sources, |rows| dash.set_quality_sources(rows));
+}
+
+/// A lookup still running lays out every row it will fill, so the sheet
+/// keeps its height when the values arrive.
+fn waiting_rows() -> (Vec<ScoreEntry>, Vec<DetailEntry>) {
+    let row = |title: &str, hits| ScoreEntry { title: title.into(), hits, reporters: 0, value: "".into(), tone: 0, waiting: true };
+    let mut breakdown = vec![row("", -1)];
+    breakdown.extend(Flag::ALL.map(|flag| row(flag.label(), 0)));
+    (breakdown, ["组织", "ASN"].map(|t| detail(t, "")).into())
 }
 
 /// dashboardCount.
@@ -698,10 +733,14 @@ pub fn install(window: &AppWindow, run: impl Fn(&str, Vec<String>) + 'static) {
             }
             if action == "dashboard-sheet" {
                 // Rows of the address before would show until the next snapshot.
-                let none = || ModelRc::new(VecModel::<DetailEntry>::default());
-                dash.set_quality_basic(none());
-                dash.set_quality_network(none());
-                dash.set_quality_sources(none());
+                let (breakdown, network) = waiting_rows();
+                dash.set_quality_breakdown(ModelRc::new(VecModel::from(breakdown)));
+                dash.set_quality_network(ModelRc::new(VecModel::from(network)));
+                dash.set_quality_sources(ModelRc::new(VecModel::<DetailEntry>::default()));
+                dash.set_quality_sources_text("".into());
+                dash.set_quality_score(-1);
+                dash.set_quality_level(0);
+                dash.set_quality_failed(false);
                 dash.set_quality_loading(true);
             }
         }

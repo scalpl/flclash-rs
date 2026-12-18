@@ -9511,3 +9511,27 @@ msgstr "今"
 #. worker.rs:3340
 msgid "位置无效"
 msgstr "位置が無効です"
+
+#. dashboard.slint:1049
+msgid "暂无评分"
+msgstr "スコアなし"
+
+#. dashboard.slint:1049
+msgid "纯净度"
+msgstr "クリーン度"
+
+#. dashboard.slint:1060
+msgid "{}/{} 个来源命中"
+msgstr "{}/{} ソースが検出"
+
+#. dashboard.slint:1083
+msgid "评分明细"
+msgstr "スコア内訳"
+
+#. dashboard_cards.rs:631
+msgid "无扣分"
+msgstr "減点なし"
+
+#. dashboard_cards.rs:638
+msgid "无记录"
+msgstr "記録なし"
