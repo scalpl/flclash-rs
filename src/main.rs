@@ -49,6 +49,7 @@ mod http_prefs;
 mod hotkeys;
 mod log_ui;
 mod logs;
+mod memory_trend;
 mod motion;
 mod form_rows;
 mod mitm;

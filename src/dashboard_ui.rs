@@ -17,6 +17,9 @@ pub struct Preferences {
     pub cards: crate::dashboard_list::Cards,
     /// appSetting.dashboardSlots: the wide window's third row.
     pub slots: crate::dashboard_list::Slots,
+    /// appSetting.memoryTrend: the memory card draws the last readings as a
+    /// line instead of the app / core split.
+    pub memory_trend: bool,
 }
 impl Preferences {
     pub fn validate(&self) -> anyhow::Result<()> {

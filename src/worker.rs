@@ -276,6 +276,11 @@ pub struct Snapshot {
     pub core_memory: Option<crate::api::MemoryStats>,
     /// (counter, bytes freed; below zero when it failed).
     pub memory_release: (i32, i64),
+    /// memory_trend.dart: the line, the newest total and how many seconds
+    /// the line spans, while the card shows the trend.
+    pub memory_plot: Option<crate::memory_trend::Plot>,
+    pub memory_current: u64,
+    pub memory_span: u64,
     /// dashboard/traffic.dart: totals and the peak of the shown samples,
     /// upload first.
     pub traffic_totals: [u64; 2],
@@ -452,6 +457,10 @@ struct Worker {
     memory_rx: Option<Receiver<(u64, Option<crate::api::MemoryStats>)>>,
     memory_epoch: u64,
     last_memory: Instant,
+    /// memory_trend.dart _MemoryHistory, for the core session it was read in.
+    memory_history: crate::memory_trend::History,
+    memory_history_epoch: u64,
+    memory_read: Option<Instant>,
     logs: VecDeque<crate::logs::Entry>,
     log_sequence: u64,
     log_reset: u64,
@@ -682,6 +691,9 @@ pub fn run(
         memory_rx: None,
         memory_epoch: 0,
         last_memory: Instant::now() - Duration::from_secs(3),
+        memory_history: Default::default(),
+        memory_history_epoch: 0,
+        memory_read: None,
         logs: VecDeque::new(),
         log_sequence: 0,
         log_reset: 0,
@@ -771,6 +783,9 @@ pub fn run(
             || (worker.visible && worker.page == 0 && worker.probes.busy())
         {
             Duration::from_millis(100)
+        } else if worker.memory_trending() {
+            // memory_trend.dart delay: the next reading, at most five seconds off.
+            worker.memory_history.delay(Instant::now()).clamp(Duration::from_millis(50), Duration::from_secs(2))
         } else {
             Duration::from_secs(if worker.visible {
                 if worker.page == 3 {
@@ -832,6 +847,7 @@ pub fn run(
                             | "dashboard-preferences"
                             | "dashboard-cards"
                             | "dashboard-slot"
+                            | "dashboard-memory-trend"
                             | "dashboard-probes"
                             | "dashboard-services"
                             | "dashboard-check"
@@ -3346,6 +3362,15 @@ impl Worker {
                 self.settings = next;
                 self.settings_revision += 1;
                 self.usage_recent_dirty = true;
+                return Ok(());
+            }
+            // _MemorySettingsSheet: appSetting.memoryTrend.
+            "dashboard-memory-trend" => {
+                let mut next = self.settings.clone();
+                next.dashboard_view.memory_trend = a == "true";
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
                 return Ok(());
             }
             // _syncShown / ServiceStatusSheet: what the window has on screen.
@@ -6796,27 +6821,49 @@ impl Worker {
         })();
         self.memory_release = (self.memory_release.0.wrapping_add(1), freed.unwrap_or(-1));
     }
+    /// Whether the dashboard's memory card is drawing the trend now.
+    fn memory_trending(&self) -> bool {
+        self.settings.dashboard_view.memory_trend && self.page == 0 && self.visible
+    }
     fn tick_memory(&mut self) -> bool {
         let ready = self.memory_rx.as_ref().and_then(|rx| rx.try_recv().ok());
         let mut changed = false;
+        // _MemoryHistory._resetSession: each core session draws its own line.
+        if self.memory_history_epoch != self.memory_epoch || !self.settings.dashboard_view.memory_trend {
+            self.memory_history_epoch = self.memory_epoch;
+            self.memory_history.clear();
+            self.memory_read = None;
+        }
         if let Some((epoch, value)) = ready {
             self.memory_rx = None;
             if epoch == self.memory_epoch && self.connected {
                 self.core_memory = value;
                 changed = true;
+                if let Some(read) = self.memory_read.take() {
+                    self.memory_history.record(read, value.map(|m| platform::memory() + m.rss));
+                }
             }
+            self.memory_read = None;
+        }
+        let now = Instant::now();
+        let trending = self.memory_trending() && self.memory_history.due(now);
+        // Without a core the line follows the app alone.
+        if trending && !self.connected {
+            self.memory_history.record(now, Some(platform::memory()));
+            changed = true;
         }
         if self.page == 0
             && self.visible
             && self.connected
             && self.memory_rx.is_none()
-            && self.last_memory.elapsed() >= Duration::from_secs(2)
+            && (trending || (!self.memory_trending() && self.last_memory.elapsed() >= Duration::from_secs(2)))
         {
             if let Some(api) = self.api.clone() {
                 let (tx, rx) = mpsc::sync_channel(1);
                 let epoch = self.memory_epoch;
                 self.memory_rx = Some(rx);
                 self.last_memory = Instant::now();
+                self.memory_read = trending.then_some(self.last_memory);
                 std::thread::spawn(move || {
                     let value = api.memory_stats().ok();
                     let _ = tx.send((epoch, value));
@@ -7809,6 +7856,9 @@ impl Worker {
             app_memory: if self.page == 0 { platform::memory() } else { 0 },
             core_memory: self.core_memory,
             memory_release: self.memory_release,
+            memory_plot: self.memory_trending().then(|| self.memory_history.plot()).flatten(),
+            memory_current: self.memory_history.current().unwrap_or(0),
+            memory_span: self.memory_history.span().as_secs(),
             traffic_totals: self.traffic_total.unwrap_or_else(|| {
                 // Only an unfiltered controller's own counters stand in.
                 if self.native.is_some() || self.settings.only_statistics_proxy {

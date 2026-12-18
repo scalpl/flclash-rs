@@ -806,6 +806,9 @@ component MobileDashboard inherits Rectangle {
                         }
                         if card!="currentOutbound" && !slot.held: CardBadge {x:parent.width - 28px;y:slot.step+slot.bob;opacity:slot.appear;icon:@image-url("icons/minus.svg");label:@tr("移除")+" "+CardSort.label(card);
                             background:LiveColors.error-container;ink:LiveColors.on-error-container;clicked=>{CardSort.remove(card);}}
+                        // flow.dart: the memory card's settings, beside its remove badge.
+                        if card=="memoryInfo" && !slot.held: CardBadge {x:parent.width - 28px - 44px;y:slot.step+slot.bob;opacity:slot.appear;icon:@image-url("icons/sliders.svg");label:@tr("内存卡设置");
+                            background:Theme.card;ink:Theme.text;drop-shadow-color:#00000030;drop-shadow-blur:6px;drop-shadow-offset-y:1px;clicked=>{root.act("memory-settings","");}}
                     }
                 }
             }
@@ -2024,6 +2027,26 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // status_settings.dart _MemorySettingsSheet: the card drawn in each style,
+    // the chosen one badged.
+    memory-settings := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "memory-settings"; fill: Theme.page; dismiss => { Sheets.leave(self.name); } closed => { memory-settings.close(); }
+            VerticalLayout { padding: 16px; spacing: 16px; alignment: start;
+                HorizontalLayout { spacing: 8px; Heading { text: @tr("内存卡设置"); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("memory-settings"); } } }
+                for option in [{trend: false, title: @tr("分布")}, {trend: true, title: @tr("趋势")}]: Rectangle {
+                    property <bool> selected: Dash.memory-trend == option.trend;
+                    height: root.dashboard-mobile ? face.preferred-height : root.dashboard-middle;
+                    face := MemoryCard { width: 100%; height: root.dashboard-mobile ? self.preferred-height : parent.height; mobile: root.dashboard-mobile; compact: root.dashboard-compact; preview: true; trend: option.trend; title: option.title; }
+                    TouchArea { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-memory-trend", option.trend ? "true" : "false", "", ""); } }
+                    accessible-role: button; accessible-label: option.title; accessible-checked: self.selected;
+                    accessible-action-default => { Dash.tool("dashboard-memory-trend", option.trend ? "true" : "false", "", ""); }
+                    if self.selected: Rectangle { x: parent.width - 12px - 24px; y: 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.accent;
+                        Image { x: 5px; y: 5px; width: 14px; height: 14px; source: @image-url("icons/check.svg"); colorize: Theme.on-accent; } }
+                }
+            }
+        }
+    }
     // usage_detail.dart: an item of 流量统计, over the page.
     usage-detail := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
         SheetFrame { name: "usage-detail"; fill: Theme.card; dismiss => { Sheets.leave(self.name); } closed => { Usage.action("detail-close", ""); usage-detail.close(); }
@@ -2628,6 +2651,8 @@ export component AppWindow inherits Window {
                                     ip:root.local-ip;port:root.proxy-port;busy:root.busy;recording:root.traffic-statistics;act(kind,value)=>{root.dashboard-act(kind,value);}}
                                 if root.slot-editing: TouchArea {}
                                 if root.slot-editing: EditBadge {x:parent.width - 20px;y:-6px;label:@tr("替换「{}」",CardSort.label(slot));clicked=>{root.open-slot-sheet(i);}}
+                                // MemorySettingsBadge, paired beside the swap.
+                                if root.slot-editing && slot=="memoryInfo": EditBadge {x:parent.width - 20px - 34px;y:-6px;icon:@image-url("icons/sliders.svg");label:@tr("内存卡设置");clicked=>{memory-settings.show();}}
                             }
                             Rectangle {
                                 property <bool> services:CardSort.slot-services;
@@ -4585,6 +4610,7 @@ export component AppWindow inherits Window {
     public function open-ua-entry() { ua-entry.show(); }
     public function open-usage-detail() { usage-detail.show(); }
     public function open-slot-sheet(index: int) { root.slot-sheet-index = index; slot-sheet.show(); }
+    public function open-memory-settings() { memory-settings.show(); }
     // What a dashboard card asks for, from either layout.
     function dashboard-act(kind: string, value: string) {
         if kind=="toggle" {root.action(root.owned-core ? "stop" : root.connected ? "disconnect" : root.needs-setup ? "setup" : "start");}
@@ -4596,6 +4622,7 @@ export component AppWindow inherits Window {
         else if kind=="sync-profile" {root.profile-action(Dash.profile-id,"update");}
         else if kind=="groups" {root.open-proxy-picker("");}
         else if kind=="usage" {root.go-to(31);}
+        else if kind=="memory-settings" {root.open-memory-settings();}
         else if kind=="usage-on" {root.traffic-statistics = true; root.tool-action("traffic-statistics", "true", "", "", "");}
         else if value=="dns" {root.go-to(16);root.dns-event("entry","","");}
         else {root.go-to(3);root.conn-event("entry",value,"");}
@@ -4640,6 +4667,7 @@ export component AppWindow inherits Window {
         if tailnet-peer-popup.is-open { root.close-tailnet-peer(); return true; }
         if usage-detail.is-open { Sheets.leave("usage-detail"); return true; }
         if slot-sheet.is-open { Sheets.leave("slot-sheet"); return true; }
+        if memory-settings.is-open { Sheets.leave("memory-settings"); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }
         if mitm-host-delete.is-open { mitm-host-delete.close(); return true; }
         if port-form.is-open { Sheets.leave("port-form"); return true; }

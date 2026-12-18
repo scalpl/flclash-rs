@@ -101,6 +101,15 @@ export global Dash {
     in property <string> memory-core: "—";
     in property <float> memory-share: 1;
     in property <[DetailEntry]> memory-rows;
+    // memory_trend.dart: appSetting.memoryTrend and the line of the last
+    // readings, drawn in a 1000 × 1000 box with the newest point at x, y.
+    in property <bool> memory-trend;
+    in property <string> trend-total: "—";
+    in property <string> trend-unit;
+    in property <int> trend-span;
+    in property <string> trend-line;
+    in property <float> trend-x;
+    in property <float> trend-y;
     in-out property <bool> releasing;
     in property <int> release-count;
     in property <bool> release-error;
@@ -825,28 +834,82 @@ component Legend inherits HorizontalLayout {
 component MemoryFigure inherits Rectangle {
     in property <length> size;
     in property <length> unit-size;
+    in property <string> value: Dash.memory-total;
+    in property <string> unit: Dash.memory-unit;
     height: figure.preferred-height;
-    figure := Text { x: 0px; y: 0px; text: Dash.memory-total; color: Colors.text; font-size: root.size; font-weight: 700; }
-    unit := Text { x: figure.preferred-width + 5px; y: figure.preferred-height - self.preferred-height - (root.size - root.unit-size) * 0.22; text: Dash.memory-unit; color: Colors.muted; font-size: root.unit-size; font-weight: 600; }
+    figure := Text { x: 0px; y: 0px; text: root.value; color: Colors.text; font-size: root.size; font-weight: 700; }
+    unit := Text { x: figure.preferred-width + 5px; y: figure.preferred-height - self.preferred-height - (root.size - root.unit-size) * 0.22; text: root.unit; color: Colors.muted; font-size: root.unit-size; font-weight: 600; }
+}
+
+// memory_trend_graph.dart _MemoryTrend: a dashed guide at the newest reading,
+// the line over a soft wider one, and a glowing dot at its end; before the
+// first reading a faint flat line.
+component MemoryPlot inherits Rectangle {
+    property <length> left: 4px;
+    property <length> top: 12px;
+    property <length> box-width: max(0px, self.width - 16px);
+    property <length> box-height: max(0px, self.height - 24px);
+    property <bool> empty: Dash.trend-line == "";
+    property <length> guide: self.top + self.box-height * (self.empty ? 0.5 : Dash.trend-y);
+    property <length> dot-x: self.left + self.box-width * Dash.trend-x;
+    property <color> ink: Colors.accent;
+    if root.empty: Rectangle { x: root.left; y: root.guide - 0.8px; width: root.box-width; height: 1.6px; border-radius: 0.8px; background: root.ink.with-alpha(Colors.dark ? 0.16 : 0.14); }
+    for i in ceil(root.box-width / 7px): Rectangle { x: root.left + i * 7px; y: root.guide - 0.5px; width: min(3px, root.box-width - i * 7px); height: 1px; background: root.ink.with-alpha(root.empty ? (Colors.dark ? 0.30 : 0.26) : (Colors.dark ? 0.34 : 0.30)); }
+    if !root.empty: Path {
+        x: root.left - 2.5px; y: root.top - 2.5px; width: root.box-width + 5px; height: root.box-height + 5px;
+        viewbox-width: 1000; viewbox-height: 1000; fit: fill; commands: Dash.trend-line;
+        stroke: root.ink.with-alpha(Colors.dark ? 0.14 : 0.07); stroke-width: 5px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+    }
+    if !root.empty: Path {
+        x: root.left - 1.1px; y: root.top - 1.1px; width: root.box-width + 2.2px; height: root.box-height + 2.2px;
+        viewbox-width: 1000; viewbox-height: 1000; fit: fill; commands: Dash.trend-line;
+        stroke: root.ink; stroke-width: 2.2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+    }
+    if !root.empty: Rectangle { x: root.dot-x - 11px; y: root.guide - 11px; width: 22px; height: 22px; border-radius: 11px;
+        background: @radial-gradient(circle, root.ink.with-alpha(Colors.dark ? 0.14 : 0.08) 35%, root.ink.with-alpha(0) 100%); }
+    if !root.empty: Rectangle { x: root.dot-x - 7px; y: root.guide - 7px; width: 14px; height: 14px; border-radius: 7px;
+        background: @radial-gradient(circle, root.ink.with-alpha(Colors.dark ? 0.30 : 0.20) 42%, root.ink.with-alpha(0) 100%); }
+    if !root.empty: Rectangle { x: root.dot-x - 3.5px; y: root.guide - 3.5px; width: 7px; height: 7px; border-radius: 3.5px; background: root.ink; }
+}
+
+// _MemoryGraph: on the desktop, how long ago the line starts and "now" under
+// it, when the card has room for them.
+component MemoryGraph inherits Rectangle {
+    in property <bool> labels;
+    property <int> span: Dash.trend-span;
+    property <string> start: self.span <= 0 ? "" : self.span >= 3600 ? @tr("{} 小时前", floor(self.span / 3600)) : self.span >= 60 ? @tr("{} 分钟前", floor(self.span / 60)) : @tr("{} 秒前", self.span);
+    property <length> caption: now.preferred-height;
+    property <bool> room: root.labels && root.height >= 60px + self.caption;
+    accessible-role: image; accessible-label: root.start == "" ? @tr("现在") : root.start + " – " + @tr("现在");
+    MemoryPlot { x: 0px; y: 0px; width: root.width; height: root.height - (root.room ? root.caption : 0px); }
+    if root.room: Text { x: 0px; y: root.height - root.caption; width: root.width / 2; text: root.start; color: Colors.muted; font-size: 11px * Appearance.text-scale; overflow: elide; }
+    now := Text { x: root.width - self.width; y: root.height - root.caption; width: min(self.preferred-width, root.width / 2); visible: root.room; text: @tr("现在"); color: Colors.muted; font-size: 11px * Appearance.text-scale; overflow: elide; }
 }
 
 export component MemoryCard inherits CardSurface {
     in property <bool> compact;
-    accessible-role: groupbox; accessible-label: @tr("内存信息");
-    if root.mobile: CardTap { label: @tr("内存信息详情"); clicked => { Dash.open("memory"); } }
+    // _MemorySettingsSheet's previews: either style, titled by it, still.
+    in property <bool> trend: Dash.memory-trend;
+    in property <string> title: @tr("内存信息");
+    in property <bool> preview;
+    accessible-role: groupbox; accessible-label: root.title;
+    if root.mobile && !root.preview: CardTap { label: @tr("内存信息详情"); clicked => { Dash.open("memory"); } }
     VerticalLayout {
         padding-left: root.mobile || root.compact ? 20px : 22px; padding-right: self.padding-left; padding-top: root.mobile ? 18px : root.compact ? 16px : 20px; padding-bottom: self.padding-top;
         CardHeader {
-            mobile: root.mobile; chevron: root.mobile; icon: @image-url("icons/memory.svg"); title: @tr("内存信息");
+            mobile: root.mobile; chevron: root.mobile && !root.preview; icon: @image-url("icons/memory.svg"); title: root.title;
             Rectangle { horizontal-stretch: 1; }
-            if !root.mobile: CardButton { icon: @image-url("icons/chevron-right.svg"); label: @tr("内存信息详情"); clicked => { Dash.open("memory"); } }
+            if !root.mobile && !root.preview: CardButton { icon: @image-url("icons/chevron-right.svg"); label: @tr("内存信息详情"); clicked => { Dash.open("memory"); } }
         }
         Rectangle { height: root.mobile ? 12px : root.compact ? 4px : 6px; }
-        MemoryFigure { size: (root.mobile ? 28px : 22px) * Appearance.text-scale; unit-size: 13px * Appearance.text-scale; }
-        Rectangle { vertical-stretch: 1; min-height: root.mobile ? 14px : 0px; }
-        Proportion { }
-        Rectangle { height: root.compact ? 8px : 10px; }
-        legends := Rectangle {
+        if !root.trend: MemoryFigure { size: (root.mobile ? 28px : 22px) * Appearance.text-scale; unit-size: 13px * Appearance.text-scale; }
+        if root.trend: MemoryFigure { size: (root.mobile ? 28px : 22px) * Appearance.text-scale; unit-size: 13px * Appearance.text-scale; value: Dash.trend-total; unit: Dash.trend-unit; }
+        if root.trend && root.mobile: MemoryGraph { height: 60px; }
+        if root.trend && !root.mobile: MemoryGraph { labels: true; vertical-stretch: 1; }
+        if !root.trend: Rectangle { vertical-stretch: 1; min-height: root.mobile ? 14px : 0px; }
+        if !root.trend: Proportion { }
+        if !root.trend: Rectangle { height: root.compact ? 8px : 10px; }
+        if !root.trend: legends := Rectangle {
             property <bool> one-line: app.preferred-width + core.preferred-width + 16px <= self.width;
             height: app.preferred-height * (self.one-line ? 1 : 2) + (self.one-line ? 0px : 4px);
             app := Legend { x: 0px; y: 0px; width: self.preferred-width; height: self.preferred-height; label: @tr("应用"); value: Dash.memory-app; ink: Colors.accent; }

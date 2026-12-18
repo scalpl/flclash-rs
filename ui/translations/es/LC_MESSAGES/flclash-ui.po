@@ -9535,3 +9535,19 @@ msgstr "Sin descuentos"
 #. dashboard_cards.rs:638
 msgid "无记录"
 msgstr "Sin registros"
+
+#. app.slint:810
+msgid "内存卡设置"
+msgstr "Ajustes de la tarjeta de memoria"
+
+#. app.slint:2037
+msgid "分布"
+msgstr "Distribución"
+
+#. app.slint:2037
+msgid "趋势"
+msgstr "Tendencia"
+
+#. dashboard.slint:880
+msgid "{} 秒前"
+msgstr "Hace {} s"

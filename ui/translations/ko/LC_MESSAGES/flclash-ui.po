@@ -9535,3 +9535,19 @@ msgstr "감점 없음"
 #. dashboard_cards.rs:638
 msgid "无记录"
 msgstr "기록 없음"
+
+#. app.slint:810
+msgid "内存卡设置"
+msgstr "메모리 카드 설정"
+
+#. app.slint:2037
+msgid "分布"
+msgstr "분포"
+
+#. app.slint:2037
+msgid "趋势"
+msgstr "추이"
+
+#. dashboard.slint:880
+msgid "{} 秒前"
+msgstr "{}초 전"

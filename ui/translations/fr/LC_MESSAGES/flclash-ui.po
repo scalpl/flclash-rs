@@ -9535,3 +9535,19 @@ msgstr "Aucune déduction"
 #. dashboard_cards.rs:638
 msgid "无记录"
 msgstr "Aucun signalement"
+
+#. app.slint:810
+msgid "内存卡设置"
+msgstr "Réglages de la carte mémoire"
+
+#. app.slint:2037
+msgid "分布"
+msgstr "Répartition"
+
+#. app.slint:2037
+msgid "趋势"
+msgstr "Évolution"
+
+#. dashboard.slint:880
+msgid "{} 秒前"
+msgstr "Il y a {} s"

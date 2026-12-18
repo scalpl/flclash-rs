@@ -7555,6 +7555,47 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_dark(false);
     surface.set_size(PhysicalSize::new(1440, 960));
 
+    // memory_trend.dart: the memory card drawing its last readings in the
+    // grid and the narrow list, before the first reading, in an edit and in
+    // its settings sheet.
+    let mut trend = dashboard_sample();
+    trend.settings.dashboard_view.memory_trend = true;
+    let mib = (1u64 << 20) as f64;
+    let readings: Vec<f64> = (0..26).map(|i| (101.0 + 3.0 * (i as f64 * 0.5).sin() + i as f64 * 0.15) * mib).collect();
+    trend.memory_plot = crate::memory_trend::plot(&readings);
+    trend.memory_current = *readings.last().unwrap() as u64;
+    trend.memory_span = 74;
+    cards::apply(&app, &trend);
+    frame(&app, &surface, dir, "dashboard-memory-trend")?;
+    app.set_dark(true);
+    frame(&app, &surface, dir, "dashboard-memory-trend-dark")?;
+    app.set_dark(false);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(&app, &surface, dir, "dashboard-memory-trend-compact")?;
+    let mut waiting = dashboard_sample();
+    waiting.settings.dashboard_view.memory_trend = true;
+    cards::apply(&app, &waiting);
+    frame(&app, &surface, dir, "dashboard-memory-trend-empty")?;
+    cards::apply(&app, &trend);
+    surface.set_size(PhysicalSize::new(1440, 960));
+    app.global::<crate::CardSort>().set_editing(true);
+    frame(&app, &surface, dir, "dashboard-memory-editing")?;
+    app.invoke_open_memory_settings();
+    frame(&app, &surface, dir, "dashboard-memory-settings")?;
+    app.invoke_escape_dialog();
+    let names = ["currentOutbound", "memoryInfo", "networkSpeed"].map(String::from).to_vec();
+    crate::dashboard_list::apply(&app, &crate::dashboard_list::Cards::read(&Some(names)));
+    surface.set_size(PhysicalSize::new(560, 900));
+    frame(&app, &surface, dir, "dashboard-memory-narrow-editing")?;
+    app.invoke_open_memory_settings();
+    frame(&app, &surface, dir, "dashboard-memory-narrow-settings")?;
+    app.invoke_escape_dialog();
+    app.global::<crate::CardSort>().set_editing(false);
+    frame(&app, &surface, dir, "dashboard-memory-narrow")?;
+    crate::dashboard_list::apply(&app, &crate::dashboard_list::Cards::default());
+    cards::apply(&app, &dashboard_sample());
+    surface.set_size(PhysicalSize::new(1440, 960));
+
     // Probing: nothing known yet, then a failure, a hidden address, no
     // subscription traffic and a nearly used one.
     let mut s = dashboard_sample();

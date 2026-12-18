@@ -9535,3 +9535,19 @@ msgstr "Без вычетов"
 #. dashboard_cards.rs:638
 msgid "无记录"
 msgstr "Нет записей"
+
+#. app.slint:810
+msgid "内存卡设置"
+msgstr "Настройки карточки памяти"
+
+#. app.slint:2037
+msgid "分布"
+msgstr "Распределение"
+
+#. app.slint:2037
+msgid "趋势"
+msgstr "Динамика"
+
+#. dashboard.slint:880
+msgid "{} 秒前"
+msgstr "{} с назад"

@@ -590,6 +590,16 @@ pub fn apply(window: &AppWindow, s: &Snapshot) {
         }
         set(dash.get_memory_rows(), rows, |rows| dash.set_memory_rows(rows));
     }
+    // memory_trend.dart: the line of the last readings, when the card draws it.
+    dash.set_memory_trend(view.memory_trend);
+    let (value, unit) = if s.memory_current > 0 { split(&bytes(s.memory_current)) } else { ("—".into(), String::new().into()) };
+    dash.set_trend_total(value);
+    dash.set_trend_unit(unit);
+    dash.set_trend_span(s.memory_span.min(i32::MAX as u64) as i32);
+    let plot = s.memory_plot.clone().unwrap_or_default();
+    dash.set_trend_line(plot.line.into());
+    dash.set_trend_x(plot.x);
+    dash.set_trend_y(plot.y);
     if s.memory_release.0 != dash.get_release_count() {
         dash.set_release_count(s.memory_release.0);
         dash.set_release_error(s.memory_release.1 < 0);
