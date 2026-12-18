@@ -9679,3 +9679,11 @@ msgstr "HTTP スナップショット"
 #. capture_overview.rs:238
 msgid "多个出口"
 msgstr "複数"
+
+#. app.slint:2211
+msgid "日志详情"
+msgstr "ログの詳細"
+
+#. logs.slint:210
+msgid "日志等级"
+msgstr "ログレベル"

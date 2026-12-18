@@ -1,0 +1,225 @@
+// The logs page as v0.9.6 lays it out (views/logs.dart after the Prism
+// shell): the status as tabs on a wide window and a menu on a narrow one,
+// the records as a table of time / level / source / content on a wide window
+// and as a run of rows on a narrow one, and a record's details in a sheet.
+// src/log_ui.rs fills them.
+import { I18n } from "i18n.slint";
+import { Appearance } from "appearance.slint";
+import { Colors } from "configuration.slint";
+import { LiveColors } from "dashboard.slint";
+
+export struct LogDisplay { id: string, time: string, level: string, title: string, message: string, rule: string, proxy: string, source: string, routed: bool, striped: bool, first: bool, last: bool }
+export struct LogStatus { key: string, label: string, count: string }
+export struct LogColumn { id: string, label: string, left: float, size: float }
+export struct LogDetail { time: string, level: string, tag: string, routed: bool, destination: string, app: string, rule: string, proxy: string, error: string, payload: string }
+
+// _toneOf: warning and error stand out, the rest are quiet.
+global Tone {
+    public pure function container(level: string) -> color {
+        return level == "error" ? LiveColors.error-container : level == "warning" ? LiveColors.warning-container : LiveColors.block;
+    }
+    public pure function label(level: string) -> color {
+        return level == "error" ? LiveColors.on-error-container : level == "warning" ? LiveColors.on-warning-container : Colors.muted;
+    }
+    public pure function accent(level: string) -> color {
+        return level == "error" ? LiveColors.error : level == "warning" ? LiveColors.warning : Colors.muted;
+    }
+}
+
+// ConditionFilterRow._StatusTabs: a segment of each status and its count, at
+// most 104 wide each.
+export component LogStatusTabs inherits Rectangle {
+    in property <[LogStatus]> statuses;
+    in property <string> status;
+    callback picked(string);
+    height: 36px; border-radius: 18px; background: Colors.side;
+    preferred-width: root.statuses.length * 104px;
+    for s[i] in root.statuses: Rectangle {
+        x: 3px + i * (parent.width - 6px) / root.statuses.length; y: 3px; width: (parent.width - 6px) / root.statuses.length; height: 30px; border-radius: 15px;
+        background: root.status == s.key ? Colors.card : transparent;
+        accessible-role: tab; accessible-label: s.label + " " + s.count; accessible-checked: root.status == s.key;
+        accessible-action-default => { root.picked(s.key); }
+        Text { x: 6px; width: parent.width - 12px; text: I18n.t(s.label) + " " + s.count; color: Colors.text; font-size: 13px * Appearance.text-scale; font-weight: root.status == s.key ? 600 : 400; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+        TouchArea { mouse-cursor: pointer; clicked => { root.picked(s.key); } }
+    }
+}
+
+// ConditionFilterRow._StatusMenuButton: a pill naming the status and its
+// count, opening a menu of the others.
+export component LogStatusButton inherits Rectangle {
+    in property <[LogStatus]> statuses;
+    in property <string> status;
+    in property <string> label;
+    in property <string> count;
+    callback picked(string);
+    height: 36px; border-radius: 18px; background: Colors.card;
+    preferred-width: line.preferred-width;
+    line := HorizontalLayout { padding-left: 14px; padding-right: 10px; spacing: 6px;
+        Text { text: I18n.t(root.label); color: Colors.text; font-weight: 600; vertical-alignment: center; font-size: 14px * Appearance.text-scale; overflow: elide; }
+        Text { text: root.count; color: Colors.muted; vertical-alignment: center; font-size: 14px * Appearance.text-scale; }
+        Image { width: 16px; height: 16px; y: (parent.height - 16px) / 2; source: @image-url("icons/chevron-down.svg"); colorize: Colors.muted; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    accessible-role: combobox; accessible-label: @tr("状态 {}", I18n.t(root.label));
+    menu := PopupWindow { x: 0px; y: 0px; width: 220px; height: root.statuses.length * 40px + 16px;
+        Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
+            VerticalLayout { padding: 8px;
+                for s in root.statuses: Rectangle { height: 40px; border-radius: 10px; background: hover.has-hover ? Colors.side : transparent;
+                    HorizontalLayout { padding-left: 12px; padding-right: 12px; spacing: 8px;
+                        Text { text: I18n.t(s.label); color: Colors.text; vertical-alignment: center; font-size: 14px * Appearance.text-scale; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: s.count; color: Colors.muted; vertical-alignment: center; font-size: 13px * Appearance.text-scale; }
+                        Rectangle { width: 16px;
+                            if s.key == root.status: Image { width: 16px; height: 16px; y: (parent.height - 16px) / 2; source: @image-url("icons/check.svg"); colorize: Colors.accent; } }
+                    }
+                    hover := TouchArea { mouse-cursor: pointer; clicked => { root.picked(s.key); menu.close(); } }
+                }
+            }
+        }
+    }
+}
+
+// _LogTableHeader: the column names on the raised surface, each boundary
+// dragged to resize and double-clicked to reset.
+export component LogTableHeader inherits Rectangle {
+    in property <[LogColumn]> columns;
+    callback resize(string, string, float);
+    height: 40px; border-radius: 12px; background: Colors.card;
+    for col[i] in root.columns: Text { x: col.left * 1px + 10px; width: max(0px, col.size * 1px - 20px); height: parent.height; text: I18n.t(col.label); color: Colors.muted; font-size: 13px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; overflow: elide; }
+    for col[i] in root.columns: Rectangle { x: (col.left + col.size) * 1px - 6px; width: 12px; height: parent.height;
+        if i < root.columns.length - 1: TouchArea { property <length> press-x; mouse-cursor: ew-resize;
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left {
+                    if e.kind == PointerEventKind.down { self.press-x = self.mouse-x + parent.x; root.resize("start", col.id, 0); }
+                    if e.kind == PointerEventKind.up { root.resize("end", col.id, 0); }
+                }
+            }
+            moved => { if self.pressed { root.resize("live", col.id, (self.mouse-x + parent.x - self.press-x) / 1px); } }
+            double-clicked => { root.resize("reset", "", 0); }
+        }
+    }
+}
+
+// _LogContent: the destination, then the error in the level's tone, the
+// rule and the exit in the primary colour; else the message.
+component LogContent inherits Rectangle {
+    in property <LogDisplay> entry;
+    in property <bool> single-line;
+    property <length> primary-size: 14px * Appearance.text-scale;
+    property <length> secondary-size: (root.single-line ? 14px : 12px) * Appearance.text-scale;
+    property <length> line: 20px * Appearance.text-scale;
+    property <length> routing-y: root.single-line ? 0px : root.line + 2px;
+    property <length> routing-x: root.single-line ? min(destination.preferred-width, root.width) + (destination.preferred-width > 0px ? 12px : 0px) : 0px;
+    property <length> error-width: root.entry.message == "" ? 0px : min(error.preferred-width + 8px, max(0px, root.width - root.routing-x));
+    property <length> rule-width: root.entry.rule == "" ? 0px : min(rule.preferred-width, max(0px, root.width - root.routing-x - root.error-width));
+    preferred-height: !root.entry.routed ? (root.single-line ? root.line : min(message.preferred-height, 3 * root.line)) : root.single-line ? root.line : 2 * root.line + 2px;
+    message := Text { visible: !root.entry.routed; x: 0px; y: 0px; width: root.width; height: root.single-line ? root.line : min(self.preferred-height, 3 * root.line); text: I18n.t(root.entry.title); color: Colors.text; font-size: root.primary-size; wrap: root.single-line ? no-wrap : word-wrap; overflow: elide; vertical-alignment: top; }
+    destination := Text { visible: root.entry.routed; x: 0px; y: 0px; width: min(self.preferred-width, root.width); height: root.line; text: root.entry.title; color: Colors.text; font-size: root.primary-size; vertical-alignment: center; overflow: elide; }
+    error := Text { visible: root.entry.routed && root.error-width > 0px; x: root.routing-x; y: root.routing-y; width: max(0px, root.error-width - 8px); height: root.line; text: root.entry.message; color: Tone.accent(root.entry.level); font-size: root.secondary-size; vertical-alignment: center; overflow: elide; }
+    rule := Text { visible: root.entry.routed && root.rule-width > 0px; x: root.routing-x + root.error-width; y: root.routing-y; width: root.rule-width; height: root.line; text: root.entry.rule; color: Colors.muted; font-size: root.secondary-size; vertical-alignment: center; overflow: elide; }
+    Text { visible: root.entry.routed; x: root.routing-x + root.error-width + root.rule-width; y: root.routing-y; width: max(0px, root.width - self.x); height: root.line; text: root.entry.proxy; color: Colors.accent; font-size: root.secondary-size; font-weight: 600; vertical-alignment: center; overflow: elide; }
+}
+
+// LogItem: a table row of the columns, or a list row of the time, the
+// level and the source over the content. Selected while its details show.
+export component LogRow inherits Rectangle {
+    in property <LogDisplay> entry;
+    in property <bool> table;
+    in property <[LogColumn]> columns;
+    in property <bool> selected;
+    callback open(string);
+    callback copy(string);
+    callback scroll(float);
+    property <length> menu-x; property <length> menu-y;
+    property <length> list-height: 12px + 20px + 4px + content.preferred-height + 12px;
+    height: root.table ? 40px : root.list-height;
+    // A table row stands alone on its stripe; a list row is one of a run.
+    // PressSurface's hover, RecordSelectedRow's raised surface.
+    property <color> hover: Colors.card.mix(Colors.text, 95%);
+    background: root.selected ? Colors.selected : root.table ? (touch.has-hover ? root.hover : root.entry.striped ? Colors.card : transparent) : (touch.has-hover ? root.hover : Colors.card);
+    border-radius: root.table ? 12px : 0px;
+    border-top-left-radius: root.table ? 12px : root.entry.first ? 16px : 0px;
+    border-top-right-radius: root.table ? 12px : root.entry.first ? 16px : 0px;
+    border-bottom-left-radius: root.table ? 12px : root.entry.last ? 16px : 0px;
+    border-bottom-right-radius: root.table ? 12px : root.entry.last ? 16px : 0px;
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.open(root.entry.id); }
+        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.menu-x = min(self.mouse-x, root.width - 200px); root.menu-y = self.mouse-y; menu.show(); } }
+        scroll-event(e) => { if e.delta-y != 0px { root.scroll(e.delta-y / 1px); return accept; } return reject; }
+    }
+    if root.table: Rectangle {
+        for col[i] in root.columns: Rectangle { x: col.left * 1px + 10px; width: max(0px, col.size * 1px - 20px); height: 40px;
+            if col.id == "time": Text { width: parent.width; text: root.entry.time; color: Colors.muted; font-size: 14px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
+            if col.id == "level" && root.entry.level != "error" && root.entry.level != "warning": Text { width: parent.width; text: root.entry.level; color: Colors.muted; font-size: 14px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
+            // _LevelChip.
+            if col.id == "level" && (root.entry.level == "error" || root.entry.level == "warning"): Rectangle { x: 0px; width: min(parent.width, chip.preferred-width + 16px); height: 22px; border-radius: 6px; background: Tone.container(root.entry.level);
+                chip := Text { x: 8px; width: parent.width - 16px; text: root.entry.level; color: Tone.label(root.entry.level); font-size: 13px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; overflow: elide; } }
+            if col.id == "source": Text { width: parent.width; text: root.entry.source; color: Colors.muted; font-size: 14px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
+            if col.id == "content": LogContent { y: 10px; width: parent.width; height: 20px; entry: root.entry; single-line: true; }
+        }
+    }
+    if !root.table: Rectangle {
+        time := Text { x: 16px; y: 12px; height: 20px; text: root.entry.time; color: Colors.muted; font-size: 12px * Appearance.text-scale; vertical-alignment: center; }
+        // RecordLabel.
+        level := Rectangle { x: time.x + time.width + 8px; y: 12px; width: label.preferred-width + 12px; height: 20px; border-radius: 6px; background: Tone.container(root.entry.level);
+            label := Text { text: root.entry.level; color: Tone.label(root.entry.level); font-size: 12px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; } }
+        Text { x: level.x + level.width + 8px; y: 12px; width: max(0px, root.width - 16px - self.x); height: 20px; text: root.entry.source; color: Colors.muted; font-size: 12px * Appearance.text-scale; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+    }
+    content := LogContent { visible: !root.table; x: 16px; y: 36px; width: root.width - 32px; height: self.preferred-height; entry: root.entry; single-line: false; }
+    if !root.table && !root.entry.last: Rectangle { x: 16px; y: root.height - 1px; width: root.width - 32px; height: 1px; background: Colors.side; }
+    // ContextMenuRegion: copyMenuItem.
+    menu := PopupWindow { x: root.menu-x; y: root.menu-y; width: 200px; height: 56px;
+        Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
+            Rectangle { x: 8px; y: 8px; width: parent.width - 16px; height: 40px; border-radius: 10px; background: copy-touch.has-hover ? Colors.side : transparent;
+                HorizontalLayout { padding-left: 12px; padding-right: 12px; spacing: 10px;
+                    Image { width: 18px; height: 18px; y: (parent.height - 18px) / 2; source: @image-url("icons/copy.svg"); colorize: Colors.text; }
+                    Text { text: @tr("复制"); color: Colors.text; font-size: 14px * Appearance.text-scale; vertical-alignment: center; }
+                }
+                copy-touch := TouchArea { mouse-cursor: pointer; clicked => { root.copy(root.entry.id); menu.close(); } }
+            }
+        }
+    }
+    // RecordSelectedRow: a mark at the row's start.
+    if root.selected: Rectangle { x: 0px; y: (root.height - 16px) / 2; width: 3px; height: 16px; border-radius: 1.5px; background: Colors.accent; }
+}
+
+component DetailLine inherits Rectangle {
+    in property <string> title;
+    in property <string> value;
+    in property <bool> last;
+    height: max(48px, text.preferred-height + 28px);
+    Text { x: 16px; y: 14px; width: 112px; height: 20px; text: I18n.t(root.title); color: Colors.text; font-size: 14px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
+    text := TextInput { x: 136px; y: 14px; width: root.width - 152px; height: self.preferred-height; text: root.value; read-only: true; single-line: false; wrap: word-wrap; color: Colors.muted; font-size: 14px * Appearance.text-scale; horizontal-alignment: right; selection-background-color: Colors.accent.with-alpha(0.35); selection-foreground-color: self.color; }
+    if !root.last: Rectangle { x: 16px; y: root.height - 1px; width: root.width - 32px; height: 1px; background: Colors.side; }
+}
+
+component DetailSection inherits VerticalLayout {
+    in property <string> title;
+    spacing: 8px;
+    Text { x: 4px; text: I18n.t(root.title); color: Colors.muted; font-size: 13px * Appearance.text-scale; font-weight: 600; }
+    Rectangle { border-radius: 16px; background: Colors.card; height: body.preferred-height;
+        body := VerticalLayout { @children }
+    }
+}
+
+// _LogDetailView: the basics, the connection a route names, and the whole
+// message, selectable.
+export component LogDetailView inherits VerticalLayout {
+    in property <LogDetail> detail;
+    spacing: 20px; alignment: start;
+    DetailSection { title: @tr("基础信息");
+        DetailLine { title: @tr("时间"); value: root.detail.time; }
+        DetailLine { title: @tr("日志等级"); value: root.detail.level; last: root.detail.tag == ""; }
+        if root.detail.tag != "": DetailLine { title: @tr("来源"); value: root.detail.tag; last: true; }
+    }
+    if root.detail.routed: DetailSection { title: @tr("连接");
+        DetailLine { title: @tr("目标"); value: root.detail.destination; }
+        if root.detail.app != "": DetailLine { title: @tr("应用"); value: root.detail.app; }
+        if root.detail.rule != "": DetailLine { title: @tr("规则"); value: root.detail.rule; }
+        DetailLine { title: @tr("出口"); value: root.detail.proxy; last: root.detail.error == ""; }
+        if root.detail.error != "": DetailLine { title: @tr("错误"); value: root.detail.error; last: true; }
+    }
+    DetailSection { title: @tr("内容");
+        Rectangle { height: payload.preferred-height + 28px;
+            payload := TextInput { x: 16px; y: 14px; width: parent.width - 32px; height: self.preferred-height; text: root.detail.payload; read-only: true; single-line: false; wrap: word-wrap; color: Colors.text; font-size: 14px * Appearance.text-scale; selection-background-color: Colors.accent.with-alpha(0.35); selection-foreground-color: self.color; }
+        }
+    }
+}

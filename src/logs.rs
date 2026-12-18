@@ -1,10 +1,12 @@
 //! Source: models/common.dart, common/log_payload.dart, search.dart and task.dart.
 use regex::Regex;
-use std::{collections::HashSet, sync::LazyLock};
+use std::{collections::BTreeMap, sync::LazyLock};
 
 pub const LIMIT: usize = 5000;
 pub const PAUSED_LIMIT: usize = LIMIT * 2;
 pub const LEVELS: [&str; 5] = ["debug", "info", "warning", "error", "silent"];
+/// logs.dart _LogStatus: all, then the levels from the loudest; "" is all.
+pub const STATUSES: [&str; 5] = ["", "error", "warning", "info", "debug"];
 pub fn hint_index(count: usize, fraction: f32) -> Option<usize> {
     if count == 0 {
         return None;
@@ -45,6 +47,21 @@ impl Entry {
     #[cfg(test)]
     pub fn diagnostic(&self) -> String {
         format!("[{}] {}", self.level, self.payload)
+    }
+    /// logs.dart _timeOf: the time of day.
+    pub fn time_of_day(&self) -> &str {
+        self.time.rsplit(' ').next().unwrap_or(&self.time)
+    }
+    /// logs.dart _sourceOf: the app a route names, else the tag.
+    pub fn source(&self) -> &str {
+        match &self.parsed.route {
+            Some(route) if !route.source_detail.is_empty() => &route.source_detail,
+            _ => &self.parsed.tag,
+        }
+    }
+    /// logs.dart _copyText.
+    pub fn copy_text(&self) -> String {
+        format!("{} [{}] {}", self.time, self.level, self.payload)
     }
     pub fn export(&self) -> String {
         // The upstream encoder joins Freezed Log.toString(), not the filtered view.
@@ -133,7 +150,8 @@ pub fn export_file(entries: &[Entry], path: &std::path::Path) -> anyhow::Result<
 pub struct View {
     pub entries: Vec<Entry>,
     pub query: String,
-    pub levels: HashSet<String>,
+    /// The status shown, one of STATUSES.
+    pub status: &'static str,
     pub following: bool,
     latest: Vec<Entry>,
 }
@@ -142,7 +160,7 @@ impl Default for View {
         Self {
             entries: Vec::new(),
             query: String::new(),
-            levels: HashSet::new(),
+            status: "",
             following: true,
             latest: Vec::new(),
         }
@@ -183,26 +201,86 @@ impl View {
         self.entries
             .iter()
             .filter(|entry| {
-                (self.levels.is_empty() || self.levels.contains(&entry.level))
+                (self.status.is_empty() || entry.level == self.status)
                     && terms.iter().all(|t| entry.search_text.contains(t))
             })
             .collect()
     }
-    pub fn offered(&self) -> Vec<(String, usize, bool)> {
-        LEVELS
-            .iter()
-            .filter_map(|level| {
-                let count = self.entries.iter().filter(|e| e.level == *level).count();
-                let selected = self.levels.contains(*level);
-                (count > 0 || selected).then(|| (level.to_string(), count, selected))
-            })
-            .collect()
+    /// ConditionFilterController.countOf: each status over the records kept,
+    /// whatever the search.
+    pub fn counts(&self) -> [(&'static str, usize); 5] {
+        STATUSES.map(|status| {
+            let count = if status.is_empty() {
+                self.entries.len()
+            } else {
+                self.entries.iter().filter(|e| e.level == status).count()
+            };
+            (status, count)
+        })
     }
-    pub fn toggle(&mut self, level: &str) {
-        if LEVELS.contains(&level) && !self.levels.remove(level) {
-            self.levels.insert(level.into());
+    pub fn pick(&mut self, status: &str) {
+        if let Some(status) = STATUSES.iter().find(|s| **s == status) {
+            self.status = status;
         }
     }
+}
+/// logs.dart _logColumns.
+pub const COLUMNS: [(&str, &str, Option<f64>); 4] = [
+    ("time", "时间", Some(100.0)),
+    ("level", "日志等级", Some(104.0)),
+    ("source", "来源", Some(152.0)),
+    ("content", "内容", None),
+];
+pub const COLUMN_MIN: f64 = 48.0;
+/// prism table_layout.dart tableColumnWidths: the dragged or set widths, the
+/// content taking the rest; past the window everything scales to fit.
+pub fn column_widths(width: f64, overrides: &BTreeMap<String, f64>) -> [f64; 4] {
+    let sized = COLUMNS.map(|(id, _, size)| overrides.get(id).copied().or(size));
+    let fixed: f64 = sized.iter().flatten().sum();
+    let flexible = sized.iter().filter(|s| s.is_none()).count();
+    let free = width - fixed;
+    if overrides.is_empty() || (flexible > 0 && free >= flexible as f64 * COLUMN_MIN) {
+        let share = free.max(0.0) / flexible.max(1) as f64;
+        return sized.map(|s| s.unwrap_or(share));
+    }
+    let natural = sized.map(|s| s.unwrap_or(COLUMN_MIN));
+    let total: f64 = natural.iter().sum();
+    natural.map(|s| s * width / total)
+}
+/// table_layout.dart resizedTableColumns: a boundary dragged right takes from
+/// the columns after it down to their least, dragged left gives to the next.
+pub fn resize_columns(
+    widths: [f64; 4],
+    overrides: &BTreeMap<String, f64>,
+    boundary: usize,
+    delta: f64,
+) -> BTreeMap<String, f64> {
+    let mut resized = widths;
+    if boundary + 1 < resized.len() && delta.is_finite() {
+        if delta > 0.0 {
+            let mut rest = delta;
+            for size in resized.iter_mut().skip(boundary + 1) {
+                if rest <= 0.0 {
+                    break;
+                }
+                let taken = rest.min((*size - COLUMN_MIN).max(0.0));
+                *size -= taken;
+                rest -= taken;
+            }
+            resized[boundary] += delta - rest;
+        } else {
+            let given = (-delta).min((resized[boundary] - COLUMN_MIN).max(0.0));
+            resized[boundary] -= given;
+            resized[boundary + 1] += given;
+        }
+    }
+    let mut next = overrides.clone();
+    for (index, (id, _, _)) in COLUMNS.iter().enumerate() {
+        if resized[index] != widths[index] {
+            next.insert((*id).into(), resized[index]);
+        }
+    }
+    next
 }
 
 #[cfg(test)]
@@ -222,7 +300,7 @@ mod tests {
             Entry::new(2, "[error] middle"),
             Entry::new(3, "[info] last"),
         ]);
-        view.toggle("info");
+        view.pick("info");
         let visible = view.visible();
         assert_eq!(visible[hint_index(visible.len(), 1.0).unwrap()].id, 3);
     }
@@ -248,7 +326,7 @@ mod tests {
         assert_eq!(view.entries.first().unwrap().id, 1);
         assert!(!view.accept(latest));
         assert!(!view.following);
-        view.toggle("warning");
+        view.pick("warning");
         view.query = "ROW-1".into();
         assert_eq!(view.visible()[0].id, 1);
         view.resume();
@@ -258,7 +336,8 @@ mod tests {
         assert_eq!(view.entries.last().unwrap().id, 5001);
         assert!(view.visible().is_empty());
         assert_eq!(view.query, "ROW-1");
-        assert!(view.offered().contains(&("warning".into(), 0, true)));
+        assert_eq!(view.status, "warning");
+        assert_eq!(view.counts()[2], ("warning", 0));
     }
     #[test]
     fn paused_feed_disjoint_batches_keep_oldest_ten_thousand_and_clear_is_not_undone() {
@@ -305,7 +384,7 @@ mod tests {
         assert_eq!(Payload::parse("plain message").message, "plain message");
     }
     #[test]
-    fn search_requires_all_terms_levels_are_or_and_selected_empty_level_survives() {
+    fn search_requires_all_terms_and_a_status_keeps_one_level() {
         let mut v = View {
             entries: vec![
                 Entry::new(1, "[info] Example HOST"),
@@ -317,13 +396,51 @@ mod tests {
         v.query = "EXAMPLE info".into();
         assert_eq!(v.visible().iter().map(|e| e.id).collect::<Vec<_>>(), [1]);
         v.query = "example".into();
-        v.toggle("info");
-        v.toggle("error");
         assert_eq!(v.visible().len(), 2);
-        v.toggle("info");
-        assert_eq!(v.visible()[0].id, 2);
-        v.entries.clear();
-        assert_eq!(v.offered(), vec![("error".into(), 0, true)]);
+        v.pick("error");
+        assert_eq!(v.visible().iter().map(|e| e.id).collect::<Vec<_>>(), [2]);
+        v.pick("silent");
+        assert_eq!(v.status, "error");
+        // Counted over every record kept, whatever the search.
+        assert_eq!(
+            v.counts(),
+            [("", 3), ("error", 1), ("warning", 1), ("info", 1), ("debug", 0)]
+        );
+        v.pick("");
+        assert_eq!(v.visible().len(), 2);
+    }
+    #[test]
+    fn rows_show_the_time_of_day_the_app_and_copy_as_upstream() {
+        let mut e = Entry::new(1, "[warning] [TCP] 127.0.0.1:1(app.exe) --> example.test:443 match Match using DIRECT");
+        e.time = "2026-12-18 09:10:11".into();
+        assert_eq!(e.time_of_day(), "09:10:11");
+        assert_eq!(e.source(), "app.exe");
+        assert_eq!(e.copy_text(), "2026-12-18 09:10:11 [warning] [TCP] 127.0.0.1:1(app.exe) --> example.test:443 match Match using DIRECT");
+        assert_eq!(Entry::new(2, "[info] [DNS] resolved").source(), "DNS");
+        assert_eq!(Entry::new(3, "[info] plain").source(), "");
+    }
+    #[test]
+    fn columns_follow_prism_table_layout() {
+        let none = BTreeMap::new();
+        assert_eq!(column_widths(800.0, &none), [100.0, 104.0, 152.0, 444.0]);
+        // The window below the fixed widths: the content has none left.
+        assert_eq!(column_widths(300.0, &none), [100.0, 104.0, 152.0, 0.0]);
+        let widths = column_widths(800.0, &none);
+        let dragged = resize_columns(widths, &none, 0, 30.0);
+        assert_eq!(dragged, BTreeMap::from([("time".into(), 130.0), ("level".into(), 74.0)]));
+        // Past the next column's least it takes from the ones after.
+        let dragged = resize_columns(widths, &none, 0, 100.0);
+        assert_eq!(dragged["level"], COLUMN_MIN);
+        assert_eq!(dragged["source"], 108.0);
+        assert_eq!(dragged["time"], 200.0);
+        let back = resize_columns(widths, &none, 2, -500.0);
+        assert_eq!(back["source"], COLUMN_MIN);
+        assert_eq!(back["content"], 548.0);
+        // Dragged widths past the window scale down together.
+        let wide = BTreeMap::from([("source".into(), 600.0)]);
+        let scaled = column_widths(400.0, &wide);
+        assert!((scaled.iter().sum::<f64>() - 400.0).abs() < 1e-9);
+        assert!((scaled[2] / scaled[0] - 6.0).abs() < 1e-9);
     }
     #[test]
     fn export_preserves_full_payload_time_order_and_is_independent_of_filters() {

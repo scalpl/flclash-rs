@@ -619,7 +619,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 阶段 1：已完成；真实系统服务下开 TUN、Tailscale 登录与出口节点仍未实测。Go 事件内核与 mihomo 仍随包保留。
 - 阶段 2：配置下发、订阅更新保护、测速、节点表单、整份导入、内核能力已对齐，见下文“阶段 2 进展”。配置模板与大策略组搜索的界面差异未逐项核对。
 - 阶段 3：已移植流量统计、Tailscale（设置、状态页、设备、仪表盘实时状态）、出站 IP 纯净度评分、内存卡趋势样式。状态卡样式与出口地址开关、两列仪表盘（2026-12-18）也已移植，`c7b27778` 已全部跟进。请求时间线的计时与结束原因、请求页抓包概览（`11a31709`，2026-12-18）已移植。未移植：MITM 模块（按约定暂缓）；`11a31709` 中 HTTP 分段的右侧详情窗格随 MITM 模块一并处理。
-- 阶段 4：未开始。
+- 阶段 4：进行中（2026-12-18）。`0fd5a454` 的日志页已按 Prism 外壳移植（`views/logs.dart`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns`、`features/connection/connection_filter_row.dart:_StatusTabs / _StatusMenuButton`、`widgets/record.dart:RecordSelectedRow` → `ui/logs.slint`、`src/logs.rs:STATUSES / COLUMNS / column_widths / resize_columns`、`src/log_ui.rs`）；导航、主题页拆分、扫描页、列表行 / 弹层组件与图标仍未跟进。
 
 阶段 1 进展（2026-12-16）：
 - 内核：`.github/workflows/concord.yml` 按原版方式编译 `1a5fa60`，产物 `concord.exe` 与 `concord_tsnet.dll`，校验和记在其 `dist.json`；发布工作流把它们打进程序包。

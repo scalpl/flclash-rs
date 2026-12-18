@@ -850,6 +850,7 @@ pub fn run(
                             | "proxy-locate"
                             | "request-preferences"
                             | "dashboard-preferences"
+                            | "log-column-widths"
                             | "dashboard-cards"
                             | "dashboard-slot"
                             | "dashboard-memory-trend"
@@ -3341,11 +3342,32 @@ impl Worker {
                 let prefs: crate::dashboard_ui::Preferences = serde_json::from_str(a)?;
                 prefs.validate()?;
                 let mut next = self.settings.clone();
-                // The services and the hidden address are set on their own.
+                // The services, the hidden address and the logs table's
+                // widths are set on their own.
+                let logs = next.dashboard_view.widths.remove("logs");
                 next.dashboard_view.widths = prefs.widths;
+                next.dashboard_view.widths.remove("logs");
+                if let Some(logs) = logs {
+                    next.dashboard_view.widths.insert("logs".into(), logs);
+                }
                 self.store.save_settings(&next)?;
                 self.settings = next;
                 self.settings_revision += 1;
+            }
+            // logs.dart TableColumnWidthsMixin.saveColumnWidths: the widths
+            // the logs table's columns were dragged to, none once reset.
+            "log-column-widths" => {
+                let widths: std::collections::BTreeMap<String, f64> = serde_json::from_str(a)?;
+                let mut next = self.settings.clone();
+                next.dashboard_view.widths.remove("logs");
+                if !widths.is_empty() {
+                    next.dashboard_view.widths.insert("logs".into(), widths);
+                }
+                next.dashboard_view.validate()?;
+                self.store.save_settings(&next)?;
+                self.settings = next;
+                self.settings_revision += 1;
+                return Ok(());
             }
             // DashboardEditor._save: the cards this platform shows, in order.
             "dashboard-cards" => {

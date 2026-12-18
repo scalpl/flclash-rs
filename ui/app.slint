@@ -18,6 +18,8 @@ import { BannerLayer, BannerRow, Banners, FailureGroup } from "banners.slint";
 export { BannerRow, Sheets, Banners, FailureGroup }
 export { Usage, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView }
 export { Capture, CaptureHost } from "capture.slint";
+import { LogDisplay, LogStatus, LogColumn, LogDetail, LogStatusTabs, LogStatusButton, LogTableHeader, LogRow, LogDetailView } from "logs.slint";
+export { LogDisplay, LogStatus, LogColumn, LogDetail }
 import { RuleTypes, Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, CustomOverview, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
 import { Usage, UsageTodayCard, UsageView, UsageAllView, UsageDetailView, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView } from "usage.slint";
@@ -106,7 +108,6 @@ component ProxySearchBox inherits Rectangle {
 export struct NodeRow { pinned:bool, can-pin:bool, importable:bool, name: string, kind: string, delay: string, phase:string, selected: bool }
 export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:string,e:string,f:string, protocol:string, rule:string, duration:string, timestamp:string, download-bytes:string, upload-bytes:string, elapsed-millis:string }
 export struct ProfileRow { age-key:string, custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
-export struct LogDisplay {id:string,time:string,level:string,title:string,message:string,rule:string,proxy:string,source:string}
 // A row of the resources page; the first of a section names it.
 export struct ResourceRow { id: string, section: string, title: string, detail: string, url: string, chip: string, updating: bool, editable: bool }
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
@@ -390,37 +391,6 @@ component MenuRow inherits Rectangle {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-// logs.dart _LogBody SelectableText: read-only text selected in place, whose
-// wheel and right button reach the card behind it.
-component LogText inherits TextInput {
-    read-only:true;single-line:false;wrap:word-wrap;
-    selection-background-color:Theme.accent.with-alpha(0.35);selection-foreground-color:self.color;
-}
-component LogCard inherits Rectangle {
-    in property <LogDisplay> entry;
-    callback level(string);
-    callback copy(string);
-    callback scroll(float);
-    background:Theme.card;border-radius:22px;
-    height: source.y + source.height + 16px;
-    TouchArea {pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {context.show();}}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
-    Caption {x:16px;y:12px;width:142px;height:20px;text:root.entry.time;font-size: 11px * Appearance.text-scale;}
-    Rectangle {x:160px;y:12px;width:70px;height:20px;border-radius:10px;background:root.entry.level=="error" ? (Theme.dark ? #60342e : #f8d8d3) : root.entry.level=="warning" ? (Theme.dark ? #524422 : #fff0cc) : Theme.side;
-        Text {text:I18n.t(root.entry.level);color:Theme.text;font-size: 12px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
-        TouchArea {mouse-cursor:pointer;clicked=>{root.level(root.entry.level);}scroll-event(e)=>{if e.delta-y!=0px {root.scroll(e.delta-y/1px);return accept;}return reject;}}
-    }
-    title := LogText {x:16px;y:40px;width:parent.width - 32px;height:self.preferred-height;text:I18n.t(root.entry.title);color:Theme.text;font-size: 14px * Appearance.text-scale;font-weight:root.entry.proxy!="" ? 600 : 400;}
-    message := LogText {x:16px;y:title.y + title.height + (root.entry.message!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.message!="" ? self.preferred-height : 0px;text:root.entry.message;color:root.entry.level=="error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : root.entry.level=="warning" ? (Theme.dark ? #f0c048 : #7a5900) : Theme.muted;font-size: 12px * Appearance.text-scale;}
-    // The rule, then the proxy it picked in the primary colour, which takes
-    // a line of its own when both do not fit on one.
-    rule-measure := Text {visible:false;text:root.entry.rule;font-size: 12px * Appearance.text-scale;}
-    proxy-measure := Text {visible:false;text:root.entry.proxy;font-size: 12px * Appearance.text-scale;font-weight:600;}
-    property <bool> one-line:root.entry.rule=="" || rule-measure.preferred-width + proxy-measure.preferred-width + 2px <= root.width - 32px;
-    rule := LogText {x:16px;y:message.y + message.height + (root.entry.proxy!="" ? 6px : 0px);width:root.one-line ? rule-measure.preferred-width + 1px : parent.width - 32px;height:root.entry.rule=="" ? 0px : root.one-line ? rule-measure.preferred-height : self.preferred-height;text:root.entry.rule;color:Theme.muted;font-size: 12px * Appearance.text-scale;}
-    proxy := LogText {x:root.one-line && root.entry.rule!="" ? rule.x + rule.width : 16px;y:root.one-line ? rule.y : rule.y + rule.height;width:parent.width - self.x - 16px;height:root.entry.proxy=="" ? 0px : self.preferred-height;text:root.entry.proxy;color:Theme.accent;font-size: 12px * Appearance.text-scale;font-weight:600;}
-    source := LogText {x:16px;y:proxy.y + proxy.height + (root.entry.source!="" ? 6px : 0px);width:parent.width - 32px;height:root.entry.source!="" ? self.preferred-height : 0px;text:root.entry.source;color:Theme.muted;font-size: 12px * Appearance.text-scale;}
-    context := PopupWindow {x:16px;y:36px;width:260px;height:60px;Rectangle {background:Theme.card;border-radius:16px;MenuRow {x:8px;y:8px;width:244px;height:44px;label:@tr("复制完整消息");has-submenu:false;clicked=>{root.copy(root.entry.id);context.close();}}}}
-}
 component DelayLabel inherits Rectangle {
     in property <string> phase;
     property <angle> turn;
@@ -2234,6 +2204,19 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // logs.dart _showLogDetail: 日志详情 with its copy action.
+    log-detail-popup := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
+        SheetFrame { name: "log-detail"; fill: Theme.page; dismiss => { Sheets.leave(self.name); } closed => { root.log-event("detail-closed", ""); log-detail-popup.close(); }
+            VerticalLayout { padding: 16px; spacing: 16px;
+                HorizontalLayout { spacing: 8px; Heading { text: @tr("日志详情"); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    IconAction { icon: @image-url("icons/copy.svg"); label: @tr("复制"); clicked => { root.log-event("copy", root.log-selected); } }
+                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("log-detail"); } } }
+                Flickable { vertical-stretch: 1; viewport-height: log-detail-body.preferred-height + 20px;
+                    log-detail-body := LogDetailView { width: parent.width; detail: root.log-detail; } }
+            }
+        }
+        BannerLayer { }
+    }
     // status_settings.dart _MemorySettingsSheet: the card drawn in each style,
     // the chosen one badged.
     memory-settings := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
@@ -2477,8 +2460,15 @@ export component AppWindow inherits Window {
     mitm-rule-target-chosen(id)=>{root.mitm-rule-target=id;root.tool-action("mitm-rule",root.mitm-rule-exchange,root.mitm-rule-kind,id,"");mitm-rule-targets.close();}
 
     in property <[LogDisplay]> log-rows;
-    in property <[RequestChip]> log-chips;
-    in property <string> log-count:"0 / 0 条";
+    // logs.dart: the statuses and their counts, the table's columns, the
+    // record whose details show.
+    in property <[LogStatus]> log-statuses;
+    in property <string> log-status;
+    in property <string> log-status-label: "全部";
+    in property <string> log-status-count: "0";
+    in property <[LogColumn]> log-columns;
+    in property <string> log-selected;
+    in property <LogDetail> log-detail;
     in property <string> log-empty:"暂无日志";
     in-out property <string> log-query;
     in-out property <bool> log-search-open:false;
@@ -3143,15 +3133,20 @@ export component AppWindow inherits Window {
             }
             if root.page == 5: VerticalLayout {
                 spacing:12px;
-                Rectangle {property <int> columns:max(1,floor(self.width/106px));height:ceil(root.log-chips.length/self.columns)*40px;
-                    for chip[index] in root.log-chips: Rectangle {x:mod(index,parent.columns)*106px;y:floor(index/parent.columns)*40px;width:100px;height:34px;border-radius:17px;background:chip.selected ? Theme.accent : Theme.card;
-                        Text {text:I18n.t(chip.label);color:chip.selected ? Theme.on-accent : Theme.text;font-size: 13px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.log-event("toggle-level",chip.value);}}
-                    }
+                // ConditionFilterRow without conditions: the status as tabs on a
+                // wide window, as a menu on a narrow one.
+                HorizontalLayout {padding-top:4px;alignment:start;
+                    // The rows' width: the list's 6px sides and the bar's 12px.
+                    init=>{root.log-event("metrics","" + (self.width/1px - 24));}
+                    changed width=>{root.log-event("metrics","" + (self.width/1px - 24));}
+                    if !root.narrow: LogStatusTabs {statuses:root.log-statuses;status:root.log-status;picked(key)=>{root.log-event("status",key);}}
+                    if root.narrow: LogStatusButton {statuses:root.log-statuses;status:root.log-status;label:root.log-status-label;count:root.log-status-count;picked(key)=>{root.log-event("status",key);}}
                 }
-                HorizontalLayout {Caption {text:root.log-count+(root.log-following ? @tr(" · 保留最近 5,000 条") : @tr(" · 已暂停跟随，滚动到顶部继续"));vertical-alignment:center;wrap:word-wrap;}Rectangle {horizontal-stretch:1;}Action {label:@tr("重置筛选");clicked=>{root.log-event("reset","");}}}
                 if !root.open-logs: Action {label:@tr("开启日志输出");clicked=>{root.tool-action("log-output","true","","","");}}
                 if root.log-rows.length==0: Caption {text:I18n.t(root.log-empty);horizontal-alignment:center;vertical-alignment:center;vertical-stretch:1;}
+                // _LogTableHeader.
+                if root.log-rows.length>0 && !root.narrow: HorizontalLayout {padding-left:6px;padding-right:18px;
+                    LogTableHeader {columns:root.log-columns;resize(kind,id,delta)=>{root.log-event("resize-"+kind,id+"|"+delta);}}}
                 if root.log-rows.length>0: log-body := Rectangle {vertical-stretch:1;
                     init=>{root.log-viewport-top=self.absolute-position.y;root.log-viewport-height=self.height;}
                     changed height=>{root.log-viewport-height=self.height;}
@@ -3165,9 +3160,12 @@ export component AppWindow inherits Window {
                     changed following=>{if self.following {self.content-y=0px;}}
                     scrolled=>{root.log-event("user-scroll","");}
                     changed content-y=>{if root.log-scroll-active {root.log-event("scroll-position","");}}
-                    for row[index] in root.log-rows: Rectangle {height:card.height + 8px + (index==root.log-rows.length - 1 ? max(16px,root.foot) : 0px);
+                    for row[index] in root.log-rows: Rectangle {height:item.height + (!root.narrow && index==0 ? 2px : 0px) + (index==root.log-rows.length - 1 ? max(16px,root.foot) : 0px);
                         TouchArea {scroll-event(e)=>{if e.delta-y!=0px {root.log-wheel(e.delta-y/1px);return accept;}return reject;}}
-                        card := LogCard {y:4px;width:parent.width - 12px;entry:row;level(value)=>{root.log-event("add-level",value);}copy(id)=>{root.log-event("copy",id);}scroll(delta)=>{root.log-wheel(delta);}}}
+                        item := LogRow {y:!root.narrow && index==0 ? 2px : 0px;width:parent.width - 12px;entry:row;table:!root.narrow;columns:root.log-columns;selected:row.id==root.log-selected;
+                            open(id)=>{root.log-event("open",id);log-detail-popup.show();}
+                            copy(id)=>{root.log-event("copy",id);}
+                            scroll(delta)=>{root.log-wheel(delta);}}}
                     }
                     LogScrollbar {width:parent.width;height:parent.height;extent:-root.log-end-y;offset:root.log-scroll-y;present:root.log-bar-visible;hint-visible:root.log-hint-visible;hint:root.log-hint;ink:Theme.text;surface:Theme.card;dark:Theme.dark;
                         dragging <=> root.log-bar-held;metrics(top,size)=>{root.log-bar-top=top*1px;root.log-bar-size=size*1px;}
@@ -4921,6 +4919,7 @@ export component AppWindow inherits Window {
         if usage-detail.is-open { Sheets.leave("usage-detail"); return true; }
         if slot-sheet.is-open { Sheets.leave("slot-sheet"); return true; }
         if memory-settings.is-open { Sheets.leave("memory-settings"); return true; }
+        if log-detail-popup.is-open { Sheets.leave("log-detail"); return true; }
         if status-settings.is-open { Sheets.leave("status-settings"); return true; }
         if mitm-host-entry.is-open { mitm-host-entry.close(); return true; }
         if mitm-host-delete.is-open { mitm-host-delete.close(); return true; }

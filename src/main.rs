@@ -684,7 +684,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     let tx = command_tx.clone();
     let weak = window.as_weak();
-    let log_controller = log_ui::install(&window, command_tx.clone());
+    let log_controller = log_ui::install(
+        &window,
+        command_tx.clone(),
+        settings.dashboard_view.widths.get("logs").cloned().unwrap_or_default(),
+    );
     window.set_request_table_style(settings.request_view.table());
     let request_controller = request_ui::install(
         &window,

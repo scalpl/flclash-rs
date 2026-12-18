@@ -28,12 +28,12 @@ pub struct Preferences {
 impl Preferences {
     pub fn validate(&self) -> anyhow::Result<()> {
         anyhow::ensure!(
-            self.widths.len() <= 3
+            self.widths.len() <= 4
                 && self
                     .widths
                     .iter()
                     .all(
-                        |(id, widths)| ["live", "recent", "dns"].contains(&id.as_str())
+                        |(id, widths)| ["live", "recent", "dns", "logs"].contains(&id.as_str())
                             && widths.len() <= 8
                             && widths
                                 .values()

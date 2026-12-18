@@ -2895,8 +2895,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     crate::update_ui::install(&app);
     crate::flags::install(&app);
     let _dashboard = crate::dashboard_ui::install(&app, Default::default(), |_| {});
-    let (log_commands, _log_receive) = std::sync::mpsc::sync_channel(8);
-    let log_controller = crate::log_ui::install(&app, log_commands);
+    let (log_commands, log_receive) = std::sync::mpsc::sync_channel(8);
+    let log_controller = crate::log_ui::install(&app, log_commands, Default::default());
     surface.set_size(PhysicalSize::new(1176, 816));
     dashboard_cards(&app);
     app.show()?;
@@ -3190,7 +3190,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "8000 ms"),
         "auto-close switch must dispatch its updated value"
     );
-    click(680.0, 200.0);
+    click(680.0, 137.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
     click(588.0, 332.0);
     frame(&app, &surface, dir, "general-timeout-selected")?;
@@ -3244,41 +3244,20 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.set_dark(true);
     frame(&app, &surface, dir, "logs-enabled-dark")?;
     app.set_dark(false);
-    // Dragging over a log's text selects it in place, and the selection moves
-    // down with its record when a newer one arrives.
-    let drag = |from: (f32, f32), to: (f32, f32)| {
-        use slint::platform::{PointerEventButton, WindowEvent};
-        let button = PointerEventButton::Left;
-        let at = |p: (f32, f32)| slint::LogicalPosition::new(p.0, p.1);
-        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(from) });
-        app.window().dispatch_event(WindowEvent::PointerPressed { position: at(from), button });
-        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(to) });
-        app.window().dispatch_event(WindowEvent::PointerReleased { position: at(to), button });
-    };
-    drag((300.0, 238.0), (420.0, 238.0));
-    frame(&app, &surface, dir, "logs-text-selected")?;
-    let mut later = log_fixture.clone();
-    later.push(crate::logs::Entry::new(5, "[info] 选中后到达的新日志"));
-    log_controller.borrow_mut().accept(&app, later);
-    frame(&app, &surface, dir, "logs-text-selected-after-append")?;
-    log_controller.borrow_mut().navigate(&app, 5);
-    log_controller.borrow_mut().accept(&app, log_fixture.clone());
-    frame(&app, &surface, dir, "logs-after-selection")?;
-    // The right button reaches the card through the text it lies over.
-    for pressed in [true, false] {
-        use slint::platform::{PointerEventButton, WindowEvent};
-        let (position, button) = (slint::LogicalPosition::new(300.0, 238.0), PointerEventButton::Right);
-        app.window().dispatch_event(if pressed {
-            WindowEvent::PointerPressed { position, button }
-        } else {
-            WindowEvent::PointerReleased { position, button }
-        });
-    }
-    frame(&app, &surface, dir, "logs-text-context-menu")?;
-    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {
-        text: slint::platform::Key::Escape.into(),
-    });
+    // ConditionFilterRow: each status and its count, the shown one narrowing
+    // the list.
+    let statuses: Vec<_> = app.get_log_statuses().iter().map(|s| (s.key.to_string(), s.count.to_string())).collect();
+    assert_eq!(statuses, [("", "4"), ("error", "1"), ("warning", "1"), ("info", "1"), ("debug", "1")].map(|(k, c)| (k.to_string(), c.to_string())));
+    app.invoke_log_event("status".into(), "warning".into());
+    assert_eq!(app.get_log_rows().row_count(), 1);
+    frame(&app, &surface, dir, "logs-warning-status")?;
     surface.set_size(PhysicalSize::new(380, 740));
+    frame(&app, &surface, dir, "logs-warning-narrow")?;
+    app.invoke_log_event("status".into(), "".into());
+    frame(&app, &surface, dir, "logs-narrow")?;
+    app.set_log_search_open(true);
+    frame(&app, &surface, dir, "logs-search-narrow")?;
+    app.set_log_search_open(false);
     log_controller.borrow_mut().navigate(&app, 5);
     log_controller.borrow_mut().accept(&app, vec![crate::logs::Entry::new(
         1,
@@ -3289,20 +3268,48 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     log_controller.borrow_mut().navigate(&app, 5);
     log_controller.borrow_mut().accept(&app, log_fixture.clone());
     frame(&app, &surface, dir, "logs-after-narrow")?;
-    click(430.0, 208.0);
-    assert_eq!(
-        app.get_log_rows().row_count(),
-        1,
-        "row level chip must add a filter"
-    );
-    app.invoke_log_event("reset".into(), "".into());
-    click(492.0, 101.0);
-    assert_eq!(
-        app.get_log_rows().row_count(),
-        1,
-        "offered warning chip must toggle a filter"
-    );
-    app.invoke_log_event("reset".into(), "".into());
+    // A row opens its details; the row stays marked while they show.
+    click(700.0, LOG_ROW_Y);
+    assert_eq!(app.get_log_selected(), "4", "a row must open its details");
+    frame(&app, &surface, dir, "logs-detail")?;
+    assert!(app.invoke_escape_dialog());
+    frame(&app, &surface, dir, "logs-detail-closed")?;
+    click(700.0, LOG_ROW_Y + 80.0);
+    assert_eq!(app.get_log_selected(), "2");
+    frame(&app, &surface, dir, "logs-detail-routed")?;
+    assert!(app.invoke_escape_dialog());
+    frame(&app, &surface, dir, "logs-detail-routed-closed")?;
+    // ContextMenuRegion: 复制.
+    for pressed in [true, false] {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let (position, button) = (slint::LogicalPosition::new(700.0, LOG_ROW_Y), PointerEventButton::Right);
+        app.window().dispatch_event(if pressed {
+            WindowEvent::PointerPressed { position, button }
+        } else {
+            WindowEvent::PointerReleased { position, button }
+        });
+    }
+    frame(&app, &surface, dir, "logs-context-menu")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {
+        text: slint::platform::Key::Escape.into(),
+    });
+    // _LogTableHeader: a boundary dragged, kept once the drag ends.
+    let time_width = app.get_log_columns().row_data(0).unwrap().size;
+    app.invoke_log_event("resize-start".into(), "".into());
+    app.invoke_log_event("resize-live".into(), "time|40".into());
+    assert_eq!(app.get_log_columns().row_data(0).unwrap().size, time_width + 40.0);
+    app.invoke_log_event("resize-end".into(), "".into());
+    match log_receive.try_recv() {
+        Ok(crate::worker::Command::Tool(action, args)) => {
+            assert_eq!(action, "log-column-widths");
+            assert_eq!(args, ["{\"level\":64.0,\"time\":140.0}"]);
+        }
+        _ => return Err("a resized column must be saved".into()),
+    }
+    frame(&app, &surface, dir, "logs-columns-resized")?;
+    app.invoke_log_event("resize-reset".into(), "".into());
+    assert_eq!(app.get_log_columns().row_data(0).unwrap().size, time_width);
+    assert!(matches!(log_receive.try_recv(), Ok(crate::worker::Command::Tool(_, args)) if args == ["{}"]));
     click(1054.0, 44.0);
     assert!(app.get_log_search_open());
     frame(&app, &surface, dir, "logs-search-open")?;
@@ -3334,21 +3341,13 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     );
     app.invoke_log_event("search".into(), "example INFO".into());
     assert_eq!(app.get_log_rows().row_count(), 1);
-    app.invoke_log_event("toggle-level".into(), "error".into());
+    app.invoke_log_event("status".into(), "error".into());
     assert_eq!(app.get_log_rows().row_count(), 0);
     frame(&app, &surface, dir, "logs-search-and-level-empty")?;
-    app.invoke_log_event("reset".into(), "".into());
+    app.invoke_log_event("status".into(), "".into());
+    app.invoke_log_event("search".into(), "".into());
+    app.set_log_query("".into());
     assert_eq!(app.get_log_rows().row_count(), 4);
-    app.invoke_log_event("add-level".into(), "warning".into());
-    assert_eq!(app.get_log_rows().row_count(), 1);
-    frame(&app, &surface, dir, "logs-warning-filter")?;
-    surface.set_size(PhysicalSize::new(380, 740));
-    frame(&app, &surface, dir, "logs-warning-narrow")?;
-    app.invoke_log_event("reset".into(), "".into());
-    app.set_log_search_open(true);
-    frame(&app, &surface, dir, "logs-search-narrow")?;
-    app.set_log_search_open(false);
-    surface.set_size(PhysicalSize::new(1176, 816));
     log_follow_examples(&app, &surface, dir, &log_controller)?;
     app.set_open_logs(false);
     app.set_auto_close_connections(true);
@@ -3427,6 +3426,8 @@ fn timed_log_frame(
     }
     frame(app, surface, dir, name)
 }
+/// The first row of the logs table at 1176 x 816.
+const LOG_ROW_Y: f32 = 200.0;
 fn log_follow_examples(
     app: &AppWindow,
     surface: &MinimalSoftwareWindow,
@@ -3493,7 +3494,8 @@ fn log_follow_examples(
     assert_eq!(app.get_log_rows().row_count(), 40);
     assert_eq!(app.get_log_rows().row_data(0).unwrap().id, "40");
     assert_eq!(app.get_log_rows().row_data(39).unwrap().id, "1");
-    assert_eq!(app.get_log_count(), "42 / 42 条");
+    // The counts follow while the rows wait.
+    assert_eq!(app.get_log_statuses().row_data(0).unwrap().count, "42");
     assert!(
         (app.get_log_scroll_y() - anchor).abs() <= 1.0,
         "paused trim must retain reading offset: old={anchor} new={}",
@@ -3687,7 +3689,7 @@ fn log_scrollbar_examples(
     assert!(!app.get_log_bar_held());
     assert!(!app.get_log_hint_visible());
     pointer("up", x, grab);
-    app.invoke_log_event("reset".into(), "".into());
+    app.invoke_log_event("search".into(), "".into());
     surface.set_size(PhysicalSize::new(380, 740));
     settled_log_frame(app, surface, dir, "logs-scrollbar-narrow-ready")?;
     let nx = app.window().size().width as f32 - 23.0;
@@ -5305,7 +5307,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // Above the editor section (external_editor), which ends the page.
     scroll(94.0);
     frame(&app, &surface, dir, "general-scrolled")?;
-    click(680.0, 200.0);
+    click(680.0, 137.0);
     frame(&app, &surface, dir, "general-timeout-menu")?;
     click(GENERAL_TIMEOUT_X, GENERAL_TIMEOUT_Y);
     frame(&app, &surface, dir, "general-timeout-after")?;

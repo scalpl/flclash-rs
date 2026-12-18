@@ -7,10 +7,10 @@
 use crate::{
     logs::{self, Entry, View},
     worker::Command,
-    AppWindow, LogDisplay, RequestChip,
+    AppWindow, LogColumn, LogDetail, LogDisplay, LogStatus,
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
-use std::{cell::RefCell, rc::Rc, sync::mpsc::SyncSender};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc, sync::mpsc::SyncSender};
 #[derive(Default)]
 pub struct Controller {
     state: View,
@@ -19,9 +19,31 @@ pub struct Controller {
     clear_pending: bool,
     bar_idle: slint::Timer,
     hint_idle: slint::Timer,
+    /// TableColumnWidthsMixin: the widths the columns were dragged to, kept
+    /// in appSetting.tableColumnWidths["logs"].
+    widths: BTreeMap<String, f64>,
+    table_width: f64,
+    drag: Option<([f64; 4], BTreeMap<String, f64>)>,
+    /// The record whose details show.
+    selected: Option<u64>,
 }
-pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Controller>> {
-    let controller = Rc::new(RefCell::new(Controller::default()));
+/// The statuses' labels: all, else the level's own name.
+fn status_label(status: &str) -> &str {
+    if status.is_empty() {
+        "全部"
+    } else {
+        status
+    }
+}
+pub fn install(
+    w: &AppWindow,
+    commands: SyncSender<Command>,
+    widths: BTreeMap<String, f64>,
+) -> Rc<RefCell<Controller>> {
+    let controller = Rc::new(RefCell::new(Controller {
+        widths,
+        ..Default::default()
+    }));
     let weak = w.as_weak();
     let ctl = controller.clone();
     let timer_controller = Rc::downgrade(&controller);
@@ -123,16 +145,67 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
                 return;
             }
             "search" => ctl.state.query = value.into(),
-            "toggle-level" => ctl.state.toggle(&value),
-            "add-level" => {
-                if logs::LEVELS.contains(&value.as_str()) {
-                    ctl.state.levels.insert(value.into());
+            "status" => ctl.state.pick(&value),
+            "metrics" => {
+                if let Ok(width) = value.parse::<f64>() {
+                    if width.is_finite() && width > 0.0 && width != ctl.table_width {
+                        ctl.table_width = width;
+                        ctl.render_columns(&w);
+                    }
                 }
+                return;
             }
-            "reset" => {
-                ctl.state.query.clear();
-                ctl.state.levels.clear();
-                w.set_log_query("".into());
+            "resize-start" => {
+                ctl.drag = Some((logs::column_widths(ctl.table_width, &ctl.widths), ctl.widths.clone()));
+                return;
+            }
+            "resize-live" => {
+                let (id, delta) = value.split_once('|').unwrap_or_default();
+                let index = logs::COLUMNS.iter().position(|(column, _, _)| *column == id);
+                if let (Some((widths, saved)), Some(index), Ok(delta)) =
+                    (&ctl.drag, index, delta.parse::<f64>())
+                {
+                    ctl.widths = logs::resize_columns(*widths, saved, index, delta);
+                    ctl.render_columns(&w);
+                }
+                return;
+            }
+            "resize-end" | "resize-reset" => {
+                ctl.drag = None;
+                if kind == "resize-reset" {
+                    ctl.widths.clear();
+                    ctl.render_columns(&w);
+                }
+                if let Ok(json) = serde_json::to_string(&ctl.widths) {
+                    let _ = commands.try_send(Command::Tool("log-column-widths".into(), vec![json]));
+                }
+                return;
+            }
+            "open" => {
+                let Some(e) = ctl.state.entries.iter().find(|e| e.id.to_string() == value.as_str()) else {
+                    return;
+                };
+                let route = e.parsed.route.clone().unwrap_or_default();
+                w.set_log_detail(LogDetail {
+                    time: e.time.clone().into(),
+                    level: e.level.clone().into(),
+                    tag: e.parsed.tag.clone().into(),
+                    routed: e.parsed.route.is_some(),
+                    destination: route.destination.into(),
+                    app: route.source_detail.into(),
+                    rule: route.rule.into(),
+                    proxy: route.proxy.into(),
+                    error: route.error.into(),
+                    payload: e.payload.clone().into(),
+                });
+                ctl.selected = Some(e.id);
+                w.set_log_selected(value);
+                return;
+            }
+            "detail-closed" => {
+                ctl.selected = None;
+                w.set_log_selected("".into());
+                return;
             }
             "copy" => {
                 if let Some(e) = ctl
@@ -141,7 +214,7 @@ pub fn install(w: &AppWindow, commands: SyncSender<Command>) -> Rc<RefCell<Contr
                     .iter()
                     .find(|e| e.id.to_string() == value.as_str())
                 {
-                    crate::banners::copy(&e.payload, crate::banners::Level::Info);
+                    crate::banners::copy(&e.copy_text(), crate::banners::Level::Info);
                 }
                 return;
             }
@@ -242,10 +315,11 @@ impl Controller {
         }
         if page == 5 {
             self.state.query.clear();
-            self.state.levels.clear();
+            self.state.status = "";
             w.set_log_query("".into());
             w.set_log_search_open(false);
             w.set_log_scroll_y(0.0);
+            self.render_columns(w);
             self.render(w);
         }
     }
@@ -281,44 +355,61 @@ impl Controller {
         }
         self.accept(w, entries);
     }
+    /// _tableOf: the columns at the table's width and the dragged widths.
+    fn render_columns(&self, w: &AppWindow) {
+        let widths = logs::column_widths(self.table_width, &self.widths);
+        let mut left = 0.0;
+        let columns: Vec<_> = logs::COLUMNS
+            .iter()
+            .zip(widths)
+            .map(|((id, label, _), size)| {
+                let column = LogColumn {
+                    id: (*id).into(),
+                    label: (*label).into(),
+                    left: left as f32,
+                    size: size as f32,
+                };
+                left += size;
+                column
+            })
+            .collect();
+        w.set_log_columns(ModelRc::new(VecModel::from(columns)));
+    }
     fn render(&self, w: &AppWindow) {
         w.set_log_following(self.state.following);
         let visible = self.state.visible();
+        let count = visible.len();
         let rows = visible
             .iter()
             .rev()
-            .map(|e| {
+            .enumerate()
+            .map(|(index, e)| {
                 let p = &e.parsed;
-                let (title, message, rule, proxy, source) = if let Some(r) = &p.route {
+                // _LogContent: the destination and its routing, else the message.
+                let (title, message, rule, proxy) = if let Some(r) = &p.route {
                     (
                         r.destination.clone(),
-                        r.error.clone(),
+                        // One line: the error's first.
+                        r.error.lines().next().unwrap_or_default().to_owned(),
                         if r.rule.is_empty() { String::new() } else { format!("{} → ", r.rule) },
                         r.proxy.clone(),
-                        [p.tag.as_str(), r.source.as_str(), r.source_detail.as_str()]
-                            .into_iter()
-                            .filter(|s| !s.is_empty())
-                            .collect::<Vec<_>>()
-                            .join("  ·  "),
                     )
                 } else {
-                    (
-                        p.message.clone(),
-                        String::new(),
-                        String::new(),
-                        String::new(),
-                        p.tag.clone(),
-                    )
+                    (p.message.clone(), String::new(), String::new(), String::new())
                 };
                 LogDisplay {
                     id: e.id.to_string().into(),
-                    time: e.time.clone().into(),
+                    time: e.time_of_day().into(),
                     level: e.level.clone().into(),
                     title: title.into(),
                     message: message.into(),
                     rule: rule.into(),
                     proxy: proxy.into(),
-                    source: source.into(),
+                    source: e.source().into(),
+                    routed: p.route.is_some(),
+                    striped: index % 2 == 1,
+                    first: index == 0,
+                    last: index + 1 == count,
                 }
             })
             .collect();
@@ -333,27 +424,29 @@ impl Controller {
         self.render_counts(w);
     }
     fn render_counts(&self, w: &AppWindow) {
-        let visible = self.state.visible();
-        w.set_log_count(format!("{} / {} 条", visible.len(), self.state.entries.len()).into());
         w.set_log_empty(
-            if self.state.query.trim().is_empty() && self.state.levels.is_empty() {
+            if self.state.query.trim().is_empty() && self.state.status.is_empty() {
                 "暂无日志"
             } else {
                 "没有匹配的日志"
             }
             .into(),
         );
-        let chips: Vec<_> = self
+        let statuses: Vec<_> = self
             .state
-            .offered()
+            .counts()
             .into_iter()
-            .map(|(level, count, selected)| RequestChip {
-                kind: "level".into(),
-                value: level.clone().into(),
-                label: format!("{level}  {count}").into(),
-                selected,
+            .map(|(status, count)| LogStatus {
+                key: status.into(),
+                label: status_label(status).into(),
+                count: crate::dashboard_cards::grouped(count as u64).into(),
             })
             .collect();
-        w.set_log_chips(ModelRc::new(VecModel::from(chips)));
+        if let Some(shown) = statuses.iter().find(|s| s.key == self.state.status) {
+            w.set_log_status_label(shown.label.clone());
+            w.set_log_status_count(shown.count.clone());
+        }
+        w.set_log_status(self.state.status.into());
+        w.set_log_statuses(crate::ui_models::sync(&w.get_log_statuses(), statuses));
     }
 }

@@ -9679,3 +9679,11 @@ msgstr "Instantané HTTP"
 #. capture_overview.rs:238
 msgid "多个出口"
 msgstr "Plusieurs"
+
+#. app.slint:2211
+msgid "日志详情"
+msgstr "Détails de Journal"
+
+#. logs.slint:210
+msgid "日志等级"
+msgstr "Niveau de journalisation"
