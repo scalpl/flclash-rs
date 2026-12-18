@@ -382,7 +382,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 ## 日志列表方向（2026-12-06）
 
-`lib/views/logs.dart:_buildList`（RecordFeedList `reverse: true`，FixedList 追加在尾部）、prism_ui `scroll.dart:ScrollToEndBox`（跟随即 maxScrollExtent，反向轴上是顶部）→ `src/log_ui.rs`（行按最新在前，`at_end` 判断顶部；暂停时 `render_counts` 只更新计数）、`ui/app.slint`（跟随定位到 content-y 0，提示“滚动到顶部继续”）。适配：Slint 的 content-y 从顶部计算，新行插在上方会推动正在阅读的位置，因此暂停期间不插入新行；原版在反向轴上可以直接向上滚到这些记录。
+`lib/views/logs.dart:_buildList`（RecordFeedList `reverse: true`，FixedList 追加在尾部）、prism_ui `scroll.dart:ScrollToEndBox`（跟随即 maxScrollExtent，反向轴上是顶部）→ `src/log_ui.rs`（行按最新在前，`at_end` 判断顶部；暂停时 `render_counts` 只更新计数）、`ui/app.slint`（跟随定位到 content-y 0，提示“滚动到顶部继续”；该提示行在 2026-12-18 按 v0.9.6 去掉，原版 ScrollToEndBox 本身不显示）。适配：Slint 的 content-y 从顶部计算，新行插在上方会推动正在阅读的位置，因此暂停期间不插入新行；原版在反向轴上可以直接向上滚到这些记录。
 
 ## 备份“兼容”恢复的 MITM 模块（2026-12-06）
 
@@ -419,11 +419,21 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `connections_table.dart:connectionsTableMinHeight` → `dashboard-tables-min`；`connection_stats.dart` → `DashboardStat`；`proxy_groups.dart:_GroupsHeader / _GroupsFigure / _IconStack / _GroupsEmpty / _GroupsEmptySummary` → `DashboardGroupsHeader / DashboardGroupsFigure / GroupBadge / DashboardGroupsEmpty`。
 - 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局见“窄窗口仪表盘与卡片编辑”。
 
-## 日志正文选择（2026-12-12）
+## 日志正文选择（2026-12-12，2026-12-18 起由 Prism 日志页取代）
+
+2026-12-18 跟进 v0.9.6 后，列表行不再就地选择正文（`LogText` 已删除），改为点行打开“日志详情”，在“内容”中选择；下列记录保留作历史。
 
 - `lib/views/logs.dart:_LogBody`（桌面 `SelectableText`）→ `ui/app.slint:LogText`（只读 TextInput）。规则与代理分开显示，代理用主题色加粗；错误文字按 `RecordTone.accentColor` 区分 error / warning。
 - `lib/widgets/record_feed_list.dart:RecordFeedList`（行随 key 移动）→ `src/ui_models.rs:sync_feed`：新记录从顶部插入，已有行连同选区下移。
 - 差异：原版一条路由日志是一段 `SelectableText.rich`，可跨行选择；Slint 的可选文本不支持多种样式，因此目的地、错误、规则、代理、来源各自选择，右键“复制完整消息”仍可用。移动端点按打开的详情（`_showLogDetail`）不适用于桌面。
+
+## 日志页 Prism 外壳（2026-12-18）
+
+- `views/logs.dart:_LogStatus / _logFilters`、`features/connection/connection_filter_row.dart:ConditionFilterRow(statusTabs, addsConditions: false) / _StatusTabs / _StatusMenuButton` → `src/logs.rs:STATUSES / View.status / counts / pick`、`ui/logs.slint:LogStatusTabs / LogStatusButton`。计数按已保留记录，不受搜索影响；宽窗口分段标签（每段至多 104），窄窗口状态菜单。
+- `views/logs.dart:_logColumns / LogTable / _LogTableHeader`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns / TableColumnResizer`、`widgets/record_table.dart:TableColumnWidthsMixin` → `src/logs.rs:COLUMNS / column_widths / resize_columns`、`src/log_ui.rs:render_columns`、`ui/logs.slint:LogTableHeader`；宽度经 worker `log-column-widths` 存入 `dashboard_view.widths["logs"]`（对应 `appSetting.tableColumnWidths["logs"]`），`dashboard-preferences` 保存时保留该项。
+- `views/logs.dart:LogItem._buildCells / _buildLines / _LevelChip / _LogContent / _timeOf / _sourceOf`、`widgets/record.dart:RecordSelectedRow`、`enum.dart:RecordToneExt` → `ui/logs.slint:LogRow / LogContent / Tone`、`src/logs.rs:Entry::time_of_day / source`。
+- `views/logs.dart:_showLogDetail / _LogDetailView / _copyText`、`ContextMenuRegion(copyMenuItem)` → `ui/logs.slint:LogDetailView`、`ui/app.slint:log-detail-popup`、`src/logs.rs:Entry::copy_text`。
+- 差异：表头与首行之间沿用页面 12px 间距（原版 2）；顶部“清空日志”按钮为本程序原有。
 
 ## 模块自带的脚本（2026-12-12）
 
