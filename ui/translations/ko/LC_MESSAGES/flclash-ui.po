@@ -9687,3 +9687,11 @@ msgstr "로그 상세 정보"
 #. logs.slint:210
 msgid "日志等级"
 msgstr "로그 수준"
+
+#. app.slint:3328
+msgid "列表图标"
+msgstr "목록 아이콘"
+
+#. app.slint:3330
+msgid "填充图标"
+msgstr "채워진 아이콘"

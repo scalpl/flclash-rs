@@ -9,10 +9,9 @@
 //! primaryColors, colorStyle; common/migration.dart:_resetThemeColors), its
 //! scheme from `crate::theme_color`.
 //!
-//! Adaptations: the surfaces are this app's fixed palette, so pure black
-//! darkens its dark page and steps the cards up from black instead of
-//! deriving them from a Material scheme; the theme colour sets the accent
-//! roles only.
+//! v0.9.6 ThemeProps.filledPrefixIcons enables themed tool badges.
+//! The text scale preview follows views/theme_text_scale.dart and only
+//! commits the user's draft when the slider is released.
 use anyhow::{bail, Result};
 use crate::theme_color::{parse_hex, ColorStyle, DEFAULT_PRIMARY_COLOR, DEFAULT_PRIMARY_COLORS};
 use serde::{Deserialize, Serialize};
@@ -28,6 +27,7 @@ const STEP: f64 = 0.05;
 #[serde(default)]
 pub struct Appearance {
     pub pure_black: bool,
+    pub filled_prefix_icons: bool,
     /// None: the default font.
     pub font_family: Option<String>,
     /// TextScale.enable: false follows the system's text size.
@@ -53,6 +53,7 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             pure_black: false,
+            filled_prefix_icons: false,
             font_family: None,
             text_scale_enable: false,
             text_scale: 1.0,
@@ -111,6 +112,7 @@ impl Appearance {
     pub fn edit(&self, key: &str, value: &str) -> Result<Self> {
         let mut next = self.clone();
         match key {
+            "filled-prefix-icons" => next.filled_prefix_icons = value == "true",
             "pure-black" => next.pure_black = value == "true",
             "sidebar-expanded" => next.sidebar_expanded = value == "true",
             "floating-bar" => next.floating_bar = value == "true",
@@ -230,6 +232,10 @@ mod tests {
         assert!(a.edit("text-scale", "big").is_err());
         assert_eq!(a.edit("font-family", " Segoe UI ").unwrap().font_family.as_deref(), Some("Segoe UI"));
         assert_eq!(a.edit("font-family", "").unwrap().font_family, None);
+        assert!(!a.filled_prefix_icons);
+        let filled = a.edit("filled-prefix-icons", "true").unwrap();
+        assert!(filled.filled_prefix_icons);
+        assert_eq!(filled.edit("filled-prefix-icons", "false").unwrap(), a);
         assert!(a.edit("pure-black", "true").unwrap().pure_black);
         assert!(a.sidebar_expanded && a.floating_bar && a.tab_fade);
         assert!(!a.edit("sidebar-expanded", "false").unwrap().sidebar_expanded);

@@ -2220,6 +2220,7 @@ fn fade_colours(window: &AppWindow, picture: slint::Image) {
 fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let global = window.global::<Appearance>();
     global.set_pure_black(appearance.pure_black);
+    global.set_filled_prefix_icons(appearance.filled_prefix_icons);
     window.set_sidebar_expanded(appearance.sidebar_expanded);
     window.set_floating_bar(appearance.floating_bar);
     window.set_tab_fade(appearance.tab_fade);
@@ -2228,6 +2229,15 @@ fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let argb = |c: u32| slint::Color::from_argb_encoded(c | 0xFF00_0000);
     for dark in [false, true] {
         let a = theme_color::seeded(seed, dark, appearance.color_style);
+        if appearance.filled_prefix_icons {
+            let colors = theme_color::glyph_fills(seed, dark, appearance.color_style, a);
+            let badges = ModelRc::new(VecModel::from(colors.map(argb).to_vec()));
+            if dark {
+                global.set_badges_dark(badges);
+            } else {
+                global.set_badges_light(badges);
+            }
+        }
         let s = theme_color::surfaces(seed, dark, appearance.color_style, appearance.pure_black);
         if dark {
             global.set_page_dark(argb(s.page));

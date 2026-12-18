@@ -8,9 +8,8 @@
 //! roles need. The lib/hct code is Copyright 2021 Google LLC, Apache-2.0
 //! (material_color_utilities); see licenses/README.md.
 //!
-//! Adaptation: only the primary roles are taken (primary, onPrimary,
-//! primaryContainer, onPrimaryContainer). The surfaces stay this app's fixed
-//! palette, so `tinted`, which only tints the surfaces, shows as `vivid`.
+//! The app uses the primary roles, neutral surfaces and, as of v0.9.6
+//! (Prism be311026), four glyph fills for leading badges.
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
@@ -760,6 +759,37 @@ pub struct Accent {
     pub on_primary_container: u32,
 }
 
+/// Prism be311026 color.dart _glyphFills, ordered connection/data/settings/system.
+/// Each plate is followed by its foreground. Material's error palette hue is 25°.
+pub fn glyph_fills(seed: u32, dark: bool, style: ColorStyle, accent: Accent) -> [u32; 8] {
+    let seed = Hct::from_int(seed);
+    if style == ColorStyle::Monochrome {
+        let shift = ((seed.tone - 50.0) / 10.0).clamp(-2.0, 2.0);
+        let shade = |light, night| Hct::from(seed.hue, 6.0, (if dark { night } else { light }) + shift).to_int();
+        let ink = if dark { 0xff00_0000 } else { WHITE };
+        return [shade(12., 95.), ink, shade(29., 82.), ink, shade(45., 69.), ink, shade(58., 56.), ink];
+    }
+    let main = Hct::from_int(accent.primary);
+    let chroma = main.chroma.clamp(32.0, 100.0);
+    let ink_tone = if style == ColorStyle::Soft { 20.0 } else { 10.0 };
+    let fill = |hue, saturation, tone| {
+        let ink = if accent.on_primary == WHITE { WHITE } else { Hct::from(hue, saturation, ink_tone).to_int() };
+        (Hct::from(hue, saturation, tone).to_int(), ink)
+    };
+    let rotated = |offset: f64| {
+        let hue = (seed.hue + offset).rem_euclid(360.0);
+        let distance = (hue - 25.0 + 180.0).rem_euclid(360.0) - 180.0;
+        let safe = if distance.abs() < 35.0 { (25.0 + offset.signum() * 45.0).rem_euclid(360.0) } else { hue };
+        fill(safe, chroma, main.tone)
+    };
+    let (data, on_data) = rotated(108.0);
+    let (settings, on_settings) = rotated(-60.0);
+    let neutral = if main.chroma >= 24.0 { main.tone }
+        else if accent.on_primary == WHITE { main.tone - 14.0 } else { main.tone + 14.0 };
+    let (system, on_system) = fill(seed.hue, (chroma / 4.0).min(12.0), neutral);
+    [accent.primary, accent.on_primary, data, on_data, settings, on_settings, system, on_system]
+}
+
 pub fn seeded(seed: u32, dark: bool, style: ColorStyle) -> Accent {
     let source = Hct::from_int(seed);
     let scheme = Scheme::new(source, style, dark);
@@ -995,6 +1025,30 @@ pub fn spectrum_color(x: f64, y: f64) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_badges_follow_brightness_style_and_error_exclusion() {
+        for dark in [false, true] {
+            for style in [ColorStyle::Vivid, ColorStyle::Tinted, ColorStyle::Soft, ColorStyle::Monochrome] {
+                for seed in [0xff007aff, 0xff888888, 0xffffcc00, 0xff000000] {
+                    let accent = seeded(seed, dark, style);
+                    let colors = glyph_fills(seed, dark, style, accent);
+                    if style == ColorStyle::Monochrome {
+                        for pair in colors.chunks_exact(2) {
+                            assert_eq!(pair[1], if dark { 0xff000000 } else { WHITE });
+                        }
+                        assert_eq!(lstar_from_argb(colors[0]) > lstar_from_argb(colors[6]), dark);
+                    } else {
+                        assert_eq!(&colors[..2], &[accent.primary, accent.on_primary]);
+                        if seed == 0xff007aff {
+                            // Blue + 108° would approach the red error hue.
+                            assert!((Hct::from_int(colors[2]).hue - 70.0).abs() < 3.0);
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn hct_round_trips_and_matches_material_values() {

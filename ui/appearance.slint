@@ -1,5 +1,9 @@
 // theme.dart _TextScaleFactorItem and _PureBlackItem, shared by every view.
 export global Appearance {
+    in-out property <bool> filled-prefix-icons;
+    // Plate and ink pairs in Prism GlyphTone order.
+    in-out property <[color]> badges-light;
+    in-out property <[color]> badges-dark;
     in-out property <float> text-scale: 1;
     in-out property <bool> pure-black: false;
     // _PrimaryColorItem through seededColorScheme (src/theme_color.rs): the

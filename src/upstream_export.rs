@@ -190,6 +190,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "themeMode": s.theme_mode.clone().unwrap_or_else(|| if s.dark { "dark" } else { "light" }.into()),
             "colorStyle": a.color_style.key(),
             "pureBlack": a.pure_black,
+            "filledPrefixIcons": a.filled_prefix_icons,
             "textScale": { "enable": a.text_scale_enable, "scale": a.text_scale },
             "systemFontFamily": a.font_family,
         },
@@ -547,6 +548,7 @@ mod tests {
         let source = crate::profile_ops::tests::Fixture::new();
         let store = &source.0;
         let mut settings = Settings::default();
+        settings.appearance.filled_prefix_icons = true;
         settings.dav = Some(crate::webdav::Dav { uri: "https://dav.invalid/x".into(), user: "me".into(), password: "fixture-pass".into(), file_name: "b.zip".into() });
         let resources = &mut settings.config_resources;
         resources.local_proxies.push(std::sync::Arc::new(
@@ -661,6 +663,7 @@ mod tests {
         let (count, notes) = crate::tools::restore_backup_with_notes(&target.0, &mut restored, &archive, Default::default()).unwrap();
         assert_eq!(count, 2);
         assert!(notes.is_empty(), "{notes:?}");
+        assert!(restored.appearance.filled_prefix_icons);
         assert_eq!(restored.dashboard_view.cards, settings.dashboard_view.cards);
         assert_eq!(restored.dav, settings.dav, "davProps travel with the masked password");
         let profiles = target.0.profiles().unwrap();

@@ -2631,7 +2631,7 @@ ipv6: true
     app.set_page(8);
     // The font row, below the theme colours.
     surface.set_size(PhysicalSize::new(1176, 1700));
-    click(680.0, 1440.0);
+    click(680.0, 1540.0);
     frame(app, surface, dir, "theme-font-picker")?;
     click(20.0, 1290.0);
     let face = families.iter().find(|f| f.as_str() == "SimSun" || f.as_str() == "Consolas").cloned().unwrap_or_else(|| families[0].clone());
@@ -4086,6 +4086,47 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let click = |x: f32, y: f32| pointer(x, y, slint::platform::PointerEventButton::Left);
     let mut appearance = crate::appearance::Appearance::default();
     crate::apply_appearance(&app, &appearance);
+    app.set_page(6);
+    app.set_open_logs(true);
+    frame(&app, &surface, dir, "tools-outline")?;
+    let filled = appearance.edit("filled-prefix-icons", "true")?;
+    crate::apply_appearance(&app, &filled);
+    for (width, height) in [(1176, 1040), (380, 740)] {
+        surface.set_size(PhysicalSize::new(width, height));
+        for dark in [false, true] {
+            app.set_dark(dark);
+            frame(&app, &surface, dir, &format!("tools-filled-{width}-{dark}"))?;
+        }
+    }
+    app.set_dark(false);
+    app.set_page(8);
+    surface.set_size(PhysicalSize::new(1176, 1960));
+    crate::apply_appearance(&app, &appearance.edit("text-scale-enable", "true")?);
+    frame(&app, &surface, dir, "theme-list-icons")?;
+    click(1090.0, 1463.0);
+    assert_eq!(&*edits.borrow(), &["appearance filled-prefix-icons true"]);
+    edits.borrow_mut().clear();
+    {
+        use slint::platform::{PointerEventButton::Left, WindowEvent};
+        let at = |x| slint::LogicalPosition::new(x, 1797.0);
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(550.0) });
+        app.window().dispatch_event(WindowEvent::PointerPressed { position: at(550.0), button: Left });
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: at(900.0) });
+        frame(&app, &surface, dir, "theme-scale-draft")?;
+        assert!(edits.borrow().is_empty());
+        assert_eq!(app.global::<crate::Appearance>().get_text_scale(), 1.0);
+        app.window().dispatch_event(WindowEvent::PointerReleased { position: at(900.0), button: Left });
+        let saved = edits.borrow();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0], "appearance text-scale 1.25");
+    }
+    edits.borrow_mut().clear();
+    // Drop the focused slider and its scroll position before testing the top.
+    app.set_page(6);
+    frame(&app, &surface, dir, "tools-after-scale")?;
+    app.set_page(8);
+    surface.set_size(PhysicalSize::new(1176, 1300));
+    crate::apply_appearance(&app, &appearance);
     frame(&app, &surface, dir, "theme-colors")?;
     app.set_dark(true);
     frame(&app, &surface, dir, "theme-colors-dark")?;
@@ -4139,6 +4180,7 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "theme-palette-sliders")?;
     click(SLIDER_X, SLIDER_Y);
     frame(&app, &surface, dir, "theme-palette-slid")?;
+    assert_eq!(edits.borrow().len(), 1, "palette clicks must stay inside the sheet");
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "theme-palette-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 1300));
@@ -5560,15 +5602,15 @@ const SWATCH_X: f32 = 268.0;
 const SWATCH_Y: f32 = 940.0;
 const STYLE_X: f32 = 680.0;
 const STYLE_Y: f32 = 1014.0;
-const GRID_X: f32 = 403.0;
-const GRID_Y: f32 = 782.0;
-const SEGMENT_X: f32 = 455.0;
-const SEGMENT_Y: f32 = 565.0;
-const SEGMENT_STEP: f32 = 133.0;
-const PAD_X: f32 = 640.0;
-const PAD_Y: f32 = 692.0;
-const SLIDER_X: f32 = 470.0;
-const SLIDER_Y: f32 = 655.0;
+const GRID_X: f32 = 780.0;
+const GRID_Y: f32 = 380.0;
+const SEGMENT_X: f32 = 798.0;
+const SEGMENT_Y: f32 = 216.0;
+const SEGMENT_STEP: f32 = 144.0;
+const PAD_X: f32 = 960.0;
+const PAD_Y: f32 = 380.0;
+const SLIDER_X: f32 = 850.0;
+const SLIDER_Y: f32 = 310.0;
 
 pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use crate::connection_log::Tracker;

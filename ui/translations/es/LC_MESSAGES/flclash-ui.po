@@ -9687,3 +9687,11 @@ msgstr "Detalles de Registro"
 #. logs.slint:210
 msgid "日志等级"
 msgstr "Nivel de registro"
+
+#. app.slint:3328
+msgid "列表图标"
+msgstr "Iconos de lista"
+
+#. app.slint:3330
+msgid "填充图标"
+msgstr "Iconos rellenos"

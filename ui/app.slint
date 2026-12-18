@@ -371,6 +371,11 @@ component ThemeSlider inherits VerticalLayout {
     }
 }
 component MenuRow inherits Rectangle {
+    in property <image> glyph;
+    // GlyphTone indices: connection, data, settings, system.
+    in property <int> tone;
+    property <[color]> badges: Theme.dark ? Appearance.badges-dark : Appearance.badges-light;
+    property <bool> filled: Appearance.filled-prefix-icons && self.badges.length == 8;
     in property <bool> danger:false;
     in property <string> label;
     in property <string> detail;
@@ -381,7 +386,19 @@ component MenuRow inherits Rectangle {
     accessible-role: button; accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     HorizontalLayout {
-        padding-left: 22px; padding-right: 22px; spacing: 14px;
+        padding-left: 22px; padding-right: 22px; spacing: root.glyph.width > 0 ? 12px : 14px;
+        if root.glyph.width > 0: Rectangle {
+            width: root.filled ? 30px : 24px;
+            Rectangle {
+                width: parent.width; height: self.width; y: (parent.height - self.height) / 2;
+                border-radius: 8px; background: root.filled ? root.badges[root.tone * 2] : transparent;
+                Image {
+                    source: root.glyph; width: root.filled ? 20px : 24px; height: self.width;
+                    x: (parent.width - self.width) / 2; y: self.x;
+                    colorize: root.filled ? root.badges[root.tone * 2 + 1] : Theme.muted;
+                }
+            }
+        }
         Text { text: I18n.t(root.label); color: root.danger ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch:1;min-width:min(self.preferred-width, 150px);overflow:elide; }
         Rectangle { horizontal-stretch: 1; }
         if root.detail == "✓": Rectangle { width: 18px; Image { source: @image-url("icons/check.svg"); width: 18px; height: 18px; y: (parent.height - 18px) / 2; colorize: Theme.accent; } }
@@ -3182,25 +3199,31 @@ export component AppWindow inherits Window {
             if root.page == 6: ScrollView {
                 VerticalLayout { padding-bottom: root.foot;
                     spacing: 18px;
-                    Card { height: root.open-logs ? 280px : 224px; VerticalLayout { spacing: 0px; MenuRow {label:@tr("规则");clicked=>{root.go-to(4);}} if root.open-logs: MenuRow {label:@tr("日志");clicked=>{root.go-to(5);}} MenuRow { label: @tr("流量统计"); detail: root.traffic-statistics ? "" : @tr("不记录新流量"); clicked => { root.go-to(31); } } MenuRow { label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.go-to(16); } } MenuRow { label: @tr("资源"); detail: @tr("地理数据库、图标集、规则集与脚本"); clicked => { root.go-to(12); } } } }
+                    Card { height: root.open-logs ? 280px : 224px; VerticalLayout { spacing: 0px;
+                        MenuRow { glyph: @image-url("icons/rules.svg"); tone: 2; label:@tr("规则");clicked=>{root.go-to(4);}}
+                        if root.open-logs: MenuRow { glyph: @image-url("icons/logs.svg"); tone: 3; label:@tr("日志");clicked=>{root.go-to(5);}}
+                        MenuRow { glyph: @image-url("icons/data-usage.svg"); tone: 1; label: @tr("流量统计"); detail: root.traffic-statistics ? "" : @tr("不记录新流量"); clicked => { root.go-to(31); } }
+                        MenuRow { glyph: @image-url("icons/dns.svg"); tone: 0; label: @tr("DNS 查询"); detail: root.dns-count; clicked => { root.go-to(16); } }
+                        MenuRow { glyph: @image-url("icons/resources.svg"); tone: 1; label: @tr("资源"); detail: @tr("地理数据库、图标集、规则集与脚本"); clicked => { root.go-to(12); } }
+                    } }
                     Heading { text: @tr("设置"); }
                     Card { height: 392px;
                         VerticalLayout { spacing: 0px;
-                            MenuRow { label: @tr("语言"); detail: root.locale-label(root.locale); has-submenu: false; clicked => { locale-popup.show(); } }
-                            MenuRow { label: @tr("主题"); detail: root.dark ? @tr("深色") : @tr("浅色"); clicked => { root.go-to(8); } }
-                            MenuRow { label: @tr("快捷键管理"); clicked => { root.go-to(17); } }
-                            MenuRow { label: @tr("备份与恢复"); detail: @tr("本地 / WebDAV"); clicked => { root.go-to(10); root.tool-action("dav-ping","","","",""); } }
-                            MenuRow { label: @tr("进阶配置"); detail: @tr("网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"); clicked => { root.app-override-code=root.app-override-page=="yaml" || root.app-override-page=="network" || root.app-override-page=="mitm" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.go-to(11); } }
-                            MenuRow { label: @tr("常规"); clicked => { root.go-to(9); } }
-                            MenuRow { label: @tr("内核连接"); clicked => { root.go-to(7); } }
+                            MenuRow { glyph: @image-url("icons/language.svg"); tone: 2; label: @tr("语言"); detail: root.locale-label(root.locale); has-submenu: false; clicked => { locale-popup.show(); } }
+                            MenuRow { glyph: @image-url("icons/paintbrush.svg"); tone: 2; label: @tr("主题"); detail: root.dark ? @tr("深色") : @tr("浅色"); clicked => { root.go-to(8); } }
+                            MenuRow { glyph: @image-url("icons/keyboard.svg"); tone: 2; label: @tr("快捷键管理"); clicked => { root.go-to(17); } }
+                            MenuRow { glyph: @image-url("icons/backup-restore.svg"); tone: 1; label: @tr("备份与恢复"); detail: @tr("本地 / WebDAV"); clicked => { root.go-to(10); root.tool-action("dav-ping","","","",""); } }
+                            MenuRow { glyph: @image-url("icons/wrench.svg"); tone: 0; label: @tr("进阶配置"); detail: @tr("网络、DNS、虚拟网卡、内核、YAML 覆写与 MITM"); clicked => { root.app-override-code=root.app-override-page=="yaml" || root.app-override-page=="network" || root.app-override-page=="mitm" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.go-to(11); } }
+                            MenuRow { glyph: @image-url("icons/settings.svg"); tone: 2; label: @tr("常规"); clicked => { root.go-to(9); } }
+                            MenuRow { glyph: @image-url("icons/cpu.svg"); tone: 2; label: @tr("内核连接"); clicked => { root.go-to(7); } }
                         }
                     }
                     Heading { text: @tr("其他"); }
                     Card { height: root.developer-mode ? 168px : 112px; VerticalLayout { spacing: 0px;
-                        MenuRow { label: @tr("免责声明"); clicked => { root.go-to(14); } }
+                        MenuRow { glyph: @image-url("icons/gavel.svg"); tone: 3; label: @tr("免责声明"); clicked => { root.go-to(14); } }
                         // tools.dart _getOtherList: _DeveloperItem once enabled.
-                        if root.developer-mode: MenuRow { label: @tr("开发者模式"); clicked => { root.go-to(28); } }
-                        MenuRow { label: @tr("关于"); clicked => { root.go-to(13); } }
+                        if root.developer-mode: MenuRow { glyph: @image-url("icons/cpu.svg"); tone: 2; label: @tr("开发者模式"); clicked => { root.go-to(28); } }
+                        MenuRow { glyph: @image-url("icons/info.svg"); tone: 3; label: @tr("关于"); clicked => { root.go-to(13); } }
                     } }
                     Caption { text: @tr("功能迁移中：完整主题与部分高级交互仍待移植。"); wrap: word-wrap; }
                 }
@@ -3309,6 +3332,12 @@ export component AppWindow inherits Window {
                         PreviewChoice { sketch: root.theme-sketch("thumb-slide-" + (Theme.dark ? "dark" : "light"), root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); label: @tr("滑动"); chosen: !root.tab-fade; enabled: !root.busy; clicked => { root.tool-action("appearance", "tab-animation", "slide", "", ""); } }
                         PreviewChoice { sketch: root.theme-sketch("thumb-fade-" + (Theme.dark ? "dark" : "light"), root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); label: @tr("淡入"); chosen: root.tab-fade; enabled: !root.busy; last: true; clicked => { root.tool-action("appearance", "tab-animation", "fade", "", ""); } }
                     } }
+                    Heading { text: @tr("列表图标"); }
+                    Card { height: 56px;
+                        SwitchRow { label: @tr("填充图标"); checked: Appearance.filled-prefix-icons; enabled: !root.busy;
+                            toggled => { root.tool-action("appearance", "filled-prefix-icons", Appearance.filled-prefix-icons ? "false" : "true", "", ""); }
+                        }
+                    }
                     Heading { text: @tr("字体"); }
                     Card { height: 64px;
                         HorizontalLayout { padding-left: 18px; padding-right: 14px; spacing: 12px;
@@ -3326,19 +3355,23 @@ export component AppWindow inherits Window {
                         Action { label: @tr("跟随系统"); primary: !root.text-scale-custom; enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale-enable", "false", "", ""); } }
                         Action { label: @tr("自定义"); primary: root.text-scale-custom; enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale-enable", "true", "", ""); } }
                     }
-                    Card { height: scale-card.preferred-height; scale-card := VerticalLayout { padding: 18px; spacing: 8px;
+                    scale-preview := Card {
+                        property <float> draft: 0;
+                        property <float> factor: self.draft > 0 && root.text-scale-custom ? self.draft : Appearance.text-scale;
+                        height: scale-card.preferred-height; scale-card := VerticalLayout { padding: 18px; spacing: 8px;
                         HorizontalLayout { spacing: 12px;
                             VerticalLayout { spacing: 4px; horizontal-stretch: 1;
-                                Text { text: "Aa"; font-size: 20px * Appearance.text-scale; font-weight: 600; color: Theme.text; }
-                                Text { text: @tr("应用内的文字将以这个大小显示"); font-size: 13px * Appearance.text-scale; color: Theme.muted; wrap: word-wrap; }
+                                Text { text: "Aa"; font-size: 20px * scale-preview.factor; font-weight: 600; color: Theme.text; }
+                                Text { text: @tr("应用内的文字将以这个大小显示"); font-size: 13px * scale-preview.factor; color: Theme.muted; wrap: word-wrap; }
                             }
                             Rectangle { width: 56px; height: 26px; border-radius: 13px; background: Theme.side;
-                                Text { text: round(Appearance.text-scale * 100) + "%"; font-size: 13px; font-weight: 600; color: Theme.muted; }
+                                Text { text: round(scale-preview.factor * 100) + "%"; horizontal-alignment: center; vertical-alignment: center; font-size: 13px; font-weight: 600; color: Theme.muted; }
                             }
                         }
                         HorizontalLayout { spacing: 12px;
                             Text { text: "A"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
-                            Slider { horizontal-stretch: 1; minimum: 0.8; maximum: 1.4; step: 0.05; value: Appearance.text-scale; enabled: root.text-scale-custom && !root.busy; released(value) => { root.tool-action("appearance", "text-scale", value, "", ""); } }
+                            Slider { horizontal-stretch: 1; minimum: 0.8; maximum: 1.4; step: 0.05; value: Appearance.text-scale; enabled: root.text-scale-custom && !root.busy; changed(value) => { scale-preview.draft = round(value * 20) / 20; }
+                                released(value) => { scale-preview.draft = 0; root.tool-action("appearance", "text-scale", round(value * 20) / 20, "", ""); } }
                             Text { text: "A"; font-size: 22px; color: Theme.muted; vertical-alignment: center; }
                         }
                     } }

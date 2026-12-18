@@ -629,7 +629,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 阶段 1：已完成；真实系统服务下开 TUN、Tailscale 登录与出口节点仍未实测。Go 事件内核与 mihomo 仍随包保留。
 - 阶段 2：配置下发、订阅更新保护、测速、节点表单、整份导入、内核能力已对齐，见下文“阶段 2 进展”。配置模板与大策略组搜索的界面差异未逐项核对。
 - 阶段 3：已移植流量统计、Tailscale（设置、状态页、设备、仪表盘实时状态）、出站 IP 纯净度评分、内存卡趋势样式。状态卡样式与出口地址开关、两列仪表盘（2026-12-18）也已移植，`c7b27778` 已全部跟进。请求时间线的计时与结束原因、请求页抓包概览（`11a31709`，2026-12-18）已移植。未移植：MITM 模块（按约定暂缓）；`11a31709` 中 HTTP 分段的右侧详情窗格随 MITM 模块一并处理。
-- 阶段 4：进行中（2026-12-18）。`0fd5a454` 的日志页已按 Prism 外壳移植（`views/logs.dart`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns`、`features/connection/connection_filter_row.dart:_StatusTabs / _StatusMenuButton`、`widgets/record.dart:RecordSelectedRow` → `ui/logs.slint`、`src/logs.rs:STATUSES / COLUMNS / column_widths / resize_columns`、`src/log_ui.rs`）；导航、主题页拆分、扫描页、列表行 / 弹层组件与图标仍未跟进。
+- 阶段 4：进行中（2026-12-18）。`0fd5a454` 的日志页已按 Prism 外壳移植（`views/logs.dart`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns`、`features/connection/connection_filter_row.dart:_StatusTabs / _StatusMenuButton`、`widgets/record.dart:RecordSelectedRow` → `ui/logs.slint`、`src/logs.rs:STATUSES / COLUMNS / column_widths / resize_columns`、`src/log_ui.rs`）；主题页与工具行进展见下。导航、其余列表行 / 弹层组件与图标仍需跟进，扫描页仅适用于移动端。
 
 阶段 1 进展（2026-12-16）：
 - 内核：`.github/workflows/concord.yml` 按原版方式编译 `1a5fa60`，产物 `concord.exe` 与 `concord_tsnet.dll`，校验和记在其 `dist.json`；发布工作流把它们打进程序包。
@@ -660,3 +660,9 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 出站 IP 纯净度评分（`c7b27778` models/ip_quality.dart IpSourceReport / tallyOf / deductions / score、common/ip_quality.dart _scoring / _fallbacks / _merge、features/ip_quality/ip_score.dart IpScoreDial / IpScoreBreakdown、ip_quality_sheet.dart，2026-12-18）：`src/ip_quality.rs` Report / Flag / score / merge，评分来源三家全部等待后合并，类型仍未知才问其余三家；`src/dashboard_cards.rs` apply_quality / waiting_rows；`ui/dashboard.slint` ScoreDial / DialArc / ScoreLine / IpSheet。没有来源同时报告 VPN、代理和 Tor 时不评分、不显示等级；v0.9.5 格式的 ip-quality.json 缓存读不出，下次重新查询。
 - 仪表盘流量统计卡与宽窗口替换（`58bf395f` views/dashboard/widgets/usage_today.dart、providers/usage.dart usageRecentProvider；`7e648b0c` config.dart dashboardSlots / dashboardSlotsFromJson、dashboard.dart _DesktopDashboard / _Dimmed、slot_sheet.dart、edit.dart DashboardEditBadge，2026-12-18）：`ui/usage.slint` UsageTodayCard、`src/usage_ui.rs` Recent / apply_recent（仪表盘显示该卡且开启统计时读近七天）；`src/dashboard_list.rs` Slots 与 `dashboard-slot`；`ui/app.slint` SlotCard / EditBadge / Dimmed / slot-sheet。dashboardWidgets 加入 usageToday；dashboardSlots 随原版备份导入导出。内存卡与状态卡的设置角标见各自条目；两列流式编辑见“两列仪表盘”。
 - 仪表盘配置卡计数（`0bc7400a` widgets/profiles.dart _ConfigStats）：策略组靠左、规则靠右、代理居中，每个数字居中于其标签之上，间距 8。`6abb849e`（宽屏编辑时内存卡“设置 / 替换”两个角标间距 8）：已随内存卡设置角标照此排列，两个 26 px 圆钮相距 8。
+
+### 2026-12-19 工具页图标和主题预览
+
+- FlClash v0.9.6 的 `lib/views/theme.dart` 在同页组合 `theme_color.dart` 和 `theme_text_scale.dart`。拆分发生在源码层面。`ui/app.slint` 保持同页，缩放草稿只影响 Aa、示例和百分比，松开时走已有 `appearance` 保存路径。
+- `lib/views/tools.dart`、`lib/ui/icons/{app_glyphs,glyph_tones}.dart` → `ui/icons/*.svg` 和 `MenuRow`。`lib/models/config.dart:ThemeProps.filledPrefixIcons` 默认 false，`src/appearance.rs` 管理，`src/upstream_{backup,export}.rs` 与原版字段双向映射。
+- Prism `be311026` 的 `lib/{list_leading_style,glyph_badge,metrics,color}.dart` → `src/theme_color.rs:glyph_fills`、`src/main.rs:apply_appearance`、`ui/appearance.slint`。按连接、数据、设置、系统顺序传递底色和前景色，底板 30，字形 20，标题间距 12。当前只覆盖工具页，部分曲线简化为折线，填充态仍用线形图标。内核连接是本程序已有的独立入口。

@@ -749,6 +749,9 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(v) = app.get("tabAnimation").and_then(Json::as_str) {
         appearance.tab_fade = v != "slide";
     }
+    if let Some(v) = field(theme, "filledPrefixIcons") {
+        appearance.filled_prefix_icons = v;
+    }
     if let Some(v) = field(theme, "pureBlack") {
         appearance.pure_black = v;
     }
