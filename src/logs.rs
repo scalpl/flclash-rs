@@ -87,11 +87,18 @@ pub struct Payload {
     pub route: Option<Route>,
 }
 static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)^\[([^\]]+)\] (.+)$").unwrap());
+// common/log_payload.dart _endpoint, plus the legacy core's local source.
+// Keep the same capture groups for routed messages and dial failures.
+const ENDPOINT: &str = r"((?:\[[^\]]+\]|[^\s\[\]()]+):\d+|concord|mihomo)(?:\((.*)\))?";
 static ROUTE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^((?:\[[^\]]+\]|[^\s\[\]()]+):\d+|mihomo)(?:\((.*)\))? --> (\S+) (?:(?:match (.+?)|(doesn't match any rule)) )?using (.+)$").unwrap()
+    Regex::new(&format!(
+        r"^{ENDPOINT} --> (\S+) (?:(?:match (.+?)|(doesn't match any rule)) )?using (.+)$"
+    )).unwrap()
 });
 static DIAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)^dial (.+?) (?:\(match (.+?)\) )?((?:\[[^\]]+\]|[^\s\[\]()]+):\d+|mihomo)(?:\((.*)\))? --> (\S+) error: (.+)$").unwrap()
+    Regex::new(&format!(
+        r"(?s)^dial (.+?) (?:\(match (.+?)\) )?{ENDPOINT} --> (\S+) error: (.+)$"
+    )).unwrap()
 });
 impl Payload {
     pub fn parse(payload: &str) -> Self {
@@ -195,6 +202,13 @@ impl View {
         self.following = true;
         self.entries = self.latest.clone();
     }
+    /// Rows are displayed newest first, but the retained feed is in receipt
+    /// order. Resolve the row ID in that feed even when paused or filtered.
+    pub fn entry(&self, key: &str) -> Option<&Entry> {
+        let id = key.parse::<u64>().ok()?;
+        let index = self.entries.binary_search_by_key(&id, |e| e.id).ok()?;
+        self.entries.get(index)
+    }
     pub fn visible(&self) -> Vec<&Entry> {
         let query = self.query.to_lowercase();
         let terms: Vec<_> = query.split_whitespace().collect();
@@ -286,6 +300,46 @@ pub fn resize_columns(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn concord_routes_and_failures_keep_the_original_message() {
+        let line = "[TCP] concord(resolver) --> dns.example:443 match Domain(example) using Group[Node]";
+        let entry = Entry::new(1, line);
+        assert_eq!(entry.payload, line);
+        assert_eq!(entry.source(), "resolver");
+        let route = entry.parsed.route.unwrap();
+        assert_eq!(route.source, "concord");
+        assert_eq!(route.destination, "dns.example:443");
+        assert_eq!(route.rule, "Domain(example)");
+        assert_eq!(route.proxy, "Group[Node]");
+        let dial = Entry::new(2, "[error] [UDP] dial DIRECT concord --> dns.example:53 error: timeout\nretry");
+        assert_eq!(dial.source(), "UDP");
+        let route = dial.parsed.route.unwrap();
+        assert_eq!(route.source, "concord");
+        assert_eq!(route.error, "timeout\nretry");
+        assert_eq!(route.proxy, "DIRECT");
+        assert!(route.rule.is_empty());
+        assert!(Payload::parse("[TCP] concordX --> a:80 using DIRECT").route.is_none());
+    }
+
+    #[test]
+    fn paused_lookup_retains_full_date_across_midnight_and_expires_on_resume() {
+        let mut view = View::default();
+        let mut before = Entry::new(8, "[warning] before");
+        before.time = "2026-12-18 23:59:59".into();
+        let mut after = Entry::new(9, "[info] after");
+        after.time = "2026-12-19 00:00:01".into();
+        view.accept(vec![before, after.clone()]);
+        view.following = false;
+        view.accept(vec![after]);
+        view.pick("warning");
+        let key = view.visible()[0].id.to_string();
+        assert_eq!(view.entry(&key).unwrap().time, "2026-12-18 23:59:59");
+        assert_eq!(view.entry("9").unwrap().time_of_day(), "00:00:01");
+        assert!(view.entry("invalid").is_none());
+        view.resume();
+        assert!(view.entry(&key).is_none());
+    }
+
     #[test]
     fn hint_fraction_uses_filtered_feed_order_and_handles_empty_single_and_bounds() {
         assert_eq!(hint_index(0, 0.5), None);

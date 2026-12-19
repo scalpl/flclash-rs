@@ -38,6 +38,10 @@
 
 自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
 
+## 2026-12-19 日志来源和时间提示
+
+v0.9.6 的 lib/common/log_payload.dart 将本机来源改为 concord。src/logs.rs 的 ENDPOINT 同时支持旧来源 mihomo，普通路由和 dial 错误使用相同的捕获组。lib/views/logs.dart 的 FloatingScrollbar.hintBuilder 读取 dateTime，_timeOf 只用于列表。src/log_ui.rs 从可见行 ID 找回保留记录，详情、复制和拖动提示共用查询。src/preview.rs 的 --render-preview 覆盖带进程的 Concord 错误、滚动条拖动及窄屏。输入按 worker 接收 ID 递增保存，展示时倒序。
+
 ## 2026-12-19 配置脚本
 
 - v0.9.6 的 lib/views/config/scripts.dart、lib/common/constant.dart 对应 ui/configuration.slint 的 new-script、添加菜单和 URL 弹窗。脚本和规则集合共用菜单，后者保留批量导入、可选名称。

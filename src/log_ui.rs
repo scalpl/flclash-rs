@@ -182,7 +182,7 @@ pub fn install(
                 return;
             }
             "open" => {
-                let Some(e) = ctl.state.entries.iter().find(|e| e.id.to_string() == value.as_str()) else {
+                let Some(e) = ctl.state.entry(value.as_str()) else {
                     return;
                 };
                 let route = e.parsed.route.clone().unwrap_or_default();
@@ -208,12 +208,7 @@ pub fn install(
                 return;
             }
             "copy" => {
-                if let Some(e) = ctl
-                    .state
-                    .entries
-                    .iter()
-                    .find(|e| e.id.to_string() == value.as_str())
-                {
+                if let Some(e) = ctl.state.entry(value.as_str()) {
                     crate::banners::copy(&e.copy_text(), crate::banners::Level::Info);
                 }
                 return;
@@ -241,7 +236,8 @@ impl Controller {
         };
         let label = logs::hint_index(rows.row_count(), fraction)
             .and_then(|i| rows.row_data(i))
-            .map(|row| row.time)
+            .and_then(|row| self.state.entry(row.id.as_str()))
+            .map(|entry| entry.time.as_str().into())
             .unwrap_or_default();
         w.set_log_hint(label);
     }

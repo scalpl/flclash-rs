@@ -3260,7 +3260,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     assert_eq!(app.get_page(), 5, "enabled log sidebar entry must navigate");
     let log_fixture = vec![
         crate::logs::Entry::new(1,"[info] [TCP] 127.0.0.1:123(chrome.exe) --> example.test:443 match DomainSuffix(test) using Proxy[日本测试]"),
-        crate::logs::Entry::new(2,"[warning] [TCP] dial DIRECT (match GeoIP(cn)) [::1]:123(app.exe) --> blocked.test:443 error: connection refused\n重试连接失败"),
+        crate::logs::Entry::new(2,"[warning] [TCP] dial DIRECT (match GeoIP(cn)) concord(app.exe) --> blocked.test:443 error: connection refused\n重试连接失败"),
         crate::logs::Entry::new(3,"[error] [DNS] 示例诊断信息：上游不可用"),
         crate::logs::Entry::new(4,"[debug] 多行消息\n第二行保留原始文本"),
     ];
@@ -3303,6 +3303,12 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     frame(&app, &surface, dir, "logs-detail-closed")?;
     click(700.0, LOG_ROW_Y + 80.0);
     assert_eq!(app.get_log_selected(), "2");
+    let detail = app.get_log_detail();
+    assert!(detail.routed);
+    assert_eq!(detail.app, "app.exe");
+    assert_eq!(detail.destination, "blocked.test:443");
+    assert_eq!(detail.rule, "GeoIP(cn)");
+    assert!(detail.error.contains("connection refused"));
     frame(&app, &surface, dir, "logs-detail-routed")?;
     assert!(app.invoke_escape_dialog());
     frame(&app, &surface, dir, "logs-detail-routed-closed")?;
@@ -3642,9 +3648,8 @@ fn log_scrollbar_examples(
     let expected_hint = || {
         let rows = app.get_log_rows();
         let f = app.get_log_scroll_y() / app.get_log_end_y();
-        rows.row_data(crate::logs::hint_index(rows.row_count(), f).unwrap())
-            .unwrap()
-            .time
+        let row = rows.row_data(crate::logs::hint_index(rows.row_count(), f).unwrap()).unwrap();
+        format!("2026-11-09 {}", row.time)
     };
     assert!(app.get_log_bar_size() >= 48.0);
     assert!(app.get_log_bar_top() + app.get_log_bar_size() <= app.get_log_viewport_height() + 1.0);
