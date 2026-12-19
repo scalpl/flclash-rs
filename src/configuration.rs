@@ -418,6 +418,10 @@ pub fn mutate(
                 if script.name.is_empty() {
                     bail!("脚本名称不能为空");
                 }
+                // ScriptListExt.hasLabel excludes only the script being edited.
+                if resources.scripts.iter().any(|s| s.id != id && s.name == script.name) {
+                    bail!("名称当前已存在");
+                }
                 if let Some(old) = resources.scripts.iter_mut().find(|s| s.id == id) {
                     *old = script;
                 } else if id.is_empty() {

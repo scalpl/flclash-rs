@@ -1433,6 +1433,31 @@ fn configuration_examples(
     frame(app, surface, dir, "configuration-extend-probe")?;
     click(500.0, 206.0);
     frame(app, surface, dir, "configuration-scripts")?;
+    click(1070.0, 120.0);
+    frame(app, surface, dir, "configuration-script-add-menu")?;
+    click(980.0, 155.0);
+    frame(app, surface, dir, "configuration-script-new")?;
+    click(1050.0, 740.0);
+    assert!(calls.borrow().iter().any(|v| v[0] == "script-save"
+        && v[1].is_empty() && v[2].is_empty() && v[3].is_empty()
+        && v[4] == "const main = (config) => {\n  return config;\n}"
+        && v[5].is_empty()), "new scripts must use the upstream template");
+    app.invoke_configuration_saved();
+    frame(app, surface, dir, "configuration-script-list")?;
+    click(1070.0, 120.0);
+    frame(app, surface, dir, "configuration-script-file-menu")?;
+    click(980.0, 247.0);
+    assert!(calls.borrow().iter().any(|v| v[0] == "script-import-file"));
+    frame(app, surface, dir, "configuration-script-list")?;
+    click(1070.0, 120.0);
+    frame(app, surface, dir, "configuration-script-url-menu")?;
+    click(980.0, 201.0);
+    frame(app, surface, dir, "configuration-script-url")?;
+    surface.set_size(PhysicalSize::new(380, 740));
+    frame(app, surface, dir, "configuration-script-url-narrow")?;
+    assert!(app.invoke_escape_dialog());
+    surface.set_size(PhysicalSize::new(1176, 816));
+    frame(app, surface, dir, "configuration-script-list")?;
     click(969.0, 213.0);
     frame(app, surface, dir, "configuration-script-editor")?;
     click(1050.0, 740.0);

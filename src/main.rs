@@ -1230,8 +1230,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let weak = window.as_weak();
         move |action, a, b, c, d| {
             // The native picker runs here; the worker only reads the chosen path.
-            let a = if action == "custom-import-file" || action == "rule-set-import-file" || action == "icon-set-import-file" {
-                let chosen = if action == "custom-import-file" {
+            let a = if action == "script-import-file" || action == "custom-import-file" || action == "rule-set-import-file" || action == "icon-set-import-file" {
+                let chosen = if action == "script-import-file" {
+                    platform::choose_script_import()
+                } else if action == "custom-import-file" {
                     platform::choose_custom_import()
                 } else if action == "icon-set-import-file" {
                     platform::choose_icon_set_import()

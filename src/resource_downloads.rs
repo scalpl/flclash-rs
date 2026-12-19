@@ -78,14 +78,26 @@ impl AutoUpdates {
     }
 }
 
+enum Source {
+    Update,
+    ImportUrl,
+    ImportFile(std::path::PathBuf),
+}
+
+struct Job {
+    script: Script,
+    source: Source,
+}
+
 pub struct Completed {
     pub original: Script,
+    pub importing: bool,
     pub result: Result<String>,
 }
 #[derive(Default)]
 pub struct Downloads {
-    queued: VecDeque<Script>,
-    running: Option<(Script, mpsc::Receiver<Result<String>>)>,
+    queued: VecDeque<Job>,
+    running: Option<(Job, mpsc::Receiver<Result<String>>)>,
 }
 impl Downloads {
     pub fn active(&self) -> bool {
@@ -94,8 +106,8 @@ impl Downloads {
     pub fn ids(&self) -> Vec<String> {
         self.queued
             .iter()
-            .map(|s| s.id.clone())
-            .chain(self.running.iter().map(|(s, _)| s.id.clone()))
+            .map(|s| s.script.id.clone())
+            .chain(self.running.iter().map(|(s, _)| s.script.id.clone()))
             .collect()
     }
     pub fn enqueue(&mut self, script: Script) -> Result<()> {
@@ -104,8 +116,30 @@ impl Downloads {
         }
         crate::configuration::validate_url(&script.url)?;
         if !self.ids().contains(&script.id) {
-            self.queued.push_back(script);
+            self.queued.push_back(Job { script, source: Source::Update });
         }
+        Ok(())
+    }
+    pub fn import(&mut self, location: &str, remote: bool) -> Result<()> {
+        let (name, url, source) = if remote {
+            let url = location.trim();
+            if url.is_empty() {
+                bail!("资源 URL 无效");
+            }
+            crate::configuration::validate_url(url)?;
+            (crate::rule_sets::url_stem(url), url.to_owned(), Source::ImportUrl)
+        } else {
+            let path = std::path::PathBuf::from(location);
+            let file = path.file_name().and_then(|s| s.to_str()).context("读取脚本失败")?;
+            (crate::rule_sets::file_stem(file).to_owned(), String::new(), Source::ImportFile(path))
+        };
+        let script = Script {
+            id: crate::configuration::fresh_id(),
+            name: if name.trim().is_empty() { crate::i18n::t("脚本").into_owned() } else { name },
+            url,
+            ..Default::default()
+        };
+        self.queued.push_back(Job { script, source });
         Ok(())
     }
     pub fn tick(&mut self, proxy: Option<String>) -> Option<Completed> {
@@ -119,18 +153,31 @@ impl Downloads {
                 }
                 _ => None,
             });
-        let completed = done.map(|result| Completed {
-            original: self.running.take().unwrap().0,
-            result,
+        let completed = done.map(|result| {
+            let job = self.running.take().unwrap().0;
+            Completed {
+                original: job.script,
+                importing: !matches!(job.source, Source::Update),
+                result,
+            }
         });
         if self.running.is_none() {
-            if let Some(script) = self.queued.pop_front() {
+            if let Some(job) = self.queued.pop_front() {
                 let (tx, rx) = mpsc::channel();
-                let url = script.url.clone();
+                let url = job.script.url.clone();
+                let file = match &job.source {
+                    Source::ImportFile(path) => Some(path.clone()),
+                    _ => None,
+                };
                 std::thread::spawn(move || {
-                    let _ = tx.send(fetch(&url, proxy.as_deref()));
+                    let _ = tx.send(match file {
+                        Some(path) => std::fs::File::open(path)
+                            .context("读取脚本失败")
+                            .and_then(read_script),
+                        None => fetch(&url, proxy.as_deref()),
+                    });
                 });
-                self.running = Some((script, rx));
+                self.running = Some((job, rx));
             }
         }
         completed
@@ -161,15 +208,23 @@ pub fn fetch(url: &str, proxy: Option<&str>) -> Result<String> {
     {
         bail!("脚本超过 4 MiB");
     }
+    read_script(response)
+}
+
+fn read_script(reader: impl Read) -> Result<String> {
     let mut bytes = Vec::new();
-    response
+    reader
         .take(4 * 1024 * 1024 + 1)
         .read_to_end(&mut bytes)
         .context("读取脚本响应失败")?;
     if bytes.len() > 4 * 1024 * 1024 {
         bail!("脚本超过 4 MiB");
     }
-    String::from_utf8(bytes).context("脚本不是 UTF-8 文本")
+    let text = String::from_utf8(bytes).context("脚本不是 UTF-8 文本")?;
+    Ok(match text.strip_prefix('\u{feff}') {
+        Some(body) => body.to_owned(),
+        None => text,
+    })
 }
 
 #[cfg(test)]

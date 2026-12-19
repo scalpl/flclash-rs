@@ -548,7 +548,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
     let (release, hold) = mpsc::channel();
     let (response_received, wait_received) = mpsc::channel();
     let server = std::thread::spawn(move || {
-        for step in 0..3 {
+        for step in 0..4 {
             let mut socket = loop {
                 let (mut candidate, _) = listener.accept().unwrap();
                 candidate
@@ -556,7 +556,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
                     .unwrap();
                 let mut first = [0u8; 1];
                 // A proxy may open and abandon a connection before sending a
-                // request. That must not terminate this three-response fixture.
+                // request. That must not terminate this four-response fixture.
                 match candidate.peek(&mut first) {
                     Ok(0) => continue,
                     // Windows can report an abandoned preconnection as RST
@@ -586,7 +586,7 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
             }
             eprintln!("script fixture received complete headers: response_slot={step}, bytes={}", request.len());
             let response = match step {
-                0 => {
+                0 | 3 => {
                     let body = "function main(c){c.mode='direct';return c}";
                     format!(
                         "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -673,8 +673,49 @@ fn script_updates_do_not_block_edits_overwrite_newer_content_or_commit_failed_do
         &*h.fixture.0.settings().unwrap().config_resources.scripts[0].content,
         manual
     );
+    h.command("script-import-url", &[&url]);
+    let s = h.wait(|s| s.settings.config_resources.scripts.len() == 2);
+    response_received.send(()).unwrap();
+    let imported = &s.settings.config_resources.scripts[1];
+    assert_eq!(imported.name, "transform");
+    assert_eq!(imported.url, url);
+    assert!(imported.content.contains("mode='direct'"));
+    assert_ne!(imported.id, id);
     server.join().unwrap();
     assert_eq!(h.api.get(&["configs"]).unwrap()["mode"], "rule");
+}
+
+#[test]
+#[ignore = "isolated configuration store and owned event core"]
+fn script_imports_use_unique_names_and_do_not_change_the_active_script() {
+    let h = Harness::new();
+    h.open("1");
+    let template = "const main = (config) => {\n  return config;\n}";
+    h.fail("script-save", &["", "  ", "", template]);
+    let s = h.config("script-save", &["", "sample", "", template]);
+    let id = s.settings.config_resources.scripts[0].id.clone();
+    h.config("script-select", &[&id]);
+    h.fail("script-save", &["", " sample ", "", template]);
+    h.config("script-save", &[&id, "sample", "", template]);
+    let path = h.fixture.0.dir.join("sample.js");
+    std::fs::write(&path, format!("\u{feff}{template}")).unwrap();
+    let file = path.to_str().unwrap();
+    h.command("script-import-file", &[file]);
+    h.command("script-import-file", &[file]);
+    let s = h.wait(|s| s.settings.config_resources.scripts.len() == 3);
+    let scripts = &s.settings.config_resources.scripts;
+    assert_eq!(scripts[1].name, "sample(1)");
+    assert_eq!(scripts[2].name, "sample(2)");
+    assert_eq!(scripts[1].content.as_str(), template);
+    assert!(scripts[1].url.is_empty());
+    assert_ne!(scripts[1].id, scripts[2].id);
+    h.fail("script-save", &[&scripts[2].id, "sample(1)", "", template]);
+    assert_eq!(h.fixture.0.profiles().unwrap().iter().find(|p| p.id == "1").unwrap().extension.script_id, id);
+    std::fs::write(&path, [0xff]).unwrap();
+    h.command("script-import-file", &[file]);
+    h.wait(|s| s.told("UTF-8"));
+    h.fail("script-import-url", &["file:///invalid.js"]);
+    assert_eq!(h.fixture.0.settings().unwrap().config_resources.scripts.len(), 3);
 }
 
 #[test]

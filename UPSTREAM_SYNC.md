@@ -38,6 +38,12 @@
 
 自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
 
+## 2026-12-19 配置脚本
+
+- v0.9.6 的 lib/views/config/scripts.dart、lib/common/constant.dart 对应 ui/configuration.slint 的 new-script、添加菜单和 URL 弹窗。脚本和规则集合共用菜单，后者保留批量导入、可选名称。
+- lib/models/common.dart 的 hasLabel 和 lib/common/string.dart 的 uniqueLabelFor 分别对应 src/configuration.rs 手动保存校验、src/custom_import.rs 的 unique_label。src/worker.rs 在后台任务完成时取最新名称集合。
+- src/main.rs 和 src/platform.rs 处理 Windows 选择文件。src/resource_downloads.rs 区分新导入和已有脚本更新。回归入口为 src/configuration_tests.rs 的 script_imports_use_unique_names、script_updates_do_not_block 以及 --render-configuration-preview。
+
 ## 2026-12-19 搜索跟进
 
 对照 v0.9.6 的 lib/common/proxy_index.dart、lib/providers/state/proxies.dart 和 lib/providers/actions/proxies.dart。src/proxies.rs 缓存最近 16 层查询前缀对应的组内序号。src/worker.rs 每次替换代理数据都要丢弃旧缓存，即使组名相同，节点顺序和类型也可能变化。维护时同时核对代理页、仪表盘选组和测速范围。

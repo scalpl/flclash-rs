@@ -534,6 +534,19 @@ export component ConfigurationView inherits Rectangle {
     function present-import-popup() { import-popup.show(); }
     function present-quick-popup() { root.quick-discard=false;quick-popup.show(); }
     function present-rule-editor() { rule-editor.show(); }
+    // v0.9.6 common/constant.dart scriptTemplate, shared by both entry points.
+    function new-script() {
+        root.draft-script-token = "";
+        root.draft-script-id = "";
+        root.draft-name = "";
+        root.draft-url = "";
+        root.draft-code = "const main = (config) => {\n  return config;\n}";
+        root.original-name = "";
+        root.original-url = "";
+        root.original-code = root.draft-code;
+        root.discard-code = false;
+        root.present-script-editor();
+    }
     function present-script-editor() { script-editor.show(); }
     function present-rs-editor() { rs-editor.show(); }
     function present-custom-editor() { custom-editor.show(); }
@@ -699,7 +712,7 @@ export component ConfigurationView inherits Rectangle {
             Label {text:root.tab=="scripts" ? @tr("脚本") : root.tab=="global" ? @tr("编辑全局规则") : @tr("附加规则");font-size: 18px * Appearance.text-scale;font-weight:700;vertical-alignment:center;}
             Rectangle {horizontal-stretch:1;}
             if root.tab=="scripts": IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步全部远程脚本");enabled:!root.busy;clicked=>{root.request("script-update-all","","","","");}}
-            if root.tab=="scripts": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-script-token="";root.draft-script-id="";root.draft-name=@tr("新脚本");root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;root.present-script-editor();}}
+            if root.tab=="scripts": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{rs-add-menu.show();}}
             if root.tab=="global-edit" && root.rule-picks=="": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}}
         }
         if root.profile-id=="": HorizontalLayout {spacing:8px;
@@ -717,7 +730,7 @@ export component ConfigurationView inherits Rectangle {
                 if root.tab=="rule-sets" {rs-add-menu.show();}
                 else if root.tab=="filters" {root.filter-open("","");}
                 else if root.tab=="icon-sets" {is-add-menu.show();}
-                else if root.tab=="scripts" {root.draft-script-token="";root.draft-script-id="";root.draft-name=@tr("新脚本");root.draft-url="";root.draft-code="function main(config) {\n  return config;\n}\n";root.original-name=root.draft-name;root.original-url="";root.original-code=root.draft-code;root.discard-code=false;root.present-script-editor();}
+                else if root.tab=="scripts" {rs-add-menu.show();}
                 else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}
             }}
         }
@@ -1129,14 +1142,14 @@ export component ConfigurationView inherits Rectangle {
         Rectangle {background:Colors.card;border-radius:20px;VerticalLayout {padding:16px;spacing:10px;
             HorizontalLayout {Label {text:@tr("编辑脚本");font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;vertical-alignment:center;}
                 IconButton {icon:@image-url("icons/open-external.svg");label:@tr("用外部编辑器打开");enabled:!root.busy;clicked=>{ExternalEdit.open("script","js",root.draft-code);}}}
-            LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-name;placeholder-text:@tr("脚本名称");}
+            script-name := LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-name;placeholder-text:@tr("脚本名称");}
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.draft-url;placeholder-text:@tr("远程脚本 URL（可留空）");}
             TextEdit {vertical-stretch:1;text<=>root.draft-code;font-family:"Consolas";font-size: 13px * Appearance.text-scale;read-only:root.busy;}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             if root.discard-code: Label {text:@tr("有未保存的修改，确定放弃？");}
             HorizontalLayout {Rectangle {horizontal-stretch:1;}if root.discard-code: Button {label:@tr("继续编辑");clicked=>{root.discard-code=false;}}
                 Button {label:root.discard-code ? @tr("放弃修改") : @tr("取消");enabled:!root.busy;clicked=>{if root.discard-code || !root.script-dirty {ExternalEdit.stop("script");script-editor.close();}else{root.discard-code=true;}}}
-                Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.script-save(root.draft-script-id,root.draft-name,root.draft-url,root.draft-code,root.draft-script-token);}}
+                Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{if root.draft-name=="" {script-name.focus();}root.script-save(root.draft-script-id,root.draft-name,root.draft-url,root.draft-code,root.draft-script-token);}}
             }
         }}
         BannerLayer { ox: root.origin-x + 10px; oy: root.origin-y + 10px; }
@@ -1231,9 +1244,9 @@ export component ConfigurationView inherits Rectangle {
     rs-add-menu:=PopupWindow {x:max(8px,root.width - 236px);y:96px;width:220px;height:150px;close-policy:close-on-click-outside;
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
-                Rectangle {height:46px;border-radius:12px;background:rs-new-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("从零开始");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-new-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.rs-show-editor("","","",true,"");}}}
+                Rectangle {height:46px;border-radius:12px;background:rs-new-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("从零开始");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-new-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();if root.tab=="scripts" {root.new-script();}else {root.rs-show-editor("","","",true,"");}}}}
                 Rectangle {height:46px;border-radius:12px;background:rs-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-url-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.rs-url-batch=false;root.rs-url-label="";root.rs-url="";root.rs-urls="";root.rs-url-visible=true;root.present-rs-url-popup();}}}
-                Rectangle {height:46px;border-radius:12px;background:rs-file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-file-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.request("rule-set-import-file","","","","");}}}
+                Rectangle {height:46px;border-radius:12px;background:rs-file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-file-touch:=TouchArea {mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.request(root.tab=="scripts" ? "script-import-file" : "rule-set-import-file","","","","");}}}
             }
         }
     }
@@ -1256,16 +1269,20 @@ export component ConfigurationView inherits Rectangle {
     // showNamedUrlsForm(importUrl): a name and url, or a batch of urls.
     rs-url-popup:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
         SheetFrame {name:"rs-url-popup";above:true;fill:Colors.card;side:false;scrolls:true;card-width:460px;card-height:rs-url-body.preferred-height;fit:rs-url-body.preferred-height;dismiss=>{if !root.busy {root.rs-url-visible=false;Sheets.leave(self.name);}}closed=>{rs-url-popup.close();}rs-url-body:=VerticalLayout {padding:20px;spacing:10px;
-            HorizontalLayout {Label {text:root.rs-url-batch ? @tr("批量导入") : @tr("通过URL导入");font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}Button {label:root.rs-url-batch ? @tr("单个导入") : @tr("批量导入");enabled:!root.busy;clicked=>{if !root.rs-url-batch && root.rs-urls=="" {root.rs-urls=root.rs-url;}root.rs-url-batch=!root.rs-url-batch;}}}
-            if !root.rs-url-batch: Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
-            if !root.rs-url-batch: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-url-label;placeholder-text:@tr("可选");}
+            HorizontalLayout {Label {text:root.rs-url-batch ? @tr("批量导入") : @tr("通过URL导入");font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}if root.tab!="scripts": Button {label:root.rs-url-batch ? @tr("单个导入") : @tr("批量导入");enabled:!root.busy;clicked=>{if !root.rs-url-batch && root.rs-urls=="" {root.rs-urls=root.rs-url;}root.rs-url-batch=!root.rs-url-batch;}}}
+            if !root.rs-url-batch && root.tab!="scripts": Label {text:@tr("名称");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
+            if !root.rs-url-batch && root.tab!="scripts": LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-url-label;placeholder-text:@tr("可选");}
             if !root.rs-url-batch: Label {text:"URL";font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if !root.rs-url-batch: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.rs-url;placeholder-text:"https://";}
             if root.rs-url-batch: Label {text:@tr("每行一个URL，已存在的会跳过");font-size: 13px * Appearance.text-scale;color:Colors.muted;}
             if root.rs-url-batch: TextEdit {vertical-stretch:1;min-height:120px;read-only:root.busy;text<=>root.rs-urls;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:root.rs-url-batch ? 0 : 1;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-url-visible=false;Sheets.leave("rs-url-popup");}}Button {label:@tr("导入");primary:true;enabled:!root.busy && (root.rs-url-batch ? root.rs-urls!="" : root.rs-url!="");clicked=>{root.request("rule-set-import-url",root.rs-url-batch ? "" : root.rs-url-label,root.rs-url-batch ? "" : root.rs-url,root.rs-url-batch ? root.rs-urls : "","");}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.rs-url-visible=false;Sheets.leave("rs-url-popup");}}Button {label:@tr("导入");primary:true;enabled:!root.busy && (root.rs-url-batch ? root.rs-urls!="" : root.rs-url!="");clicked=>{if root.tab=="scripts" {
+                    root.request("script-import-url",root.rs-url,"","","");
+                    root.rs-url-visible=false;
+                    Sheets.leave("rs-url-popup");
+                } else {root.request("rule-set-import-url",root.rs-url-batch ? "" : root.rs-url-label,root.rs-url-batch ? "" : root.rs-url,root.rs-url-batch ? root.rs-urls : "","");}}}}
         }}
         BannerLayer { }
     }

@@ -4663,6 +4663,19 @@ impl Worker {
                 }
             };
             let mut next = self.settings.clone();
+            if done.importing {
+                // Resolve duplicate names at commit time: edits may have occurred
+                // while the file or URL was being read. Never select an import.
+                let mut script = done.original;
+                script.name = crate::custom_import::unique_label(&script.name, "脚本", |name| {
+                    next.config_resources.scripts.iter().any(|s| s.name == name)
+                });
+                script.content = std::sync::Arc::new(text);
+                script.last_update = crate::subscriptions::unix_now();
+                next.config_resources.scripts.push(script);
+                self.commit_configuration(next, self.store.profiles()?)?;
+                return Ok(true);
+            }
             if let Some(script) = next.config_resources.scripts.iter_mut().find(|s| {
                 s.id == done.original.id
                     && s.url == done.original.url
@@ -5836,6 +5849,11 @@ impl Worker {
             if !matches!(action, "icon-set-move" | "icon-set-sync" | "icon-record-delete") {
                 self.configuration_saved = self.configuration_saved.wrapping_add(1);
             }
+            return Ok(());
+        }
+        if matches!(action, "script-import-url" | "script-import-file") {
+            let location = args.first().context("读取脚本失败")?;
+            self.resource_downloads.import(location, action == "script-import-url")?;
             return Ok(());
         }
         if action == "script-update" || action == "script-update-all" {
