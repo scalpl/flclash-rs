@@ -1,7 +1,83 @@
-//! Background script resource updates. Each result retains its source/version guard.
+//! Automatic resource refresh and background script downloads. Each result retains its source/version guard.
 use crate::configuration::Script;
 use anyhow::{bail, Context, Result};
 use std::{collections::VecDeque, io::Read, sync::mpsc, time::Duration};
+// v0.9.6 providers/actions/resources.dart _due. Only remember IDs: an earlier
+// job may take minutes and the next resource can change or disappear meanwhile.
+#[derive(Default)]
+pub struct AutoUpdates {
+    pending: VecDeque<Pending>,
+}
+
+enum Pending {
+    Icons(String),
+    Script(String),
+    Rules(String),
+}
+
+pub enum Refresh {
+    Icons(crate::icon_sets::IconSet),
+    Script(Script),
+    Rules(String),
+}
+
+impl AutoUpdates {
+    pub fn active(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    pub fn scan(&mut self, icons: &crate::icon_sets::IconSets, resources: &crate::configuration::Resources) {
+        self.pending.clear();
+        self.pending.extend(icons.sets.iter().filter(|s| s.is_remote()).map(|s| Pending::Icons(s.id.clone())));
+        self.pending.extend(resources.scripts.iter().filter(|s| !s.url.is_empty()).map(|s| Pending::Script(s.id.clone())));
+        self.pending.extend(resources.rule_providers.iter().filter(|p| p.is_remote()).map(|p| Pending::Rules(p.id.clone())));
+    }
+
+    pub fn next(
+        &mut self,
+        icons: &crate::icon_sets::IconSets,
+        resources: &crate::configuration::Resources,
+        home: &std::path::Path,
+        connected: bool,
+        config: &serde_yaml::Value,
+        now: u64,
+    ) -> Option<Refresh> {
+        let (enabled, hours) = crate::tools::geo_update(config);
+        if !enabled {
+            self.pending.clear();
+            return None;
+        }
+        let due = |last: u64| last == 0 || last.saturating_add(hours * 3600) < now;
+        while let Some(item) = self.pending.pop_front() {
+            match item {
+                Pending::Icons(id) => {
+                    if let Some(set) = icons.sets.iter().find(|s| s.id == id && s.is_remote() && due(s.last_update)) {
+                        return Some(Refresh::Icons(set.clone()));
+                    }
+                }
+                Pending::Script(id) => {
+                    if let Some(script) = resources.scripts.iter().find(|s| s.id == id && !s.url.is_empty() && due(s.last_update)) {
+                        return Some(Refresh::Script(script.clone()));
+                    }
+                }
+                Pending::Rules(id) => {
+                    if !connected {
+                        // Rule providers are the final group. Never start an offline helper for a scheduled refresh.
+                        self.pending.clear();
+                        return None;
+                    }
+                    if let Some(provider) = resources.rule_providers.iter().find(|p| p.id == id && p.is_remote()) {
+                        if due(crate::rule_sets::updated(provider, home).unwrap_or_default()) {
+                            return Some(Refresh::Rules(id));
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
 pub struct Completed {
     pub original: Script,
     pub result: Result<String>,
@@ -12,26 +88,6 @@ pub struct Downloads {
     running: Option<(Script, mpsc::Receiver<Result<String>>)>,
 }
 impl Downloads {
-    /// ResourcesAction.autoUpdate uses the same geo toggle and hour interval.
-    pub fn enqueue_due(
-        &mut self,
-        scripts: &[Script],
-        config: &serde_yaml::Value,
-        now: u64,
-    ) -> Result<()> {
-        let (enabled, hours) = crate::tools::geo_update(config);
-        if !enabled {
-            return Ok(());
-        }
-        let interval = hours.saturating_mul(3600);
-        for script in scripts.iter().filter(|s| {
-            !s.url.is_empty()
-                && (s.last_update == 0 || s.last_update.saturating_add(interval) < now)
-        }) {
-            self.enqueue(script.clone())?;
-        }
-        Ok(())
-    }
     pub fn active(&self) -> bool {
         self.running.is_some() || !self.queued.is_empty()
     }
@@ -120,34 +176,65 @@ pub fn fetch(url: &str, proxy: Option<&str>) -> Result<String> {
 mod tests {
     use super::*;
     #[test]
-    fn auto_updates_follow_upstream_toggle_interval_and_skip_local_or_queued_scripts() {
-        let mut queue = Downloads::default();
-        let scripts = vec![
-            Script {
-                id: "local".into(),
-                ..Default::default()
-            },
-            Script {
-                id: "old".into(),
-                url: "https://example.invalid/old.js".into(),
-                last_update: 100,
-                ..Default::default()
-            },
-            Script {
-                id: "fresh".into(),
-                url: "https://example.invalid/fresh.js".into(),
-                last_update: 4000,
-                ..Default::default()
-            },
-        ];
-        queue
-            .enqueue_due(&scripts, &serde_yaml::Value::Null, 5000)
-            .unwrap();
-        assert!(queue.ids().is_empty());
-        let config = serde_yaml::from_str("geo-auto-update: true\ngeo-update-interval: 1").unwrap();
-        queue.enqueue_due(&scripts, &config, 5000).unwrap();
-        assert_eq!(queue.ids(), vec!["old"]);
-        queue.enqueue_due(&scripts, &config, 5000).unwrap();
-        assert_eq!(queue.ids(), vec!["old"]);
+    fn auto_refresh_rechecks_each_resource_before_dispatch() {
+        use crate::icon_sets::{IconSet, IconSets};
+        let mut auto = AutoUpdates::default();
+        let mut resources = crate::configuration::Resources::default();
+        let icons = IconSets {
+            sets: vec![IconSet { id: "i".into(), url: "https://example.invalid/icons".into(), ..Default::default() }],
+            ..Default::default()
+        };
+        let config = serde_yaml::from_str("geo-update-interval: 1").unwrap();
+        let home = std::path::Path::new(".");
+        for id in ["deleted", "refreshed", "changed", "boundary", "local"] {
+            resources.scripts.push(Script {
+                id: id.into(), url: "https://example.invalid/old".into(), last_update: 100, ..Default::default()
+            });
+        }
+        auto.scan(&icons, &resources);
+        assert!(matches!(auto.next(&icons, &resources, home, true, &config, 5000), Some(Refresh::Icons(_))));
+        resources.scripts.remove(0);
+        resources.scripts[0].last_update = 5000;
+        resources.scripts[1].url = "https://example.invalid/new".into();
+        resources.scripts[2].last_update = 1400;
+        resources.scripts[3].url.clear();
+        let Some(Refresh::Script(s)) = auto.next(&icons, &resources, home, true, &config, 5000) else { panic!() };
+        assert_eq!(s.url, "https://example.invalid/new");
+        let mut downloads = Downloads::default();
+        downloads.enqueue(s.clone()).unwrap();
+        downloads.enqueue(s).unwrap();
+        assert_eq!(downloads.ids(), ["changed"]);
+        assert!(auto.next(&icons, &resources, home, true, &config, 5000).is_none());
+        auto.scan(&icons, &resources);
+        let off = serde_yaml::from_str("geo-auto-update: false").unwrap();
+        assert!(auto.next(&icons, &resources, home, true, &off, 5000).is_none());
+        assert!(!auto.active());
+    }
+
+    #[test]
+    fn rule_refresh_requires_connection_and_checks_the_source_file_age() {
+        let mut auto = AutoUpdates::default();
+        let icons = crate::icon_sets::IconSets::default();
+        let mut resources = crate::configuration::Resources::default();
+        let config = serde_yaml::from_str("geo-update-interval: 1").unwrap();
+        let home = std::env::temp_dir().join(format!("flclash-due-{}", crate::configuration::fresh_id()));
+        resources.rule_providers.push(crate::rule_sets::RuleProvider {
+            id: "remote".into(), url: "https://example.invalid/rules".into(), ..Default::default()
+        });
+        let provider = &resources.rule_providers[0];
+        let path = provider.path(&home);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        for connected in [false, true] {
+            auto.scan(&icons, &resources);
+            let job = auto.next(&icons, &resources, &home, connected, &config, 5000);
+            assert_eq!(matches!(job, Some(Refresh::Rules(id)) if id == "remote"), connected);
+        }
+        auto.scan(&icons, &resources);
+        std::fs::write(path, "payload: []").unwrap();
+        let modified = crate::rule_sets::updated(provider, &home).unwrap();
+        assert!(auto.next(&icons, &resources, &home, true, &config, modified + 3600).is_none());
+        auto.scan(&icons, &resources);
+        assert!(matches!(auto.next(&icons, &resources, &home, true, &config, modified + 3601), Some(Refresh::Rules(_))));
+        std::fs::remove_dir_all(home).unwrap();
     }
 }

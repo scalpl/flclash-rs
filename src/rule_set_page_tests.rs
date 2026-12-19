@@ -187,6 +187,20 @@ fn shared_sets_sync_from_resources_and_reload_in_place() {
     assert_eq!(std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(), runtime, "no profile reload for a same-shape refresh");
     assert!(!row(&s, "remote").updating);
     assert_eq!(count("remote"), Some(2));
+    // ResourcesAction._due uses the source mtime even if the DB was updated just now.
+    let source = remote.path(&h.fixture.0.dir);
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+    std::fs::File::options().write(true).open(&source).unwrap().set_modified(old).unwrap();
+    let before = hits.load(std::sync::atomic::Ordering::SeqCst);
+    h.tool("geo-update", &["true", "1"]);
+    let refreshed = h.wait(|s| {
+        !s.error_message.is_empty() || (s.rule_set_updating.is_empty()
+            && hits.load(std::sync::atomic::Ordering::SeqCst) > before
+            && std::fs::metadata(&source).unwrap().modified().unwrap() > old)
+    });
+    assert!(refreshed.error_message.is_empty(), "{}", refreshed.error_message);
+    assert_eq!(count("remote"), Some(2));
+
 }
 
 /// resources.dart _GeoResourceItem: each geo file has its own link and sync,

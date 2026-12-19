@@ -966,7 +966,8 @@ pub fn find_process_mode(overrides: &serde_yaml::Value) -> &'static str {
 /// PatchClashConfig.geoAutoUpdate / geoUpdateInterval: (enabled, hours).
 pub fn geo_update(overrides: &serde_yaml::Value) -> (bool, u64) {
     let enabled = overrides["geo-auto-update"].as_bool().unwrap_or(true);
-    let hours = overrides["geo-update-interval"].as_u64().filter(|h| *h > 0).unwrap_or(24);
+    let hours = overrides["geo-update-interval"].as_u64()
+        .filter(|h| (1..=crate::resources::MAX_GEO_HOURS).contains(h)).unwrap_or(24);
     (enabled, hours)
 }
 
@@ -989,5 +990,8 @@ mod app_setting_tests {
         let off = serde_yaml::from_str("find-process-mode: off\ngeo-update-interval: 0").unwrap();
         assert_eq!(super::find_process_mode(&off), "strict");
         assert_eq!(super::geo_update(&off), (true, 24));
+        let invalid = serde_yaml::from_str("geo-update-interval: 18446744073709551615").unwrap();
+        super::apply_app_settings(&mut yaml, &invalid);
+        assert_eq!(yaml["geo-update-interval"], 24);
     }
 }

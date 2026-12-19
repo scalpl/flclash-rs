@@ -380,7 +380,7 @@ impl Jobs {
     }
     pub fn enqueue(&mut self, job: Job) {
         let same = |j: &Job| j == &job || (!job.id().is_empty() && j.id() == job.id());
-        if self.queued.iter().any(same) {
+        if self.running.as_ref().is_some_and(|(active, _)| active == &job) || self.queued.iter().any(same) {
             return;
         }
         self.queued.push_back(job);
@@ -539,6 +539,18 @@ mod tests {
         assert_eq!(sets.records.len(), MAX_RECORDS);
         assert_eq!(sets.records[0].url, "https://e.test/3.png");
         assert_eq!(sets.records.iter().filter(|r| r.url == "https://e.test/3.png").count(), 1);
+    }
+
+    #[test]
+    fn an_active_sync_is_not_queued_again_by_update_all() {
+        let set = IconSet { id: "1".into(), url: "https://example.invalid/a".into(), ..Default::default() };
+        let mut jobs = Jobs::default();
+        let (_send, receive) = std::sync::mpsc::channel();
+        jobs.running = Some((Job::Sync(set.clone()), receive));
+        jobs.enqueue(Job::Sync(set.clone()));
+        assert!(jobs.queued.is_empty());
+        jobs.enqueue(Job::Sync(IconSet { url: "https://example.invalid/b".into(), ..set }));
+        assert_eq!(jobs.queued.len(), 1);
     }
 
     #[test]

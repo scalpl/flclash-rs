@@ -65,16 +65,25 @@ pub fn geo_url_issue(url: &str) -> Option<&'static str> {
     crate::configuration::validate_url(url.trim()).is_err().then_some("必须为URL")
 }
 
+/// TextInputLimits.geoUpdateInterval (six decimal digits).
+pub const MAX_GEO_HOURS: u64 = 999_999;
+
 /// _updateInterval's validator.
 pub fn interval_issue(hours: &str) -> Option<&'static str> {
     let hours = hours.trim();
     if hours.is_empty() {
         return Some("自动更新间隔不能为空");
     }
+    if !hours.bytes().all(|c| c.is_ascii_digit()) {
+        return Some("自动更新间隔必须为数字");
+    }
+    if hours.len() > 6 {
+        return Some("自动更新间隔过长");
+    }
     match hours.parse::<u64>() {
         Err(_) => Some("自动更新间隔必须为数字"),
         Ok(0) => Some("自动更新间隔必须大于0"),
-        Ok(1_000_000..) => Some("自动更新间隔过长"),
+        Ok(n) if n > MAX_GEO_HOURS => Some("自动更新间隔过长"),
         Ok(_) => None,
     }
 }
@@ -163,6 +172,7 @@ pub fn rows(
     overrides: &serde_yaml::Value,
     resources: &crate::configuration::Resources,
     icon_sets: &[crate::icon_sets::IconSet],
+    modules: &crate::mitm::manager::View,
     updating: Updating,
 ) -> Vec<ResourceRow> {
     let sized = |path: &Path| {
@@ -214,6 +224,16 @@ pub fn rows(
             .map(|s| row(format!("script:{}", s.id), &s.name, &s.url, crate::api::bytes(s.content.len() as u64), Some(s.last_update), updating.scripts.contains(&s.id)))
             .collect(),
     );
+    section(
+        "模块",
+        modules.modules.iter().filter_map(|module| {
+            let url = module.url.as_deref().filter(|url| !url.is_empty())?;
+            let last = chrono::DateTime::parse_from_rfc3339(&module.last_update_time)
+                .ok().map(|date| date.timestamp().max(0) as u64);
+            Some(row(format!("module:{}", module.id), &module.name, url, String::new(), last,
+                modules.updating.contains(&module.id)))
+        }).collect(),
+    );
     out
 }
 
@@ -252,6 +272,9 @@ mod tests {
         assert_eq!(interval_issue("x"), Some("自动更新间隔必须为数字"));
         assert_eq!(interval_issue("0"), Some("自动更新间隔必须大于0"));
         assert_eq!(interval_issue("12"), None);
+        assert_eq!(interval_issue("+1"), Some("自动更新间隔必须为数字"));
+        assert_eq!(interval_issue("0000001"), Some("自动更新间隔过长"));
+        assert_eq!(interval_issue("999999"), None);
         let saved = serde_yaml::from_str("geox-url: {asn: 'https://example.invalid/asn'}").unwrap();
         assert_eq!(geo_url(&saved, &GEO[1]), "https://example.invalid/asn");
         assert_eq!(geo_url(&saved, &GEO[0]), GEO[0].url);

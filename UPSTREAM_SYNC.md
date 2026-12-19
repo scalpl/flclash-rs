@@ -680,3 +680,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - FlClash `v0.9.6:lib/views/tools.dart`、`lib/ui/list_item.dart` 和 Prism `be311026:lib/{list,list_row,list_row_separator,list_leading_style,list_leading_space,metrics,typography,shape}.dart` 对应 `ui/grouped-list.slint` 的 `ListSection` 和 `ListRow`。入口和回调在 `ui/app.slint`。普通行使用 22px 图标，按图标留白对齐；填充模式为 30px 底板和 20px 图标。行高按正文高度加 31px，最小 44px。组间距 35px，标题下 6px。
 - `ListItem.options` 的语言选择以行右侧为锚点，`icons/picker.svg` 来自 Prism `lib/icons/glyphs.dart:picker`。保留既有 locale 的保存和翻译逻辑。菜单使用 Slint PopupWindow 与 ScrollView，未移植原版弹出动画。工具页保留规则、DNS 查询、内核连接入口，去掉额外行尾说明和迁移提示。
 - 验证入口为 `--render-theme-preview`、`--render-navigation-preview` 和 `--render-language-preview`。其他设置页仍有旧式行组件。
+
+### 2026-12-19 资源刷新与远程模块
+
+- v0.9.6 的 lib/bootstrap.dart 和 lib/application.dart 对应 src/worker.rs 的首次资源扫描和 20 分钟检查周期。lib/providers/actions/resources.dart 的 _due、_isDue 对应 src/resource_downloads.rs 的 AutoUpdates。只排入 ID，前一项结束后重读下一项，按当前设置和更新时间选取。规则集检查 src/rule_sets.rs 的 updated 源文件时间，继续使用原有编译、重载和缺文件修复逻辑。
+- lib/common/input_limits.dart 的 geoUpdateInterval 对应 src/resources.rs 的间隔校验。src/tools.rs 的 geo_update 统一处理缺省或越界的小时数，回退到 24 小时。src/mitm/manager.rs 沿用独立扫描，缺失文件的修复不受刷新间隔影响。
+- lib/views/resources.dart 的 _ModuleItem 和 ResourcesAction.updateAll 对应 src/resources.rs 的模块分组、src/worker.rs 的 update-resource / update-resources 和 Manager::sync_resources。仅列远程来源。单项更新走既有确认流程，批量更新的待确认项由原有入口逐个处理。
+- 定向测试名为 auto_refresh_rechecks_each_resource_before_dispatch、rule_refresh_requires_connection_and_checks_the_source_file_age、resources_only_queue_remote_modules_once_and_show_progress、an_active_sync_is_not_queued_again_by_update_all。

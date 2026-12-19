@@ -339,6 +339,7 @@ struct Worker {
     rule_set_reply_revision: u64,
     rule_set_reply: Vec<String>,
     resource_downloads: crate::resource_downloads::Downloads,
+    auto_resources: crate::resource_downloads::AutoUpdates,
     last_resource_scan: Instant,
     configuration_targets: Vec<String>,
     configuration_exits: crate::configuration::ExitContext,
@@ -572,7 +573,8 @@ pub fn run(
         rule_set_reply_revision: 0,
         rule_set_reply: Vec::new(),
         resource_downloads: Default::default(),
-        last_resource_scan: Instant::now(),
+        auto_resources: Default::default(),
+        last_resource_scan: Instant::now() - crate::subscriptions::CHECK_INTERVAL,
         configuration_targets: Vec::new(),
         configuration_exits: Default::default(),
         configuration_profile_id: String::new(),
@@ -1763,7 +1765,7 @@ impl Worker {
                     self.usage_action("open", "")?;
                 }
                 self.page = page;
-                if page == 20 || (matches!(page, 11 | 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
+                if page == 20 || (matches!(page, 11 | 12 | 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
                 }
                 if matches!(page, 11 | 18) {
@@ -3775,6 +3777,11 @@ impl Worker {
                     self.load_resources()?;
                     return Ok(());
                 }
+                if kind == "module" {
+                    self.mitm_modules.sync_resources(Some(name.parse()?))?;
+                    self.load_resources()?;
+                    return Ok(());
+                }
                 if kind == "script" {
                     let script = self.settings.config_resources.scripts.iter().find(|s| s.id == name).context("脚本已删除")?;
                     self.resource_downloads.enqueue(script.clone())?;
@@ -4599,33 +4606,52 @@ impl Worker {
         }
         self.put_icon_sets(next)
     }
+    // ResourcesAction._due: read each resource only when the previous job has
+    // settled. Manual jobs take priority and retain their own progress reporting.
+    fn schedule_resource_refresh(&mut self) -> Result<bool> {
+        use crate::resource_downloads::Refresh;
+        if self.core_starting || self.resource_downloads.active() || self.icon_set_jobs.active()
+            || self.rule_set_compiles.active() || self.resource_batch.is_some()
+        {
+            return Ok(false);
+        }
+        if !self.auto_resources.active() {
+            if self.last_resource_scan.elapsed() < crate::subscriptions::CHECK_INTERVAL {
+                return Ok(false);
+            }
+            self.last_resource_scan = Instant::now();
+            self.auto_resources.scan(&self.icon_sets, &self.settings.config_resources);
+        }
+        if !self.auto_resources.active() {
+            return Ok(false);
+        }
+        let config = match crate::tools::overrides(&self.store).and_then(|text| crate::tools::parse_overrides(&text)) {
+            Ok(config) => config,
+            Err(error) => {
+                // Do not re-read a malformed file on every worker tick.
+                self.auto_resources = Default::default();
+                return Err(error);
+            }
+        };
+        match self.auto_resources.next(
+            &self.icon_sets, &self.settings.config_resources, &self.store.dir,
+            self.connected, &config, crate::subscriptions::unix_now(),
+        ) {
+            Some(Refresh::Icons(set)) => self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set)),
+            Some(Refresh::Script(script)) => self.resource_downloads.enqueue(script)?,
+            Some(Refresh::Rules(id)) => self.rule_set_compiles.enqueue(&id, true),
+            None => return Ok(false),
+        }
+        Ok(true)
+    }
+
     fn tick_resource_downloads(&mut self) -> Result<bool> {
         let before = self.resource_downloads.ids();
-        if self.last_resource_scan.elapsed() >= crate::subscriptions::CHECK_INTERVAL
-            && !self.resource_downloads.active()
-        {
-            self.last_resource_scan = Instant::now();
-            let config = crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?;
-            self.resource_downloads.enqueue_due(
-                &self.settings.config_resources.scripts,
-                &config,
-                crate::subscriptions::unix_now(),
-            )?;
-            if let (true, hours) = crate::tools::geo_update(&config) {
-                let interval = hours.saturating_mul(3600);
-                let now = crate::subscriptions::unix_now();
-                for set in self.icon_sets.sets.iter().filter(|s| s.is_remote() && s.last_update.saturating_add(interval) < now) {
-                    self.icon_set_jobs.enqueue(crate::icon_sets::Job::Sync(set.clone()));
-                }
-            }
+        let scheduled = self.schedule_resource_refresh()?;
+        if !self.resource_downloads.active() {
+            return Ok(scheduled);
         }
-        let proxy = if self.child.is_some() {
-            self.settings
-                .managed_port
-                .map(|p| format!("http://127.0.0.1:{p}"))
-        } else {
-            None
-        };
+        let proxy = self.local_proxy();
         if let Some(done) = self.resource_downloads.tick(proxy) {
             let text = match done.result {
                 Ok(text) => text,
@@ -4645,7 +4671,7 @@ impl Worker {
             }
             return Ok(true);
         }
-        Ok(before != self.resource_downloads.ids())
+        Ok(scheduled || before != self.resource_downloads.ids())
     }
     /// What the proxy takes from the enabled modules and the MITM options:
     /// skipServerCertVerify covers every host, and TLS passes through unless
@@ -5488,12 +5514,26 @@ impl Worker {
         };
         let before = self.mitm_modules.view();
         self.mitm_modules.set_tasks_available(self.settings.mitm.enable && self.mitm.is_some());
-        let changed = self.mitm_modules.tick(
+        let result = self.mitm_modules.tick(
             proxy,
             self.settings.mitm.enable,
             &config,
             crate::subscriptions::unix_now(),
-        )? || before.revision != self.mitm_modules.view().revision;
+        );
+        let after = self.mitm_modules.view();
+        let changed = match result {
+            Ok(updated) => updated || before.revision != after.revision,
+            Err(error) => {
+                if let Some(id) = before.updating.iter().find(|id| !after.updating.contains(id)) {
+                    let key = format!("module:{id}");
+                    if self.in_resource_batch(&key) {
+                        let name = before.modules.iter().find(|m| m.id == *id).map_or("模块", |m| m.name.as_str());
+                        return self.resource_failed(&key, name, error);
+                    }
+                }
+                return Err(error);
+            }
+        };
         if changed {
             if before.modules != self.mitm_modules.view().modules {
                 self.apply_module_changes()?;
@@ -5501,7 +5541,6 @@ impl Worker {
                     self.refresh_mitm();
                 }
             }
-            let view = self.mitm_modules.view();
         }
         Ok(changed)
     }
@@ -6740,6 +6779,7 @@ impl Worker {
             &overrides,
             &self.settings.config_resources,
             &self.icon_sets.sets,
+            &self.mitm_modules.view(),
             crate::resources::Updating {
                 geo: &self.geo_updates,
                 icon_sets: self.icon_set_jobs.ids(),
@@ -6780,8 +6820,16 @@ impl Worker {
             self.rule_set_compiles.enqueue(&set.id, true);
         }
         for script in self.settings.config_resources.scripts.iter().filter(|s| !s.url.is_empty()) {
-            ids.insert(format!("script:{}", script.id));
-            self.resource_downloads.enqueue(script.clone())?;
+            match self.resource_downloads.enqueue(script.clone()) {
+                Ok(()) => { ids.insert(format!("script:{}", script.id)); }
+                Err(error) => failures.push(Failure { label: script.name.clone(), message: error.to_string() }),
+            }
+        }
+        if self.store.dir.join("mitm/modules.json").is_file() {
+            match self.mitm_modules.sync_resources(None) {
+                Ok(modules) => ids.extend(modules.into_iter().map(|id| format!("module:{id}"))),
+                Err(error) => failures.push(Failure { label: "模块".into(), message: error.to_string() }),
+            }
         }
         self.resource_batch = Some((ids, failures));
         self.emit_due = true;
@@ -6805,7 +6853,9 @@ impl Worker {
             || self.rule_set_compiles.active()
             || self.resource_downloads.active()
             || crate::resources::files().any(|g| self.geo_updates.updating(g.name));
-        if self.resource_batch.is_none() || busy {
+        if self.resource_batch.is_none() || busy
+            || self.mitm_modules.view().updating.iter().any(|id| self.in_resource_batch(&format!("module:{id}")))
+        {
             return;
         }
         let (_, failures) = self.resource_batch.take().unwrap_or_default();

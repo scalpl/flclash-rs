@@ -707,6 +707,26 @@ impl Manager {
         }
         self.refresh()
     }
+    /// resources.dart: single sync offers review immediately. Batch updates
+    /// retain pending consent instead of replacing one prompt with another.
+    pub fn sync_resources(&mut self, only: Option<i64>) -> Result<Vec<i64>> {
+        let mut ids = Vec::new();
+        for row in self.repo()?.list()? {
+            if only.is_some_and(|id| row.id != id) || row.url.as_deref().is_none_or(str::is_empty) {
+                continue;
+            }
+            ids.push(row.id);
+            if !self.view.updating.contains(&row.id) {
+                self.queue_job(row, false, only.is_none())?;
+            }
+        }
+        if only.is_some() && ids.is_empty() {
+            bail!("远程模块已不存在");
+        }
+        self.refresh()?;
+        Ok(ids)
+    }
+
     fn queue_update(&mut self, row: Module, resources_only: bool) -> Result<()> {
         self.queue_job(row, resources_only, false)
     }
@@ -748,10 +768,8 @@ impl Manager {
             self.scan = Instant::now();
             if enabled && self.data.join("mitm/modules.json").is_file() {
                 let repo = self.repo()?;
-                let interval = config["geo-update-interval"]
-                    .as_u64()
-                    .unwrap_or(24)
-                    .saturating_mul(3600);
+                let (automatic, hours) = crate::tools::geo_update(config);
+                let interval = hours * 3600;
                 for row in repo.list()? {
                     let has_text = repo.read(row.id).is_ok();
                     if row.url.is_none() && !has_text {
@@ -766,7 +784,7 @@ impl Manager {
                         .ok()
                         .map(|d| d.timestamp().max(0) as u64)
                         .unwrap_or(0);
-                    let due = config["geo-auto-update"].as_bool() == Some(true)
+                    let due = automatic
                         && row.url.is_some()
                         && last.saturating_add(interval) < now;
                     if missing || due {
@@ -971,6 +989,38 @@ mod inline_script_tests {
         let (key, name) = row.resources.first_key_value().unwrap();
         assert!(key.starts_with(module::INLINE_RESOURCE));
         std::fs::read_to_string(data.join("mitm/resources").join(name)).unwrap()
+    }
+
+    #[test]
+    fn resources_only_queue_remote_modules_once_and_show_progress() {
+        let fixture = Fixture::new();
+        let home = &fixture.0.dir;
+        let mut manager = Manager::new(home.clone());
+        let mut repo = manager.repo().unwrap();
+        let local = new_module("local".into(), None);
+        let remote = new_module("remote".into(), Some("https://example.invalid/module.yaml".into()));
+        for row in [&local, &remote] {
+            repo.create(row.clone(), "rules: ['DOMAIN,example.invalid,DIRECT']", Default::default(), false, false).unwrap();
+        }
+        assert!(manager.sync_resources(Some(local.id)).is_err());
+        assert_eq!(manager.sync_resources(None).unwrap(), [remote.id]);
+        manager.sync_resources(Some(remote.id)).unwrap();
+        assert_eq!(manager.queue.len(), 1);
+        assert!(manager.queue[0].background);
+        let view = manager.view();
+        let rows = crate::resources::rows(home, &serde_yaml::Value::Null, &Default::default(), &[], &view,
+            crate::resources::Updating {
+                geo: &Default::default(), scripts: vec![], icon_sets: vec![], rule_sets: vec![],
+            });
+        let modules: Vec<_> = rows.iter().filter(|r| r.id.starts_with("module:")).collect();
+        assert_eq!(modules.len(), 1);
+        assert_eq!(modules[0].section, "模块");
+        assert_eq!(modules[0].title, "remote");
+        assert!(modules[0].updating && !modules[0].editable && modules[0].chip.is_empty());
+        manager.queue.clear();
+        manager.refresh().unwrap();
+        manager.sync_resources(Some(remote.id)).unwrap();
+        assert!(!manager.queue[0].background);
     }
 
     /// 'a script a module carries in its text is written out', then follows an
