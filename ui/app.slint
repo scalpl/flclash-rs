@@ -1152,6 +1152,7 @@ component RequestRecords inherits Rectangle {
 }
 
 component ProxyPane inherits VerticalLayout {
+    in property <bool> searching;
     in property <bool> busy;
     in property <bool> connected;
     in property <bool> selected-selectable;
@@ -1181,7 +1182,7 @@ component ProxyPane inherits VerticalLayout {
     callback tool-action(string,string,string,string,string);
                 vertical-stretch: 1;
                 spacing: 12px;
-                if root.proxy-layout == "标签页": tabs-row := Rectangle { height: 40px;
+                if root.proxy-layout == "标签页" && root.proxy-groups.length > 0: tabs-row := Rectangle { height: 40px;
                     property <bool> has-more: tabs-content.width > self.width + 1px;
                     tabs-scroll := Flickable { mouse-drag-pan-enabled: true; x: 0px; y: 2px; width: parent.width - (tabs-row.has-more ? 44px : 0px); height: 36px; content-width: tabs-content.width; content-height: 36px;
                         tabs-content := HorizontalLayout { x: 0px; y: 0px; width: self.preferred-width; height: 36px; spacing: 8px;
@@ -1222,13 +1223,13 @@ component ProxyPane inherits VerticalLayout {
                         Tooltip { text: @markdown("选择策略组"); }
                     }
                 }
-                if root.proxy-groups.length == 0: Caption { text: root.busy ? @tr("正在加载策略组…") : root.connected ? @tr("当前模式没有可显示策略组") : @tr("连接内核后显示策略组"); }
+                if root.proxy-groups.length == 0: Caption { text: root.searching && root.connected ? @tr("没有匹配节点") : root.busy ? @tr("正在加载策略组…") : root.connected ? @tr("当前模式没有可显示策略组") : @tr("连接内核后显示策略组"); }
                 if root.proxy-layout == "标签页": tab-scroll := ScrollView {
                     vertical-stretch:1;content-height:root.proxy-scroll-range + root.foot;content-y <=> root.proxy-scroll-y;
                     in property <int> location: root.locate-nonce;
                     changed location => { if root.proxy-target-y >= 0 { self.content-y = -root.proxy-target-y * 1px; } }
                     scroll := Rectangle { x: 0px; y: 0px; width: parent.width; height:root.proxy-tab-height*1px;
-                        if root.nodes.length == 0: Caption { text: @tr("当前策略组没有匹配节点"); }
+                        if root.proxy-groups.length > 0 && root.nodes.length == 0: Caption { text: @tr("当前策略组没有匹配节点"); }
                         ProxyGrid { x: 0px; y: 0px; width: parent.width; height: parent.height; nodes: root.nodes; columns: root.node-columns; extent: root.proxy-node-extent * 1px; card-size: root.proxy-card; busy: root.busy || !root.connected; selectable: root.selected-selectable;
                             choose(name) => { root.tool-action("group-choose", root.selected-group, name, "", ""); } test(name) => { root.test-node(root.selected-group,name); }
                         }
@@ -2985,6 +2986,7 @@ export component AppWindow inherits Window {
             }
 
             if root.page == 1: ProxyPane {
+                    searching: root.search != "";
                     foot : root.foot;
                     busy : root.busy;
                     connected : root.connected;
@@ -4170,6 +4172,7 @@ export component AppWindow inherits Window {
                     IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭代理选择器");clicked=>{root.close-proxy-picker();}}
                 }
                 ProxyPane {
+                    searching: root.search != "";
                     busy : root.busy;
                     connected : root.connected;
                     selected-selectable : root.selected-selectable;

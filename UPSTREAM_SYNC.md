@@ -38,6 +38,10 @@
 
 自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
 
+## 2026-12-19 搜索跟进
+
+对照 v0.9.6 的 lib/common/proxy_index.dart、lib/providers/state/proxies.dart 和 lib/providers/actions/proxies.dart。src/proxies.rs 缓存最近 16 层查询前缀对应的组内序号。src/worker.rs 每次替换代理数据都要丢弃旧缓存，即使组名相同，节点顺序和类型也可能变化。维护时同时核对代理页、仪表盘选组和测速范围。
+
 ## 跟进步骤
 
 1. 保留现有基线，获取目标版本到单独的参考目录；记录目标提交和子模块提交。先阅读上述入口的差异，再扩展检查其调用方和数据模型。

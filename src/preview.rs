@@ -6187,6 +6187,32 @@ pub fn render_proxy_regression(dir: &Path) -> Result<(), Box<dyn std::error::Err
     let all = serde_json::Value::Object(all);
     let nodes = crate::proxies::nodes(&all, "Large", &Default::default(), "");
     assert_eq!(nodes.len(), 1103, "node projection must not truncate");
+    app.set_proxy_layout("标签页".into());
+    app.set_proxy_search_open(true);
+    app.set_search("not-found".into());
+    crate::apply_proxy_groups(&app, vec![]);
+    frame(&app, &surface, dir, "proxy-search-empty")?;
+    surface.set_size(PhysicalSize::new(780, 680));
+    app.set_search("SHADOW   1102".into());
+    let found = crate::proxies::nodes(&all, "Large", &Default::default(), "SHADOW   1102");
+    assert_eq!(found.len(), 1);
+    app.set_nodes(ModelRc::new(VecModel::from(found.clone())));
+    app.set_selected_group("Large".into());
+    crate::apply_proxy_groups(&app, vec![crate::proxies::Group {
+        icon: String::new(),
+        name: "Large".into(),
+        kind: "Selector".into(),
+        now: "Node 1102".into(),
+        count: 1,
+        expanded: true,
+        selectable: true,
+        initial: "L".into(),
+        nodes: found,
+    }]);
+    frame(&app, &surface, dir, "proxy-search-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_search("".into());
+    app.set_proxy_search_open(false);
     let actions = Rc::new(std::cell::RefCell::new(Vec::new()));
     let capture = actions.clone();
     app.on_tool_action(move |kind, _, name, _, _| {

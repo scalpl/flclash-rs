@@ -1313,6 +1313,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let weak = window.as_weak();
     window.on_search_changed(move |search| {
         if let Some(window) = weak.upgrade() {
+            if window.get_page() == 1 || window.get_proxy_picker_open() {
+                window.set_proxy_scroll_y(0.0);
+            }
             if window.get_page() == 1 && !window.get_proxy_picker_open() {
                 window.set_proxy_page_query(search.clone());
             }
@@ -2041,7 +2044,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let current_groups = window.get_groups();
                 let updated_groups = ui_models::sync(
                     &current_groups,
-                    s.groups.into_iter().map(SharedString::from).collect(),
+                    s.proxy_groups.iter().map(|g| SharedString::from(g.name.as_str())).collect(),
                 );
                 if updated_groups != current_groups {
                     window.set_groups(updated_groups);

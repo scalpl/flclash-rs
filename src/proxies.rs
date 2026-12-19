@@ -133,8 +133,95 @@ fn state(all: &Value, name: &str) -> (Option<u64>, bool) {
     }
     (None, group)
 }
+/// v0.9.6 common/proxy_index.dart. A frame stores positions, never full
+/// node rows or delay data. The worker resets it when replacing the source.
+type Positions = std::collections::HashMap<String, Vec<usize>>;
+
+#[derive(Default)]
+pub struct SearchCache {
+    source: Vec<String>,
+    stack: Vec<(String, Positions)>,
+}
+
+fn member_names<'a>(all: &'a Value, group: &str) -> &'a [Value] {
+    all[group]["all"].as_array().map_or(&[], Vec::as_slice)
+}
+
+fn matching_positions(all: &Value, group: &str, query: &str, base: Option<&[usize]>) -> Vec<usize> {
+    let names = member_names(all, group);
+    let terms: Vec<_> = query.split_whitespace().collect();
+    let matches = |&i: &usize| {
+        let Some(name) = names[i].as_str() else { return false };
+        let kind = all[name]["type"].as_str().unwrap_or("");
+        let name = name.to_lowercase();
+        let kind = kind.to_lowercase();
+        terms.iter().all(|&term| name.contains(term) || kind.contains(term))
+    };
+    match base {
+        Some(indices) => indices.iter().copied().filter(matches).collect(),
+        None => (0..names.len()).filter(matches).collect(),
+    }
+}
+
+pub fn matching_names<'a>(all: &'a Value, group: &str, positions: Option<&[usize]>) -> Vec<&'a str> {
+    let names = member_names(all, group);
+    match positions {
+        Some(indices) => indices.iter().filter_map(|&i| names[i].as_str()).collect(),
+        None => names.iter().filter_map(Value::as_str).collect(),
+    }
+}
+
+pub fn group_query(all: &Value, group: &str, text: &str) -> Option<Vec<usize>> {
+    (!text.trim().is_empty()).then(|| matching_positions(all, group, &text.to_lowercase(), None))
+}
+
+pub fn displayed_group<'a>(preferred: &'a str, groups: &'a [String], hits: Option<&Positions>) -> &'a str {
+    match hits {
+        Some(rows) if !rows.contains_key(preferred) => groups
+            .iter()
+            .find(|name| rows.contains_key(*name))
+            .map_or("", String::as_str),
+        _ => preferred,
+    }
+}
+
+impl SearchCache {
+    pub fn filter(&mut self, all: &Value, groups: &[String], text: &str) -> Option<&Positions> {
+        let query = text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+        if query.is_empty() {
+            return None;
+        }
+        if self.source != groups {
+            self.source = groups.to_vec();
+            self.stack.clear();
+        }
+        while self.stack.last().is_some_and(|(prefix, _)| !query.starts_with(prefix)) {
+            self.stack.pop();
+        }
+        if !self.stack.last().is_some_and(|(previous, _)| previous == &query) {
+            let base = self.stack.last().map(|(_, rows)| rows);
+            let mut found = Positions::new();
+            for group in groups {
+                let prior = base.and_then(|rows| rows.get(group));
+                if base.is_some() && prior.is_none() {
+                    continue;
+                }
+                let indices = matching_positions(all, group, &query, prior.map(Vec::as_slice));
+                if !indices.is_empty() {
+                    found.insert(group.clone(), indices);
+                }
+            }
+            if self.stack.len() == 16 {
+                self.stack.remove(0);
+            }
+            self.stack.push((query, found));
+        }
+        self.stack.last().map(|(_, rows)| rows)
+    }
+}
+
 pub fn nodes(all: &Value, group: &str, settings: &Settings, query: &str) -> Vec<NodeRow> {
-    nodes_impl(all, group, settings, query, None, None, None, false)
+    nodes_impl(all, group, settings, group_query(all, group, query).as_deref(), None, None, None, false)
 }
 #[cfg(test)]
 pub fn nodes_with_delays(
@@ -145,43 +232,25 @@ pub fn nodes_with_delays(
     delays: &crate::delay::State,
     pending: Option<&str>,
 ) -> Vec<NodeRow> {
-    nodes_impl(
-        all,
-        group,
-        settings,
-        query,
-        Some(delays),
-        pending,
-        None,
-        false,
-    )
+    nodes_impl(all, group, settings, group_query(all, group, query).as_deref(), Some(delays), pending, None, false)
 }
 pub fn nodes_with_context(
     all: &Value,
     group: &str,
     settings: &Settings,
-    query: &str,
+    positions: Option<&[usize]>,
     delays: &crate::delay::State,
     pending: Option<&str>,
     fixed: Option<&str>,
     custom: bool,
 ) -> Vec<NodeRow> {
-    nodes_impl(
-        all,
-        group,
-        settings,
-        query,
-        Some(delays),
-        pending,
-        fixed,
-        custom,
-    )
+    nodes_impl(all, group, settings, positions, Some(delays), pending, fixed, custom)
 }
 fn nodes_impl(
     all: &Value,
     group: &str,
     settings: &Settings,
-    query: &str,
+    positions: Option<&[usize]>,
     delays: Option<&crate::delay::State>,
     pending: Option<&str>,
     fixed: Option<&str>,
@@ -202,20 +271,7 @@ fn nodes_impl(
         pending
     }
     .unwrap_or_else(|| all[group]["now"].as_str().unwrap_or(""));
-    let query = query.to_lowercase();
-    let mut names: Vec<&str> = all[group]["all"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|name| {
-            query.split_whitespace().all(|q| {
-                format!("{} {}", name, all[*name]["type"].as_str().unwrap_or(""))
-                    .to_lowercase()
-                    .contains(q)
-            })
-        })
-        .collect();
+    let mut names = matching_names(all, group, positions);
     if settings.hide_timeouts {
         let filtered: Vec<_> = names
             .iter()
@@ -361,7 +417,7 @@ mod tests {
         let all = serde_json::json!({"g":{"type":"URLTest","now":"a","fixed":"b","all":["a","b","DIRECT","nested"]},"a":{"type":"Shadowsocks"},"b":{"type":"Shadowsocks","providerName":"subscription"},"DIRECT":{"type":"Direct"},"nested":{"type":"Selector","all":["a"]}});
         let settings = Settings::default();
         let delays = crate::delay::State::default();
-        let rows = nodes_with_context(&all, "g", &settings, "", &delays, None, None, true);
+        let rows = nodes_with_context(&all, "g", &settings, None, &delays, None, None, true);
         assert!(rows[0].selected && !rows[0].pinned && !rows[0].importable);
         assert!(!rows[1].selected && rows[1].pinned && rows[1].importable);
         assert!(!rows[2].importable && !rows[3].importable);
@@ -369,7 +425,7 @@ mod tests {
             &all,
             "g",
             &settings,
-            "",
+            None,
             &delays,
             Some("a"),
             Some("b"),
@@ -381,7 +437,7 @@ mod tests {
             &all,
             "g",
             &settings,
-            "",
+            None,
             &delays,
             Some(""),
             Some("b"),
@@ -403,6 +459,34 @@ mod tests {
     }
     use super::*;
     use serde_json::json;
+    #[test]
+    fn search_narrows_and_restores_groups_in_source_order() {
+        let all = json!({
+            "A":{"all":["Tokyo","Paris"]}, "B":{"all":["Paris"]},
+            "Tokyo":{"type":"Shadowsocks"}, "Paris":{"type":"Shadowsocks"}
+        });
+        let mut groups = vec!["B".to_string(), "A".to_string()];
+        let mut cache = SearchCache::default();
+        let rows = cache.filter(&all, &groups, "shadow").unwrap();
+        assert_eq!(rows["A"], [0, 1]);
+        assert_eq!(displayed_group("C", &groups, Some(rows)), "B");
+        let rows = cache.filter(&all, &groups, " SHADOW   tok ").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows["A"], [0]);
+        assert_eq!(displayed_group("B", &groups, Some(rows)), "A");
+        assert!(cache.filter(&all, &groups, "shadow tokz").unwrap().is_empty());
+        assert_eq!(cache.filter(&all, &groups, "shadow").unwrap().len(), 2);
+        assert_eq!(cache.stack.len(), 1);
+        groups.reverse();
+        let rows = cache.filter(&all, &groups, "shadow").unwrap();
+        assert_eq!(displayed_group("C", &groups, Some(rows)), "A");
+        for n in 1..25 {
+            cache.filter(&all, &groups, &"x".repeat(n));
+        }
+        assert_eq!(cache.stack.len(), 16);
+        assert!(cache.filter(&all, &groups, "  ").is_none());
+    }
+
     #[test]
     fn timeout_filter_keeps_selected_groups_unprobed_and_rejects_like_upstream() {
         let all = json!({"g":{"now":"selected","all":["selected","failed","unknown","REJECT","nested","fast"]},"selected":{"type":"Shadowsocks","history":[{"delay":0}]},"failed":{"type":"Shadowsocks","history":[{"delay":0}]},"unknown":{"type":"Shadowsocks"},"REJECT":{"type":"Reject","history":[{"delay":0}]},"nested":{"all":["failed"],"now":"failed"},"fast":{"type":"Shadowsocks","history":[{"delay":20}]}});

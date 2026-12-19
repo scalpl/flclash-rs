@@ -23,6 +23,13 @@ MITM 的界面与协议在原仓库中存在，但该开源提交的 `core/metho
 
 验证入口：`--render-proxy-regression OUTDIR` 使用 1103 个合成节点，三种布局分别滚动并实际点击最后节点，同时渲染排队 / 运行图标；`worker::proxy_regressions` 使用隔离控制器，验证慢内存流不阻塞连接及缓存切页、慢测速不阻塞切组、不同 URL 的结果隔离。全部为离屏 / 测试配置，不操作用户桌面或生产节点。
 
+## 2026-12-19 代理搜索（v0.9.6）
+
+- 搜索节点名和类型，忽略大小写，多个词需全部命中。每个词可以命中不同字段。组名不参与匹配。
+- 标签页、下拉菜单和分组列表只展示命中组，组内数量按搜索结果计算。先筛选关键词，再应用隐藏超时设置。组测速使用搜索范围。
+- 当前组未命中时临时选取首个命中组。定位使用当前显示组。清空关键词后恢复先前的组，手动切换仍会保存。零命中保留侧栏代理入口。
+- 使用 --render-proxy-regression 生成 proxy-search-empty、proxy-search-narrow 以及三种布局的 1103 节点首尾帧。离屏数据均为模拟节点。
+
 ## 0.10.0 按配置恢复策略组状态
 
 - 对应 `models/profile.dart` 的 `currentGroupName`、`selectedMap`、`unfoldSet` 及 `providers/actions/proxies.dart` 的更新 / 失败回滚。Rust 在每份 Profile 中保存独立的当前组、展开组和手动选择；使用最新元数据更新，避免覆盖订阅设置。旧 JSON 缺失字段按空状态读取，本项目 ZIP 备份自动随 Profile 往返。

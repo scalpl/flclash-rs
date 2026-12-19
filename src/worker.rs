@@ -434,6 +434,7 @@ struct Worker {
     group: String,
     search: String,
     proxy_query: String,
+    proxy_search: std::cell::RefCell<crate::proxies::SearchCache>,
     proxies: Value,
     configs: Value,
     connections: Value,
@@ -674,6 +675,7 @@ pub fn run(
         group: String::new(),
         search: String::new(),
         proxy_query: String::new(),
+        proxy_search: Default::default(),
         proxies: Value::Null,
         configs: Value::Null,
         connections: Value::Null,
@@ -1517,6 +1519,7 @@ impl Worker {
         self.forced_picks.insert(group.into(), value.into());
         self.probes.picked();
         self.proxies = api.get(&["proxies"])?;
+        *self.proxy_search.get_mut() = Default::default();
         let changed = response["changed"].as_bool().unwrap_or_else(|| {
             self.proxies["proxies"][group]["now"].as_str().unwrap_or("") != old_actual
         });
@@ -1735,6 +1738,7 @@ impl Worker {
                 self.previous = None;
                 self.connected = false;
                 self.proxies = Value::Null;
+                *self.proxy_search.get_mut() = Default::default();
                 self.connections = Value::Null;
                 self.rules = Value::Null;
                 self.poll()?;
@@ -1834,7 +1838,7 @@ impl Worker {
                 }
             }
             Command::Choose(name) => {
-                self.queue_proxy(&self.group.clone(), &name)?;
+                self.queue_proxy(&self.displayed_group(), &name)?;
             }
             Command::AgeKey(id, key) => {
                 let Some(mut profile) = self.age_request.take().filter(|p| p.id == id) else {
@@ -2020,6 +2024,7 @@ impl Worker {
             "test-all-groups" => {
                 let api = self.api()?;
                 self.proxies = api.get(&["proxies"])?;
+                *self.proxy_search.get_mut() = Default::default();
                 for group in self.groups() {
                     let targets = self.proxies["proxies"][&group]["all"]
                         .as_array()
@@ -2094,6 +2099,7 @@ impl Worker {
                 self.previous = None;
                 self.connected_since = None;
                 self.proxies = Value::Null;
+                *self.proxy_search.get_mut() = Default::default();
                 self.connections = Value::Null;
                 self.rules = Value::Null;
                 self.down = "—".into();
@@ -2345,23 +2351,16 @@ impl Worker {
             }
             "test-group" => {
                 let api = self.api()?.clone();
+                let group = self.displayed_group();
                 let all = &self.proxies["proxies"];
-                let targets = all[&self.group]["all"]
-                    .as_array()
-                    .context("请先选择策略组")?
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .filter(|name| {
-                        self.search.split_whitespace().all(|word| {
-                            format!("{} {}", name, all[*name]["type"].as_str().unwrap_or(""))
-                                .to_lowercase()
-                                .contains(word)
-                        })
-                    })
-                    .map(|name| self.delays.context.resolve(all, name, &self.group).0)
+                all[&group]["all"].as_array().context("请先选择策略组")?;
+                let hits = crate::proxies::group_query(all, &group, &self.search);
+                let targets = crate::proxies::matching_names(all, &group, hits.as_deref())
+                    .into_iter()
+                    .map(|name| self.delays.context.resolve(all, name, &group).0)
                     .collect();
                 self.delays.start(
-                    &self.group,
+                    &group,
                     targets,
                     api,
                     true,
@@ -3309,8 +3308,12 @@ impl Worker {
                 return Ok(());
             }
             "proxy-locate" => {
+                let group = self.displayed_group();
+                if group.is_empty() {
+                    return Ok(());
+                }
                 let mut unfolded = self.unfolded.clone();
-                unfolded.insert(self.group.clone());
+                unfolded.insert(group);
                 self.save_group_state(self.group.clone(), unfolded)?;
                 self.locate_nonce = self.locate_nonce.wrapping_add(1);
                 return Ok(());
@@ -7006,6 +7009,7 @@ impl Worker {
 
         if self.visible && (matches!(self.page, 0 | 1) || self.proxies.is_null()) {
             self.proxies = api.get(&["proxies"])?;
+            *self.proxy_search.get_mut() = Default::default();
         }
         // _standingRuleIndex reads the rules in force on the requests page too.
         if self.visible && (self.page == 4 || (matches!(self.page, 3 | 15) && (self.rules.is_null() || self.rules_stale.get()))) {
@@ -7452,6 +7456,16 @@ impl Worker {
             }
         });
     }
+    fn displayed_group(&self) -> String {
+        if !(self.page == 1 || self.proxy_picker) || self.search.trim().is_empty() {
+            return self.group.clone();
+        }
+        let groups = self.groups();
+        let mut cache = self.proxy_search.borrow_mut();
+        let hits = cache.filter(&self.proxies["proxies"], &groups, &self.search);
+        crate::proxies::displayed_group(&self.group, &groups, hits).to_owned()
+    }
+
     fn emit(&self, tx: &SyncSender<Snapshot>, busy: bool) {
         let profiles = self.store.profiles().unwrap_or_default();
         let custom = profiles
@@ -7464,17 +7478,25 @@ impl Worker {
             group_names.iter().filter_map(|name| all[name]["icon"].as_str()),
             self.local_proxy(),
         );
-        let group_summary = crate::dashboard::group_summary(group_names, all, &self.delays);
+        let group_summary = crate::dashboard::group_summary(group_names.clone(), all, &self.delays);
         let group_timeouts = group_summary.iter().filter(|group| group.timed_out).count();
-        let nodes = if self.page == 1 || self.proxy_picker {
+        // Search is local to the page/picker. Keep the unfiltered names for
+        // navigation and dashboard, and never persist the temporary fallback.
+        let browsing = self.page == 1 || self.proxy_picker;
+        let mut cache = self.proxy_search.borrow_mut();
+        let hits = cache.filter(all, &group_names, if browsing { &self.search } else { "" });
+        let visible = |name: &str| hits.is_none_or(|groups| groups.contains_key(name));
+        let positions = |name: &str| hits.and_then(|groups| groups.get(name)).map(Vec::as_slice);
+        let selected = crate::proxies::displayed_group(&self.group, &group_names, hits);
+        let nodes = if browsing && !selected.is_empty() {
             crate::proxies::nodes_with_context(
                 all,
-                &self.group,
+                selected,
                 &self.settings,
-                &self.search,
+                positions(selected),
                 &self.delays,
-                self.selections.value(&self.group),
-                self.forced_picks.get(&self.group).map(String::as_str),
+                self.selections.value(selected),
+                self.forced_picks.get(selected).map(String::as_str),
                 custom,
             )
         } else {
@@ -7833,9 +7855,8 @@ impl Worker {
             icon_sets: self.icon_sets.clone(),
             icon_sets_revision: self.icon_sets_revision,
             icon_set_updating: self.icon_set_jobs.ids(),
-            proxy_groups: if self.page == 1 || self.proxy_picker {
-                self.groups()
-                    .into_iter()
+            proxy_groups: if browsing {
+                group_names.iter().filter(|name| visible(name)).cloned()
                     .map(|name| {
                         let kind = all[&name]["type"].as_str().unwrap_or("").to_owned();
                         let expanded = self.unfolded.contains(&name);
@@ -7853,10 +7874,10 @@ impl Worker {
                             })
                             .unwrap_or_else(|| all[&name]["now"].as_str().unwrap_or("—"))
                             .into(),
-                            count: all[&name]["all"]
-                                .as_array()
-                                .map(|v| v.len() as i32)
-                                .unwrap_or(0),
+                            count: positions(&name).map_or_else(
+                                || all[&name]["all"].as_array().map_or(0, Vec::len),
+                                |matches| matches.len(),
+                            ) as i32,
                             selectable: crate::proxies::selectable(&kind),
                             kind,
                             expanded,
@@ -7865,7 +7886,7 @@ impl Worker {
                                     all,
                                     &name,
                                     &self.settings,
-                                    &self.search,
+                                    positions(&name),
                                     &self.delays,
                                     self.selections.value(&name),
                                     self.forced_picks.get(&name).map(String::as_str),
@@ -8017,9 +8038,9 @@ impl Worker {
             }),
             traffic_peaks: [&self.upload_bars, &self.download_bars].map(|b| b.iter().copied().max().unwrap_or(0)),
             groups_ready: self.proxies["proxies"].is_object(),
-            groups: self.groups(),
-            selected_group: self.group.clone(),
-            group_testing: self.delays.testing_group(&self.group),
+            groups: group_names.clone(),
+            selected_group: selected.to_owned(),
+            group_testing: self.delays.testing_group(selected),
             nodes,
             profiles,
             records,
@@ -9537,9 +9558,16 @@ mod proxy_regressions {
             .unwrap();
         f.until(|s| !s.proxy_picker && s.request_page == 0 && s.nodes.is_empty());
         f.commands.send(Command::Navigate(1)).unwrap();
-        f.until(|s| s.request_page == 1 && s.selected_group == "Small" && s.nodes.is_empty());
-        f.commands.send(Command::Group("Large".into())).unwrap();
-        let s = f.until(|s| s.selected_group == "Large" && s.nodes.len() == 1);
+        let s = f.until(|s| s.request_page == 1 && s.selected_group == "Large" && s.nodes.len() == 1);
         assert_eq!(s.nodes[0].name, "n1099");
+        assert_eq!(s.proxy_groups.len(), 1);
+        assert_eq!(s.proxy_groups[0].count, 1);
+        f.commands.send(Command::Search("SHADOW   N1102".into())).unwrap();
+        f.until(|s| s.nodes.len() == 1 && s.nodes[0].name == "n1102");
+        f.commands.send(Command::Search("no match anywhere".into())).unwrap();
+        let empty = f.until(|s| s.selected_group.is_empty() && s.proxy_groups.is_empty() && s.nodes.is_empty());
+        assert_eq!(empty.groups.len(), 2, "navigation must survive an empty search");
+        f.commands.send(Command::Search(String::new())).unwrap();
+        f.until(|s| s.selected_group == "Small" && s.nodes.len() == 1 && s.proxy_groups.len() == 2);
     }
 }
