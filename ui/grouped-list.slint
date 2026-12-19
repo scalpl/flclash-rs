@@ -1,0 +1,92 @@
+// FlClash lib/ui/list_item.dart and Prism be311026 list_row.dart,
+// list_leading_space.dart, list_row_separator.dart and metrics.dart.
+import { Appearance, Theme } from "appearance.slint";
+
+export component ListSection inherits Rectangle {
+    in property <string> title;
+    in property <length> view-width;
+    height: rows.preferred-height + header.height;
+    min-width: 0px;
+    header := Rectangle {
+        x: 0px; y: 0px; width: root.width;
+        height: root.title == "" ? 0px : 35px + heading.preferred-height + 6px;
+        heading := Text {
+            text: root.title; x: root.view-width > 402px ? 20px : 16px; y: 35px;
+            width: parent.width - 2 * self.x; height: self.preferred-height;
+            font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.text;
+            overflow: elide;
+        }
+    }
+    rows := VerticalLayout {
+        y: header.height; height: self.preferred-height; width: root.width;
+        alignment: start; spacing: 0px;
+        @children
+    }
+}
+
+export component ListRow inherits Rectangle {
+    in property <image> glyph;
+    // GlyphTone order is shared with theme_color::glyph_fills.
+    in property <int> tone;
+    in property <string> label;
+    in property <string> value;
+    in property <bool> first;
+    in property <bool> last;
+    in property <length> view-width;
+    callback clicked;
+    property <[color]> badges: Theme.dark ? Appearance.badges-dark : Appearance.badges-light;
+    property <bool> filled: Appearance.filled-prefix-icons && self.badges.length == 8;
+    property <length> leading: root.view-width > 402px ? 20px : 16px;
+    property <length> ink: self.filled ? 0px : 22px * 2.25 / 24;
+    property <length> title-start: self.leading + plate.width - 2 * self.ink + (self.filled ? 12px : 14px);
+    property <bool> highlighted: touch.has-hover || touch.pressed;
+    min-width: 0px;
+    height: max(44px, 31px + max(22px * Appearance.text-scale, title.preferred-height));
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-action-default => { root.clicked(); }
+
+    // Cover the previous row's hairline while highlighted.
+    Rectangle {
+        y: !root.first && root.highlighted ? -1px : 0px;
+        height: root.height - self.y;
+        border-top-left-radius: root.first ? 20px : 0px;
+        border-top-right-radius: self.border-top-left-radius;
+        border-bottom-left-radius: root.last ? 20px : 0px;
+        border-bottom-right-radius: self.border-bottom-left-radius;
+        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.card.mix(Theme.text, 94%) : Theme.card;
+    }
+    plate := Rectangle {
+        x: root.leading - root.ink; y: (root.height - self.height) / 2;
+        width: root.filled ? 30px : 22px; height: self.width;
+        border-radius: 8px; background: root.filled ? root.badges[root.tone * 2] : transparent;
+        Image {
+            source: root.glyph; width: root.filled ? 20px : 22px; height: self.width;
+            x: (parent.width - self.width) / 2; y: self.x;
+            colorize: root.filled ? root.badges[root.tone * 2 + 1] : Theme.muted;
+        }
+    }
+    title := Text {
+        x: root.title-start; width: max(0px, trailing.x - self.x - 12px);
+        height: root.height; vertical-alignment: center; overflow: elide;
+        text: root.label; font-size: 17px * Appearance.text-scale; color: Theme.text;
+    }
+    trailing := Text {
+        width: root.value == "" ? 0px : min(self.preferred-width, max(0px, (arrow.x - root.title-start - 16px) / 2));
+        x: arrow.x - self.width - 4px; height: root.height;
+        text: root.value; color: Theme.muted; font-size: 17px * Appearance.text-scale;
+        vertical-alignment: center; overflow: elide;
+    }
+    arrow := Image {
+        x: root.width - root.leading + 6px - self.width; y: (root.height - self.height) / 2;
+        width: 22px; height: self.width; colorize: Theme.text;
+        opacity: root.value == "" ? 0.38 : 0.65;
+        source: root.value == "" ? @image-url("icons/chevron-right.svg") : @image-url("icons/picker.svg");
+    }
+    if !root.last && !root.highlighted: Rectangle {
+        x: root.title-start; y: root.height - 1px; height: 1px;
+        width: root.width - self.x - root.leading; background: Theme.border;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}

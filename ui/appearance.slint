@@ -29,3 +29,16 @@ export global Appearance {
     in-out property <color> muted-light: #706b77;
     in-out property <color> muted-dark: #b3aebc;
 }
+
+export global Theme {
+    in-out property <bool> dark: false;
+    out property <color> page: dark ? Appearance.page-dark : Appearance.page-light;
+    out property <color> side: dark ? Appearance.side-dark : Appearance.side-light;
+    out property <color> card: dark ? Appearance.card-dark : Appearance.card-light;
+    out property <color> text: dark ? Appearance.text-dark : Appearance.text-light;
+    out property <color> muted: dark ? Appearance.muted-dark : Appearance.muted-light;
+    out property <color> accent: dark ? Appearance.accent-dark : Appearance.accent-light;
+    out property <color> on-accent: dark ? Appearance.on-accent-dark : Appearance.on-accent-light;
+    out property <color> selected: dark ? Appearance.container-dark : Appearance.container-light;
+    out property <color> border: dark ? Appearance.border-dark : Appearance.border-light;
+}

@@ -672,3 +672,9 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `lib/views/navigation.dart:getItems`、`lib/providers/state/navigation.dart:navigationItemsState / currentNavigationItemsState / moreToolsSelectorState`、`lib/views/tools.dart` → `ui/app.slint:entry-at / tab-of / tools-child`。600 及以下用底栏。开启解密并抓取 HTTP 时请求排第二，否则桌面端在配置后，窄窗口从工具打开。日志开启时仅在桌面侧栏或窄窗口工具页显示。流量统计关闭时仍可从工具进入。资源常驻工具页。
 - `src/worker.rs:Snapshot.groups_ready` 区分首份代理响应和空策略组。`src/proxies.rs:show_in_navigation` 加载期间参考是否有配置，加载后参考按模式过滤的组数，直连始终隐藏。`src/main.rs` 从全页快照更新入口，已打开的代理页失去入口时回仪表盘。
 - 桌面适配保留原有规则和 DNS 查询快捷入口。窄窗口子页用返回按钮或 Esc 回工具，沿用现有页面模型，未实现 Flutter 完整的 stackedDestinations 栈。`--render-navigation-preview` 覆盖两个宽度下的 32 种入口组合、选中与拖动、工具子页往返、抓包切换。
+
+### 2026-12-19 工具页分组列表与语言菜单
+
+- FlClash `v0.9.6:lib/views/tools.dart`、`lib/ui/list_item.dart` 和 Prism `be311026:lib/{list,list_row,list_row_separator,list_leading_style,list_leading_space,metrics,typography,shape}.dart` 对应 `ui/grouped-list.slint` 的 `ListSection` 和 `ListRow`。入口和回调在 `ui/app.slint`。普通行使用 22px 图标，按图标留白对齐；填充模式为 30px 底板和 20px 图标。行高按正文高度加 31px，最小 44px。组间距 35px，标题下 6px。
+- `ListItem.options` 的语言选择以行右侧为锚点，`icons/picker.svg` 来自 Prism `lib/icons/glyphs.dart:picker`。保留既有 locale 的保存和翻译逻辑。菜单使用 Slint PopupWindow 与 ScrollView，未移植原版弹出动画。工具页保留规则、DNS 查询、内核连接入口，去掉额外行尾说明和迁移提示。
+- 验证入口为 `--render-theme-preview`、`--render-navigation-preview` 和 `--render-language-preview`。其他设置页仍有旧式行组件。

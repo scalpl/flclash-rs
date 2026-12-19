@@ -4091,6 +4091,18 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_page(6);
     app.set_open_logs(true);
     frame(&app, &surface, dir, "tools-outline")?;
+    // ListItem.options: the title and the trailing value both open the menu.
+    // The menu is anchored to the row, independently of the pointer's x.
+    app.set_locale("en".into());
+    for x in [340.0, 1100.0] {
+        click(x, 334.0);
+        frame(&app, &surface, dir, "tools-language-menu")?;
+        click(985.0, 204.0);
+        assert_eq!(&*edits.borrow(), &["locale en "]);
+        edits.borrow_mut().clear();
+        frame(&app, &surface, dir, "tools-language-closed")?;
+    }
+    app.set_locale("".into());
     let filled = appearance.edit("filled-prefix-icons", "true")?;
     crate::apply_appearance(&app, &filled);
     for (width, height) in [(1176, 1040), (380, 740)] {
@@ -4100,6 +4112,31 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             frame(&app, &surface, dir, &format!("tools-filled-{width}-{dark}"))?;
         }
     }
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved {
+        position: slint::LogicalPosition::new(160.0, 175.0),
+    });
+    frame(&app, &surface, dir, "tools-hover")?;
+    click(160.0, 506.0);
+    frame(&app, &surface, dir, "tools-language-narrow")?;
+    click(190.0, 417.0);
+    assert_eq!(&*edits.borrow(), &["locale es "]);
+    edits.borrow_mut().clear();
+    // Even the final language must remain selectable in the shortest window.
+    surface.set_size(PhysicalSize::new(380, 400));
+    app.invoke_show_update_dialog("locale".into());
+    frame(&app, &surface, dir, "tools-language-short")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(180.0, 210.0),
+        delta_x: 0.0,
+        delta_y: -1000.0,
+    });
+    frame(&app, &surface, dir, "tools-language-scrolled")?;
+    click(190.0, 340.0);
+    assert_eq!(&*edits.borrow(), &["locale zh "]);
+    edits.borrow_mut().clear();
+    surface.set_size(PhysicalSize::new(380, 740));
+    app.global::<crate::Appearance>().set_text_scale(1.4);
+    frame(&app, &surface, dir, "tools-scale-140")?;
     app.set_dark(false);
     app.set_page(8);
     surface.set_size(PhysicalSize::new(1176, 1960));
