@@ -1636,6 +1636,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
                 set_tailnet(&window, &s.settings.tailscale, &s.tailnet);
+                window.set_controller_cors_supported(s.settings.event_core && s.tailnet.concord);
+                window.set_controller_cors(s.settings.external_controller_cors);
                 window.set_traffic_statistics(s.settings.traffic_statistics);
                 usage_ui::apply(&window, s.usage.as_ref(), s.tailnet.concord);
                 usage_ui::apply_recent(&window, s.usage_recent.as_ref());

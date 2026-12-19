@@ -310,7 +310,7 @@ pub fn patch_params(body: &Value) -> Value {
 /// controller and secret itself (upstream task.dart clears them).
 pub fn profile_text(payload: &str) -> anyhow::Result<String> {
     let mut yaml: serde_yaml::Value = serde_yaml::from_str(payload)?;
-    for key in ["external-controller", "external-controller-tls", "external-controller-unix", "external-controller-pipe", "secret"] {
+    for key in ["external-controller", "external-controller-cors", "external-controller-tls", "external-controller-unix", "external-controller-pipe", "secret"] {
         if let Some(map) = yaml.as_mapping_mut() {
             map.remove(key);
         }
@@ -350,11 +350,17 @@ mod windows {
     const DEPTH: u64 = 4;
     const LOG_LIMIT: usize = 256;
 
+    // mapping.dart hostSettingsOf: omission would retain an earlier grant.
+    fn cors_arg(enabled: bool) -> Value {
+        json!({"allowOrigins": if enabled { vec!["*"] } else { vec![] }, "allowPrivateNetwork": enabled})
+    }
+
     struct Session {
         core: Core,
         home: PathBuf,
         controller: String,
         secret: String,
+        controller_cors: Mutex<bool>,
         probe_timeout: AtomicU64,
         quit: AtomicBool,
         dropped: AtomicU64,
@@ -390,6 +396,13 @@ mod windows {
         pub fn dropped(&self) -> u64 {
             self.0.dropped.load(Ordering::Relaxed)
         }
+        pub fn set_controller_cors(&self, enabled: bool) -> Result<()> {
+            let mut current = self.0.controller_cors.lock().map_err(|_| anyhow::anyhow!("控制器设置锁异常"))?;
+            self.0.core.call("config.patch", json!({"externalControllerCors": cors_arg(enabled)}))?;
+            *current = enabled;
+            Ok(())
+        }
+
         pub fn set_probe_timeout(&self, timeout: u64) -> Result<()> {
             self.0.core.call("config.patch", json!({"options":{"delayTestTimeout":timeout}}))?;
             self.0.probe_timeout.store(timeout, Ordering::Relaxed);
@@ -501,6 +514,8 @@ mod windows {
         fn apply(&self, payload: &str, selected: Value) -> Result<()> {
             let path = self.0.home.join("config.yaml");
             fs::write(&path, profile_text(payload)?)?;
+            // Serialize with the live patch so a profile reload cannot restore a revoked grant.
+            let cors = self.0.controller_cors.lock().map_err(|_| anyhow::anyhow!("控制器设置锁异常"))?;
             let applied = self.0.core.call(
                 "config.apply",
                 // No `profile`: the whole file in the home applies (ProfileSource::Working);
@@ -508,9 +523,10 @@ mod windows {
                 json!({
                     "selection": if selected.is_object() { selected } else { json!({}) },
                     "options": {"delayTestTimeout": self.0.probe_timeout.load(Ordering::Relaxed)},
-                    "host": {"externalController": self.0.controller, "secret": self.0.secret},
+                    "host": {"externalController": self.0.controller, "secret": self.0.secret, "externalControllerCors": cors_arg(*cors)},
                 }),
             )?;
+            drop(cors);
             if let Some(warnings) = applied["warnings"].as_array().filter(|w| !w.is_empty()) {
                 let mut logs = self.0.logs.lock().map_err(|_| anyhow::anyhow!("日志锁异常"))?;
                 for warning in warnings.iter().take(64) {
@@ -572,6 +588,7 @@ mod windows {
         runtime: &Path,
         endpoint: &str,
         secret: &str,
+        controller_cors: bool,
         selected: Value,
         probe_timeout: u64,
         through_helper: bool,
@@ -582,6 +599,7 @@ mod windows {
             home: home.to_owned(),
             controller: controller(endpoint)?,
             secret: secret.into(),
+            controller_cors: Mutex::new(controller_cors),
             probe_timeout: AtomicU64::new(probe_timeout),
             quit: AtomicBool::new(false),
             dropped: AtomicU64::new(0),
@@ -888,7 +906,7 @@ mod tests {
 
     #[test]
     fn the_host_keeps_the_controller_out_of_the_profile() {
-        let text = profile_text("mixed-port: 7890\nexternal-controller: 0.0.0.0:9090\nsecret: s\nproxies: []\n").unwrap();
+        let text = profile_text("mixed-port: 7890\nexternal-controller: 0.0.0.0:9090\nexternal-controller-cors: {allow-origins: ['*']}\nsecret: s\nproxies: []\n").unwrap();
         assert!(!text.contains("external-controller") && !text.contains("secret"));
         assert!(text.contains("mixed-port: 7890"));
         assert_eq!(controller("http://127.0.0.1:19090").unwrap(), "127.0.0.1:19090");
@@ -924,7 +942,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         std::fs::write(&runtime, serde_yaml::to_string(&config).unwrap()).unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", json!({}), 2000, false).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, json!({}), 2000, false).unwrap();
         let mut states = Vec::new();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
@@ -939,6 +957,64 @@ mod tests {
         host.child.kill().unwrap();
         host.child.wait().unwrap();
         let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "isolated Concord controller on an ephemeral loopback port"]
+    fn controller_cors_follows_the_host_across_reloads() -> anyhow::Result<()> {
+        use std::time::{Duration, Instant};
+        let Some(executable) = executable() else { return Ok(()) };
+        let home = std::env::temp_dir().join(format!("flclash-rs-cors-{}", std::process::id()));
+        std::fs::create_dir_all(&home)?;
+        let endpoint = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?);
+        let runtime = home.join("runtime.yaml");
+        let profile = "external-controller-cors: {allow-origins: ['*'], allow-private-network: true}\nproxies: []\nrules: ['MATCH,DIRECT']\n";
+        std::fs::write(&runtime, profile)?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, json!({}), 2000, false)?;
+        let check = || -> anyhow::Result<()> {
+            let client = reqwest::blocking::Client::builder()
+                .no_proxy().pool_max_idle_per_host(0).timeout(Duration::from_secs(1)).build()?;
+            let expect = |enabled: bool| -> anyhow::Result<()> {
+                // Concord rebinds the listener asynchronously after a policy change.
+                let deadline = Instant::now() + Duration::from_secs(4);
+                loop {
+                    let response = client.request(reqwest::Method::OPTIONS, &endpoint)
+                        .header("Origin", "https://board.example")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Private-Network", "true")
+                        .send();
+                    if let Ok(response) = response {
+                        let headers = response.headers();
+                        let origin = headers.get("access-control-allow-origin");
+                        let private = headers.get("access-control-allow-private-network");
+                        if response.status().is_success() && if enabled {
+                            origin.is_some_and(|v| v == "*") && private.is_some_and(|v| v == "true")
+                        } else {
+                            origin.is_none() && private.is_none()
+                        } {
+                            return Ok(());
+                        }
+                    }
+                    anyhow::ensure!(Instant::now() < deadline, "expected CORS enabled={enabled}");
+                    std::thread::sleep(Duration::from_millis(40));
+                }
+            };
+            expect(false)?;
+            for enabled in [true, false] {
+                host.client.set_controller_cors(enabled)?;
+                expect(enabled)?;
+                host.client.reload(profile, json!({}))?;
+                expect(enabled)?;
+            }
+            Ok(())
+        };
+        let result = check();
+        drop(host.client);
+        host.child.kill()?;
+        host.child.wait()?;
+        std::fs::remove_dir_all(home)?;
+        result
     }
 
     #[cfg(windows)]
@@ -962,7 +1038,7 @@ mod tests {
         )
         .unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", json!({"Pick":"DIRECT"}), 2000, false).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, json!({"Pick":"DIRECT"}), 2000, false).unwrap();
         let api = crate::api::Api::new(&endpoint, "s3cret").unwrap().with_events(host.client.clone());
         let proxies = api.get(&["proxies"]).unwrap();
         assert_eq!(proxies["proxies"]["Pick"]["now"], "DIRECT", "{}", proxies["proxies"]["Pick"]);

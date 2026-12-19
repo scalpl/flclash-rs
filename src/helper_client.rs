@@ -506,7 +506,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         std::fs::write(&runtime, format!("proxies: []\nrules: ['MATCH,DIRECT']\nmixed-port: {mixed}\nallow-lan: false\n")).unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let host = crate::concord_host::start(&core, &home, &runtime, &endpoint, "fixture-secret", json!({}), crate::delay::TIMEOUT, true)
+        let host = crate::concord_host::start(&core, &home, &runtime, &endpoint, "fixture-secret", false, json!({}), crate::delay::TIMEOUT, true)
             .unwrap_or_else(|error| {
                 let logs = request("GET", "/logs", None, PING_TIMEOUT).map(|reply| reply.body);
                 panic!("{error:#}; helper logs: {logs:?}")

@@ -1,7 +1,7 @@
 import { DockCell, ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { I18n } from "i18n.slint";
 import { Appearance, Theme } from "appearance.slint";
-import { ListSection, ListRow } from "grouped-list.slint";
+import { ListSection, ListRow, ListFooter } from "grouped-list.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
 import { TailnetBadge, TailnetHero, TailnetScene } from "tailnet.slint";
@@ -1898,6 +1898,8 @@ export component AppWindow inherits Window {
     in property <bool> auth-enabled;
     // general.dart externalController and ExternalControllerSecretItem.
     in property <bool> external-controller;
+    in property <bool> controller-cors;
+    in property <bool> controller-cors-supported;
     in property <string> controller-secret;
     in property <string> auth-username;
     in property <string> auth-password;
@@ -2175,12 +2177,17 @@ export component AppWindow inherits Window {
         }
     }
     // general.dart DelayTestTimeoutItem: ListItem.options of delayTestTimeoutOptions.
-    delay-timeout-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 5 * 48px + 40px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+    property <length> timeout-anchor;
+    delay-timeout-popup := PopupWindow {
+        x: root.width - self.width - 36px;
+        y: clamp(root.timeout-anchor - self.height / 2, 12px, root.height - self.height - 12px);
+        width: min(240px, root.width - 48px);
+        height: 16px + 5 * root.option-step;
+        close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
-            HorizontalLayout { height: 40px; padding-left: 14px; Text { text: @tr("延迟测试超时"); color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
             for option in ["500 ms", "1000 ms", "2000 ms", "5000 ms", "8000 ms"]: MenuRow {
-                height: 48px; label: I18n.t(option); has-submenu: false; detail: option == root.delay-timeout ? "✓" : "";
+                height: root.option-step; border-radius: 12px; label: I18n.t(option); has-submenu: false; detail: option == root.delay-timeout ? "✓" : "";
                 clicked => { root.delay-timeout = option; root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",option,"",""); delay-timeout-popup.close(); }
             }
         }
@@ -3375,65 +3382,63 @@ export component AppWindow inherits Window {
                     } }
                 }
             }
-            // views/config/general.dart (v0.9.5): six sections, each change saved at once.
+            // views/config/general.dart (v0.9.6): six sections, each change saved at once.
             if root.page == 9: general-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { padding-bottom: root.foot; width: general-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
-                    Heading { text: @tr("启动与后台"); }
-                    Card { height: startup-rows.preferred-height; startup-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        SwitchRow { label: @tr("自启动"); checked: root.auto-launch; enabled: !root.busy; toggled => { root.auto-launch = !root.auto-launch; root.tool-action("auto-launch",root.auto-launch ? "true" : "false","","",""); } }
-                        SwitchRow { label: @tr("静默启动"); checked: root.silent-launch; enabled: !root.busy; toggled => { root.silent-launch = !root.silent-launch; root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","",""); } }
-                        SwitchRow { label: @tr("自动运行"); checked: root.auto-run; enabled: !root.busy; toggled => { root.auto-run = !root.auto-run; root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","",""); } }
-                        MenuRow { label: @tr("按需运行"); clicked => { root.on-demand-sorting = false; root.go-to(27); root.tool-action("on-demand-network", "", "", "", ""); } }
-                        SwitchRow { label: @tr("退出时最小化"); checked: root.close-to-tray; toggled => { root.close-to-tray = !root.close-to-tray; root.action("close-mode"); } }
-                    } }
-                    Caption { text: @tr("自动运行会在打开应用时启动代理。"); wrap: word-wrap; }
-                    Heading { text: @tr("请求"); }
-                    Card { height: request-rows.preferred-height; request-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("用户代理"); detail: root.ua-selected == "" ? @tr("默认") : root.ua-selected; clicked => { root.go-to(25); } }
-                        SwitchRow { label: @tr("校验 TLS 证书"); checked: root.check-certificate; enabled: !root.busy; toggled => { root.check-certificate = !root.check-certificate; root.tool-action("requests","check-certificate",root.check-certificate ? "true" : "false","",""); } }
-                    } }
-                    Caption { text: @tr("关闭证书校验后，订阅和备份可能遭中间人攻击。"); wrap: word-wrap; }
-                    Heading { text: @tr("入站"); }
-                    Card { height: inbound-rows.preferred-height; inbound-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("端口"); detail: root.port-mixed > 0 ? "" + root.port-mixed : @tr("由外部内核决定"); has-submenu: false; opacity: root.port-mixed > 0 ? 1 : 0.6;
+                VerticalLayout { padding-bottom: root.foot; width: general-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 0px; alignment: start;
+                    ListSection { view-width: root.width; title: @tr("启动与后台"); at-top: true;
+                        ListRow { view-width: root.width; toggle: true; first: true; label: @tr("自启动"); checked: root.auto-launch; enabled: !root.busy; clicked => { root.auto-launch = !root.auto-launch; root.tool-action("auto-launch",root.auto-launch ? "true" : "false","","",""); } }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("静默启动"); checked: root.silent-launch; enabled: !root.busy; clicked => { root.silent-launch = !root.silent-launch; root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","",""); } }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("自动运行"); checked: root.auto-run; enabled: !root.busy; clicked => { root.auto-run = !root.auto-run; root.tool-action("startup-preferences",root.auto-run ? "true" : "false",root.silent-launch ? "true" : "false","",""); } }
+                        ListRow { view-width: root.width; label: @tr("按需运行"); clicked => { root.on-demand-sorting = false; root.go-to(27); root.tool-action("on-demand-network", "", "", "", ""); } }
+                        ListRow { view-width: root.width; toggle: true; last: true; label: @tr("退出时最小化"); checked: root.close-to-tray; clicked => { root.close-to-tray = !root.close-to-tray; root.action("close-mode"); } }
+                    }
+                    ListFooter { view-width: root.width; text: @tr("自动运行会在打开应用时启动代理。"); }
+                    ListSection { view-width: root.width; title: @tr("请求");
+                        ListRow { view-width: root.width; first: true; label: @tr("用户代理"); subtitle: root.ua-selected == "" ? @tr("默认") : root.ua-selected; clicked => { root.go-to(25); } }
+                        ListRow { view-width: root.width; toggle: true; last: true; label: @tr("校验 TLS 证书"); checked: root.check-certificate; enabled: !root.busy; clicked => { root.check-certificate = !root.check-certificate; root.tool-action("requests","check-certificate",root.check-certificate ? "true" : "false","",""); } }
+                    }
+                    ListFooter { view-width: root.width; text: @tr("关闭证书校验后，订阅和备份可能遭中间人攻击。"); }
+                    ListSection { view-width: root.width; title: @tr("入站");
+                        ListRow { view-width: root.width; first: true; label: @tr("端口"); subtitle: root.port-mixed > 0 ? "" + root.port-mixed : @tr("由外部内核决定"); has-submenu: false; enabled: root.port-mixed > 0;
                             clicked => { if root.port-mixed > 0 { root.port-edit = [root.port-mixed, root.port-others[0], root.port-others[1], root.port-others[2], root.port-others[3]]; root.port-issue = ""; root.port-issue-index = -1; root.open-port-form(); } } }
-                        SwitchRow { label: @tr("局域网代理"); checked: root.allow-lan; enabled: !root.busy; toggled => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
-                        SwitchRow { label: @tr("外部控制器"); checked: root.external-controller; enabled: !root.busy && (root.owned-core || !root.connected); toggled => { root.tool-action("controller", "enable", root.external-controller ? "false" : "true", "", ""); } }
-                        if root.external-controller: MenuRow { label: @tr("外部控制器密钥"); detail: root.controller-secret; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "controller-secret"; root.general-input-title = "外部控制器密钥"; root.general-input-value = root.controller-secret; root.general-input-error = ""; root.open-general-input(); } }
-                        SwitchRow { label: @tr("认证"); checked: root.auth-enabled; enabled: !root.busy; toggled => { root.tool-action("network", "authentication", root.auth-enabled ? "false" : "true", "", ""); } }
-                        if root.auth-enabled: MenuRow { label: @tr("账号"); detail: root.auth-username; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; root.open-general-input(); } }
-                        if root.auth-enabled: MenuRow { label: @tr("密码"); detail: root.auth-password; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; root.open-general-input(); } }
-                    } }
-                    Caption { text: @tr("外部控制器监听 9090 端口。"); wrap: word-wrap; }
-                    Heading { text: @tr("连接"); }
-                    Card { height: connection-rows.preferred-height; connection-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("延迟测试超时"); detail: root.delay-timeout; has-submenu: false; clicked => { delay-timeout-popup.show(); } }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("局域网代理"); checked: root.allow-lan; enabled: !root.busy; clicked => { root.allow-lan = !root.allow-lan; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("外部控制器"); checked: root.external-controller; enabled: !root.busy && (root.owned-core || !root.connected); clicked => { root.tool-action("controller", "enable", root.external-controller ? "false" : "true", "", ""); } }
+                        if root.external-controller: ListRow { view-width: root.width; label: @tr("外部控制器密钥"); subtitle: root.controller-secret == "" ? "" : "••••••••"; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "controller-secret"; root.general-input-title = "外部控制器密钥"; root.general-input-value = root.controller-secret; root.general-input-error = ""; root.open-general-input(); } }
+                        if root.external-controller && root.controller-cors-supported: ListRow {
+                            view-width: root.width; toggle: true; label: @tr("允许跨域访问");
+                            checked: root.controller-cors; enabled: !root.busy && (root.owned-core || !root.connected);
+                            clicked => { root.tool-action("controller", "cors", root.controller-cors ? "false" : "true", "", ""); }
+                        }
+                        ListRow { view-width: root.width; toggle: true; last: !root.auth-enabled; label: @tr("认证"); checked: root.auth-enabled; enabled: !root.busy; clicked => { root.tool-action("network", "authentication", root.auth-enabled ? "false" : "true", "", ""); } }
+                        if root.auth-enabled: ListRow { view-width: root.width; label: @tr("账号"); subtitle: root.auth-username; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-username"; root.general-input-title = "账号"; root.general-input-value = root.auth-username; root.general-input-error = ""; root.open-general-input(); } }
+                        if root.auth-enabled: ListRow { view-width: root.width; last: true; label: @tr("密码"); subtitle: root.auth-password == "" ? "" : "••••••••"; has-submenu: false; clicked => { root.general-input-default = ""; root.general-input-key = "auth-password"; root.general-input-title = "密码"; root.general-input-value = root.auth-password; root.general-input-error = ""; root.open-general-input(); } }
+                    }
+                    ListFooter { view-width: root.width; text: @tr("外部控制器监听 9090 端口。") + (root.external-controller && root.controller-cors-supported ? "\n" + @tr("允许网页面板从其他网址连接。") : ""); }
+                    ListSection { view-width: root.width; title: @tr("连接");
+                        ListRow { view-width: root.width; first: true; label: @tr("延迟测试超时"); value: root.delay-timeout; clicked => { root.timeout-anchor = self.absolute-position.y + self.height / 2; delay-timeout-popup.show(); } }
                         // general.dart (v0.9.4 044f5b5): always, else strict (a process is looked up when a rule needs one).
                         // general.dart _connectionItems (v0.9.6): 流量统计, which
                         // keeps the process lookup on while it records.
-                        SwitchRow { label: @tr("流量统计"); checked: root.traffic-statistics; enabled: !root.busy; toggled => { root.traffic-statistics = !root.traffic-statistics; root.tool-action("traffic-statistics", root.traffic-statistics ? "true" : "false", "", "", ""); } }
-                        SwitchRow { label: @tr("始终查找进程"); checked: root.find-process-mode == "always" || (root.traffic-statistics && root.tailnet-concord); enabled: !root.busy && !(root.traffic-statistics && root.tailnet-concord); toggled => { root.find-process-mode = root.find-process-mode == "always" ? "strict" : "always"; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
-                        SwitchRow { label: @tr("自动关闭连接"); checked: root.auto-close-connections; enabled: !root.busy; toggled => { root.auto-close-connections = !root.auto-close-connections; root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
-                        SwitchRow { label: @tr("仅统计代理流量"); checked: root.only-statistics-proxy; enabled: !root.busy; toggled => { root.only-statistics-proxy = !root.only-statistics-proxy; root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
-                    } }
-                    Heading { text: @tr("内核"); }
-                    Card { height: core-rows.preferred-height; core-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("覆写项"); detail: @tr("测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"); clicked => { root.app-override-page="general"; root.app-override-code=root.app-override-form("open","general",root.override-text); root.go-to(11); } }
-                        MenuRow { label: "Hosts"; detail: root.hosts-count == 0 ? @tr("无") : @tr("{} 项", root.hosts-count); clicked => { root.go-to(26); } }
-                        SwitchRow { label: @tr("追加系统DNS"); checked: root.append-system-dns; enabled: !root.busy; toggled => { root.tool-action("append-system-dns",root.append-system-dns ? "false" : "true","","",""); } }
-                    } }
-                    Heading { text: @tr("日志与诊断"); }
-                    Card { height: log-rows.preferred-height; log-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        SwitchRow { label: @tr("日志捕获"); checked: root.open-logs; enabled: !root.busy; toggled => { root.open-logs = !root.open-logs; root.tool-action("log-output",root.open-logs ? "true" : "false","","",""); } }
-                    } }
-                    Caption { text: @tr("关闭日志捕获会隐藏日志入口。"); wrap: word-wrap; }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("流量统计"); checked: root.traffic-statistics; enabled: !root.busy; clicked => { root.traffic-statistics = !root.traffic-statistics; root.tool-action("traffic-statistics", root.traffic-statistics ? "true" : "false", "", "", ""); } }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("始终查找进程"); checked: root.find-process-mode == "always" || (root.traffic-statistics && root.tailnet-concord); enabled: !root.busy && !(root.traffic-statistics && root.tailnet-concord); clicked => { root.find-process-mode = root.find-process-mode == "always" ? "strict" : "always"; root.save-general(root.allow-lan, root.log-level, root.find-process-mode); } }
+                        ListRow { view-width: root.width; toggle: true; label: @tr("自动关闭连接"); checked: root.auto-close-connections; enabled: !root.busy; clicked => { root.auto-close-connections = !root.auto-close-connections; root.tool-action("proxy-behavior",root.auto-close-connections ? "true" : "false",root.delay-timeout,"",""); } }
+                        ListRow { view-width: root.width; toggle: true; last: true; label: @tr("仅统计代理流量"); checked: root.only-statistics-proxy; enabled: !root.busy; clicked => { root.only-statistics-proxy = !root.only-statistics-proxy; root.tool-action("traffic-scope",root.only-statistics-proxy ? "true" : "false","","",""); } }
+                    }
+                    ListSection { view-width: root.width; title: @tr("内核");
+                        ListRow { view-width: root.width; first: true; label: @tr("覆写项"); subtitle: @tr("测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"); clicked => { root.app-override-page="general"; root.app-override-code=root.app-override-form("open","general",root.override-text); root.go-to(11); } }
+                        ListRow { view-width: root.width; label: "Hosts"; subtitle: root.hosts-count == 0 ? @tr("无") : @tr("{} 项", root.hosts-count); clicked => { root.go-to(26); } }
+                        ListRow { view-width: root.width; toggle: true; last: true; label: @tr("追加系统DNS"); checked: root.append-system-dns; enabled: !root.busy; clicked => { root.tool-action("append-system-dns",root.append-system-dns ? "false" : "true","","",""); } }
+                    }
+                    ListSection { view-width: root.width; title: @tr("日志与诊断");
+                        ListRow { view-width: root.width; toggle: true; first: true; last: true; label: @tr("日志捕获"); checked: root.open-logs; enabled: !root.busy; clicked => { root.open-logs = !root.open-logs; root.tool-action("log-output",root.open-logs ? "true" : "false","","",""); } }
+                    }
+                    ListFooter { view-width: root.width; text: @tr("关闭日志捕获会隐藏日志入口。"); }
                     // Not in upstream (user-approved 2026-12-06): see external-edit.slint.
-                    Heading { text: @tr("编辑器"); }
-                    Card { height: editor-rows.preferred-height; editor-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("外部编辑器"); detail: ExternalEdit.editor == "" ? @tr("系统默认程序") : ExternalEdit.editor; has-submenu: false; clicked => { root.tool-action("choose-external-editor","","","",""); } }
-                        if ExternalEdit.editor != "": MenuRow { label: @tr("改用系统默认程序"); has-submenu: false; clicked => { root.tool-action("external-editor","","","",""); } }
-                    } }
-                    Caption { text: @tr("配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"); wrap: word-wrap; }
+                    ListSection { view-width: root.width; title: @tr("编辑器");
+                        ListRow { view-width: root.width; first: true; last: ExternalEdit.editor == ""; label: @tr("外部编辑器"); subtitle: ExternalEdit.editor == "" ? @tr("系统默认程序") : ExternalEdit.editor; has-submenu: false; clicked => { root.tool-action("choose-external-editor","","","",""); } }
+                        if ExternalEdit.editor != "": ListRow { view-width: root.width; last: true; label: @tr("改用系统默认程序"); has-submenu: false; clicked => { root.tool-action("external-editor","","","",""); } }
+                    }
+                    ListFooter { view-width: root.width; text: @tr("配置文件、覆写、脚本和模块的编辑页可用外部编辑器打开；在外部保存后内容会回到编辑页，仍需在本程序中保存。"); }
                 }
             }
             // views/config/user_agents.dart: 默认, then the saved agents; click
@@ -4388,20 +4393,20 @@ export component AppWindow inherits Window {
     // shown by its l10n label (LocaleL10n.label).
     // ListItem.options opens from the value at the trailing edge of the row.
     property <length> locale-anchor: root.height / 2;
-    property <length> locale-step: max(44px, 31px + 22px * Appearance.text-scale);
+    property <length> option-step: max(44px, 31px + 22px * Appearance.text-scale);
     locale-popup := PopupWindow {
         x: root.width - self.width - 24px;
         y: clamp(root.locale-anchor - self.height / 2, 12px, root.height - self.height - 12px);
         width: min(300px, root.width - 48px);
         // Material ScrollView reserves 12px even with horizontal scrolling off.
-        height: min(28px + 8 * root.locale-step, root.height - 24px);
+        height: min(28px + 8 * root.option-step, root.height - 24px);
         close-policy: close-on-click-outside;
         Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             ScrollView { horizontal-scrollbar-policy: always-off; content-width: self.visible-width;
                 VerticalLayout { alignment: start;
                     for code in ["", "en", "es", "fr", "ja", "ko", "ru", "zh"]: MenuRow {
-                        height: root.locale-step; border-radius: 12px; label: root.locale-label(code);
+                        height: root.option-step; border-radius: 12px; label: root.locale-label(code);
                         has-submenu: false; detail: root.locale == code ? "✓" : "";
                         clicked => { root.tool-action("locale", code, "", "", ""); locale-popup.close(); }
                     }

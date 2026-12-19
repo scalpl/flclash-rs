@@ -267,6 +267,12 @@ mod windows {
         pub fn take_route(&self) -> Option<Value> {
             either!(self, c => c.take_route())
         }
+        pub fn set_controller_cors(&self, enabled: bool) -> Result<()> {
+            match self {
+                Client::Concord(client) => client.set_controller_cors(enabled),
+                _ => anyhow::bail!("跨域设置需要 Concord 内核"),
+            }
+        }
         pub fn is_concord(&self) -> bool {
             matches!(self, Client::Concord(_))
         }

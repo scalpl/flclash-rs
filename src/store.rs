@@ -69,6 +69,7 @@ pub struct Settings {
     /// 127.0.0.1:9090 with the secret shown in 常规; off, a private port
     /// with a hidden random secret. Machine-local, not backed up.
     pub external_controller: bool,
+    pub external_controller_cors: bool,
     /// backup_and_restore.dart: the bound WebDAV account (DAVProps).
     /// Machine-local, not backed up.
     #[serde(default)]
@@ -134,6 +135,7 @@ impl Default for Settings {
             inbound_ports: Default::default(),
             exclude_ssids: Vec::new(),
             external_controller: false,
+            external_controller_cors: false,
             dav: None,
             restore_strategy: default_restore_strategy(),
             auto_check_update: true,
@@ -1020,13 +1022,16 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let store = Store { dir: dir.clone() };
         let secret = crate::credentials::random_secret().unwrap();
+        assert!(!Settings::default().external_controller_cors);
         let settings = Settings {
+            external_controller_cors: true,
             secret: secret.clone(),
             ..Default::default()
         };
         store.save_settings(&settings).unwrap();
         let loaded = store.settings().unwrap();
         assert_eq!(loaded.secret, secret);
+        assert!(loaded.external_controller_cors);
         assert!(
             !String::from_utf8_lossy(&fs::read(dir.join("settings.json")).unwrap())
                 .contains(&secret)

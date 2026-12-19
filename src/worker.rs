@@ -2149,6 +2149,7 @@ impl Worker {
                         &runtime,
                         &self.settings.endpoint,
                         &self.settings.secret,
+                        self.settings.external_controller && self.settings.external_controller_cors,
                         json!(self.selected_for(&self.settings.active_profile)?),
                         self.settings.proxy_behavior.delay_timeout,
                         through_helper,
@@ -6491,6 +6492,29 @@ impl Worker {
             bail!("已连接外部内核，外部控制器由该内核自身配置决定");
         }
         let mut next = self.settings.clone();
+        if key == "cors" {
+            if !next.external_controller || !next.event_core || crate::concord_host::executable().is_none() {
+                bail!("请先启用 Concord 外部控制器");
+            }
+            let enabled = value.parse::<bool>().context("无效的跨域设置")?;
+            if next.external_controller_cors == enabled {
+                return Ok(());
+            }
+            next.external_controller_cors = enabled;
+            if self.child.is_some() {
+                let core = self.native.as_ref().context("跨域设置需要 Concord 内核")?;
+                core.set_controller_cors(enabled)?;
+                if let Err(error) = self.store.save_settings(&next) {
+                    core.set_controller_cors(!enabled).context("跨域设置保存失败，无法恢复原设置")?;
+                    return Err(error);
+                }
+            } else {
+                self.store.save_settings(&next)?;
+            }
+            self.settings = next;
+            self.settings_revision = self.settings_revision.wrapping_add(1);
+            return Ok(());
+        }
         let open = match key {
             "enable" => match value {
                 "true" => true,

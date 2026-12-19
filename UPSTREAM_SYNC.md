@@ -675,6 +675,8 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 ### 2026-12-19 工具页分组列表与语言菜单
 
+- 常规页对照 v0.9.6 的 lib/views/config/general.dart 和 lib/ui/list_item.dart。ui/grouped-list.slint 的 ListRow 支持无图标、双行摘要及开关，ListFooter 随窗口宽度换行。ui/app.slint 保留外部编辑器入口。src/preview.rs 的 render_general 覆盖开关、超时菜单和条件设置行。
+- v0.9.6 的 lib/core/api/mapping.dart 对应 src/concord_host.rs 的 cors_arg。自管 Concord 1a5fa60 在 config.apply 的 host 和 config.patch 中都显式传 externalControllerCors，关闭时传空来源列表和 false，剥离配置文件同名字段。src/worker.rs 管理本机偏好，外部控制器停用时私有端口始终关闭跨域。指定 FLCLASH_RS_CONCORD 后执行 cargo test --offline --locked controller_cors_follows -- --ignored 可验证真实回环预检与重载。
 - FlClash `v0.9.6:lib/views/tools.dart`、`lib/ui/list_item.dart` 和 Prism `be311026:lib/{list,list_row,list_row_separator,list_leading_style,list_leading_space,metrics,typography,shape}.dart` 对应 `ui/grouped-list.slint` 的 `ListSection` 和 `ListRow`。入口和回调在 `ui/app.slint`。普通行使用 22px 图标，按图标留白对齐；填充模式为 30px 底板和 20px 图标。行高按正文高度加 31px，最小 44px。组间距 35px，标题下 6px。
 - `ListItem.options` 的语言选择以行右侧为锚点，`icons/picker.svg` 来自 Prism `lib/icons/glyphs.dart:picker`。保留既有 locale 的保存和翻译逻辑。菜单使用 Slint PopupWindow 与 ScrollView，未移植原版弹出动画。工具页保留规则、DNS 查询、内核连接入口，去掉额外行尾说明和迁移提示。
 - 验证入口为 `--render-theme-preview`、`--render-navigation-preview` 和 `--render-language-preview`。其他设置页仍有旧式行组件。

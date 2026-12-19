@@ -2,16 +2,32 @@
 // list_leading_space.dart, list_row_separator.dart and metrics.dart.
 import { Appearance, Theme } from "appearance.slint";
 
+import { Toggle } from "dashboard.slint";
+
+export component ListFooter inherits Rectangle {
+    in property <string> text;
+    in property <length> view-width;
+    min-width: 0px;
+    height: note.preferred-height + 6px;
+    note := Text {
+        x: root.view-width > 402px ? 20px : 16px; y: 6px;
+        width: max(0px, root.width - 2 * self.x); height: self.preferred-height;
+        text: root.text; color: Theme.muted; font-size: 13px * Appearance.text-scale;
+        wrap: word-wrap;
+    }
+}
+
 export component ListSection inherits Rectangle {
     in property <string> title;
     in property <length> view-width;
+    in property <bool> at-top;
     height: rows.preferred-height + header.height;
     min-width: 0px;
     header := Rectangle {
         x: 0px; y: 0px; width: root.width;
-        height: root.title == "" ? 0px : 35px + heading.preferred-height + 6px;
+        height: root.title == "" ? 0px : heading.y + heading.preferred-height + 6px;
         heading := Text {
-            text: root.title; x: root.view-width > 402px ? 20px : 16px; y: 35px;
+            text: root.title; x: root.view-width > 402px ? 20px : 16px; y: root.at-top ? 0px : 35px;
             width: parent.width - 2 * self.x; height: self.preferred-height;
             font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.text;
             overflow: elide;
@@ -30,6 +46,11 @@ export component ListRow inherits Rectangle {
     in property <int> tone;
     in property <string> label;
     in property <string> value;
+    in property <string> subtitle;
+    in property <bool> enabled: true;
+    in property <bool> has-submenu: true;
+    in property <bool> toggle;
+    in property <bool> checked;
     in property <bool> first;
     in property <bool> last;
     in property <length> view-width;
@@ -38,14 +59,17 @@ export component ListRow inherits Rectangle {
     property <bool> filled: Appearance.filled-prefix-icons && self.badges.length == 8;
     property <length> leading: root.view-width > 402px ? 20px : 16px;
     property <length> ink: self.filled ? 0px : 22px * 2.25 / 24;
-    property <length> title-start: self.leading + plate.width - 2 * self.ink + (self.filled ? 12px : 14px);
+    property <length> title-start: root.glyph.width == 0 ? self.leading : self.leading + plate.width - 2 * self.ink + (self.filled ? 12px : 14px);
     property <bool> highlighted: touch.has-hover || touch.pressed;
     min-width: 0px;
-    height: max(44px, 31px + max(22px * Appearance.text-scale, title.preferred-height));
+    property <length> title-height: max(22px * Appearance.text-scale, title.preferred-height);
+    property <length> sub-height: root.subtitle == "" ? 0px : max(20px * Appearance.text-scale, sub.preferred-height);
+    height: max(44px, (self.sub-height > 0px ? 20px : 31px) + self.title-height + self.sub-height);
+    accessible-enabled: root.enabled;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-value: root.value;
-    accessible-action-default => { root.clicked(); }
+    accessible-value: root.value == "" ? root.subtitle : root.value;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
 
     // Cover the previous row's hairline while highlighted.
     Rectangle {
@@ -58,6 +82,7 @@ export component ListRow inherits Rectangle {
         background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.card.mix(Theme.text, 94%) : Theme.card;
     }
     plate := Rectangle {
+        visible: root.glyph.width > 0;
         x: root.leading - root.ink; y: (root.height - self.height) / 2;
         width: root.filled ? 30px : 22px; height: self.width;
         border-radius: 8px; background: root.filled ? root.badges[root.tone * 2] : transparent;
@@ -69,16 +94,29 @@ export component ListRow inherits Rectangle {
     }
     title := Text {
         x: root.title-start; width: max(0px, trailing.x - self.x - 12px);
-        height: root.height; vertical-alignment: center; overflow: elide;
+        y: (root.height - root.title-height - root.sub-height) / 2;
+        height: root.title-height; vertical-alignment: center; overflow: elide;
+        opacity: root.enabled ? 1 : 0.5;
         text: root.label; font-size: 17px * Appearance.text-scale; color: Theme.text;
+    }
+    sub := Text {
+        x: title.x; y: title.y + title.height; width: title.width; height: root.sub-height;
+        text: root.subtitle; color: Theme.muted; font-size: 15px * Appearance.text-scale;
+        vertical-alignment: center; overflow: elide;
     }
     trailing := Text {
         width: root.value == "" ? 0px : min(self.preferred-width, max(0px, (arrow.x - root.title-start - 16px) / 2));
-        x: arrow.x - self.width - 4px; height: root.height;
+        x: root.toggle ? root.width - root.leading - 49px : arrow.x - self.width - 4px; height: root.height;
         text: root.value; color: Theme.muted; font-size: 17px * Appearance.text-scale;
         vertical-alignment: center; overflow: elide;
     }
+    if root.toggle: Toggle {
+        x: trailing.x; y: (root.height - self.height) / 2;
+        checked: root.checked; enabled: root.enabled; label: root.label;
+        clicked => { root.clicked(); }
+    }
     arrow := Image {
+        visible: root.has-submenu && !root.toggle;
         x: root.width - root.leading + 6px - self.width; y: (root.height - self.height) / 2;
         width: 22px; height: self.width; colorize: Theme.text;
         opacity: root.value == "" ? 0.38 : 0.65;
@@ -88,5 +126,5 @@ export component ListRow inherits Rectangle {
         x: root.title-start; y: root.height - 1px; height: 1px;
         width: root.width - self.x - root.leading; background: Theme.border;
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }

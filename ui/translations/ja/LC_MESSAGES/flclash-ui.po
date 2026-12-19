@@ -9695,3 +9695,11 @@ msgstr "リストのアイコン"
 #. app.slint:3330
 msgid "填充图标"
 msgstr "塗りつぶしアイコン"
+
+#. app.slint:3408
+msgid "允许跨域访问"
+msgstr "クロスオリジンアクセスを許可"
+
+#. app.slint:3416
+msgid "允许网页面板从其他网址连接。"
+msgstr "Web パネルが他のサイトから接続できるようにします。"

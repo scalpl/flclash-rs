@@ -3182,7 +3182,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     // The editor section (external_editor) sits below; back to the log row.
     scroll_general(94.0);
     frame(&app, &surface, dir, "general-bottom")?;
-    click(1089.0, 312.0);
+    click(1089.0, 264.0);
     assert!(
         behavior_calls
             .borrow()
@@ -3190,9 +3190,9 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             .any(|(action, a, b)| action == "proxy-behavior" && a == "false" && b == "8000 ms"),
         "auto-close switch must dispatch its updated value"
     );
-    click(680.0, 137.0);
+    click(680.0, TIMEOUT_ROW_Y);
     frame(&app, &surface, dir, "general-timeout-menu")?;
-    click(588.0, 332.0);
+    click(GENERAL_TIMEOUT_X, 46.0);
     frame(&app, &surface, dir, "general-timeout-selected")?;
     assert!(
         behavior_calls
@@ -5442,8 +5442,13 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_dark(true);
     frame(&app, &surface, dir, "general-dark")?;
     app.set_dark(false);
+    surface.set_size(PhysicalSize::new(380, 740));
+    app.global::<crate::Appearance>().set_text_scale(1.4);
+    frame(&app, &surface, dir, "general-narrow-large")?;
+    app.global::<crate::Appearance>().set_text_scale(1.0);
+    surface.set_size(PhysicalSize::new(1176, 816));
     // Switches save at once, as ConfigToggleItem does.
-    click(1089.0, 565.0);
+    click(330.0, 565.0);
     assert!(!app.get_check_certificate());
     scroll(-300.0);
     click(1089.0, 455.0);
@@ -5453,7 +5458,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // Above the editor section (external_editor), which ends the page.
     scroll(94.0);
     frame(&app, &surface, dir, "general-scrolled")?;
-    click(680.0, 137.0);
+    click(680.0, TIMEOUT_ROW_Y);
     frame(&app, &surface, dir, "general-timeout-menu")?;
     click(GENERAL_TIMEOUT_X, GENERAL_TIMEOUT_Y);
     frame(&app, &surface, dir, "general-timeout-after")?;
@@ -5507,7 +5512,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_port_issue_index(-1);
     click(PORT_SAVE_X, PORT_SAVE_Y);
     surface.set_size(PhysicalSize::new(380, 740));
-    click(400.0, PORT_ROW_Y);
+    click(180.0, PORT_ROW_Y);
     frame(&app, &surface, dir, "general-port-form-narrow")?;
     // 取消 at this width.
     click(210.0, 365.0);
@@ -5523,7 +5528,17 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // general.dart externalController and its secret item.
     app.set_external_controller(true);
     app.set_controller_secret("Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z".into());
+    app.set_controller_cors_supported(true);
     frame(&app, &surface, dir, "general-inbound-controller")?;
+    let before = calls.borrow().len();
+    click(350.0, 638.0);
+    assert_eq!(calls.borrow().len(), before + 1);
+    assert_eq!(calls.borrow().last().unwrap(), "controller cors true");
+    app.set_controller_cors(true);
+    frame(&app, &surface, dir, "general-cors-enabled")?;
+    click(1090.0, 638.0);
+    assert_eq!(calls.borrow().last().unwrap(), "controller cors false");
+    app.set_controller_cors(false);
     click(680.0, AUTH_ACCOUNT_Y - 56.0);
     assert_eq!(app.get_general_input_key(), "controller-secret");
     frame(&app, &surface, dir, "general-controller-secret")?;
@@ -5680,8 +5695,9 @@ broken".into(), "".into()));
     Ok(())
 }
 
-const GENERAL_TIMEOUT_X: f32 = 588.0;
-const GENERAL_TIMEOUT_Y: f32 = 428.0;
+const TIMEOUT_ROW_Y: f32 = 104.0;
+const GENERAL_TIMEOUT_X: f32 = 1000.0;
+const GENERAL_TIMEOUT_Y: f32 = 152.0;
 const UA_MENU_X: f32 = 1000.0;
 const UA_MENU_Y: f32 = 300.0;
 const UA_OK_X: f32 = 755.0;
@@ -5689,7 +5705,7 @@ const UA_OK_Y: f32 = 475.0;
 const LOG_LEVEL_X: f32 = 1000.0;
 const LOG_LEVEL_Y: f32 = 160.0;
 const LOG_ERROR_Y: f32 = 261.0;
-const HOSTS_ROW_Y: f32 = 524.0;
+const HOSTS_ROW_Y: f32 = 500.0;
 const HOSTS_FIRST_Y: f32 = 170.0;
 const AUTH_ACCOUNT_Y: f32 = 623.0;
 const PORT_ROW_Y: f32 = 399.0;

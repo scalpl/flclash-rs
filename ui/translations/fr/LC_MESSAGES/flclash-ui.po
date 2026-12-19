@@ -9695,3 +9695,11 @@ msgstr "Icônes de liste"
 #. app.slint:3330
 msgid "填充图标"
 msgstr "Icônes remplies"
+
+#. app.slint:3408
+msgid "允许跨域访问"
+msgstr "Autoriser l’accès cross-origin"
+
+#. app.slint:3416
+msgid "允许网页面板从其他网址连接。"
+msgstr "Les tableaux de bord web peuvent se connecter depuis d’autres sites."
