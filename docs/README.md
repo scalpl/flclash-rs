@@ -2,6 +2,8 @@
 
 项目根目录的文档描述现状：[README](../README.md)、[功能迁移清单](../FUNCTIONAL_PARITY.md)、[配置管线](../CONFIGURATION_PARITY.md)、[策略组](../PROXY_PARITY.md)、[请求页](../REQUEST_PARITY.md)、[上游跟进](../UPSTREAM_SYNC.md)、[更新记录](../CHANGELOG.md)。本目录是补充说明与历史记录。
 
+[当前开发交接](history/HANDOVER_CURRENT.md)提供分支状态、目录说明、验证命令和待办。
+
 ## design：设计说明
 
 - [自定义资源删除前依赖提示](design/CONFIGURATION_DELETE_DEPENDENCIES.md)
@@ -10,7 +12,7 @@
 
 ## mitm：MITM 工作记录
 
-MITM 是本项目在原版之外自建的能力，只在 `port/mitm-live-capture` 上继续维护；从 [MITM_PLAN.md](mitm/MITM_PLAN.md) 读起。
+以下是旧版抓包实现的设计与验证记录。开发分支的模块管理和资源同步现状见[功能迁移清单](../FUNCTIONAL_PARITY.md)。回顾早期设计时，从 [MITM_PLAN.md](mitm/MITM_PLAN.md) 读起。
 
 - [MITM 完整文本与图片查看](mitm/MITM_BODY_CONTENT.md)
 - [MITM 正文只读查找](mitm/MITM_BODY_FIND.md)
@@ -37,7 +39,8 @@ MITM 是本项目在原版之外自建的能力，只在 `port/mitm-live-capture
 - [FlClash RS 0.31.0 开发交接](history/PROJECT_HANDOVER_0.31.0.md)
 - [项目交接：2026-11-18](history/HANDOVER_2026-11-18.md)
 - [项目交接：2026-11-24](history/HANDOVER_2026-11-24.md)
-- [项目交接：2026-12-18](history/HANDOVER_2026-12-18.md)（最新：分支分工、构建测试、发版流程、v0.9.6 进度）
+- [项目交接：2026-12-18](history/HANDOVER_2026-12-18.md)（分支、发版与内核背景）
+- [项目交接：2026-12-19](history/HANDOVER_2026-12-19.md)（最新开发进度与验证）
 - [交接入口（2026-11-19 时，顶部指向最新交接）](history/HANDOVER_CURRENT.md)
 - [2026-11-16 接续记录](history/PROGRESS_2026-11-16.md)
 - [2026-11-17 MITM 上传流式转发](history/PROGRESS_2026-11-17.md)
