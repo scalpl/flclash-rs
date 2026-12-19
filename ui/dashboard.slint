@@ -108,6 +108,7 @@ export global Dash {
     in property <string> trend-unit;
     in property <int> trend-span;
     in property <string> trend-line;
+    in property <float> trend-opacity: 1;
     in property <float> trend-x;
     in property <float> trend-y;
     in-out property <bool> releasing;
@@ -980,6 +981,7 @@ component MemoryFigure inherits Rectangle {
 // the line over a soft wider one, and a glowing dot at its end; before the
 // first reading a faint flat line.
 component MemoryPlot inherits Rectangle {
+    opacity: root.empty ? 1 : Dash.trend-opacity;
     property <length> left: 4px;
     property <length> top: 12px;
     property <length> box-width: max(0px, self.width - 16px);

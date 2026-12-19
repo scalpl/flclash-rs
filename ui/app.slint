@@ -750,6 +750,10 @@ component FlowCard inherits Rectangle {
 // badges; a held card drags anywhere and, once it has hung over another place
 // for 150 ms, the others make way.
 component FlowDashboard inherits Rectangle {
+    // DashboardEditLift. Software rendering ignores transform-scale, so
+    // expand only the floating face and leave the hit-test grid unchanged.
+    property <float> lift-progress: CardSort.lifted!="" && !root.settling ? 1 : 0;
+    animate lift-progress {duration:200ms;easing:cubic-bezier(0.215,0.61,0.355,1);}
     in property <CardState> state;
     in property <string> uptime;
     in property <bool> compact;
@@ -896,7 +900,9 @@ component FlowDashboard inherits Rectangle {
         property <length> wide:self.at.width;
         property <length> tall:self.at.height;
         animate left, top, wide, tall {duration:root.settling ? 280ms : 0ms;easing:cubic-bezier(0.2,0.9,0.3,1);}
-        x:self.left;y:self.top;width:self.wide;height:self.tall;
+        property <float> growth:root.lift-progress * min(0.1,32px / max(1px,self.wide));
+        width:self.wide * (1 + self.growth);height:self.tall * (1 + self.growth);
+        x:self.left - (self.width - self.wide)/2;y:self.top - (self.height - self.tall)/2;
         drop-shadow-color:#00000038;drop-shadow-blur:24px;drop-shadow-offset-y:10px;border-radius:24px;
         FlowCard {width:100%;height:100%;card:CardSort.lifted;state:root.state;uptime:root.uptime;compact:root.compact;gap:root.gap;
             service-columns:self.width>=290px*root.scale ? 2 : 1;}
@@ -984,11 +990,18 @@ component MobileDashboard inherits Rectangle {
             Rectangle {height:CardSort.editing ? 16px : 0px;}
         }
     }
+    // DashboardEditLift. Software rendering ignores transform-scale, so
+    // expand only the floating face and leave the hit-test grid unchanged.
+    property <float> lift-progress: CardSort.from>=0 && !CardSort.settling ? 1 : 0;
+    animate lift-progress {duration:200ms;easing:cubic-bezier(0.215,0.61,0.355,1);}
     // _LiftedCard rides over the rest.
     if CardSort.from>=0: Rectangle {
         property <length> top:root.lifted-top;
         animate top {duration:CardSort.settling ? 200ms : 0ms;easing:ease-out;}
-        x:(root.width - root.column)/2;y:self.top;width:root.column;height:root.lifted-size;border-radius:30px;background:Theme.card;
+        property <float> growth:root.lift-progress * min(0.1,32px / max(1px,root.column));
+        width:root.column * (1 + self.growth);height:root.lifted-size * (1 + self.growth);
+        x:(root.width - self.width)/2;y:self.top - (self.height - root.lifted-size)/2;
+        border-radius:30px;background:Theme.card;
         drop-shadow-color:#00000038;drop-shadow-blur:24px;drop-shadow-offset-y:10px;
         MobileCard {width:100%;height:100%;card:CardSort.card;state:root.state;uptime:root.uptime;}
     }

@@ -1514,6 +1514,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let hotkey_poll = hotkey_controller.clone();
     let observed_connection = saw_connection.clone();
     let observed_events = saw_events.clone();
+    let trend = std::cell::RefCell::new(memory_trend::Animator::default());
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(33), move || {
         let Some(window) = weak.upgrade() else {
@@ -1560,8 +1561,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             send(&tx, Command::Visible(true), &weak);
         }
         let latest = snapshot_rx.try_iter().last();
+        // Use the existing UI clock. Once the transition ends, idle ticks
+        // neither allocate a path nor write to Slint.
+        let now = std::time::Instant::now();
+        let animate = motion::enabled() && visible.get() && window.get_page() == 0;
+        let frame = match &latest {
+            Some(s) => trend.borrow_mut().sync(s.memory_plot.as_ref(), now, animate),
+            None => trend.borrow_mut().tick(now, animate).map(Some),
+        };
+        if let Some(frame) = frame {
+            dashboard_cards::draw_trend(&window, frame.as_ref());
+        }
         if let Some(s) = latest {
-            dashboard_cards::apply(&window, &s);
+            dashboard_cards::apply_live(&window, &s);
             if s.clipboard_revision != clipboard_revision {
                 clipboard_revision = s.clipboard_revision;
                 if let Err(error) = platform::copy_text(&s.clipboard_text) {

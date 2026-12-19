@@ -280,7 +280,7 @@ pub struct Snapshot {
     pub memory_release: (i32, i64),
     /// memory_trend.dart: the line, the newest total and how many seconds
     /// the line spans, while the card shows the trend.
-    pub memory_plot: Option<crate::memory_trend::Plot>,
+    pub memory_plot: Option<crate::memory_trend::Frame>,
     pub memory_current: u64,
     pub memory_span: u64,
     /// dashboard/traffic.dart: totals and the peak of the shown samples,

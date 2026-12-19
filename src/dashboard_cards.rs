@@ -498,7 +498,22 @@ fn percent(part: u64, total: u64) -> String {
 
 const MASK: &str = "*****";
 
+pub fn draw_trend(window: &AppWindow, frame: Option<&crate::memory_trend::Frame>) {
+    let dash = window.global::<Dash>();
+    let plot = frame.map(|f| f.draw()).unwrap_or_default();
+    dash.set_trend_opacity(frame.map_or(1.0, |f| f.opacity as f32));
+    dash.set_trend_line(plot.line.into());
+    dash.set_trend_x(plot.x);
+    dash.set_trend_y(plot.y);
+}
+
+// Static previews and standalone card snapshots show the final frame.
 pub fn apply(window: &AppWindow, s: &Snapshot) {
+    draw_trend(window, s.memory_plot.as_ref());
+    apply_live(window, s);
+}
+
+pub fn apply_live(window: &AppWindow, s: &Snapshot) {
     let dash = window.global::<Dash>();
     let view = &s.settings.dashboard_view;
     let quality = |ip: &str| s.probes.qualities.get(ip);
@@ -679,10 +694,6 @@ pub fn apply(window: &AppWindow, s: &Snapshot) {
     dash.set_trend_total(value);
     dash.set_trend_unit(unit);
     dash.set_trend_span(s.memory_span.min(i32::MAX as u64) as i32);
-    let plot = s.memory_plot.clone().unwrap_or_default();
-    dash.set_trend_line(plot.line.into());
-    dash.set_trend_x(plot.x);
-    dash.set_trend_y(plot.y);
     if s.memory_release.0 != dash.get_release_count() {
         dash.set_release_count(s.memory_release.0);
         dash.set_release_error(s.memory_release.1 < 0);
