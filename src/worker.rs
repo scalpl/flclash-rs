@@ -8438,13 +8438,17 @@ mod tests {
             .unwrap();
         let deadline = Instant::now();
         let mut switched = false;
+        // The active profile is persisted before profile.clearEffect finishes.
+        // Wait for the worker to publish completion before checking the cache.
         while deadline.elapsed() < Duration::from_secs(10) {
-            let _ = snapshots.recv_timeout(Duration::from_millis(200));
-            if fixture.0.settings().unwrap().active_profile == "2" {
-                switched = true;
-                break;
+            if let Ok(s) = snapshots.recv_timeout(Duration::from_millis(200)) {
+                if !s.busy && s.settings.active_profile == "2" && s.profile_saved != 0 {
+                    switched = true;
+                    break;
+                }
             }
         }
+        assert_eq!(fixture.0.settings().unwrap().active_profile, "2");
         assert!(switched);
         assert_eq!(api.get(&["configs"]).unwrap()["mode"], "direct");
         assert_eq!(fixture.0.profiles().unwrap().len(), 1);

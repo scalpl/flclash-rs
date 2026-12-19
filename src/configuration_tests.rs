@@ -51,6 +51,10 @@ impl Harness {
         Self::with_mitm_settings(crate::mitm::Mitm { enable: mitm, ..Default::default() })
     }
     fn with_mitm_settings(mitm: crate::mitm::Mitm) -> Self {
+        // Keep another harness from reserving the same ports between dropping
+        // our listeners and the child binding them. Tests run concurrently once ready.
+        static STARTUP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _startup = STARTUP.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::TcpListener;
         let fixture = Fixture::new();
         for (id,custom,yaml) in [
