@@ -8145,7 +8145,7 @@ fn dashboard_summaries(
         app.set_page(0);
         frame(app, surface, dir, "dashboard-summary-short")?;
     }
-    assert_eq!(*filters.borrow(), ["status:active", "status:all"]);
+    assert_eq!(*filters.borrow(), ["entry:active", "entry:all"]);
     show(&groups[..3]);
     app.set_group_timeouts(0);
     app.set_dark(true);
