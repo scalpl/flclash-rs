@@ -1626,6 +1626,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 dashboard_controller
                     .borrow_mut()
                     .preferences(&window, s.settings.dashboard_view.clone());
+                log_controller.borrow_mut().apply_widths(&window, s.settings.dashboard_view.widths.get("logs"));
                 dashboard_list::apply(&window, &s.settings.dashboard_view.cards);
                 dashboard_list::apply_slots(&window, &s.settings.dashboard_view.slots);
                 window.set_endpoint(s.settings.endpoint.as_str().into());

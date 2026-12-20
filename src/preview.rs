@@ -3326,10 +3326,19 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed {
         text: slint::platform::Key::Escape.into(),
     });
+    // A restored width must reach an already installed log controller.
+    let restored = std::collections::BTreeMap::from([("time".to_owned(), 168.0)]);
+    log_controller.borrow_mut().apply_widths(&app, Some(&restored));
+    assert_eq!(app.get_log_columns().row_data(0).unwrap().size, 168.0);
+    frame(&app, &surface, dir, "logs-columns-restored")?;
+    log_controller.borrow_mut().apply_widths(&app, None);
+    assert_eq!(app.get_log_columns().row_data(0).unwrap().size, 100.0);
+    assert!(log_receive.try_recv().is_err(), "restoring widths must not save them again");
     // _LogTableHeader: a boundary dragged, kept once the drag ends.
     let time_width = app.get_log_columns().row_data(0).unwrap().size;
     app.invoke_log_event("resize-start".into(), "".into());
     app.invoke_log_event("resize-live".into(), "time|40".into());
+    log_controller.borrow_mut().apply_widths(&app, Some(&restored));
     assert_eq!(app.get_log_columns().row_data(0).unwrap().size, time_width + 40.0);
     app.invoke_log_event("resize-end".into(), "".into());
     match log_receive.try_recv() {

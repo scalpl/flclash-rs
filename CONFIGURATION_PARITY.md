@@ -2,6 +2,10 @@
 
 基线：最初为 0.30.0 批次的 FlClash `be84736`（Prism `63450c0`）；此后各节按标注的 v0.9.4 / v0.9.5 / v0.9.6 源码更新，未标注的行仍是 be84736 时期的核对结果。不能据此把整个重写标为完成。
 
+## 2026-12-20 原版视图字段映射
+
+appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用本地样式、分组及请求表列宽。tableColumnWidths 的 dashboard.connections、dashboard.requests、dashboard.dns、logs 分别写入 dashboard_view.widths 的 live、recent、dns、logs。字段缺失时保留本地值，空对象重置列宽，越界或类型错误的单表沿用旧值并提示。旧 showLabel 和 isAnimateToPage 仅在 sidebarExpanded 和 tabAnimation 对应字段不存在时读取，旧动画为 true 对应滑动。
+
 ## 2026-12-20 列表缺省值（v0.9.6）
 
 新建 Settings 和反序列化缺失字段时提供预设。Resources 单独构造时仍可为空。显式保存的数组完整保留，旧版本写入的空数组无法区分用户主动清空与历史默认值，升级不自动回填。恢复原版备份时 userAgents 优先于 customUserAgent，空数组清空、null 使用预设。只有旧单值时去首尾空白，非空且不重复才追加到预设。两项都省略时保留本机列表。

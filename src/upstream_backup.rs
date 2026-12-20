@@ -558,6 +558,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
         close_to_tray: restored.close_to_tray,
         auto_run: restored.auto_run,
         silent_launch: restored.silent_launch,
+        request_view: Some(restored.request_view.clone()),
         dashboard_view: Some(restored.dashboard_view.clone()),
         proxy_view: Some(crate::proxies::Preferences::from_settings(&restored)),
         proxy_behavior: Some(restored.proxy_behavior.clone()),
@@ -598,6 +599,47 @@ fn checked<T>(next: T, current: &mut T, check: impl FnOnce(&T) -> Result<()>, la
     }
 }
 
+// v0.9.6 RequestsViewProps and TableColumnWidthsMixin. The optional Rust
+// request table has separate settings and is not an upstream dashboard feed.
+fn restore_record_views(app: &Json, settings: &mut crate::store::Settings, notes: &mut Vec<String>) {
+    if let Some(view) = app.get("requestsView").filter(|v| v.is_object()) {
+        let mut next = settings.request_view.clone();
+        next.segment = view.get("segment").and_then(Json::as_str).unwrap_or("connections").into();
+        let filters = view.get("filters").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| Json::Object(Default::default()));
+        match serde_json::from_value(filters) {
+            Ok(filters) => {
+                next.filters = filters;
+                checked(next, &mut settings.request_view, |p| p.validate(), "请求视图", notes);
+            }
+            Err(_) => notes.push("原版的请求筛选无效，沿用本程序当前设置".into()),
+        }
+    }
+
+    let Some(tables) = app.get("tableColumnWidths").and_then(Json::as_object) else { return };
+    let mut next = settings.dashboard_view.clone();
+    next.widths.clear();
+    for (id, local) in [
+        ("dashboard.connections", "live"),
+        ("dashboard.requests", "recent"),
+        ("dashboard.dns", "dns"),
+        ("logs", "logs"),
+    ] {
+        let Some(value) = tables.get(id) else { continue };
+        if let Ok(widths) = serde_json::from_value(value.clone()) {
+            next.widths.insert(local.into(), widths);
+            if next.validate().is_ok() {
+                continue;
+            }
+            next.widths.remove(local);
+        }
+        if let Some(saved) = settings.dashboard_view.widths.get(local) {
+            next.widths.insert(local.into(), saved.clone());
+        }
+        notes.push(format!("原版的 {id} 列宽无效，沿用本程序当前设置"));
+    }
+    settings.dashboard_view.widths = next.widths;
+}
+
 /// applyRestore's writeConfig: config.json's settings over this program's,
 /// each section salvaged on its own. The app overrides (`overrides.yaml`)
 /// take patchClashConfig's always-written keys and its DNS / 虚拟网卡 /
@@ -611,6 +653,7 @@ fn checked<T>(next: T, current: &mut T, check: impl FnOnce(&T) -> Result<()>, la
 fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides: &mut Value, notes: &mut Vec<String>) {
     let empty = Json::Object(Default::default());
     let app = config.get("appSettingProps").filter(|v| v.is_object()).unwrap_or(&empty);
+    restore_record_views(app, settings, notes);
     // config.dart Tailscale; its auth key is kept here under DPAPI.
     if let Some(ts) = config.get("tailscale").filter(|v| v.is_object()) {
         if let Ok(mut read) = serde_json::from_value::<crate::tailscale::Tailscale>(ts.clone()) {
@@ -745,14 +788,19 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(style) = theme.get("colorStyle").or_else(|| theme.get("schemeVariant")).and_then(Json::as_str) {
         appearance.color_style = crate::theme_color::ColorStyle::read(style);
     }
-    if let Some(v) = field(app, "sidebarExpanded") {
+    // config.dart _readSidebarExpanded / _readTabAnimation: a present
+    // modern key wins over the legacy one even when it is null.
+    if let Some(v) = app.get("sidebarExpanded").or_else(|| app.get("showLabel")) {
+        let v = v.as_bool().unwrap_or(true);
         appearance.sidebar_expanded = v;
     }
     if let Some(v) = field(app, "floatingNavigationBar") {
         appearance.floating_bar = v;
     }
-    if let Some(v) = app.get("tabAnimation").and_then(Json::as_str) {
-        appearance.tab_fade = v != "slide";
+    if let Some(v) = app.get("tabAnimation") {
+        appearance.tab_fade = v.as_str() != Some("slide");
+    } else if let Some(animate) = field::<bool>(app, "isAnimateToPage") {
+        appearance.tab_fade = !animate;
     }
     if let Some(v) = field(theme, "filledPrefixIcons") {
         appearance.filled_prefix_icons = v;
@@ -1090,6 +1138,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn record_views_keep_local_table_settings_and_isolate_bad_widths() {
+        use serde_json::json;
+        let mut settings = crate::store::Settings::default();
+        settings.request_view.style = "表格".into();
+        settings.request_view.segment = "http".into();
+        settings.request_view.widths.entry("live".into()).or_default().insert("time".into(), 82.0);
+        settings.dashboard_view.widths.entry("logs".into()).or_default().insert("time".into(), 99.0);
+        let mut notes = vec![];
+        let config = json!({"appSettingProps":{
+            "sidebarExpanded":true, "showLabel":false, "tabAnimation":"fade", "isAnimateToPage":true,
+            "requestsView":{"segment":"bad"},
+            "tableColumnWidths":{"logs":{"time":-1},"dashboard.dns":{"domain":175},"unknown":{"other":22}}
+        }});
+        apply_config(&config, &mut settings, &mut Value::Null, &mut notes);
+        assert!(settings.appearance.sidebar_expanded && settings.appearance.tab_fade);
+        assert_eq!(settings.request_view.segment, "http");
+        assert_eq!(settings.dashboard_view.widths["logs"]["time"], 99.0);
+        assert_eq!(settings.dashboard_view.widths["dns"]["domain"], 175.0);
+        assert_eq!(settings.dashboard_view.widths.len(), 2);
+        assert_eq!(notes.len(), 2);
+        restore_record_views(&json!({"requestsView":{}, "tableColumnWidths":{}}), &mut settings, &mut notes);
+        assert!(settings.dashboard_view.widths.is_empty());
+        assert_eq!(settings.request_view.segment, "connections");
+        assert!(settings.request_view.table());
+        assert_eq!(settings.request_view.widths["live"]["time"], 82.0);
+    }
+
+    #[test]
     fn restore_user_agents_prefers_explicit_lists_over_legacy_values() {
         use serde_json::json;
         let restored = |app: Json| {
@@ -1148,6 +1224,12 @@ mod tests {
 
     const UPSTREAM_CONFIG: &str = r#"{"version":1,"currentProfileId":2,
         "appSettingProps":{"onlyStatisticsProxy":true,"minimizeOnExit":false,"autoCheckUpdate":false,"updateChannel":"pre","developerMode":true,"trafficStatistics":false,"usagePeriod":"week","delayTestTimeout":2000,"userAgents":["ua-a"],
+          "showLabel":false,"isAnimateToPage":true,
+          "requestsView":{"segment":"dns","filters":{
+            "connections":{"order":"speed","status":"active","conditions":[{"field":"host","value":"example.org","match":"equals","excludes":true}]},
+            "dns":{"facets":[{"kind":"type","value":"AAAA"}]},"http":{"status":"failed"}}},
+          "tableColumnWidths":{"dashboard.connections":{"target":130.5},"dashboard.requests":{"source":100},
+            "dashboard.dns":{"domain":120},"logs":{"content":301}},
           "filters":[{"label":"HK only","regex":"港"}],"locale":"en"},
         "themeProps":{"themeMode":"dark","primaryColor":4278190335,"colorStyle":"monochrome","textScale":{"enable":true,"scale":1.2}},
         "proxiesStyleProps":{"type":"tab","sortType":"delay","iconStyle":"icon","cardType":"min"},
@@ -1276,6 +1358,19 @@ hostname = %APPEND% a.invalid
         // config.json's app settings.
         assert!(settings.only_statistics_proxy && !settings.close_to_tray);
         assert_eq!(settings.proxy_behavior.delay_timeout, 2000);
+        assert!(!settings.appearance.sidebar_expanded && !settings.appearance.tab_fade);
+        let view = &settings.request_view;
+        assert_eq!(view.segment, "dns");
+        assert_eq!(view.filters["connections"].order(), "speed");
+        let condition = &view.filters["connections"].conditions[0];
+        assert!(condition.excludes && condition.matching == "equals" && condition.value == "example.org");
+        assert_eq!(view.filters["dns"].facets[0].value, "AAAA");
+        assert_eq!(view.filters["http"].status.as_deref(), Some("failed"));
+        let widths = &settings.dashboard_view.widths;
+        assert_eq!(widths["live"]["target"], 130.5);
+        assert_eq!(widths["recent"]["source"], 100.0);
+        assert_eq!(widths["dns"]["domain"], 120.0);
+        assert_eq!(widths["logs"]["content"], 301.0);
         assert_eq!(settings.requests.user_agents, ["ua-a"]);
         assert_eq!(settings.requests.global_ua.as_deref(), Some("ua-b"));
         assert!(resources.filters.iter().any(|f| f.label == "HK only"));

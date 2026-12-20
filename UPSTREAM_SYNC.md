@@ -38,6 +38,10 @@
 
 自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
 
+## 2026-12-20 原版备份的视图设置
+
+v0.9.6 lib/models/config.dart 的 RequestsViewProps、RecordFilterProps、_readSidebarExpanded 和 _readTabAnimation 对应 src/upstream_backup.rs 的 restore_record_views 与 apply_config。升级时对照 lib/widgets/record_table.dart、lib/views/dashboard/widgets/connections_table.dart 和 lib/views/logs.dart 检查表名及列 ID。日志控制器在 src/main.rs 的 settings_revision 分支读取更新，src/log_ui.rs 避免在拖动期间覆盖列宽。
+
 ## 2026-12-20 用户代理与筛选预设
 
 升级时核对目标标签的 lib/models/config.dart 中 defaultUserAgents、defaultFilters、_readUserAgents 和 AppSettingProps。对应 src/http_prefs.rs、src/filters.rs 和 src/upstream_backup.rs。Dart 相邻的原始字符串要拼接，保留地区旗帜、前后查找和大小写标记。由内核验证表达式，构建不依赖参考仓库。

@@ -1,5 +1,11 @@
 # 当前交接入口
 
+## 2026-12-20 原版备份视图设置
+
+接续 e023d53，开发分支 port/upstream-096，未发布。src/upstream_backup.rs 补齐请求分段和筛选、四张表的列宽、旧版侧栏及动画字段。src/main.rs 和 src/log_ui.rs 让已创建的日志控制器同步列宽。具体映射与保留规则见 CONFIGURATION_PARITY.md。
+
+含 ignored 的完整离线回归通过 29 + 689 项。使用合成原版归档核对导入，单独覆盖错误列宽隔离、现代字段优先和空对象重置。--render-preview 通过，src/preview.rs 检查应用、清空和拖动中收到列宽变化时的行为。抽查日志表与窄屏卡片，保留 .dev/dec20-record-restore 的 PNG。未读取个人备份。后续继续核对常规设置、编辑器偏好与上游备份的差异。
+
 ## 2026-12-20 用户代理与节点筛选
 
 接续 2b8a519，仍在 port/upstream-096 开发，未发布。按 v0.9.6 lib/models/config.dart 移植两条用户代理和 11 条筛选预设。src/store.rs、src/configuration.rs 处理新建和字段缺失，src/filters.rs 与 src/http_prefs.rs 保存候选项，src/upstream_backup.rs 处理旧备份。已保存的空数组不回填，不自动改变请求标识或启用筛选。

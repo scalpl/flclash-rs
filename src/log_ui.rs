@@ -224,6 +224,14 @@ fn at_end(scroll_y: f32) -> bool {
     scroll_y >= -1.0
 }
 impl Controller {
+    pub fn apply_widths(&mut self, w: &AppWindow, saved: Option<&BTreeMap<String, f64>>) {
+        if self.drag.is_some() || saved.map_or(self.widths.is_empty(), |widths| widths == &self.widths) {
+            return;
+        }
+        self.widths = saved.cloned().unwrap_or_default();
+        self.render_columns(w);
+    }
+
     fn refresh_hint(&self, w: &AppWindow) {
         if !w.get_log_hint_visible() {
             return;
