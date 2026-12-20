@@ -1,5 +1,5 @@
-//! FlClash v0.9.4 `plugins/rust_api/rust/src/tray` (last changed in
-//! 7dcc471), reused as source: `windows.rs` is upstream's, and the types
+//! FlClash v0.9.6 `plugins/rust_api/rust/src/tray` (last changed in
+//! e64db21b), reused as source: `windows.rs` is upstream's, and the types
 //! below are `api/tray.rs` without the Flutter bridge. See UPSTREAM.md.
 use std::sync::{mpsc, Mutex, PoisonError};
 
@@ -73,8 +73,8 @@ fn emit(kind: TraySignalKind, item_id: u32) {
 }
 
 #[cfg(not(windows))]
-pub fn show(_content: TrayContent) -> bool {
-    false
+pub fn show(_content: TrayContent) -> Result<Option<String>, String> {
+    Err("tray unavailable on this platform".into())
 }
 #[cfg(not(windows))]
 pub fn hide() {}

@@ -428,6 +428,76 @@ struct TrayShared {
     icons: Option<std::path::PathBuf>,
     state: Option<tray::menu::State>,
     owned_core: bool,
+    retry_after: Option<std::time::Instant>,
+    last_error: Option<String>,
+}
+
+impl TrayShared {
+    // Only cache an accepted menu. The native tray handles Explorer restarts
+    // itself; retries here cover icon installation and initial show errors.
+    fn refresh(
+        &mut self,
+        state: tray::menu::State,
+        dir: &std::path::Path,
+        now: std::time::Instant,
+        show: impl FnOnce(tray::TrayContent) -> Result<Option<String>, String>,
+    ) -> Option<String> {
+        if self.state.as_ref() == Some(&state) || self.retry_after.is_some_and(|until| now < until) {
+            return None;
+        }
+        let result = (|| {
+            let icons = match &self.icons {
+                Some(path) => path,
+                None => self.icons.insert(tray::menu::install_icons(dir).map_err(|e| format!("安装托盘图标失败：{e}"))?),
+            };
+            show(tray::menu::content(&state, icons))
+        })();
+        let error = match result {
+            Ok(warning) => {
+                self.state = Some(state);
+                self.retry_after = None;
+                warning.map(|detail| format!("托盘图标缺失：{detail}"))
+            }
+            Err(detail) => {
+                self.icons = None;
+                self.retry_after = Some(now + std::time::Duration::from_secs(5));
+                Some(format!("托盘操作失败：{detail}"))
+            }
+        };
+        if self.last_error == error {
+            return None;
+        }
+        self.last_error = error.clone();
+        error
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn tray_retries_failed_installs_and_shows_without_spamming_or_caching_failures() {
+    let fixture = crate::profile_ops::tests::Fixture::new();
+    let dir = &fixture.0.dir;
+    let mut tray = TrayShared::default();
+    let state = tray::menu::State { locale: "zh-CN", ..Default::default() };
+    let start = std::time::Instant::now();
+    let at = |seconds| start + std::time::Duration::from_secs(seconds);
+    let blocked = dir.join("file");
+    std::fs::write(&blocked, b"not a directory").unwrap();
+    assert!(tray.refresh(state.clone(), &blocked, start, |_| unreachable!()).is_some());
+    assert!(tray.state.is_none());
+    let fail = |_| Err("missing icon".into());
+    assert!(tray.refresh(state.clone(), dir, at(1), |_| unreachable!()).is_none());
+    assert!(tray.refresh(state.clone(), dir, at(5), fail).unwrap().contains("missing icon"));
+    assert!(tray.refresh(state.clone(), dir, at(10), fail).is_none());
+    assert!(tray.state.is_none());
+    assert!(tray.refresh(state.clone(), dir, at(15), |_| Ok(None)).is_none());
+    assert_eq!(tray.state.as_ref(), Some(&state));
+    assert!(tray.refresh(state.clone(), dir, at(16), |_| unreachable!()).is_none());
+    let started = tray::menu::State { is_start: true, ..state.clone() };
+    assert!(tray.refresh(started.clone(), dir, at(17), fail).is_some());
+    assert_eq!(tray.state.as_ref(), Some(&state));
+    assert!(tray.refresh(started.clone(), dir, at(22), |_| Ok(Some("image".into()))).is_some());
+    assert_eq!(tray.state, Some(started));
 }
 
 fn main() {
@@ -754,13 +824,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !smoke {
         let _ = command_tx.try_send(Command::Tool("update-check".into(), vec!["auto".into()]));
     }
-    // v0.9.4 tray (rust_api tray/windows.rs + common/tray.dart): the menu
+    // v0.9.6 tray (rust_api tray/windows.rs + common/tray.dart): the menu
     // is rebuilt from each snapshot; signals come back on the tray thread
     // and are taken here on the UI thread.
-    let tray_shared: Rc<std::cell::RefCell<TrayShared>> = Rc::new(std::cell::RefCell::new(TrayShared {
-        icons: if smoke { None } else { tray::menu::install_icons(&tray_dir).ok() },
-        ..Default::default()
-    }));
+    let tray_shared = Rc::new(std::cell::RefCell::new(TrayShared::default()));
     let tray_timer = slint::Timer::default();
     if !smoke {
         let (signal_tx, signal_rx) = std::sync::mpsc::channel();
@@ -820,6 +887,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let weak = window.as_weak();
     let tx = command_tx.clone();
+    let tray_close = tray_shared.clone();
     let visible_close = visible.clone();
     let hotkey_close = hotkey_controller.clone();
     window.window().on_close_requested(move || {
@@ -828,6 +896,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 hotkey_close.borrow_mut().close(&window);
             }
             if window.get_close_to_tray() && !smoke {
+                if tray_close.borrow().state.is_none() {
+                    // Keep the taskbar entry reachable if the tray never started.
+                    window.window().set_minimized(true);
+                    return slint::CloseRequestResponse::KeepWindowShown;
+                }
                 visible_close.set(false);
                 send(&tx, Command::Visible(false), &weak);
             } else {
@@ -1524,7 +1597,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         for action in actions {
             match hotkeys::effect(action, &window.get_mode()) {
                 hotkeys::Effect::View => {
-                    let show = !visible.get();
+                    let show = !visible.get() || tray_update.borrow().state.is_none();
                     visible.set(show);
                     if show {
                         window.window().set_minimized(false);
@@ -1606,12 +1679,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     hotkeys: s.settings.hotkeys.clone(),
                     locale: i18n::resolve(s.settings.locale.as_deref()),
                 };
-                if shared.state.as_ref() != Some(&state) {
-                    i18n::select(state.locale);
-                    if let Some(icons) = shared.icons.clone() {
-                        tray::show(tray::menu::content(&state, &icons));
+                if !smoke && !verify_session {
+                    if state.locale != shown_locale {
+                        i18n::select(state.locale);
                     }
-                    shared.state = Some(state);
+                    if let Some(message) = shared.refresh(state, &tray_dir, now, tray::show) {
+                        let unavailable = shared.state.is_none();
+                        drop(shared);
+                        if unavailable && !visible.get() && window.show().is_ok() {
+                            visible.set(true);
+                            send(&tx, Command::Visible(true), &weak);
+                        }
+                        send(&tx, Command::Tool("tray-error".into(), vec![message]), &weak);
+                    }
                 }
             }
             if s.settings_revision != settings_revision {

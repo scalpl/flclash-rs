@@ -1,4 +1,4 @@
-//! FlClash v0.9.4 `lib/common/tray.dart` AppTray for Windows: the menu,
+//! FlClash v0.9.6 `lib/common/tray.dart` AppTray for Windows: the menu,
 //! the status icon and the tooltip, and `lib/common/keyboard.dart`
 //! ShortcutLabels for the shortcut column.
 use super::{TrayContent, TrayImage, TrayItem, TrayItemKind};
@@ -277,7 +277,7 @@ fn the_icon_loads_and_shows_in_the_notification_area() {
     let dir = std::env::temp_dir().join(format!("flclash-tray-live-{}", std::process::id()));
     let icons = install_icons(&dir).unwrap();
     for state in [State::default(), State { is_start: true, tun: true, ..Default::default() }] {
-        assert!(super::show(content(&state, &icons)), "status {}", icon_status(&state));
+        assert_eq!(super::show(content(&state, &icons)), Ok(None), "status {}", icon_status(&state));
         std::thread::sleep(std::time::Duration::from_millis(500));
     }
     super::hide();

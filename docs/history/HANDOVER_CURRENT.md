@@ -1,5 +1,11 @@
 # 当前交接入口
 
+## 2026-12-20 桌面托盘与字体
+
+接续 807aa5b，开发分支 port/upstream-096，未发布。对齐 v0.9.6 的托盘错误返回和 DirectWrite 加载。src/main.rs 管理托盘菜单缓存、失败重试和窗口可达性，src/worker.rs 记录错误，src/tray/windows.rs 仅缓存成功的窗口句柄。保留自有图标。适配说明见 src/tray/UPSTREAM.md。
+
+首轮完整离线回归 29 + 694 项通过。补充窗口失败重试后离线构建通过，tray 过滤命中 9 项均通过（含 1 条名称部分匹配的无关测试，真实托盘测试未设置开关，直接返回）。未在运行中的桌面模拟 Explorer 故障或静默启动。下一项可查 Windows 侧栏模糊，先核对原版 windowBlurRequest、原生窗口插件与 Slint 软件渲染的透明窗口支持。托盘分组、单色图标及网速标题限原版 macOS。
+
 ## 2026-12-20 原版格式往返与旧网络字段
 
 接续 a40ca46，port/upstream-096 开发分支，未发布。src/upstream_backup.rs 按原版顺序迁移 testUrl 和 routeMode，处理显式覆写列表。src/upstream_export.rs 补写 requestsView 和 tableColumnWidths，表名映射与导入共用。旧网络字段改动通过含 ignored 的 29 + 692 项回归，补完导出后离线构建及 tools:: 的 18 项测试通过。测试检查了 ZIP 内 config.json 及本程序重新导入的设置，未在原版客户端实际导入，未使用个人配置。

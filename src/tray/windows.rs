@@ -72,17 +72,14 @@ static STATE: Mutex<State> = Mutex::new(State {
     requested: false,
     visible: false,
 });
-static WINDOW: OnceLock<Option<usize>> = OnceLock::new();
+static WINDOW: Mutex<Option<usize>> = Mutex::new(None);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
 static FLUSH_MENUS: OnceLock<Option<unsafe extern "system" fn()>> = OnceLock::new();
 
-pub fn show(content: TrayContent) -> bool {
-    let Some(window) = window() else {
-        return false;
-    };
-    let Some(icon) = load_icon(&content.image.path) else {
-        return false;
-    };
+pub fn show(content: TrayContent) -> Result<Option<String>, String> {
+    let window = window().ok_or("the tray window was not created")?;
+    let icon = load_icon(&content.image.path)
+        .ok_or_else(|| format!("no icon loaded from {}", content.image.path))?;
     let mut state = lock();
     state.icon = Some(icon);
     state.tool_tip = content.tool_tip;
@@ -95,7 +92,7 @@ pub fn show(content: TrayContent) -> bool {
     } else {
         unsafe { PostMessageW(window, WM_RETRY, 0, 0) };
     }
-    true
+    Ok(None)
 }
 
 pub fn set_title(_title: String) -> bool {
@@ -134,20 +131,29 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 fn existing_window() -> Option<HWND> {
-    WINDOW.get().copied().flatten().map(|window| window as HWND)
+    WINDOW.lock().unwrap_or_else(PoisonError::into_inner).map(|window| window as HWND)
+}
+
+// A failed thread spawn or CreateWindowExW must not cache None forever.
+// Serialize creation so concurrent requests cannot start two tray threads.
+fn get_or_create(slot: &Mutex<Option<usize>>, create: impl FnOnce() -> Option<usize>) -> Option<usize> {
+    let mut window = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    if window.is_none() {
+        *window = create();
+    }
+    *window
 }
 
 fn window() -> Option<HWND> {
-    WINDOW
-        .get_or_init(|| {
-            let (ready, window) = mpsc::channel();
-            std::thread::Builder::new()
-                .name("tray".into())
-                .spawn(move || run_window(ready))
-                .ok()?;
-            window.recv().ok().flatten()
-        })
-        .map(|window| window as HWND)
+    get_or_create(&WINDOW, || {
+        let (ready, window) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("tray".into())
+            .spawn(move || run_window(ready))
+            .ok()?;
+        window.recv().ok().flatten()
+    })
+    .map(|window| window as HWND)
 }
 
 fn run_window(ready: mpsc::Sender<Option<usize>>) {
@@ -401,6 +407,14 @@ pub(crate) fn os_build() -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_window_creation_can_retry_and_success_is_reused() {
+        let slot = Mutex::new(None);
+        assert_eq!(get_or_create(&slot, || None), None);
+        assert_eq!(get_or_create(&slot, || Some(42)), Some(42));
+        assert_eq!(get_or_create(&slot, || unreachable!()), Some(42));
+    }
 
     fn item(label: &str, detail: Option<&str>) -> TrayItem {
         TrayItem {

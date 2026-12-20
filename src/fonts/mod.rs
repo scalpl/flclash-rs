@@ -1,5 +1,5 @@
-//! FlClash v0.9.4 `plugins/rust_api/rust/src/fonts` (last changed in
-//! 45df624), reused as source: `windows.rs` is upstream's with the
+//! FlClash v0.9.6 `plugins/rust_api/rust/src/fonts` (last changed in
+//! e64db21b), reused as source: `windows.rs` is upstream's with the
 //! windows-sys 0.61 path; this file drops the other platforms' readers.
 #[cfg(windows)]
 mod windows;

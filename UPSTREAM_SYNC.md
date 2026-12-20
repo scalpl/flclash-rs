@@ -38,6 +38,10 @@
 
 自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
 
+## 2026-12-20 Windows 托盘和字体
+
+按 v0.9.6 dc3f620 的 plugins/rust_api/rust/src/tray/windows.rs 和 fonts/windows.rs 跟进 e64db21b。托盘 show 返回 Result，调用端对应 lib/manager/tray_manager.dart 的 _reportFailure，Windows 不启用 lib/common/tray.dart 的 macOS 专属菜单。保留本项目图标和本地容错，详见 src/tray/UPSTREAM.md。字体保留 windows_sys_061 路径，dwrite.dll 按 LOAD_LIBRARY_SEARCH_SYSTEM32 加载。
+
 ## 2026-12-20 旧网络字段与视图导出
 
 v0.9.6 lib/models/config.dart 的 Config.strictFromJson 先调用 _withLegacyRouteMode 和 _withLegacyTestUrl，再由 lib/models/clash_config.dart 推断缺失的覆写键。对应 src/upstream_backup.rs 的 migrate_network_fields、apply_config。跟进时同步检查 _legacyForcedGeneralKeys 与 _withLegacyTunOverride。

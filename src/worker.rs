@@ -907,6 +907,7 @@ pub fn run(
                             | "proxy-behavior"
                             | "hotkey-save"
                             | "hotkey-remove"
+                            | "tray-error"
                             | "client-error"
                             | "usage"
                     ),
@@ -2955,6 +2956,7 @@ impl Worker {
                 self.open_mitm_exchange(id, args.get(1).map(String::as_str).unwrap_or(""))?;
                 return Ok(());
             }
+            "tray-error" => self.push_log(format!("[error] [客户端] {a}")),
             "client-error" => bail!("{a}"),
             "hotkey-save" | "hotkey-remove" => {
                 self.settings_revision = self.settings_revision.wrapping_add(1);
