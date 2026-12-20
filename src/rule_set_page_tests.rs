@@ -287,8 +287,16 @@ fn a_group_with_an_invalid_filter_is_not_saved() {
 #[ignore = "owned event core; filters page with core regex validation and backup merge"]
 fn filters_page_validates_with_the_core_and_restore_replaces_them() {
     let h = Harness::new();
-    h.open("");
+    let initial = h.open("");
     let labels = |s: &Snapshot| s.settings.config_resources.filters.iter().map(|f| f.label.clone()).collect::<Vec<_>>();
+    let presets = &initial.settings.config_resources.filters;
+    assert_eq!(presets.len(), 11);
+    let joined = presets.iter().map(|f| f.regex.as_str()).collect::<Vec<_>>().join("`");
+    h.command("group-filters-validate", &["9", &joined, ""]);
+    let s = h.wait(|s| s.proxy_core_reply.first().is_some_and(|t| t == "9"));
+    assert_eq!(s.proxy_core_reply[2], "");
+    let empty = h.config("filter-delete", &[&labels(&initial).join("\n")]);
+    assert!(labels(&empty).is_empty());
     h.config("filter-save", &["", "HK", r"(?i)hk|hong\s*kong"]);
     h.config("filter-save", &["", "JP", "jp"]);
     // filter.validate: mihomo's regexp2 rejects it, by part.

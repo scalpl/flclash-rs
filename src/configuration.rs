@@ -339,6 +339,7 @@ pub struct Resources {
     /// Set once the in-profile rule-providers moved to the shared sets.
     pub rule_sets_migrated: bool,
     /// App-level named filters (models/config.dart Filter).
+    #[serde(default = "crate::filters::defaults")]
     pub filters: Vec<crate::filters::Filter>,
 }
 impl Resources {

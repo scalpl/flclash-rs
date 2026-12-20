@@ -707,13 +707,18 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
         requests.check_certificate = v;
     }
     // _readUserAgents: an older single custom agent joins the defaults.
-    if let Some(v) = field::<Vec<String>>(app, "userAgents") {
-        requests.user_agents = v;
-    } else if let Some(custom) = app.get("customUserAgent").and_then(Json::as_str).map(str::trim) {
-        let defaults = crate::store::Settings::default().requests.user_agents;
-        if !custom.is_empty() && !defaults.iter().any(|ua| ua == custom) {
-            requests.user_agents = defaults.into_iter().chain([custom.to_string()]).collect();
+    if let Some(value) = app.get("userAgents") {
+        if value.is_null() {
+            requests.user_agents = crate::http_prefs::Requests::default().user_agents;
+        } else if let Some(v) = field(app, "userAgents") {
+            requests.user_agents = v;
         }
+    } else if let Some(custom) = app.get("customUserAgent").and_then(Json::as_str).map(str::trim) {
+        let mut defaults = crate::http_prefs::Requests::default().user_agents;
+        if !custom.is_empty() && !defaults.iter().any(|ua| ua == custom) {
+            defaults.push(custom.to_owned());
+        }
+        requests.user_agents = defaults;
     }
     let patch = config.get("patchClashConfig").filter(|v| v.is_object()).unwrap_or(&empty);
     if let Some(v) = patch.get("global-ua") {
@@ -1083,6 +1088,24 @@ pub fn md5_hex(input: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restore_user_agents_prefers_explicit_lists_over_legacy_values() {
+        use serde_json::json;
+        let restored = |app: Json| {
+            let mut settings = crate::store::Settings::default();
+            settings.requests.user_agents = vec!["previous".into()];
+            apply_config(&json!({"appSettingProps": app}), &mut settings, &mut Value::Null, &mut vec![]);
+            settings.requests.user_agents
+        };
+        let mut defaults = crate::http_prefs::Requests::default().user_agents;
+        assert_eq!(restored(json!({"customUserAgent":"  "})), defaults);
+        assert_eq!(restored(json!({"customUserAgent":" clash-verge/v2.4.2 "})), defaults);
+        assert_eq!(restored(json!({"customUserAgent":"old", "userAgents":null})), defaults);
+        assert!(restored(json!({"customUserAgent":"old", "userAgents":[]})).is_empty());
+        defaults.push("custom".into());
+        assert_eq!(restored(json!({"customUserAgent":" custom "})), defaults);
+    }
 
     #[test]
     fn md5_matches_rfc_1321_vectors() {

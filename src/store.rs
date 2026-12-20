@@ -94,7 +94,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            config_resources: Default::default(),
+            config_resources: crate::configuration::Resources { filters: crate::filters::defaults(), ..Default::default() },
             endpoint: "http://127.0.0.1:9090".into(),
             core_path: crate::bootstrap::bundled_core()
                 .map(|path| path.to_string_lossy().into_owned())

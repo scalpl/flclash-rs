@@ -5448,11 +5448,10 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let click = |x: f32, y: f32| pointer(x, y, slint::platform::PointerEventButton::Left);
     let scroll = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(680.0, 500.0), delta_x: 0.0, delta_y: dy });
     let requests = crate::http_prefs::Requests::default()
-        .edit("add", "clash.meta")?
         .edit("add", "mihomo/1.19.0 (Windows NT 10.0; Win64; x64) a rather long agent string that wraps onto a second line")?
-        .edit("select", "clash.meta")?;
+        .edit("select", "clash-verge/v2.4.2")?;
     app.set_ua_entries(ModelRc::new(VecModel::from(requests.entries().into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
-    app.set_ua_selected("clash.meta".into());
+    app.set_ua_selected("clash-verge/v2.4.2".into());
     crate::install_ua_check(&app);
     crate::hosts_ui::install(&app);
     crate::install_general_input_check(&app);
@@ -5512,7 +5511,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     click(UA_MENU_X, UA_MENU_Y);
     frame(&app, &surface, dir, "general-user-agents-edit")?;
     // 确定 on another listed agent's text is refused by the validator.
-    app.set_ua_edit_value("clash.meta".into());
+    app.set_ua_edit_value("clash-verge/v2.4.2".into());
     click(UA_OK_X, UA_OK_Y);
     assert_eq!(app.get_ua_error(), "用户代理当前已存在");
     frame(&app, &surface, dir, "general-user-agents-exists")?;
@@ -5714,7 +5713,7 @@ broken".into(), "".into()));
         "proxy-behavior true 2000 ms", "save-general true error strict"] {
         assert!(calls.iter().any(|c| c.starts_with(expected)), "missing {expected}: {calls:?}");
     }
-    assert!(calls.iter().any(|c| c.starts_with("requests edit mihomo/1.19.0") && c.contains("mihomo/1.19.1")), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "requests edit ClashforWindows/0.19.23\nmihomo/1.19.1"), "{calls:?}");
     assert!(calls.iter().any(|c| c.starts_with("core-hosts ") && c.contains("1.1.1.2")), "{calls:?}");
     assert!(calls.iter().any(|c| c == "network auth-username alice"), "{calls:?}");
     assert!(calls.iter().any(|c| c == "ports 17891 17892 0 0 0 "), "{calls:?}");

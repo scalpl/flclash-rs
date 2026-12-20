@@ -27,7 +27,12 @@ pub struct Requests {
 
 impl Default for Requests {
     fn default() -> Self {
-        Self { global_ua: None, user_agents: Vec::new(), check_certificate: true }
+        Self {
+            global_ua: None,
+            // v0.9.6 lib/models/config.dart defaultUserAgents.
+            user_agents: vec!["clash-verge/v2.4.2".into(), "ClashforWindows/0.19.23".into()],
+            check_certificate: true,
+        }
     }
 }
 
@@ -165,6 +170,11 @@ mod tests {
         let r = Requests::default();
         assert_eq!(r.ua(), default_ua());
         assert!(r.ua().contains("clash-verge"));
+        assert_eq!(r.user_agents, ["clash-verge/v2.4.2", "ClashforWindows/0.19.23"]);
+        assert_eq!(serde_json::from_str::<Requests>("{}").unwrap(), r);
+        let r = r.edit("delete", "clash-verge/v2.4.2").unwrap().edit("delete", "ClashforWindows/0.19.23").unwrap();
+        let r: Requests = serde_json::from_slice(&serde_json::to_vec(&r).unwrap()).unwrap();
+        assert!(r.user_agents.is_empty());
         let r = r.edit("add", "  clash.meta  ").unwrap().edit("add", "mihomo").unwrap();
         assert_eq!(r.user_agents, ["clash.meta", "mihomo"]);
         assert!(r.edit("add", "mihomo").is_err());

@@ -16,6 +16,43 @@ pub struct Filter {
     pub regex: String,
 }
 
+// v0.9.6 lib/models/config.dart defaultFilters. Keep the regexp2 lookarounds.
+const DEFAULT_FILTERS: &[(&str, &str)] = &[
+    ("Hong Kong", r"(?i)🇭🇰|港|(?<![a-z])hk(?![a-z])|hong\s*kong"),
+    ("Taiwan", r"(?i)🇹🇼|台湾|台灣|台北|新北|彰化|(?<![a-z])tw(?![a-z])|taiwan"),
+    ("Japan", r"(?i)🇯🇵|日本|东京|東京|大阪|埼玉|(?<![a-z])jp(?![a-z])|japan|tokyo|osaka"),
+    ("Singapore", r"(?i)🇸🇬|新加坡|狮城|獅城|(?<![a-z])sg(?![a-z])|singapore"),
+    ("United States", r"(?i)🇺🇸|美国|美國|美西|美东|美東|洛杉矶|圣何塞|西雅图|硅谷|纽约|(?<![a-z])usa?(?![a-z])|united\s*states"),
+    ("South Korea", r"(?i)🇰🇷|韩国|韓國|首尔|首爾|(?<![a-z])kr(?![a-z])|korea|seoul"),
+    ("United Kingdom", r"(?i)🇬🇧|英国|英國|伦敦|倫敦|(?<![a-z])(uk|gb)(?![a-z])|united\s*kingdom|britain|london"),
+    ("Remaining Traffic", r"(?i)剩余|剩餘|已用|流量\s*[:：]|traffic|remaining"),
+    ("Expiry Date", r"(?i)到期|过期|過期|有效期|expir"),
+    ("Traffic Reset", r"(?i)重置|reset"),
+    ("Website & Notices", r"(?i)官网|官網|网址|網址|域名|公告|套餐|客服|群组|群組|频道|頻道|website|telegram|(?<![a-z])tg(?![a-z])"),
+];
+
+pub fn defaults() -> Vec<Filter> {
+    DEFAULT_FILTERS.iter().map(|&(label, regex)| Filter { label: label.into(), regex: regex.into() }).collect()
+}
+
+#[cfg(test)]
+#[test]
+fn only_missing_filter_lists_get_presets() {
+    use crate::store::Settings;
+    let presets = defaults();
+    assert_eq!(presets.len(), 11);
+    for json in [r"{}", r#"{"config_resources":{}}"#] {
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.config_resources.filters, presets);
+    }
+    for list in [vec![], vec![Filter { label: "custom".into(), regex: "hk".into() }]] {
+        let mut settings = Settings::default();
+        settings.config_resources.filters = list.clone();
+        let restored: Settings = serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+        assert_eq!(restored.config_resources.filters, list);
+    }
+}
+
 /// mihomo splits `filter` and `exclude-filter` on backticks and matches each
 /// part as its own regex.
 const SEPARATOR: char = '`';
