@@ -236,7 +236,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
     overrides: String,
     scratch: &std::path::Path,
 ) -> Result<(Backup, Vec<String>)> {
-    let config: Json = serde_json::from_slice(&entry(archive, "config.json")?.context("缺少 config.json")?)
+    let mut config: Json = serde_json::from_slice(&entry(archive, "config.json")?.context("缺少 config.json")?)
         .context("原版备份的 config.json 损坏")?;
     if !config.is_object() {
         bail!("原版备份的 config.json 损坏");
@@ -528,6 +528,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
     let mitm = mitm_modules(db, archive)?;
     let mut restored = settings.clone();
     let mut app_overrides = crate::tools::parse_overrides(&overrides)?;
+    migrate_network_fields(&mut config);
     apply_config(&config, &mut restored, &mut app_overrides, &mut notes);
     let overrides = serde_yaml::to_string(&app_overrides)?;
     let active = config
@@ -599,6 +600,40 @@ fn checked<T>(next: T, current: &mut T, check: impl FnOnce(&T) -> Result<()>, la
     }
 }
 
+// v0.9.6 config.dart Config.strictFromJson runs _withLegacyRouteMode and
+// _withLegacyTestUrl before clash_config.dart infers the override key lists.
+fn migrate_network_fields(config: &mut Json) {
+    if let Some(network) = config.get_mut("networkProps").and_then(Json::as_object_mut) {
+        if network.contains_key("routeMode") && !network.contains_key("bypassPrivateRoute") {
+            let bypass = network["routeMode"] == "bypassPrivate";
+            network.insert("bypassPrivateRoute".into(), Json::Bool(bypass));
+            if bypass {
+                if let Some(tun) = config.pointer_mut("/patchClashConfig/tun").and_then(Json::as_object_mut) {
+                    tun.insert("route-address".into(), Json::Array(Vec::new()));
+                }
+            }
+        }
+    }
+
+    let Some(url) = config.pointer("/appSettingProps/testUrl").and_then(Json::as_str).filter(|url| !url.is_empty()) else {
+        return;
+    };
+    let url = url.to_owned();
+    if config["patchClashConfig"].is_null() {
+        config["patchClashConfig"] = Json::Object(Default::default());
+    }
+    if let Some(patch) = config["patchClashConfig"].as_object_mut() {
+        patch.entry("test-url").or_insert(Json::String(url));
+    }
+}
+
+pub(super) const RECORD_TABLES: [(&str, &str); 4] = [
+    ("dashboard.connections", "live"),
+    ("dashboard.requests", "recent"),
+    ("dashboard.dns", "dns"),
+    ("logs", "logs"),
+];
+
 // v0.9.6 RequestsViewProps and TableColumnWidthsMixin. The optional Rust
 // request table has separate settings and is not an upstream dashboard feed.
 fn restore_record_views(app: &Json, settings: &mut crate::store::Settings, notes: &mut Vec<String>) {
@@ -618,12 +653,7 @@ fn restore_record_views(app: &Json, settings: &mut crate::store::Settings, notes
     let Some(tables) = app.get("tableColumnWidths").and_then(Json::as_object) else { return };
     let mut next = settings.dashboard_view.clone();
     next.widths.clear();
-    for (id, local) in [
-        ("dashboard.connections", "live"),
-        ("dashboard.requests", "recent"),
-        ("dashboard.dns", "dns"),
-        ("logs", "logs"),
-    ] {
+    for (id, local) in RECORD_TABLES {
         let Some(value) = tables.get(id) else { continue };
         if let Ok(widths) = serde_json::from_value(value.clone()) {
             next.widths.insert(local.into(), widths);
@@ -950,7 +980,7 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     let general_keys: Vec<String> = match field::<Vec<String>>(patch, "general-override-keys") {
         Some(keys) => keys,
         None => {
-            let mut keys: Vec<String> = ["unified-delay", "tcp-concurrent", "ipv6", "geodata-loader"].map(String::from).to_vec();
+            let mut keys: Vec<String> = ["unified-delay", "tcp-concurrent", "ipv6"].map(String::from).to_vec();
             if patch.get("test-url").and_then(Json::as_str).is_some_and(|u| u != crate::provider_form::DEFAULT_TEST_URL) {
                 keys.push("test-url".into());
             }
@@ -992,7 +1022,7 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     let dns = patch.get("dns").map(|d| overridden(d, &dns_keys)).unwrap_or_default();
     // _withLegacyTunOverride: the network TUN values that differ from the defaults.
     let (tun, tun_keys) = match (patch.get("tun-override"), patch.get("tun-override-keys")) {
-        (Some(tun), Some(keys)) => (tun.clone(), keys.clone()),
+        (tun, Some(keys)) => (tun.cloned().unwrap_or(Json::Null), keys.clone()),
         _ => match patch.get("tun").filter(|t| t.is_object()) {
             Some(tun) => {
                 let mut keys = Vec::new();
@@ -1245,6 +1275,10 @@ mod tests {
 
     /// A v26 snapshot with the tables and columns readBackupArchive reads.
     fn upstream_archive(dir: &std::path::Path) -> std::path::PathBuf {
+        archive_with_config(dir, UPSTREAM_CONFIG)
+    }
+
+    fn archive_with_config(dir: &std::path::Path, config: &str) -> std::path::PathBuf {
         let db_path = dir.join("database.sqlite");
         let db = Connection::open(&db_path).unwrap();
         db.execute_batch(
@@ -1295,7 +1329,7 @@ mod tests {
             zip.start_file(name, options).unwrap();
             zip.write_all(bytes).unwrap();
         };
-        put("config.json", UPSTREAM_CONFIG.as_bytes());
+        put("config.json", config.as_bytes());
         put("mitm/modules/30.txt", b"#!name=Local
 [MITM]
 hostname = %APPEND% a.invalid
@@ -1413,6 +1447,65 @@ hostname = %APPEND% a.invalid
         let attachment = &local.resources["a.js"];
         assert_eq!(std::fs::read(store.dir.join("mitm/resources").join(attachment)).unwrap(), b"console.log(1)");
         assert!(modules[1].asks_consent, "a remote module not yet downloaded asks, as recheckConsent does");
+    }
+
+    #[test]
+    fn legacy_network_migrates_before_override_selection_in_a_real_archive() {
+        let fixture = crate::profile_ops::tests::Fixture::new();
+        let store = &fixture.0;
+        let archive = archive_with_config(&store.dir, r#"{
+            "version":1, "currentProfileId":2,
+            "appSettingProps":{"testUrl":"https://probe.invalid/check"},
+            "networkProps":{"routeMode":"bypassPrivate"},
+            "patchClashConfig":{"geodata-loader":"standard","tun":{
+                "route-address":["10.0.0.0/8"],"route-exclude-address":["192.0.2.0/24"],"mtu":1400}}
+        }"#);
+        let mut settings = crate::store::Settings::default();
+        settings.network.bypass_private_route = false;
+        crate::tools::restore_backup_with_notes(store, &mut settings, &archive, Default::default()).unwrap();
+        assert!(settings.network.bypass_private_route);
+        let saved: Value = serde_yaml::from_str(&crate::tools::overrides(store).unwrap()).unwrap();
+        assert_eq!(saved["test-url"], "https://probe.invalid/check");
+        assert!(saved.get("geodata-loader").is_none());
+        assert!(saved["tun"].get("route-address").is_none());
+        assert_eq!(saved["tun"]["route-exclude-address"][0], "192.0.2.0/24");
+        assert_eq!(saved["tun"]["mtu"], 1400);
+    }
+
+    #[test]
+    fn modern_network_fields_and_explicit_override_lists_win() {
+        use serde_json::json;
+        let mut config = json!({
+            "appSettingProps":{"testUrl":"https://legacy.invalid"},
+            "networkProps":{"routeMode":"bypassPrivate","bypassPrivateRoute":false},
+            "patchClashConfig":{"test-url":"https://current.invalid","geodata-loader":"standard",
+                "general-override-keys":["geodata-loader"],"tun-override-keys":[],
+                "tun":{"route-address":["10.0.0.0/8"],"mtu":1400}}
+        });
+        let original = config.clone();
+        migrate_network_fields(&mut config);
+        assert_eq!(config, original);
+        let mut settings = crate::store::Settings::default();
+        let mut overrides = Value::Null;
+        apply_config(&config, &mut settings, &mut overrides, &mut vec![]);
+        assert!(!settings.network.bypass_private_route);
+        assert!(overrides.get("test-url").is_none());
+        assert_eq!(overrides["geodata-loader"], "standard");
+        assert!(overrides.get("tun").is_none());
+    }
+
+    #[test]
+    fn legacy_url_without_a_patch_and_non_bypass_mode() {
+        use serde_json::json;
+        let mut config = json!({"appSettingProps":{"testUrl":"https://probe.invalid/"}});
+        migrate_network_fields(&mut config);
+        assert_eq!(config["patchClashConfig"]["test-url"], "https://probe.invalid/");
+        let mut other = json!({"networkProps":{"routeMode":"all"}, "appSettingProps":{"testUrl":""},
+            "patchClashConfig":{"tun":{"route-address":["10.0.0.0/8"]}}});
+        migrate_network_fields(&mut other);
+        assert_eq!(other["networkProps"]["bypassPrivateRoute"], false);
+        assert_eq!(other["patchClashConfig"]["tun"]["route-address"][0], "10.0.0.0/8");
+        assert!(other["patchClashConfig"].get("test-url").is_none());
     }
 
     #[test]

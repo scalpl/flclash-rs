@@ -2,6 +2,12 @@
 
 基线：最初为 0.30.0 批次的 FlClash `be84736`（Prism `63450c0`）；此后各节按标注的 v0.9.4 / v0.9.5 / v0.9.6 源码更新，未标注的行仍是 be84736 时期的核对结果。不能据此把整个重写标为完成。
 
+## 2026-12-20 原版归档中的旧网络字段
+
+当 patchClashConfig 未指定 test-url 时，迁移 appSettingProps.testUrl 的非空字符串。没有 general-override-keys 时，旧版强制项只有 unified-delay、tcp-concurrent 和 ipv6，另保留非默认测速地址。显式列表仍优先，geodata-loader 不自动加入。
+
+当 networkProps 缺少 bypassPrivateRoute 时，旧 routeMode 为 bypassPrivate 表示绕过私有地址，并清空归档里旧 tun.route-address。保留排除地址及其他独立参数。若存在 tun-override-keys，包括空数组，则不再从旧 tun 推断覆写项。迁移只处理读入内存的副本。
+
 ## 2026-12-20 原版视图字段映射
 
 appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用本地样式、分组及请求表列宽。tableColumnWidths 的 dashboard.connections、dashboard.requests、dashboard.dns、logs 分别写入 dashboard_view.widths 的 live、recent、dns、logs。字段缺失时保留本地值，空对象重置列宽，越界或类型错误的单表沿用旧值并提示。旧 showLabel 和 isAnimateToPage 仅在 sidebarExpanded 和 tabAnimation 对应字段不存在时读取，旧动画为 true 对应滑动。

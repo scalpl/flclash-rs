@@ -1,5 +1,11 @@
 # 当前交接入口
 
+## 2026-12-20 原版格式往返与旧网络字段
+
+接续 a40ca46，port/upstream-096 开发分支，未发布。src/upstream_backup.rs 按原版顺序迁移 testUrl 和 routeMode，处理显式覆写列表。src/upstream_export.rs 补写 requestsView 和 tableColumnWidths，表名映射与导入共用。旧网络字段改动通过含 ignored 的 29 + 692 项回归，补完导出后离线构建及 tools:: 的 18 项测试通过。测试检查了 ZIP 内 config.json 及本程序重新导入的设置，未在原版客户端实际导入，未使用个人配置。
+
+已核对原版 lib/pages/editor.dart 和 editor_view.dart。按项目既有决定使用外部编辑器，字号和换行留给外部程序。下一步核对其余桌面设置的平台适用范围和原版客户端跨版本互操作。
+
 ## 2026-12-20 原版备份视图设置
 
 接续 e023d53，开发分支 port/upstream-096，未发布。src/upstream_backup.rs 补齐请求分段和筛选、四张表的列宽、旧版侧栏及动画字段。src/main.rs 和 src/log_ui.rs 让已创建的日志控制器同步列宽。具体映射与保留规则见 CONFIGURATION_PARITY.md。

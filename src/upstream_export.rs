@@ -107,6 +107,27 @@ fn override_section(section: &Value, nested: &str) -> (Json, Vec<String>) {
 /// definition's options.
 const GROUP_COLUMNS: [&str; 4] = ["name", "type", "proxies", "use"];
 
+// config.g.dart decodes these as enums, while the local view also accepts
+// empty strings for the initial segment, order and comparison.
+fn requests_view(view: &crate::request_view::Preferences) -> Json {
+    let segment = match view.segment.as_str() {
+        "http" | "dns" => view.segment.as_str(),
+        _ => "connections",
+    };
+    let mut filters = view.filters.clone();
+    for filter in filters.values_mut() {
+        filter.order = filter.order().into();
+        for condition in &mut filter.conditions {
+            if condition.matching != "equals" {
+                condition.matching = "contains".into();
+            }
+        }
+        filter.facets.retain(|facet| matches!(facet.kind.as_str(),
+            "network" | "rule" | "mitm" | "app" | "proxy" | "level" | "type" | "initiator" | "cache" | "rcode"));
+    }
+    json!({ "segment": segment, "filters": filters })
+}
+
 /// The inverse of `upstream_backup::apply_config`: the settings upstream
 /// shares with this program, in models/config.dart's names.
 fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> Json {
@@ -123,6 +144,12 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
     };
     let a = &s.appearance;
     let n = &s.network;
+    let mut widths = Map::new();
+    for (id, local) in super::upstream_backup::RECORD_TABLES {
+        if let Some(columns) = s.dashboard_view.widths.get(local) {
+            widths.insert(id.into(), json!(columns));
+        }
+    }
     let mut patch = Map::new();
     for key in ["allow-lan", "log-level", "find-process-mode", "geo-auto-update", "geo-update-interval", "geox-url"] {
         if let Some(v) = overrides.get(key) {
@@ -175,6 +202,8 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "checkCertificate": s.requests.check_certificate,
             "userAgents": s.requests.user_agents,
             "filters": s.config_resources.filters,
+            "requestsView": requests_view(&s.request_view),
+            "tableColumnWidths": widths,
             "serviceOrder": s.dashboard_view.service_order,
             "disabledServices": s.dashboard_view.disabled_services,
             "hideIp": s.dashboard_view.hide_ip,
@@ -544,11 +573,33 @@ mod tests {
     /// A store with what an upstream backup carries, exported and read back
     /// by the upstream restore path.
     #[test]
+    fn request_export_uses_valid_upstream_enums_for_local_defaults() {
+        let view = serde_json::from_value(json!({"filters":{"connections":{
+            "conditions":[{"field":"host","value":"example.invalid"}],
+            "facets":[{"kind":"unknown","value":"unused"}]
+        }}})).unwrap();
+        let exported = requests_view(&view);
+        assert_eq!(exported["segment"], "connections");
+        let filter = &exported["filters"]["connections"];
+        assert_eq!(filter["order"], "time");
+        assert_eq!(filter["conditions"][0]["match"], "contains");
+        assert_eq!(filter["facets"], json!([]));
+    }
+
+    #[test]
     fn exports_what_the_upstream_restore_reads_back() {
         let source = crate::profile_ops::tests::Fixture::new();
         let store = &source.0;
         let mut settings = Settings::default();
         settings.appearance.filled_prefix_icons = true;
+        settings.dashboard_view.widths.entry("live".into()).or_default().insert("target".into(), 144.5);
+        settings.dashboard_view.widths.entry("logs".into()).or_default().insert("level".into(), 80.0);
+        settings.request_view.segment = "http".into();
+        settings.request_view.style = "表格".into();
+        settings.request_view.filters = serde_json::from_value(json!({
+            "connections":{"order":"total","conditions":[{"field":"host","value":"example.invalid","match":"equals"}]},
+            "dns":{"order":"time","facets":[{"kind":"type","value":"AAAA"}]}
+        })).unwrap();
         settings.dav = Some(crate::webdav::Dav { uri: "https://dav.invalid/x".into(), user: "me".into(), password: "fixture-pass".into(), file_name: "b.zip".into() });
         let resources = &mut settings.config_resources;
         resources.local_proxies.push(std::sync::Arc::new(
@@ -655,6 +706,11 @@ mod tests {
         zip.by_name("config.json").unwrap().read_to_string(&mut config).unwrap();
         let config: Json = serde_json::from_str(&config).unwrap();
         assert_eq!(config["currentProfileId"], 2);
+        let app = &config["appSettingProps"];
+        assert_eq!(app["tableColumnWidths"], json!({"dashboard.connections":{"target":144.5},"logs":{"level":80.0}}));
+        assert_eq!(app["requestsView"]["segment"], "http");
+        assert_eq!(app["requestsView"]["filters"]["connections"]["conditions"][0]["match"], "equals");
+        assert!(app["requestsView"].get("style").is_none());
         assert_eq!(config["patchClashConfig"]["general-override-keys"], json!(["ipv6"]));
         drop(zip);
 
@@ -664,6 +720,9 @@ mod tests {
         assert_eq!(count, 2);
         assert!(notes.is_empty(), "{notes:?}");
         assert!(restored.appearance.filled_prefix_icons);
+        assert_eq!(restored.dashboard_view.widths, settings.dashboard_view.widths);
+        assert_eq!(restored.request_view.segment, settings.request_view.segment);
+        assert_eq!(restored.request_view.filters, settings.request_view.filters);
         assert_eq!(restored.dashboard_view.cards, settings.dashboard_view.cards);
         assert_eq!(restored.dav, settings.dav, "davProps travel with the masked password");
         let profiles = target.0.profiles().unwrap();
