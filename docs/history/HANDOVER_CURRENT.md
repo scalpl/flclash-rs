@@ -1,51 +1,48 @@
-# 当前交接入口
+# 当前开发交接
 
-## 2026-12-20 桌面托盘与字体
+2026-12-20 更新。开发分支 `port/upstream-096`，最近代码提交 `d7455d5`。**完整 Debug 和 Release 构建均失败，尚未完成发布验收。** 先看下方构建记录，再按 [Windows 验收清单](../WINDOWS_ACCEPTANCE.md) 复查。
 
-接续 807aa5b，开发分支 port/upstream-096，未发布。对齐 v0.9.6 的托盘错误返回和 DirectWrite 加载。src/main.rs 管理托盘菜单缓存、失败重试和窗口可达性，src/worker.rs 记录错误，src/tray/windows.rs 仅缓存成功的窗口句柄。保留自有图标。适配说明见 src/tray/UPSTREAM.md。
+## 构建记录
 
-首轮完整离线回归 29 + 694 项通过。补充窗口失败重试后离线构建通过，tray 过滤命中 9 项均通过（含 1 条名称部分匹配的无关测试，真实托盘测试未设置开关，直接返回）。未在运行中的桌面模拟 Explorer 故障或静默启动。下一项可查 Windows 侧栏模糊，先核对原版 windowBlurRequest、原生窗口插件与 Slint 软件渲染的透明窗口支持。托盘分组、单色图标及网速标题限原版 macOS。
+| 目标 | 本机结果 | 日志（不入库） |
+| --- | --- | --- |
+| flclash-ui Debug / Release | 均通过，仅覆盖 UI 子包 | `.dev/desktop-ui.log`、`.dev/desktop-rel-ui.log` |
+| 完整 Debug | E0599，`src/backdrop.rs:38` 使用了当前 slint::Color 没有的 `to_argb_u32()` | `.dev/desktop-debug.log` |
+| 完整 Release | ring 0.17.14 编译 curve25519.c 时 zig-cc.cmd 返回 1，报 Unexpected，根因待查 | `.dev/desktop-release.log` |
 
-## 2026-12-20 原版格式往返与旧网络字段
+最近一次整套回归在托盘重试补改之前，29 + 694 项通过。补改后离线构建通过，tray 过滤命中 9 项，其中含无关匹配，真实桌面用例未启用。这些结果不覆盖下方本地改动。
 
-接续 a40ca46，port/upstream-096 开发分支，未发布。src/upstream_backup.rs 按原版顺序迁移 testUrl 和 routeMode，处理显式覆写列表。src/upstream_export.rs 补写 requestsView 和 tableColumnWidths，表名映射与导入共用。旧网络字段改动通过含 ignored 的 29 + 692 项回归，补完导出后离线构建及 tools:: 的 18 项测试通过。测试检查了 ZIP 内 config.json 及本程序重新导入的设置，未在原版客户端实际导入，未使用个人配置。
+## 从哪个版本接手
 
-已核对原版 lib/pages/editor.dart 和 editor_view.dart。按项目既有决定使用外部编辑器，字号和换行留给外部程序。下一步核对其余桌面设置的平台适用范围和原版客户端跨版本互操作。
+- 开发线对照 FlClash v0.9.6（`dc3f620`）、Prism UI `be311026` 和 Concord `1a5fa60285bc2a864a5cd539c55a81f13b31eba0`。用 `git -C .dev/flclash-reference show v0.9.6:lib/views/theme.dart` 可直接查看指定版本。
+- 0.38 维护线 `port/mitm-live-capture` 对照 v0.9.5，仅处理缺陷和安全修复。此次没有发布或打标签。
+- 已提交的桌面改动包括仪表盘趋势与拖动放大、用户代理及筛选预设、原版备份视图与旧网络字段、托盘失败重试及 DirectWrite 字体加载。逐批证据见 [12 月 20 日记录](HANDOVER_2026-12-20.md)。
 
-## 2026-12-20 原版备份视图设置
+## 本地工作区快照
 
-接续 e023d53，开发分支 port/upstream-096，未发布。src/upstream_backup.rs 补齐请求分段和筛选、四张表的列宽、旧版侧栏及动画字段。src/main.rs 和 src/log_ui.rs 让已创建的日志控制器同步列宽。具体映射与保留规则见 CONFIGURATION_PARITY.md。
+以下改动仅存在于本机。只拉取文档提交的开发者没有这些文件变更。继续前先比对 `git status -sb` 和 `git diff`，另查未跟踪文件。
 
-含 ignored 的完整离线回归通过 29 + 689 项。使用合成原版归档核对导入，单独覆盖错误列宽隔离、现代字段优先和空对象重置。--render-preview 通过，src/preview.rs 检查应用、清空和拖动中收到列宽变化时的行为。抽查日志表与窄屏卡片，保留 .dev/dec20-record-restore 的 PNG。未读取个人备份。后续继续核对常规设置、编辑器偏好与上游备份的差异。
+| 范围 | 文件和行为 | 待确认 |
+| --- | --- | --- |
+| 侧栏材质 | `Cargo.toml`、**未跟踪的 `src/backdrop.rs`**、`src/main.rs`、`ui/app.slint`。对照原版 `lib/common/window.dart` 和 `plugins/rust_api/rust/src/window/windows/style.rs` 接入 Windows 窗口材质 | 提交代码时单独加入新文件。验证实际透明度、主区遮挡与失败回退 |
+| 主题存档 | `src/appearance.rs`、`src/upstream_backup.rs`、`src/upstream_export.rs` 映射 `themeProps.sidebarBlur` | 旧档缺字段、启用和关闭后的往返 |
+| 设置页 | `ui/app.slint`、`src/main.rs`、`src/preview.rs` 增加敏感输入遮罩、Tailscale 密钥回填与离屏检查 | 取消、重新打开、未改动保存和切换配置 |
+| 策略组 | `src/proxies.rs` 在单次查询中复用共享节点匹配结果，保留组内位置 | 刷新与连续搜索的正确性、耗时和内存 |
 
-## 2026-12-20 用户代理与节点筛选
+## 目录速查
 
-接续 2b8a519，仍在 port/upstream-096 开发，未发布。按 v0.9.6 lib/models/config.dart 移植两条用户代理和 11 条筛选预设。src/store.rs、src/configuration.rs 处理新建和字段缺失，src/filters.rs 与 src/http_prefs.rs 保存候选项，src/upstream_backup.rs 处理旧备份。已保存的空数组不回填，不自动改变请求标识或启用筛选。
+| 位置 | 用途 |
+| --- | --- |
+| `src/`、`ui/` | Rust 业务、平台适配与 Slint 界面。离屏入口在 `src/preview.rs` |
+| `helper/`、`tests/` | Windows 服务辅助程序与测试样本。模块内测试也在各 Rust 源文件中 |
+| `scripts/`、`.github/workflows/` | 环境、构建和打包脚本，以及 CI 发布流程 |
+| `packaging/`、`licenses/` | 安装包资源与许可材料 |
+| `docs/` | [文档索引](../README.md)、设计说明、MITM 记录与历史交接 |
+| `.dev/`、`target/` | 本地工具链、上游参考、缓存与日志，以及 Cargo 产物。清理前确认无构建任务，保留工具链和参考源码 |
+| `core/`、`data/`、`dist/` | 运行内核、私人运行数据、打包输出。测试使用隔离目录，不覆盖用户配置或已有发行包 |
 
-离线构建和含 ignored 的 29 + 688 项回归通过。隔离内核验证了全部预设并测试批量清空与恢复。--render-general-preview 通过，抽查用户代理宽窄布局、深色、长文本换行、右键菜单和重复值提示。临时 BMP 已清理，抽查图在 .dev/dec20-presets。未使用个人订阅。接下来继续按上游核对其余设置及备份字段，仪表盘待办见下节。
+## 后续范围
 
-## 2026-12-20 仪表盘
+先恢复完整构建，再验收桌面、设置和性能。之后核对原版客户端导入、服务与 TUN、Tailscale 登录和出口选择、模块批量更新。MITM 的 HTTP/2、WebSocket 升级、QUIC、重放和内容类型仍需逐项核对。界面还需跟进液态玻璃、导航栈、标题栏和部分本地化。详细范围以[功能迁移清单](../../FUNCTIONAL_PARITY.md)为准。
 
-开发分支 port/upstream-096，接续 [2026-12-19 项目交接](HANDOVER_2026-12-19.md) 的目录、构建方法与剩余事项。尚未发布。前一批 1d78eb7 已对齐 Concord 日志解析和日期提示。7344efe 已补齐内存趋势读数间的过渡、淡入和纵轴调整。宽窄布局编辑时拖起卡片会居中放大，放下后沿用原排序算法。
-
-- src/memory_trend.rs 负责按采样时间插值。src/worker.rs 提供最近 40 个读数。src/main.rs 复用已有的界面时钟，src/dashboard_cards.rs 和 ui/dashboard.slint 更新路径与透明度。ui/app.slint 只放大拖拽浮层。
-- 离线构建通过。含 ignored 的完整回归通过 29 + 686 项。--render-cards-preview 和 --render-dashboard-preview 均通过，共生成 136 个 BMP。已抽查宽窄拖放和曲线 100、400 毫秒的中间帧及终点。使用模拟读数，未测真实桌面的帧率和占用。已清理临时 BMP。
-- 编辑态轻微倾斜、阴影渐变仍未完成。当前 Slint 软件渲染器未实现旋转和缩放，浮层用尺寸变化代替整体变换，字号不变。其余待办见上次交接，内存趋势平移已完成。后续优先核对剩余设置页。
-
-## 历史说明
-
-**前次交接：[项目交接：2026-12-19](HANDOVER_2026-12-19.md)**（目录、分支、验证和待办）。发版流程见[前一日交接](HANDOVER_2026-12-18.md)。以下是 2026-11-19 时的入口，按原样保留。
-
-请先读 [完整交接（含 2026-11-19 更新）](HANDOVER_2026-11-18.md)，再核对 `git status --short`、最新提交和对应验证日志。
-
-交接包含已完成 / 未完成、目录用途、当前批次改动、测试失败、正在进行的构建与下一步命令。稳定入口仍是 0.30.0，开发工作在 port/mitm-live-capture；不得把尚未验收项当成已完成。
-
-最新验收：删除依赖提示 GUI 构建成功，34 个离屏状态 / 操作断言通过；用户关闭 AdGuard 后，最新完整回归 **245/245 全过**；开启过滤时的兼容性仍未验证。当前没有需要继续等待的构建或测试会话。
-
-后续网络取证已补在交接第 10 节：独立回环探针出现非服务器生成的 AdGuard 模板 502 页；尚不能等同于所有传输失败根因已确定。诊断工具已运行，未改生产代码或用户网络设置。
-
-集合依赖提示扩展与最新验证见完整交接第 11 节；共享 provider 数据库已于 2026-12-05 核对为与原版对齐（应用级规则集合，跨自定义配置改名与删除提示）；其它未完成范围见 ../../FUNCTIONAL_PARITY.md。
-
-集合提示扩展的普通 GUI 也已构建成功。当前无运行中任务；下一步范围与未完成项以完整交接末尾为准。
-
-2026-11-19 对照：同一 1320299 源码默认回环 32/32、原字节单探针 1/1、应用 245/245；无需生产代码修改。详细证据见 NETWORK_ADGUARD_COMPARISON_2026-11-19.md，完整交接第 12 节为最新状态，仍未完成的功能继续保留。
+保留已确认的外部编辑器方案和第三种折叠策略组风格。原版 macOS 专属的托盘分组、网速标题和单色图标不列为 Windows 缺陷。更多目录和历史验证见 [12 月 19 日交接](HANDOVER_2026-12-19.md)。

@@ -1,0 +1,57 @@
+# Windows 回归与发布验收
+
+适用分支 `port/upstream-096`。2026-12-20 尚未通过。下列复查项只在取得对应证据后勾选。构建失败位置、已通过的历史测试和本地文件差异见[当前交接](history/HANDOVER_CURRENT.md)。
+
+## 1. 恢复完整构建
+
+- [ ] Debug 检查锁定版本 Slint 的颜色分量访问方式和 Windows 接口所需的分量顺序、透明度。验证浅色和深色，不能仅依据编译器提示替换为浮点方法。
+- [ ] Release 记录 Zig 版本、目标平台和缓存路径，先单独低并发重试，再检查 ring 的首条编译错误。尚无证据表明并发是根因。
+- [ ] 两个完整构建分别返回 0。核对可执行文件来自本次构建，避免旧文件掩盖失败。UI 子包的根元素旋转警告也需检查实际效果。
+
+在仓库根目录用 PowerShell 逐条执行，失败就保留日志并停止依赖该步骤的检查。
+
+```powershell
+. .\scripts\env.ps1
+git status -sb
+git rev-parse HEAD
+cargo build --offline --locked
+cargo build --release --offline --locked -j 1
+```
+
+## 2. 回归与离屏检查
+
+以下新增用例依赖本机尚未提交的策略组改动。检查输出中确实运行了目标用例，匹配零项不算通过。全量测试涉及回环网络和隔离内核。不得复用个人配置或停止外部内核。
+
+```powershell
+cargo test --offline --locked shared_members_keep_per_group_positions_during_typing_and_refresh -- --nocapture
+cargo test --offline --locked -- --include-ignored
+$run = Join-Path .dev ("accept-" + (Get-Date -Format yyyyMMdd-HHmmss))
+New-Item -ItemType Directory -Path $run | Out-Null
+.\target\debug\flclash-rs.exe --render-general-preview "$run\general"
+.\target\debug\flclash-rs.exe --render-theme-preview "$run\theme"
+.\target\debug\flclash-rs.exe --render-proxy-regression "$run\proxy"
+```
+
+- [ ] 记录测试通过、失败、忽略和条件跳过的数量。检查预览文件实际生成，抽查宽窄窗口、深色、选中态、标签溢出和下拉菜单。
+- [ ] 设置页只用合成数据。控制器密钥、认证密码和 Tailscale 密钥默认遮罩。验证取消、Esc、重新进入与不修改保存，避免旧值串入其他配置。核对侧栏模糊开关重启后保留及原版 ZIP 往返。
+- [ ] 策略组用 20 组共享 2,000 个节点和 9 次查询，核对组内顺序、刷新及选中位置。用例输出的 direct 和 cached 是两条算法路径，不能当作版本间提速百分比。
+- [ ] 用同机同配置的 Release 对照基线与候选版本，分别记录冷启动到首屏、输入到结果、切组、节点刷新耗时。区分 GUI 与内核，分别采样前台、托盘和长时间运行的工作集与专用字节，记录采样时长与重复次数。
+
+## 3. 隔离 Windows 实机
+
+- [ ] 在测试账户或虚拟机检查 Windows 11 22621 及以上、22000 系列和旧版回退路径。切换主题、展开收起、最大化和托盘恢复后，只有侧栏显示材质。系统禁用透明或 API 失败时页面仍应清晰可读。
+- [ ] 验证托盘首次创建失败时可以找回窗口，恢复后关闭到托盘生效。检查静默启动及 Explorer 重启。离屏截图无法证明系统实际合成或托盘行为。
+- [ ] 用合成归档在原版客户端导入并回读请求筛选、四张表的列宽和网络字段。服务、TUN、Tailscale 与模块更新分别记录环境、结果和未覆盖项。
+
+## 4. 发布包
+
+2026-12-20 已核对本机 `.dev/concord-dist/x/` 的两份缓存文件，SHA-256 与同目录 `dist.json` 一致。项目 `core/` 当时缺少这两个文件。缓存核对不代表打包成功。
+
+| 文件 | 本次缓存 SHA-256 |
+| --- | --- |
+| concord.exe | `36187959d44c34ec054798ba88c41b68bd86b016e50306bec3a7a87247cad26e` |
+| concord_tsnet.dll | `ab07f6e8aeb180d5536b9746154f07e42d439db9c992b7758249a682e665e577` |
+
+- [ ] 在独立干净工作区按 [发布工作流](../.github/workflows/release.yml) 对照固定内核版本，重新校验清单并将成对文件放进 `core/`。核对 Inno Setup 6 和 EnableLoopback.exe。
+- [ ] 执行 [打包脚本](../scripts/package.ps1)。脚本会改写 `dist/package` 和同版本产物。检查安装程序、便携 ZIP、许可材料及 SHA256SUMS，解压后再核对两个内核文件。
+- [ ] 在隔离环境完成全新安装、升级保留设置、启动、退出、卸载和回退。记录提交、系统版本、产物哈希及异常，再决定是否发布。此清单不触发发布。

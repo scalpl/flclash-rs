@@ -2,7 +2,11 @@
 
 项目根目录的文档描述现状：[README](../README.md)、[功能迁移清单](../FUNCTIONAL_PARITY.md)、[配置管线](../CONFIGURATION_PARITY.md)、[策略组](../PROXY_PARITY.md)、[请求页](../REQUEST_PARITY.md)、[上游跟进](../UPSTREAM_SYNC.md)、[更新记录](../CHANGELOG.md)。本目录是补充说明与历史记录。
 
-[当前开发交接](history/HANDOVER_CURRENT.md)提供分支状态、目录说明、验证命令和待办。
+## 接手开发
+
+1. [当前交接](history/HANDOVER_CURRENT.md)列出开发基线、本地改动、目录用途和构建阻塞。
+2. [Windows 回归与发布验收](WINDOWS_ACCEPTANCE.md)列出复查命令、通过条件和打包前检查。
+3. [项目约定](../AGENTS.md)说明移植边界、测试隔离与上游对照要求。
 
 ## design：设计说明
 
@@ -40,8 +44,8 @@
 - [项目交接：2026-11-18](history/HANDOVER_2026-11-18.md)
 - [项目交接：2026-11-24](history/HANDOVER_2026-11-24.md)
 - [项目交接：2026-12-18](history/HANDOVER_2026-12-18.md)（分支、发版与内核背景）
-- [项目交接：2026-12-19](history/HANDOVER_2026-12-19.md)（最新开发进度与验证）
-- [交接入口（2026-11-19 时，顶部指向最新交接）](history/HANDOVER_CURRENT.md)
+- [项目交接：2026-12-19](history/HANDOVER_2026-12-19.md)（目录、日志页和回归基线）
+- [项目交接：2026-12-20](history/HANDOVER_2026-12-20.md)（仪表盘、预设、备份、托盘和字体）
 - [2026-11-16 接续记录](history/PROGRESS_2026-11-16.md)
 - [2026-11-17 MITM 上传流式转发](history/PROGRESS_2026-11-17.md)
 - [MITM 模块管理接线记录](history/PROGRESS_2026-11-17_MODULE_UI.md)
