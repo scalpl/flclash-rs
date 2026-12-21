@@ -724,3 +724,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - lib/common/input_limits.dart 的 geoUpdateInterval 对应 src/resources.rs 的间隔校验。src/tools.rs 的 geo_update 统一处理缺省或越界的小时数，回退到 24 小时。src/mitm/manager.rs 沿用独立扫描，缺失文件的修复不受刷新间隔影响。
 - lib/views/resources.dart 的 _ModuleItem 和 ResourcesAction.updateAll 对应 src/resources.rs 的模块分组、src/worker.rs 的 update-resource / update-resources 和 Manager::sync_resources。仅列远程来源。单项更新走既有确认流程，批量更新的待确认项由原有入口逐个处理。
 - 定向测试名为 auto_refresh_rechecks_each_resource_before_dispatch、rule_refresh_requires_connection_and_checks_the_source_file_age、resources_only_queue_remote_modules_once_and_show_progress、an_active_sync_is_not_queued_again_by_update_all。
+
+### 2026-12-21 侧栏模糊与敏感输入
+
+- `lib/views/theme.dart:_SidebarBlurItem`、`lib/models/config.dart:ThemeProps.sidebarBlur`（默认 false）→ `ui/app.slint` 主题页“侧边栏 / 背景模糊”、`src/appearance.rs`，`src/upstream_{backup,export}.rs` 双向映射 `themeProps.sidebarBlur`。
+- `lib/common/window.dart:_resolveBlurEffect / setBlur`、`plugins/rust_api/rust/src/window/windows/style.rs` → `src/backdrop.rs`：22621 起 `DWMWA_SYSTEMBACKDROP_TYPE`，22000 系列 `DWMWA_MICA_EFFECT`，其余用 `SetWindowCompositionAttribute` 强调色模糊；窗口显示、主题与外观变化后重新应用，失败时 `backdrop-active` 为假、侧栏保持不透明。适配：原版整窗透明，本程序只让侧栏半透明（侧栏色 50%），主区保持页面底色；软件绘制下的实际合成未在实机验收。
+- 常规页外部控制器密钥、认证密码与 Tailscale 认证密钥的输入改为密码框（`sensitive-input`）；Tailscale 密钥回填已保存值，未改动时不重新提交。
+- `src/proxies.rs:SearchCache.filter` 同一次查询内对多组共享的节点只匹配一次；`shared_members_keep_per_group_positions_during_typing_and_refresh` 用 20 组 × 2,000 节点核对组内位置与刷新后不沿用旧结果。

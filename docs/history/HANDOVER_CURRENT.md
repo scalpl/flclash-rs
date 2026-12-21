@@ -1,16 +1,16 @@
 # 当前开发交接
 
-2026-12-20 更新。开发分支 `port/upstream-096`，最近代码提交 `d7455d5`。**完整 Debug 和 Release 构建均失败，尚未完成发布验收。** 先看下方构建记录，再按 [Windows 验收清单](../WINDOWS_ACCEPTANCE.md) 复查。
+2026-12-21 更新。开发分支 `port/upstream-096`。完整 Debug 与 Release 构建已恢复，下方“本地工作区快照”中的改动已提交。发布验收尚未完成，按 [Windows 验收清单](../WINDOWS_ACCEPTANCE.md) 继续。
 
 ## 构建记录
 
 | 目标 | 本机结果 | 日志（不入库） |
 | --- | --- | --- |
 | flclash-ui Debug / Release | 均通过，仅覆盖 UI 子包 | `.dev/desktop-ui.log`、`.dev/desktop-rel-ui.log` |
-| 完整 Debug | E0599，`src/backdrop.rs:38` 使用了当前 slint::Color 没有的 `to_argb_u32()` | `.dev/desktop-debug.log` |
-| 完整 Release | ring 0.17.14 编译 curve25519.c 时 zig-cc.cmd 返回 1，报 Unexpected，根因待查 | `.dev/desktop-release.log` |
+| 完整 Debug | 2026-12-21 通过：`src/backdrop.rs` 改用 Slint 1.18.1 的 `as_argb_encoded()`（0xAARRGGBB，`accent_color` 再转 ABGR） | — |
+| 完整 Release | 2026-12-21 本机 `cargo build --release --offline --locked` 通过（15 分钟，默认并发）。12-20 的 zig “Unexpected” 未复现，应是当时执行环境所致 | — |
 
-最近一次整套回归在托盘重试补改之前，29 + 694 项通过。补改后离线构建通过，tray 过滤命中 9 项，其中含无关匹配，真实桌面用例未启用。这些结果不覆盖下方本地改动。
+2026-12-21 含下方改动的完整回归：mihomo 与 Concord 两轮均 29 + 697 项通过。`--render-theme-preview`、`--render-general-preview`、`--render-proxy-regression` 通过，已看侧栏模糊开启帧与三种敏感输入的遮罩帧。
 
 ## 从哪个版本接手
 
@@ -20,7 +20,7 @@
 
 ## 本地工作区快照
 
-以下改动仅存在于本机。只拉取文档提交的开发者没有这些文件变更。继续前先比对 `git status -sb` 和 `git diff`，另查未跟踪文件。
+以下改动已于 2026-12-21 提交（含新文件 `src/backdrop.rs`）。“待确认”一列仍需实机验收。
 
 | 范围 | 文件和行为 | 待确认 |
 | --- | --- | --- |

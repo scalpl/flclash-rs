@@ -218,6 +218,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "primaryColors": a.primary_colors,
             "themeMode": s.theme_mode.clone().unwrap_or_else(|| if s.dark { "dark" } else { "light" }.into()),
             "colorStyle": a.color_style.key(),
+            "sidebarBlur": a.sidebar_blur,
             "pureBlack": a.pure_black,
             "filledPrefixIcons": a.filled_prefix_icons,
             "textScale": { "enable": a.text_scale_enable, "scale": a.text_scale },
@@ -591,6 +592,7 @@ mod tests {
         let source = crate::profile_ops::tests::Fixture::new();
         let store = &source.0;
         let mut settings = Settings::default();
+        settings.appearance.sidebar_blur = true;
         settings.appearance.filled_prefix_icons = true;
         settings.dashboard_view.widths.entry("live".into()).or_default().insert("target".into(), 144.5);
         settings.dashboard_view.widths.entry("logs".into()).or_default().insert("level".into(), 80.0);
@@ -719,6 +721,7 @@ mod tests {
         let (count, notes) = crate::tools::restore_backup_with_notes(&target.0, &mut restored, &archive, Default::default()).unwrap();
         assert_eq!(count, 2);
         assert!(notes.is_empty(), "{notes:?}");
+        assert!(restored.appearance.sidebar_blur);
         assert!(restored.appearance.filled_prefix_icons);
         assert_eq!(restored.dashboard_view.widths, settings.dashboard_view.widths);
         assert_eq!(restored.request_view.segment, settings.request_view.segment);

@@ -9703,3 +9703,63 @@ msgstr "Permitir acceso de origen cruzado"
 #. app.slint:3416
 msgid "允许网页面板从其他网址连接。"
 msgstr "Los paneles web pueden conectarse desde otros sitios."
+
+#. app.slint:3402
+msgid "侧边栏"
+msgstr "Barra lateral"
+
+#. app.slint:3404
+msgid "背景模糊"
+msgstr "Desenfoque de fondo"
+
+#. concord_host.rs:400
+msgid "控制器设置锁异常"
+msgstr "Fallo del bloqueo de ajustes del controlador"
+
+#. event_core.rs:273
+msgid "跨域设置需要 Concord 内核"
+msgstr "Los ajustes de CORS requieren el núcleo Concord"
+
+#. main.rs:453
+msgid "安装托盘图标失败：{}"
+msgstr "No se pudo instalar el icono de la bandeja: {}"
+
+#. main.rs:461
+msgid "托盘图标缺失：{}"
+msgstr "Falta el icono de la bandeja: {}"
+
+#. main.rs:466
+msgid "托盘操作失败：{}"
+msgstr "Falló la acción de la bandeja: {}"
+
+#. mitm/manager.rs:724
+msgid "远程模块已不存在"
+msgstr "El módulo remoto ya no existe"
+
+#. resource_downloads.rs:133
+msgid "读取脚本失败"
+msgstr "No se pudo leer el script"
+
+#. upstream_backup.rs:647
+msgid "请求视图"
+msgstr "Vista de solicitudes"
+
+#. upstream_backup.rs:649
+msgid "原版的请求筛选无效，沿用本程序当前设置"
+msgstr "Los filtros de solicitudes originales no son válidos; se mantienen los ajustes actuales"
+
+#. upstream_backup.rs:668
+msgid "原版的 {} 列宽无效，沿用本程序当前设置"
+msgstr "Los anchos de columna {} originales no son válidos; se mantienen los ajustes actuales"
+
+#. worker.rs:6559
+msgid "请先启用 Concord 外部控制器"
+msgstr "Primero habilite el controlador externo de Concord"
+
+#. worker.rs:6561
+msgid "无效的跨域设置"
+msgstr "Ajustes de CORS no válidos"
+
+#. worker.rs:6570
+msgid "跨域设置保存失败，无法恢复原设置"
+msgstr "No se pudieron guardar los ajustes de CORS ni restaurar los anteriores"

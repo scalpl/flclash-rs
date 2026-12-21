@@ -66,6 +66,7 @@ mod network_error;
 mod on_demand;
 mod on_demand_ui;
 mod appearance;
+mod backdrop;
 mod group_icons;
 mod icon_picker;
 mod icon_sets;
@@ -316,6 +317,7 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
     window.set_tailnet_hostname(settings.hostname.as_str().into());
     window.set_tailnet_default_hostname(tailscale::device_hostname().into());
     window.set_tailnet_control_url(settings.control_url.as_str().into());
+    window.set_tailnet_auth_key(settings.auth_key.as_str().into());
     window.set_tailnet_auth_set(!settings.auth_key.is_empty());
     window.set_tailnet_ephemeral(settings.ephemeral);
     window.set_tailnet_accept_routes(settings.accept_routes);
@@ -843,6 +845,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         visible.set(true);
                         window.window().set_minimized(false);
                         let _ = window.show();
+                        backdrop::sync(&window);
                         send(&tx, Command::Visible(true), &weak);
                     }
                 };
@@ -1602,6 +1605,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     if show {
                         window.window().set_minimized(false);
                         let _ = window.show();
+                        backdrop::sync(&window);
                     } else {
                         let _ = window.hide();
                     }
@@ -1631,6 +1635,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             visible.set(true);
             window.window().set_minimized(false);
             let _ = window.show();
+            backdrop::sync(&window);
             send(&tx, Command::Visible(true), &weak);
         }
         let latest = snapshot_rx.try_iter().last();
@@ -1687,6 +1692,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         let unavailable = shared.state.is_none();
                         drop(shared);
                         if unavailable && !visible.get() && window.show().is_ok() {
+                            backdrop::sync(&window);
                             visible.set(true);
                             send(&tx, Command::Visible(true), &weak);
                         }
@@ -1781,6 +1787,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_hide_timeouts(s.settings.hide_timeouts);
                 window.set_override_text(s.override_text.into());
                 apply_appearance(&window, &s.settings.appearance);
+                backdrop::sync(&window);
                 if let Some(picture) = faded {
                     fade_colours(&window, picture);
                 }
@@ -2199,6 +2206,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !background {
         window.show()?;
     }
+    if !background { backdrop::sync(&window); }
     // Hiding the last window to the tray must not end the program: our tray
     // is not a Slint SystemTrayIcon, so nothing else would keep the loop alive.
     // Every way out (tray Exit, a close without the tray, the hotkey, clearing
@@ -2329,6 +2337,7 @@ fn fade_colours(window: &AppWindow, picture: slint::Image) {
 
 fn apply_appearance(window: &AppWindow, appearance: &appearance::Appearance) {
     let global = window.global::<Appearance>();
+    window.set_sidebar_blur(appearance.sidebar_blur);
     global.set_pure_black(appearance.pure_black);
     global.set_filled_prefix_icons(appearance.filled_prefix_icons);
     window.set_sidebar_expanded(appearance.sidebar_expanded);

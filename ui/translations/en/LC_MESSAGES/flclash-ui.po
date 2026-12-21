@@ -9703,3 +9703,63 @@ msgstr "Allow cross-origin access"
 #. app.slint:3416
 msgid "允许网页面板从其他网址连接。"
 msgstr "Web dashboards can connect from other sites."
+
+#. app.slint:3402
+msgid "侧边栏"
+msgstr "Sidebar"
+
+#. app.slint:3404
+msgid "背景模糊"
+msgstr "Background blur"
+
+#. concord_host.rs:400
+msgid "控制器设置锁异常"
+msgstr "Controller settings lock failed"
+
+#. event_core.rs:273
+msgid "跨域设置需要 Concord 内核"
+msgstr "CORS settings require the Concord core"
+
+#. main.rs:453
+msgid "安装托盘图标失败：{}"
+msgstr "Failed to install tray icon: {}"
+
+#. main.rs:461
+msgid "托盘图标缺失：{}"
+msgstr "Tray icon missing: {}"
+
+#. main.rs:466
+msgid "托盘操作失败：{}"
+msgstr "Tray action failed: {}"
+
+#. mitm/manager.rs:724
+msgid "远程模块已不存在"
+msgstr "The remote module no longer exists"
+
+#. resource_downloads.rs:133
+msgid "读取脚本失败"
+msgstr "Failed to read script"
+
+#. upstream_backup.rs:647
+msgid "请求视图"
+msgstr "Requests view"
+
+#. upstream_backup.rs:649
+msgid "原版的请求筛选无效，沿用本程序当前设置"
+msgstr "The original request filters are invalid; keeping the current settings"
+
+#. upstream_backup.rs:668
+msgid "原版的 {} 列宽无效，沿用本程序当前设置"
+msgstr "The original {} column widths are invalid; keeping the current settings"
+
+#. worker.rs:6559
+msgid "请先启用 Concord 外部控制器"
+msgstr "Enable the Concord external controller first"
+
+#. worker.rs:6561
+msgid "无效的跨域设置"
+msgstr "Invalid CORS settings"
+
+#. worker.rs:6570
+msgid "跨域设置保存失败，无法恢复原设置"
+msgstr "Failed to save CORS settings and could not restore the previous ones"

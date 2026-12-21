@@ -9703,3 +9703,63 @@ msgstr "クロスオリジンアクセスを許可"
 #. app.slint:3416
 msgid "允许网页面板从其他网址连接。"
 msgstr "Web パネルが他のサイトから接続できるようにします。"
+
+#. app.slint:3402
+msgid "侧边栏"
+msgstr "サイドバー"
+
+#. app.slint:3404
+msgid "背景模糊"
+msgstr "背景のぼかし"
+
+#. concord_host.rs:400
+msgid "控制器设置锁异常"
+msgstr "コントローラー設定のロックに失敗しました"
+
+#. event_core.rs:273
+msgid "跨域设置需要 Concord 内核"
+msgstr "CORS 設定には Concord コアが必要です"
+
+#. main.rs:453
+msgid "安装托盘图标失败：{}"
+msgstr "トレイアイコンのインストールに失敗しました：{}"
+
+#. main.rs:461
+msgid "托盘图标缺失：{}"
+msgstr "トレイアイコンがありません：{}"
+
+#. main.rs:466
+msgid "托盘操作失败：{}"
+msgstr "トレイ操作に失敗しました：{}"
+
+#. mitm/manager.rs:724
+msgid "远程模块已不存在"
+msgstr "リモートモジュールは存在しません"
+
+#. resource_downloads.rs:133
+msgid "读取脚本失败"
+msgstr "スクリプトの読み込みに失敗しました"
+
+#. upstream_backup.rs:647
+msgid "请求视图"
+msgstr "リクエスト表示"
+
+#. upstream_backup.rs:649
+msgid "原版的请求筛选无效，沿用本程序当前设置"
+msgstr "元のリクエストフィルターが無効なため、現在の設定を維持します"
+
+#. upstream_backup.rs:668
+msgid "原版的 {} 列宽无效，沿用本程序当前设置"
+msgstr "元の {} の列幅が無効なため、現在の設定を維持します"
+
+#. worker.rs:6559
+msgid "请先启用 Concord 外部控制器"
+msgstr "先に Concord の外部コントローラーを有効にしてください"
+
+#. worker.rs:6561
+msgid "无效的跨域设置"
+msgstr "無効な CORS 設定"
+
+#. worker.rs:6570
+msgid "跨域设置保存失败，无法恢复原设置"
+msgstr "CORS 設定の保存に失敗し、元の設定を復元できませんでした"

@@ -1415,7 +1415,10 @@ export component AppWindow inherits Window {
     property <float> switch-t: root.switching ? clamp((animation-tick() - root.switch-since) / root.switch-time, 0, 1) : 1;
     property <float> switch-progress: root.tab-fade ? (root.switch-t < 0.5 ? 2 * root.switch-t * root.switch-t : 1 - 2 * (1 - root.switch-t) * (1 - root.switch-t)) : 1 - (1 - root.switch-t) * (1 - root.switch-t);
     Timer { interval: root.switch-time; running: root.switching; triggered => { root.switching = false; } }
-    background: Theme.page;
+    in property <bool> sidebar-blur;
+    in property <bool> backdrop-active;
+    private property <bool> glass-side: root.backdrop-active && !root.narrow;
+    background: root.glass-side ? transparent : Theme.page;
     default-font-family: root.font-family == "" ? "Segoe UI" : root.font-family;
     default-font-size: 14px * Appearance.text-scale;
     property <length> dashboard-width: root.width - root.side-width - 44px;
@@ -1923,6 +1926,7 @@ export component AppWindow inherits Window {
     in property <string> tailnet-hostname;
     in property <string> tailnet-default-hostname;
     in property <string> tailnet-control-url;
+    in property <string> tailnet-auth-key;
     in property <bool> tailnet-auth-set;
     in property <bool> tailnet-auth-retires;
     in property <bool> tailnet-ephemeral;
@@ -2031,7 +2035,7 @@ export component AppWindow inherits Window {
         else if root.general-input-key == "geo-url:" + root.general-input-title { root.tool-action("geo-url", root.general-input-title, root.general-input-value, "", ""); }
         else if root.general-input-key == "tailscale-hostname" { if root.general-input-value != root.tailnet-hostname { root.tailnet-change("hostname", root.general-input-value, false, false); } }
         else if root.general-input-key == "tailscale-control-url" { if root.general-input-value != root.tailnet-control-url { root.tailnet-change("control-url", root.general-input-value, false, true); } }
-        else if root.general-input-key == "tailscale-auth-key" { root.tailnet-change("auth-key", root.general-input-value, false, true); }
+        else if root.general-input-key == "tailscale-auth-key" { if root.general-input-value != root.tailnet-auth-key { root.tailnet-change("auth-key", root.general-input-value, false, true); } }
         else { root.tool-action("network", root.general-input-key, root.general-input-value, "", ""); }
         return true;
     }
@@ -2690,13 +2694,13 @@ export component AppWindow inherits Window {
     callback close-connection(string);
     callback search-changed(string);
 
-    side := SidePane { visible: !root.narrow; x: 0px; y: 0px; height: root.height; progress: root.side-progress;
+    side := SidePane { background: root.glass-side ? Theme.side.with-alpha(0.5) : Theme.side; visible: !root.narrow; x: 0px; y: 0px; height: root.height; progress: root.side-progress;
         entries: root.entries; current: root.tab-of(root.page); pinned: root.window-pinned; connected: root.connected; version: root.app-version;
         toggle => { if root.wide { root.sidebar-expanded = !root.sidebar-expanded; root.tool-action("appearance", "sidebar-expanded", root.sidebar-expanded ? "true" : "false", "", ""); } else { root.side-over = true; } }
         pin => { root.window-pinned = !root.window-pinned; }
         chosen(target) => { root.go-to(root.nav-target(target)); }
     }
-    Rectangle { x: root.narrow ? 0px : side.width; y: 0px; width: root.width - self.x; height: root.height - root.dock-room; clip: true;
+    Rectangle { background: Theme.page; x: root.narrow ? 0px : side.width; y: 0px; width: root.width - self.x; height: root.height - root.dock-room; clip: true;
         if root.narrow: IconAction { x: parent.width - 40px; y: 4px; tonal: false; icon: root.window-pinned ? @image-url("icons/pin-filled.svg") : @image-url("icons/pin.svg"); label: root.window-pinned ? @tr("取消置顶") : @tr("窗口置顶"); clicked => { root.window-pinned = !root.window-pinned; } }
         VerticalLayout {
             x: root.switching && !root.tab-fade ? root.switch-side * parent.width * (1 - root.switch-progress) : 0px; y: root.narrow ? 32px : 0px; width: parent.width; height: parent.height - self.y;
@@ -3395,6 +3399,12 @@ export component AppWindow inherits Window {
                             Text { text: "A"; font-size: 22px; color: Theme.muted; vertical-alignment: center; }
                         }
                     } }
+                    Heading { text: @tr("侧边栏"); }
+                    Card { height: 56px;
+                        SwitchRow { label: @tr("背景模糊"); checked: root.sidebar-blur; enabled: !root.busy;
+                            toggled => { root.tool-action("appearance", "sidebar-blur", root.sidebar-blur ? "false" : "true", "", ""); }
+                        }
+                    }
                 }
             }
             // views/config/general.dart (v0.9.6): six sections, each change saved at once.
@@ -3745,7 +3755,7 @@ export component AppWindow inherits Window {
                 Heading { text: @tr("登录"); }
                 Card { height: tailnet-sign.preferred-height; tailnet-sign := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                     MenuRow { label: @tr("控制服务器"); detail: root.tailnet-control-url != "" ? root.tailnet-control-url : @tr("Tailscale 官方"); has-submenu: false; clicked => { root.ask-general-input("tailscale-control-url", "控制服务器", root.tailnet-control-url, ""); } }
-                    MenuRow { label: @tr("认证密钥"); detail: root.tailnet-auth-set ? "••••••••" : @tr("使用浏览器登录"); has-submenu: false; clicked => { root.ask-general-input("tailscale-auth-key", "认证密钥", "", ""); } }
+                    MenuRow { label: @tr("认证密钥"); detail: root.tailnet-auth-set ? "••••••••" : @tr("使用浏览器登录"); has-submenu: false; clicked => { root.ask-general-input("tailscale-auth-key", "认证密钥", root.tailnet-auth-key, ""); } }
                 } }
                 if root.tailnet-enable && root.tailnet-phase == "connected": Card { height: tailnet-out.preferred-height; tailnet-out := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                     MenuRow { label: @tr("退出登录"); danger: true; has-submenu: false; clicked => { root.tailnet-sign-out(); } }
@@ -4502,9 +4512,10 @@ export component AppWindow inherits Window {
         } }
     }
     // ListItem.input of ConfigTextItem: one field, its label as the title.
+    out property <bool> sensitive-input: root.general-input-key == "tailscale-auth-key" || root.general-input-key == "controller-secret" || root.general-input-key == "auth-password";
     general-input:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:general-input-body.preferred-height;close-policy:no-auto-close;
         Card {general-input-body := VerticalLayout {padding:24px;spacing:12px;Heading {text:I18n.t(root.general-input-title);}
-            LineEdit {text<=>root.general-input-value;accepted=>{if root.commit-general-input() {general-input.close();}}}
+            LineEdit {input-type: root.sensitive-input ? InputType.password : InputType.text; text<=>root.general-input-value;accepted=>{if root.commit-general-input() {general-input.close();}}}
             if root.general-input-error != "": Caption {text:I18n.t(root.general-input-error);color:#c85858;wrap:word-wrap;}
             HorizontalLayout {spacing:8px;if root.general-input-default!="": Action {label:@tr("重置");least:72px;clicked=>{root.general-input-value=root.general-input-default;root.general-input-error="";}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{general-input.close();}}Action {label:@tr("确定");primary:true;clicked=>{if root.commit-general-input() {general-input.close();}}}}}}
     }

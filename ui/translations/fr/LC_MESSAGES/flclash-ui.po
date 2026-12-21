@@ -9703,3 +9703,63 @@ msgstr "Autoriser l’accès cross-origin"
 #. app.slint:3416
 msgid "允许网页面板从其他网址连接。"
 msgstr "Les tableaux de bord web peuvent se connecter depuis d’autres sites."
+
+#. app.slint:3402
+msgid "侧边栏"
+msgstr "Barre latérale"
+
+#. app.slint:3404
+msgid "背景模糊"
+msgstr "Flou d’arrière-plan"
+
+#. concord_host.rs:400
+msgid "控制器设置锁异常"
+msgstr "Échec du verrou des paramètres du contrôleur"
+
+#. event_core.rs:273
+msgid "跨域设置需要 Concord 内核"
+msgstr "Les paramètres CORS nécessitent le noyau Concord"
+
+#. main.rs:453
+msgid "安装托盘图标失败：{}"
+msgstr "Échec de l'installation de l'icône de la barre d'état : {}"
+
+#. main.rs:461
+msgid "托盘图标缺失：{}"
+msgstr "Icône de la barre d'état manquante : {}"
+
+#. main.rs:466
+msgid "托盘操作失败：{}"
+msgstr "Échec de l'action de la barre d'état : {}"
+
+#. mitm/manager.rs:724
+msgid "远程模块已不存在"
+msgstr "Le module distant n'existe plus"
+
+#. resource_downloads.rs:133
+msgid "读取脚本失败"
+msgstr "Échec de la lecture du script"
+
+#. upstream_backup.rs:647
+msgid "请求视图"
+msgstr "Vue des requêtes"
+
+#. upstream_backup.rs:649
+msgid "原版的请求筛选无效，沿用本程序当前设置"
+msgstr "Les filtres de requêtes d'origine sont invalides ; les paramètres actuels sont conservés"
+
+#. upstream_backup.rs:668
+msgid "原版的 {} 列宽无效，沿用本程序当前设置"
+msgstr "Les largeurs de colonnes {} d'origine sont invalides ; les paramètres actuels sont conservés"
+
+#. worker.rs:6559
+msgid "请先启用 Concord 外部控制器"
+msgstr "Activez d'abord le contrôleur externe Concord"
+
+#. worker.rs:6561
+msgid "无效的跨域设置"
+msgstr "Paramètres CORS invalides"
+
+#. worker.rs:6570
+msgid "跨域设置保存失败，无法恢复原设置"
+msgstr "Échec de l'enregistrement des paramètres CORS ; impossible de restaurer les précédents"

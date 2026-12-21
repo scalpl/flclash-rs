@@ -47,3 +47,8 @@ HTTP Archive (*.har)\0*
 四
 五
 六
+JavaScript (*.js)\0*
+# Node filter presets (src/filters.rs) are regular expressions.
+(?i)*
+# Log lines keep the core's own wording.
+[error] [客户端]*

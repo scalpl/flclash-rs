@@ -147,16 +147,17 @@ fn member_names<'a>(all: &'a Value, group: &str) -> &'a [Value] {
     all[group]["all"].as_array().map_or(&[], Vec::as_slice)
 }
 
-fn matching_positions(all: &Value, group: &str, query: &str, base: Option<&[usize]>) -> Vec<usize> {
-    let names = member_names(all, group);
-    let terms: Vec<_> = query.split_whitespace().collect();
-    let matches = |&i: &usize| {
-        let Some(name) = names[i].as_str() else { return false };
-        let kind = all[name]["type"].as_str().unwrap_or("");
-        let name = name.to_lowercase();
-        let kind = kind.to_lowercase();
-        terms.iter().all(|&term| name.contains(term) || kind.contains(term))
-    };
+fn matches_terms(all: &Value, name: &str, terms: &[&str]) -> bool {
+    let normalized = name.to_lowercase();
+    let mut kind = None;
+    terms.iter().all(|&term| {
+        normalized.contains(term)
+            || kind.get_or_insert_with(|| all[name]["type"].as_str().unwrap_or("").to_lowercase()).contains(term)
+    })
+}
+
+fn matching_positions<'a>(names: &'a [Value], base: Option<&[usize]>, mut test: impl FnMut(&'a str) -> bool) -> Vec<usize> {
+    let matches = |&i: &usize| names.get(i).and_then(Value::as_str).is_some_and(&mut test);
     match base {
         Some(indices) => indices.iter().copied().filter(matches).collect(),
         None => (0..names.len()).filter(matches).collect(),
@@ -172,7 +173,11 @@ pub fn matching_names<'a>(all: &'a Value, group: &str, positions: Option<&[usize
 }
 
 pub fn group_query(all: &Value, group: &str, text: &str) -> Option<Vec<usize>> {
-    (!text.trim().is_empty()).then(|| matching_positions(all, group, &text.to_lowercase(), None))
+    (!text.trim().is_empty()).then(|| {
+        let query = text.to_lowercase();
+        let terms: Vec<_> = query.split_whitespace().collect();
+        matching_positions(member_names(all, group), None, |name| matches_terms(all, name, &terms))
+    })
 }
 
 pub fn displayed_group<'a>(preferred: &'a str, groups: &'a [String], hits: Option<&Positions>) -> &'a str {
@@ -201,12 +206,22 @@ impl SearchCache {
         if !self.stack.last().is_some_and(|(previous, _)| previous == &query) {
             let base = self.stack.last().map(|(_, rows)| rows);
             let mut found = Positions::new();
+            // Repeated memberships share the same proxy. Borrow names only
+            // for this query so a refreshed source cannot retain stale hits.
+            let mut seen = std::collections::HashMap::new();
+            let terms: Vec<_> = query.split_whitespace().collect();
+            let mut test = |name| {
+                if groups.len() == 1 {
+                    return matches_terms(all, name, &terms);
+                }
+                *seen.entry(name).or_insert_with(|| matches_terms(all, name, &terms))
+            };
             for group in groups {
                 let prior = base.and_then(|rows| rows.get(group));
                 if base.is_some() && prior.is_none() {
                     continue;
                 }
-                let indices = matching_positions(all, group, &query, prior.map(Vec::as_slice));
+                let indices = matching_positions(member_names(all, group), prior.map(Vec::as_slice), &mut test);
                 if !indices.is_empty() {
                     found.insert(group.clone(), indices);
                 }
@@ -459,6 +474,39 @@ mod tests {
     }
     use super::*;
     use serde_json::json;
+    #[test]
+    fn shared_members_keep_per_group_positions_during_typing_and_refresh() {
+        let mut all = serde_json::json!({});
+        let names: Vec<_> = (0..2000).map(|n| format!("香港 Tokyo {n:04}")).collect();
+        for name in &names {
+            all[name] = serde_json::json!({"type":"Shadowsocks"});
+        }
+        let groups: Vec<_> = (0..20).map(|n| format!("group-{n}")).collect();
+        for (i, group) in groups.iter().enumerate() {
+            let mut members = names.clone();
+            members.rotate_left(i * 97);
+            all[group] = serde_json::json!({"all": members});
+        }
+        let queries = ["t", "to", "tok", "tok 1", "tok 19", "tok 19 sha", "tok 19", "香港 02", "no-match"];
+        let start = std::time::Instant::now();
+        let expected: Vec<_> = queries.iter().map(|query| {
+            groups.iter().filter_map(|g| {
+                let hits = group_query(&all, g, query)?;
+                (!hits.is_empty()).then(|| (g.clone(), hits))
+            }).collect::<Positions>()
+        }).collect();
+        let direct = start.elapsed();
+        let mut cache = SearchCache::default();
+        let start = std::time::Instant::now();
+        for (query, rows) in queries.iter().zip(&expected) {
+            assert_eq!(cache.filter(&all, &groups, query), Some(rows));
+        }
+        eprintln!("proxy-bench direct={direct:?} cached={:?}", start.elapsed());
+        all[&groups[0]]["all"] = serde_json::json!(["no-match"]);
+        cache = SearchCache::default();
+        assert_eq!(cache.filter(&all, &groups, "no-match").unwrap()[&groups[0]], [0]);
+    }
+
     #[test]
     fn search_narrows_and_restores_groups_in_source_order() {
         let all = json!({

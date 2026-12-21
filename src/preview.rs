@@ -4199,6 +4199,12 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(saved[0], "appearance text-scale 1.25");
     }
     edits.borrow_mut().clear();
+    surface.set_size(PhysicalSize::new(1176, 2160));
+    crate::apply_appearance(&app, &appearance.edit("sidebar-blur", "true")?);
+    assert!(app.get_sidebar_blur());
+    app.set_backdrop_active(true);
+    frame(&app, &surface, dir, "theme-sidebar-blur")?;
+    app.set_backdrop_active(false);
     // Drop the focused slider and its scroll position before testing the top.
     app.set_page(6);
     frame(&app, &surface, dir, "tools-after-scale")?;
@@ -5556,6 +5562,7 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     click(210.0, 365.0);
     surface.set_size(PhysicalSize::new(1176, 816));
     click(680.0, AUTH_ACCOUNT_Y);
+    assert!(!app.get_sensitive_input());
     frame(&app, &surface, dir, "general-auth-input")?;
     app.set_general_input_value(" : ".into());
     click(AUTH_OK_X, AUTH_OK_Y);
@@ -5579,6 +5586,8 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_controller_cors(false);
     click(680.0, AUTH_ACCOUNT_Y - 56.0);
     assert_eq!(app.get_general_input_key(), "controller-secret");
+    assert!(app.get_sensitive_input());
+    app.set_general_input_value("sample-value".into());
     frame(&app, &surface, dir, "general-controller-secret")?;
     app.set_general_input_value("x".repeat(513).into());
     click(AUTH_OK_X, AUTH_OK_Y);
@@ -5586,6 +5595,15 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_general_input_value(" chosen ".into());
     click(AUTH_OK_X, AUTH_OK_Y + AUTH_ERROR_SHIFT);
     assert_eq!(calls.borrow().last().unwrap(), "controller secret  chosen ");
+    for key in ["auth-password", "tailscale-auth-key"] {
+        app.set_general_input_key(key.into());
+        app.set_general_input_title("认证密钥".into());
+        app.set_general_input_value("sample-value".into());
+        assert!(app.get_sensitive_input());
+        app.invoke_open_general_input();
+        frame(&app, &surface, dir, &format!("general-masked-{key}"))?;
+        assert!(app.invoke_escape_dialog());
+    }
     app.set_external_controller(false);
     scroll(300.0);
     // HostsItem: the list, an entry, the quick edit and selection.

@@ -26,6 +26,7 @@ const STEP: f64 = 0.05;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
+    pub sidebar_blur: bool,
     pub pure_black: bool,
     pub filled_prefix_icons: bool,
     /// None: the default font.
@@ -52,6 +53,7 @@ fn read_color_style<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Resu
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            sidebar_blur: false,
             pure_black: false,
             filled_prefix_icons: false,
             font_family: None,
@@ -113,6 +115,7 @@ impl Appearance {
         let mut next = self.clone();
         match key {
             "filled-prefix-icons" => next.filled_prefix_icons = value == "true",
+            "sidebar-blur" => next.sidebar_blur = value == "true",
             "pure-black" => next.pure_black = value == "true",
             "sidebar-expanded" => next.sidebar_expanded = value == "true",
             "floating-bar" => next.floating_bar = value == "true",

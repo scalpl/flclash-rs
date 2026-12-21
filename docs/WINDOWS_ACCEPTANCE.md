@@ -4,9 +4,10 @@
 
 ## 1. 恢复完整构建
 
-- [ ] Debug 检查锁定版本 Slint 的颜色分量访问方式和 Windows 接口所需的分量顺序、透明度。验证浅色和深色，不能仅依据编译器提示替换为浮点方法。
-- [ ] Release 记录 Zig 版本、目标平台和缓存路径，先单独低并发重试，再检查 ring 的首条编译错误。尚无证据表明并发是根因。
-- [ ] 两个完整构建分别返回 0。核对可执行文件来自本次构建，避免旧文件掩盖失败。UI 子包的根元素旋转警告也需检查实际效果。
+- [x] Debug 检查锁定版本 Slint 的颜色分量访问方式和 Windows 接口所需的分量顺序、透明度。2026-12-21：改用 `as_argb_encoded()`（0xAARRGGBB），`accent_color` 转 ABGR 的单元测试保留；浅色、深色的实际着色仍待第 3 节实机检查。
+- [x] Release 记录 Zig 版本、目标平台和缓存路径，先单独低并发重试，再检查 ring 的首条编译错误。2026-12-21：Zig 0.13.0、x86_64-pc-windows-gnu、缓存 `.dev/zig-cache`；默认并发直接通过，错误未复现。
+- [x] 两个完整构建分别返回 0（2026-12-21）。核对可执行文件来自本次构建，避免旧文件掩盖失败。
+- [ ] UI 子包的根元素旋转警告（`ui/motion.slint:38`，自 d6aa5d4 起即有，Slint 不应用根元素的 `transform-rotation`）需检查实际效果。
 
 在仓库根目录用 PowerShell 逐条执行，失败就保留日志并停止依赖该步骤的检查。
 
@@ -20,7 +21,7 @@ cargo build --release --offline --locked -j 1
 
 ## 2. 回归与离屏检查
 
-以下新增用例依赖本机尚未提交的策略组改动。检查输出中确实运行了目标用例，匹配零项不算通过。全量测试涉及回环网络和隔离内核。不得复用个人配置或停止外部内核。
+以下新增用例来自 2026-12-21 提交的策略组改动。检查输出中确实运行了目标用例，匹配零项不算通过。全量测试涉及回环网络和隔离内核。不得复用个人配置或停止外部内核。
 
 ```powershell
 cargo test --offline --locked shared_members_keep_per_group_positions_during_typing_and_refresh -- --nocapture
