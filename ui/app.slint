@@ -3508,7 +3508,7 @@ export component AppWindow inherits Window {
                         // ListItem with the account glyph and a TonalButton; the
                         // subtitle of a bound account is _DavConnectionIndicator.
                         dav-row := ListRow { view-width: root.width; first: true; last: !root.dav-bound; passive: true; has-submenu: false;
-                            glyph: @image-url("icons/account.svg"); accessory: dav-act.width + 16px;
+                            glyph: @image-url("icons/account.svg"); tone: 1; accessory: dav-act.width + 16px;
                             label: root.dav-bound ? root.dav-saved-user : @tr("暂无信息");
                             subtitle: root.dav-bound ? @tr("连通性：") : @tr("请绑定WebDAV");
                             if root.dav-bound: Rectangle { x: dav-row.subtitle-end + 6px; y: dav-row.subtitle-middle - 6px; width: 12px; height: 12px;
@@ -3693,31 +3693,30 @@ export component AppWindow inherits Window {
                         Rectangle { height: 20px; }
                         HorizontalLayout { alignment: center; Action { width: min(320px, about-scroll.visible-width - 40px); label: root.update-checking ? @tr("正在检查更新…") : @tr("检查更新"); enabled: !root.update-checking; clicked => { root.tool-action("update-check", "user", "", "", ""); } } }
                     }
-                    Heading { text: @tr("更新"); }
-                    Card { height: update-rows.preferred-height; update-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        SwitchRow { label: @tr("自动检查更新"); checked: root.auto-check-update; toggled => { root.tool-action("update-auto", root.auto-check-update ? "false" : "true", "", "", ""); } }
-                        MenuRow { label: @tr("更新渠道"); detail: root.update-channel == "pre" ? @tr("预览版") : @tr("正式版"); has-submenu: false; clicked => { update-channel-popup.show(); } }
-                    } }
-                    Heading { text: @tr("更多"); }
-                    Card { height: more-rows.preferred-height; more-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("项目"); detail: "git.eula.uk/scalp/flclash-rs"; has-submenu: false; clicked => { root.tool-action("open-link", "project", "", "", ""); } }
-                        MenuRow { label: @tr("原版"); detail: "github.com/chen08209/FlClash"; has-submenu: false; clicked => { root.tool-action("open-link", "upstream", "", "", ""); } }
-                    } }
+                    Rectangle { height: 8px; }
+                    ListSection { view-width: root.width; title: @tr("更新"); at-top: true;
+                        ListRow { view-width: root.width; first: true; toggle: true; leading-style: "tile"; glyph: @image-url("icons/auto-check-update.svg"); tone: 3; label: @tr("自动检查更新"); checked: root.auto-check-update; clicked => { root.tool-action("update-auto", root.auto-check-update ? "false" : "true", "", "", ""); } }
+                        ListRow { view-width: root.width; last: true; leading-style: "tile"; glyph: @image-url("icons/update-channel.svg"); tone: 3; label: @tr("更新渠道"); value: root.update-channel == "pre" ? @tr("预览版") : @tr("正式版"); clicked => { root.channel-anchor = self.absolute-position.y + self.height / 2; update-channel-popup.show(); } }
+                    }
+                    // _buildMoreSection: links that open in the browser. This
+                    // program's repository, the original and the core it runs;
+                    // prism_ui and the Telegram group are upstream's own.
+                    ListSection { view-width: root.width; title: @tr("更多");
+                        for link[i] in [{ id: "project", glyph: @image-url("icons/code.svg"), tone: 3, title: @tr("项目"), label: "git.eula.uk/scalp/flclash-rs" }, { id: "upstream", glyph: @image-url("icons/layers.svg"), tone: 2, title: @tr("原版"), label: "github.com/chen08209/FlClash" }, { id: "core", glyph: @image-url("icons/cpu.svg"), tone: 2, title: @tr("内核"), label: "github.com/concord-net/concord" }]: ListRow {
+                            view-width: root.width; first: i == 0; last: i == 2; leading-style: "tile"; glyph: link.glyph; tone: link.tone;
+                            label: link.title; subtitle: link.label; has-submenu: false; trailing-glyph: @image-url("icons/link-out.svg");
+                            clicked => { root.tool-action("open-link", link.id, "", "", ""); }
+                        }
+                    }
                     // about.dart _contributors: the app icon's designers, the
                     // icon this program also uses. Avatars are pre-cropped
                     // circles (40px, 2x) of assets/images/avatar/.
-                    Heading { text: @tr("其他贡献者"); }
-                    Card { height: contributor-rows.preferred-height; contributor-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        for person in [{ name: "June2", avatar: @image-url("icons/avatar_june2.png") }, { name: "Arue", avatar: @image-url("icons/avatar_arue.png") }]: Rectangle { height: 64px;
-                            HorizontalLayout { padding-left: 22px; padding-right: 22px; spacing: 16px;
-                                Rectangle { width: 40px; Rectangle { y: (parent.height - 40px) / 2; width: 40px; height: 40px; border-radius: 20px; background: Theme.selected; Image { width: 40px; height: 40px; source: person.avatar; } } }
-                                VerticalLayout { alignment: center; spacing: 2px;
-                                    Text { text: person.name; color: Theme.text; font-size: 16px * Appearance.text-scale; }
-                                    Caption { text: @tr("应用图标设计"); }
-                                }
-                            }
+                    ListSection { view-width: root.width; title: @tr("其他贡献者");
+                        for person[i] in [{ name: "June2", avatar: @image-url("icons/avatar_june2.png") }, { name: "Arue", avatar: @image-url("icons/avatar_arue.png") }]: ListRow {
+                            view-width: root.width; first: i == 0; last: i == 1; passive: true; has-submenu: false; leading-style: "avatar"; glyph: person.avatar;
+                            label: person.name; subtitle: @tr("应用图标设计");
                         }
-                    } }
+                    }
                 }
             }
             // views/developer.dart: the switch, then 选项. Left out: 崩溃测试
@@ -4434,11 +4433,15 @@ export component AppWindow inherits Window {
         }
     }
     // ConfigOptionsItem<UpdateChannel>: 正式版 and 预览版.
-    update-channel-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 2 * 48px + 40px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+    // ConfigOptionsItem<UpdateChannel>: a menu at the row.
+    property <length> channel-anchor;
+    update-channel-popup := PopupWindow {
+        x: root.width - self.width - 36px;
+        y: root.channel-anchor <= 0px ? (root.height - self.height) / 2 : clamp(root.channel-anchor - self.height / 2, 12px, root.height - self.height - 12px);
+        width: min(240px, root.width - 48px); height: 16px + 2 * root.option-step; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
-            HorizontalLayout { height: 40px; padding-left: 14px; Text { text: @tr("更新渠道"); color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
-            for option[i] in ["正式版", "预览版"]: MenuRow { height: 48px; label: I18n.t(option); has-submenu: false; detail: (i == 1) == (root.update-channel == "pre") ? "✓" : "";
+            for option[i] in ["正式版", "预览版"]: MenuRow { height: root.option-step; border-radius: 12px; label: I18n.t(option); has-submenu: false; detail: (i == 1) == (root.update-channel == "pre") ? "✓" : "";
                 clicked => { root.tool-action("update-channel", i == 1 ? "pre" : "stable", "", "", ""); update-channel-popup.close(); }
             }
         }

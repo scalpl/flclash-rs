@@ -58,20 +58,27 @@ export component ListRow inherits Rectangle {
     in property <length> accessory;
     // A row without onTap: no highlight and no click.
     in property <bool> passive;
+    // about.dart buildLeading: "tile" is a 40px raised square behind a 20px
+    // glyph (a badge when prefix icons are filled); "avatar" a 40px circle.
+    in property <string> leading-style;
+    // A glyph in place of the chevron, such as AppGlyphs.openExternal.
+    in property <image> trailing-glyph;
     out property <length> inset: self.leading;
     out property <length> subtitle-end: sub.x + min(sub.width, sub.preferred-width);
     out property <length> subtitle-middle: sub.y + sub.height / 2;
     callback clicked;
     property <[color]> badges: Theme.dark ? Appearance.badges-dark : Appearance.badges-light;
     property <bool> filled: Appearance.filled-prefix-icons && self.badges.length == 8;
+    property <bool> boxed: root.leading-style == "avatar" || (root.leading-style == "tile" && !root.filled);
     property <length> leading: root.view-width > 402px ? 20px : 16px;
-    property <length> ink: self.filled ? 0px : 22px * 2.25 / 24;
-    property <length> title-start: root.glyph.width == 0 ? self.leading : self.leading + plate.width - 2 * self.ink + (self.filled ? 12px : 14px);
+    property <length> ink: self.filled || self.boxed ? 0px : 22px * 2.25 / 24;
+    property <length> title-start: root.glyph.width == 0 ? self.leading : self.boxed ? self.leading + 56px : self.leading + plate.width - 2 * self.ink + (self.filled ? 12px : 14px);
     property <bool> highlighted: !root.passive && (touch.has-hover || touch.pressed);
     min-width: 0px;
     property <length> title-height: max(22px * Appearance.text-scale, title.preferred-height);
     property <length> sub-height: root.subtitle == "" ? 0px : max(20px * Appearance.text-scale, sub.preferred-height);
-    height: max(44px, (self.sub-height > 0px ? 20px : 31px) + self.title-height + self.sub-height);
+    // MeasureScope.listTwoLineRowHeight for tiles beside one line.
+    height: max(root.leading-style == "tile" && !root.filled ? 20px + 42px * Appearance.text-scale : 44px, (self.sub-height > 0px ? 20px : 31px) + self.title-height + self.sub-height);
     accessible-enabled: root.enabled;
     accessible-role: button;
     accessible-label: root.label;
@@ -91,12 +98,15 @@ export component ListRow inherits Rectangle {
     plate := Rectangle {
         visible: root.glyph.width > 0;
         x: root.leading - root.ink; y: (root.height - self.height) / 2;
-        width: root.filled ? 30px : 22px; height: self.width;
-        border-radius: 8px; background: root.filled ? root.badges[root.tone * 2] : transparent;
-        Image {
-            source: root.glyph; width: root.filled ? 20px : 22px; height: self.width;
+        width: root.boxed ? 40px : root.filled ? 30px : 22px; height: self.width;
+        border-radius: root.leading-style == "avatar" ? 20px : root.boxed ? 12px : 8px;
+        clip: root.leading-style == "avatar";
+        background: root.leading-style == "avatar" ? Theme.selected : root.boxed ? Theme.side : root.filled ? root.badges[root.tone * 2] : transparent;
+        if root.leading-style == "avatar": Image { source: root.glyph; width: 40px; height: 40px; }
+        if root.leading-style != "avatar": Image {
+            source: root.glyph; width: root.boxed || root.filled ? 20px : 22px; height: self.width;
             x: (parent.width - self.width) / 2; y: self.x;
-            colorize: root.filled ? root.badges[root.tone * 2 + 1] : Theme.muted;
+            colorize: root.boxed ? Theme.muted : root.filled ? root.badges[root.tone * 2 + 1] : Theme.muted;
         }
     }
     title := Text {
@@ -123,11 +133,11 @@ export component ListRow inherits Rectangle {
         clicked => { root.clicked(); }
     }
     arrow := Image {
-        visible: root.has-submenu && !root.toggle;
-        x: root.width - root.leading + 6px - self.width; y: (root.height - self.height) / 2;
-        width: 22px; height: self.width; colorize: Theme.text;
-        opacity: root.value == "" ? 0.38 : 0.65;
-        source: root.value == "" ? @image-url("icons/chevron-right.svg") : @image-url("icons/picker.svg");
+        visible: (root.has-submenu || root.trailing-glyph.width > 0) && !root.toggle;
+        x: root.width - root.leading + (root.trailing-glyph.width > 0 ? 2px : 6px) - self.width; y: (root.height - self.height) / 2;
+        width: 22px; height: self.width; colorize: root.trailing-glyph.width > 0 ? Theme.muted : Theme.text;
+        opacity: root.trailing-glyph.width > 0 ? 1 : root.value == "" ? 0.38 : 0.65;
+        source: root.trailing-glyph.width > 0 ? root.trailing-glyph : root.value == "" ? @image-url("icons/chevron-right.svg") : @image-url("icons/picker.svg");
     }
     if !root.last && !root.highlighted: Rectangle {
         x: root.title-start; y: root.height - 1px; height: 1px;

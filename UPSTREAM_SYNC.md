@@ -732,8 +732,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 常规页外部控制器密钥、认证密码与 Tailscale 认证密钥的输入改为密码框（`sensitive-input`）；Tailscale 密钥回填已保存值，未改动时不重新提交。
 - `src/proxies.rs:SearchCache.filter` 同一次查询内对多组共享的节点只匹配一次；`shared_members_keep_per_group_positions_during_typing_and_refresh` 用 20 组 × 2,000 节点核对组内位置与刷新后不沿用旧结果。
 
-### 2026-12-21 备份与恢复页分组列表
+### 2026-12-21 备份与恢复页、关于页分组列表
 
 - FlClash `v0.9.6:lib/views/backup_and_restore.dart`（generateSection、ListItem、ListItem.input、ConfigOptionsItem、_DavConnectionIndicator）→ `ui/app.slint` 第 10 页的 `ListSection` / `ListRow`。账号行用 `icons/account.svg`，右侧按钮与连通性指示放在行内；`ui/grouped-list.slint:ListRow` 增加 `accessory`（为行尾控件留宽）、`passive`（没有 onTap 的行不高亮、不可点）及 `inset` / `subtitle-end` / `subtitle-middle`。
 - 恢复策略按 `ListItem.options` 在当前值旁弹出菜单，与延迟测试超时一致；“使用原版 FlClash 格式”开关为用户 2026-12-05 授权的扩展，保留在选项节。
 - `--render-backup-preview` 覆盖未绑定、检查中、已连接、失败、窄窗口与各弹层；其更新卡片一段改为点击状态胶囊打开，修复 `564d677` 加入 Tailscale 卡片后预览从上次的卡片位置打开而断言失败的问题。
+- FlClash `v0.9.6:lib/views/about.dart`（buildLeading、_buildLinkItem、_buildMoreSection、_contributors，ConfigToggleItem / ConfigOptionsItem）→ `ui/app.slint` 第 13 页。`ListRow.leading-style` 的 "tile" 为 40px 底块（Theme.side，圆角 12px 近似 AppShape.md 的超椭圆）加 20px 字形，填充图标时改用字形底板；"avatar" 为 40px 圆形头像；`trailing-glyph` 放 AppGlyphs.openExternal（`icons/link-out.svg`）。字形 autoCheckUpdate、updateChannel、code、layers、openExternal 按 `lib/ui/icons/app_glyphs.dart` 写成 `ui/icons/*.svg`，忽略顶点圆角；色调按 `glyph_tones.dart`。图标底块行的最小高度取 listTwoLineRowHeight。
+- 更多：本程序仓库、原版与内核 Concord（`src/worker.rs` open-link "core"）；原版列出的 prism_ui（本程序用 Slint）与 Telegram 群不列。

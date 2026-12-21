@@ -3689,6 +3689,7 @@ impl Worker {
             "open-link" => crate::app_update::open(match a {
                 "project" => "https://git.eula.uk/scalp/flclash-rs",
                 "upstream" => "https://github.com/chen08209/FlClash",
+                "core" => "https://github.com/concord-net/concord",
                 _ => bail!("未知链接"),
             })?,
             "update-download" => self.download_update(a.into()),
