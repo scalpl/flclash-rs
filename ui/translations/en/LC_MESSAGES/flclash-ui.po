@@ -9763,3 +9763,7 @@ msgstr "Invalid CORS settings"
 #. worker.rs:6570
 msgid "跨域设置保存失败，无法恢复原设置"
 msgstr "Failed to save CORS settings and could not restore the previous ones"
+
+#. concord_host.rs:542
+msgid "配置锁异常"
+msgstr "Profile lock failed"

@@ -803,10 +803,10 @@ impl Store {
         // Android's VPN upstream.
         // task.dart: the app's hosts over the profile's, then the modules'.
         crate::hosts_ui::apply(&mut yaml, &settings.hosts);
-        crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
         if settings.append_system_dns {
             crate::hosts_ui::append_system_dns(&mut yaml);
         }
+        crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
         // task.dart: the app's section is written over every profile's
         // `mitm`, so a profile never turns MITM on. Only upstream's private
         // core reads that section; this app's MITM proxy reads the app's

@@ -168,6 +168,7 @@ pub fn check_answer(target: &str, reply: &Value) -> Option<Answer<Check>> {
         core_epoch: item["core-epoch"].as_u64(),
         version: item["route-version"].as_u64(),
         hits: hits(&item["hits"]),
+        ..Answer::default()
     })
 }
 
@@ -189,8 +190,14 @@ pub const IP_SOURCES: [&str; 8] = [
     "https://ident.me/json",
 ];
 
-pub fn ip_arguments(proxy: &str) -> Value {
-    json!({"proxy-name": proxy, "urls": IP_SOURCES, "timeout": IP_TIMEOUT})
+/// REUSE is the route token of the answer kept for this proxy (Concord 75f4014
+/// OutboundIpParams.reuse); a core that cannot tell leaves it unanswered.
+pub fn ip_arguments(proxy: &str, reuse: Option<&str>) -> Value {
+    let mut arguments = json!({"proxy-name": proxy, "urls": IP_SOURCES, "timeout": IP_TIMEOUT});
+    if let Some(reuse) = reuse {
+        arguments["reuse"] = json!(reuse);
+    }
+    arguments
 }
 
 /// IpInfo's per-source parsers.
@@ -225,6 +232,8 @@ pub fn ip_answers(target: &str, reply: &Value) -> std::collections::HashMap<Stri
         version: reply["route-version"].as_u64(),
         hits,
         timed_out: error == "timeout",
+        route: reply["route"].as_str().map(String::from),
+        reused: reply["reused"].as_bool().unwrap_or(false),
     };
     let exit = first_chain(&reply["chains"]);
     let mut answers = std::collections::HashMap::from([(target.to_string(), answer(value.clone(), hits(&reply["hits"])))]);

@@ -152,16 +152,23 @@ pub fn apply(yaml: &mut serde_yaml::Value, hosts: &[Entry]) {
     }
 }
 
-/// task.dart appendSystemDns: `system://` closes dns.nameserver.
+/// Concord keys.rs dns_defaults: the servers a DNS section without `nameserver` resolves with.
+const CORE_NAMESERVERS: [&str; 2] = ["https://doh.pub/dns-query", "tls://223.5.5.5:853"];
+
+/// recipe.dart _dnsAndNtpEntries (v0.9.7 38c1140, f3cf8dc): with the profile's DNS on,
+/// `system://` is appended after the core defaults when the list is omitted, to an
+/// explicit null or empty list as it stands, and even beside a `system://` already there.
+/// It goes after the app's nameserver override and before modules, whose list replaces it.
 pub fn append_system_dns(yaml: &mut serde_yaml::Value) {
-    if !yaml["dns"].is_mapping() {
-        yaml["dns"] = serde_yaml::Mapping::new().into();
+    if yaml["dns"]["enable"].as_bool() != Some(true) {
+        return;
     }
-    let mut list: Vec<serde_yaml::Value> = yaml["dns"]["nameserver"].as_sequence().cloned().unwrap_or_default();
-    if !list.iter().any(|v| v.as_str() == Some("system://")) {
-        list.push("system://".into());
-        yaml["dns"]["nameserver"] = serde_yaml::Value::Sequence(list);
-    }
+    let mut list: Vec<serde_yaml::Value> = match yaml["dns"].as_mapping().and_then(|dns| dns.get("nameserver")) {
+        None => CORE_NAMESERVERS.iter().map(|&s| s.into()).collect(),
+        Some(servers) => servers.as_sequence().cloned().unwrap_or_default(),
+    };
+    list.push("system://".into());
+    yaml["dns"]["nameserver"] = serde_yaml::Value::Sequence(list);
 }
 
 pub fn validate(hosts: &[Entry]) -> anyhow::Result<()> {
@@ -333,9 +340,23 @@ mod tests {
         apply(&mut yaml, &list);
         assert_eq!(yaml["hosts"]["a.com"], "1.1.1.1");
         assert_eq!(yaml["hosts"]["keep.com"], "1.2.3.4");
-        append_system_dns(&mut yaml);
-        append_system_dns(&mut yaml);
-        assert_eq!(yaml["dns"]["nameserver"], serde_yaml::from_str::<serde_yaml::Value>("[1.1.1.1, 'system://']").unwrap());
+    }
+
+    /// task_dns_override_test.dart (v0.9.7): what appending the system resolver gives.
+    #[test]
+    fn the_system_resolver_follows_the_profile_dns() {
+        let appended = |dns: &str| {
+            let mut yaml: serde_yaml::Value = serde_yaml::from_str(&format!("dns: {dns}")).unwrap();
+            append_system_dns(&mut yaml);
+            yaml["dns"]["nameserver"].clone()
+        };
+        let list = |text: &str| serde_yaml::from_str::<serde_yaml::Value>(text).unwrap();
+        assert_eq!(appended("{enable: true, nameserver: ['system://', 9.9.9.9]}"), list("['system://', 9.9.9.9, 'system://']"));
+        assert_eq!(appended("{enable: true}"), list("[https://doh.pub/dns-query, 'tls://223.5.5.5:853', 'system://']"));
+        assert_eq!(appended("{enable: true, nameserver: null}"), list("['system://']"));
+        assert_eq!(appended("{enable: true, nameserver: []}"), list("['system://']"));
+        assert_eq!(appended("{enable: false, nameserver: [1.1.1.1]}"), list("[1.1.1.1]"));
+        assert_eq!(appended("{nameserver: [1.1.1.1]}"), list("[1.1.1.1]"));
     }
 
     #[test]

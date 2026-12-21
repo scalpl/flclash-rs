@@ -9763,3 +9763,7 @@ msgstr "잘못된 CORS 설정"
 #. worker.rs:6570
 msgid "跨域设置保存失败，无法恢复原设置"
 msgstr "CORS 설정 저장에 실패했으며 이전 설정을 복원할 수 없습니다"
+
+#. concord_host.rs:542
+msgid "配置锁异常"
+msgstr "프로필 잠금 오류"

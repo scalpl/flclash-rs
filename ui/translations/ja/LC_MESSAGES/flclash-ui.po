@@ -9763,3 +9763,7 @@ msgstr "無効な CORS 設定"
 #. worker.rs:6570
 msgid "跨域设置保存失败，无法恢复原设置"
 msgstr "CORS 設定の保存に失敗し、元の設定を復元できませんでした"
+
+#. concord_host.rs:542
+msgid "配置锁异常"
+msgstr "プロファイルのロックに失敗しました"

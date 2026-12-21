@@ -995,7 +995,7 @@ mod tests {
         // The calls themselves: a core without them would fail here.
         client.call("route.watch", json!({"watch": true})).unwrap();
         client.call("probe.services", crate::service_probe::check_arguments("google", false)).unwrap();
-        client.call("probe.outboundIp", crate::service_probe::ip_arguments("选择")).unwrap();
+        client.call("probe.outboundIp", crate::service_probe::ip_arguments("选择", None)).unwrap();
         // Only the core can name an exit, so its own hits go back to it.
         let routed = client.call("probe.services", crate::service_probe::check_arguments("google", true)).unwrap();
         let answer = crate::service_probe::check_answer("google", &routed).unwrap();

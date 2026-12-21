@@ -355,6 +355,20 @@ mod windows {
         json!({"allowOrigins": if enabled { vec!["*"] } else { vec![] }, "allowPrivateNetwork": enabled})
     }
 
+    /// The profile a reload writes before `config.apply` takes it whole.
+    const STAGED_PROFILE: &str = "pending.yaml";
+
+    /// `config.apply` params for a whole profile file (ConfigApplyParams.source.whole): the
+    /// selections, options and host settings ride with it as they did beside `profile` before.
+    fn whole_apply(path: &Path, selected: Value, timeout: u64, controller: &str, secret: &str, cors: bool) -> Value {
+        json!({"source": {"whole": {
+            "path": path.to_string_lossy(),
+            "selection": if selected.is_object() { selected } else { json!({}) },
+            "options": {"delayTestTimeout": timeout},
+            "host": {"externalController": controller, "secret": secret, "externalControllerCors": cors_arg(cors)},
+        }}})
+    }
+
     struct Session {
         core: Core,
         home: PathBuf,
@@ -372,6 +386,9 @@ mod windows {
         log_watch: Mutex<Option<Subscription>>,
         traffic: Mutex<Option<(bool, Subscription, Value)>>,
         pump: Mutex<Option<thread::JoinHandle<()>>>,
+        /// The profile text the core last accepted, for a reload's rollback: a host's apply is
+        /// saved under `accepted/`, not as a `config.yaml` this side could read back.
+        accepted: Mutex<Option<String>>,
     }
 
     impl Drop for Session {
@@ -512,21 +529,17 @@ mod windows {
         }
 
         fn apply(&self, payload: &str, selected: Value) -> Result<()> {
-            let path = self.0.home.join("config.yaml");
+            // ApplySource::Whole (Concord 75f4014): the core reads the file and keeps what it
+            // accepts itself; the staging copy is ours to remove.
+            let path = self.0.home.join(STAGED_PROFILE);
             fs::write(&path, profile_text(payload)?)?;
             // Serialize with the live patch so a profile reload cannot restore a revoked grant.
             let cors = self.0.controller_cors.lock().map_err(|_| anyhow::anyhow!("控制器设置锁异常"))?;
-            let applied = self.0.core.call(
-                "config.apply",
-                // No `profile`: the whole file in the home applies (ProfileSource::Working);
-                // a profile path would take only its proxies, groups and rules.
-                json!({
-                    "selection": if selected.is_object() { selected } else { json!({}) },
-                    "options": {"delayTestTimeout": self.0.probe_timeout.load(Ordering::Relaxed)},
-                    "host": {"externalController": self.0.controller, "secret": self.0.secret, "externalControllerCors": cors_arg(*cors)},
-                }),
-            )?;
+            let applied = self.0.core.call("config.apply", whole_apply(&path, selected, self.0.probe_timeout.load(Ordering::Relaxed), &self.0.controller, &self.0.secret, *cors));
             drop(cors);
+            let _ = fs::remove_file(&path);
+            let applied = applied?;
+            *self.0.accepted.lock().map_err(|_| anyhow::anyhow!("配置锁异常"))? = Some(payload.to_owned());
             if let Some(warnings) = applied["warnings"].as_array().filter(|w| !w.is_empty()) {
                 let mut logs = self.0.logs.lock().map_err(|_| anyhow::anyhow!("日志锁异常"))?;
                 for warning in warnings.iter().take(64) {
@@ -546,9 +559,10 @@ mod windows {
         }
 
         pub fn reload_with_rollback(&self, payload: &str, selected: Value, rollback: Value) -> Result<Value> {
-            let old = fs::read_to_string(self.0.home.join("config.yaml"))?;
+            let old = self.0.accepted.lock().map_err(|_| anyhow::anyhow!("配置锁异常"))?.clone();
             if let Err(error) = self.apply(payload, selected) {
-                if let Err(rollback) = self.apply(&old, rollback) {
+                // A rejected profile leaves the core refusing every connection until one loads.
+                if let Some(Err(rollback)) = old.map(|old| self.apply(&old, rollback)) {
                     bail!("{error}；Concord 内核配置恢复失败：{rollback}");
                 }
                 return Err(error);
@@ -610,6 +624,7 @@ mod windows {
             log_watch: Default::default(),
             traffic: Default::default(),
             pump: Default::default(),
+            accepted: Default::default(),
         });
         let client = Client(session.clone());
         let opened = (|| -> Result<mpsc::Receiver<Event>> {
@@ -874,7 +889,7 @@ mod tests {
     fn probes_take_concord_arguments_and_give_go_stamps() {
         let services = crate::service_probe::check_arguments("netflix", true);
         assert_eq!(probe_params(&services), json!({"proxy":"", "names":["netflix"], "timeout": services["timeout"]}));
-        let ip = probe_params(&crate::service_probe::ip_arguments("JP-02"));
+        let ip = probe_params(&crate::service_probe::ip_arguments("JP-02", None));
         assert_eq!(ip["proxy"], "JP-02");
         assert!(ip.get("proxy-name").is_none());
         let item = json!({"name":"netflix","status":"available","region":"JP","delay":80,"chains":["JP-02"],"checkedAt":5,"epoch":2,"version":9});
@@ -1047,6 +1062,12 @@ mod tests {
         let capabilities = crate::core_capabilities::current();
         assert!(capabilities.restricted && capabilities.supports_proxy_type("ss"), "{capabilities:?}");
         assert!(capabilities.supports_network("ws") && !capabilities.transports.is_empty(), "{capabilities:?}");
+        // Concord 75f4014 refuses a rule that names a missing proxy; the reload rolls back to the
+        // profile the core last accepted instead of leaving it refusing every connection.
+        let broken = format!("mixed-port: {mixed}\nproxies: []\nrules:\n  - MATCH,Missing\n");
+        assert!(host.client.reload(&broken, json!({"Pick": "DIRECT"})).is_err());
+        let kept = api.get(&["proxies"]).unwrap();
+        assert_eq!(kept["proxies"]["Pick"]["now"], "DIRECT", "{}", kept["proxies"]["Pick"]);
         // A connection through the mixed port to a local server is reported.
         let target = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = target.local_addr().unwrap().port();

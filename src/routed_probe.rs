@@ -86,11 +86,15 @@ pub struct Answer<V> {
     pub version: Option<u64>,
     pub hits: Vec<Hit>,
     pub timed_out: bool,
+    /// OutboundIp.route (Concord 75f4014): sent back as `reuse` on the next ask.
+    pub route: Option<String>,
+    /// OutboundIp.reused: the answer `reuse` came with still stands; `value` is empty.
+    pub reused: bool,
 }
 
 impl<V> Default for Answer<V> {
     fn default() -> Self {
-        Self { value: None, core_epoch: None, version: None, hits: Vec::new(), timed_out: false }
+        Self { value: None, core_epoch: None, version: None, hits: Vec::new(), timed_out: false, route: None, reused: false }
     }
 }
 
@@ -107,6 +111,8 @@ pub struct Launch {
     pub target: String,
     pub route: Route,
     pub run: u64,
+    /// The core's token for the answer kept for this target (outbound_ip.dart `kept.route`).
+    pub reuse: Option<String>,
 }
 
 /// What the caller has to do after a step.
@@ -151,6 +157,8 @@ pub struct RoutedProbe<V> {
     ask: Option<Vec<Vec<Hit>>>,
     settle: Option<(Instant, Duration)>,
     route: Route,
+    /// The last good answer of each target that came with a core route token.
+    kept: HashMap<String, (String, V)>,
     resync: bool,
     recheck_failures: bool,
     is_failure: fn(&V) -> bool,
@@ -175,6 +183,7 @@ impl<V: Clone + PartialEq> RoutedProbe<V> {
             ask: None,
             settle: None,
             route: Route::default(),
+            kept: HashMap::new(),
             resync: false,
             recheck_failures,
             is_failure,
@@ -322,7 +331,8 @@ impl<V: Clone + PartialEq> RoutedProbe<V> {
             .into_iter()
             .map(|target| {
                 self.in_flight.insert(target.clone(), run);
-                Launch { target, route: route.clone(), run }
+                let reuse = self.kept.get(&target).map(|(token, _)| token.clone());
+                Launch { target, route: route.clone(), run, reuse }
             })
             .collect()
     }
@@ -346,7 +356,20 @@ impl<V: Clone + PartialEq> RoutedProbe<V> {
         }
         self.in_flight.remove(&target);
         let current = self.route.clone();
-        let answer = answers.remove(&target).unwrap_or_default();
+        let mut answer = answers.remove(&target).unwrap_or_default();
+        if answer.reused {
+            // The core says the kept answer still stands under its route; nothing was asked.
+            answer.value = self.kept.get(&target).filter(|(token, _)| launch.reuse.as_ref() == Some(token)).map(|(_, v)| v.clone());
+            answer.route = launch.reuse.clone();
+        }
+        match (&answer.route, &answer.value) {
+            (Some(token), Some(value)) if !(self.is_failure)(value) => {
+                self.kept.insert(target.clone(), (token.clone(), value.clone()));
+            }
+            _ => {
+                self.kept.remove(&target);
+            }
+        }
         let stamp = Self::stamp(&answer, &launch.route);
         if !current.synced || current.moved_since(&stamp) {
             // Stale twice under one route: the core and host disagree.
@@ -612,7 +635,7 @@ mod tests {
         Hit { host: "a:443".into(), proxy: String::new(), exit: exit.into() }
     }
     fn answer(value: Option<&'static str>, version: u64) -> Answer<&'static str> {
-        Answer { value, core_epoch: Some(1), version: Some(version), hits: vec![hit("node")], timed_out: false }
+        Answer { value, core_epoch: Some(1), version: Some(version), hits: vec![hit("node")], ..Answer::default() }
     }
     fn set(targets: &[&str]) -> HashSet<String> {
         targets.iter().map(|t| t.to_string()).collect()
@@ -666,6 +689,35 @@ mod tests {
         p.verified(later, Some(Check { core_epoch: 1, version: 3, held: vec![false] }));
         assert!(p.loading("a"), "the old verdict is not shown under the new exit");
         assert_eq!(p.tick(later).launches.len(), 1);
+    }
+
+    /// outbound_ip.dart (aa3ad92): the next ask carries the kept answer's route token, and a
+    /// `reused` reply keeps that answer without the core asking anyone.
+    #[test]
+    fn a_reused_answer_keeps_the_value_its_token_came_with() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(30);
+        let mut p = probe();
+        p.route(now, route(1));
+        p.watch(set(&["a"]));
+        let work = p.tick(now);
+        assert_eq!(work.launches[0].reuse, None);
+        p.answer(now, &work.launches[0], one("a", Answer { route: Some("r1".into()), ..answer(Some("ok"), 1) }));
+        p.refresh(["a".to_string()]);
+        let launch = p.tick(later).launches.remove(0);
+        assert_eq!(launch.reuse.as_deref(), Some("r1"));
+        p.answer(later, &launch, one("a", Answer { reused: true, ..answer(None, 1) }));
+        assert_eq!((p.entry("a").phase, p.entry("a").value), (Phase::Fresh, Some("ok")));
+        // An answer without a token clears it: a reused reply then shows nothing fresh.
+        p.refresh(["a".to_string()]);
+        let launch = p.tick(later + Duration::from_secs(30)).launches.remove(0);
+        assert_eq!(launch.reuse.as_deref(), Some("r1"), "the reused answer keeps its token");
+        p.answer(later, &launch, one("a", answer(Some("ok"), 1)));
+        p.refresh(["a".to_string()]);
+        let launch = p.tick(later + Duration::from_secs(60)).launches.remove(0);
+        assert_eq!(launch.reuse, None);
+        p.answer(later, &launch, one("a", Answer { reused: true, ..answer(None, 1) }));
+        assert_ne!(p.entry("a").phase, Phase::Fresh);
     }
 
     #[test]

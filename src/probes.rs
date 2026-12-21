@@ -381,7 +381,7 @@ impl Probes {
                 let answers = match &core {
                     Core::Native(client) => {
                         let proxy = if launch.target == service::ROUTED && !launch.route.proxied { service::DIRECT } else { &launch.target };
-                        client.call("probe.outboundIp", service::ip_arguments(proxy)).map(|r| service::ip_answers(&launch.target, &r)).unwrap_or_default()
+                        client.call("probe.outboundIp", service::ip_arguments(proxy, launch.reuse.as_deref())).map(|r| service::ip_answers(&launch.target, &r)).unwrap_or_default()
                     }
                     Core::Http(client) => HashMap::from([(launch.target.clone(), Answer { value: plain_ip(client), ..Answer::default() })]),
                 };

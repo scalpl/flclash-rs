@@ -3743,7 +3743,6 @@ export component AppWindow inherits Window {
                     SwitchRow { label: @tr("接受子网路由"); checked: root.tailnet-accept-routes; enabled: !root.busy; toggled => { root.tailnet-change("accept-routes", root.tailnet-accept-routes ? "false" : "true", false, false); } }
                     SwitchRow { label: @tr("使用出口节点时允许访问局域网"); checked: root.tailnet-exit-lan; enabled: !root.busy; toggled => { root.tailnet-change("exit-node-lan", root.tailnet-exit-lan ? "false" : "true", false, false); } }
                 } }
-                if root.net-bypass-private && root.tailnet-accept-routes: Caption { text: @tr("开启“绕过私有路由地址”时，10.0.0.0/8 和 192.168.0.0/16 内的子网路由不经过 FlClash。"); wrap: word-wrap; }
                 Heading { text: @tr("登录"); }
                 Card { height: tailnet-sign.preferred-height; tailnet-sign := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                     MenuRow { label: @tr("控制服务器"); detail: root.tailnet-control-url != "" ? root.tailnet-control-url : @tr("Tailscale 官方"); has-submenu: false; clicked => { root.ask-general-input("tailscale-control-url", "控制服务器", root.tailnet-control-url, ""); } }
