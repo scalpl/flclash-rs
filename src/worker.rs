@@ -2172,6 +2172,7 @@ impl Worker {
                         &self.settings.endpoint,
                         &self.settings.secret,
                         self.settings.external_controller && self.settings.external_controller_cors,
+                        self.settings.tailscale.open_inbound(),
                         json!(self.selected_for(&self.settings.active_profile)?),
                         self.settings.proxy_behavior.delay_timeout,
                         through_helper,
@@ -5074,6 +5075,19 @@ impl Worker {
                 next.control_url = text.into();
             }
             "auth-key" => next.auth_key = value.trim().into(),
+            // _InboundPortsRow: the node stays up, so nothing asks first.
+            "inbound-tcp" | "inbound-udp" => {
+                let udp = key == "inbound-udp";
+                if let Some(issue) = crate::tailscale::inbound_issue(udp, value) {
+                    bail!(issue);
+                }
+                let ports = crate::tailscale::parse_ports(value).unwrap_or_default();
+                if udp {
+                    next.inbound.udp = ports;
+                } else {
+                    next.inbound.tcp = ports;
+                }
+            }
             // _TailnetProxy: the pick belongs to the current profile.
             "proxy" => {
                 let id = self.settings.active_profile.clone();
@@ -5208,6 +5222,9 @@ impl Worker {
     }
     /// The running core takes the profile again with the new `mesh`.
     fn apply_tailnet(&mut self) -> Result<()> {
+        if let Some(core) = &self.native {
+            core.set_tailscale_inbound(self.settings.tailscale.open_inbound());
+        }
         if self.child.is_none() || self.api.is_none() || self.settings.active_profile.is_empty() {
             return Ok(());
         }

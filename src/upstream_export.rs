@@ -251,6 +251,7 @@ fn config_json(settings: &Settings, overrides: &Value, current: Option<i64>) -> 
             "acceptRoutes": s.tailscale.accept_routes,
             "exitNode": s.tailscale.exit_node,
             "exitNodeAllowLanAccess": s.tailscale.exit_node_allow_lan_access,
+            "inbound": {"tcp": s.tailscale.inbound.tcp, "udp": s.tailscale.inbound.udp},
         },
         "hotKeyActions": s.hotkeys,
         "excludeSSIDs": s.exclude_ssids,
@@ -662,6 +663,7 @@ mod tests {
             hostname: "desk".into(),
             auth_key: "tskey-fixture".into(),
             exit_node: "100.64.0.9".into(),
+            inbound: crate::tailscale::Inbound { tcp: vec![22], udp: vec![53] },
             ..Default::default()
         };
         crate::tools::save_overrides(store, "allow-lan: true\nipv6: true\ndns: {nameserver: [1.1.1.1]}\ntun: {mtu: 1500}\nfoo: 1\n").unwrap();
@@ -755,7 +757,8 @@ mod tests {
         assert_eq!(restored.proxy_layout, "标签页");
         assert_eq!(restored.hosts, settings.hosts);
         assert_eq!(restored.network.stack, "gvisor");
-        assert_eq!(restored.tailscale, settings.tailscale);
+        // Exported as upstream; a restore keeps this device's own inbound ports.
+        assert_eq!(restored.tailscale, crate::tailscale::Tailscale { inbound: Default::default(), ..settings.tailscale.clone() });
         assert_eq!(mine.tailscale_dialer_proxy.as_deref(), Some("Chain"));
         assert_eq!(sub.tailscale_dialer_proxy, None);
         let overrides: Value = serde_yaml::from_str(&crate::tools::overrides(&target.0).unwrap()).unwrap();

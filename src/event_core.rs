@@ -273,6 +273,11 @@ mod windows {
                 _ => anyhow::bail!("跨域设置需要 Concord 内核"),
             }
         }
+        pub fn set_tailscale_inbound(&self, inbound: Value) {
+            if let Client::Concord(client) = self {
+                client.set_tailscale_inbound(inbound);
+            }
+        }
         pub fn is_concord(&self) -> bool {
             matches!(self, Client::Concord(_))
         }

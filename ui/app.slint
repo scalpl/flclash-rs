@@ -1930,6 +1930,8 @@ export component AppWindow inherits Window {
     in property <string> tailnet-control-url;
     in property <string> tailnet-auth-key;
     in property <bool> tailnet-auth-set;
+    in property <string> tailnet-inbound-tcp;
+    in property <string> tailnet-inbound-udp;
     in property <bool> tailnet-auth-retires;
     in property <bool> tailnet-ephemeral;
     in property <bool> tailnet-accept-routes;
@@ -2037,6 +2039,8 @@ export component AppWindow inherits Window {
         else if root.general-input-key == "geo-url:" + root.general-input-title { root.tool-action("geo-url", root.general-input-title, root.general-input-value, "", ""); }
         else if root.general-input-key == "tailscale-hostname" { if root.general-input-value != root.tailnet-hostname { root.tailnet-change("hostname", root.general-input-value, false, false); } }
         else if root.general-input-key == "tailscale-control-url" { if root.general-input-value != root.tailnet-control-url { root.tailnet-change("control-url", root.general-input-value, false, true); } }
+        else if root.general-input-key == "tailscale-inbound-tcp" { if root.general-input-value != root.tailnet-inbound-tcp { root.tool-action("tailscale", "inbound-tcp", root.general-input-value, "", ""); } }
+        else if root.general-input-key == "tailscale-inbound-udp" { if root.general-input-value != root.tailnet-inbound-udp { root.tool-action("tailscale", "inbound-udp", root.general-input-value, "", ""); } }
         else if root.general-input-key == "tailscale-auth-key" { if root.general-input-value != root.tailnet-auth-key { root.tailnet-change("auth-key", root.general-input-value, false, true); } }
         else { root.tool-action("network", root.general-input-key, root.general-input-value, "", ""); }
         return true;
@@ -3745,6 +3749,13 @@ export component AppWindow inherits Window {
                     SwitchRow { label: @tr("接受子网路由"); checked: root.tailnet-accept-routes; enabled: !root.busy; toggled => { root.tailnet-change("accept-routes", root.tailnet-accept-routes ? "false" : "true", false, false); } }
                     SwitchRow { label: @tr("使用出口节点时允许访问局域网"); checked: root.tailnet-exit-lan; enabled: !root.busy; toggled => { root.tailnet-change("exit-node-lan", root.tailnet-exit-lan ? "false" : "true", false, false); } }
                 } }
+                // tailscale_inbound.dart _InboundPortsSection.
+                Heading { text: @tr("入站端口"); }
+                Card { height: tailnet-inbound.preferred-height; tailnet-inbound := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
+                    MenuRow { label: "TCP"; detail: root.tailnet-inbound-tcp != "" ? root.tailnet-inbound-tcp : @tr("无"); has-submenu: false; clicked => { root.ask-general-input("tailscale-inbound-tcp", "TCP", root.tailnet-inbound-tcp, ""); } }
+                    MenuRow { label: "UDP"; detail: root.tailnet-inbound-udp != "" ? root.tailnet-inbound-udp : @tr("无"); has-submenu: false; clicked => { root.ask-general-input("tailscale-inbound-udp", "UDP", root.tailnet-inbound-udp, ""); } }
+                } }
+                Caption { text: @tr("tailnet 设备可经本机 Tailscale 地址访问这些本机端口。"); wrap: word-wrap; }
                 Heading { text: @tr("登录"); }
                 Card { height: tailnet-sign.preferred-height; tailnet-sign := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                     MenuRow { label: @tr("控制服务器"); detail: root.tailnet-control-url != "" ? root.tailnet-control-url : @tr("Tailscale 官方"); has-submenu: false; clicked => { root.ask-general-input("tailscale-control-url", "控制服务器", root.tailnet-control-url, ""); } }
@@ -4518,7 +4529,7 @@ export component AppWindow inherits Window {
     out property <bool> sensitive-input: root.general-input-key == "tailscale-auth-key" || root.general-input-key == "controller-secret" || root.general-input-key == "auth-password";
     general-input:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:general-input-body.preferred-height;close-policy:no-auto-close;
         Card {general-input-body := VerticalLayout {padding:24px;spacing:12px;Heading {text:I18n.t(root.general-input-title);}
-            LineEdit {input-type: root.sensitive-input ? InputType.password : InputType.text; text<=>root.general-input-value;accepted=>{if root.commit-general-input() {general-input.close();}}}
+            LineEdit {input-type: root.sensitive-input ? InputType.password : InputType.text; placeholder-text: root.general-input-key == "tailscale-inbound-tcp" || root.general-input-key == "tailscale-inbound-udp" ? @tr("请输入 1 到 65535 的端口，用逗号分隔。") : ""; text<=>root.general-input-value;accepted=>{if root.commit-general-input() {general-input.close();}}}
             if root.general-input-error != "": Caption {text:I18n.t(root.general-input-error);color:#c85858;wrap:word-wrap;}
             HorizontalLayout {spacing:8px;if root.general-input-default!="": Action {label:@tr("重置");least:72px;clicked=>{root.general-input-value=root.general-input-default;root.general-input-error="";}}Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{general-input.close();}}Action {label:@tr("确定");primary:true;clicked=>{if root.commit-general-input() {general-input.close();}}}}}}
     }

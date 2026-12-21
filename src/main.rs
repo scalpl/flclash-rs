@@ -285,6 +285,9 @@ pub(crate) fn install_general_input_check(window: &AppWindow) {
             if text.is_empty() || tailscale::valid_control_url(text) { SharedString::new() } else { "控制服务器必须为URL".into() }
         }
         _ if key == "tailscale-auth-key" => SharedString::new(),
+        _ if key == "tailscale-inbound-tcp" || key == "tailscale-inbound-udp" => {
+            tailscale::inbound_issue(key.ends_with("udp"), &value).unwrap_or_default().into()
+        }
         _ if key == "controller-secret" => {
             if value.trim().chars().count() > network::PASSWORD_MAX {
                 format!("外部控制器密钥最多 {} 个字符", network::PASSWORD_MAX).into()
@@ -319,6 +322,8 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
     window.set_tailnet_control_url(settings.control_url.as_str().into());
     window.set_tailnet_auth_key(settings.auth_key.as_str().into());
     window.set_tailnet_auth_set(!settings.auth_key.is_empty());
+    window.set_tailnet_inbound_tcp(tailscale::join_ports(&settings.inbound.tcp).into());
+    window.set_tailnet_inbound_udp(tailscale::join_ports(&settings.inbound.udp).into());
     window.set_tailnet_ephemeral(settings.ephemeral);
     window.set_tailnet_accept_routes(settings.accept_routes);
     window.set_tailnet_exit_lan(settings.exit_node_allow_lan_access);

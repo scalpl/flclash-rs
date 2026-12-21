@@ -24,6 +24,49 @@ pub struct Tailscale {
     pub accept_routes: bool,
     pub exit_node: String,
     pub exit_node_allow_lan_access: bool,
+    /// v0.9.7 e143ebd: ports of this device that tailnet peers may reach.
+    pub inbound: Inbound,
+}
+
+/// config.dart TailscaleInbound.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Inbound {
+    pub tcp: Vec<u16>,
+    pub udp: Vec<u16>,
+}
+
+/// tailscale_inbound.dart _parsePorts: ports split by spaces, commas or 、,
+/// each once; None for anything that is not a port.
+pub fn parse_ports(text: &str) -> Option<Vec<u16>> {
+    let mut ports = Vec::new();
+    for word in text.split(|c: char| c.is_whitespace() || matches!(c, ',' | '，' | '、')) {
+        if word.is_empty() {
+            continue;
+        }
+        if !word.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let port = word.parse::<u16>().ok().filter(|p| *p >= 1)?;
+        if !ports.contains(&port) {
+            ports.push(port);
+        }
+    }
+    Some(ports)
+}
+
+/// _InboundPortsRow's validator. TCP 1 is the node's PeerAPI; the core
+/// refuses a table that lists it.
+pub fn inbound_issue(udp: bool, text: &str) -> Option<&'static str> {
+    match parse_ports(text) {
+        None => Some("请输入 1 到 65535 的端口，用逗号分隔。"),
+        Some(ports) if !udp && ports.contains(&1) => Some("TCP 端口 1 由 Tailscale 使用。"),
+        Some(_) => None,
+    }
+}
+
+pub fn join_ports(ports: &[u16]) -> String {
+    ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
 }
 
 impl Tailscale {
@@ -46,6 +89,15 @@ impl Tailscale {
             }
         }
         map
+    }
+    /// Tailscale.openInbound: what config.apply's tailscaleInbound opens;
+    /// nothing while Tailscale is off.
+    pub fn open_inbound(&self) -> Json {
+        if self.enable && self.inbound != Inbound::default() {
+            serde_json::json!({"tcp": self.inbound.tcp, "udp": self.inbound.udp})
+        } else {
+            Json::Null
+        }
     }
     /// TailnetConfig.registration: what makes the core register anew.
     pub fn registration(&self) -> (&str, &str, bool) {
@@ -469,6 +521,25 @@ pub fn valid_control_url(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inbound_ports_parse_and_open_as_upstream() {
+        assert_eq!(parse_ports("22, 8080，22、443  80"), Some(vec![22, 8080, 443, 80]));
+        assert_eq!(parse_ports(" "), Some(vec![]));
+        for bad in ["0", "65536", "+80", "8o", "-1", "1.5"] {
+            assert_eq!(parse_ports(bad), None, "{bad}");
+        }
+        assert_eq!(inbound_issue(false, "1, 22"), Some("TCP 端口 1 由 Tailscale 使用。"));
+        assert_eq!(inbound_issue(true, "1"), None);
+        assert_eq!(inbound_issue(true, "x"), Some("请输入 1 到 65535 的端口，用逗号分隔。"));
+        assert_eq!(join_ports(&[22, 443]), "22, 443");
+        let mut s = Tailscale { inbound: Inbound { tcp: vec![22], udp: vec![] }, ..Default::default() };
+        assert_eq!(s.open_inbound(), Json::Null);
+        s.enable = true;
+        assert_eq!(s.open_inbound(), serde_json::json!({"tcp": [22], "udp": []}));
+        let saved: Tailscale = serde_json::from_value(serde_json::json!({"enable": true, "inbound": {"udp": [53]}})).unwrap();
+        assert_eq!(saved.inbound, Inbound { tcp: vec![], udp: vec![53] });
+    }
 
     #[test]
     fn device_names_become_dns_labels() {

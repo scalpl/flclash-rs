@@ -9783,3 +9783,19 @@ msgstr "시스템 프록시 설정 실패: Windows가 프록시 설정을 적용
 #. app.slint:3782
 msgid "FlClash 挂起结束后，Tailscale 会自动连接。"
 msgstr "FlClash의 일시 중지가 끝나면 Tailscale이 자동으로 연결됩니다."
+
+#. app.slint:3753
+msgid "入站端口"
+msgstr "인바운드 포트"
+
+#. app.slint:3758
+msgid "tailnet 设备可经本机 Tailscale 地址访问这些本机端口。"
+msgstr "tailnet의 기기는 이 기기의 Tailscale 주소를 통해 이 포트에 접속할 수 있습니다."
+
+#. app.slint:4532
+msgid "请输入 1 到 65535 的端口，用逗号分隔。"
+msgstr "1~65535 범위의 포트를 쉼표로 구분해 입력하세요."
+
+#. tailscale.rs:63
+msgid "TCP 端口 1 由 Tailscale 使用。"
+msgstr "TCP 포트 1은 Tailscale이 사용합니다."

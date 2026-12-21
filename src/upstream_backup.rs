@@ -688,6 +688,8 @@ fn apply_config(config: &Json, settings: &mut crate::store::Settings, overrides:
     if let Some(ts) = config.get("tailscale").filter(|v| v.is_object()) {
         if let Ok(mut read) = serde_json::from_value::<crate::tailscale::Tailscale>(ts.clone()) {
             read.auth_key = ts["authKey"].as_str().unwrap_or_default().to_owned();
+            // backup.dart (e143ebd): another device's inbound ports grant nothing on this one.
+            read.inbound = std::mem::take(&mut settings.tailscale.inbound);
             settings.tailscale = read;
         }
     }

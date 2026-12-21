@@ -360,13 +360,18 @@ mod windows {
 
     /// `config.apply` params for a whole profile file (ConfigApplyParams.source.whole): the
     /// selections, options and host settings ride with it as they did beside `profile` before.
-    fn whole_apply(path: &Path, selected: Value, timeout: u64, controller: &str, secret: &str, cors: bool) -> Value {
-        json!({"source": {"whole": {
+    fn whole_apply(path: &Path, selected: Value, timeout: u64, controller: &str, secret: &str, cors: bool, inbound: &Value) -> Value {
+        let mut whole = json!({
             "path": path.to_string_lossy(),
             "selection": if selected.is_object() { selected } else { json!({}) },
             "options": {"delayTestTimeout": timeout},
             "host": {"externalController": controller, "secret": secret, "externalControllerCors": cors_arg(cors)},
-        }}})
+        });
+        // v0.9.7 e143ebd: the ports tailnet peers may reach, whole; absent opens none.
+        if !inbound.is_null() {
+            whole["tailscaleInbound"] = inbound.clone();
+        }
+        json!({"source": {"whole": whole}})
     }
 
     struct Session {
@@ -375,6 +380,8 @@ mod windows {
         controller: String,
         secret: String,
         controller_cors: Mutex<bool>,
+        /// Tailscale.openInbound, sent with every apply.
+        tailscale_inbound: Mutex<Value>,
         probe_timeout: AtomicU64,
         quit: AtomicBool,
         dropped: AtomicU64,
@@ -418,6 +425,13 @@ mod windows {
             self.0.core.call("config.patch", json!({"externalControllerCors": cors_arg(enabled)}))?;
             *current = enabled;
             Ok(())
+        }
+
+        /// Takes effect with the next apply, as the core reads it from there only.
+        pub fn set_tailscale_inbound(&self, inbound: Value) {
+            if let Ok(mut current) = self.0.tailscale_inbound.lock() {
+                *current = inbound;
+            }
         }
 
         pub fn set_probe_timeout(&self, timeout: u64) -> Result<()> {
@@ -535,7 +549,8 @@ mod windows {
             fs::write(&path, profile_text(payload)?)?;
             // Serialize with the live patch so a profile reload cannot restore a revoked grant.
             let cors = self.0.controller_cors.lock().map_err(|_| anyhow::anyhow!("控制器设置锁异常"))?;
-            let applied = self.0.core.call("config.apply", whole_apply(&path, selected, self.0.probe_timeout.load(Ordering::Relaxed), &self.0.controller, &self.0.secret, *cors));
+            let inbound = self.0.tailscale_inbound.lock().map(|i| i.clone()).unwrap_or(Value::Null);
+            let applied = self.0.core.call("config.apply", whole_apply(&path, selected, self.0.probe_timeout.load(Ordering::Relaxed), &self.0.controller, &self.0.secret, *cors, &inbound));
             drop(cors);
             let _ = fs::remove_file(&path);
             let applied = applied?;
@@ -603,6 +618,7 @@ mod windows {
         endpoint: &str,
         secret: &str,
         controller_cors: bool,
+        tailscale_inbound: Value,
         selected: Value,
         probe_timeout: u64,
         through_helper: bool,
@@ -614,6 +630,7 @@ mod windows {
             controller: controller(endpoint)?,
             secret: secret.into(),
             controller_cors: Mutex::new(controller_cors),
+            tailscale_inbound: Mutex::new(tailscale_inbound),
             probe_timeout: AtomicU64::new(probe_timeout),
             quit: AtomicBool::new(false),
             dropped: AtomicU64::new(0),
@@ -957,7 +974,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         std::fs::write(&runtime, serde_yaml::to_string(&config).unwrap()).unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, json!({}), 2000, false).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, Value::Null, json!({}), 2000, false).unwrap();
         let mut states = Vec::new();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
@@ -977,6 +994,35 @@ mod tests {
     #[cfg(windows)]
     #[test]
     #[ignore = "isolated Concord controller on an ephemeral loopback port"]
+    fn tailscale_inbound_goes_with_every_apply() -> anyhow::Result<()> {
+        let Some(executable) = executable() else { return Ok(()) };
+        let home = std::env::temp_dir().join(format!("flclash-rs-inbound-{}", std::process::id()));
+        std::fs::create_dir_all(&home)?;
+        let endpoint = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?);
+        let runtime = home.join("runtime.yaml");
+        let profile = "proxies: []\nrules: ['MATCH,DIRECT']\n";
+        std::fs::write(&runtime, profile)?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, json!({"tcp": [22], "udp": [53]}), json!({}), 2000, false)?;
+        let check = || -> anyhow::Result<()> {
+            // The core checks the table it is sent: TCP 1 is the node's PeerAPI.
+            host.client.set_tailscale_inbound(json!({"tcp": [1], "udp": []}));
+            let refused = host.client.reload(profile, json!({})).expect_err("TCP 1 is refused");
+            anyhow::ensure!(format!("{refused:#}").contains("tailscaleInbound"), "{refused:#}");
+            host.client.set_tailscale_inbound(Value::Null);
+            host.client.reload(profile, json!({}))?;
+            Ok(())
+        };
+        let result = check();
+        drop(host.client);
+        host.child.kill()?;
+        host.child.wait()?;
+        std::fs::remove_dir_all(home)?;
+        result
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "isolated Concord controller on an ephemeral loopback port"]
     fn controller_cors_follows_the_host_across_reloads() -> anyhow::Result<()> {
         use std::time::{Duration, Instant};
         let Some(executable) = executable() else { return Ok(()) };
@@ -986,7 +1032,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         let profile = "external-controller-cors: {allow-origins: ['*'], allow-private-network: true}\nproxies: []\nrules: ['MATCH,DIRECT']\n";
         std::fs::write(&runtime, profile)?;
-        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, json!({}), 2000, false)?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, Value::Null, json!({}), 2000, false)?;
         let check = || -> anyhow::Result<()> {
             let client = reqwest::blocking::Client::builder()
                 .no_proxy().pool_max_idle_per_host(0).timeout(Duration::from_secs(1)).build()?;
@@ -1053,7 +1099,7 @@ mod tests {
         )
         .unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, json!({"Pick":"DIRECT"}), 2000, false).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, Value::Null, json!({"Pick":"DIRECT"}), 2000, false).unwrap();
         let api = crate::api::Api::new(&endpoint, "s3cret").unwrap().with_events(host.client.clone());
         let proxies = api.get(&["proxies"]).unwrap();
         assert_eq!(proxies["proxies"]["Pick"]["now"], "DIRECT", "{}", proxies["proxies"]["Pick"]);

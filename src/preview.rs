@@ -5313,6 +5313,7 @@ pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_tailnet_login_url("https://login.example/a/1".into());
     app.set_tailnet_control_url("https://headscale.example.com".into());
     app.set_tailnet_auth_set(true);
+    app.set_tailnet_inbound_tcp("22, 3389".into());
     frame(&app, &surface, dir, "needs-login")?;
     app.set_tailnet_phase("connected".into());
     app.set_tailnet_phase_label("已连接".into());

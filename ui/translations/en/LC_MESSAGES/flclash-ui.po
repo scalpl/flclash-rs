@@ -9783,3 +9783,19 @@ msgstr "Failed to set system proxy: Windows could not apply the proxy settings"
 #. app.slint:3782
 msgid "FlClash 挂起结束后，Tailscale 会自动连接。"
 msgstr "Tailscale will connect automatically when FlClash is no longer suspended."
+
+#. app.slint:3753
+msgid "入站端口"
+msgstr "Inbound ports"
+
+#. app.slint:3758
+msgid "tailnet 设备可经本机 Tailscale 地址访问这些本机端口。"
+msgstr "Devices on your tailnet can reach these ports of this device through its Tailscale address."
+
+#. app.slint:4532
+msgid "请输入 1 到 65535 的端口，用逗号分隔。"
+msgstr "Enter ports from 1 to 65535, separated by commas."
+
+#. tailscale.rs:63
+msgid "TCP 端口 1 由 Tailscale 使用。"
+msgstr "TCP port 1 is used by Tailscale."

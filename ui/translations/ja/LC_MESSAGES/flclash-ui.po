@@ -9783,3 +9783,19 @@ msgstr "システムプロキシの設定に失敗しました：Windows がプ�
 #. app.slint:3782
 msgid "FlClash 挂起结束后，Tailscale 会自动连接。"
 msgstr "FlClash の一時停止が終わると、Tailscale は自動的に接続します。"
+
+#. app.slint:3753
+msgid "入站端口"
+msgstr "着信ポート"
+
+#. app.slint:3758
+msgid "tailnet 设备可经本机 Tailscale 地址访问这些本机端口。"
+msgstr "tailnet のデバイスは、このデバイスの Tailscale アドレス経由でこれらのポートに接続できます。"
+
+#. app.slint:4532
+msgid "请输入 1 到 65535 的端口，用逗号分隔。"
+msgstr "1～65535 のポートをカンマ区切りで入力してください。"
+
+#. tailscale.rs:63
+msgid "TCP 端口 1 由 Tailscale 使用。"
+msgstr "TCP ポート 1 は Tailscale が使用しています。"
