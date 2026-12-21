@@ -9771,3 +9771,11 @@ msgstr "プロファイルのロックに失敗しました"
 #. configuration_ui.rs:394
 msgid "已有出口"
 msgstr "既存の出口"
+
+#. worker.rs:1572
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。{}"
+msgstr "TUN の認可に失敗しました。今回の実行では TUN を使用しません。{}"
+
+#. worker.rs:2460
+msgid "系统代理设置失败：Windows 未能应用代理设置"
+msgstr "システムプロキシの設定に失敗しました：Windows がプロキシ設定を適用できませんでした"

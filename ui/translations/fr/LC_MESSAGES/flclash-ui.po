@@ -9771,3 +9771,11 @@ msgstr "Échec du verrou du profil"
 #. configuration_ui.rs:394
 msgid "已有出口"
 msgstr "Sorties existantes"
+
+#. worker.rs:1572
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。{}"
+msgstr "Échec de l’autorisation TUN ; TUN n’est pas utilisé pendant cette session. {}"
+
+#. worker.rs:2460
+msgid "系统代理设置失败：Windows 未能应用代理设置"
+msgstr "Échec de la configuration du proxy système : Windows n’a pas pu appliquer les paramètres du proxy"

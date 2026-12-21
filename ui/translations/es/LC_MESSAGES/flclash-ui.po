@@ -9771,3 +9771,11 @@ msgstr "Fallo del bloqueo del perfil"
 #. configuration_ui.rs:394
 msgid "已有出口"
 msgstr "Salidas existentes"
+
+#. worker.rs:1572
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。{}"
+msgstr "Error de autorización de TUN; TUN no se usará en esta ejecución. {}"
+
+#. worker.rs:2460
+msgid "系统代理设置失败：Windows 未能应用代理设置"
+msgstr "Error al configurar el proxy del sistema: Windows no pudo aplicar la configuración del proxy"

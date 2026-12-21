@@ -9771,3 +9771,11 @@ msgstr "프로필 잠금 오류"
 #. configuration_ui.rs:394
 msgid "已有出口"
 msgstr "기존 출구"
+
+#. worker.rs:1572
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。{}"
+msgstr "TUN 권한 부여에 실패했습니다. 이번 실행에서는 TUN을 사용하지 않습니다. {}"
+
+#. worker.rs:2460
+msgid "系统代理设置失败：Windows 未能应用代理设置"
+msgstr "시스템 프록시 설정 실패: Windows가 프록시 설정을 적용하지 못했습니다"

@@ -507,6 +507,9 @@ struct Worker {
     /// The name switched to, the address saved on success, and the answer.
     tailnet_exit: Option<(String, String, mpsc::Receiver<std::result::Result<(), String>>)>,
     on_demand: crate::on_demand::Status,
+    /// setup_tun.dart TunDisabled (v0.9.7 4b96085, 8817fa5): TUN authorization failed
+    /// in this run. The saved switch stays; the core runs without TUN until asked again.
+    tun_denied: bool,
     /// What the current suspension parked; None when not parked.
     on_demand_park: Option<crate::on_demand::Park>,
     on_demand_request: Option<mpsc::Receiver<crate::on_demand::Permission>>,
@@ -661,6 +664,7 @@ pub fn run(
         usage_recent_dirty: true,
         tailnet_exit: None,
         on_demand: Default::default(),
+        tun_denied: false,
         on_demand_park: None,
         on_demand_request: None,
         on_demand_asked: false,
@@ -1544,8 +1548,17 @@ impl Worker {
             None => crate::event_core::bundled().context("缺少 core/FlClashCore.exe 事件内核，请检查程序包"),
         }
     }
+    /// The profile the core runs: TUN stays off while this run's authorization failed.
+    fn runtime_for(&self, settings: &crate::store::Settings) -> Result<std::path::PathBuf> {
+        if self.tun_denied && settings.network.tun_enable {
+            let mut settings = settings.clone();
+            settings.network.tun_enable = false;
+            return self.store.runtime(&settings);
+        }
+        self.store.runtime(settings)
+    }
     fn authorize_tun(&mut self) -> Result<()> {
-        if !self.settings.network.tun_enable || crate::platform::is_elevated() {
+        if !self.settings.network.tun_enable || self.tun_denied || crate::platform::is_elevated() {
             return Ok(());
         }
         let authorized = if self.settings.event_core {
@@ -1554,9 +1567,9 @@ impl Worker {
             Err(anyhow::anyhow!("自定义 mihomo 内核需以管理员身份运行本程序"))
         };
         if let Err(error) = authorized {
-            self.settings.network.tun_enable = false;
-            self.store.save_settings(&self.settings)?;
-            self.notices.error(format!("虚拟网卡授权失败，已关闭。{error:#}"));
+            // disableTunThisRun: only this run goes without TUN; the saved choice stays.
+            self.tun_denied = true;
+            self.notices.error(format!("虚拟网卡授权失败，本次运行不使用虚拟网卡。{error:#}"));
         }
         Ok(())
     }
@@ -1951,7 +1964,7 @@ impl Worker {
                     self.delays.cancel();
                     let mut attempted_reload = false;
                     let result = (|| -> Result<()> {
-                        let path = self.store.runtime(&candidate)?;
+                        let path = self.runtime_for(&candidate)?;
                         if self.api.is_some() {
                             let url = url::Url::parse(&self.settings.endpoint)?;
                             if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
@@ -2126,7 +2139,7 @@ impl Worker {
                     bail!("此地址已有内核运行，请直接点击连接内核");
                 }
                 self.authorize_tun()?;
-                let runtime = self.store.runtime(&self.settings)?;
+                let runtime = self.runtime_for(&self.settings)?;
                 self.group_order = std::fs::read(&runtime)
                     .ok()
                     .and_then(|raw| serde_yaml::from_slice::<serde_yaml::Value>(&raw).ok())
@@ -2267,10 +2280,16 @@ impl Worker {
                 // tunAuthorizationFailed.
                 let direct = self.child.as_ref().is_some_and(|child| !child.through_helper());
                 let mut restarted = false;
+                // setTun: turning it on asks again after this run's refusal.
+                let denied = std::mem::replace(&mut self.tun_denied, false);
+                let refuse = |worker: &mut Self, message: String| -> Result<()> {
+                    worker.tun_denied = denied || worker.settings.network.tun_enable;
+                    bail!(message)
+                };
                 if !enabled && direct && self.settings.event_core && !crate::platform::is_elevated() {
                     let core = self.event_core_executable()?;
                     if let Err(error) = crate::helper_client::authorize(&core) {
-                        bail!("虚拟网卡授权失败，已关闭。{error:#}");
+                        return refuse(self, format!("虚拟网卡授权失败，已关闭。{error:#}"));
                     }
                     let system_proxy = self.proxy_enabled;
                     self.action("restart-core")?;
@@ -2278,7 +2297,7 @@ impl Worker {
                         self.apply_system_proxy()?;
                     }
                     if !self.child.as_ref().is_some_and(|child| child.through_helper()) {
-                        bail!("虚拟网卡授权失败，已关闭。助手服务未能启动内核");
+                        return refuse(self, "虚拟网卡授权失败，已关闭。助手服务未能启动内核".into());
                     }
                     restarted = true;
                 }
@@ -2292,11 +2311,12 @@ impl Worker {
                         let _ = self.api()?.patch(json!({"tun":{"enable":false}}));
                         self.poll()?;
                     }
-                    bail!(if self.settings.event_core {
+                    let message = if self.settings.event_core {
                         "虚拟网卡授权失败，已关闭。"
                     } else {
                         "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
-                    });
+                    };
+                    return refuse(self, message.into());
                 }
                 if self.settings.network.tun_enable != now {
                     self.settings.network.tun_enable = now;
@@ -2316,16 +2336,19 @@ impl Worker {
                 } else {
                     None
                 };
-                if next {
-                    if let Some(port) = port {
-                        self.start_system_proxy(port)?;
-                    }
-                } else {
+                if !next {
                     self.stop_system_proxy()?;
                 }
+                // proxy.dart (8817fa5): a failed start affects only this attempt and
+                // leaves the saved switch as the user set it.
+                let started = match (next, port) {
+                    (true, Some(port)) => self.start_system_proxy(port),
+                    _ => Ok(()),
+                };
                 self.settings.network.system_proxy = next;
                 self.store.save_settings(&self.settings)?;
                 self.settings_revision = self.settings_revision.wrapping_add(1);
+                started?;
             }
             "close-all" => {
                 self.api()?
@@ -2433,7 +2456,8 @@ impl Worker {
         let modules = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable).map(|n| n.0).unwrap_or_default();
         if !crate::system_proxy::start_for(&self.settings.network, modules.bypass_domain.as_ref(), port) {
             let _ = self.stop_system_proxy();
-            bail!("设置系统代理失败");
+            // proxy.dart systemProxyFailed (v0.9.7 8817fa5): the banner says why.
+            bail!("系统代理设置失败：Windows 未能应用代理设置");
         }
         Ok(())
     }
@@ -6668,7 +6692,7 @@ impl Worker {
             if !reaches_runtime || self.settings.active_profile.is_empty() {
                 return Ok(());
             }
-            let runtime = self.store.runtime(&self.settings)?;
+            let runtime = self.runtime_for(&self.settings)?;
             crate::bootstrap::validate(std::path::Path::new(&self.settings.core_path), &self.store.dir, &runtime)?;
             if self.api.is_some() && local {
                 let payload = std::fs::read_to_string(runtime)?;
@@ -6680,7 +6704,7 @@ impl Worker {
         if let Err(error) = result {
             self.store.save_settings(&old)?;
             self.settings = old;
-            let _ = self.store.runtime(&self.settings);
+            let _ = self.runtime_for(&self.settings);
             if attempted_reload {
                 if let Some(old_runtime) = old_runtime {
                     self.reload_profile(&String::from_utf8_lossy(&old_runtime), &self.settings.active_profile)
@@ -6715,7 +6739,7 @@ impl Worker {
             if self.settings.active_profile.is_empty() {
                 return Ok(());
             }
-            let runtime = self.store.runtime(&self.settings)?;
+            let runtime = self.runtime_for(&self.settings)?;
             crate::bootstrap::validate(std::path::Path::new(&self.settings.core_path), &self.store.dir, &runtime)?;
             if self.api.is_some() && local {
                 let payload = std::fs::read_to_string(runtime)?;
@@ -6727,7 +6751,7 @@ impl Worker {
         if let Err(error) = result {
             self.store.save_settings(&old)?;
             self.settings = old;
-            let _ = self.store.runtime(&self.settings);
+            let _ = self.runtime_for(&self.settings);
             if attempted_reload {
                 if let Some(old_runtime) = old_runtime {
                     self.reload_profile(&String::from_utf8_lossy(&old_runtime), &self.settings.active_profile)
@@ -6760,7 +6784,7 @@ impl Worker {
         crate::tools::save_overrides(&self.store, text)?;
         let mut attempted_reload = false;
         let result = (|| -> Result<()> {
-            let runtime = self.store.runtime(&self.settings)?;
+            let runtime = self.runtime_for(&self.settings)?;
             crate::bootstrap::validate(
                 std::path::Path::new(&self.settings.core_path),
                 &self.store.dir,
@@ -6775,7 +6799,7 @@ impl Worker {
         })();
         if let Err(error) = result {
             crate::tools::save_overrides(&self.store, &old)?;
-            let _ = self.store.runtime(&self.settings);
+            let _ = self.runtime_for(&self.settings);
             if attempted_reload {
                 if let Some(old_runtime) = old_runtime {
                     self.reload_profile(
