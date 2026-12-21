@@ -5919,6 +5919,7 @@ impl Worker {
             ),
             None => Default::default(),
         };
+        self.configuration_exits.mesh = crate::configuration::mesh_outbounds(self.settings.tailscale.enable);
         if self.store.profiles()?.iter().any(|p| p.id == self.configuration_profile_id) {
             self.configuration_exits.module_exits = crate::mitm::runtime::routing(&self.store.dir, self.settings.mitm.enable)?.exits;
         }

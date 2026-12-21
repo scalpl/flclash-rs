@@ -1329,7 +1329,8 @@ fn configuration_examples(
         extension: Extension {
             rules: vec![
                 Rule::parse("DOMAIN,service.invalid,REJECT")?,
-                Rule::parse("IP-CIDR,10.0.0.0/8,DIRECT,no-resolve")?,
+                // added_rules.dart invalidMessageOf: a target the profile lacks.
+                Rule::parse("IP-CIDR,10.0.0.0/8,旧分组,no-resolve")?,
                 Rule { custom_exit: true, ..Rule::parse("DOMAIN-SUFFIX,openai.invalid,AI")? },
             ],
             // A picked target the profile no longer has shows red.
@@ -1344,6 +1345,8 @@ fn configuration_examples(
         fallback: Some("Proxy".into()),
         error: String::new(),
         module_exits: vec![("AI".into(), vec!["AI 分流".into()])],
+        loaded: true,
+        mesh: Vec::new(),
     };
     crate::configuration_ui::accept(
         app,
@@ -1375,23 +1378,25 @@ fn configuration_examples(
     );
     app.invoke_configuration_saved();
     frame(app, surface, dir, "configuration-rule-saved")?;
-    // RuleForm: basic targets, the known exits, then 自定义出口.
+    // added_rules.dart _OutboundSheet (v0.9.7): a profile rule picks its target from
+    // the basic targets, the profile's groups and nodes, and the global rules' exits.
     click(1051.0, 265.0);
     frame(app, surface, dir, "configuration-rule-new")?;
-    click(580.0, 385.0);
+    click(580.0, 389.0);
     frame(app, surface, dir, "configuration-rule-target-menu")?;
-    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
-        position: slint::LogicalPosition::new(580.0, 530.0),
-        delta_x: 0.0,
-        delta_y: -600.0,
-    });
-    frame(app, surface, dir, "configuration-rule-target-menu-end")?;
-    click(450.0, 654.0);
-    frame(app, surface, dir, "configuration-rule-new-exit")?;
+    click(770.0, 545.0);
+    frame(app, surface, dir, "configuration-rule-target-picked")?;
     click(752.0, 649.0);
     assert!(
-        calls.borrow().iter().any(|v| v[0] == "rule-save" && v[4] == "new:"),
-        "a new exit is named in its own field"
+        calls.borrow().iter().any(|v| v[0] == "rule-save" && v[1] == "profile" && v[3].ends_with(",Streaming") && v[4].is_empty()),
+        "a picked group is the rule's own target"
+    );
+    click(580.0, 389.0);
+    click(770.0, 711.0);
+    click(752.0, 649.0);
+    assert!(
+        calls.borrow().iter().any(|v| v[0] == "rule-save" && v[1] == "profile" && v[3].ends_with(",MATCH") && v[4] == "exit"),
+        "a picked exit maps the rule to it"
     );
     click(679.0, 649.0);
     app.set_dark(true);

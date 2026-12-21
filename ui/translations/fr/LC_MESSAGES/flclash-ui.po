@@ -9767,3 +9767,7 @@ msgstr "Échec de l'enregistrement des paramètres CORS ; impossible de restaure
 #. concord_host.rs:542
 msgid "配置锁异常"
 msgstr "Échec du verrou du profil"
+
+#. configuration_ui.rs:394
+msgid "已有出口"
+msgstr "Sorties existantes"

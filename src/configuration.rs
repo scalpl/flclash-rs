@@ -159,6 +159,18 @@ pub struct Rule {
 /// RuleTarget.ruleTargetNames: what a rule may name besides the profile's
 /// groups and nodes.
 pub const RULE_TARGETS: [&str; 7] = ["DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE", "GLOBAL"];
+/// enum.dart RuleTarget.rejectReplies (v0.9.7 ed78bb8): Surge's and Loon's REJECT
+/// variants, which the core takes as it takes REJECT though no picker offers them.
+pub const REJECT_REPLIES: [&str; 7] = ["REJECT-NO-DROP", "REJECT-TINYGIF", "REJECT-IMG", "REJECT-DICT", "REJECT-ARRAY", "REJECT-200", "REJECT-VIDEO"];
+/// tailnet.dart meshOutboundsOf: the outbounds the core adds for a joined tailnet.
+pub fn mesh_outbounds(tailnet: bool) -> Vec<String> {
+    if tailnet { vec![crate::tailscale::OUTBOUND.into()] } else { Vec::new() }
+}
+/// recipe.dart outboundDefined: whether the core's load finds NAME in a profile whose
+/// groups and nodes are DEFINED, with MESH what its tailnet adds.
+pub fn outbound_defined(name: &str, defined: &HashSet<String>, mesh: &[String]) -> bool {
+    RULE_TARGETS.contains(&name) || REJECT_REPLIES.contains(&name) || mesh.iter().any(|m| m == name) || defined.contains(name)
+}
 /// customExitsOf: the exits these rules go to, in order.
 pub fn custom_exits<'a>(rules: impl IntoIterator<Item = &'a Rule>) -> Vec<String> {
     let mut exits: Vec<String> = Vec::new();
@@ -712,12 +724,14 @@ pub fn last_match_target(rules: &Value) -> Option<String> {
 /// exitTargetResolver: the picked target while the profile still has it,
 /// else a group or node of the exit's name, else the last MATCH target;
 /// mihomo sends DIRECT what no rule matches.
+/// recipe.dart _defaultExit (v0.9.7 ed78bb8): a mapped exit goes out as the bare name,
+/// which the core's load refuses when the profile lacks it. One left on default goes to
+/// a group of its name, else to the profile's last MATCH target, else DIRECT.
 pub fn resolve_exit(exit: &str, targets: &std::collections::BTreeMap<String, String>, outbounds: &HashSet<String>, fallback: Option<&str>) -> String {
-    let usable = |t: &str| RULE_TARGETS.contains(&t) || outbounds.contains(t);
     match targets.get(exit) {
-        Some(mapped) if usable(mapped) => mapped.clone(),
-        _ if outbounds.contains(exit) => exit.into(),
-        _ => fallback.unwrap_or("DIRECT").into(),
+        Some(mapped) => mapped.clone(),
+        None if outbounds.contains(exit) => exit.into(),
+        None => fallback.unwrap_or("DIRECT").into(),
     }
 }
 /// Added rules go ahead of the rules the script returned; a rule sent to a
@@ -737,8 +751,12 @@ pub fn rules(base: &mut Value, extension: &Extension, resources: &Resources, tai
         .iter()
         .chain(resources.rules.iter())
         .filter(|r| !extension.disabled_global.contains(&r.id))
-        // task.dart: a rule sent to TAILSCALE waits until the tailnet is on.
-        .filter(|r| tailnet || r.custom_exit || r.target != crate::tailscale::OUTBOUND)
+        // recipe.dart (ed78bb8): a rule that goes to TAILSCALE, directly or through the
+        // exit it maps, waits until the tailnet is on.
+        .filter(|r| {
+            let target = if r.custom_exit { extension.exit_targets.get(&r.target).map(String::as_str) } else { Some(r.target.as_str()) };
+            tailnet || target != Some(crate::tailscale::OUTBOUND)
+        })
     {
         let mut rule = rule.clone();
         if rule.custom_exit {
@@ -763,6 +781,10 @@ pub struct ExitContext {
     pub error: String,
     /// mitmModuleExits: exits the enabled MITM modules' rules go to.
     pub module_exits: Vec<(String, Vec<String>)>,
+    /// The profile was read; until then no rule target counts as missing.
+    pub loaded: bool,
+    /// meshOutbounds: what the tailnet adds, offered and accepted as rule targets.
+    pub mesh: Vec<String>,
 }
 impl ExitContext {
     pub fn read(raw: &[u8], extension: &Extension, resources: &Resources) -> Self {
@@ -783,7 +805,7 @@ impl ExitContext {
                 .filter_map(|i| Some((i["name"].as_str()?.to_string(), i["type"].as_str().unwrap_or("").to_string())))
                 .collect()
         };
-        Self { groups: items("proxy-groups"), proxies: items("proxies"), fallback: last_match_target(&config["rules"]), error, module_exits: Vec::new() }
+        Self { groups: items("proxy-groups"), proxies: items("proxies"), fallback: last_match_target(&config["rules"]), error, module_exits: Vec::new(), loaded: true, mesh: Vec::new() }
     }
     pub fn names(&self) -> HashSet<String> {
         self.groups.iter().chain(&self.proxies).map(|(n, _)| n.clone()).collect()
@@ -933,8 +955,8 @@ mod tests {
         let outbounds = HashSet::from(["US".to_string(), "Stream".to_string()]);
         assert_eq!(resolve_exit("AI", &targets, &outbounds, Some("Proxy")), "US");
         assert_eq!(resolve_exit("Block", &targets, &outbounds, None), "REJECT");
-        // A picked target the profile no longer has falls back.
-        assert_eq!(resolve_exit("Media", &targets, &outbounds, Some("Proxy")), "Proxy");
+        // A picked target the profile no longer has goes as written, for the core to refuse.
+        assert_eq!(resolve_exit("Media", &targets, &outbounds, Some("Proxy")), "Gone");
         assert_eq!(resolve_exit("Stream", &targets, &outbounds, Some("Proxy")), "Stream");
         assert_eq!(resolve_exit("Other", &targets, &outbounds, None), "DIRECT");
 
@@ -949,6 +971,22 @@ mod tests {
         let got: Vec<&str> = base["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).collect();
         assert_eq!(got, ["DOMAIN,a.invalid,US", "DOMAIN,b.invalid,Stream", "DOMAIN,c.invalid,Proxy", "DOMAIN,d.invalid,US", "MATCH,Proxy"]);
         assert_eq!(custom_exits(&e.rules), ["AI", "Stream", "MATCH"]);
+        // An exit mapped to TAILSCALE waits for the tailnet; one only named so does not.
+        let e = Extension {
+            rules: vec![rule("DOMAIN,a.invalid,Mesh"), rule("DOMAIN,b.invalid,TAILSCALE"), Rule::parse("DOMAIN,c.invalid,TAILSCALE").unwrap()],
+            exit_targets: std::collections::BTreeMap::from([("Mesh".into(), "TAILSCALE".into())]),
+            ..Default::default()
+        };
+        let sent = |tailnet: bool| {
+            let mut base: Value = serde_yaml::from_str("rules: ['MATCH,DIRECT']").unwrap();
+            rules(&mut base, &e, &Resources::default(), tailnet).unwrap();
+            base["rules"].as_sequence().unwrap().iter().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>()
+        };
+        assert_eq!(sent(false), ["DOMAIN,b.invalid,DIRECT", "MATCH,DIRECT"]);
+        assert_eq!(sent(true), ["DOMAIN,a.invalid,TAILSCALE", "DOMAIN,b.invalid,DIRECT", "DOMAIN,c.invalid,TAILSCALE", "MATCH,DIRECT"]);
+        let defined = HashSet::from(["US".to_string()]);
+        assert!(outbound_defined("REJECT-TINYGIF", &defined, &[]) && outbound_defined("US", &defined, &[]));
+        assert!(!outbound_defined("TAILSCALE", &defined, &[]) && outbound_defined("TAILSCALE", &defined, &mesh_outbounds(true)));
 
         // v25: the MATCH placeholder becomes an exit and MATCH-TARGET its mapping.
         let mut old: Extension = serde_json::from_str(r#"{"match_target":" Proxy ","rules":[{"id":"1","action":"DOMAIN","content":"x","target":"MATCH"},{"id":"2","action":"DOMAIN","content":"y","target":"DIRECT"}]}"#).unwrap();

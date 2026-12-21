@@ -46,6 +46,7 @@ pub fn accept(
         src: r.src,
         exit: r.custom_exit,
         enabled: profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id)),
+        invalid: false,
     };
     w.set_configuration_rules(ui_models::sync(
         &w.get_configuration_rules(),
@@ -323,11 +324,11 @@ fn toggle_pick(keys: &str, key: &str) -> String {
 /// added rules and enabled global rules go to, each with where it goes; the
 /// targets an exit may pick; the targets a rule may name.
 pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resources, context: &crate::configuration::ExitContext) {
-    use crate::configuration::{custom_exits, RULE_TARGETS};
+    use crate::configuration::{custom_exits, outbound_defined, RULE_TARGETS};
     let own: &[Rule] = profile.map(|p| p.extension.rules.as_slice()).unwrap_or(&[]);
     let enabled = resources.rules.iter().filter(|r| profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id)));
     let names = context.names();
-    let usable = |t: &str| RULE_TARGETS.contains(&t) || names.contains(t);
+    let usable = |t: &str| outbound_defined(t, &names, &context.mesh);
     let fallback = context.fallback.as_deref().filter(|f| usable(f));
     let rows = match profile {
         Some(p) => {
@@ -364,13 +365,42 @@ pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resour
     };
     w.set_configuration_exits(ui_models::sync(&w.get_configuration_exits(), rows));
     let groups: std::collections::HashSet<&str> = context.groups.iter().map(|(n, _)| n.as_str()).collect();
-    let option = |value: &str, subtitle: &str, header: &str| ConfigurationExitOption { value: value.into(), label: value.into(), subtitle: subtitle.into(), header: header.into() };
+    let option = |value: &str, subtitle: &str, header: &str| ConfigurationExitOption { value: value.into(), label: value.into(), subtitle: subtitle.into(), header: header.into(), exit: false, own: false };
     let mut options = vec![option("", "", "")];
     let basic: Vec<&str> = RULE_TARGETS.iter().copied().filter(|t| !groups.contains(t)).collect();
     options.extend(basic.iter().enumerate().map(|(i, t)| option(t, "", if i == 0 { "基础策略" } else { "" })));
     options.extend(context.groups.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "规则目标" } else { "" })));
     options.extend(context.proxies.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "代理" } else { "" })));
     w.set_configuration_exit_options(ui_models::sync(&w.get_configuration_exit_options(), options));
+    // added_rules.dart _OutboundSheet (v0.9.7 ed78bb8): a profile rule's target is picked
+    // from the basic targets and the tailnet's, the profile's groups and nodes, and the
+    // exits the enabled global rules go to; no new exit is named there. A header row has
+    // no value.
+    let header = |text: &str, own: bool| ConfigurationExitOption { header: text.into(), own, ..option("", "", "") };
+    let mut targets = vec![header("基础策略", false)];
+    targets.extend(basic.iter().map(|t| option(t, "", "")));
+    targets.extend(context.mesh.iter().map(|t| option(t, "", "")));
+    if !context.groups.is_empty() {
+        targets.push(header("规则目标", false));
+        targets.extend(context.groups.iter().map(|(n, k)| option(n, k, "")));
+    }
+    if !context.proxies.is_empty() {
+        targets.push(header("代理", false));
+        targets.extend(context.proxies.iter().map(|(n, k)| option(n, k, "")));
+    }
+    let global = custom_exits(resources.rules.iter().filter(|r| profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id))));
+    let own_exits: Vec<String> = custom_exits(own).into_iter().filter(|e| !global.contains(e)).collect();
+    if !global.is_empty() || !own_exits.is_empty() {
+        targets.push(header("已有出口", global.is_empty()));
+        targets.extend(global.iter().map(|e| ConfigurationExitOption { exit: true, ..option(e, "", "") }));
+        targets.extend(own_exits.iter().map(|e| ConfigurationExitOption { exit: true, own: true, ..option(e, "", "") }));
+    }
+    w.set_configuration_rule_target_options(ui_models::sync(&w.get_configuration_rule_target_options(), targets));
+    // added_rules.dart invalidMessageOf: a profile rule naming a target the profile lacks.
+    let rows: Vec<ConfigurationRuleRow> = slint::Model::iter(&w.get_configuration_rules())
+        .map(|row| ConfigurationRuleRow { invalid: context.loaded && !row.exit && !usable(row.target.as_str()), ..row })
+        .collect();
+    w.set_configuration_rules(ui_models::sync(&w.get_configuration_rules(), rows));
     w.set_configuration_exit_error(context.error.as_str().into());
     // RuleForm: the basic targets, the known exits, then a new exit.
     let choices: Vec<SharedString> = RULE_TARGETS

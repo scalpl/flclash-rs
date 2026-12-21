@@ -7,11 +7,14 @@ import { ElasticTouch, Motion } from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { BannerLayer } from "banners.slint";
-export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, exit:bool, enabled:bool}
+// invalid: a profile rule's target the profile does not have (added_rules.dart invalidMessageOf).
+export struct ConfigurationRuleRow {id:string, action:string, content:string, target:string, raw:string, no-resolve:bool, src:bool, exit:bool, enabled:bool, invalid:bool}
 // added_rules.dart ExitsSection row: the picked target (empty is default),
 // what the default resolves to and the fallback shown under it.
 export struct ConfigurationExitRow {name:string, target:string, actual:string, default-target:string, invalid:bool}
-export struct ConfigurationExitOption {value:string, label:string, subtitle:string, header:string}
+// exit: picking it maps the rule to a custom exit; own: one of the profile's own exits,
+// offered only as the rule's current target (_OutboundSheet exits).
+export struct ConfigurationExitOption {value:string, label:string, subtitle:string, header:string, exit:bool, own:bool}
 export global RuleSearch {pure callback matches(string, string) -> bool;}
 export struct ConfigurationScriptRow {token:string, id:string, name:string, url:string, content:string, detail:string, updating:bool}
 export struct ProxyFormRow {kind:string,key:string,title:string,value:string,hint:string,choices:[string],keys:[string],heads:[string],notes:[string],removable:bool,invalid:bool,sort-list:string,sort-index:int,sort-count:int,folded:float,faded:float}
@@ -588,7 +591,7 @@ export component ConfigurationView inherits Rectangle {
     changed open-nonce=>{root.opened();}
     changed save-nonce=>{root.saved();}
     in property <bool> dark;in property <bool> busy;in property <string> error;
-    in property <string> profile-id;in property <string> profile-name;in property <[string]> script-names;in property <int> script-index;in property <string> script-id;in property <[ConfigurationExitRow]> exits;in property <int> global-enabled;property <string> global-query;property <string> presets-scope:"custom";in property <[ConfigurationExitOption]> exit-options;in property <string> exit-error;in property <[string]> rule-target-choices;
+    in property <string> profile-id;in property <string> profile-name;in property <[string]> script-names;in property <int> script-index;in property <string> script-id;in property <[ConfigurationExitRow]> exits;in property <int> global-enabled;property <string> global-query;property <string> presets-scope:"custom";in property <[ConfigurationExitOption]> exit-options;in property <string> exit-error;in property <[string]> rule-target-choices;in property <[ConfigurationExitOption]> rule-target-options;
     in property <[ConfigurationRuleRow]> rules;in property <[ConfigurationRuleRow]> global-rules;in property <[ConfigurationScriptRow]> scripts;
     in property <[string]> targets;in property <[string]> actions;
     in-out property <string> tab:"rules";
@@ -626,8 +629,8 @@ export component ConfigurationView inherits Rectangle {
     callback opened;opened=>{root.picks="";root.custom-query="";root.rule-picks="";root.rs-close();root.exit-visible=false;exit-picker.close();root.editor-visible=false;root.field-visible=false;root.sheet-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;custom-editor.close();root.import-visible=false;import-popup.close();import-menu.close();import-url-popup.close();root.delete-visible=false;delete-popup.close();root.delete-pending=false;Colors.dark=root.dark;root.tab=root.custom-profile ? "custom" : root.profile-id=="" ? root.open-tab : "rules";}
     changed dark=>{Colors.dark=root.dark;}
     property <string> kept-picks;callback saved;saved=>{root.picks=root.kept-picks;root.kept-picks="";root.rs-close();root.editor-visible=false;root.field-visible=false;root.sheet-visible=false;root.editor-delete-visible=false;root.editor-delete-show=false;root.proxy-form("close","","");root.delete-visible=false;root.delete-pending=false;if rule-editor.is-open {Sheets.leave("rule-editor");}script-editor.close();delete-popup.close();custom-editor.close();}
-    property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;
-    callback pick-exit(ConfigurationExitRow);pick-exit(exit)=>{root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;root.present-exit-picker();}
+    property <string> draft-rule-id;property <string> draft-scope;property <string> draft-action:"DOMAIN";property <string> draft-content;property <string> draft-target:"DIRECT";property <string> draft-target-label:"DIRECT";property <bool> draft-exit;property <bool> draft-new-exit;property <string> draft-exit-name;property <string> exit-name;property <bool> exit-for-rule;property <string> exit-current;property <string> exit-default;property <bool> exit-visible;
+    callback pick-exit(ConfigurationExitRow);pick-exit(exit)=>{root.exit-for-rule=false;root.exit-name=exit.name;root.exit-current=exit.target;root.exit-default=exit.default-target;root.exit-visible=true;root.present-exit-picker();}
     property <bool> draft-no-resolve;property <bool> draft-src;
     property <bool> rule-params:root.draft-action=="GEOIP" || root.draft-action=="IP-ASN" || root.draft-action=="IP-CIDR" || root.draft-action=="IP-CIDR6" || root.draft-action=="IP-SUFFIX" || root.draft-action=="RULE-SET";
     property <string> draft-script-token;property <string> draft-script-id;property <string> draft-name;property <string> draft-url;property <string> draft-code;property <string> original-code;property <string> original-name;property <string> original-url;property <bool> discard-code;
@@ -870,7 +873,7 @@ export component ConfigurationView inherits Rectangle {
                 TouchArea {enabled:!root.busy;clicked=>{if root.rule-picks!="" && root.rule-pick-scope=="profile" {root.rule-pick("profile",rule.id);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.rule-pick("profile",rule.id);}}}
                 HorizontalLayout {padding:10px;spacing:8px;
                     if root.rule-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : Colors.muted;background:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : transparent;}}
-                    VerticalLayout {spacing:4px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
+                    VerticalLayout {spacing:4px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:rule.invalid ? @tr("{} 是一个无效的策略", rule.target) : "→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.invalid ? #c85858 : rule.exit ? Colors.accent : Colors.muted;overflow:elide;}}
                     if root.rule-picks=="": IconButton {icon:@image-url("icons/edit.svg");label:@tr("编辑规则");enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id=rule.id;root.draft-action=rule.action;root.draft-content=rule.content;root.draft-target=rule.target;root.draft-target-label=rule.target;root.draft-exit=rule.exit;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=rule.no-resolve;root.draft-src=rule.src;root.present-rule-editor();}}
                     if root.rule-picks=="": IconButton {icon:@image-url("icons/delete.svg");label:@tr("删除规则");enabled:!root.busy;clicked=>{root.delete-action="rule-delete";root.delete-a="profile";root.delete-b=rule.id;root.delete-name=rule.raw;root.present-delete-popup();}}
                     if root.rule-picks=="": SortHandle {list:"rules";index:i;count:root.rules.length;step:88px;key:rule.id;enabled:!root.busy;tint:Colors.muted;accent:Colors.accent;moved(to)=>{root.request("rule-move","profile",i,to,"");}}
@@ -1095,12 +1098,28 @@ export component ConfigurationView inherits Rectangle {
     }
     // ExitsSection._handleSelect: default, then basic targets, groups, nodes.
     exit-picker:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
-        SheetFrame {name:"exit-picker";above:true;fill:Colors.card;dismiss=>{if !root.busy {root.exit-visible=false;Sheets.leave(self.name);}}closed=>{exit-picker.close();}VerticalLayout {padding:20px;spacing:10px;
-            HorizontalLayout {Label {text:root.exit-name;font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
+        SheetFrame {name:"exit-picker";above:true;fill:Colors.card;dismiss=>{if !root.busy {root.exit-visible=false;Sheets.leave(self.name);}}closed=>{exit-picker.close();if root.exit-for-rule {root.exit-for-rule=false;root.present-rule-editor();}}VerticalLayout {padding:20px;spacing:10px;
+            HorizontalLayout {Label {text:root.exit-for-rule ? @tr("分流策略") : root.exit-name;font-size: 20px * Appearance.text-scale;font-weight:700;horizontal-stretch:1;}
                 IconButton {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{root.exit-visible=false;Sheets.leave("exit-picker");}}
             }
             if root.exit-error!="": Label {text:@tr("脚本运行失败：{}", root.exit-error);font-size: 12px * Appearance.text-scale;color:#c85858;wrap:word-wrap;}
-            ListView {vertical-stretch:1;for option in root.exit-options: Rectangle {height:option.header!="" ? 80px : 50px;
+            // _OutboundSheet for a profile rule: sections of targets; the profile's own
+            // exits only as the rule's current one.
+            if root.exit-for-rule: ListView {vertical-stretch:1;for option in root.rule-target-options: Rectangle {
+                height:option.own && !(root.draft-exit && (option.value=="" || option.value==root.draft-target)) ? 0px : option.value=="" ? 30px : 50px;clip:true;
+                if option.value=="": Text {x:12px;y:4px;height:26px;text:I18n.t(option.header);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
+                if option.value!="": Rectangle {y:1px;height:48px;border-radius:12px;background:option.value==root.draft-target && option.exit==root.draft-exit ? Colors.selected : target-touch.has-hover ? Colors.side : transparent;
+                    HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
+                        VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
+                            Label {text:option.label;}
+                            if option.subtitle!="": Label {text:option.subtitle;font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+                        }
+                        if option.value==root.draft-target && option.exit==root.draft-exit: Image {y:(parent.height - 20px) / 2;width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}
+                    }
+                    target-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.draft-target=option.value;root.draft-target-label=option.value;root.draft-exit=option.exit;root.draft-new-exit=false;root.exit-visible=false;Sheets.leave("exit-picker");}}
+                }
+            }}
+            if !root.exit-for-rule: ListView {vertical-stretch:1;for option in root.exit-options: Rectangle {height:option.header!="" ? 80px : 50px;
                 if option.header!="": Text {x:12px;y:4px;height:26px;text:I18n.t(option.header);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
                 Rectangle {y:parent.height - 50px;height:48px;border-radius:12px;background:option.value==root.exit-current ? Colors.selected : option-touch.has-hover ? Colors.side : transparent;
                     HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
@@ -1125,7 +1144,16 @@ export component ConfigurationView inherits Rectangle {
                 // RuleForm (v0.9.4 c8b34f2): basic targets, the known custom
                 // exits, then 自定义出口 with a name field of its own.
                 Label {text:@tr("分流策略");}
-                ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:root.rule-target-choices;current-value<=>root.draft-target-label;
+                // added_rules.dart (v0.9.7 ed78bb8): a profile rule picks its target
+                // from what the profile has.
+                if root.draft-scope=="profile": Rectangle {min-height:40px;border-radius:10px;background:pick-touch.has-hover ? Colors.selected : Colors.side;
+                    HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
+                        Label {text:root.draft-target;vertical-alignment:center;horizontal-stretch:1;color:root.draft-exit ? Colors.accent : Colors.text;}
+                        Label {text:"›";font-size: 20px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
+                    }
+                    pick-touch:=TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.exit-for-rule=true;root.exit-visible=true;root.present-exit-picker();}}
+                }
+                if root.draft-scope!="profile": ComboBox {min-height:32px;max-height:32px;enabled:!root.busy;model:root.rule-target-choices;current-value<=>root.draft-target-label;
                     selected(value)=>{if self.current-index==root.rule-target-choices.length - 1 {root.draft-new-exit=true;}else{root.draft-new-exit=false;root.draft-target=value;root.draft-exit=self.current-index>=7;}}}
                 if root.draft-new-exit: Label {text:@tr("名称");}
                 if root.draft-new-exit: LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;placeholder-text:@tr("输入出口名称");text<=>root.draft-exit-name;}

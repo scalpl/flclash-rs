@@ -9767,3 +9767,7 @@ msgstr "CORS 設定の保存に失敗し、元の設定を復元できません�
 #. concord_host.rs:542
 msgid "配置锁异常"
 msgstr "プロファイルのロックに失敗しました"
+
+#. configuration_ui.rs:394
+msgid "已有出口"
+msgstr "既存の出口"

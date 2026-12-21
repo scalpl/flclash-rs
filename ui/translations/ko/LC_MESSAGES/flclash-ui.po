@@ -9767,3 +9767,7 @@ msgstr "CORS 설정 저장에 실패했으며 이전 설정을 복원할 수 없
 #. concord_host.rs:542
 msgid "配置锁异常"
 msgstr "프로필 잠금 오류"
+
+#. configuration_ui.rs:394
+msgid "已有出口"
+msgstr "기존 출구"
