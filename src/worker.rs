@@ -5170,7 +5170,7 @@ impl Worker {
                     (String::new(), String::new())
                 } else {
                     let address = status.exit_address(value).context("请核实当前出口节点后重试。")?;
-                    let name = status.peer_list.iter().find(|p| p.id == value).map(|p| p.name.clone()).unwrap_or_default();
+                    let name = status.peer_list.iter().find(|p| p.id == value).map(|p| status.name_of(p).to_owned()).unwrap_or_default();
                     (name, address)
                 };
                 let (tx, rx) = mpsc::sync_channel(1);

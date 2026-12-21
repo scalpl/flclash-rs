@@ -191,6 +191,7 @@ pub struct Status {
     /// The tailnet's name.
     pub name: String,
     pub own_name: String,
+    pub own_dns_name: String,
     pub own_addrs: Vec<String>,
     pub peers: usize,
     pub online: usize,
@@ -255,6 +256,7 @@ impl Status {
             error: text(&json["error"]),
             name: text(&json["name"]),
             own_name: text(&json["own"]["name"]),
+            own_dns_name: text(&json["own"]["dnsName"]),
             own_addrs: json["own"]["addrs"].as_array().into_iter().flatten().filter_map(|a| a.as_str().map(str::to_owned)).collect(),
             peers: peers.len(),
             online: peers.iter().filter(|p| p["online"] == true).count(),
@@ -262,6 +264,34 @@ impl Status {
             own_id: text(&json["own"]["id"]),
             peer_list: peers.iter().map(Peer::from_json).collect(),
         }
+    }
+
+    /// MeshStatus.nameOf (v0.9.7 02daac7, 9bccdbd, 15f367d): Tailscale's
+    /// ComputedName. The DNS name loses only this device's tailnet suffix,
+    /// matched case-sensitively; without a DNS name the hostname is used.
+    pub fn display_name<'a>(&self, name: &'a str, dns_name: &'a str) -> &'a str {
+        let dns = dns_name.strip_suffix('.').unwrap_or(dns_name);
+        if dns.is_empty() {
+            return name;
+        }
+        let local = self.own_dns_name.strip_suffix('.').unwrap_or(&self.own_dns_name);
+        if local.is_empty() {
+            return dns;
+        }
+        let tail = local.split_once('.').map_or(local, |(_, rest)| rest);
+        match dns.strip_suffix(tail).and_then(|head| head.strip_suffix('.')) {
+            Some(head) if !head.is_empty() => head,
+            _ => dns,
+        }
+    }
+
+    pub fn name_of<'a>(&self, peer: &'a Peer) -> &'a str {
+        self.display_name(&peer.name, &peer.dns_name)
+    }
+
+    /// _Summary's device name: this device by the same rule.
+    pub fn own_display_name(&self) -> &str {
+        self.display_name(&self.own_name, &self.own_dns_name)
     }
 
     /// tailnet_hero.dart _TailnetHeroState.poll: the bytes through every peer.
@@ -272,7 +302,7 @@ impl Status {
     /// tailscale_devices.dart TailnetDevices: by name, then id; online first.
     pub fn devices(&self) -> (Vec<&Peer>, Vec<&Peer>) {
         let mut peers: Vec<&Peer> = self.peer_list.iter().collect();
-        peers.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
+        peers.sort_by_cached_key(|p| (self.name_of(p).to_lowercase(), p.id.clone()));
         peers.into_iter().partition(|p| p.online)
     }
 
@@ -297,7 +327,7 @@ impl Status {
                 .map(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
                 .unwrap_or_default()
         };
-        let mut rows = vec![("设备名称".to_string(), peer.name.clone(), true)];
+        let mut rows = vec![("设备名称".to_string(), self.name_of(peer).to_owned(), true)];
         let current = !self.exit_node.is_empty() && self.exit_node == peer.id;
         if peer.exit_option || current {
             rows.push(("出口节点".into(), if current { "当前出口" } else { "可作出口" }.into(), false));
@@ -331,7 +361,7 @@ impl Status {
         let candidates: Vec<&Peer> = self.peer_list.iter().filter(|p| p.exit_option && p.online && !p.addrs.is_empty()).collect();
         let mut seen = std::collections::HashSet::new();
         let duplicate: std::collections::HashSet<&str> =
-            candidates.iter().filter(|p| !seen.insert(p.name.as_str())).map(|p| p.name.as_str()).collect();
+            candidates.iter().map(|p| self.name_of(p)).filter(|name| !seen.insert(*name)).collect();
         let actual = self.peer_list.iter().find(|p| !self.exit_node.is_empty() && p.id == self.exit_node);
         let mismatch = !saved.is_empty() && actual.is_none_or(|a| saved != a.name && !a.addrs.iter().any(|x| x == saved));
         let current = if !self.exit_node.is_empty() {
@@ -344,11 +374,11 @@ impl Status {
         let label = |id: Option<&str>| match id {
             Some("") => "不使用".to_string(),
             Some(id) => match candidates.iter().find(|p| p.id == id) {
-                Some(p) if duplicate.contains(p.name.as_str()) => format!("{} ({})", p.name, p.addrs[0]),
-                Some(p) => p.name.clone(),
-                None => actual.map_or_else(|| "不可用".into(), |a| a.name.clone()),
+                Some(p) if duplicate.contains(self.name_of(p)) => format!("{} ({})", self.name_of(p), p.addrs[0]),
+                Some(p) => self.name_of(p).to_owned(),
+                None => actual.map_or_else(|| "不可用".into(), |a| self.name_of(a).to_owned()),
             },
-            None => actual.map_or_else(|| "不可用".into(), |a| a.name.clone()),
+            None => actual.map_or_else(|| "不可用".into(), |a| self.name_of(a).to_owned()),
         };
         ExitChoices {
             options: std::iter::once((String::new(), label(Some(""))))
@@ -508,7 +538,7 @@ mod tests {
     fn status() -> Status {
         Status::from_json(&serde_json::json!({
             "state": "running", "name": "example.ts.net", "exitNode": "n2",
-            "own": {"id": "me", "name": "desk", "addrs": ["100.64.0.7"]},
+            "own": {"id": "me", "name": "desk", "dnsName": "desk.example.ts.net.", "addrs": ["100.64.0.7"]},
             "peers": [
                 {"id": "n3", "name": "beta", "dnsName": "beta.example.ts.net.", "addrs": ["100.64.0.3"], "os": "linux", "online": true, "exitOption": true, "lastSeen": 0, "keyExpiry": 0, "routes": [], "rx": 10, "tx": 1},
                 {"id": "n2", "name": "Alpha", "dnsName": "", "addrs": ["100.64.0.2"], "os": "", "online": true, "exitOption": true, "lastSeen": 0, "keyExpiry": 0, "routes": [], "rx": 5, "tx": 2},
@@ -534,6 +564,34 @@ mod tests {
         let gone = s.details(offline[0]);
         assert!(gone.iter().any(|(t, v, _)| t == "状态" && v.starts_with("上次在线 2023-11-1")));
         assert!(gone.contains(&("子网路由".into(), "10.0.0.0/8\n192.168.1.0/24".into(), true)));
+    }
+
+    #[test]
+    fn devices_go_by_their_magicdns_name() {
+        let mut s = status();
+        let named = |s: &Status, dns: &str| s.display_name("host", dns).to_owned();
+        // No own DNS name yet: a peer's DNS name stays whole.
+        let mut fresh = s.clone();
+        fresh.own_dns_name.clear();
+        assert_eq!(named(&fresh, "beta.example.ts.net."), "beta.example.ts.net");
+        assert_eq!(named(&fresh, ""), "host");
+        assert_eq!(named(&s, "beta.example.ts.net."), "beta");
+        // Matched case-sensitively, and only this tailnet's suffix.
+        assert_eq!(named(&s, "beta.Example.ts.net."), "beta.Example.ts.net");
+        assert_eq!(named(&s, "shared.other.ts.net."), "shared.other.ts.net");
+        assert_eq!(named(&s, "example.ts.net"), "example.ts.net");
+        assert_eq!(s.own_display_name(), "desk");
+        // A single-label own name is the suffix itself.
+        s.own_dns_name = "lab".into();
+        assert_eq!(named(&s, "beta.lab"), "beta");
+        assert_eq!(named(&s, "lab"), "lab");
+        s.own_dns_name = "desk.example.ts.net.".into();
+        s.peer_list[0].dns_name = "zeta.example.ts.net.".into();
+        let (online, _) = s.devices();
+        assert_eq!(online.iter().map(|p| s.name_of(p)).collect::<Vec<_>>(), ["Alpha", "beta", "zeta"]);
+        assert!(s.details(online[2]).contains(&("设备名称".into(), "zeta".into(), true)));
+        let labels: Vec<String> = s.exit_choices("").options.into_iter().map(|(_, l)| l).collect();
+        assert_eq!(labels, ["不使用", "zeta", "Alpha", "beta"]);
     }
 
     #[test]

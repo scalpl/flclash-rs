@@ -337,7 +337,7 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
         window.set_tailnet_error(status.error.as_str().into());
     }
     window.set_tailnet_name(status.name.as_str().into());
-    window.set_tailnet_own_name(status.own_name.as_str().into());
+    window.set_tailnet_own_name(status.own_display_name().into());
     // _Summary: each address, copied on a tap upstream, labelled by family.
     let addrs: Vec<ItemRow> = status
         .own_addrs
@@ -371,12 +371,12 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
     );
     window.set_tailnet_exit_id(status.exit_node.as_str().into());
     // MeshStatus.exitPeer: the peer whose id is the exit node.
-    let exit_peer = status.peer_list.iter().find(|p| !status.exit_node.is_empty() && p.id == status.exit_node).map(|p| p.name.as_str()).unwrap_or("");
+    let exit_peer = status.peer_list.iter().find(|p| !status.exit_node.is_empty() && p.id == status.exit_node).map(|p| status.name_of(p)).unwrap_or("");
     window.set_tailnet_exit_peer(exit_peer.into());
     let (online, offline) = status.devices();
     let device = |peer: &&tailscale::Peer| ItemRow {
         id: peer.id.as_str().into(),
-        title: peer.name.as_str().into(),
+        title: status.name_of(peer).into(),
         detail: peer.addrs.first().map(String::as_str).unwrap_or_default().into(),
         tail: status.badge(peer).map(|(text, _)| text).unwrap_or_default().into(),
     };
@@ -391,7 +391,7 @@ fn set_tailnet(window: &AppWindow, settings: &tailscale::Tailscale, view: &worke
     // _PeerSheet: the open device, looked up again on each status.
     let peer = view.peer.as_ref().and_then(|id| status.peer_list.iter().find(|p| p.id == *id));
     window.set_tailnet_peer_gone(view.peer.is_some() && peer.is_none());
-    window.set_tailnet_peer_name(peer.map(|p| p.name.as_str()).unwrap_or_default().into());
+    window.set_tailnet_peer_name(peer.map(|p| status.name_of(p)).unwrap_or_default().into());
     let rows: Vec<ItemRow> = peer
         .map(|p| status.details(p))
         .unwrap_or_default()
