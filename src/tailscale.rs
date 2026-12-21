@@ -146,6 +146,8 @@ pub enum Phase {
     #[default]
     Off,
     Idle,
+    /// v0.9.7 49bab1c: on-demand rules suspend the service before Tailscale connects.
+    Suspended,
     Connecting,
     NeedsLogin,
     NeedsApproval,
@@ -159,6 +161,7 @@ impl Phase {
         match self {
             Phase::Off => "未开启",
             Phase::Idle => "启动后连接",
+            Phase::Suspended => "挂起中…",
             Phase::Connecting => "连接中…",
             Phase::NeedsLogin => "需要登录",
             Phase::NeedsApproval => "等待批准",
@@ -170,6 +173,7 @@ impl Phase {
         match self {
             Phase::Off => "off",
             Phase::Idle => "idle",
+            Phase::Suspended => "suspended",
             Phase::Connecting => "connecting",
             Phase::NeedsLogin => "needsLogin",
             Phase::NeedsApproval => "needsApproval",
@@ -422,7 +426,7 @@ pub fn ping_label(result: &Json) -> String {
 }
 
 /// tailnet.dart tailnetPhase.
-pub fn phase(enabled: bool, started: bool, status: Option<&Result<Status, String>>) -> Phase {
+pub fn phase(enabled: bool, started: bool, paused: bool, status: Option<&Result<Status, String>>) -> Phase {
     if !enabled {
         return Phase::Off;
     }
@@ -431,14 +435,16 @@ pub fn phase(enabled: bool, started: bool, status: Option<&Result<Status, String
     }
     match status {
         Some(Err(_)) => Phase::Failed,
-        None => Phase::Connecting,
         Some(Ok(status)) => match status.state.as_str() {
             "needsLogin" => Phase::NeedsLogin,
             "needsApproval" => Phase::NeedsApproval,
             "running" => Phase::Connected,
             "failed" => Phase::Failed,
+            _ if paused => Phase::Suspended,
             _ => Phase::Connecting,
         },
+        None if paused => Phase::Suspended,
+        None => Phase::Connecting,
     }
 }
 
@@ -512,15 +518,20 @@ mod tests {
     #[test]
     fn the_phase_follows_the_core_status() {
         let status = |json: Json| Some(Ok(Status::from_json(&json)));
-        assert_eq!(phase(false, true, None), Phase::Off);
-        assert_eq!(phase(true, false, None), Phase::Idle);
-        assert_eq!(phase(true, true, None), Phase::Connecting);
-        assert_eq!(phase(true, true, Some(&Err("x".into()))), Phase::Failed);
+        assert_eq!(phase(false, true, false, None), Phase::Off);
+        assert_eq!(phase(true, false, true, None), Phase::Idle);
+        assert_eq!(phase(true, true, false, None), Phase::Connecting);
+        assert_eq!(phase(true, true, true, Some(&Err("x".into()))), Phase::Failed);
         let login = Status::from_json(&serde_json::json!({"state":"needsLogin","login":{"state":"ready","url":"https://login"},"name":"","exitNode":"","peers":[]}));
         assert_eq!(login.login_url, "https://login");
-        assert_eq!(phase(true, true, Some(&Ok(login))), Phase::NeedsLogin);
+        assert_eq!(phase(true, true, true, Some(&Ok(login))), Phase::NeedsLogin);
         let running = serde_json::json!({"state":"running","login":{"state":"idle"},"name":"net","exitNode":"","peers":[{"online":true},{"online":false}]});
-        assert_eq!(phase(true, true, status(running.clone()).as_ref()), Phase::Connected);
+        assert_eq!(phase(true, true, true, status(running.clone()).as_ref()), Phase::Connected);
+        // tailnetPhase (49bab1c): suspended only before Tailscale connects.
+        assert_eq!(phase(true, true, true, None), Phase::Suspended);
+        let stopped = serde_json::json!({"state":"stopped","login":{"state":"idle"},"name":"","exitNode":"","peers":[]});
+        assert_eq!(phase(true, true, true, status(stopped.clone()).as_ref()), Phase::Suspended);
+        assert_eq!(phase(true, true, false, status(stopped).as_ref()), Phase::Connecting);
         let parsed = Status::from_json(&running);
         assert_eq!((parsed.peers, parsed.online), (2, 1));
     }

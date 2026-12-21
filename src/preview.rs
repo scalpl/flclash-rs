@@ -5378,6 +5378,7 @@ pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         (crate::tailscale::Phase::NeedsApproval, "view-approval"),
         (crate::tailscale::Phase::Failed, "view-failed"),
         (crate::tailscale::Phase::Connecting, "view-connecting"),
+        (crate::tailscale::Phase::Suspended, "view-suspended"),
     ] {
         let mut s = status.clone();
         s.state = match phase {

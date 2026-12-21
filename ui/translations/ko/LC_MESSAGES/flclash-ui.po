@@ -9779,3 +9779,7 @@ msgstr "TUN 권한 부여에 실패했습니다. 이번 실행에서는 TUN을 �
 #. worker.rs:2460
 msgid "系统代理设置失败：Windows 未能应用代理设置"
 msgstr "시스템 프록시 설정 실패: Windows가 프록시 설정을 적용하지 못했습니다"
+
+#. app.slint:3782
+msgid "FlClash 挂起结束后，Tailscale 会自动连接。"
+msgstr "FlClash의 일시 중지가 끝나면 Tailscale이 자동으로 연결됩니다."

@@ -9779,3 +9779,7 @@ msgstr "TUN authorization failed; TUN is not used in this run. {}"
 #. worker.rs:2460
 msgid "系统代理设置失败：Windows 未能应用代理设置"
 msgstr "Failed to set system proxy: Windows could not apply the proxy settings"
+
+#. app.slint:3782
+msgid "FlClash 挂起结束后，Tailscale 会自动连接。"
+msgstr "Tailscale will connect automatically when FlClash is no longer suspended."

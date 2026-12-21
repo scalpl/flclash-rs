@@ -9779,3 +9779,7 @@ msgstr "TUN の認可に失敗しました。今回の実行では TUN を使用
 #. worker.rs:2460
 msgid "系统代理设置失败：Windows 未能应用代理设置"
 msgstr "システムプロキシの設定に失敗しました：Windows がプロキシ設定を適用できませんでした"
+
+#. app.slint:3782
+msgid "FlClash 挂起结束后，Tailscale 会自动连接。"
+msgstr "FlClash の一時停止が終わると、Tailscale は自動的に接続します。"

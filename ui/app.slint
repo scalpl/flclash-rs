@@ -1496,7 +1496,8 @@ export component AppWindow inherits Window {
     property <bool> live-has-consent: root.mitm-awaiting.length > 0;
     property <bool> live-has-update: root.update-download != "";
     // tailnet_status.dart tailnetLive: Tailscale on and the core not stopped.
-    property <bool> live-has-tailnet: root.tailnet-live && root.core-phase != "stopped";
+    // tailnetLiveStatuses: no card while the service is suspended (49bab1c).
+    property <bool> live-has-tailnet: root.tailnet-live && root.tailnet-phase != "suspended" && root.core-phase != "stopped";
     property <int> live-count: 1 + (root.live-has-update ? 1 : 0) + (root.live-has-consent ? 1 : 0) + (root.live-has-tailnet ? 1 : 0);
     property <int> live-front;
     pure function live-kind(index: int) -> string {
@@ -3760,15 +3761,16 @@ export component AppWindow inherits Window {
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout { alignment: center; vertical-stretch: 0; tailnet-prompt := VerticalLayout { width: min(420px, root.width - 64px); spacing: 8px; alignment: start;
                     property <bool> login: root.tailnet-phase == "needsLogin";
-                    property <bool> watch: !self.login && root.tailnet-phase != "off" && root.tailnet-phase != "idle" && root.tailnet-phase != "needsApproval" && (root.tailnet-watch-failed || root.tailnet-stopped);
+                    property <bool> watch: !self.login && root.tailnet-phase != "off" && root.tailnet-phase != "idle" && root.tailnet-phase != "suspended" && root.tailnet-phase != "needsApproval" && (root.tailnet-watch-failed || root.tailnet-stopped);
                     TailnetScene { height: 96px; ring: Theme.page;
-                        phase: tailnet-prompt.login ? (root.tailnet-login-error != "" ? "failed" : "needsLogin") : tailnet-prompt.watch ? (root.tailnet-stopped ? "idle" : "failed") : root.tailnet-phase;
+                        phase: tailnet-prompt.login ? (root.tailnet-login-error != "" ? "failed" : "needsLogin") : tailnet-prompt.watch ? (root.tailnet-stopped ? "idle" : "failed") : root.tailnet-phase == "suspended" ? "idle" : root.tailnet-phase;
                         stopped: tailnet-prompt.watch && root.tailnet-stopped; }
                     Rectangle { height: 10px; }
                     Text { horizontal-alignment: center; wrap: word-wrap; color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600;
                         text: tailnet-prompt.login ? (root.tailnet-login-error != "" ? @tr("未能登录") : @tr("需要登录"))
                             : root.tailnet-phase == "off" ? @tr("未开启")
                             : root.tailnet-phase == "idle" ? @tr("未运行")
+                            : root.tailnet-phase == "suspended" ? @tr("挂起中…")
                             : root.tailnet-phase == "needsApproval" ? @tr("等待管理员批准")
                             : tailnet-prompt.watch ? (root.tailnet-stopped ? @tr("已断开") : @tr("无法读取网络状态"))
                             : root.tailnet-phase == "failed" ? @tr("Tailscale 连接失败")
@@ -3777,6 +3779,7 @@ export component AppWindow inherits Window {
                         text: tailnet-prompt.login ? (root.tailnet-login-error != "" ? root.tailnet-login-error : root.tailnet-signing-in ? @tr("正在获取登录链接…") : @tr("在浏览器中完成登录后自动连接。"))
                             : root.tailnet-phase == "off" ? @tr("启用 Tailscale 后，可连接同一网络中的设备。")
                             : root.tailnet-phase == "idle" ? @tr("FlClash 服务启动后，Tailscale 会自动连接。")
+                            : root.tailnet-phase == "suspended" ? @tr("FlClash 挂起结束后，Tailscale 会自动连接。")
                             : root.tailnet-phase == "needsApproval" ? (root.tailnet-name != "" ? root.tailnet-name + "\n" : "") + @tr("已登录，管理员批准此设备后自动连接。")
                             : tailnet-prompt.watch ? @tr("重试会重新读取 Tailscale 状态，不会重新连接。")
                             : root.tailnet-phase == "failed" ? (root.tailnet-error != "" ? root.tailnet-error : @tr("请检查网络连接和控制服务器地址。"))

@@ -5032,7 +5032,7 @@ impl Worker {
         let started = self.child.is_some() && self.native.is_some();
         let status = self.tailnet.as_ref();
         Tailnet {
-            phase: crate::tailscale::phase(self.settings.tailscale.enable, started, status),
+            phase: crate::tailscale::phase(self.settings.tailscale.enable, started, self.on_demand.suspended, status),
             status: status.and_then(|s| s.as_ref().ok()).cloned(),
             error: status.and_then(|s| s.as_ref().err()).cloned().unwrap_or_default(),
             concord: self.native.as_ref().map_or_else(|| crate::concord_host::executable().is_some(), |c| c.is_concord()),
