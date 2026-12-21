@@ -54,13 +54,20 @@ export component ListRow inherits Rectangle {
     in property <bool> first;
     in property <bool> last;
     in property <length> view-width;
+    // Room kept at the end for a trailing widget the row's user places.
+    in property <length> accessory;
+    // A row without onTap: no highlight and no click.
+    in property <bool> passive;
+    out property <length> inset: self.leading;
+    out property <length> subtitle-end: sub.x + min(sub.width, sub.preferred-width);
+    out property <length> subtitle-middle: sub.y + sub.height / 2;
     callback clicked;
     property <[color]> badges: Theme.dark ? Appearance.badges-dark : Appearance.badges-light;
     property <bool> filled: Appearance.filled-prefix-icons && self.badges.length == 8;
     property <length> leading: root.view-width > 402px ? 20px : 16px;
     property <length> ink: self.filled ? 0px : 22px * 2.25 / 24;
     property <length> title-start: root.glyph.width == 0 ? self.leading : self.leading + plate.width - 2 * self.ink + (self.filled ? 12px : 14px);
-    property <bool> highlighted: touch.has-hover || touch.pressed;
+    property <bool> highlighted: !root.passive && (touch.has-hover || touch.pressed);
     min-width: 0px;
     property <length> title-height: max(22px * Appearance.text-scale, title.preferred-height);
     property <length> sub-height: root.subtitle == "" ? 0px : max(20px * Appearance.text-scale, sub.preferred-height);
@@ -79,7 +86,7 @@ export component ListRow inherits Rectangle {
         border-top-right-radius: self.border-top-left-radius;
         border-bottom-left-radius: root.last ? 20px : 0px;
         border-bottom-right-radius: self.border-bottom-left-radius;
-        background: touch.pressed ? Theme.selected : touch.has-hover ? Theme.card.mix(Theme.text, 94%) : Theme.card;
+        background: root.passive ? Theme.card : touch.pressed ? Theme.selected : touch.has-hover ? Theme.card.mix(Theme.text, 94%) : Theme.card;
     }
     plate := Rectangle {
         visible: root.glyph.width > 0;
@@ -93,7 +100,7 @@ export component ListRow inherits Rectangle {
         }
     }
     title := Text {
-        x: root.title-start; width: max(0px, trailing.x - self.x - 12px);
+        x: root.title-start; width: max(0px, trailing.x - self.x - 12px - root.accessory);
         y: (root.height - root.title-height - root.sub-height) / 2;
         height: root.title-height; vertical-alignment: center; overflow: elide;
         opacity: root.enabled ? 1 : 0.5;
@@ -126,5 +133,5 @@ export component ListRow inherits Rectangle {
         x: root.title-start; y: root.height - 1px; height: 1px;
         width: root.width - self.x - root.leading; background: Theme.border;
     }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { enabled: root.enabled && !root.passive; mouse-cursor: root.passive ? default : pointer; clicked => { root.clicked(); } }
 }

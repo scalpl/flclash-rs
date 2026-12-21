@@ -3501,48 +3501,41 @@ export component AppWindow inherits Window {
                 } }SortScroll {list:"user-agents";viewport-y<=>ua-scroll.content-y;viewport-height:ua-scroll.content-height;lazy:false;card:Theme.card;tint:Theme.muted;text:Theme.text;}}
             }
             // views/backup_and_restore.dart (v0.9.5): 远程, 本地 and 选项.
+            // backup_and_restore.dart: 远程, 本地 and 选项 as list sections.
             if root.page == 10: backup-scroll := ScrollView { min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
-                VerticalLayout { padding-bottom: root.foot; width: backup-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 10px; alignment: start;
-                    Heading { text: @tr("远程"); }
-                    Card { height: remote-rows.preferred-height; remote-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        // ListItem with the account glyph and a TonalButton.
-                        HorizontalLayout { height: 72px; padding-left: 22px; padding-right: 22px; spacing: 16px;
-                            Rectangle { width: 24px; Image { y: (parent.height - 24px) / 2; width: 24px; height: 24px; source: @image-url("icons/account.svg"); colorize: Theme.text; } }
-                            VerticalLayout { alignment: center; spacing: 4px; horizontal-stretch: 1; min-width: 0px;
-                                Text { text: root.dav-bound ? root.dav-saved-user : @tr("暂无信息"); color: Theme.text; font-size: 16px * Appearance.text-scale; overflow: elide; }
-                                if !root.dav-bound: Caption { text: @tr("请绑定WebDAV"); overflow: elide; }
-                                if root.dav-bound: HorizontalLayout { spacing: 6px; height: 18px;
-                                    Caption { text: @tr("连通性："); vertical-alignment: center; }
-                                    // _DavConnectionIndicator: a spinner while checking, then a 12px dot.
-                                    Rectangle { width: 12px;
-                                        if root.dav-connected < 0: TurningIcon { y: 3px; width: 12px; height: 12px; kind: "spinner"; colorize: Theme.accent; turn: dav-spin.turn;
-                                            dav-spin := Timer { in-out property <angle> turn; interval: 80ms; running: true; triggered => { self.turn += 30deg; } }
-                                        }
-                                        if root.dav-connected >= 0: Rectangle { y: 3px; width: 12px; height: 12px; border-radius: 6px; background: root.dav-connected == 1 ? (Theme.dark ? #7bd88f : #2e7d32) : (Theme.dark ? #ffb4ab : #ba1a1a); }
-                                    }
-                                    Rectangle { horizontal-stretch: 1; }
+                VerticalLayout { padding-bottom: root.foot; width: backup-scroll.visible-width; min-width: 0px; padding-right: 12px; spacing: 0px; alignment: start;
+                    ListSection { view-width: root.width; title: @tr("远程"); at-top: true;
+                        // ListItem with the account glyph and a TonalButton; the
+                        // subtitle of a bound account is _DavConnectionIndicator.
+                        dav-row := ListRow { view-width: root.width; first: true; last: !root.dav-bound; passive: true; has-submenu: false;
+                            glyph: @image-url("icons/account.svg"); accessory: dav-act.width + 16px;
+                            label: root.dav-bound ? root.dav-saved-user : @tr("暂无信息");
+                            subtitle: root.dav-bound ? @tr("连通性：") : @tr("请绑定WebDAV");
+                            if root.dav-bound: Rectangle { x: dav-row.subtitle-end + 6px; y: dav-row.subtitle-middle - 6px; width: 12px; height: 12px;
+                                if root.dav-connected < 0: TurningIcon { width: 12px; height: 12px; kind: "spinner"; colorize: Theme.accent; turn: dav-spin.turn;
+                                    dav-spin := Timer { in-out property <angle> turn; interval: 80ms; running: true; triggered => { self.turn += 30deg; } }
                                 }
+                                if root.dav-connected >= 0: Rectangle { border-radius: 6px; background: root.dav-connected == 1 ? (Theme.dark ? #7bd88f : #2e7d32) : (Theme.dark ? #ffb4ab : #ba1a1a); }
                             }
-                            VerticalLayout { alignment: center;
+                            dav-act := HorizontalLayout { x: parent.width - dav-row.inset - self.width; y: (parent.height - 36px) / 2; width: self.preferred-width; height: 36px;
                                 Action { label: root.dav-bound ? @tr("编辑") : @tr("绑定"); least: 72px; clicked => { root.dav-url = root.dav-saved-url; root.dav-user = root.dav-saved-user; root.dav-password = root.dav-saved-password; root.dav-error = ""; root.open-dav-form(); } }
                             }
                         }
-                        if root.dav-bound: MenuRow { label: @tr("文件"); detail: root.dav-file; has-submenu: false; clicked => { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; root.open-general-input(); } }
-                        if root.dav-bound: MenuRow { label: @tr("备份"); has-submenu: false; clicked => { root.tool-action(root.backup-upstream ? "dav-backup-upstream" : "dav-backup", "", "", "", ""); } }
-                        if root.dav-bound: MenuRow { label: @tr("恢复"); has-submenu: false; clicked => { root.restore-target = "dav"; restore-option-popup.show(); } }
-                    } }
-                    Heading { text: @tr("本地"); }
-                    Card { height: local-rows.preferred-height; local-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("备份"); has-submenu: false; clicked => { root.tool-action("choose-backup", "save", root.backup-upstream ? "backup-upstream" : "backup", "", ""); } }
-                        MenuRow { label: @tr("恢复"); has-submenu: false; clicked => { root.restore-target = "local"; restore-option-popup.show(); } }
-                    } }
-                    Heading { text: @tr("选项"); }
-                    Card { height: option-rows.preferred-height; option-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                        MenuRow { label: @tr("恢复策略"); detail: root.restore-strategy == "override" ? @tr("覆盖") : @tr("兼容"); has-submenu: false; clicked => { restore-strategy-popup.show(); } }
+                        if root.dav-bound: ListRow { view-width: root.width; label: @tr("文件"); subtitle: root.dav-file; has-submenu: false; clicked => { root.general-input-default = "backup.zip"; root.general-input-key = "dav-file"; root.general-input-title = "文件"; root.general-input-value = root.dav-file; root.general-input-error = ""; root.open-general-input(); } }
+                        if root.dav-bound: ListRow { view-width: root.width; label: @tr("备份"); has-submenu: false; clicked => { root.tool-action(root.backup-upstream ? "dav-backup-upstream" : "dav-backup", "", "", "", ""); } }
+                        if root.dav-bound: ListRow { view-width: root.width; last: true; label: @tr("恢复"); has-submenu: false; clicked => { root.restore-target = "dav"; restore-option-popup.show(); } }
+                    }
+                    ListSection { view-width: root.width; title: @tr("本地");
+                        ListRow { view-width: root.width; first: true; label: @tr("备份"); has-submenu: false; clicked => { root.tool-action("choose-backup", "save", root.backup-upstream ? "backup-upstream" : "backup", "", ""); } }
+                        ListRow { view-width: root.width; last: true; label: @tr("恢复"); has-submenu: false; clicked => { root.restore-target = "local"; restore-option-popup.show(); } }
+                    }
+                    ListSection { view-width: root.width; title: @tr("选项");
+                        // ConfigOptionsItem<RestoreStrategy>: a menu at the row.
+                        ListRow { view-width: root.width; first: true; label: @tr("恢复策略"); value: root.restore-strategy == "override" ? @tr("覆盖") : @tr("兼容"); clicked => { root.restore-anchor = self.absolute-position.y + self.height / 2; restore-strategy-popup.show(); } }
                         // Not in upstream (user-approved 2026-12-05): which format a backup takes.
-                        SwitchRow { label: @tr("使用原版 FlClash 格式"); checked: root.backup-upstream; toggled => { root.backup-upstream = !root.backup-upstream; } }
-                    } }
-                    Caption { text: @tr("原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"); wrap: word-wrap; }
+                        ListRow { view-width: root.width; toggle: true; last: true; label: @tr("使用原版 FlClash 格式"); checked: root.backup-upstream; clicked => { root.backup-upstream = !root.backup-upstream; } }
+                    }
+                    ListFooter { view-width: root.width; text: @tr("原版格式可在原版 FlClash 中恢复，图标集等原版没有的设置不包含。恢复会读入两种格式并保留本机控制器及密钥；请先停止内核并断开连接。"); }
                 }
             }
             if root.page == 11: VerticalLayout { spacing: 12px;
@@ -4478,11 +4471,15 @@ export component AppWindow inherits Window {
         }
     }
     // ConfigOptionsItem<RestoreStrategy>: 兼容 and 覆盖.
-    restore-strategy-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 2 * 48px + 40px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+    // ListItem.options: anchored at the row like 延迟测试超时.
+    property <length> restore-anchor;
+    restore-strategy-popup := PopupWindow {
+        x: root.width - self.width - 36px;
+        y: root.restore-anchor <= 0px ? (root.height - self.height) / 2 : clamp(root.restore-anchor - self.height / 2, 12px, root.height - self.height - 12px);
+        width: min(240px, root.width - 48px); height: 16px + 2 * root.option-step; close-policy: close-on-click-outside;
+        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
-            HorizontalLayout { height: 40px; padding-left: 14px; Text { text: @tr("恢复策略"); color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
-            for option[i] in ["兼容", "覆盖"]: MenuRow { height: 48px; label: I18n.t(option); has-submenu: false; detail: (i == 1) == (root.restore-strategy == "override") ? "✓" : "";
+            for option[i] in ["兼容", "覆盖"]: MenuRow { height: root.option-step; border-radius: 12px; label: I18n.t(option); has-submenu: false; detail: (i == 1) == (root.restore-strategy == "override") ? "✓" : "";
                 clicked => { root.tool-action("restore-strategy", i == 1 ? "override" : "compatible", "", "", ""); restore-strategy-popup.close(); }
             }
         }

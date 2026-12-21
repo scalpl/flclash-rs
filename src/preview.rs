@@ -339,7 +339,8 @@ fn developer_examples(
     let tools = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let sink = tools.clone();
     app.on_tool_action(move |action, _, _, _, _| sink.borrow_mut().push(action.into()));
-    let open = |app: &AppWindow| app.invoke_open_live_status();
+    // The pill opens the deck at its front card, as the dashboard does.
+    let open = |_: &AppWindow| click(1078.0, 48.0);
     open(app);
     frame(app, surface, dir, "update-downloading")?;
     click(1000.0, 344.0);
