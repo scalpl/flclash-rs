@@ -4,6 +4,8 @@
 //! protocol 8); adaptations are listed in UPSTREAM_SYNC.md.
 #[cfg(windows)]
 mod hub;
+#[cfg(any(windows, test))]
+mod firewall;
 mod install;
 mod owner;
 #[cfg(windows)]

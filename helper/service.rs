@@ -2,6 +2,7 @@
 //! itself, its owner check and its registration. Adaptation: the install
 //! copies the helper and the core into Program Files and records the core's
 //! digest there, so the service never runs a file a standard user can swap.
+use crate::firewall::{allow_core, remove_rule};
 use crate::hub::{self, Hub, SERVICE_NAME};
 use crate::install::{check_install_security, sync_install_dir, AllowAce, SecurityDescriptor};
 use crate::owner::{
@@ -71,6 +72,13 @@ const FOLDERID_PROGRAM_FILES: GUID = GUID {
     data3: 0x494e,
     data4: [0xb2, 0x9c, 0x65, 0xb7, 0x32, 0xd3, 0xd2, 0x1a],
 };
+const FOLDERID_SYSTEM: GUID = GUID {
+    data1: 0x1ac14e77,
+    data2: 0x02e7,
+    data3: 0x4e5d,
+    data4: [0xb7, 0x44, 0x2e, 0xb1, 0xae, 0x51, 0x98, 0xb7],
+};
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 static RUN: OnceLock<(String, String)> = OnceLock::new();
 static STATUS: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
@@ -454,11 +462,16 @@ impl Drop for PublishedPort {
 /// `%ProgramFiles%\FlClash-RS\Helper`, read from the known folder rather than
 /// the environment, which the installing user controls.
 pub fn install_directory() -> Result<PathBuf> {
+    Ok(known_folder(&FOLDERID_PROGRAM_FILES).context("cannot locate Program Files")?.join(INSTALL_FOLDER))
+}
+
+fn known_folder(id: &GUID) -> Result<PathBuf> {
     let mut path: PWSTR = null_mut();
     // SAFETY: the returned buffer is freed with CoTaskMemFree.
-    let status = unsafe { SHGetKnownFolderPath(&FOLDERID_PROGRAM_FILES, 0, null_mut(), &mut path) };
+    let status = unsafe { SHGetKnownFolderPath(id, 0, null_mut(), &mut path) };
     if status < 0 || path.is_null() {
-        bail!("cannot locate Program Files ({status:#x})");
+        unsafe { CoTaskMemFree(path as *const c_void) };
+        bail!("SHGetKnownFolderPath failed ({status:#x})");
     }
     let value = unsafe {
         let length = (0..).take_while(|i| *path.add(*i) != 0).count();
@@ -466,7 +479,25 @@ pub fn install_directory() -> Result<PathBuf> {
         CoTaskMemFree(path as *const c_void);
         value
     };
-    Ok(PathBuf::from(value).join(INSTALL_FOLDER))
+    Ok(PathBuf::from(value))
+}
+
+/// netsh from System32, read from the known folder rather than PATH.
+fn netsh(arguments: &[std::ffi::OsString]) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    let system = known_folder(&FOLDERID_SYSTEM).map_err(Error::other)?;
+    let output = std::process::Command::new(system.join("netsh.exe"))
+        .args(arguments)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(Error::other(format!(
+        "netsh {arguments:?}: {}: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout).trim()
+    )))
 }
 
 struct Service(SC_HANDLE);
@@ -523,6 +554,10 @@ fn install(owner_pid: u32, core: &Path) -> Result<()> {
         .with_context(|| format!("copy the helper to {}", directory.display()))?;
     verify_path(&directory, &owner_sid)?;
     verify_path(&helper, &owner_sid)?;
+    let core = directory.join(hub::CORE_NAME);
+    if let Err(error) = allow_core(&core, netsh) {
+        eprintln!("could not allow {} through Windows Firewall: {error}", core.display());
+    }
     let arguments = run_arguments(&owner_sid, &digest);
     let command = format!("\"{}\" {}", helper.display(), arguments.join(" "));
     let name = wide(SERVICE_NAME);
@@ -584,6 +619,9 @@ fn install(owner_pid: u32, core: &Path) -> Result<()> {
 fn uninstall() -> Result<()> {
     remove_existing(&manager(SC_MANAGER_CONNECT)?)?;
     let directory = install_directory()?;
+    if let Err(error) = remove_rule(&directory.join(hub::CORE_NAME), netsh) {
+        eprintln!("could not remove the Windows Firewall rule: {error}");
+    }
     for name in [HELPER_NAME, hub::CORE_NAME, hub::CORE_LIBRARY] {
         let path = directory.join(name);
         // The running copy of this very file cannot delete itself.
@@ -685,6 +723,13 @@ mod tests {
         assert!(is_owner_connection(&accepted, &owner));
         assert!(!is_owner_connection(&accepted, "S-1-5-21-1-2-3-1001"));
         assert!(process_sid(u32::MAX - 3).is_err());
+    }
+
+    #[test]
+    fn netsh_comes_from_system32() {
+        let system = known_folder(&FOLDERID_SYSTEM).unwrap();
+        assert!(system.ends_with("System32") || system.ends_with("system32"), "{}", system.display());
+        assert!(system.join("netsh.exe").is_file());
     }
 
     #[test]
