@@ -1,4 +1,4 @@
-# Builds the Concord core the way upstream FlClash v0.9.6 does
+# Builds the Concord core the way upstream FlClash v0.9.7 does
 # (plugins/setup/setup_hooks/lib/src/dist.dart and .github/workflows/build.yaml):
 # `xtask dist` on windows-2022 with MSVC, NASM and Go for the Tailscale library.
 name: concord
@@ -14,9 +14,10 @@ permissions:
   contents: read
 
 env:
-  # The commit upstream v0.9.6 (dc3f620) pins as its `concord` submodule.
+  # The commit upstream v0.9.7 (d488ab6) pins as its `concord` submodule
+  # (v0.9.6 pinned 1a5fa60).
   CONCORD_REPO: concord-net/concord
-  CONCORD_REV: 1a5fa60285bc2a864a5cd539c55a81f13b31eba0
+  CONCORD_REV: 75f4014f32e149732979cf167485820199263400
   CONCORD_PRODUCT_NAME: FlClash-RS
   GO_VERSION: '1.27.3'
   CA_BUNDLE: cacert-2026-09-25.pem

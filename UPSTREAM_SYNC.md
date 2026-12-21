@@ -739,3 +739,21 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `--render-backup-preview` 覆盖未绑定、检查中、已连接、失败、窄窗口与各弹层；其更新卡片一段改为点击状态胶囊打开，修复 `564d677` 加入 Tailscale 卡片后预览从上次的卡片位置打开而断言失败的问题。
 - FlClash `v0.9.6:lib/views/about.dart`（buildLeading、_buildLinkItem、_buildMoreSection、_contributors，ConfigToggleItem / ConfigOptionsItem）→ `ui/app.slint` 第 13 页。`ListRow.leading-style` 的 "tile" 为 40px 底块（Theme.side，圆角 12px 近似 AppShape.md 的超椭圆）加 20px 字形，填充图标时改用字形底板；"avatar" 为 40px 圆形头像；`trailing-glyph` 放 AppGlyphs.openExternal（`icons/link-out.svg`）。字形 autoCheckUpdate、updateChannel、code、layers、openExternal 按 `lib/ui/icons/app_glyphs.dart` 写成 `ui/icons/*.svg`，忽略顶点圆角；色调按 `glyph_tones.dart`。图标底块行的最小高度取 listTwoLineRowHeight。
 - 更多：本程序仓库、原版与内核 Concord（`src/worker.rs` open-link "core"）；原版列出的 prism_ui（本程序用 Slint）与 Telegram 群不列。
+
+## v0.9.7 跟进计划（2026-12-21）
+
+用户 2026-12-21 决定：`port/upstream-096` 的跟进目标由 v0.9.6 改为 v0.9.7（`d488ab6`，2026-12-21 发布，相对 v0.9.6 共 124 个提交）。v0.9.7 固定 Concord `75f4014`（v0.9.6 为 `1a5fa60`，其间 100 个提交）与 Prism `c661c80`（v0.9.6 为 `be311026`）。v0.9.6 未完成的条目并入以下各段，按 v0.9.7 源码核对。
+
+内核接口变化（`schema/api.json`，版本号仍为 1）：
+- `config.apply` 改为必填 `source`，取 `whole`（整份文件，带 selection / options / host / tailscaleInbound）、`compose`（配方：source 路径、script、providers、patch 操作，由内核组装、执行脚本并检查）、`fallback`（内置默认，附原因）或 `replay`（重放上次接受并保存的 apply）之一；结果新增 `compose` 报告与已保存配置的 `digest`。原先不带 profile 的整份下发对应 `whole`。
+- 新增 `config.compose`、`profile.preview`；移除 `config.read`、`profile.build`、`profile.outbounds`（本程序未使用）。
+- `probe.outboundIp` 新增 `reuse` 参数与结果的 `route` / `reused`：路由未变时内核直接答复沿用，对应原版 aa3ad92 / 682a15d。
+- 内核侧：配置应用失败时拒绝所有连接（不再直连）；规则或映射出口指向不存在的节点时拒绝配置；脚本执行后按来源权限移除不受信任的入站；Tailscale 入站端口（`tailscaleInbound`）。
+
+顺序：
+1. 内核：`.github/workflows/concord.yml` 已改为编译 `75f4014`（2026-12-21）。在适配层改好之前不要发版：`release.yml` 会打包新内核，而当前 `src/concord_host.rs:apply` 仍按旧接口下发。编译后先以 `whole` 适配 `config.apply`、`probe.outboundIp` 的 reuse，用真实内核跑完整测试，再更新 `core/CONCORD-NOTICE.md`。
+2. 配置配方（`beb879f` lib/common/recipe.dart、core_api.dart ComposeProfile / FallbackProfile，`ad05e2a` 保存并重放，`16ffb0a` 脚本后的来源权限）：评估把本程序在 Rust 侧的配置组装改为向内核提交配方。范围大，先单独核对再动。
+3. 原版行为修复：TUN / 系统代理开启失败的原因与开关保留（`8817fa5`、`1d506f1`、`4b96085`）、助手的防火墙放行（`289548f`）、追加系统 DNS 与 nameserver 覆写（`38c1140`、`f3cf8dc`）、默认用户代理（`4324c74`）、规则目标从配置中选择并拒绝缺失目标（`ed78bb8`、`66b7bab`、`0431d73`）、网络变化检测（`250ac34`、`eebd621`，需对照本程序实现）。
+4. Tailscale：入站端口（`e143ebd`）、按需运行挂起时显示已暂停（`49bab1c`）、MagicDNS 设备名（`02daac7`、`9bccdbd`、`15f367d`）、规则中的 TAILSCALE 策略（`2aafd4b`）。
+5. 界面（Prism `c661c80`）：分组页与弹层统一节容器、首节位置与节标题按钮（`023c271`、`26ac39c`、`3206c68`）、工具页按内核 / MITM / 设置分组（`be46fcc`）、主题页字体与样式说明及预设调整（`98b200b`、`d7b30a4`、`3c28939`）、仪表盘出口国旗翻转与配置卡对齐（`1f42f39`、`e5e810b`、`f00ba23`）、流量统计切换动画（`3346d4c`、`bf5610b`、`be88ed1`）、顶栏打开配置资源（`8fbbe3a`）。下拉刷新、液态玻璃、Android / macOS / Linux / 电视端改动不适用；MITM 模块相关（`b3bab92`、`4ef1b1e`）仍随 MITM 暂缓。
+
