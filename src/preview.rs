@@ -7961,6 +7961,20 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         frame(&app, &surface, dir, "dashboard-profile-stats")?;
         dash.set_usage_present(present);
     }
+    // current_outbound_exit.dart (v0.9.7): the round flag at rest, then
+    // turning on its globe to another country, and the unknown mark.
+    frame(&app, &surface, dir, "dashboard-exit-flag")?;
+    for (name, seconds) in [("rising", 0.12), ("edge", 0.24), ("over", 0.4), ("settling", 0.7)] {
+        crate::exit_flag::preview_turn(&app, "hk", "jp", seconds);
+        frame(&app, &surface, dir, &format!("dashboard-exit-turn-{name}"))?;
+    }
+    app.set_dark(true);
+    crate::exit_flag::preview_turn(&app, "hk", "jp", 0.4);
+    frame(&app, &surface, dir, "dashboard-exit-turn-dark")?;
+    app.set_dark(false);
+    crate::exit_flag::show(&app, crate::exit_flag::ExitFlag::Unknown);
+    frame(&app, &surface, dir, "dashboard-exit-unknown")?;
+    crate::exit_flag::show(&app, crate::exit_flag::ExitFlag::Country("hk".into()));
     surface.set_size(PhysicalSize::new(1440, 960));
 
     // memory_trend.dart: the memory card drawing its last readings in the

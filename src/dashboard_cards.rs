@@ -380,10 +380,6 @@ fn start_glyph(progress: f32) -> Image {
     };
     svg(24.0, 24.0, &format!(r##"<path transform="rotate({} 12 12)" d="{path}" fill="#000" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/>"##, 90.0 * progress))
 }
-fn badge_shape(turns: f32) -> Image {
-    let path = path_of(include_str!("../ui/icons/shape-clover4.svg"));
-    svg(100.0, 100.0, &format!(r#"<path transform="rotate({} 50 50)" d="{path}"/>"#, turns.fract() * 360.0))
-}
 
 /// The cookie behind the start button, cut to the card's end corners.
 fn decoration(width: f32, height: f32, radius: f32, density: i32, running: f32) -> Image {
@@ -532,6 +528,7 @@ pub fn apply_live(window: &AppWindow, s: &Snapshot) {
     dash.set_ip(outbound.ip.as_str().into());
     dash.set_country(outbound.country.to_ascii_uppercase().into());
     dash.set_ip_failed(outbound.ip.is_empty() && outbound.phase == Phase::Failed);
+    crate::exit_flag::show(window, crate::exit_flag::ExitFlag::of(&outbound.country, !outbound.ip.is_empty(), outbound.phase == Phase::Failed));
     dash.set_ip_checking(outbound.phase == Phase::Probing || waiting);
     dash.set_ip_loading(s.connected && if outbound.ip.is_empty() { outbound.phase != Phase::Failed } else { waiting });
     dash.set_ip_type(known.map(|q| q.kind.label()).unwrap_or_default().into());
@@ -824,7 +821,6 @@ pub fn install(window: &AppWindow, run: impl Fn(&str, Vec<String>) + 'static) {
     dash.on_bloom_layer(bloom_layer);
     dash.on_glow(glow);
     dash.on_start_glyph(start_glyph);
-    dash.on_badge_shape(badge_shape);
     dash.on_wave(wave);
     let weak = window.as_weak();
     dash.on_flag_present(move |text| weak.upgrade().is_some_and(|w| w.global::<FlagIcons>().invoke_present(text)));

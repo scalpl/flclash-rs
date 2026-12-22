@@ -37,6 +37,8 @@ mod concord_ipc;
 mod event_core;
 mod field_list;
 mod filters;
+mod circle_flags;
+mod exit_flag;
 mod flag_assets;
 mod flags;
 mod connection_detail;

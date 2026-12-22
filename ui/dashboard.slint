@@ -135,7 +135,7 @@ export global Dash {
     // The last int is the density: 0 standard, 1 compact, 2 mobile.
     pure callback decoration(float, float, float, int, float) -> image;
     // current_outbound.dart _MorphPainter and AppGlyphs.playPause, by how far
-    // they are toward running; the clover by its turns.
+    // they are toward running.
     pure callback start-shape(float) -> image;
     // The bloom style: a layer's opening at a time and delay, and the card's
     // light at its width, height, corner, button centre from the end, resting
@@ -146,7 +146,10 @@ export global Dash {
     in property <bool> status-classic;
     in property <bool> status-exit: true;
     pure callback start-glyph(float) -> image;
-    pure callback badge-shape(float) -> image;
+    // current_outbound_exit.dart _CountryBadge: src/exit_flag.rs draws the
+    // flag; 0 a skeleton, 1 the flag, 2 the unknown mark.
+    in property <image> exit-flag;
+    in property <int> exit-flag-state;
     pure callback wave(float, float, bool) -> image;
     pure callback flag-present(string) -> bool;
     pure callback flag(string) -> image;
@@ -316,7 +319,6 @@ export component OutboundCard inherits CardSurface {
     property <string> ip-type: root.preview ? "" : Dash.ip-type;
     property <string> ip-level: root.preview ? "" : Dash.ip-level;
     property <string> organization: root.preview ? "" : Dash.organization;
-    property <string> country: root.preview ? "" : Dash.country;
     property <float> s: Appearance.text-scale;
     property <float> morph: root.active ? 1 : 0;
     animate morph { duration: 450ms; easing: ease-out-back; }
@@ -370,26 +372,39 @@ export component OutboundCard inherits CardSurface {
                         accessible-role: button; accessible-label: @tr("重试");
                         accessible-action-default => { if badge-touch.enabled && !root.preview { Dash.tool("dashboard-check", "ip", "", ""); } }
                         property <ElasticState> elastic: Motion.elastic[1];
-                        // A clover looks the same every quarter turn, so it
-                        // stops on the next.
-                        property <bool> checking: Dash.ip-checking;
-                        property <bool> spinning: false;
-                        property <duration> began;
-                        property <float> rest;
-                        changed checking => {
-                            if self.checking { self.began = animation-tick(); self.rest = 1000000; self.spinning = true; }
-                            else if self.spinning { self.rest = ceil((animation-tick() - self.began) / 1.5s * 4) / 4; }
-                        }
-                        property <float> turns: self.spinning ? min((animation-tick() - self.began) / 1.5s, self.rest) : 0;
-                        Timer { interval: 375ms; running: badge.spinning && !badge.checking; triggered => { badge.spinning = false; } }
-                        Image {
+                        // 0 a skeleton, 1 the flag, 2 the unknown mark.
+                        property <int> state: root.preview ? 2 : Dash.exit-flag-state;
+                        property <color> ink: root.active ? Colors.text : Colors.muted;
+                        Rectangle {
                             width: parent.width * badge.elastic.scale-x; height: parent.height * badge.elastic.scale-y;
                             x: (parent.width - self.width) / 2 + badge.elastic.x * 1px; y: (parent.height - self.height) / 2 + badge.elastic.y * 1px;
-                            source: Dash.badge-shape(badge.turns);
-                            colorize: badge-touch.has-hover && badge-touch.enabled ? LiveColors.inset.darker(0.08) : LiveColors.inset;
+                            if badge.state == 0: Rectangle { border-radius: self.height / 2; background: LiveColors.inset; }
+                            // _UnknownCountry under _MarkShadow.
+                            if badge.state == 2: Rectangle {
+                                border-radius: self.height / 2; background: LiveColors.inset;
+                                drop-shadow-color: Colors.dark ? #0000005c : #00000024; drop-shadow-blur: 10px; drop-shadow-offset-y: 4px;
+                                Rectangle {
+                                    border-radius: self.height / 2; background: LiveColors.inset;
+                                    drop-shadow-color: Colors.dark ? #00000036 : #00000014; drop-shadow-blur: 2px; drop-shadow-offset-y: 1px;
+                                    Image { width: parent.width * 0.42; height: self.width; source: @image-url("icons/proxies.svg"); colorize: badge.ink; }
+                                }
+                            }
+                            // _CircleFlag and FlagGlobePainter: drawn in
+                            // src/exit_flag.rs half a side beyond the badge.
+                            if badge.state == 1: Image {
+                                x: -parent.width / 2; y: -parent.height / 2; width: parent.width * 2; height: parent.height * 2;
+                                source: Dash.exit-flag; image-fit: fill;
+                            }
+                            Rectangle { border-radius: self.height / 2; background: badge-touch.has-hover && badge-touch.enabled ? badge.ink.with-alpha(0.08) : transparent; }
                         }
-                        if root.country == "": Image { width: parent.width * 0.42; height: self.width; source: @image-url("icons/proxies.svg"); colorize: root.active ? Colors.text : Colors.muted; }
-                        if root.country != "": Text { text: root.country; color: root.active ? Colors.text : Colors.muted; font-size: 13px * root.s; font-weight: 600; }
+                        // The ActivityIndicator around the flag while the exit
+                        // is checked again.
+                        if Dash.ip-checking && badge.state != 0: TurningIcon {
+                            property <length> ring: (parent.width / 2 + 6px) * 2 * 24 / 20;
+                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                            width: self.ring; height: self.ring;
+                            kind: "spinner"; colorize: Colors.accent; turn: mod(animation-tick(), 1s) / 1s * 360deg;
+                        }
                         badge-touch := TouchArea { enabled: root.active && !Dash.ip-checking && !root.preview; mouse-cursor: pointer;
                             pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(1, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
                             moved => { Motion.press(1, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }

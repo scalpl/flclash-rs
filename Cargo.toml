@@ -34,6 +34,9 @@ url = "2"
 tokio = { version = "=1.54.1", features = ["rt", "time", "net"] }
 flate2 = "=1.1.10"
 chrono = "=0.4.45"
+# exit_flag.rs: the exit flag rasterized for its turn on a sphere; the
+# version Slint already builds.
+resvg = { version = "=0.48.1", default-features = false }
 qrcode = { version = "=0.14.1", default-features = false, features = ["svg"] }
 # app_links.rs: the profile link in a picture of a QR code.
 rqrr = { version = "=0.11.0", default-features = false }
