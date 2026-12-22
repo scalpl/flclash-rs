@@ -63,6 +63,7 @@ mod link_import;
 mod resources;
 mod network;
 mod network_error;
+mod network_watch;
 mod on_demand;
 mod on_demand_ui;
 mod appearance;
@@ -806,10 +807,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let worker_quit = quit.clone();
     let tray_dir = store.dir.clone();
     configuration_ui::install_rule_search(&window);
-    // connectivity_manager.dart: each settled network change wakes the worker.
+    // connectivity_manager.dart: each settled network change wakes the
+    // worker, with the default uplink for application.dart's report.
     let network_tx = command_tx.clone();
-    on_demand::listen(move || {
-        let _ = network_tx.try_send(Command::Tool("on-demand-network".into(), Vec::new()));
+    network_watch::listen(move |state| {
+        let _ = network_tx.try_send(Command::Tool("on-demand-network".into(), state.uplink.into_iter().collect()));
     });
     on_demand_ui::install(&window);
     let cards_tx = command_tx.clone();

@@ -510,6 +510,8 @@ struct Worker {
     /// setup_tun.dart TunDisabled (v0.9.7 4b96085, 8817fa5): TUN authorization failed
     /// in this run. The saved switch stays; the core runs without TUN until asked again.
     tun_denied: bool,
+    /// CoreAction._lastNetwork: the uplink of the last network report.
+    last_uplink: Option<Option<String>>,
     /// What the current suspension parked; None when not parked.
     on_demand_park: Option<crate::on_demand::Park>,
     on_demand_request: Option<mpsc::Receiver<crate::on_demand::Permission>>,
@@ -665,6 +667,7 @@ pub fn run(
         tailnet_exit: None,
         on_demand: Default::default(),
         tun_denied: false,
+        last_uplink: None,
         on_demand_park: None,
         on_demand_request: None,
         on_demand_asked: false,
@@ -2629,6 +2632,24 @@ impl Worker {
         }
     }
 
+    /// application.dart's connectivity handler and
+    /// CoreAction.reportNetworkChange: every settled change reaches the
+    /// running core, and only another default uplink resets its connections.
+    fn report_network_change(&mut self, uplink: &str) {
+        let uplink = (!uplink.is_empty()).then_some(uplink);
+        let last = self.last_uplink.replace(uplink.map(str::to_owned));
+        if self.child.is_none() || !self.connected {
+            return;
+        }
+        let Some(core) = &self.native else {
+            return;
+        };
+        let changed = crate::network_watch::interface_changed(last.as_ref(), uplink);
+        if let Err(error) = core.report_network_change(changed) {
+            eprintln!("reportNetworkChange error: {error:#}");
+        }
+    }
+
     /// connectivity_manager.dart _updateSsid, LocationPermissions.refresh
     /// and system.dart suspend: the SSID is read only on Wi-Fi with
     /// something excluded.
@@ -3145,6 +3166,7 @@ impl Worker {
             }
             // connectivity_manager.dart: the watcher's settled network change.
             "on-demand-network" => {
+                self.report_network_change(a);
                 self.refresh_on_demand()?;
                 return Ok(());
             }

@@ -427,6 +427,13 @@ mod windows {
             Ok(())
         }
 
+        /// rpc_core_api.dart updateNetwork: another uplink resets the
+        /// network, anything else takes the soft path.
+        pub fn update_network(&self, interface_changed: bool) -> Result<()> {
+            self.0.core.call("network.update", json!({"interfaceChanged": interface_changed}))?;
+            Ok(())
+        }
+
         /// Takes effect with the next apply, as the core reads it from there only.
         pub fn set_tailscale_inbound(&self, inbound: Value) {
             if let Ok(mut current) = self.0.tailscale_inbound.lock() {
@@ -989,6 +996,25 @@ mod tests {
         host.child.kill().unwrap();
         host.child.wait().unwrap();
         let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "isolated Concord controller on an ephemeral loopback port"]
+    fn a_network_change_reaches_the_core_both_ways() -> anyhow::Result<()> {
+        let Some(executable) = executable() else { return Ok(()) };
+        let home = std::env::temp_dir().join(format!("flclash-rs-network-{}", std::process::id()));
+        std::fs::create_dir_all(&home)?;
+        let endpoint = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?);
+        let runtime = home.join("runtime.yaml");
+        std::fs::write(&runtime, "proxies: []\nrules: ['MATCH,DIRECT']\n")?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, Value::Null, json!({}), 2000, false)?;
+        let result = host.client.report_network_change(false).and_then(|_| host.client.report_network_change(true));
+        drop(host.client);
+        host.child.kill()?;
+        host.child.wait()?;
+        std::fs::remove_dir_all(home)?;
+        result
     }
 
     #[cfg(windows)]

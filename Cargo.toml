@@ -54,7 +54,7 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]
 # FlClash's system proxy (src/system_proxy/windows.rs) is written against 0.61.
-windows-sys-061 = { package = "windows-sys", version = "=0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_Graphics_Gdi", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_Rras", "Win32_NetworkManagement_WiFi", "Win32_Networking_WinInet", "Win32_Networking_WinSock", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_Globalization", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys-061 = { package = "windows-sys", version = "=0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_Graphics_Gdi", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_Rras", "Win32_NetworkManagement_WiFi", "Win32_Networking_WinInet", "Win32_Networking_WinSock", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_WindowsProgramming", "Win32_Globalization", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # on_demand.rs: rust_api wifi/windows.rs (Wi-Fi access consent from Windows 11 24H2).
 windows = { version = "0.62", features = ["Devices_WiFi", "Foundation", "Security_Authorization_AppCapabilityAccess"] }
 global-hotkey = "=0.8.0"

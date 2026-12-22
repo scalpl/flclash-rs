@@ -1,8 +1,7 @@
 //! views/config/on_demand.dart, manager/connectivity_manager.dart and
 //! providers/state/system.dart:suspend. The Wi-Fi SSID reader and the network
-//! watcher are rust_api's `wifi/windows.rs` and `network/windows.rs` (with
-//! `network/mod.rs`'s settling), driven by the worker instead of a Dart
-//! stream.
+//! watcher are rust_api's `wifi/windows.rs` and `network/` (see
+//! `network_watch`), driven by the worker instead of a Dart stream.
 use anyhow::{bail, Result};
 
 /// InputDialog maxLength for an SSID.
@@ -108,15 +107,15 @@ pub struct Park {
     pub ports: bool,
 }
 
-/// api/network.dart NetworkState.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NetworkState {
-    pub wifi: bool,
-    pub vpn: bool,
-}
+/// api/network.dart NetworkState, now read by `network_watch`.
+pub use crate::network_watch::NetworkState;
 
 #[cfg(windows)]
-pub use self::windows::{check_permission, network_state, request_permission, ssid, watch};
+pub use self::windows::{check_permission, request_permission, ssid};
+
+pub fn network_state() -> Option<NetworkState> {
+    crate::network_watch::state()
+}
 
 #[cfg(not(windows))]
 pub fn ssid() -> Result<Option<String>, String> {
@@ -130,83 +129,19 @@ pub fn check_permission() -> Permission {
 pub fn request_permission() -> Permission {
     Permission::Granted
 }
-#[cfg(not(windows))]
-pub fn network_state() -> Option<NetworkState> {
-    None
-}
-#[cfg(not(windows))]
-pub fn watch(_: impl Fn() + Send + 'static) {}
-
-/// network/mod.rs: one switch reaches the OS as a burst of notifications,
-/// reported once it goes quiet (or after a second).
-const QUIET: std::time::Duration = std::time::Duration::from_millis(300);
-const MAX_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
-
-fn settle(receiver: &std::sync::mpsc::Receiver<()>, quiet: std::time::Duration, max: std::time::Duration) -> bool {
-    use std::sync::mpsc::RecvTimeoutError;
-    let deadline = std::time::Instant::now() + max;
-    loop {
-        let wait = quiet.min(deadline.saturating_duration_since(std::time::Instant::now()));
-        if wait.is_zero() {
-            return true;
-        }
-        match receiver.recv_timeout(wait) {
-            Ok(()) => {}
-            Err(RecvTimeoutError::Timeout) => return true,
-            Err(RecvTimeoutError::Disconnected) => return false,
-        }
-    }
-}
-
-/// Starts the watcher thread; `changed` runs once per settled burst.
-pub fn listen(changed: impl Fn() + Send + 'static) -> Option<()> {
-    let (sender, receiver) = std::sync::mpsc::channel::<()>();
-    let notify = std::sync::Mutex::new(sender);
-    watch(move || {
-        if let Ok(sender) = notify.lock() {
-            let _ = sender.send(());
-        }
-    });
-    std::thread::Builder::new()
-        .name("network-watch".into())
-        .spawn(move || {
-            while receiver.recv().is_ok() {
-                if !settle(&receiver, QUIET, MAX_DELAY) {
-                    return;
-                }
-                changed();
-            }
-        })
-        .ok()
-        .map(|_| ())
-}
-
 #[cfg(windows)]
 mod windows {
-    use super::{NetworkState, Permission};
-    use std::collections::{HashMap, HashSet};
+    use super::Permission;
     use std::ffi::{c_void, CStr};
     use std::ptr::{null, null_mut};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Mutex, OnceLock};
+    use std::sync::OnceLock;
     use windows_sys_061::core::GUID;
-    use windows_sys_061::Win32::Foundation::{
-        ERROR_ACCESS_DENIED, ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS, HANDLE, HMODULE,
-    };
-    use windows_sys_061::Win32::NetworkManagement::IpHelper::{
-        FreeMibTable, GetAdaptersAddresses, GetIpForwardTable2, GetIpInterfaceEntry, GetIpInterfaceTable,
-        MibAddInstance, MibDeleteInstance, NotifyIpInterfaceChange, NotifyRouteChange2,
-        NotifyUnicastIpAddressChange, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER,
-        GAA_FLAG_SKIP_FRIENDLY_NAME, GAA_FLAG_SKIP_MULTICAST, GAA_FLAG_SKIP_UNICAST,
-        IP_ADAPTER_ADDRESSES_LH, MIB_IPFORWARD_ROW2, MIB_IPFORWARD_TABLE2, MIB_IPINTERFACE_ROW,
-        MIB_IPINTERFACE_TABLE, MIB_NOTIFICATION_TYPE, MIB_UNICASTIPADDRESS_ROW,
-    };
-    use windows_sys_061::Win32::NetworkManagement::Ndis::IfOperStatusUp;
+    use windows_sys_061::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, HANDLE, HMODULE};
     use windows_sys_061::Win32::NetworkManagement::WiFi::{
         wlan_interface_state_connected, wlan_intf_opcode_current_connection, WLAN_API_VERSION_2_0,
         WLAN_CONNECTION_ATTRIBUTES, WLAN_INTERFACE_INFO_LIST, WLAN_INTF_OPCODE, WLAN_OPCODE_VALUE_TYPE,
     };
-    use windows_sys_061::Win32::Networking::WinSock::AF_UNSPEC;
     use windows_sys_061::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 
     // ---- wifi/windows.rs ----
@@ -377,170 +312,11 @@ mod windows {
 
     // ---- network/windows.rs ----
 
-    const IF_TYPE_PPP: u32 = 23;
-    const IF_TYPE_IEEE80211: u32 = 71;
-    const IF_TYPE_TUNNEL: u32 = 131;
-
-    /// An adapter counts once it is up and holds a default route; Wi-Fi and
-    /// the tunnel and PPP types are the ones reported as wifi and vpn.
-    pub fn network_state() -> Option<NetworkState> {
-        let routed = default_route_interfaces()?;
-        let mut state = NetworkState::default();
-        for (if_type, luid) in up_adapters()? {
-            if !routed.contains(&luid) {
-                continue;
-            }
-            state.wifi |= if_type == IF_TYPE_IEEE80211;
-            state.vpn |= matches!(if_type, IF_TYPE_PPP | IF_TYPE_TUNNEL);
-        }
-        Some(state)
-    }
-
-    fn default_route_interfaces() -> Option<HashSet<u64>> {
-        let mut table: *mut MIB_IPFORWARD_TABLE2 = null_mut();
-        // SAFETY: the table is read within its entry count and freed once.
-        unsafe {
-            if GetIpForwardTable2(AF_UNSPEC, &mut table) != ERROR_SUCCESS {
-                return None;
-            }
-            let rows = std::slice::from_raw_parts((*table).Table.as_ptr(), (*table).NumEntries as usize);
-            let interfaces = rows
-                .iter()
-                .filter(|row| row.DestinationPrefix.PrefixLength == 0)
-                .map(|row| row.InterfaceLuid.Value)
-                .collect();
-            FreeMibTable(table.cast());
-            Some(interfaces)
-        }
-    }
-
-    fn up_adapters() -> Option<Vec<(u32, u64)>> {
-        let flags = GAA_FLAG_SKIP_UNICAST
-            | GAA_FLAG_SKIP_ANYCAST
-            | GAA_FLAG_SKIP_MULTICAST
-            | GAA_FLAG_SKIP_DNS_SERVER
-            | GAA_FLAG_SKIP_FRIENDLY_NAME;
-        let mut size = 16 * 1024u32;
-        let mut buffer: Vec<u64> = Vec::new();
-        for _ in 0..4 {
-            buffer.resize((size as usize).div_ceil(8), 0);
-            let first = buffer.as_mut_ptr().cast::<IP_ADAPTER_ADDRESSES_LH>();
-            // SAFETY: `buffer` is 8-byte aligned and `size` bytes long.
-            let status = unsafe { GetAdaptersAddresses(u32::from(AF_UNSPEC), flags, null(), first, &mut size) };
-            if status == ERROR_BUFFER_OVERFLOW {
-                continue;
-            }
-            if status != ERROR_SUCCESS {
-                return None;
-            }
-            let mut adapters = Vec::new();
-            let mut adapter = first.cast_const();
-            // SAFETY: the list lives in `buffer` and ends with a null `Next`.
-            while let Some(current) = unsafe { adapter.as_ref() } {
-                if current.OperStatus == IfOperStatusUp {
-                    adapters.push((current.IfType, unsafe { current.Luid.Value }));
-                }
-                adapter = current.Next;
-            }
-            return Some(adapters);
-        }
-        None
-    }
-
-    type Notify = Box<dyn Fn() + Send + Sync>;
-
-    unsafe fn notify(context: *const c_void) {
-        (unsafe { &*context.cast::<Notify>() })();
-    }
-
-    fn added_or_removed(kind: MIB_NOTIFICATION_TYPE) -> bool {
-        kind == MibAddInstance || kind == MibDeleteInstance
-    }
-
-    /// A pulled cable leaves the adapter's address and default route in
-    /// place and only clears its `Connected` flag.
-    static CONNECTED: Mutex<Option<HashMap<(u64, u16), bool>>> = Mutex::new(None);
-
-    fn seed_connected() {
-        let mut table: *mut MIB_IPINTERFACE_TABLE = null_mut();
-        let rows = unsafe {
-            if GetIpInterfaceTable(AF_UNSPEC, &mut table) != ERROR_SUCCESS {
-                return;
-            }
-            let rows: HashMap<(u64, u16), bool> =
-                std::slice::from_raw_parts((*table).Table.as_ptr(), (*table).NumEntries as usize)
-                    .iter()
-                    .map(|row| ((row.InterfaceLuid.Value, row.Family), row.Connected))
-                    .collect();
-            FreeMibTable(table.cast());
-            rows
-        };
-        if let Ok(mut connected) = CONNECTED.lock() {
-            *connected = Some(rows);
-        }
-    }
-
-    fn connected_changed(row: &MIB_IPINTERFACE_ROW, kind: MIB_NOTIFICATION_TYPE) -> bool {
-        let key = (unsafe { row.InterfaceLuid.Value }, row.Family);
-        let Ok(mut connected) = CONNECTED.lock() else {
-            return true;
-        };
-        let connected = connected.get_or_insert_with(HashMap::new);
-        if kind == MibDeleteInstance {
-            connected.remove(&key);
-            return true;
-        }
-        let mut entry: MIB_IPINTERFACE_ROW = unsafe { std::mem::zeroed() };
-        entry.Family = row.Family;
-        entry.InterfaceLuid = row.InterfaceLuid;
-        entry.InterfaceIndex = row.InterfaceIndex;
-        if unsafe { GetIpInterfaceEntry(&mut entry) } != ERROR_SUCCESS {
-            return kind == MibAddInstance;
-        }
-        connected.insert(key, entry.Connected) != Some(entry.Connected) || kind == MibAddInstance
-    }
-
-    unsafe extern "system" fn interface_changed(context: *const c_void, row: *const MIB_IPINTERFACE_ROW, kind: MIB_NOTIFICATION_TYPE) {
-        if unsafe { row.as_ref() }.is_some_and(|row| connected_changed(row, kind)) {
-            unsafe { notify(context) };
-        }
-    }
-
-    unsafe extern "system" fn address_changed(context: *const c_void, _row: *const MIB_UNICASTIPADDRESS_ROW, kind: MIB_NOTIFICATION_TYPE) {
-        if added_or_removed(kind) {
-            unsafe { notify(context) };
-        }
-    }
-
-    /// A metric change on a default route can move the default to another
-    /// adapter, so every notification about one counts.
-    unsafe extern "system" fn route_changed(context: *const c_void, row: *const MIB_IPFORWARD_ROW2, _kind: MIB_NOTIFICATION_TYPE) {
-        if unsafe { row.as_ref() }.is_some_and(|row| row.DestinationPrefix.PrefixLength == 0) {
-            unsafe { notify(context) };
-        }
-    }
-
-    /// The three registrations live for the process and call back on system
-    /// threads, which only hand a signal to the watcher.
-    pub fn watch(changed: impl Fn() + Send + Sync + 'static) {
-        seed_connected();
-        let notifier: &'static Notify = Box::leak(Box::new(Box::new(changed) as Notify));
-        let context = (notifier as *const Notify).cast::<c_void>();
-        let mut handle: HANDLE = null_mut();
-        // SAFETY: the callbacks match the documented signatures and the
-        // context outlives every registration.
-        unsafe {
-            NotifyIpInterfaceChange(AF_UNSPEC, Some(interface_changed), context, false, &mut handle);
-            NotifyUnicastIpAddressChange(AF_UNSPEC, Some(address_changed), context, false, &mut handle);
-            NotifyRouteChange2(AF_UNSPEC, Some(route_changed), context, false, &mut handle);
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
 
     #[test]
     fn the_ssid_list_edits_as_upstream() {
@@ -558,24 +334,6 @@ mod tests {
         assert!(!suspended(&list, Some("Cafe")) && !suspended(&list, None));
         assert!(validate(&list).is_ok());
         assert!(validate(&["a".into(), "a".into()]).is_err());
-    }
-
-    #[test]
-    fn a_burst_settles_once_quiet_or_at_the_cap() {
-        let (sender, receiver) = std::sync::mpsc::channel();
-        let started = Instant::now();
-        let burst = std::thread::spawn(move || {
-            for _ in 0..5 {
-                sender.send(()).unwrap();
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            sender
-        });
-        assert!(settle(&receiver, Duration::from_millis(80), Duration::from_secs(5)));
-        assert!(started.elapsed() >= Duration::from_millis(160));
-        let sender = burst.join().unwrap();
-        drop(sender);
-        assert!(!settle(&receiver, Duration::from_millis(50), Duration::from_secs(1)));
     }
 
     #[cfg(windows)]

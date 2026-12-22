@@ -278,6 +278,16 @@ mod windows {
                 client.set_tailscale_inbound(inbound);
             }
         }
+        /// CoreAction.reportNetworkChange. The Go core (v0.9.5) takes every
+        /// desktop change as `network.changed` (clears DNS, moves the route
+        /// epoch) and has no reset for the desktop; Concord's
+        /// `network.update` resets only for another uplink.
+        pub fn report_network_change(&self, interface_changed: bool) -> Result<()> {
+            match self {
+                Client::Concord(client) => client.update_network(interface_changed),
+                Client::Go(_) => self.call("network.changed", json!({})).map(|_| ()),
+            }
+        }
         pub fn is_concord(&self) -> bool {
             matches!(self, Client::Concord(_))
         }
