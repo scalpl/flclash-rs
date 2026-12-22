@@ -801,11 +801,14 @@ component Stat inherits VerticalLayout {
     in property <string> label;
     in property <bool> compact;
     in property <bool> mobile;
+    // -1 start, 0 centre, 1 end.
+    in property <int> side;
     alignment: end;
-    // profiles.dart _ConfigStats item: each count centred over its label.
-    if root.value == "": Rectangle { height: 22px * Appearance.text-scale; min-width: 25px; Skeleton { x: (parent.width - 25px) / 2; width: 25px; } }
-    if root.value != "": Text { text: root.value; color: Colors.text; horizontal-alignment: center; font-size: (root.mobile ? 20px : root.compact ? 16px : 17px) * Appearance.text-scale; font-weight: 700; }
-    Small { text: root.label; horizontal-alignment: center; min-width: self.preferred-width; }
+    // profiles.dart _ConfigStats item: each count over its label, the outer
+    // ones kept to the card's edges (v0.9.7 f00ba232).
+    if root.value == "": Rectangle { height: 22px * Appearance.text-scale; min-width: 25px; Skeleton { x: root.side < 0 ? 0px : root.side > 0 ? parent.width - 25px : (parent.width - 25px) / 2; width: 25px; } }
+    if root.value != "": Text { text: root.value; color: Colors.text; horizontal-alignment: root.side < 0 ? left : root.side > 0 ? right : center; font-size: (root.mobile ? 20px : root.compact ? 16px : 17px) * Appearance.text-scale; font-weight: 700; }
+    Small { text: root.label; horizontal-alignment: root.side < 0 ? left : root.side > 0 ? right : center; min-width: self.preferred-width; }
 }
 
 component UsageMeter inherits VerticalLayout {
@@ -872,9 +875,9 @@ export component ProfileCard inherits CardSurface {
         // the middle between equal slots (0bc7400a).
         if Dash.profile-present && !Dash.usage-present: HorizontalLayout {
             spacing: 8px;
-            HorizontalLayout { horizontal-stretch: 1; alignment: start; Stat { value: Dash.group-count; label: @tr("策略组"); compact: root.compact; mobile: root.mobile; } }
+            HorizontalLayout { horizontal-stretch: 1; alignment: start; Stat { side: -1; value: Dash.group-count; label: @tr("策略组"); compact: root.compact; mobile: root.mobile; } }
             Stat { value: Dash.proxy-count; label: @tr("代理"); compact: root.compact; mobile: root.mobile; }
-            HorizontalLayout { horizontal-stretch: 1; alignment: end; Stat { value: Dash.rule-count; label: @tr("规则"); compact: root.compact; mobile: root.mobile; } }
+            HorizontalLayout { horizontal-stretch: 1; alignment: end; Stat { side: 1; value: Dash.rule-count; label: @tr("规则"); compact: root.compact; mobile: root.mobile; } }
         }
         if Dash.profile-present && Dash.usage-present: UsageMeter { compact: root.compact; mobile: root.mobile; }
     }

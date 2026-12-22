@@ -887,13 +887,15 @@ pub fn surfaces(seed: u32, dark: bool, style: ColorStyle, pure_black: bool) -> S
     }
 }
 
-/// common/constant.dart:defaultPrimaryColor.
-pub const DEFAULT_PRIMARY_COLOR: u32 = 0xFF00_7AFF;
+/// common/constant.dart:defaultPrimaryColor: the app icon's red (v0.9.7
+/// 3c28939b).
+pub const DEFAULT_PRIMARY_COLOR: u32 = 0xFFF4_4847;
 
-/// common/constant.dart:defaultPrimaryColors: iOS 27's system colours with
-/// the deeper blue, in the order of the macOS accent colours.
+/// common/constant.dart:defaultPrimaryColors: the app's own red, then iOS
+/// 27's system colours with the deeper blue, in the order of the macOS
+/// accent colours, without the system red that looks the same (d7b30a40).
 pub const DEFAULT_PRIMARY_COLORS: [u32; 8] =
-    [DEFAULT_PRIMARY_COLOR, 0xFFCB30E0, 0xFFFF2D55, 0xFFFF383C, 0xFFFF8D28, 0xFFFFCC00, 0xFF34C759, 0xFF8E8E93];
+    [DEFAULT_PRIMARY_COLOR, 0xFF007AFF, 0xFFCB30E0, 0xFFFF2D55, 0xFFFF8D28, 0xFFFFCC00, 0xFF34C759, 0xFF8E8E93];
 
 /// Color.hex: `#RRGGBB`, as upstream labels a swatch.
 pub fn hex(argb: u32) -> String {
@@ -1108,9 +1110,11 @@ mod tests {
         let grid = palette_grid();
         assert_eq!(grid.len(), GRID_COLUMNS * GRID_ROWS);
         assert_eq!((grid[0], grid[GRID_COLUMNS - 1]), (0xFFFFFFFF, 0xFF000000));
-        // HSVColor round trips the default blue: 211°, 100%, 100%.
-        let (h, s, v) = hsv_of(DEFAULT_PRIMARY_COLOR);
+        // HSVColor round trips the former default blue: 211°, 100%, 100%.
+        let (h, s, v) = hsv_of(0xFF007AFF);
         assert!((h - 211.29).abs() < 0.01 && s == 1.0 && v == 1.0, "{h}");
+        assert_eq!(from_hsv(h, s, v), 0xFF007AFF);
+        let (h, s, v) = hsv_of(DEFAULT_PRIMARY_COLOR);
         assert_eq!(from_hsv(h, s, v), DEFAULT_PRIMARY_COLOR);
         assert_eq!(hsv_of(0xFF808080).0, 0.0);
         assert_eq!(from_hsv(0.0, 0.0, 0.5), 0xFF808080);
@@ -1124,10 +1128,35 @@ mod tests {
         assert_eq!(from_hsl(240.0, 1.0, 0.25), 0xFF000080);
     }
 
+    /// ui/appearance.slint starts at the default colour's roles, which the
+    /// first frame and the offscreen previews show.
+    #[test]
+    fn appearance_defaults_are_the_default_colors() {
+        let slint = include_str!("../ui/appearance.slint");
+        let read = |name: &str| {
+            let at = slint.find(&format!("property <color> {name}: #")).unwrap_or_else(|| panic!("{name}"));
+            let hex = &slint[at..].split('#').nth(1).unwrap()[..6];
+            0xFF00_0000 | u32::from_str_radix(hex, 16).unwrap()
+        };
+        let mut wrong = Vec::new();
+        for dark in [false, true] {
+            let side = if dark { "dark" } else { "light" };
+            let a = seeded(DEFAULT_PRIMARY_COLOR, dark, ColorStyle::Vivid);
+            let s = surfaces(DEFAULT_PRIMARY_COLOR, dark, ColorStyle::Vivid, false);
+            for (role, want) in [("accent", a.primary), ("on-accent", a.on_primary), ("container", a.primary_container), ("page", s.page), ("card", s.card), ("side", s.side), ("border", s.border), ("text", s.text), ("muted", s.muted)] {
+                let name = format!("{role}-{side}");
+                if read(&name) != want {
+                    wrong.push(format!("{name}: {}", hex(want).to_lowercase()));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("; "));
+    }
+
     #[test]
     fn hex_labels_and_parses() {
-        assert_eq!(hex(DEFAULT_PRIMARY_COLOR), "#007AFF");
-        assert_eq!(parse_hex("#007aff"), Some(DEFAULT_PRIMARY_COLOR));
+        assert_eq!(hex(DEFAULT_PRIMARY_COLOR), "#F44847");
+        assert_eq!(parse_hex("#f44847"), Some(DEFAULT_PRIMARY_COLOR));
         assert_eq!(parse_hex("fc0"), None);
         assert_eq!(parse_hex("12345"), None);
         assert!(is_dark(DEFAULT_PRIMARY_COLOR));

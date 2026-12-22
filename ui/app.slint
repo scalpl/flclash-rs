@@ -1272,6 +1272,17 @@ component ProxyPane inherits VerticalLayout {
 
 
 export { Motion, DockCell, ElasticState, CardSort, FlowRect, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+// theme_summary.dart capsule: a glyph and a footnote in a raised pill.
+component ThemeCapsule inherits Rectangle {
+    in property <string> text;
+    height: row.preferred-height; width: row.preferred-width;
+    border-radius: self.height / 2; background: Theme.card;
+    row := HorizontalLayout { padding-left: 12px; padding-right: 12px; padding-top: 9px; padding-bottom: 9px; spacing: 7px;
+        VerticalLayout { alignment: center; @children }
+        Text { text: root.text; color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
 export component AppWindow inherits Window {
     // WindowCaptionController.togglePin: for this run only.
     in-out property <bool> window-pinned;
@@ -1287,7 +1298,7 @@ export component AppWindow inherits Window {
     in property <string> theme-color-style-label: "鲜明";
     in property <bool> theme-colors-default: true;
     // _handleAdd: the sheet starts from the chosen colour, or the system's.
-    in property <string> theme-add-hex: "007AFF";
+    in property <string> theme-add-hex: "F44847";
     // src/theme_sketch.rs: a drawing in a seed colour, style and pure black.
     pure callback theme-sketch(string, string, string, bool, bool) -> image;
     pure callback theme-hex-valid(string) -> bool;
@@ -3320,9 +3331,16 @@ export component AppWindow inherits Window {
                 VerticalLayout { padding-bottom: root.foot; width: theme-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     // ThemeLivePreview: the home page as these settings draw it; its
                     // destinations switch the sketched page.
-                    Card { height: 366px;
-                        phone := Rectangle { x: (parent.width - 168px) / 2; y: 24px; width: 168px; height: 317.333px; clip: true; background: Theme.page;
+                    // theme_summary.dart ThemeSummary (v0.9.7 98b200b9): the phone beside the
+                    // typography and style it shows; stacked when the page is narrow.
+                    summary := Rectangle {
+                        property <bool> stacked: self.width < 120px + 20px + 150px * Appearance.text-scale;
+                        property <length> info-x: self.stacked ? 0px : 140px;
+                        height: self.stacked ? 226.667px + 16px + info.preferred-height : max(226.667px, info.preferred-height);
+                        phone := Rectangle { x: summary.stacked && root.narrow ? (parent.width - self.width) / 2 : 0px; y: summary.stacked ? 0px : (parent.height - self.height) / 2; width: 120px; height: 226.667px; clip: true; background: Theme.page;
                             property <string> night: Theme.dark ? "dark" : "light";
+                            // The sketches are drawn for the former 168 px phone.
+                            property <float> k: 120 / 168;
                             property <int> chosen; property <int> previous; property <bool> sliding; property <duration> since;
                             property <float> t: self.sliding ? min(1, (animation-tick() - self.since) / root.switch-time) : 1;
                             // TabAnimation: Curves.easeOut to slide, easeInOut to fade.
@@ -3333,9 +3351,35 @@ export component AppWindow inherits Window {
                             if phone.sliding: Image { x: root.tab-fade ? 0px : -phone.side * phone.width * phone.progress; opacity: root.tab-fade ? 1 - phone.progress : 1; width: phone.width; height: phone.height; source: root.theme-sketch("page-" + phone.night + "-" + phone.previous, root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); }
                             Image { x: root.tab-fade ? 0px : phone.side * phone.width * (1 - phone.progress); opacity: root.tab-fade ? phone.progress : 1; width: phone.width; height: phone.height; source: root.theme-sketch("page-" + phone.night + "-" + phone.chosen, root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); }
                             Image { width: phone.width; height: phone.height; source: root.theme-sketch("bar-" + phone.night + "-" + phone.chosen, root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); }
-                            for i in 4: TouchArea { x: root.floating-bar ? 12.6px + i * 35.7px : i * 42px; y: phone.height - (root.floating-bar ? 39.48px : 30.24px); width: root.floating-bar ? 35.7px : 42px; height: root.floating-bar ? 26.88px : 30.24px; mouse-cursor: pointer; clicked => { phone.choose(i); } }
+                            for i in 4: TouchArea { x: (root.floating-bar ? 12.6px + i * 35.7px : i * 42px) * phone.k; y: phone.height - (root.floating-bar ? 39.48px : 30.24px) * phone.k; width: (root.floating-bar ? 35.7px : 42px) * phone.k; height: (root.floating-bar ? 26.88px : 30.24px) * phone.k; mouse-cursor: pointer; clicked => { phone.choose(i); } }
                             // The software renderer clips to straight edges only.
-                            Image { width: phone.width; height: phone.height; source: @image-url("icons/phone-corners.svg"); colorize: Theme.card; }
+                            Image { width: phone.width; height: phone.height; source: @image-url("icons/phone-corners.svg"); colorize: Theme.page; }
+                        }
+                        info := VerticalLayout { x: summary.info-x; y: summary.stacked ? 226.667px + 16px : (parent.height - self.height) / 2; width: parent.width - summary.info-x; spacing: 14px;
+                            HorizontalLayout { spacing: 10px; alignment: summary.stacked && root.narrow ? center : start;
+                                Text { text: "Aa"; color: Theme.text; font-family: root.font-family; font-size: 34px * Appearance.text-scale; font-weight: 700; vertical-alignment: bottom; }
+                                Text { text: root.font-family == "" ? @tr("默认") : root.font-family; color: Theme.muted; font-size: 13px * Appearance.text-scale; vertical-alignment: bottom; overflow: elide; }
+                            }
+                            // Wrap: the capsules run on, a new line where one no longer fits.
+                            caps := Rectangle {
+                                property <bool> fit2: c1.width + 8px + c2.width <= self.width;
+                                property <bool> fit3: (self.fit2 ? c1.width + 8px : 0px) + c2.width + 8px + c3.width <= self.width;
+                                // Centred, on a narrow stacked page, when they share one line.
+                                property <length> lead: summary.stacked && root.narrow && self.fit2 && self.fit3 ? (self.width - c1.width - c2.width - c3.width - 16px) / 2 : 0px;
+                                height: c3.y + c3.height;
+                                c1 := ThemeCapsule { x: caps.lead; y: 0px; text: I18n.t(root.theme-color-style-label); Rectangle { width: 16px; height: 16px; border-radius: 8px; background: Theme.accent; } }
+                                c2 := ThemeCapsule { x: caps.fit2 ? caps.lead + c1.width + 8px : 0px; y: caps.fit2 ? 0px : c1.height + 8px; text: root.floating-bar ? @tr("悬浮") : @tr("固定");
+                                    Rectangle { width: 26px; height: 14px; border-radius: 4px; background: Theme.border;
+                                        Rectangle { x: (parent.width - self.width) / 2; y: root.floating-bar ? 4px : 8px; width: root.floating-bar ? 21px : 26px; height: 6px; border-radius: root.floating-bar ? 3px : 0px; background: Theme.card;
+                                            HorizontalLayout { alignment: space-around;
+                                                VerticalLayout { alignment: center; Rectangle { width: 3px; height: 3px; border-radius: 1.5px; background: Theme.accent; } }
+                                                for d in 3: VerticalLayout { alignment: center; Rectangle { width: 2px; height: 2px; border-radius: 1px; background: Theme.muted; } }
+                                            }
+                                        }
+                                    }
+                                }
+                                c3 := ThemeCapsule { x: caps.fit3 ? c2.x + c2.width + 8px : 0px; y: caps.fit3 ? c2.y : c2.y + c2.height + 8px; text: Math.round(Appearance.text-scale * 100) + "%"; Image { width: 16px; height: 16px; source: @image-url("icons/text-size.svg"); colorize: Theme.text; } }
+                            }
                         }
                     }
                     Heading { text: @tr("主题模式"); }

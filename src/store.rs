@@ -294,6 +294,7 @@ impl Store {
         }
         let mut settings: Settings = serde_json::from_slice(&fs::read(file)?)
             .context("设置文件损坏，请检查 settings.json")?;
+        settings.appearance.migrate_colors();
         // v0.9.4 609dfc3: a mixed port of 0 is never kept.
         if settings.managed_port == Some(0) {
             settings.managed_port = None;

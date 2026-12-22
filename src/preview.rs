@@ -4139,10 +4139,11 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // ListItem.options: the title and the trailing value both open the menu.
     // The menu is anchored to the row, independently of the pointer's x.
     app.set_locale("en".into());
+    // The core and MITM sections (v0.9.7) stand above the settings.
     for x in [340.0, 1100.0] {
-        click(x, 334.0);
+        click(x, 885.0);
         frame(&app, &surface, dir, "tools-language-menu")?;
-        click(985.0, 204.0);
+        click(985.0, 755.0);
         assert_eq!(&*edits.borrow(), &["locale en "]);
         edits.borrow_mut().clear();
         frame(&app, &surface, dir, "tools-language-closed")?;
@@ -4161,6 +4162,11 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         position: slint::LogicalPosition::new(160.0, 175.0),
     });
     frame(&app, &surface, dir, "tools-hover")?;
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(190.0, 400.0),
+        delta_x: 0.0,
+        delta_y: -589.0,
+    });
     click(160.0, 506.0);
     frame(&app, &surface, dir, "tools-language-narrow")?;
     click(190.0, 417.0);
@@ -4187,12 +4193,12 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     surface.set_size(PhysicalSize::new(1176, 1960));
     crate::apply_appearance(&app, &appearance.edit("text-scale-enable", "true")?);
     frame(&app, &surface, dir, "theme-list-icons")?;
-    click(1090.0, 1463.0);
+    click(1090.0, 1323.67);
     assert_eq!(&*edits.borrow(), &["appearance filled-prefix-icons true"]);
     edits.borrow_mut().clear();
     {
         use slint::platform::{PointerEventButton::Left, WindowEvent};
-        let at = |x| slint::LogicalPosition::new(x, 1797.0);
+        let at = |x| slint::LogicalPosition::new(x, 1657.67);
         app.window().dispatch_event(WindowEvent::PointerMoved { position: at(550.0) });
         app.window().dispatch_event(WindowEvent::PointerPressed { position: at(550.0), button: Left });
         app.window().dispatch_event(WindowEvent::PointerMoved { position: at(900.0) });
@@ -4234,7 +4240,8 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(dir.join("theme-colors.txt"), "")?;
     // The live preview's destinations, then a mode and a pure black choice.
     for (index, name) in [(1, "proxies"), (2, "profiles"), (3, "tools")] {
-        click(632.0 + 35.7 * index as f32, 399.0);
+        // theme_summary.dart: the 120 px phone at the page's start.
+        click(257.75 + 25.5 * index as f32, 291.67);
         if index == 2 {
             std::thread::sleep(std::time::Duration::from_millis(90));
             frame(&app, &surface, dir, "theme-live-sliding")?;
@@ -4242,8 +4249,8 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         std::thread::sleep(std::time::Duration::from_millis(350));
         frame(&app, &surface, dir, &format!("theme-live-{name}"))?;
     }
-    click(680.0, 645.0);
-    click(680.0, 816.0);
+    click(680.0, 505.67);
+    click(680.0, 676.67);
     let picked = edits.borrow().clone();
     assert_eq!(picked, ["theme-mode 深色 ", "appearance pure-black true"]);
     edits.borrow_mut().clear();
@@ -5783,9 +5790,9 @@ const AUTH_OK_X: f32 = 750.0;
 const AUTH_OK_Y: f32 = 245.0;
 const AUTH_ERROR_SHIFT: f32 = 30.0;
 const SWATCH_X: f32 = 268.0;
-const SWATCH_Y: f32 = 940.0;
+const SWATCH_Y: f32 = 800.67;
 const STYLE_X: f32 = 680.0;
-const STYLE_Y: f32 = 1014.0;
+const STYLE_Y: f32 = 874.67;
 const GRID_X: f32 = 780.0;
 const GRID_Y: f32 = 380.0;
 const SEGMENT_X: f32 = 798.0;
@@ -7943,6 +7950,17 @@ pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     surface.set_size(PhysicalSize::new(1176, 816));
     frame(&app, &surface, dir, "dashboard-compact-dark")?;
     app.set_dark(false);
+    // profiles.dart _ConfigStats (f00ba232): the outer counts at the edges.
+    {
+        let dash = app.global::<crate::Dash>();
+        let present = dash.get_usage_present();
+        dash.set_usage_present(false);
+        dash.set_group_count("12".into());
+        dash.set_proxy_count("1,234".into());
+        dash.set_rule_count("8,765".into());
+        frame(&app, &surface, dir, "dashboard-profile-stats")?;
+        dash.set_usage_present(present);
+    }
     surface.set_size(PhysicalSize::new(1440, 960));
 
     // memory_trend.dart: the memory card drawing its last readings in the

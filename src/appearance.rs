@@ -44,6 +44,10 @@ pub struct Appearance {
     pub sidebar_expanded: bool,
     pub floating_bar: bool,
     pub tab_fade: bool,
+    /// The theme colour steps of database/migration.dart already applied;
+    /// a file written before they existed has none.
+    #[serde(default)]
+    pub color_version: u8,
 }
 
 fn read_color_style<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<ColorStyle, D::Error> {
@@ -65,9 +69,20 @@ impl Default for Appearance {
             sidebar_expanded: true,
             floating_bar: true,
             tab_fade: true,
+            color_version: COLOR_VERSION,
         }
     }
 }
+
+/// The theme colour steps of database/migration.dart (v0.9.7): 6
+/// _followDefaultColor, 8 _followIconColor and 9 _dropSystemRed. The earlier
+/// ones predate this port's colours.
+pub const COLOR_VERSION: u8 = 3;
+const FORMER_DEFAULT_COLOR: u32 = 0xFF00_7AFF;
+const FORMER_DEFAULT_COLORS: [u32; 8] =
+    [FORMER_DEFAULT_COLOR, 0xFFCB30E0, 0xFFFF2D55, 0xFFFF383C, 0xFFFF8D28, 0xFFFFCC00, 0xFF34C759, 0xFF8E8E93];
+const FORMER_ICON_COLOR: u32 = 0xFFF0_4D13;
+const SYSTEM_RED: u32 = 0xFFFF_383C;
 
 /// A slider position on the 5% steps between the bounds.
 fn snap(scale: f64) -> f64 {
@@ -87,6 +102,39 @@ impl Appearance {
             bail!("颜色过多");
         }
         Ok(())
+    }
+
+    /// Brings colours saved before v0.9.7 along as upstream's migration does.
+    pub fn migrate_colors(&mut self) {
+        if self.color_version < 1 {
+            // _followDefaultColor: themes left at the former defaults follow;
+            // the others gain the preset.
+            if self.primary_color == Some(FORMER_DEFAULT_COLOR) && self.primary_colors == FORMER_DEFAULT_COLORS {
+                self.primary_color = Some(DEFAULT_PRIMARY_COLOR);
+            }
+            if !self.primary_colors.contains(&DEFAULT_PRIMARY_COLOR) {
+                self.primary_colors.insert(0, DEFAULT_PRIMARY_COLOR);
+            }
+        }
+        if self.color_version < 2 {
+            // _followIconColor.
+            let follow = |c: u32| if c == FORMER_ICON_COLOR { DEFAULT_PRIMARY_COLOR } else { c };
+            self.primary_color = self.primary_color.map(follow);
+            let mut seen = std::collections::HashSet::new();
+            self.primary_colors = self.primary_colors.iter().map(|c| follow(*c)).filter(|c| seen.insert(*c)).collect();
+        }
+        if self.color_version < 3 {
+            // _dropSystemRed.
+            let picked = self.primary_color == Some(SYSTEM_RED);
+            self.primary_colors.retain(|c| *c != SYSTEM_RED);
+            if picked {
+                self.primary_color = Some(DEFAULT_PRIMARY_COLOR);
+                if !self.primary_colors.contains(&DEFAULT_PRIMARY_COLOR) {
+                    self.primary_colors.insert(0, DEFAULT_PRIMARY_COLOR);
+                }
+            }
+        }
+        self.color_version = COLOR_VERSION;
     }
 
     /// The colours at their defaults: the reset button hides (isDefault).
@@ -189,6 +237,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn saved_colors_follow_upstream_migrations() {
+        let old = |color: u32, colors: &[u32]| {
+            let mut a: Appearance = serde_json::from_value(serde_json::json!({"primary_color": color, "primary_colors": colors})).unwrap();
+            assert_eq!(a.color_version, 0, "a file without the field has no steps applied");
+            a.migrate_colors();
+            (a.primary_color.unwrap(), a.primary_colors, a.color_version)
+        };
+        // Untouched former defaults follow the new ones exactly.
+        assert_eq!(old(FORMER_DEFAULT_COLOR, &FORMER_DEFAULT_COLORS), (DEFAULT_PRIMARY_COLOR, DEFAULT_PRIMARY_COLORS.to_vec(), COLOR_VERSION));
+        // A chosen colour stays; the preset joins in front, system red goes.
+        let (color, colors, _) = old(0xFF34C759, &FORMER_DEFAULT_COLORS);
+        assert_eq!(color, 0xFF34C759);
+        assert_eq!(colors[0], DEFAULT_PRIMARY_COLOR);
+        assert!(!colors.contains(&SYSTEM_RED));
+        // System red picked: back to the default.
+        assert_eq!(old(SYSTEM_RED, &[SYSTEM_RED, 0xFF123456]).0, DEFAULT_PRIMARY_COLOR);
+        // v0.9.6's orange-red follows the icon colour without a duplicate.
+        assert_eq!(old(FORMER_ICON_COLOR, &[FORMER_ICON_COLOR, 0xFF123456]), (DEFAULT_PRIMARY_COLOR, vec![DEFAULT_PRIMARY_COLOR, 0xFF123456], COLOR_VERSION));
+        // A new file starts at the current steps and is left alone.
+        let mut a = Appearance::default();
+        a.primary_color = Some(FORMER_DEFAULT_COLOR);
+        a.migrate_colors();
+        assert_eq!(a.primary_color, Some(FORMER_DEFAULT_COLOR));
+    }
+
+    #[test]
     fn colors_add_edit_delete_and_reset_as_upstream() {
         let a = Appearance::default();
         assert!(a.colors_are_default());
@@ -199,7 +273,7 @@ mod tests {
         let a = a.edit("primary-color-add", "123456").unwrap();
         assert_eq!((a.primary_color, a.primary_colors.len()), (Some(0xFF123456), 9));
         // Adding a kept one only chooses it.
-        let b = a.edit("primary-color-add", "#007AFF").unwrap();
+        let b = a.edit("primary-color-add", "#F44847").unwrap();
         assert_eq!((b.primary_color, b.primary_colors.len()), (Some(DEFAULT_PRIMARY_COLOR), 9));
         let a = a.edit("primary-color-edit", "123456 654321").unwrap();
         assert_eq!((a.primary_color, a.primary_colors[8]), (Some(0xFF654321), 0xFF654321));
@@ -208,7 +282,7 @@ mod tests {
         assert_eq!((a.primary_color, a.primary_colors.len()), (Some(0xFF34C759), 8));
         let a = a.edit("primary-color-delete", "34C759").unwrap();
         assert_eq!(a.primary_color, Some(DEFAULT_PRIMARY_COLOR));
-        let a = a.edit("primary-color-delete", "007AFF").unwrap().edit("primary-color", "FF2D55").unwrap();
+        let a = a.edit("primary-color-delete", "F44847").unwrap().edit("primary-color", "FF2D55").unwrap();
         let a = a.edit("primary-color-delete", "FF2D55").unwrap();
         assert_eq!(a.primary_color, None);
         let a = a.edit("color-style", "monochrome").unwrap();
