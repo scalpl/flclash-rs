@@ -395,6 +395,9 @@ pub fn apply(window: &crate::AppWindow, view: Option<&View>, concord: bool) {
     g.set_sum(sum_view(&sum));
     g.set_peak(traffic(view.bars.iter().map(Sum::total).max().unwrap_or(0)).into());
     g.set_bars(model(bar_items(&view.bars)));
+    // usage_bars.dart: the bars and the ring spring to what was read.
+    crate::usage_bars::set_bars(window, crate::usage_bars::Which::Main, range, &view.bars);
+    crate::usage_bars::set_ring(window, crate::usage_bars::Which::Main, "main", &sum);
     let axis = |wide: bool| model((0..view.bars.len()).map(|i| axis_label(range, i, wide, view.today).into()).collect::<Vec<slint::SharedString>>());
     g.set_axis_narrow(axis(false));
     g.set_axis_wide(axis(true));
@@ -430,6 +433,14 @@ pub fn apply(window: &crate::AppWindow, view: Option<&View>, concord: bool) {
             g.set_detail_scope(scope.as_str().into());
             g.set_detail_sum(sum_view(&detail.sum));
             g.set_detail_bars(model(bar_items(&detail.bars)));
+            // Another item's detail is a new page, whose bars start at rest.
+            let owner = format!("{}\n{}", dimension.id(), name);
+            if g.get_detail_owner().as_str() != owner {
+                crate::usage_bars::forget(window, crate::usage_bars::Which::Detail);
+                g.set_detail_owner(owner.as_str().into());
+            }
+            crate::usage_bars::set_bars(window, crate::usage_bars::Which::Detail, range, &detail.bars);
+            crate::usage_bars::set_ring(window, crate::usage_bars::Which::Detail, &owner, &detail.sum);
             // _Card._selected: the day the figures are of.
             let selected = (view.from == view.to)
                 .then(|| (0..detail.bars.len()).find(|i| usage::day_of(range.date_of_bar(*i)) == view.from))
@@ -450,7 +461,13 @@ pub fn apply(window: &crate::AppWindow, view: Option<&View>, concord: bool) {
                     .collect(),
             ));
         }
-        None => g.set_detail_ready(false),
+        None => {
+            g.set_detail_ready(false);
+            if !g.get_detail_owner().is_empty() {
+                crate::usage_bars::forget(window, crate::usage_bars::Which::Detail);
+                g.set_detail_owner(Default::default());
+            }
+        }
     }
     match &view.all {
         Some((dimension, query, rows, more, total)) => {

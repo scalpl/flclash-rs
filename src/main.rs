@@ -39,6 +39,8 @@ mod field_list;
 mod filters;
 mod circle_flags;
 mod exit_flag;
+mod spring;
+mod usage_bars;
 mod flag_assets;
 mod flags;
 mod connection_detail;
@@ -1416,6 +1418,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let (tx, weak) = (tx.clone(), weak.clone());
         let usage = window.global::<Usage>();
         usage.on_ring(|value, on, off| update_ui::percent_ring(value, on, off));
+        usage_bars::install(&window);
         usage.on_action(move |key, value| send(&tx, Command::Tool("usage".into(), vec![key.into(), value.into()]), &weak));
     }
     window.on_tool_action(move |action, a, b, c, d| {

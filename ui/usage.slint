@@ -16,6 +16,11 @@ export struct UsageBarItem { total: float, proxy: float }
 // _Ranking: a dimension's top rows and the way to all of them.
 export struct UsageRanking { id: string, title: string, rows: [UsageRankItem], all-label: string, count: string, more: bool }
 // UsageFigures and UsageSplit.
+// usage_bars_motion.dart _Look: one bar as it stands now, in pixels; slot is
+// the bar it stands for, or -1 while it fades out.
+export struct UsageBody { left: float, width: float, height: float, proxy: float, active: float, opacity: float, slot: int }
+// _UsageRing: the share as it springs, and how far it has gone grey.
+export struct UsageRingView { value: float, empty: float, dash: bool, percent: int }
 export struct UsageSumView { total: string, unit: string, down: string, up: string, percent: int, empty: bool, proxy: string, direct: string }
 
 export global Usage {
@@ -31,6 +36,11 @@ export global Usage {
     in property <UsageSumView> sum;
     in property <string> peak;
     in property <[UsageBarItem]> bars;
+    // UsageBars: the bodies Rust springs between layouts; settled once they
+    // rest, which is when the others dim around a picked bar.
+    in property <[UsageBody]> bodies;
+    in property <bool> settled: true;
+    in property <UsageRingView> ring-main;
     in property <[string]> axis-narrow;
     in property <[string]> axis-wide;
     in property <int> selected: -1;
@@ -48,6 +58,11 @@ export global Usage {
     in property <string> detail-scope;
     in property <UsageSumView> detail-sum;
     in property <[UsageBarItem]> detail-bars;
+    in property <[UsageBody]> detail-bodies;
+    in property <bool> detail-settled: true;
+    in property <UsageRingView> ring-detail;
+    // The item the detail is of, so another one starts at rest.
+    in-out property <string> detail-owner;
     in property <int> detail-selected: -1;
     in property <[UsageRanking]> detail-parts;
     // usage_all.dart UsageAllView.
@@ -68,6 +83,8 @@ export global Usage {
     in property <string> all-query;
     // PercentRingPainter, drawn by Rust.
     pure callback ring(float, color, color) -> image;
+    // A chart's size, for Rust to lay its bars out.
+    callback geometry(string, length, length, bool);
     callback action(string, string);
 }
 
@@ -123,6 +140,7 @@ component Figures inherits HorizontalLayout {
     in property <string> caption;
     in property <length> figure-size: 34px;
     in property <length> ring: 76px;
+    in property <UsageRingView> ring-view;
     spacing: 16px;
     VerticalLayout { horizontal-stretch: 1; spacing: 2px; alignment: center;
         if root.caption != "": Muted { text: root.caption; }
@@ -144,10 +162,10 @@ component Figures inherits HorizontalLayout {
     // _UsageRing.
     Rectangle { width: root.ring; height: root.ring;
         accessible-role: text; accessible-label: root.sum.empty ? @tr("暂无流量") : @tr("代理占 {}%", root.sum.percent);
-        Image { width: 100%; height: 100%; source: Usage.ring(root.sum.percent / 100, Colors.accent, root.sum.empty ? LiveColors.inset : LiveColors.series2); }
+        Image { width: 100%; height: 100%; source: Usage.ring(root.ring-view.value, Colors.accent, LiveColors.inset.mix(LiveColors.series2, root.ring-view.empty)); }
         VerticalLayout { alignment: center;
-            Text { text: root.sum.empty ? "—" : root.sum.percent + "%"; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 650; horizontal-alignment: center; }
-            if !root.sum.empty: Text { text: @tr("代理"); color: Colors.muted; font-size: 11px * Appearance.text-scale; horizontal-alignment: center; }
+            Text { text: root.ring-view.dash ? "—" : root.ring-view.percent + "%"; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 650; horizontal-alignment: center; }
+            if !root.ring-view.dash: Text { text: @tr("代理"); color: Colors.muted; font-size: 11px * Appearance.text-scale; horizontal-alignment: center; }
         }
     }
 }
@@ -160,9 +178,14 @@ component Split inherits HorizontalLayout {
     Figure { horizontal-stretch: 1; dot: LiveColors.series2; label: @tr("直连"); figure: root.sum.direct; }
 }
 
-// UsageBars: proxy at the foot, direct over it; the others dim while one is picked.
+// UsageBars: proxy at the foot, direct over it, an empty hour or day a grey
+// sliver; the others dim while one is picked. Rust springs the bodies from
+// one layout to the next (usage_bars_motion.dart); the cells only take taps.
 component Bars inherits Rectangle {
+    in property <string> chart: "main";
     in property <[UsageBarItem]> bars;
+    in property <[UsageBody]> bodies;
+    in property <bool> settled: true;
     in property <int> selected: -1;
     in property <bool> wide;
     in property <bool> week;
@@ -170,17 +193,22 @@ component Bars inherits Rectangle {
     callback picked(int);
     out property <length> gap: root.week ? (root.wide ? 28px : 14px) : (root.wide ? 6px : 3px);
     out property <length> slot: (root.width - root.gap * max(0, root.bars.length - 1)) / max(1, root.bars.length);
-    property <length> bar-width: min(root.slot, root.wide ? 44px : 28px);
-    for bar[i] in root.bars: cell := Rectangle {
+    init => { Usage.geometry(root.chart, root.width, root.height, root.wide); }
+    changed width => { Usage.geometry(root.chart, root.width, root.height, root.wide); }
+    changed height => { Usage.geometry(root.chart, root.width, root.height, root.wide); }
+    changed wide => { Usage.geometry(root.chart, root.width, root.height, root.wide); }
+    for body in root.bodies: Rectangle {
+        property <float> alpha: clamp(body.opacity * (root.settled && root.selected >= 0 && root.selected != body.slot ? 0.35 : 1), 0, 1);
+        property <length> total: body.height * 1px;
+        property <length> lower: body.proxy * 1px;
+        visible: body.width > 0.01 && body.height > 0.01 && body.opacity > 0.002;
+        x: body.left * 1px; y: root.height - self.total; width: body.width * 1px; height: self.total;
+        border-radius: min(8px, round(body.width / 4) * 1px); clip: true;
+        Rectangle { x: 0px; y: 0px; width: parent.width; height: parent.total - parent.lower; background: LiveColors.series2.mix(LiveColors.inset, body.active).with-alpha(parent.alpha); }
+        Rectangle { x: 0px; y: parent.total - parent.lower; width: parent.width; height: parent.lower; background: Colors.accent.mix(LiveColors.inset, body.active).with-alpha(parent.alpha); }
+    }
+    for bar[i] in root.bars: Rectangle {
         x: i * (root.slot + root.gap); width: root.slot; height: root.height;
-        property <float> alpha: root.selected < 0 || root.selected == i ? 1 : 0.35;
-        property <length> total: bar.total <= 0 ? 0px : max(3px, root.height * bar.total);
-        property <length> lower: bar.proxy <= 0 ? 0px : min(self.total, max(2px, self.total * bar.proxy));
-        Rectangle { x: (cell.width - root.bar-width) / 2; y: cell.height - cell.total; width: root.bar-width; height: cell.total;
-            border-radius: min(8px, round(root.bar-width / 4px) * 1px); clip: true;
-            Rectangle { x: 0px; y: 0px; width: parent.width; height: cell.total - cell.lower; background: LiveColors.series2.with-alpha(cell.alpha); }
-            Rectangle { x: 0px; y: cell.total - cell.lower; width: parent.width; height: cell.lower; background: Colors.accent.with-alpha(cell.alpha); }
-        }
         if root.tappable && bar.total > 0: TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
     }
 }
@@ -194,7 +222,7 @@ component Chart inherits VerticalLayout {
             Rectangle { horizontal-stretch: 1; Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: Colors.dark ? Appearance.border-dark : Appearance.border-light; } }
         }
     }
-    bars := Bars { height: root.wide ? 202px : 132px; bars: Usage.bars; selected: Usage.selected; wide: root.wide; week: Usage.week; tappable: true; picked(i) => { Usage.action("select", i); } }
+    bars := Bars { height: root.wide ? 202px : 132px; bars: Usage.bars; bodies: Usage.bodies; settled: Usage.settled; selected: Usage.selected; wide: root.wide; week: Usage.week; tappable: true; picked(i) => { Usage.action("select", i); } }
     Rectangle { height: 6px; }
     Rectangle { height: 14px;
         property <[string]> axis: root.wide ? Usage.axis-wide : Usage.axis-narrow;
@@ -234,7 +262,7 @@ component Summary inherits Card {
     if root.wide: HorizontalLayout { padding: 24px; spacing: 32px;
         VerticalLayout { width: 280px; spacing: 14px;
             RangeHeader { }
-            Figures { sum: Usage.sum; }
+            Figures { sum: Usage.sum; ring-view: Usage.ring-main; }
             Rectangle { vertical-stretch: 1; }
             Split { sum: Usage.sum; }
         }
@@ -242,7 +270,7 @@ component Summary inherits Card {
     }
     if !root.wide: VerticalLayout { padding: 18px; spacing: 14px;
         RangeHeader { }
-        Figures { sum: Usage.sum; }
+        Figures { sum: Usage.sum; ring-view: Usage.ring-main; }
         Chart { wide: false; }
         Split { sum: Usage.sum; }
     }
@@ -387,8 +415,8 @@ export component UsageDetailView inherits Rectangle {
                 }
                 Card { height: detail-card.preferred-height;
                     detail-card := VerticalLayout { padding: 18px; spacing: 14px;
-                        Figures { sum: Usage.detail-sum; caption: Usage.detail-scope; figure-size: 28px; ring: 70px; }
-                        if Usage.detail-bars.length > 0: Bars { height: 72px; bars: Usage.detail-bars; selected: Usage.detail-selected; week: Usage.week; wide: false; }
+                        Figures { sum: Usage.detail-sum; caption: Usage.detail-scope; figure-size: 28px; ring: 70px; ring-view: Usage.ring-detail; }
+                        if Usage.detail-bars.length > 0: Bars { chart: "detail"; height: 72px; bars: Usage.detail-bars; bodies: Usage.detail-bodies; settled: Usage.detail-settled; selected: Usage.detail-selected; week: Usage.week; wide: false; }
                         Split { sum: Usage.detail-sum; }
                     }
                 }

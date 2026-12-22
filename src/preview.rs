@@ -5219,6 +5219,7 @@ pub fn render_usage(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let app = AppWindow::new()?;
     crate::i18n::install(&app);
     app.global::<crate::Usage>().on_ring(crate::update_ui::percent_ring);
+    crate::usage_bars::install(&app);
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
     app.set_traffic_statistics(true);
@@ -5236,6 +5237,18 @@ pub fn render_usage(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     state.selected = None;
     show(&state, Period::Week, true);
     frame(&app, &surface, dir, "wide-week")?;
+    // usage_bars_motion.dart: the week's bars part way into the month's,
+    // and the ring on its way, with the clock held still.
+    crate::usage_bars::preview_hold(&app, Some(100.0));
+    show(&state, Period::Month, true);
+    for (name, at) in [("wide-morph-early", 100.06), ("wide-morph-mid", 100.16), ("wide-morph-late", 100.4)] {
+        crate::usage_bars::preview_hold(&app, Some(at));
+        frame(&app, &surface, dir, name)?;
+    }
+    crate::usage_bars::preview_hold(&app, Some(105.0));
+    frame(&app, &surface, dir, "wide-month")?;
+    crate::usage_bars::preview_hold(&app, None);
+    show(&state, Period::Week, true);
     state.detail = Some((Dimension::App, "chrome.exe".into()));
     show(&state, Period::Week, true);
     app.invoke_open_usage_detail();
