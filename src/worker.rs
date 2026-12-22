@@ -257,7 +257,10 @@ pub struct Snapshot {
     pub done: u64,
     pub version: String,
     pub mode: String,
+    /// The saved TUN setting every switch shows (8817fa5).
     pub tun: bool,
+    /// Whether the running core has TUN on, for the tray icon.
+    pub tun_active: bool,
     pub system_proxy: bool,
     pub download: String,
     pub upload: String,
@@ -2276,24 +2279,42 @@ impl Worker {
                 self.event_rx = None;
             }
             "tun" => {
+                // setTun (8817fa5): every TUN switch writes the saved setting.
+                // A refused authorization disables TUN for this run only; the
+                // saved setting and the switch stay on, and turning it on
+                // again asks again.
+                let next = !self.settings.network.tun_enable;
+                self.tun_denied = false;
+                self.settings.network.tun_enable = next;
+                self.store.save_settings(&self.settings)?;
+                self.settings_revision = self.settings_revision.wrapping_add(1);
+                if !self.connected {
+                    return Ok(());
+                }
                 let enabled = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
+                if !next {
+                    if enabled {
+                        self.api()?.patch(json!({"tun":{"enable":false}}))?;
+                        self.poll()?;
+                    }
+                    return Ok(());
+                }
+                if enabled {
+                    return Ok(());
+                }
                 // setup.dart requestAdmin: a core of ours without system
                 // rights is first moved onto the helper service, installing
                 // it with one UAC prompt (system.dart registerService), then
-                // restarted through it. A refusal leaves TUN off with
-                // tunAuthorizationFailed.
+                // restarted through it.
                 let direct = self.child.as_ref().is_some_and(|child| !child.through_helper());
-                let mut restarted = false;
-                // setTun: turning it on asks again after this run's refusal.
-                let denied = std::mem::replace(&mut self.tun_denied, false);
                 let refuse = |worker: &mut Self, message: String| -> Result<()> {
-                    worker.tun_denied = denied || worker.settings.network.tun_enable;
+                    worker.tun_denied = true;
                     bail!(message)
                 };
-                if !enabled && direct && self.settings.event_core && !crate::platform::is_elevated() {
+                if direct && self.settings.event_core && !crate::platform::is_elevated() {
                     let core = self.event_core_executable()?;
                     if let Err(error) = crate::helper_client::authorize(&core) {
-                        return refuse(self, format!("虚拟网卡授权失败，已关闭。{error:#}"));
+                        return refuse(self, format!("虚拟网卡授权失败，本次运行不使用虚拟网卡。{error:#}"));
                     }
                     let system_proxy = self.proxy_enabled;
                     self.action("restart-core")?;
@@ -2301,30 +2322,25 @@ impl Worker {
                         self.apply_system_proxy()?;
                     }
                     if !self.child.as_ref().is_some_and(|child| child.through_helper()) {
-                        return refuse(self, "虚拟网卡授权失败，已关闭。助手服务未能启动内核".into());
+                        return refuse(self, "虚拟网卡授权失败，本次运行不使用虚拟网卡。助手服务未能启动内核".into());
                     }
-                    restarted = true;
                 }
-                self.api()?.patch(json!({"tun":{"enable":!enabled}}))?;
+                self.api()?.patch(json!({"tun":{"enable":true}}))?;
                 self.poll()?;
                 let now = self.configs["tun"]["enable"].as_bool().unwrap_or(false);
                 let unauthorised = self.child.as_ref().is_some_and(|child| !child.through_helper())
                     && !crate::platform::is_elevated();
-                if !enabled && (!now || unauthorised) {
+                if !now || unauthorised {
                     if now {
                         let _ = self.api()?.patch(json!({"tun":{"enable":false}}));
                         self.poll()?;
                     }
                     let message = if self.settings.event_core {
-                        "虚拟网卡授权失败，已关闭。"
+                        "虚拟网卡授权失败，本次运行不使用虚拟网卡。"
                     } else {
-                        "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
+                        "虚拟网卡授权失败，本次运行不使用虚拟网卡。自定义 mihomo 内核需以管理员身份运行本程序"
                     };
                     return refuse(self, message.into());
-                }
-                if self.settings.network.tun_enable != now {
-                    self.settings.network.tun_enable = now;
-                    self.store.save_settings(&self.settings)?;
                 }
             }
             // system.dart updateSystemProxy: the switch is a setting; a
@@ -8079,7 +8095,8 @@ impl Worker {
             done: self.done,
             version: self.version.clone(),
             mode: self.configs["mode"].as_str().unwrap_or("rule").into(),
-            tun: self.configs["tun"]["enable"].as_bool().unwrap_or(false),
+            tun: self.settings.network.tun_enable,
+            tun_active: self.configs["tun"]["enable"].as_bool().unwrap_or(false),
             system_proxy: self.settings.network.system_proxy,
             download: self.down.clone(),
             upload: self.up.clone(),
@@ -9033,6 +9050,45 @@ mod tests {
         thread.join().unwrap();
         assert_eq!(dir.parent().unwrap(), std::env::temp_dir());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_tun_switch_writes_the_saved_setting_while_stopped() {
+        // setTun (8817fa5): every TUN switch shows and writes the saved
+        // setting, whether or not a core runs.
+        let dir = std::env::temp_dir().join(format!(
+            "flclash-tun-switch-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("profiles")).unwrap();
+        let (commands, receive) = mpsc::channel();
+        let (publish, snapshots) = mpsc::sync_channel(8);
+        let quit = Arc::new(AtomicBool::new(false));
+        let home = dir.clone();
+        let stop = quit.clone();
+        let thread = std::thread::spawn(move || {
+            run(Store { dir: home }, Settings { secret: String::new(), ..Default::default() }, receive, publish, stop)
+        });
+        let first = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+        assert!(!first.tun && !first.tun_active);
+        for want in [true, false] {
+            commands.send(Command::Action("tun".into())).unwrap();
+            let s = loop {
+                let s = snapshots.recv_timeout(Duration::from_secs(3)).unwrap();
+                if !s.busy && s.tun == want {
+                    break s;
+                }
+            };
+            assert!(s.error_message.is_empty(), "{}", s.error_message);
+            assert!(!s.tun_active);
+            assert_eq!(Store { dir: dir.clone() }.settings().unwrap().network.tun_enable, want);
+        }
+        commands.send(Command::Shutdown).unwrap();
+        thread.join().unwrap();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

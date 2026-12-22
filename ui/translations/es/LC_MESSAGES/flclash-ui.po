@@ -7584,21 +7584,18 @@ msgstr "Solo se puede detener un núcleo iniciado por este cliente"
 msgid "停止内核失败"
 msgstr "Falló la detención del núcleo"
 
-#. worker.rs:2076
-msgid "虚拟网卡授权失败，已关闭。{}"
-msgstr "Falló la autorización de TUN y TUN está desactivado. {}"
 
 #. worker.rs:2084
-msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
-msgstr "Falló la autorización de TUN y TUN está desactivado. El servicio asistente no pudo iniciar el núcleo"
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。助手服务未能启动内核"
+msgstr "Error de autorización de TUN; TUN no se usará en esta ejecución. El servicio asistente no pudo iniciar el núcleo"
 
 #. worker.rs:2099
-msgid "虚拟网卡授权失败，已关闭。"
-msgstr "No se pudo autorizar TUN, por lo que se desactivó."
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。"
+msgstr "Error de autorización de TUN; TUN no se usará en esta ejecución."
 
 #. worker.rs:2101
-msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
-msgstr "Falló la autorización de TUN y TUN está desactivado. Un núcleo mihomo personalizado necesita ejecutar este programa como administrador"
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。自定义 mihomo 内核需以管理员身份运行本程序"
+msgstr "Error de autorización de TUN; TUN no se usará en esta ejecución. Un núcleo mihomo personalizado necesita ejecutar este programa como administrador"
 
 #. worker.rs:2110
 msgid "请先连接正在运行的内核"

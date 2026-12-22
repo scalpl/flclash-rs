@@ -14,7 +14,10 @@ pub struct State {
     pub is_start: bool,
     /// tray.dart: a suspended run shows the stopped icon.
     pub suspended: bool,
+    /// The saved TUN setting, which the menu item checks.
     pub tun: bool,
+    /// tray.dart (8817fa5): the icon follows the running TUN.
+    pub tun_active: bool,
     pub system_proxy: bool,
     pub mode: String,
     pub auto_launch: bool,
@@ -86,7 +89,7 @@ pub fn install_icons(dir: &Path) -> std::io::Result<PathBuf> {
 
 /// getTrayIcon on Windows (never a template, safe mode not built here).
 pub fn icon_status(state: &State) -> u8 {
-    match (state.is_start && !state.suspended, state.tun) {
+    match (state.is_start && !state.suspended, state.tun_active) {
         (false, _) => 1,
         (true, false) => 2,
         (true, true) => 3,
@@ -236,7 +239,9 @@ mod tests {
         let menu = build(&running);
         assert_eq!(labels(&menu), ["显示", "暂停", "-", "规则", "全局", "直连", "-", "虚拟网卡", "系统代理", "-", "自启动", "复制环境变量", "-", "退出"]);
         assert!(menu[4].checked && menu[7].checked && menu[8].checked && menu[10].checked);
-        assert_eq!(icon_status(&running), 3);
+        // tray.dart (8817fa5): the check is the saved setting, the icon the running TUN.
+        assert_eq!(icon_status(&running), 2);
+        assert_eq!(icon_status(&State { tun_active: true, ..running.clone() }), 3);
         assert_eq!(icon_status(&State { is_start: true, ..Default::default() }), 2);
         for item in menu.iter().filter(|i| i.kind != TrayItemKind::Separator) {
             assert!(pick(item.id).is_some(), "{}", item.label);
@@ -276,7 +281,7 @@ fn the_icon_loads_and_shows_in_the_notification_area() {
     }
     let dir = std::env::temp_dir().join(format!("flclash-tray-live-{}", std::process::id()));
     let icons = install_icons(&dir).unwrap();
-    for state in [State::default(), State { is_start: true, tun: true, ..Default::default() }] {
+    for state in [State::default(), State { is_start: true, tun: true, tun_active: true, ..Default::default() }] {
         assert_eq!(super::show(content(&state, &icons)), Ok(None), "status {}", icon_status(&state));
         std::thread::sleep(std::time::Duration::from_millis(500));
     }

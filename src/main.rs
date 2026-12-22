@@ -1685,6 +1685,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     is_start: s.connected,
                     suspended: s.on_demand.suspended,
                     tun: s.tun,
+                    tun_active: s.tun_active,
                     system_proxy: s.system_proxy,
                     mode: s.mode.clone(),
                     auto_launch: s.settings.auto_launch,

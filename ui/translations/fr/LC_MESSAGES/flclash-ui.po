@@ -7584,21 +7584,18 @@ msgstr "Seul un noyau lancé par ce client peut être arrêté"
 msgid "停止内核失败"
 msgstr "L'arrêt du noyau a échoué"
 
-#. worker.rs:2076
-msgid "虚拟网卡授权失败，已关闭。{}"
-msgstr "L'autorisation TUN a échoué et TUN est désactivé. {}"
 
 #. worker.rs:2084
-msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
-msgstr "L'autorisation TUN a échoué et TUN est désactivé. Le service assistant n'a pas pu démarrer le noyau"
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。助手服务未能启动内核"
+msgstr "Échec de l’autorisation TUN ; TUN n’est pas utilisé pendant cette session. Le service assistant n'a pas pu démarrer le noyau"
 
 #. worker.rs:2099
-msgid "虚拟网卡授权失败，已关闭。"
-msgstr "TUN n’a pas pu être autorisé et a donc été désactivé."
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。"
+msgstr "Échec de l’autorisation TUN ; TUN n’est pas utilisé pendant cette session."
 
 #. worker.rs:2101
-msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
-msgstr "L'autorisation TUN a échoué et TUN est désactivé. Un noyau mihomo personnalisé nécessite d'exécuter ce programme en administrateur"
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。自定义 mihomo 内核需以管理员身份运行本程序"
+msgstr "Échec de l’autorisation TUN ; TUN n’est pas utilisé pendant cette session. Un noyau mihomo personnalisé nécessite d'exécuter ce programme en administrateur"
 
 #. worker.rs:2110
 msgid "请先连接正在运行的内核"

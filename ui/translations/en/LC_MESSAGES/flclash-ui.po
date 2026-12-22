@@ -7584,21 +7584,18 @@ msgstr "Only a core started by this client can be stopped"
 msgid "停止内核失败"
 msgstr "Stopping the core failed"
 
-#. worker.rs:2076
-msgid "虚拟网卡授权失败，已关闭。{}"
-msgstr "TUN authorization failed and TUN is off. {}"
 
 #. worker.rs:2084
-msgid "虚拟网卡授权失败，已关闭。助手服务未能启动内核"
-msgstr "TUN authorization failed and TUN is off. The helper service could not start the core"
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。助手服务未能启动内核"
+msgstr "TUN authorization failed; TUN is not used in this run. The helper service could not start the core"
 
 #. worker.rs:2099
-msgid "虚拟网卡授权失败，已关闭。"
-msgstr "TUN could not be authorized, so it was turned off."
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。"
+msgstr "TUN authorization failed; TUN is not used in this run."
 
 #. worker.rs:2101
-msgid "虚拟网卡授权失败，已关闭。自定义 mihomo 内核需以管理员身份运行本程序"
-msgstr "TUN authorization failed and TUN is off. A custom mihomo core needs this program run as administrator"
+msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。自定义 mihomo 内核需以管理员身份运行本程序"
+msgstr "TUN authorization failed; TUN is not used in this run. A custom mihomo core needs this program run as administrator"
 
 #. worker.rs:2110
 msgid "请先连接正在运行的内核"
