@@ -26,7 +26,7 @@ use std::path::Path;
 
 /// database.g.dart's tables and indexes at schema 26.
 pub const SCHEMA: &str = r#"
-CREATE TABLE IF NOT EXISTS "profiles" ("id" INTEGER NOT NULL, "type" TEXT NOT NULL, "label" TEXT NOT NULL, "current_group_name" TEXT, "url" TEXT NOT NULL, "age_secret_key" TEXT, "last_update_date" INTEGER, "extend_type" TEXT NOT NULL, "script_id" INTEGER, "match_target" TEXT, "exit_targets" TEXT, "auto_update_duration_millis" INTEGER NOT NULL, "subscription_info" TEXT, "auto_update" INTEGER NOT NULL CHECK ("auto_update" IN (0, 1)), "selected_map" TEXT NOT NULL, "unfold_set" TEXT NOT NULL, "order" INTEGER, "overrides" TEXT, PRIMARY KEY ("id"));
+CREATE TABLE IF NOT EXISTS "profiles" ("id" INTEGER NOT NULL, "type" TEXT NOT NULL, "label" TEXT NOT NULL, "current_group_name" TEXT, "url" TEXT NOT NULL, "age_secret_key" TEXT, "last_update_date" INTEGER, "extend_type" TEXT NOT NULL, "script_id" INTEGER, "match_target" TEXT, "exit_targets" TEXT, "auto_update_duration_millis" INTEGER NOT NULL, "subscription_info" TEXT, "auto_update" INTEGER NOT NULL CHECK ("auto_update" IN (0, 1)), "trust_inbounds" INTEGER NOT NULL DEFAULT 0 CHECK ("trust_inbounds" IN (0, 1)), "selected_map" TEXT NOT NULL, "unfold_set" TEXT NOT NULL, "order" INTEGER, "overrides" TEXT, PRIMARY KEY ("id"));
 CREATE TABLE IF NOT EXISTS "scripts" ("id" INTEGER NOT NULL, "label" TEXT NOT NULL, "last_update_time" INTEGER NOT NULL, "url" TEXT, "order" INTEGER, PRIMARY KEY ("id"));
 CREATE TABLE IF NOT EXISTS "rules" ("id" INTEGER NOT NULL, "profile_id" INTEGER REFERENCES profiles (id) ON DELETE CASCADE, "rule_action" TEXT NOT NULL, "content" TEXT, "rule_target" TEXT, "rule_provider" TEXT, "sub_rule" TEXT, "no_resolve" INTEGER NOT NULL CHECK ("no_resolve" IN (0, 1)) DEFAULT 0, "src" INTEGER NOT NULL CHECK ("src" IN (0, 1)) DEFAULT 0, "order" TEXT, "custom_exit" INTEGER NOT NULL CHECK ("custom_exit" IN (0, 1)) DEFAULT 0, PRIMARY KEY ("id"));
 CREATE TABLE IF NOT EXISTS "disabled_rules" ("profile_id" INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, "rule_id" INTEGER NOT NULL REFERENCES rules (id) ON DELETE CASCADE, PRIMARY KEY ("profile_id", "rule_id"));
@@ -356,8 +356,8 @@ pub fn export(store: &Store, settings: &Settings, destination: &Path) -> Result<
             let extension = &profile.extension;
             tx.execute(
                 r#"INSERT INTO profiles (id, type, label, current_group_name, url, age_secret_key, last_update_date, extend_type, script_id, match_target,
-                     exit_targets, auto_update_duration_millis, subscription_info, auto_update, selected_map, unfold_set, "order", overrides)
-                   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"#,
+                     exit_targets, auto_update_duration_millis, subscription_info, auto_update, selected_map, unfold_set, "order", overrides, trust_inbounds)
+                   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"#,
                 params![
                     id,
                     kind,
@@ -376,6 +376,7 @@ pub fn export(store: &Store, settings: &Settings, destination: &Path) -> Result<
                     serde_json::to_string(&profile.unfold_set)?,
                     index as i64,
                     Option::<String>::None,
+                    profile.trust_inbounds && kind == "url",
                 ],
             )?;
             let mut profile_overrides = Map::new();

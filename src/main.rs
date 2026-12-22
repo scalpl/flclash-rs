@@ -61,6 +61,7 @@ mod disclaimer;
 mod launch_policy;
 mod link_import;
 mod resources;
+mod source_restrict;
 mod network;
 mod network_error;
 mod network_watch;
@@ -1233,7 +1234,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(p) = weak.upgrade().and_then(|w| w.get_profiles().iter().find(|p| p.id == id)) {
                 send(
                     &tx,
-                    Command::SaveProfile(id.into(), name.into(), p.source.into(), false, p.interval.into(), String::new(), None),
+                    Command::SaveProfile(id.into(), name.into(), p.source.into(), false, p.interval.into(), String::new(), None, None),
                     &weak,
                 );
             }
@@ -1416,6 +1417,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         usage.on_action(move |key, value| send(&tx, Command::Tool("usage".into(), vec![key.into(), value.into()]), &weak));
     }
     window.on_tool_action(move |action, a, b, c, d| {
+        // app_manager.dart _editProfile: the ignored-inbounds banner opens
+        // the active profile's form.
+        if action == "edit-active-profile" {
+            if let Some(window) = weak.upgrade() {
+                if let Some(row) = window.get_profiles().iter().find(|p| p.active && !p.custom) {
+                    window.invoke_edit_profile_form(row);
+                }
+            }
+            return;
+        }
         // tailscale_status.dart: Copy link.
         if action == "copy" {
             banners::copy(&a, banners::Level::Success);
@@ -1501,7 +1512,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let tx = command_tx.clone();
     let weak = window.as_weak();
-    window.on_save_profile(move |id, name, source, auto, minutes, age_key, has_file, file| {
+    window.on_save_profile(move |id, name, source, auto, minutes, age_key, has_file, file, trust| {
         send(
             &tx,
             Command::SaveProfile(
@@ -1512,6 +1523,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 minutes.into(),
                 age_key.into(),
                 has_file.then(|| file.into()),
+                Some(trust),
             ),
             &weak,
         )

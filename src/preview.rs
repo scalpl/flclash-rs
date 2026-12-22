@@ -6862,7 +6862,7 @@ fn layout_examples(
     frame(app, surface, dir, "profiles-populated-layout")?;
     let saved = Rc::new(std::cell::RefCell::new(None));
     let capture = saved.clone();
-    app.on_save_profile(move |id, name, source, auto, minutes, age_key, has_file, file| {
+    app.on_save_profile(move |id, name, source, auto, minutes, age_key, has_file, file, _trust| {
         *capture.borrow_mut() = Some((
             id.to_string(),
             name.to_string(),
@@ -6886,6 +6886,12 @@ fn layout_examples(
     frame(app, surface, dir, "profile-context-layout")?;
     click(550.0, 160.0);
     frame(app, surface, dir, "profile-editor-layout")?;
+    // edit.dart trustSubscription below the auto-update rows.
+    let form = slint::LogicalPosition::new(580.0, 400.0);
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: form });
+    app.window().dispatch_event(WindowEvent::PointerScrolled { position: form, delta_x: 0.0, delta_y: -400.0 });
+    frame(app, surface, dir, "profile-editor-trust")?;
+    app.window().dispatch_event(WindowEvent::PointerScrolled { position: form, delta_x: 0.0, delta_y: 400.0 });
     click(815.0, 637.0);
     if saved
         .borrow()

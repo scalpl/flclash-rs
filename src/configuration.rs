@@ -612,7 +612,8 @@ pub fn affects_runtime(
     }
     let a = &old.extension;
     let b = &new.extension;
-    a.rules != b.rules
+    old.trust_inbounds != new.trust_inbounds
+        || a.rules != b.rules
         || a.exit_targets != b.exit_targets
         || a.disabled_global != b.disabled_global
         || before.rules != after.rules

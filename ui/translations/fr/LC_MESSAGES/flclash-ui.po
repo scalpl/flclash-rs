@@ -9796,3 +9796,15 @@ msgstr "Saisissez des ports de 1 à 65535, séparés par des virgules."
 #. tailscale.rs:63
 msgid "TCP 端口 1 由 Tailscale 使用。"
 msgstr "Le port TCP 1 est utilisé par Tailscale."
+
+#. app.slint:4877
+msgid "信任此订阅"
+msgstr "Faire confiance à cet abonnement"
+
+#. app.slint:4878
+msgid "信任后保留订阅里的入站，它们可能对局域网开放且没有认证。仅建议信任自己的配置或可信的订阅。"
+msgstr "Un abonnement approuvé conserve ses entrées, qui peuvent être ouvertes sur le réseau local sans authentification. N’approuvez que votre propre configuration ou une source fiable."
+
+#. worker.rs:1595
+msgid "已忽略此订阅的 {} 个入站，可在订阅设置中信任"
+msgstr "{} entrées de cet abonnement ont été ignorées. Vous pouvez l’approuver dans ses réglages."

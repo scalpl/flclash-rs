@@ -232,6 +232,10 @@ pub struct Profile {
     /// node Tailscale dials through while this profile runs.
     #[serde(default, rename = "tailscale-dialer-proxy", skip_serializing_if = "Option::is_none")]
     pub tailscale_dialer_proxy: Option<String>,
+    /// profile.dart trustInbounds ("信任此订阅"): a subscription keeps its
+    /// inbounds (source_restrict).
+    #[serde(default, rename = "trust-inbounds", skip_serializing_if = "std::ops::Not::not")]
+    pub trust_inbounds: bool,
 }
 impl Default for Profile {
     fn default() -> Self {
@@ -251,6 +255,7 @@ impl Default for Profile {
             selected_map: Default::default(),
             unfold_set: Default::default(),
             tailscale_dialer_proxy: None,
+            trust_inbounds: false,
         }
     }
 }
@@ -748,6 +753,10 @@ impl Store {
             )?;
         }
         let overrides = crate::tools::parse_overrides(&crate::tools::overrides(self)?)?;
+        // recipe.dart sourceRecipeOf (16ffb0a): the source's permissions
+        // apply once, after the override script and before the app's own.
+        let losses = crate::source_restrict::restrict(&mut yaml, crate::source_restrict::Source::of(profile));
+        crate::source_restrict::record(crate::source_restrict::ignored(&losses, &overrides));
         let url = url::Url::parse(&settings.endpoint)?;
         if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
             bail!("启动本地内核时控制器必须使用 127.0.0.1 或 localhost");
@@ -1148,6 +1157,47 @@ tun:
             let yaml: serde_yaml::Value = serde_yaml::from_slice(&store.runtime_with_profiles(&on, raw, &profile, &[]).unwrap()).unwrap();
             assert_eq!(yaml["tun"]["enable"].as_bool(), Some(true));
         }
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn an_untrusted_subscription_loses_its_inbounds_after_the_script() {
+        // recipe.dart sourceRecipeOf / 16ffb0a: a subscription keeps its
+        // inbounds only when trusted, never its system effects, and the
+        // override script still sees what it wrote.
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("flclash-rs-test-trust-{unique}"));
+        fs::create_dir_all(dir.join("profiles")).unwrap();
+        let store = Store { dir: dir.clone() };
+        let settings = Settings { secret: "s".into(), ..Default::default() };
+        let raw = b"proxies: []
+listeners: [{name: in, type: mixed, port: 7999}]
+ss-config: ss://a
+iptables: {enable: true}
+dns: {enable: true, listen: '127.0.0.1:1053', nameserver: [223.5.5.5]}
+";
+        let read = |source: &str, trust: bool| {
+            let profile = Profile { id: "1".into(), source: source.into(), trust_inbounds: trust, ..Default::default() };
+            let yaml: serde_yaml::Value =
+                serde_yaml::from_slice(&store.runtime_with_profiles(&settings, raw, &profile, &[]).unwrap()).unwrap();
+            (yaml, crate::source_restrict::last().1)
+        };
+        let (untrusted, ignored) = read("https://example.com/sub", false);
+        assert_eq!(untrusted["listeners"].as_sequence().map(Vec::len), Some(0));
+        assert_eq!(untrusted["ss-config"].as_str(), Some(""));
+        assert_eq!(untrusted["iptables"]["enable"].as_bool(), Some(false));
+        assert_eq!(untrusted["dns"]["listen"].as_str(), Some("127.0.0.1:1053"));
+        assert_eq!(ignored, 2);
+        let (trusted, ignored) = read("https://example.com/sub", true);
+        assert_eq!(trusted["listeners"].as_sequence().map(Vec::len), Some(1));
+        assert_eq!(trusted["iptables"]["enable"].as_bool(), Some(false));
+        assert_eq!(ignored, 0);
+        let (file, ignored) = read("C:/profiles/a.yaml", false);
+        assert_eq!(file["listeners"].as_sequence().map(Vec::len), Some(1));
+        assert_eq!(file["iptables"]["enable"].as_bool(), Some(true));
+        assert_eq!(ignored, 0);
         fs::remove_dir_all(dir).unwrap();
     }
 }

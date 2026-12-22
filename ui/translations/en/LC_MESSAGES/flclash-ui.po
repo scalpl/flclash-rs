@@ -9796,3 +9796,15 @@ msgstr "Enter ports from 1 to 65535, separated by commas."
 #. tailscale.rs:63
 msgid "TCP 端口 1 由 Tailscale 使用。"
 msgstr "TCP port 1 is used by Tailscale."
+
+#. app.slint:4877
+msgid "信任此订阅"
+msgstr "Trust this subscription"
+
+#. app.slint:4878
+msgid "信任后保留订阅里的入站，它们可能对局域网开放且没有认证。仅建议信任自己的配置或可信的订阅。"
+msgstr "A trusted subscription keeps its inbounds, which may be open to your local network without authentication. Trust only your own config or a source you trust."
+
+#. worker.rs:1595
+msgid "已忽略此订阅的 {} 个入站，可在订阅设置中信任"
+msgstr "{} inbounds of this subscription were ignored. You can trust the subscription in its settings."

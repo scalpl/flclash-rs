@@ -427,6 +427,11 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
 
     // profiles.
     let mut profiles = Vec::new();
+    // profiles.dart trustInbounds, a column backups before v0.9.6 lack.
+    let trusted: std::collections::HashSet<i64> = db
+        .prepare("SELECT id FROM profiles WHERE trust_inbounds = 1")
+        .and_then(|mut stmt| stmt.query_map([], |r| r.get(0))?.collect())
+        .unwrap_or_default();
     {
         let mut stmt = db.prepare(&ordered(
             "profiles",
@@ -517,6 +522,7 @@ pub fn convert<R: std::io::Read + std::io::Seek>(
                     unfold_set: json_or(unfold),
                     // profiles.dart: the pick stays with its profile.
                     tailscale_dialer_proxy: overrides["tailscale-dialer-proxy"].as_str().map(str::to_owned),
+                    trust_inbounds: kind == "url" && trusted.contains(&id),
                 },
                 yaml,
             });

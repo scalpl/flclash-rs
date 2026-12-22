@@ -28,7 +28,9 @@ pub enum Command {
     /// to the form, which commits it with its own Save.
     StageProfileFile(String, String),
     /// The form's fields plus the staged file (edit.dart _handleConfirm).
-    SaveProfile(String, String, String, bool, String, String, Option<String>),
+    /// id, name, source, auto update, minutes, age key, staged file, and
+    /// "信任此订阅" (None keeps it, as a rename does).
+    SaveProfile(String, String, String, bool, String, String, Option<String>, Option<bool>),
     /// The age secret key for a new import the core found encrypted; empty cancels.
     AgeKey(String, String),
     Connect(Settings),
@@ -513,6 +515,10 @@ struct Worker {
     /// setup_tun.dart TunDisabled (v0.9.7 4b96085, 8817fa5): TUN authorization failed
     /// in this run. The saved switch stays; the core runs without TUN until asked again.
     tun_denied: bool,
+    /// What the last build of the active profile ignored (source_restrict),
+    /// and the (profile, count) last told.
+    ignored_pending: std::cell::Cell<Option<usize>>,
+    ignored_shown: (String, usize),
     /// CoreAction._lastNetwork: the uplink of the last network report.
     last_uplink: Option<Option<String>>,
     /// What the current suspension parked; None when not parked.
@@ -670,6 +676,8 @@ pub fn run(
         tailnet_exit: None,
         on_demand: Default::default(),
         tun_denied: false,
+        ignored_pending: Default::default(),
+        ignored_shown: Default::default(),
         last_uplink: None,
         on_demand_park: None,
         on_demand_request: None,
@@ -836,7 +844,7 @@ pub fn run(
                     | Command::Import(..)
                     | Command::ImportLinks(_)
                     | Command::AgeKey(_, _)
-                    | Command::SaveProfile(_, _, _, _, _, _, None)
+                    | Command::SaveProfile(_, _, _, _, _, _, None, _)
                     | Command::ClearError => true,
                     Command::Profile(_, action) if action == "update" => true,
                     // Node form checks run while the form stays editable.
@@ -1049,6 +1057,7 @@ pub fn run(
         emit |= worker.tick_theme();
         emit |= worker.tick_probes();
         emit |= worker.tick_counts();
+        emit |= worker.tick_ignored_inbounds();
         emit |= worker.delays.tick();
         let logs_changed = worker.drain_logs();
         let changed = worker.drain_events();
@@ -1556,12 +1565,37 @@ impl Worker {
     }
     /// The profile the core runs: TUN stays off while this run's authorization failed.
     fn runtime_for(&self, settings: &crate::store::Settings) -> Result<std::path::PathBuf> {
-        if self.tun_denied && settings.network.tun_enable {
+        let path = if self.tun_denied && settings.network.tun_enable {
             let mut settings = settings.clone();
             settings.network.tun_enable = false;
-            return self.store.runtime(&settings);
+            self.store.runtime(&settings)
+        } else {
+            self.store.runtime(settings)
+        }?;
+        self.ignored_pending.set(Some(crate::source_restrict::last().1));
+        Ok(path)
+    }
+    /// app_manager.dart _showIgnoredInbounds: an apply of the active
+    /// profile that ignored a subscription's inbounds says so, once until
+    /// the profile or the count changes; tapping it opens the profile.
+    fn tick_ignored_inbounds(&mut self) -> bool {
+        let Some(count) = self.ignored_pending.take() else {
+            return false;
+        };
+        let key = (self.settings.active_profile.clone(), count);
+        if self.ignored_shown == key {
+            return false;
         }
-        self.store.runtime(settings)
+        self.ignored_shown = key;
+        if count == 0 {
+            return false;
+        }
+        self.notices.offer(
+            crate::banners::Level::Warning,
+            format!("已忽略此订阅的 {count} 个入站，可在订阅设置中信任"),
+            "edit-active-profile",
+        );
+        true
     }
     fn authorize_tun(&mut self) -> Result<()> {
         if !self.settings.network.tun_enable || self.tun_denied || crate::platform::is_elevated() {
@@ -1598,7 +1632,7 @@ impl Worker {
             | Command::Profile(_, _)
             | Command::SaveProfileFile(_, _)
             | Command::StageProfileFile(_, _)
-            | Command::SaveProfile(_, _, _, _, _, _, Some(_)) => true,
+            | Command::SaveProfile(_, _, _, _, _, _, Some(_), _) => true,
             Command::Configuration(action, _) => action == "custom-save",
             Command::Action(action) => matches!(
                 action.as_str(),
@@ -1674,7 +1708,7 @@ impl Worker {
                 self.check_profile_file(&id, &text)?;
                 self.file_staged = self.file_staged.wrapping_add(1);
             }
-            Command::SaveProfile(id, name, source, auto, minutes, age_key, file) => {
+            Command::SaveProfile(id, name, source, auto, minutes, age_key, file, trust) => {
                 let old = self
                     .store
                     .profiles()?
@@ -1685,6 +1719,10 @@ impl Worker {
                 Store::configure_profile_value(&mut saved, &name, &source, auto, &minutes)?;
                 if !saved.custom {
                     saved.age_secret_key = age_key.trim().into();
+                }
+                // edit.dart: only a subscription shows "信任此订阅".
+                if let Some(trust) = trust.filter(|_| !saved.custom && saved.remote()) {
+                    saved.trust_inbounds = trust;
                 }
                 if !old.custom
                     && old.name != saved.name
@@ -6503,6 +6541,7 @@ impl Worker {
             let yaml = self
                 .store
                 .runtime_with_profiles(&next, &raw, p, &profiles)?;
+            self.ignored_pending.set(Some(crate::source_restrict::last().1));
             crate::profile_ops::validate_runtime(&self.store, &yaml)?;
             Some(yaml)
         } else {
@@ -7686,6 +7725,7 @@ impl Worker {
                     })
                     .unwrap_or_default();
                 crate::ProfileRow {
+                    trust: p.trust_inbounds,
                     age_key: p.age_secret_key.clone().into(),
                     custom: p.custom,
                     id: p.id.clone().into(),
@@ -8258,6 +8298,7 @@ mod tests {
                 false,
                 "60".into(),
                 String::new(),
+                None,
                 None,
             ))
             .unwrap();
@@ -8931,6 +8972,7 @@ mod tests {
                 "1440".into(),
                 String::new(),
                 Some(staged.clone()),
+                None,
             ))
             .unwrap();
         let saved = wait(&|s| s.profile_saved > ready.profile_saved || !s.error_message.is_empty());

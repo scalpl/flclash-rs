@@ -95,7 +95,7 @@ component ProxySearchBox inherits Rectangle {
 
 export struct NodeRow { pinned:bool, can-pin:bool, importable:bool, name: string, kind: string, delay: string, phase:string, selected: bool }
 export struct FeedRow { id:string, initial:string, a:string,b:string,c:string,d:string,e:string,f:string, protocol:string, rule:string, duration:string, timestamp:string, download-bytes:string, upload-bytes:string, elapsed-millis:string }
-export struct ProfileRow { age-key:string, custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
+export struct ProfileRow { trust:bool, age-key:string, custom:bool, subtitle:string, expiry:string, expired:bool, id:string, name:string, source:string, detail:string, last:string, quota:string, active:bool, remote:bool, auto-update:bool, interval:string, updating:bool, state:string }
 // A row of the resources page; the first of a section names it.
 export struct ResourceRow { id: string, section: string, title: string, detail: string, url: string, chip: string, updating: bool, editable: bool }
 export struct ItemRow { id: string, title: string, detail: string, tail: string }
@@ -1705,13 +1705,19 @@ export component AppWindow inherits Window {
     property <bool> edit-profile-auto;
     property <bool> edit-profile-remote;
     property <bool> edit-profile-custom;
+    property <bool> edit-profile-trust;
     // profile.dart renameProfile: the name dialog of a custom profile, from
     // its card menu or its editor's title menu.
     public function rename-custom-profile(id:string,name:string,source:string,interval:string) {
         root.edit-profile-id=id;root.edit-profile-name=name;root.edit-profile-source=source;root.edit-profile-auto=false;root.edit-profile-interval=interval;root.edit-profile-remote=false;root.edit-profile-custom=true;root.edit-attempted=false;root.file-staged-id="";root.file-staged-text="";root.profile-editor-confirm="";root.action("clear-error");root.pending-profile-popup="editor";
     }
     property <bool> edit-attempted;
-    callback save-profile(string,string,string,bool,string,string,bool,string);
+    // edit.dart: the form of a subscription or file profile, from its card
+    // menu or the ignored-inbounds banner (app_manager.dart _editProfile).
+    public function edit-profile-form(profile: ProfileRow) {
+        root.edit-profile-custom=false;root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=profile.auto-update;root.edit-profile-interval=profile.interval;root.edit-profile-remote=profile.remote;root.edit-profile-trust=profile.trust;root.edit-profile-age-key=profile.age-key;root.edit-attempted=false;root.file-staged-id="";root.file-staged-text="";root.profile-editor-confirm="";root.action("clear-error");root.pending-profile-popup="editor";
+    }
+    callback save-profile(string,string,string,bool,string,string,bool,string,bool);
     // edit.dart _fileData: the file text the editor handed back, committed by the form's Save.
     in-out property <string> file-staged-id;
     in-out property <string> file-staged-text;
@@ -1719,7 +1725,7 @@ export component AppWindow inherits Window {
     in-out property <string> profile-editor-confirm;
     function submit-profile(auto:bool) {
         root.profile-editor-confirm="";root.edit-attempted=true;
-        root.save-profile(root.edit-profile-id,root.edit-profile-name,root.edit-profile-source,auto,root.edit-profile-interval,root.edit-profile-age-key,root.file-staged-id==root.edit-profile-id,root.file-staged-id==root.edit-profile-id ? root.file-staged-text : "");
+        root.save-profile(root.edit-profile-id,root.edit-profile-name,root.edit-profile-source,auto,root.edit-profile-interval,root.edit-profile-age-key,root.file-staged-id==root.edit-profile-id,root.file-staged-id==root.edit-profile-id ? root.file-staged-text : "",root.edit-profile-trust);
     }
     function confirm-profile() {
         if root.file-staged-id==root.edit-profile-id && root.edit-profile-remote && root.edit-profile-auto {root.profile-editor-confirm="auto";}
@@ -3061,7 +3067,7 @@ export component AppWindow inherits Window {
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
                             Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
                                 if !root.profile-menu-more: VerticalLayout {spacing:0px;
-                                    MenuRow {height:44px;label:@tr("编辑");has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-custom=false;root.edit-profile-id=profile.id;root.edit-profile-name=profile.name;root.edit-profile-source=profile.source;root.edit-profile-auto=profile.auto-update;root.edit-profile-interval=profile.interval;root.edit-profile-remote=profile.remote;root.edit-profile-age-key=profile.age-key;root.edit-attempted=false;root.file-staged-id="";root.file-staged-text="";root.profile-editor-confirm="";root.action("clear-error");root.pending-profile-popup="editor";profile-actions.close();}}}
+                                    MenuRow {height:44px;label:@tr("编辑");has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-form(profile);profile-actions.close();}}}
                                     MenuRow {height:44px;label:profile.custom ? @tr("重命名") : @tr("扩展");has-submenu:false;clicked=>{if profile.custom {root.rename-custom-profile(profile.id,profile.name,profile.source,profile.interval);}else{root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";}profile-actions.close();}}
                                     if profile.remote: MenuRow {height:44px;label:@tr("同步");has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="update";profile-actions.close();}}
                                     if !profile.custom: MenuRow {height:44px;label:@tr("更多");clicked=>{root.profile-menu-more=true;}}
@@ -4867,6 +4873,9 @@ export component AppWindow inherits Window {
                         if root.edit-profile-remote: CheckBox { text: @tr("自动更新"); checked <=> root.edit-profile-auto; }
                         if root.edit-profile-remote && root.edit-profile-auto: Caption { text: @tr("自动更新间隔（分钟）"); }
                         if root.edit-profile-remote && root.edit-profile-auto: LineEdit { text <=> root.edit-profile-interval; }
+                        // edit.dart trustSubscription (url profiles only).
+                        if root.edit-profile-remote: CheckBox { text: @tr("信任此订阅"); checked <=> root.edit-profile-trust; }
+                        if root.edit-profile-remote: Caption { text: @tr("信任后保留订阅里的入站，它们可能对局域网开放且没有认证。仅建议信任自己的配置或可信的订阅。"); wrap: word-wrap; }
                         if root.edit-attempted && root.error-message != "": Caption { text: I18n.t(root.error-message); color: #c85858; wrap: word-wrap; }
                         Rectangle { vertical-stretch: 1; }
                     }
