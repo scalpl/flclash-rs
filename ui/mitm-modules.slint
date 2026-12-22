@@ -68,7 +68,7 @@ export component MitmModulesView inherits Rectangle {
         HorizontalLayout {height:36px;spacing:8px;
             if root.selected-id!="": Button {label:@tr("返回列表");clicked=>{root.request("module-back","","","");}}
             Text {text:root.selected-name;color:Colors.text;font-size: 19px * Appearance.text-scale;font-weight:600;vertical-alignment:center;overflow:elide;horizontal-stretch:1;min-width:0px;}
-            if root.selected-id=="" && root.rows.length>1: Icon {label:@tr("排序");icon:@image-url("icons/sort.svg");clicked=>{root.sorting=!root.sorting;}}
+            if root.selected-id=="" && root.rows.length>1: Icon {label:@tr("排序");icon:root.sorting?@image-url("icons/sort-done.svg"):@image-url("icons/sort.svg");clicked=>{root.sorting=!root.sorting;}}
             if root.selected-id=="": Icon {label:@tr("添加模块");icon:@image-url("icons/add.svg");clicked=>{add.show();}}
         }
         Label {text:@tr("主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。");}

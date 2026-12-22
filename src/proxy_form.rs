@@ -534,9 +534,11 @@ impl ProxyForm {
         rows.push(udp);
         if easytier {
             rows.push(Self::header("网络"));
-            rows.push(self.base("text", "network-name", "网络名称", "网络名称".into()));
+            // 2d8b3b01: the name, and the peers unless it listens, are
+            // what the core reads.
+            rows.push(self.base("text", "network-name", "网络名称", self.required_hint("network-name")));
             rows.push(self.base("secret", "network-secret", "网络密码", "可选".into()));
-            let mut peers = self.base("list", "peers", "初始节点", "可选".into());
+            let mut peers = self.base("list", "peers", "初始节点", self.required_hint("peers"));
             peers.value = self.proxy.strings_of(&["peers"]).join("\n");
             rows.push(peers);
             rows.push(self.base("text", "ipv4", "虚拟 IPv4", "DHCP".into()));
@@ -853,5 +855,14 @@ mod tests {
         assert_eq!(f.proxy.definition["peers"], y("['tcp://a.invalid:11010']"));
         f.edit("text", "network-name", "net").unwrap();
         assert_eq!(f.proxy.definition["network-name"], "net");
+    }
+
+    #[test]
+    fn easytier_needs_a_network_name_and_peers_unless_it_listens() {
+        let hint = |f: &ProxyForm, key: &str| f.rows().into_iter().find(|r| r.key == key).unwrap().hint;
+        let f = form("{name: E, type: easytier}");
+        assert_eq!((hint(&f, "network-name"), hint(&f, "peers")), ("必填".to_string(), "必填".to_string()));
+        let f = form("{name: E, type: easytier, listeners: ['tcp://0.0.0.0:11010']}");
+        assert_eq!((hint(&f, "network-name"), hint(&f, "peers")), ("必填".to_string(), "可选".to_string()));
     }
 }

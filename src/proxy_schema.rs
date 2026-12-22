@@ -516,6 +516,9 @@ impl CustomProxy {
 
     pub fn required_keys(&self) -> &'static [&'static str] {
         match self.kind().as_str() {
+            // 2d8b3b01: the core reads peers unless the node listens.
+            "easytier" if self.definition.contains_key("listeners") => &["network-name"],
+            "easytier" => &["network-name", "peers"],
             "ss" => &["server", "port", "password", "cipher"],
             "ssr" => &["server", "port", "password", "cipher", "obfs", "protocol"],
             "vmess" => &["server", "port", "uuid", "alterId", "cipher"],
@@ -1072,7 +1075,8 @@ mod tests {
             for key in p.required_keys() {
                 let exempt = matches!(*key, "server" | "port")
                     || (*kind == "openvpn" && *key == "ca")
-                    || (*kind == "zerotier" && *key == "network");
+                    || (*kind == "zerotier" && *key == "network")
+                    || *kind == "easytier";
                 assert!(exempt || shown.contains(key), "{kind} {key}");
             }
             let mut definitions = vec![format!("{{type: {kind}, plugin: obfs, obfs: salamander}}")];

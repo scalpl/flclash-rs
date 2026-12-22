@@ -3556,7 +3556,7 @@ export component AppWindow inherits Window {
             if root.page == 25: VerticalLayout { spacing: 12px;
                 HorizontalLayout { height: 40px; spacing: 8px;
                     Rectangle { horizontal-stretch: 1; }
-                    if root.ua-entries.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
+                    if root.ua-entries.length > 1: IconAction { y: 2px; icon: root.ua-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
                     IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; root.open-ua-entry(); } }
                 }
                 Rectangle {z:1;vertical-stretch:1;ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: ua-scroll.visible-width; alignment: start;
@@ -4005,7 +4005,7 @@ export component AppWindow inherits Window {
                     if root.mitm-host-selected == 0 && root.mitm-host-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.mitm-host-query; changed text => { root.mitm-host("search", self.text, ""); } init => { self.focus(); } property <int> focus-nonce: SearchFocus.nonce; changed focus-nonce => { self.focus(); self.select-all(); } }
                     if root.mitm-host-selected == 0 && !root.mitm-host-searching: Rectangle { horizontal-stretch: 1; }
                     if root.mitm-host-selected == 0: IconAction { y: 2px; icon: root.mitm-host-searching ? @image-url("icons/close.svg") : @image-url("icons/search.svg"); label: @tr("搜索"); clicked => { if root.mitm-host-searching { root.mitm-host-query = ""; root.mitm-host("search", "", ""); } root.mitm-host-searching = !root.mitm-host-searching; } }
-                    if root.mitm-host-selected == 0 && root.mitm-host-count > 1 && root.mitm-host-query == "": IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.mitm-host-sorting; clicked => { root.mitm-host-sorting = !root.mitm-host-sorting; } }
+                    if root.mitm-host-selected == 0 && root.mitm-host-count > 1 && root.mitm-host-query == "": IconAction { y: 2px; icon: root.mitm-host-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.mitm-host-sorting; clicked => { root.mitm-host-sorting = !root.mitm-host-sorting; } }
                     if root.mitm-host-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { host-add-menu.show(); }
                         host-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
@@ -4043,7 +4043,7 @@ export component AppWindow inherits Window {
                     if root.hosts-selected == 0 && root.hosts-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.hosts-query; changed text => { root.hosts("search", self.text, ""); } init => { self.focus(); } property <int> focus-nonce: SearchFocus.nonce; changed focus-nonce => { self.focus(); self.select-all(); } }
                     if root.hosts-selected == 0 && !root.hosts-searching: Rectangle { horizontal-stretch: 1; }
                     if root.hosts-selected == 0: IconAction { y: 2px; icon: root.hosts-searching ? @image-url("icons/close.svg") : @image-url("icons/search.svg"); label: @tr("搜索"); clicked => { if root.hosts-searching { root.hosts-query = ""; root.hosts("search", "", ""); } root.hosts-searching = !root.hosts-searching; } }
-                    if root.hosts-selected == 0 && root.hosts-count > 1 && root.hosts-query == "": IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.hosts-sorting; clicked => { root.hosts-sorting = !root.hosts-sorting; } }
+                    if root.hosts-selected == 0 && root.hosts-count > 1 && root.hosts-query == "": IconAction { y: 2px; icon: root.hosts-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.hosts-sorting; clicked => { root.hosts-sorting = !root.hosts-sorting; } }
                     if root.hosts-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { hosts-add-menu.show(); }
                         hosts-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
@@ -4098,7 +4098,7 @@ export component AppWindow inherits Window {
                         if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.on-demand("delete", "", ""); } }
                         if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.on-demand("select-all", "", ""); } }
                         if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.on-demand("clear", "", ""); } }
-                        if root.on-demand-selected == 0 && root.on-demand-rows.length > 1: IconAction { y: 2px; icon: @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.on-demand-sorting; clicked => { root.on-demand-sorting = !root.on-demand-sorting; } }
+                        if root.on-demand-selected == 0 && root.on-demand-rows.length > 1: IconAction { y: 2px; icon: root.on-demand-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.on-demand-sorting; clicked => { root.on-demand-sorting = !root.on-demand-sorting; } }
                         if root.on-demand-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.on-demand-edit-old = ""; root.on-demand-edit-value = ""; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                     }
                     if root.on-demand-rows.length == 0: Rectangle { height: 120px; Caption { text: @tr("SSIDs为空"); horizontal-alignment: center; vertical-alignment: center; } }
