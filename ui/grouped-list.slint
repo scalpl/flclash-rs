@@ -17,6 +17,24 @@ export component ListFooter inherits Rectangle {
     }
 }
 
+// list.dart _HeaderActions (Prism f86ba0a): a bare 22px glyph in the
+// accent colour, 44px wide, tinted when pressed.
+export component HeaderAction inherits Rectangle {
+    in property <image> glyph;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 44px; min-height: 32px;
+    accessible-role: button; accessible-label: root.label;
+    Image {
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        width: 22px; height: 22px; source: root.glyph;
+        colorize: Theme.accent;
+        opacity: !root.enabled ? 0.38 : touch.pressed ? 0.55 : touch.has-hover ? 0.8 : 1;
+    }
+    touch := TouchArea { mouse-cursor: pointer; enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
 export component ListSection inherits Rectangle {
     in property <string> title;
     in property <length> view-width;
@@ -25,7 +43,9 @@ export component ListSection inherits Rectangle {
     min-width: 0px;
     header := Rectangle {
         x: 0px; y: 0px; width: root.width;
-        height: root.title == "" ? 0px : heading.y + heading.preferred-height + 6px;
+        // list.dart ListSectionGap (Prism c661c80): an untitled section keeps
+        // the 35px gap above it, and the page's first section none.
+        height: root.title == "" ? (root.at-top ? 0px : 35px) : heading.y + heading.preferred-height + 6px;
         heading := Text {
             text: root.title; x: root.view-width > 402px ? 20px : 16px; y: root.at-top ? 0px : 35px;
             width: parent.width - 2 * self.x; height: self.preferred-height;

@@ -1,7 +1,7 @@
 import { DockCell, ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { I18n } from "i18n.slint";
 import { Appearance, Theme } from "appearance.slint";
-import { ListSection, ListRow, ListFooter } from "grouped-list.slint";
+import { ListSection, ListRow, ListFooter, HeaderAction } from "grouped-list.slint";
 import { GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow } from "icons.slint";
 import { LogScrollbar } from "log-scrollbar.slint";
 import { TailnetBadge, TailnetHero, TailnetScene } from "tailnet.slint";
@@ -3268,7 +3268,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     width: tools-scroll.visible-width; min-width: 0px; alignment: start;
                     padding-bottom: root.foot + 20px;
-                    ListSection { view-width: root.width;
+                    ListSection { view-width: root.width; at-top: true;
                         if !root.requests-in-bar: ListRow { view-width: root.width; first: true; glyph: @image-url("icons/connections.svg"); tone: 0; label: @tr("请求"); clicked => { root.go-to(root.nav-target(3)); } }
                         ListRow { view-width: root.width; first: root.requests-in-bar; glyph: @image-url("icons/rules.svg"); tone: 2; label:@tr("规则");clicked=>{root.go-to(4);}}
                         if root.narrow && root.open-logs: ListRow { view-width: root.width; glyph: @image-url("icons/logs.svg"); tone: 3; label:@tr("日志");clicked=>{root.go-to(5);}}
@@ -3395,11 +3395,7 @@ export component AppWindow inherits Window {
                     } }
                     HorizontalLayout { spacing: 8px; height: 32px;
                         Heading { text: @tr("主题色彩"); horizontal-stretch: 1; vertical-alignment: center; }
-                        if !root.theme-colors-default: Rectangle { width: 32px; height: 32px; border-radius: 16px; background: reset-touch.has-hover ? Theme.selected : Theme.side;
-                            accessible-role: button; accessible-label: @tr("重置");
-                            Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/reset.svg"); colorize: Theme.text; }
-                            reset-touch := TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.theme-confirm = "reset"; theme-confirm-popup.show(); } }
-                        }
+                        if !root.theme-colors-default: HeaderAction { glyph: @image-url("icons/reset.svg"); label: @tr("重置"); enabled: !root.busy; clicked => { root.theme-confirm = "reset"; theme-confirm-popup.show(); } }
                     }
                     swatches := Rectangle { border-radius: 28px; background: Theme.card; border-width: 1px; border-color: Theme.border;
                         property <length> inner: self.width - 20px;
@@ -3460,7 +3456,7 @@ export component AppWindow inherits Window {
                     }
                     HorizontalLayout { spacing: 8px;
                         Heading { text: @tr("文本缩放"); horizontal-stretch: 1; vertical-alignment: center; }
-                        if root.text-scale-custom && root.text-scale-value != 1: Action { label: @tr("重置"); enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale", "1", "", ""); } }
+                        if root.text-scale-custom && root.text-scale-value != 1: HeaderAction { glyph: @image-url("icons/reset.svg"); label: @tr("重置"); enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale", "1", "", ""); } }
                     }
                     HorizontalLayout { spacing: 8px; alignment: start;
                         Action { label: @tr("跟随系统"); primary: !root.text-scale-custom; enabled: !root.busy; clicked => { root.tool-action("appearance", "text-scale-enable", "false", "", ""); } }
@@ -3636,7 +3632,7 @@ export component AppWindow inherits Window {
                 // profiles bar: the shared resources every profile can use.
                 if root.app-override-page == "custom": res-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
                     VerticalLayout { width: res-scroll.visible-width; min-width: 0px; alignment: start; padding-bottom: root.foot + 20px;
-                    ListSection { view-width: root.width; title: @tr("基础");
+                    ListSection { view-width: root.width; title: @tr("基础"); at-top: true;
                         ListRow { view-width: root.width; first: true; glyph: @image-url("icons/rules.svg"); tone: 2; label: @tr("附加规则"); clicked => { if !root.busy { root.configuration-tab = "global"; root.configuration-action("open","","","",""); } } }
                         ListRow { view-width: root.width; last: true; glyph: @image-url("icons/code.svg"); tone: 3; label: @tr("脚本"); clicked => { if !root.busy { root.configuration-tab = "scripts"; root.configuration-action("open","","","",""); } } }
                     }
@@ -3774,7 +3770,7 @@ export component AppWindow inherits Window {
                         HorizontalLayout { alignment: center; Action { width: min(320px, about-scroll.visible-width - 40px); label: root.update-checking ? @tr("正在检查更新…") : @tr("检查更新"); enabled: !root.update-checking; clicked => { root.tool-action("update-check", "user", "", "", ""); } } }
                     }
                     Rectangle { height: 8px; }
-                    ListSection { view-width: root.width; title: @tr("更新"); at-top: true;
+                    ListSection { view-width: root.width; title: @tr("更新");
                         ListRow { view-width: root.width; first: true; toggle: true; leading-style: "tile"; glyph: @image-url("icons/auto-check-update.svg"); tone: 3; label: @tr("自动检查更新"); checked: root.auto-check-update; clicked => { root.tool-action("update-auto", root.auto-check-update ? "false" : "true", "", "", ""); } }
                         ListRow { view-width: root.width; last: true; leading-style: "tile"; glyph: @image-url("icons/update-channel.svg"); tone: 3; label: @tr("更新渠道"); value: root.update-channel == "pre" ? @tr("预览版") : @tr("正式版"); clicked => { root.channel-anchor = self.absolute-position.y + self.height / 2; update-channel-popup.show(); } }
                     }
