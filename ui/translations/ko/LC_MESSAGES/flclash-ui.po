@@ -9808,3 +9808,31 @@ msgstr "신뢰한 구독의 인바운드는 유지되며, 인증 없이 로컬 �
 #. worker.rs:1595
 msgid "已忽略此订阅的 {} 个入站，可在订阅设置中信任"
 msgstr "이 구독의 인바운드 {}개를 무시했습니다. 구독 설정에서 신뢰할 수 있습니다"
+
+#. app.slint:2662
+msgid "配置资源"
+msgstr "프로필 리소스"
+
+#. app.slint:2662
+msgid "YAML 覆写"
+msgstr "YAML 재정의"
+
+#. app.slint:2663
+msgid "返回网络"
+msgstr "네트워크로 돌아가기"
+
+#. app.slint:2663
+msgid "返回配置"
+msgstr "프로필로 돌아가기"
+
+#. app.slint:3498
+msgid "用户覆写的全部字段"
+msgstr "사용자 재정의의 모든 항목"
+
+#. app.slint:3595
+msgid "基础"
+msgstr "기본"
+
+#. app.slint:3599
+msgid "进阶"
+msgstr "고급"

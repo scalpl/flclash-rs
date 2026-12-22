@@ -109,11 +109,11 @@ appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用
 
 按 `override.dart:PatchOverrideTarget` 移植：`dns.dart` DnsView()（只提供 `DnsOverrideKey.normalProfileKeys` 的 15 项，含 v0.9.4 新增的使用 Hosts / 使用系统 Hosts / 遵守规则 / 缓存算法）、`network.dart` TunSection / `tun.dart:appTunOverrideSpec`（Windows 的 8 项）、`general/overrides.dart`（测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式，默认值同 `defaultClashConfig`）。页面称“覆写项”，说明文字取原版 dnsOverrideDesc / tunOverrideDesc / generalOverrideDesc。运行配置按 `profile.dart:setupState`：订阅 / 文件配置应用全部覆写；自定义配置不应用应用级 DNS，且自身已设的 TUN 键优先（`ProfileOverrides.overAppTun`），NTP / 嗅探同样以配置自身为准。保存经真实内核校验，失败恢复旧覆写。
 
-适配差异：三页放在“进阶配置”的标签中（原版 DNS 在进阶配置，TUN 在网络页，内核在常规页；常规页保留“内核 · 覆写项”入口）；存储仍为 `overrides.yaml`（原版另存键集合），YAML 标签可直接编辑全部覆写，页面不认识的键保留不动；常规页原有的 IPv6 / TCP 并发强制写入改为内核页的可选覆写项，与原版一致。
+适配差异：入口按 v0.9.7 放置（2026-12-22 起不再有进阶配置页）：DNS 在工具页“核心”，虚拟网卡在网络页“覆写项”，内核在常规页“内核 · 覆写项”；存储仍为 `overrides.yaml`（原版另存键集合），常规页的“YAML 覆写”（原版没有，用户决定保留）可直接编辑全部覆写，页面不认识的键保留不动；常规页原有的 IPv6 / TCP 并发强制写入改为内核页的可选覆写项，与原版一致。
 
 ## 网络页
 
-按 `views/config/network.dart` 的 NetworkListView（Windows 桌面行）移植为 `src/network.rs` 与“进阶配置 → 网络”标签：系统（系统代理、排除域名，默认值同 defaultBypassDomain，由原版 `plugins/rust_api/rust/src/proxy` 写入（见 `src/system_proxy/UPSTREAM.md`）：WinINet 按局域网与每个拨号 / VPN 连接写入，排除列表去尾部斜杠、裸 IPv6 加方括号、去重，`<local>` 仅在列出时写入；PAC 模式指向本机回环服务的脚本；关闭时设为直连，不恢复开启前的设置，Windows 注销 / 关机时自动关闭）；选项（虚拟网卡、栈模式 gvisor / system / mixed / mips，默认 mips；出站网卡 清空 / 跟随配置 / 自定义与网卡名称）；虚拟网卡（绕过私有路由地址，默认开启，以及进入覆写项）；出站（禁用 TCP 保持活动、空闲时间 15 秒、间隔 30 秒，范围 0–4294967295）。运行配置按 `common/task.dart`：覆写前把 TUN 的 dns-hijack 设为 any:53，覆写后写入 interface-name、keep-alive 三项，以及 TUN 的 device（FlClash）、stack、auto-route、auto-detect-interface，开启绕过时追加 privateRouteAddress 到 route-exclude-address。改动经真实内核校验并重新加载，失败恢复旧设置；排除域名只影响系统代理，启用时即时重新应用。网络设置随 ZIP 备份恢复。
+按 `views/config/network.dart` 的 NetworkListView（Windows 桌面行）移植为 `src/network.rs` 与“工具 → 核心 → 网络”页：系统（系统代理、排除域名，默认值同 defaultBypassDomain，由原版 `plugins/rust_api/rust/src/proxy` 写入（见 `src/system_proxy/UPSTREAM.md`）：WinINet 按局域网与每个拨号 / VPN 连接写入，排除列表去尾部斜杠、裸 IPv6 加方括号、去重，`<local>` 仅在列出时写入；PAC 模式指向本机回环服务的脚本；关闭时设为直连，不恢复开启前的设置，Windows 注销 / 关机时自动关闭）；选项（虚拟网卡、栈模式 gvisor / system / mixed / mips，默认 mips；出站网卡 清空 / 跟随配置 / 自定义与网卡名称）；虚拟网卡（绕过私有路由地址，默认开启，以及进入覆写项）；出站（禁用 TCP 保持活动、空闲时间 15 秒、间隔 30 秒，范围 0–4294967295）。运行配置按 `common/task.dart`：覆写前把 TUN 的 dns-hijack 设为 any:53，覆写后写入 interface-name、keep-alive 三项，以及 TUN 的 device（FlClash）、stack、auto-route、auto-detect-interface，开启绕过时追加 privateRouteAddress 到 route-exclude-address。改动经真实内核校验并重新加载，失败恢复旧设置；排除域名只影响系统代理，启用时即时重新应用。网络设置随 ZIP 备份恢复。
 
 系统代理与虚拟网卡开关按原版持久保存（系统代理默认开启，2026-12-15 起），本程序启动的内核运行时即按开关设置。适配差异：Windows 的“UWP 回环解锁”同原版以管理员身份启动程序目录中的 EnableLoopback.exe（构建脚本从原版 windows/ 目录复制）；Linux 的路由标记与 macOS 的自动设置系统 DNS 不适用。
 

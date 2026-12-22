@@ -660,8 +660,8 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     click(277.0, 315.0);
     frame(&app, &surface, dir, "modules-scripts-lines-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));
-    app.set_app_override_page("mitm".into());
-    app.set_page(11);
+    // tools.dart MitmSection (v0.9.7): modules go back to the tools page.
+    app.set_page(6);
     frame(&app, &surface, dir, "modules-back-settings")?;
     app.set_page(20);
     frame(&app, &surface, dir, "modules-return-clean")?;
@@ -2567,7 +2567,8 @@ ipv6: true
     app.invoke_app_override_form("text".into(), "listen".into(), "0.0.0.0:1053".into());
     frame(app, surface, dir, "advanced-override-dns-fixed")?;
     // The app-wide pages open list fields on the same ListEditView page.
-    click(1000.0, 379.0);
+    // No tab bar since v0.9.7 split the advanced page up (8fbbe3a).
+    click(1000.0, 331.0);
     frame(app, surface, dir, "advanced-override-field-page")?;
     click(1142.0, 34.0);
     for ch in "9.9.9.9".chars() {
@@ -2587,12 +2588,12 @@ ipv6: true
     assert!(app.get_app_override_code().contains("9.9.9.9"), "{}", app.get_app_override_code());
     surface.set_size(PhysicalSize::new(380, 740));
     frame(app, surface, dir, "advanced-override-field-narrow-probe")?;
-    click(300.0, 389.0);
+    click(300.0, 341.0);
     frame(app, surface, dir, "advanced-override-field-narrow")?;
     click(40.0, 110.0);
     frame(app, surface, dir, "advanced-override-field-left")?;
     surface.set_size(PhysicalSize::new(1176, 816));
-    click(680.0, 422.0);
+    click(680.0, 374.0);
     frame(app, surface, dir, "advanced-override-dns-add-open")?;
     let rows = app.get_app_override_rows().iter().count();
     click(850.0, 252.0);
@@ -2775,7 +2776,7 @@ ipv6: true
     frame(app, surface, dir, "resources-geo-url")?;
     app.set_page(11);
     app.set_app_override_page("custom".into());
-    frame(app, surface, dir, "advanced-custom-resources")?;
+    frame(app, surface, dir, "profile-resources")?;
     app.set_page(11);
     // Record physical keys without registering any desktop shortcuts.
     use crate::hotkeys::{Action as HotAction, Binding, Modifier};
@@ -3027,9 +3028,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         app.set_mitm_capture_footer("记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。".into());
         app.set_mitm_capture_limit_desc("达到此条数或占满 64 MB 内存后，先丢弃最早的记录。每段内容只保留前 4 MB。".into());
         app.set_mitm_quic_block(true);
-        app.set_app_override_page("mitm".into());
-        app.set_page(11);
-        frame(&app, &surface, dir, &format!("mitm-advanced-{theme}"))?;
+        app.set_page(6);
+        frame(&app, &surface, dir, &format!("mitm-tools-{theme}"))?;
         app.set_page(18);
         frame(&app, &surface, dir, &format!("mitm-{theme}"))?;
         app.set_mitm_trusted(false);
@@ -3074,8 +3074,8 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         }
         if !dark {
             surface.set_size(PhysicalSize::new(380, 740));
-            app.set_page(11);
-            frame(&app, &surface, dir, "mitm-advanced-narrow")?;
+            app.set_page(6);
+            frame(&app, &surface, dir, "mitm-tools-narrow")?;
             app.set_page(18);
             frame(&app, &surface, dir, "mitm-options-narrow")?;
             app.set_page(22);
@@ -3094,9 +3094,9 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
                 app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
             };
             app.set_mitm_enabled(false);
-            app.set_page(11);
-            frame(&app, &surface, dir, "mitm-advanced-off")?;
-            press(1090.0, 160.0);
+            app.set_page(6);
+            frame(&app, &surface, dir, "mitm-tools-off")?;
+            press(1103.0, 563.0);
             frame(&app, &surface, dir, "mitm-enable-confirm")?;
             press(685.0, 278.0);
             app.set_mitm_enabled(true);
@@ -3211,7 +3211,7 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
     let scroll_general = |dy: f32| app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(600.0, 500.0), delta_x: 0.0, delta_y: dy });
     scroll_general(-1200.0);
     // The editor section (external_editor) sits below; back to the log row.
-    scroll_general(94.0);
+    scroll_general(157.0); // the YAML overrides row adds 63 px above
     frame(&app, &surface, dir, "general-bottom")?;
     click(1089.0, 264.0);
     assert!(
@@ -5298,9 +5298,8 @@ pub fn render_tailscale(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     surface.set_size(PhysicalSize::new(1176, 816));
     app.show()?;
     app.on_tool_action(|_, _, _, _, _| {});
-    app.set_app_override_page("custom".into());
     app.set_tailnet_phase_label("未开启".into());
-    app.set_page(11);
+    app.set_page(6);
     frame(&app, &surface, dir, "entry")?;
     app.set_page(29);
     app.set_tailnet_default_hostname("desktop-pc".into());
@@ -5507,8 +5506,9 @@ pub fn render_general(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     assert!(app.get_allow_lan());
     scroll(300.0);
     scroll(-1200.0);
-    // Above the editor section (external_editor), which ends the page.
-    scroll(94.0);
+    // Above the editor section (external_editor), which ends the page;
+    // the YAML overrides row stands in between.
+    scroll(157.0);
     frame(&app, &surface, dir, "general-scrolled")?;
     click(680.0, TIMEOUT_ROW_Y);
     frame(&app, &surface, dir, "general-timeout-menu")?;

@@ -1399,7 +1399,7 @@ export component AppWindow inherits Window {
     pure function tab-of(page: int) -> int {
         if page == 0 { return 0; }
         if page == 1 { return root.nav-has-proxies ? root.proxy-slot : 0; }
-        if page == 2 { return root.profile-slot; }
+        if page == 2 || (page == 11 && root.app-override-page == "custom") { return root.profile-slot; }
         if root.is-request(page) && root.requests-in-bar { return root.request-slot; }
         if page == 5 && root.logs-in-bar { return root.log-slot; }
         if (page == 31 || page == 32) && root.usage-in-bar { return root.usage-slot; }
@@ -2652,6 +2652,21 @@ export component AppWindow inherits Window {
     in-out property <string> app-override-issues;
     in property <string> app-override-notes;
     in-out property <string> app-override-page: "network";
+    // v0.9.7 has no advanced page (8fbbe3a): each of these opens from its own
+    // place and goes back there.
+    public function open-override(target: string) {
+        root.app-override-page = target; root.app-override-blocked = false;
+        if target != "yaml" && target != "network" && target != "custom" { root.app-override-code = root.app-override-form("open", target, root.override-text); }
+        root.go-to(11);
+    }
+    property <string> override-title: root.app-override-page == "network" ? @tr("网络") : root.app-override-page == "dns" ? "DNS" : root.app-override-page == "tun" ? @tr("虚拟网卡") : root.app-override-page == "general" ? @tr("内核") : root.app-override-page == "custom" ? @tr("配置资源") : @tr("YAML 覆写");
+    property <string> override-back-label: root.app-override-page == "tun" ? @tr("返回网络") : root.app-override-page == "general" || root.app-override-page == "yaml" ? @tr("返回常规") : root.app-override-page == "custom" ? @tr("返回配置") : @tr("返回工具");
+    function override-back() {
+        if root.app-override-page == "tun" { root.open-override("network"); }
+        else if root.app-override-page == "general" || root.app-override-page == "yaml" { root.go-to(9); }
+        else if root.app-override-page == "custom" { root.go-to(2); }
+        else { root.go-to(6); }
+    }
     // network.dart NetworkListView (desktop rows).
     in-out property <string> net-bypass;
     in property <string> net-bypass-takeover;
@@ -2719,8 +2734,8 @@ export component AppWindow inherits Window {
             padding: 16px; padding-top: root.narrow ? 8px : root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 || root.foot > 0px ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
             HorizontalLayout {
                 height: 44px; spacing: 10px;
-                if root.page == 18 || root.page == 20 || root.page == 23: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "mitm"; root.go-to(11); } }
-                if root.page == 29: Action { label: @tr("返回进阶配置"); clicked => { root.app-override-page = "custom"; root.go-to(11); } }
+                if root.page == 18 || root.page == 20 || root.page == 23 || root.page == 29: Action { label: @tr("返回工具"); clicked => { root.go-to(6); } }
+                if root.page == 11: Action { label: root.override-back-label; clicked => { root.override-back(); } }
                 if root.page == 30: Action { label: root.tailnet-view-back == 29 ? @tr("返回 Tailscale 设置") : @tr("返回"); clicked => { root.go-to(root.tailnet-view-back); } }
                 if root.page == 32: Action { label: @tr("返回"); clicked => { Usage.action("all-close", ""); root.go-to(31); } }
                 if root.page == 25 || root.page == 26 || root.page == 27: Action { label: @tr("返回常规"); clicked => { root.ua-sorting = false; root.hosts-sorting = false; root.go-to(9); } }
@@ -2728,8 +2743,8 @@ export component AppWindow inherits Window {
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
                 if root.page == 21: Action {label:@tr("返回交换记录");clicked=>{root.go-to(19);}}
                 if root.tools-child: IconAction { label: @tr("返回工具"); icon: @image-url("icons/chevron-left.svg"); tonal: false; clicked => { root.go-to(6); } }
-                if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29 && root.page != 30 && root.page != 32 && !(root.page == 31 && root.usage-in-bar): Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
-                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), @tr("进阶配置"), @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置"),"Tailscale",@tr("流量统计"),Usage.all-title][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
+                if root.page >= 7 && root.page != 11 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29 && root.page != 30 && root.page != 32 && !(root.page == 31 && root.usage-in-bar): Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), root.override-title, @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置"),"Tailscale",@tr("流量统计"),Usage.all-title][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.close-request-search();}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
@@ -2848,9 +2863,11 @@ export component AppWindow inherits Window {
                     TouchArea { mouse-cursor: pointer; clicked => { root.proxy-menu-section = ""; proxy-menu.show(); } }
                 }
                 if root.page == 12: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/refresh.svg");label:@tr("更新");enabled:!root.busy && !root.resource-busy;clicked=>{root.tool-action("update-resources","","","","");}}
-                if root.page == 2: Rectangle {width:88px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
+                if root.page == 2: Rectangle {width:132px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     IconAction {tonal:false;icon:@image-url("icons/refresh.svg");label:@tr("更新全部订阅");enabled:!root.busy && root.profiles.length>0;clicked=>{root.action("update-profiles");}}
                     IconAction {tonal:false;icon:@image-url("icons/sort.svg");label:@tr("配置排序");enabled:!root.busy && root.profiles.length>1;clicked=>{root.reorder-profiles=root.profiles;profile-sort.show();}}
+                    // profiles.dart _buildActions (8fbbe3a): the profile resources.
+                    IconAction {tonal:false;icon:@image-url("icons/resource-box.svg");label:@tr("配置资源");clicked=>{root.open-override("custom");}}
                 }}
                 if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add.svg");label:@tr("添加配置");clicked=>{root.open-profile-add-menu();}}
 
@@ -3248,12 +3265,26 @@ export component AppWindow inherits Window {
                         ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); tone: 0; label: @tr("DNS 查询"); clicked => { root.go-to(16); } }
                         ListRow { view-width: root.width; last: true; glyph: @image-url("icons/resources.svg"); tone: 1; label: @tr("资源"); clicked => { root.go-to(12); } }
                     }
+                    // tools.dart _getCoreList (v0.9.7).
+                    ListSection { view-width: root.width; title: @tr("核心");
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/key.svg"); tone: 2; label: @tr("网络"); clicked => { root.open-override("network"); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); tone: 0; label: "DNS"; clicked => { root.open-override("dns"); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/computer.svg"); tone: 0; label: "Tailscale"; clicked => { if !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.go-to(29); } } }
+                    }
+                    // mitm.dart MitmSection; the certificate stays on the options page.
+                    ListSection { view-width: root.width; title: "MITM";
+                        ListRow { view-width: root.width; first: true; toggle: true; glyph: @image-url("icons/lock-open.svg"); tone: 3; label: @tr("HTTPS 解密"); checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/puzzle.svg"); tone: 1; label: @tr("模块"); subtitle: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/target.svg"); tone: 0; label: @tr("主机名"); subtitle: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.go-to(23); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/sliders.svg"); tone: 2; label: @tr("选项"); clicked => { root.go-to(18); } }
+                    }
+                    // The app's own proxy stands where upstream's core decrypts.
+                    ListFooter { view-width: root.width; text: @tr("状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。", I18n.t(root.mitm-status)); }
                     ListSection { view-width: root.width; title: @tr("设置");
                         ListRow { view-width: root.width; first: true; glyph: @image-url("icons/language.svg"); tone: 2; label: @tr("语言"); value: root.locale-label(root.locale); clicked => { root.locale-anchor = self.absolute-position.y + self.height / 2; locale-popup.show(); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/paintbrush.svg"); tone: 2; label: @tr("主题"); clicked => { root.go-to(8); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/keyboard.svg"); tone: 2; label: @tr("快捷键管理"); clicked => { root.go-to(17); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/backup-restore.svg"); tone: 1; label: @tr("备份与恢复"); clicked => { root.go-to(10); root.tool-action("dav-ping","","","",""); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/wrench.svg"); tone: 0; label: @tr("进阶配置"); clicked => { root.app-override-code=root.app-override-page=="yaml" || root.app-override-page=="network" || root.app-override-page=="mitm" ? "" : root.app-override-form("open",root.app-override-page,root.override-text); root.app-override-blocked=false; root.go-to(11); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/settings.svg"); tone: 2; label: @tr("常规"); clicked => { root.go-to(9); } }
                         ListRow { view-width: root.width; last: true; glyph: @image-url("icons/cpu.svg"); tone: 2; label: @tr("内核连接"); clicked => { root.go-to(7); } }
                     }
@@ -3463,6 +3494,8 @@ export component AppWindow inherits Window {
                     }
                     ListSection { view-width: root.width; title: @tr("内核");
                         ListRow { view-width: root.width; first: true; label: @tr("覆写项"); subtitle: @tr("测速链接、统一延迟、TCP 并发、IPv6、Geo 低内存模式"); clicked => { root.app-override-page="general"; root.app-override-code=root.app-override-form("open","general",root.override-text); root.go-to(11); } }
+                        // Not in upstream (kept, user 2026-12-22): every override as YAML.
+                        ListRow { view-width: root.width; label: @tr("YAML 覆写"); subtitle: @tr("用户覆写的全部字段"); clicked => { root.open-override("yaml"); } }
                         ListRow { view-width: root.width; label: "Hosts"; subtitle: root.hosts-count == 0 ? @tr("无") : @tr("{} 项", root.hosts-count); clicked => { root.go-to(26); } }
                         ListRow { view-width: root.width; toggle: true; last: true; label: @tr("追加系统DNS"); checked: root.append-system-dns; enabled: !root.busy; clicked => { root.tool-action("append-system-dns",root.append-system-dns ? "false" : "true","","",""); } }
                     }
@@ -3551,33 +3584,24 @@ export component AppWindow inherits Window {
                 }
             }
             if root.page == 11: VerticalLayout { spacing: 12px;
-                HorizontalLayout { spacing: 4px;
-                    for tab in [{id:"network",name:@tr("网络")},{id:"dns",name:"DNS"},{id:"tun",name:@tr("虚拟网卡")},{id:"general",name:@tr("内核")},{id:"custom",name:@tr("自定义")},{id:"yaml",name:"YAML"},{id:"mitm",name:"MITM"}]: Action { least: 56px; horizontal-stretch: 0; label: tab.name; primary: root.app-override-page == tab.id; enabled: !root.busy; clicked => { root.app-override-page = tab.id; root.app-override-blocked=false; if tab.id == "mitm" { root.navigate(11); } if tab.id != "yaml" && tab.id != "network" && tab.id != "mitm" && tab.id != "custom" { root.app-override-code = root.app-override-form("open", tab.id, root.override-text); } } }
-                    Rectangle { horizontal-stretch: 1; }
-                }
                 if root.app-override-page == "yaml": Caption { text: @tr("用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"); wrap: word-wrap; }
                 if root.app-override-page == "yaml": HorizontalLayout { Rectangle { horizontal-stretch: 1; } IconAction { icon: @image-url("icons/open-external.svg"); label: @tr("用外部编辑器打开"); enabled: !root.busy; clicked => { ExternalEdit.open("override","yaml",root.override-text); } } }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
                 // advanced.dart: the mesh networks, then the custom resources.
-                if root.app-override-page == "custom": Heading { text: @tr("组网"); }
-                if root.app-override-page == "custom": Card { height: mesh-rows.preferred-height; mesh-rows := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                    MenuRow { label: "Tailscale"; detail: root.tailnet-phase-label; clicked => { if !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.go-to(29); } } }
-                } }
-                if root.app-override-page == "custom": Heading { text: @tr("自定义"); }
-                // advanced.dart customItems: the app's own shared resources.
-                if root.app-override-page == "custom": Card { height: custom-resources.preferred-height; custom-resources := VerticalLayout { padding-top: 4px; padding-bottom: 4px;
-                    for entry in [{id:"proxies",name:@tr("代理")},{id:"global",name:@tr("附加规则")},{id:"scripts",name:@tr("脚本")},{id:"rule-sets",name:@tr("规则集")},{id:"filters",name:@tr("筛选")},{id:"icon-sets",name:@tr("图标集")}]: MenuRow { label: entry.name; clicked => { if !root.busy { root.configuration-tab = entry.id; root.configuration-action("open","","","",""); } } }
-                } }
-                if root.app-override-page == "custom": Rectangle { vertical-stretch: 1; }
-                if root.app-override-page == "mitm": mitm-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
-                    Card { height: mitm-section.preferred-height; mitm-section := VerticalLayout { spacing: 0px;
-                        HorizontalLayout { padding-left: 22px; padding-right: 22px; height: 56px; spacing: 12px; Text { text: @tr("HTTPS 解密"); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; } Toggle { y: (56px - self.height) / 2; checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } } }
-                        MenuRow { label: @tr("模块"); detail: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
-                        MenuRow { label: @tr("主机名"); detail: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.go-to(23); } }
-                        MenuRow { label: @tr("选项"); clicked => { root.go-to(18); } }
-                    } }
-                    // The app's own proxy stands where upstream's core decrypts.
-                    Caption { text: @tr("状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。", I18n.t(root.mitm-status)); wrap: word-wrap; }
+                // profiles/resources.dart ProfileResourcesView (v0.9.7), from the
+                // profiles bar: the shared resources every profile can use.
+                if root.app-override-page == "custom": res-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
+                    VerticalLayout { width: res-scroll.visible-width; min-width: 0px; alignment: start; padding-bottom: root.foot + 20px;
+                    ListSection { view-width: root.width; title: @tr("基础");
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/rules.svg"); tone: 2; label: @tr("附加规则"); clicked => { if !root.busy { root.configuration-tab = "global"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/code.svg"); tone: 3; label: @tr("脚本"); clicked => { if !root.busy { root.configuration-tab = "scripts"; root.configuration-action("open","","","",""); } } }
+                    }
+                    ListSection { view-width: root.width; title: @tr("进阶");
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/proxies.svg"); tone: 0; label: @tr("代理"); clicked => { if !root.busy { root.configuration-tab = "proxies"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/resources.svg"); tone: 1; label: @tr("规则集"); clicked => { if !root.busy { root.configuration-tab = "rule-sets"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/filter.svg"); tone: 2; label: @tr("筛选"); clicked => { if !root.busy { root.configuration-tab = "filters"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/photos.svg"); tone: 1; label: @tr("图标集"); clicked => { if !root.busy { root.configuration-tab = "icon-sets"; root.configuration-action("open","","","",""); } } }
+                    }
                 } }
                 if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
                     Heading { text: @tr("系统"); }
@@ -4934,8 +4958,8 @@ export component AppWindow inherits Window {
         if root.page == 25 && root.ua-sorting { root.ua-sorting = false; return true; }
         if root.page == 27 && root.on-demand-selected > 0 { root.on-demand("clear", "", ""); return true; }
         if root.page == 27 && root.on-demand-sorting { root.on-demand-sorting = false; return true; }
-        if root.page == 18 || root.page == 20 || root.page == 23 { root.app-override-page = "mitm"; root.go-to(11); return true; }
-        if root.page == 29 { root.app-override-page = "custom"; root.go-to(11); return true; }
+        if root.page == 18 || root.page == 20 || root.page == 23 || root.page == 29 { root.go-to(6); return true; }
+        if root.page == 11 { root.override-back(); return true; }
         if root.page == 30 { root.go-to(root.tailnet-view-back); return true; }
         if root.page == 32 { Usage.action("all-close", ""); root.go-to(31); return true; }
         if root.tools-child { root.go-to(6); return true; }

@@ -9808,3 +9808,31 @@ msgstr "Un abonnement approuvé conserve ses entrées, qui peuvent être ouverte
 #. worker.rs:1595
 msgid "已忽略此订阅的 {} 个入站，可在订阅设置中信任"
 msgstr "{} entrées de cet abonnement ont été ignorées. Vous pouvez l’approuver dans ses réglages."
+
+#. app.slint:2662
+msgid "配置资源"
+msgstr "Ressources de profil"
+
+#. app.slint:2662
+msgid "YAML 覆写"
+msgstr "Remplacements YAML"
+
+#. app.slint:2663
+msgid "返回网络"
+msgstr "Retour au réseau"
+
+#. app.slint:2663
+msgid "返回配置"
+msgstr "Retour aux profils"
+
+#. app.slint:3498
+msgid "用户覆写的全部字段"
+msgstr "Tous les champs des remplacements utilisateur"
+
+#. app.slint:3595
+msgid "基础"
+msgstr "De base"
+
+#. app.slint:3599
+msgid "进阶"
+msgstr "Avancées"
