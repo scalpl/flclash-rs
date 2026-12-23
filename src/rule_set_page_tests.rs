@@ -513,7 +513,7 @@ mode: global
     let s = h.wait(|s| s.settings.active_profile == "2" || !s.error_message.is_empty());
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     let runtime = h.runtime();
-    assert_ne!(runtime["dns"]["enhanced-mode"], "fake-ip");
+    assert_eq!(runtime["dns"]["nameserver"], crate::dns_section::default_section()["nameserver"]);
     assert_eq!(runtime["tun"]["mtu"], 1500);
 }
 

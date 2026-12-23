@@ -410,9 +410,15 @@ component DelayLabel inherits Rectangle {
     accessible-action-default => { if !root.busy { root.test(); } }
     if (root.value == "未测速" || root.value == "") && root.phase != "running": Image { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : @image-url("icons/bolt.svg"); colorize: Theme.accent; }
     if (root.value == "未测速" || root.value == "") && root.phase == "running": TurningIcon { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; kind: "refresh"; turn: root.turn; colorize: Theme.accent; }
-    if root.value != "未测速" && root.value != "": Text { x: 0px; y: 0px; width: parent.width; height: parent.height; text: I18n.t(root.value); font-size: 11px * Appearance.text-scale; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
-    // card.dart _DelayText's SkipTraversalFocusNode: the keys pass it by.
+    figure := Text { visible: self.text != ""; x: 0px; y: 0px; width: parent.width; height: parent.height; text: root.value == "未测速" ? "" : I18n.t(root.value); font-size: 11px * Appearance.text-scale; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
     TouchArea { mouse-cursor:pointer;clicked=>{if !root.busy{root.test();}} }
+    // card.dart _DelayText's SkipTraversalFocusNode: Tab passes it by, right
+    // from the card enters it. It keeps the focus while the test runs.
+    KeyTarget { focus-on-tab-navigation: false; round: 4px;
+        width: min(root.width, figure.text == "" ? 16px : figure.preferred-width) + 6px; height: root.height + 4px;
+        x: root.align-right ? root.width - self.width + 3px : -3px; y: -2px;
+        pressed => { if !root.busy { root.test(); } }
+    }
     Tooltip { text: @markdown("测试此节点延迟"); }
 }
 component GroupPill inherits Rectangle {
@@ -1162,7 +1168,7 @@ component RequestRecords inherits Rectangle {
                         for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px - 8px;height:36px;
                             if col.id!="exit": Text {x:0px;y:0px;width:parent.width;height:parent.height;text:row.cells[i];color:Theme.text;font-size: 13px * Appearance.text-scale;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
                             if col.id=="exit": Rectangle {width:min(parent.width,row.exit-size*1px);height:20px;y:8px;border-radius:10px;background:Theme.side;NameLabel {x:6px;width:parent.width - 12px;height:20px;text:row.cells[i];text-color:Theme.muted;font-size: 12px * Appearance.text-scale;weight:600;}}
-                            if col.id=="rule" || col.id=="exit": TouchArea {mouse-cursor:pointer;clicked=>{root.event("cell-filter",row.id,col.id,0);}}
+                            if col.id=="rule" || col.id=="exit": Press {y:4px;height:28px;round:8px;mouse-cursor:pointer;clicked=>{root.event("cell-filter",row.id,col.id,0);}}
                         }
                     }
                     if !row.group && !root.table: Rectangle {
@@ -1688,7 +1694,7 @@ export component AppWindow inherits Window {
     // dns_queries.dart: the DNS segment.
     in property <[ConnRow]> dns-rows; in property <[ConnStatus]> dns-statuses; in property <string> dns-status; in property <string> dns-status-label; in property <string> dns-status-count;
     in property <[ConnConditionRow]> dns-conditions; in property <string> dns-selected; in property <string> dns-empty; in property <bool> dns-following:true;
-    in property <string> dns-detail-domain; in property <string> dns-detail-type; in property <[ConnLabel]> dns-detail-chips;
+    in property <ConnRow> dns-head; in property <ConnRow> conn-head;
     in property <string> dns-detail-error-title; in property <string> dns-detail-error; in property <[string]> dns-detail-answers;
     in property <[ConnRow]> dns-detail-related; in property <[ConnInfoRow]> dns-detail-fields;
     callback dns-event(string,string,string);
@@ -3227,7 +3233,7 @@ export component AppWindow inherits Window {
                 condition-tip:@tr("同一字段的条件满足其一即可，不同字段的都要满足。搜索框里也能这样写：host:github.com -app:slack");
                 segments:root.request-segments;segment:"connections";rows:root.conn-rows;statuses:root.conn-statuses;status:root.conn-status;status-label:root.conn-status-label;status-count:root.conn-status-count;
                 orders:root.conn-orders;order:root.conn-order;order-label:root.conn-order-label;
-                conditions:root.conn-conditions;selected-id:root.conn-selected;detail-title:@tr("连接详情");detail-host:root.conn-detail-host;detail-destination:root.conn-detail-destination;
+                conditions:root.conn-conditions;selected-id:root.conn-selected;head:root.conn-head;detail-title:@tr("连接详情");detail-host:root.conn-detail-host;detail-destination:root.conn-detail-destination;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
                 detail-http:root.conn-http;detail-http-label:root.conn-http-label;detail-exchanges:root.conn-exchanges;detail-http-empty:root.conn-http-empty;detail-http-hint:root.conn-http-hint;detail-http-footer:root.conn-http-footer;
                 detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
@@ -3240,7 +3246,7 @@ export component AppWindow inherits Window {
                 fields:[{key:"domain",label:@tr("域名")},{key:"type",label:@tr("记录类型")},{key:"initiator",label:@tr("发起方")},{key:"upstream",label:@tr("上游")}];
                 rows:root.dns-rows;statuses:root.dns-statuses;status:root.dns-status;status-label:root.dns-status-label;status-count:root.dns-status-count;
                 conditions:root.dns-conditions;selected-id:root.dns-selected;detail-title:@tr("DNS详情");empty-text:root.dns-empty;following:root.dns-following;dark:Theme.dark;
-                dns-domain:root.dns-detail-domain;dns-kind:root.dns-detail-type;dns-chips:root.dns-detail-chips;dns-error-title:root.dns-detail-error-title;dns-error:root.dns-detail-error;
+                head:root.dns-head;dns-error-title:root.dns-detail-error-title;dns-error:root.dns-detail-error;
                 dns-answers:root.dns-detail-answers;dns-related:root.dns-detail-related;dns-fields:root.dns-detail-fields;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a != "dns" {root.pick-segment(a);}}else{root.dns-event(kind,a,b);}}

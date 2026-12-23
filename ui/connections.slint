@@ -250,25 +250,74 @@ export component ConnDetail inherits Rectangle {
     }
 }
 
+// tracker_app_well.dart: the app's icon, or its letter where it has none.
+component AppWell inherits Rectangle {
+    in property <ConnRow> of; in property <color> ink; in property <color> fill; in property <length> letter-size;
+    height:self.width;
+    if root.of.has-icon: Image {width:100%;height:100%;source:root.of.icon;image-fit:contain;}
+    if !root.of.has-icon: Rectangle {border-radius:root.width >= 48px ? 16px : 8px;background:root.fill;
+        Text {text:root.of.letter;color:root.ink;horizontal-alignment:center;vertical-alignment:center;font-size:root.letter-size;font-weight:600;}}
+}
+
+component HeaderButton inherits Rectangle {
+    in property <image> icon; in property <string> label; in property <color> ink; in property <color> hover;
+    callback clicked;
+    width:44px;height:44px;border-radius:22px;background:touch.has-hover ? root.hover : transparent;
+    accessible-role:button;accessible-label:root.label;accessible-action-default=>{root.clicked();}
+    Image {source:root.icon;width:24px;height:24px;colorize:root.ink;}
+    touch := Press {round:22px;mouse-cursor:pointer;clicked=>{root.clicked();}}
+    Tooltip {text:@markdown("\{root.label}");}
+}
+
+// record.dart DetailHeader: the well, the name over a line of labels, and the
+// actions in one pill. `kind` sets the letter as a LabelWell's record type.
+component DetailHeader inherits HorizontalLayout {
+    in property <ConnRow> head; in property <bool> kind; in property <bool> compact;
+    in property <bool> closable; in property <bool> menu;
+    in property <color> ink; in property <color> muted; in property <color> fill; in property <color> hover; in property <color> page; in property <bool> dark;
+    callback close(); callback more(length,length);
+    property <int> letters:root.head.letter.character-count;
+    property <length> title-size:(root.compact ? 17px : 20px) * Appearance.text-scale;
+    spacing:root.compact ? 14px : 16px;
+    VerticalLayout {alignment:center;
+        well := AppWell {width:root.compact ? 40px : 48px;of:root.head;ink:root.muted;fill:root.fill;
+            letter-size:!root.kind ? 17px : root.letters <= 3 ? (root.compact ? 15px : 19px) : root.letters == 4 ? (root.compact ? 12px : 14px) : (root.compact ? 9px : 11px);
+            if !root.kind && root.head.active: Rectangle {x:parent.width - 8px;y:parent.height - 8px;width:10px;height:10px;border-radius:5px;background:root.dark ? #7bd88f : #34c759;
+                Rectangle {x:-2px;y:-2px;width:14px;height:14px;border-radius:7px;border-width:2px;border-color:root.page;}}
+        }
+    }
+    VerticalLayout {alignment:center;spacing:4px;horizontal-stretch:1;min-width:0px;
+        Text {text:root.head.title;color:root.ink;font-size:root.title-size;font-weight:600;wrap:word-wrap;overflow:elide;max-height:root.title-size * 2.7;}
+        // RecordLabelLine: the text gives way before the labels do.
+        Rectangle {height:20px * max(1,Appearance.text-scale);clip:true;
+            HorizontalLayout {width:parent.width;spacing:4px;alignment:start;
+                if root.head.text != "": Text {text:root.head.text;color:root.muted;vertical-alignment:center;overflow:elide;min-width:0px;font-size: 13px * Appearance.text-scale;}
+                for c in root.head.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.fill;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
+            }
+        }
+    }
+    if root.closable || root.menu: VerticalLayout {alignment:center;
+        Rectangle {height:44px;border-radius:22px;background:root.fill;
+            HorizontalLayout {
+                if root.closable: HeaderButton {icon:@image-url("icons/block.svg");label:@tr("关闭连接");ink:root.dark ? #ffb4ab : #ba1a1a;hover:root.hover;clicked=>{root.close();}}
+                if root.menu: HeaderButton {icon:@image-url("icons/ellipsis.svg");label:@tr("更多");ink:root.ink;hover:root.hover;clicked=>{root.more(self.absolute-position.x,self.absolute-position.y);}}
+            }
+        }
+    }
+}
+
 /// DnsQueryDetailView: the head, the error, the answers, the connections it
 /// gave an address to, and the query's fields.
 export component DnsDetail inherits Rectangle {
-    in property <string> domain; in property <string> kind; in property <[ConnLabel]> chips;
+    in property <ConnRow> head; in property <bool> compact; in property <bool> menu;
+    callback more(length,length);
     in property <string> error-title; in property <string> error; in property <[string]> answers;
     in property <[ConnRow]> related; in property <[ConnInfoRow]> fields;
     in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <color> hover; in property <color> line; in property <bool> dark;
     callback event(string,string);
     property <length> inset:DetailMetrics.leading(root.width);
     ScrollView {VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
-        HorizontalLayout {spacing:12px;
-            Rectangle {width:48px;height:48px;border-radius:12px;background:root.raised;
-                Text {text:I18n.t(root.kind);color:root.ink;font-weight:600;horizontal-alignment:center;vertical-alignment:center;font-size: (root.kind.character-count > 2 ? 12px : 16px) * Appearance.text-scale;}}
-            VerticalLayout {spacing:6px;alignment:center;
-                Text {text:root.domain;color:root.ink;font-size: 17px * Appearance.text-scale;font-weight:600;wrap:word-wrap;}
-                HorizontalLayout {spacing:6px;alignment:start;
-                    for c in root.chips: Chip {label:c.text;fill:root.raised;ink:root.muted;}}
-            }
-        }
+        DetailHeader {head:root.head;kind:true;compact:root.compact;menu:root.menu;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:transparent;dark:root.dark;more(x,y)=>{root.more(x,y);}}
         // _headerGap.
         Rectangle {height:24px;}
         if root.error-title != "": Section {title:@tr("错误");lead:true;muted:root.muted;fill:root.raised;inset:root.inset;
@@ -280,8 +329,9 @@ export component DnsDetail inherits Rectangle {
                 accessible-role:button;accessible-label:@tr("复制 {}", a);accessible-action-default=>{root.event("copy-answer",a);}}
         }
         if root.related.length > 0: Section {title:@tr("相关的连接 {}", root.related.length);lead:root.error-title == "" && root.answers.length == 0;muted:root.muted;fill:root.raised;inset:root.inset;
-            for r[i] in root.related: DetailBase {height:24px + 20px * Appearance.text-scale + 20px * max(1,Appearance.text-scale);first:i == 0;last:i == root.related.length - 1;opens:true;hover:root.hover;line:root.line;inset:root.inset;title-start:root.inset;pressed=>{root.event("open-connection",r.id);}
-                VerticalLayout {x:root.inset;width:parent.width - 2 * root.inset - 32px;alignment:center;spacing:4px;
+            for r[i] in root.related: DetailBase {height:24px + 20px * Appearance.text-scale + 20px * max(1,Appearance.text-scale);first:i == 0;last:i == root.related.length - 1;opens:true;hover:root.hover;line:root.line;inset:root.inset;title-start:root.inset + 40px;pressed=>{root.event("open-connection",r.id);}
+                AppWell {x:root.inset;y:(parent.height - self.height) / 2;width:24px;of:r;ink:root.muted;fill:root.raised;letter-size:15px;}
+                VerticalLayout {x:root.inset + 40px;width:parent.width - 2 * root.inset - 40px - 32px;alignment:center;spacing:4px;
                     Text {height:20px * Appearance.text-scale;text:I18n.t(r.title);color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
                     HorizontalLayout {height:20px * max(1,Appearance.text-scale);spacing:6px;alignment:start;
                         if r.text != "": Text {text:r.text;color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
@@ -320,7 +370,7 @@ export component ConnectionsView inherits Rectangle {
     /// segment opens the MITM detail sheet instead.
     in property <bool> detail:true;
     in property <[ConnSegment]> fields:[{key:"host",label:@tr("主机")},{key:"app",label:@tr("应用")},{key:"exit",label:@tr("出口")},{key:"rule",label:@tr("规则")},{key:"net",label:@tr("协议")},{key:"ip",label:"IP"}];
-    in property <string> dns-domain; in property <string> dns-kind; in property <[ConnLabel]> dns-chips;
+    in property <ConnRow> head;
     in property <string> dns-error-title; in property <string> dns-error; in property <[string]> dns-answers;
     in property <[ConnRow]> dns-related; in property <[ConnInfoRow]> dns-fields;
     in property <[ConnRail]> detail-timeline; in property <[ConnRail]> detail-path; in property <[ConnInfoRow]> detail-addresses;
@@ -486,13 +536,14 @@ export component ConnectionsView inherits Rectangle {
         // requests_detail_pane.dart: nothing picked yet, the capture overview.
         if root.selected-id == "": CaptureOverview {event(kind,a)=>{root.event("overview-" + kind,a,"");}}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
-            HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}}
+            if !root.dns: DetailHeader {head:root.head;closable:root.head.active;menu:true;padding-bottom:8px;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:root.card;dark:root.dark;
+                close=>{root.event("close",root.selected-id,"");}more(x,y)=>{root.open-detail-menu(x,y);}}
             if !root.dns: ConnDetail {vertical-stretch:1;capped:true;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
                 event(kind,a,b)=>{root.event(kind,a,b);}
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
-                if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
+                if root.dns: DnsDetail {vertical-stretch:1;head:root.head;menu:true;more(x,y)=>{root.open-detail-menu(x,y);}error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
         }
     }
@@ -515,17 +566,19 @@ export component ConnectionsView inherits Rectangle {
             dismiss=>{Sheets.leave(self.name);}closed=>{detail-sheet.close();Sheets.nested="";root.event("select","","");}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;vertical-alignment:center;}
-                    if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}
+                    Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.open-detail-menu(self.absolute-position.x,self.absolute-position.y);}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.open-detail-menu(self.absolute-position.x,self.absolute-position.y);}}}
                     Rectangle {width:36px;height:36px;border-radius:18px;
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
                         Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{Sheets.leave("connection-detail");}}
                         accessible-role:button;accessible-label:@tr("关闭");}}
+                if !root.dns: DetailHeader {head:root.head;compact:Sheets.narrow;closable:root.head.active;padding-bottom:self.compact ? 4px : 8px;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:root.card;dark:root.dark;
+                    close=>{root.event("close",root.selected-id,"");}}
                 if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
                 event(kind,a,b)=>{root.event(kind,a,b);}
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
-                if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
+                if root.dns: DnsDetail {vertical-stretch:1;head:root.head;compact:Sheets.narrow;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
             }
         }
@@ -549,12 +602,15 @@ export component ConnectionsView inherits Rectangle {
     }
     // tracker_menu.dart trackerDetailMenuItems: the ⋯ at the detail's head.
     property <length> detail-menu-x; property <length> detail-menu-y;
+    function open-detail-menu(x:length,y:length) {root.detail-menu-x=x;root.detail-menu-y=y;detail-menu.show();}
     detail-menu := PopupWindow {x:root.detail-menu-x - root.absolute-position.x - self.width + 36px;y:root.detail-menu-y - root.absolute-position.y + 40px;width:210px;height:detail-items.preferred-height;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             detail-items := VerticalLayout {padding:8px;
+                if root.dns: MenuItem {label:@tr("复制域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy",root.selected-id,"");}}
+                if root.dns && root.dns-answers.length > 0: MenuItem {label:@tr("复制应答");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-answers",root.selected-id,"");}}
                 if root.detail-host: MenuItem {label:@tr("复制主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy",root.selected-id,"");}}
                 if root.detail-destination: MenuItem {label:@tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-destination",root.selected-id,"");}}
-                MenuItem {label:@tr("复制摘要");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-summary",root.selected-id,"");}}
+                if !root.dns: MenuItem {label:@tr("复制摘要");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-summary",root.selected-id,"");}}
             }
         }
     }

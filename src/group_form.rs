@@ -14,7 +14,10 @@ use anyhow::{bail, Result};
 use serde::Deserialize;
 use serde_yaml::{Mapping, Value};
 
-pub const TYPES: &[&str] = &["select", "url-test", "fallback", "load-balance", "relay"];
+/// GroupType.selectableValues: the core refuses a relay group, so an existing
+/// one stays readable but none is offered.
+pub const TYPES: &[&str] = &["select", "url-test", "fallback", "load-balance", "smart"];
+const RELAY: &str = "relay";
 pub const STRATEGIES: &[&str] = &["consistent-hashing", "round-robin", "sticky-sessions"];
 /// custom.dart reservedProxyNames / RuleTarget.baseTargetNames.
 pub const RESERVED: &[&str] = &["DIRECT", "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE"];
@@ -43,7 +46,7 @@ const KNOWN: &[&str] = &[
     "max-failed-times", "empty-fallback", "lazy", "disable-udp", "filter", "exclude-filter",
     "exclude-type", "expected-status", "include-all", "include-all-proxies",
     "include-all-providers", "hidden", "icon", "tolerance", "default-selected", "strategy",
-    "hash-key",
+    "hash-key", "policy-priority",
 ];
 
 /// What the rest of the profile offers the form (customProfileDataProvider).
@@ -133,7 +136,7 @@ impl GroupForm {
                 options.insert((*key).into(), v.clone());
             }
         }
-        let kind = get("type").and_then(text).filter(|k| TYPES.contains(&k.as_str())).unwrap_or_else(|| "select".into());
+        let kind = get("type").and_then(text).filter(|k| k == RELAY || TYPES.contains(&k.as_str())).unwrap_or_else(|| "select".into());
         let mut form = Self {
             original: original.into(),
             name: get("name").and_then(text).unwrap_or_default(),
@@ -166,7 +169,7 @@ impl GroupForm {
     /// `_GroupOption.appliesTo`.
     fn applies(&self, key: &str) -> bool {
         match key {
-            "tolerance" => self.kind == "url-test",
+            "tolerance" => matches!(self.kind.as_str(), "url-test" | "smart"),
             "default-selected" => self.kind == "select",
             "strategy" => self.kind == "load-balance",
             "hash-key" => self.kind == "load-balance" && self.strategy().as_deref() != Some("round-robin"),
@@ -235,7 +238,7 @@ impl GroupForm {
             out.insert("icon".into(), self.icon.trim().into());
         }
         for (k, v) in &self.previous {
-            if k.as_str().is_some_and(|k| !KNOWN.contains(&k)) || k.as_str() == Some("exclude-type") {
+            if k.as_str().is_some_and(|k| !KNOWN.contains(&k)) || k.as_str() == Some("exclude-type") || (k.as_str() == Some("policy-priority") && self.kind == "smart") {
                 out.insert(k.clone(), v.clone());
             }
         }
@@ -653,6 +656,21 @@ mod tests {
         assert!(issues.iter().any(|i| i == "以下代理集不存在：Gone"), "{issues:?}");
         // The saved name is not a duplicate of itself.
         assert!(!issues.iter().any(|i| i.contains("已被")), "{issues:?}");
+    }
+    #[test]
+    fn a_smart_group_keeps_its_priorities_until_its_type_changes() {
+        let yaml = "name: Best\ntype: smart\nproxies: [HK, JP]\ntolerance: 30\npolicy-priority: 'HK:0.8'\n";
+        let mut form = GroupForm::open("Best", yaml, context(), vec![]).unwrap();
+        let def = form.definition();
+        assert_eq!((def["type"].as_str(), &def["tolerance"], def["policy-priority"].as_str()), (Some("smart"), &30.into(), Some("HK:0.8")));
+        form.edit("choice", "type", "url-test").unwrap();
+        assert_eq!(form.definition()["tolerance"], 30);
+        assert!(form.definition().get("policy-priority").is_none());
+        // GroupType.selectableValues: smart is offered, relay is only read back.
+        let types = form.rows(false).into_iter().find(|r| r.key == "type").unwrap().choices;
+        assert!(types.contains(&"smart".into()) && !types.contains(&"relay".into()));
+        assert!(form.edit("choice", "type", "relay").is_err());
+        assert_eq!(GroupForm::open("R", "name: R\ntype: relay\nproxies: [HK]\n", context(), vec![]).unwrap().kind, "relay");
     }
     #[test]
     fn edits_follow_the_upstream_form() {

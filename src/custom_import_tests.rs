@@ -421,6 +421,15 @@ fn keeps_only_editable_group_and_provider_settings() {
 }
 
 #[test]
+fn a_smart_group_keeps_its_tolerance_and_priorities() {
+    let c = read0("proxy-groups:\n  - {name: Best, type: smart, proxies: [DIRECT], tolerance: 30, policy-priority: 'HK:0.8;JP:1.2', strategy: round-robin, default-selected: DIRECT}\n");
+    assert_eq!(
+        Value::Mapping(c.proxy_groups[0].clone()),
+        y("{name: Best, type: smart, proxies: [DIRECT], tolerance: 30, policy-priority: 'HK:0.8;JP:1.2'}")
+    );
+}
+
+#[test]
 fn refuses_a_fallback_or_rule_target_no_group_lists_at_its_position() {
     assert_eq!(
         fail("proxies: [{name: A, type: ss}]\nproxy-groups: [null, {name: Pick, type: select, proxies: [DIRECT], empty-fallback: A}]\n", App::default()),

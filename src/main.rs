@@ -100,6 +100,7 @@ mod system_proxy;
 mod tray;
 mod request_ui;
 mod connections_ui;
+mod dns_section;
 mod dns_ui;
 mod http_ui;
 mod request_view;
@@ -2092,7 +2093,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             } else if window.get_page() == 16 {
                 if let Ok(mut d) = dns_segment.try_borrow_mut() {
-                    d.accept(&window, s.dns_queries, s.connection_log);
+                    d.accept(&window, s.dns_queries, s.connection_log, s.connection_context);
                     capture_overview::render(&window, &|host| d.host_picked(host));
                 }
             }

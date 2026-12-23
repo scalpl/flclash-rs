@@ -104,11 +104,11 @@ pub fn groups(all: &Value, mode: &str, order: &[String]) -> Vec<String> {
 pub fn selectable(kind: &str) -> bool {
     matches!(
         kind.to_ascii_lowercase().as_str(),
-        "selector" | "urltest" | "fallback"
+        "selector" | "urltest" | "fallback" | "smart"
     )
 }
 pub fn computed(kind: &str) -> bool {
-    matches!(kind.to_ascii_lowercase().as_str(), "urltest" | "fallback")
+    matches!(kind.to_ascii_lowercase().as_str(), "urltest" | "fallback" | "smart")
 }
 fn state(all: &Value, name: &str) -> (Option<u64>, bool) {
     let mut name = name;

@@ -421,8 +421,9 @@ struct Worker {
     /// requestsProvider: every connection of this run, open or closed.
     connection_log: crate::connection_log::ConnectionLog,
     /// The log revision the requests page last took.
-    connection_log_sent: std::cell::Cell<Option<u64>>,
-    connection_context_sent: std::cell::Cell<Option<(u64, u64)>>,
+    /// By page kind (DNS or connections), as each keeps a copy of its own.
+    connection_log_sent: std::cell::Cell<Option<(bool, u64)>>,
+    connection_context_sent: std::cell::Cell<Option<(bool, u64, u64)>>,
     /// What the last overview was gathered over.
     capture_overview_sent: std::cell::Cell<Option<(u64, u64, u64, u64, bool, bool)>>,
     /// Whether a decrypted connection is open or has a request in progress,
@@ -7998,15 +7999,15 @@ impl Worker {
             } else {
                 None
             },
-            connection_log: if matches!(self.page, 3 | 15 | 16) && self.connection_log_sent.get() != Some(self.connection_log.revision()) {
-                self.connection_log_sent.set(Some(self.connection_log.revision()));
+            connection_log: if matches!(self.page, 3 | 15 | 16) && self.connection_log_sent.get() != Some((self.page == 16, self.connection_log.revision())) {
+                self.connection_log_sent.set(Some((self.page == 16, self.connection_log.revision())));
                 Some(std::sync::Arc::new(self.connection_log.iter().cloned().collect()))
             } else {
                 None
             },
             active_connections: self.connection_log.active_count(),
-            connection_context: if matches!(self.page, 3 | 15) && self.connection_context_sent.get() != Some((self.connection_log.revision(), self.mitm_revision)) {
-                self.connection_context_sent.set(Some((self.connection_log.revision(), self.mitm_revision)));
+            connection_context: if matches!(self.page, 3 | 15 | 16) && self.connection_context_sent.get() != Some((self.page == 16, self.connection_log.revision(), self.mitm_revision)) {
+                self.connection_context_sent.set(Some((self.page == 16, self.connection_log.revision(), self.mitm_revision)));
                 Some(std::sync::Arc::new(self.connection_context()))
             } else {
                 None

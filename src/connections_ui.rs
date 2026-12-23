@@ -20,8 +20,7 @@ pub struct Controller {
     pub filters: Filters,
     trackers: Arc<Vec<Tracker>>,
     context: Arc<crate::connection_log::Context>,
-    /// Icons loaded once by their PNG path.
-    images: HashMap<String, slint::Image>,
+    icons: AppIcons,
     selected: Option<String>,
     /// While the list stands away from the newest, it keeps what it shows.
     following: bool,
@@ -180,9 +179,76 @@ pub(crate) fn full_time(at: DateTime<Utc>) -> String {
     at.with_timezone(&Local).format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
+/// TrackerAppWell: the first letter of the process, else of the host.
+pub(crate) fn well_letter(t: &Tracker) -> String {
+    let title = filter::title(t);
+    let process = meta(t, "process");
+    let name = if process.is_empty() { &title } else { process };
+    name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
+}
+
+/// The icon files read so far, by path.
+#[derive(Default)]
+pub(crate) struct AppIcons {
+    files: Arc<crate::connection_log::Context>,
+    images: HashMap<String, slint::Image>,
+}
+
+impl AppIcons {
+    pub fn accept(&mut self, context: Arc<crate::connection_log::Context>) {
+        for file in context.icons.values() {
+            if !self.images.contains_key(file) {
+                if let Ok(image) = slint::Image::load_from_path(std::path::Path::new(file)) {
+                    self.images.insert(file.clone(), image);
+                }
+            }
+        }
+        self.files = context;
+    }
+
+    fn of(&self, t: &Tracker) -> Option<slint::Image> {
+        let path = t.metadata["processPath"].as_str()?;
+        self.images.get(self.files.icons.get(path)?).cloned()
+    }
+
+    pub fn put(&self, t: &Tracker, mut row: ConnRow) -> ConnRow {
+        if let Some(image) = self.of(t) {
+            row.icon = image;
+            row.has_icon = true;
+        }
+        row
+    }
+}
+
+/// TrackerInfoHeader: the app, then trackerHeadlineLabels.
+fn head_of(t: &Tracker, now: DateTime<Utc>) -> ConnRow {
+    let label = |text: String, error: bool| crate::ConnLabel { text: text.into(), error };
+    let lifetime = lifetime_text(t, now);
+    let mut chips = Vec::new();
+    if let Some(node) = t.chains.first().filter(|n| !n.is_empty()) {
+        chips.push(label(node.clone(), false));
+    }
+    if t.failure.is_some() {
+        chips.extend([label("失败".into(), true), label(lifetime, false)]);
+    } else if t.is_active() {
+        chips.push(label(format!("{} {lifetime}", crate::i18n::t("活动")), false));
+    } else {
+        chips.push(label("已关闭".into(), false));
+    }
+    ConnRow {
+        id: t.id.as_str().into(),
+        title: filter::title(t).into(),
+        letter: well_letter(t).into(),
+        text: meta(t, "process").trim().into(),
+        chips: model(chips),
+        active: t.is_active(),
+        ..Default::default()
+    }
+}
+
 fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
     let host = meta(t, "host");
-    let process = meta(t, "process");
+    let process = meta(t, "process").trim();
     let total = crate::api::bytes(t.upload.saturating_add(t.download));
     let active = t.is_active();
     let speed = t.upload_speed.unwrap_or(0).saturating_add(t.download_speed.unwrap_or(0));
@@ -190,7 +256,7 @@ fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
         id: t.id.as_str().into(),
         minute: "".into(),
         title: if host.is_empty() { endpoint(meta(t, "destinationIP"), &port(t, "destinationPort")) } else { host.into() }.into(),
-        letter: process.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into()).into(),
+        letter: well_letter(t).into(),
         text: "".into(),
         chips: chips(t, repeats, now),
         primary: if active { format!("{}/s", crate::api::bytes(speed)) } else { total.clone() }.into(),
@@ -207,12 +273,6 @@ fn row_of(t: &Tracker, repeats: usize, now: DateTime<Utc>) -> ConnRow {
 impl Controller {
     pub fn new() -> Self {
         Self { following: true, ..Default::default() }
-    }
-
-    fn icon_of(&self, t: &Tracker) -> Option<slint::Image> {
-        let path = t.metadata["processPath"].as_str()?;
-        let file = self.context.icons.get(path)?;
-        self.images.get(file).cloned()
     }
 
     /// HostFilter.selected: the list is narrowed to this host.
@@ -301,11 +361,7 @@ impl Controller {
                         _ => crate::api::bytes(total_of(t)),
                     }
                     .into();
-                    if let Some(image) = self.icon_of(t) {
-                        row.icon = image;
-                        row.has_icon = true;
-                    }
-                    row
+                    self.icons.put(t, row)
                 })
                 .collect();
         }
@@ -334,14 +390,7 @@ impl Controller {
                 j += 1;
             }
             rows.push(ConnRow { minute: format!("{minute}  {}", j - i).into(), time: full_time(picked[i].0.start).into(), ..Default::default() });
-            rows.extend(picked[i..j].iter().map(|(t, n)| {
-                let mut row = row_of(t, *n, now);
-                if let Some(image) = self.icon_of(t) {
-                    row.icon = image;
-                    row.has_icon = true;
-                }
-                row
-            }));
+            rows.extend(picked[i..j].iter().map(|(t, n)| self.icons.put(t, row_of(t, *n, now))));
             i = j;
         }
         rows
@@ -364,13 +413,7 @@ impl Controller {
             self.trackers = trackers;
         }
         if let Some(context) = context {
-            for file in context.icons.values() {
-                if !self.images.contains_key(file) {
-                    if let Ok(image) = slint::Image::load_from_path(std::path::Path::new(file)) {
-                        self.images.insert(file.clone(), image);
-                    }
-                }
-            }
+            self.icons.accept(context.clone());
             self.context = context;
             self.shown.clear();
         }
@@ -419,6 +462,7 @@ impl Controller {
         }
         let selected = self.selected.as_ref().and_then(|id| self.tracker(id));
         w.set_conn_selected(self.selected.clone().unwrap_or_default().into());
+        w.set_conn_head(selected.map(|t| self.icons.put(t, head_of(t, now))).unwrap_or_default());
         w.set_conn_detail_host(selected.is_some_and(|t| !meta(t, "host").is_empty()));
         w.set_conn_detail_destination(selected.is_some_and(|t| !meta(t, "destinationIP").is_empty()));
         // TrackerInfoDetailView.

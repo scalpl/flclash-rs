@@ -362,6 +362,8 @@ rules:
   - 'MATCH,Route'
 dns:
   enable: false
+  # The Go core reads the filter whenever the mode is fake-ip, the default section's.
+  enhanced-mode: redir-host
   proxy-server-nameserver: ['127.0.0.1:9']
   nameserver-policy: {'rule-set:Old': '127.0.0.1:9'}
   proxy-server-nameserver-policy: {'RULE-SET:Old': '127.0.0.1:9'}

@@ -267,6 +267,7 @@ pub struct Controller {
     queries: Arc<Vec<DnsQuery>>,
     latest: Arc<Vec<DnsQuery>>,
     trackers: Arc<Vec<Tracker>>,
+    icons: crate::connections_ui::AppIcons,
     selected: Option<u64>,
     following: bool,
     /// The pointer rests on the list: new rows wait, as on upstream's desktop.
@@ -351,7 +352,10 @@ impl Controller {
         self.queries.iter().rev().find(|q| q.id == id)
     }
 
-    pub fn accept(&mut self, w: &AppWindow, queries: Option<Arc<Vec<DnsQuery>>>, trackers: Option<Arc<Vec<Tracker>>>) {
+    pub fn accept(&mut self, w: &AppWindow, queries: Option<Arc<Vec<DnsQuery>>>, trackers: Option<Arc<Vec<Tracker>>>, context: Option<Arc<crate::connection_log::Context>>) {
+        if let Some(context) = context {
+            self.icons.accept(context);
+        }
         if let Some(queries) = queries {
             self.offer(queries);
         }
@@ -429,11 +433,9 @@ impl Controller {
     /// DnsQueryDetailView.
     fn render_detail(&self, w: &AppWindow, q: Option<&DnsQuery>) {
         let Some(q) = q else {
-            w.set_dns_detail_domain("".into());
+            w.set_dns_head(Default::default());
             return;
         };
-        w.set_dns_detail_domain(q.domain.as_str().into());
-        w.set_dns_detail_type(q.kind.as_str().into());
         let initiator = initiator_label(&q.initiator);
         let mut head = Vec::new();
         if !initiator.is_empty() {
@@ -441,7 +443,7 @@ impl Controller {
         }
         head.push(label(local(q.time, "%H:%M:%S"), false));
         head.push(label(format!("{} ms", q.delay), false));
-        w.set_dns_detail_chips(model(head));
+        w.set_dns_head(ConnRow { title: q.domain.as_str().into(), letter: q.kind.as_str().into(), chips: model(head), ..Default::default() });
         let failed = q.is_failed();
         w.set_dns_detail_error_title(if failed { failure_title(q) } else { "" }.into());
         w.set_dns_detail_error(if failed { if q.error.is_empty() { q.rcode.clone() } else { q.error.clone() } } else { String::new() }.into());
@@ -470,13 +472,15 @@ impl Controller {
                         )
                     }
                 };
-                ConnRow {
+                let row = ConnRow {
                     id: t.id.as_str().into(),
+                    letter: crate::connections_ui::well_letter(t).into(),
                     title: if process.is_empty() { field("host") } else { process }.into(),
                     text: text.into(),
                     chips: model(chips),
                     ..Default::default()
-                }
+                };
+                self.icons.put(t, row)
             })
             .collect();
         w.set_dns_detail_related(model(related));

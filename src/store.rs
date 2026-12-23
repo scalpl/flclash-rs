@@ -769,6 +769,10 @@ impl Store {
         }
         // Isolate inherited subscription listeners first. Explicit user settings may then
         // enable LAN/TUN/DNS; the managed proxy port and controller stay authoritative.
+        let mut app = overrides.clone();
+        if let Some(map) = app.as_mapping_mut() {
+            map.shift_remove("dns");
+        }
         if profile.custom {
             // profile.dart setupState: the app DNS covers subscription and
             // file profiles only, and a custom profile's own TUN keys win
@@ -779,10 +783,9 @@ impl Store {
                 .filter_map(|k| yaml.get(k).filter(|v| v.is_mapping()).map(|v| (k, v.clone())))
                 .collect();
             crate::network::Network::before_overrides(&mut yaml);
-            let mut app = overrides.clone();
-            if let Some(map) = app.as_mapping_mut() {
-                map.shift_remove("dns");
-            }
+            // customDnsEnabled: the profile's DNS keys go over the default section.
+            let dns = yaml.as_mapping_mut().and_then(|map| map.shift_remove("dns"));
+            crate::dns_section::apply(&mut yaml, dns.as_ref(), settings.append_system_dns);
             crate::tools::merge(&mut yaml, app);
             for (key, mut value) in own {
                 if key == "tun" {
@@ -798,7 +801,8 @@ impl Store {
             }
         } else {
             crate::network::Network::before_overrides(&mut yaml);
-            crate::tools::merge(&mut yaml, overrides.clone());
+            crate::dns_section::apply(&mut yaml, overrides.get("dns"), settings.append_system_dns);
+            crate::tools::merge(&mut yaml, app);
         }
         settings.network.after_overrides(&mut yaml);
         crate::tools::apply_app_settings(&mut yaml, &overrides);
@@ -813,9 +817,6 @@ impl Store {
         // Android's VPN upstream.
         // task.dart: the app's hosts over the profile's, then the modules'.
         crate::hosts_ui::apply(&mut yaml, &settings.hosts);
-        if settings.append_system_dns {
-            crate::hosts_ui::append_system_dns(&mut yaml);
-        }
         crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
         // task.dart: the app's section is written over every profile's
         // `mitm`, so a profile never turns MITM on. Only upstream's private
@@ -1085,7 +1086,7 @@ mod tests {
         assert_eq!(yaml["dns"]["enable"].as_bool(), Some(true));
         assert_eq!(yaml["profile"]["store-selected"].as_bool(), Some(false));
         assert_eq!(yaml["global-ua"].as_str(), Some(crate::http_prefs::default_ua().as_str()));
-        assert!(yaml["dns"]["nameserver"].as_sequence().is_none_or(|l| !l.iter().any(|v| v == "system://")));
+        assert_eq!(yaml["dns"], crate::dns_section::default_section(), "the profile brings no DNS of its own");
         // general.dart: the app's hosts and appendSystemDns reach the runtime.
         settings.hosts = vec![("a.example".into(), "1.1.1.1, 2.2.2.2".into())];
         settings.append_system_dns = true;
@@ -1144,7 +1145,7 @@ tun:
         // other TUN keys and general keys still apply.
         let custom = read(true);
         assert_eq!(custom["dns"]["enable"].as_bool(), Some(false));
-        assert!(custom["dns"].get("nameserver").is_none());
+        assert_eq!(custom["dns"]["nameserver"], crate::dns_section::default_section()["nameserver"]);
         assert_eq!(custom["tun"]["mtu"].as_u64(), Some(9000));
         assert_eq!(custom["tun"]["strict-route"].as_bool(), Some(true));
         assert_eq!(custom["ipv6"].as_bool(), Some(true));

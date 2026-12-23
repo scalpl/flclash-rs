@@ -1663,6 +1663,10 @@ fn configuration_examples(
     let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_group_form("text".into(), "name".into(), "Main".into())).unwrap();
     assert_eq!(code["icon"].as_str(), Some("https://icons.example.invalid/qure/GitHub.png"), "a tile sets the icon");
     app.invoke_configuration_group_form("text".into(), "icon".into(), "".into());
+    // A smart group (v0.9.7) takes a tolerance.
+    app.invoke_configuration_group_form("choice".into(), "type".into(), "smart".into());
+    app.invoke_configuration_group_form("add".into(), "".into(), "tolerance".into());
+    frame(app, surface, dir, "configuration-custom-group-form-smart")?;
     // groups.dart: options apply to the type; a load-balance group offers its strategy.
     let code: serde_yaml::Value = serde_yaml::from_str(&app.invoke_configuration_group_form("choice".into(), "type".into(), "load-balance".into())).unwrap();
     assert_eq!(code["type"], "load-balance");
@@ -5924,7 +5928,8 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
             context.icons.insert(format!(r"C:\Program Files\{process}"), file.to_string_lossy().into_owned());
         }
     }
-    controller.accept(&app, Some(std::sync::Arc::new(trackers)), Some(std::sync::Arc::new(context)));
+    let context = std::sync::Arc::new(context);
+    controller.accept(&app, Some(std::sync::Arc::new(trackers)), Some(context.clone()));
     crate::capture_overview::render(&app, &|h| controller.host_picked(h));
     frame(&app, &surface, dir, "connections-wide")?;
     app.set_dark(true);
@@ -5952,7 +5957,7 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     };
     use slint::platform::PointerEventButton::{Left, Right};
     const ORDER_X: f32 = 360.0;
-    press(862.0, 160.0, Left);
+    press(862.0, 192.0, Left);
     frame(&app, &surface, dir, "connections-detail-info")?;
     // The whole of it, and in the two columns a wide pane has room for.
     surface.set_size(PhysicalSize::new(1176, 1300));
@@ -5961,10 +5966,10 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     frame(&app, &surface, dir, "connections-detail-info-wide")?;
     surface.set_size(PhysicalSize::new(1176, 816));
     // trackerDetailMenuItems behind the head's ⋯.
-    press(1120.0, 114.0, Left);
+    press(1106.0, 134.0, Left);
     frame(&app, &surface, dir, "connections-detail-menu")?;
     press(700.0, 700.0, Left);
-    press(722.0, 160.0, Left);
+    press(722.0, 192.0, Left);
     press(275.0, 154.0, Left);
     frame(&app, &surface, dir, "connections-status-menu")?;
     press(900.0, 600.0, Left);
@@ -5983,9 +5988,9 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     frame(&app, &surface, dir, "connections-failed")?;
     controller.event(&app, "select", "c", "", &sink);
     frame(&app, &surface, dir, "connections-failed-timeline")?;
-    press(862.0, 160.0, Left);
+    press(862.0, 192.0, Left);
     frame(&app, &surface, dir, "connections-failed-info")?;
-    press(722.0, 160.0, Left);
+    press(722.0, 192.0, Left);
     controller.event(&app, "select", "d", "", &sink);
     controller.event(&app, "status", "active", "", &sink);
     controller.event(&app, "search", "host:nothing", "", &sink);
@@ -6039,10 +6044,13 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     let dns_sink = |_effect: crate::dns_ui::Effect| {};
     let mut linked = trackers_for_dns;
     linked[3].dns_queries = vec![1];
-    dns.accept(&app, Some(std::sync::Arc::new(queries)), Some(std::sync::Arc::new(linked)));
+    dns.accept(&app, Some(std::sync::Arc::new(queries)), Some(std::sync::Arc::new(linked)), Some(context.clone()));
     frame(&app, &surface, dir, "connections-dns-segment")?;
     dns.event(&app, "select", "1", "", &dns_sink);
     frame(&app, &surface, dir, "connections-dns-detail")?;
+    press(1086.0, 134.0, Left);
+    frame(&app, &surface, dir, "connections-dns-detail-menu")?;
+    press(700.0, 700.0, Left);
     dns.event(&app, "status", "failed", "", &dns_sink);
     dns.event(&app, "select", "4", "", &dns_sink);
     frame(&app, &surface, dir, "connections-dns-failed")?;
@@ -6232,6 +6240,15 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     requests.borrow_mut().accept(&app, 3, fixture(40));
     frame(&app, &surface, dir, "requests-table-style")?;
     assert_eq!(app.get_request_display().row_count(), 40);
+    // The rule and exit cells are stops after their row, and answer Enter.
+    let mut heights = Vec::new();
+    for _ in 0..40 {
+        assert!(crate::key_focus::step(app.window(), true));
+        heights.push(crate::key_focus::place(app.window()).map_or(0.0, |spot| spot.3));
+        if heights.ends_with(&[36.0, 28.0]) { break; }
+    }
+    assert!(heights.ends_with(&[36.0, 28.0]), "{heights:?}");
+    frame(&app, &surface, dir, "requests-table-cell-focus")?;
     app.set_dark(true);
     frame(&app, &surface, dir, "requests-table-style-dark")?;
     app.set_dark(false);
@@ -6258,8 +6275,8 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
 
 /// The decrypted connection's HTTP step on its timeline, and its first request
 /// on the requests tab, in the wide connections layout.
-const MITM_HTTP_STEP_Y: f32 = 466.0;
-const MITM_FIRST_REQUEST_Y: f32 = 214.0;
+const MITM_HTTP_STEP_Y: f32 = 519.0;
+const MITM_FIRST_REQUEST_Y: f32 = 255.0;
 const REQUEST_TABLE_X: f32 = 1000.0;
 const REQUEST_TABLE_Y: f32 = 390.0;
 const FEED_X: f32 = 280.0;
@@ -8050,6 +8067,52 @@ pub fn render_focus(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     key(Key::Return);
     shot("focus-enter")?;
     assert_ne!(app.get_page(), before, "Enter opens the page");
+    // proxy_card_focus_test.dart: Tab walks card to card, right goes in to the
+    // delay test, Enter runs it and left comes back out.
+    {
+        let tested = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+        let sink = tested.clone();
+        app.on_test_node(move |group, node| sink.borrow_mut().push((group.into(), node.into())));
+        let node = |name: &str, delay: &str| crate::NodeRow { name: name.into(), kind: "Trojan".into(), delay: delay.into(), ..Default::default() };
+        let nodes = vec![node("香港 01", "86 ms"), node("日本 02", "未测速"), node("新加坡 03", "超时")];
+        app.set_proxy_groups(slint::ModelRc::new(slint::VecModel::from(vec![crate::GroupRow {
+            name: "Proxy".into(),
+            kind: "Selector".into(),
+            expanded: true,
+            selectable: true,
+            columns: 3,
+            nodes: slint::ModelRc::new(slint::VecModel::from(nodes)),
+            ..Default::default()
+        }])));
+        app.set_selected_group("Proxy".into());
+        app.set_nodes(app.get_proxy_groups().row_data(0).unwrap().nodes);
+        app.set_page(1);
+        shot("focus-node")?;
+        crate::rebuild_proxy_view(&app);
+        shot("focus-node")?;
+        let is_card = |spot: (f32, f32, f32, f32)| spot.2 > 150.0 && spot.3 > 70.0 && spot.3 < 140.0 && spot.0 >= 200.0;
+        let mut card = tab();
+        for _ in 0..40 {
+            if is_card(card) { break; }
+            card = tab();
+        }
+        assert!(is_card(card), "{card:?}");
+        key(Key::RightArrow);
+        let delay = at();
+        assert!(delay.2 < 90.0 && delay.0 > card.0 && delay.0 + delay.2 < card.0 + card.2 && delay.1 > card.1, "{delay:?} in {card:?}");
+        shot("focus-node-delay")?;
+        key(Key::Return);
+        assert_eq!(*tested.borrow(), [("Proxy".to_string(), "香港 01".to_string())]);
+        key(Key::LeftArrow);
+        assert_eq!(at(), card);
+        key(Key::RightArrow);
+        let next = tab();
+        assert!(is_card(next) && next.0 > card.0, "{next:?}");
+        key(Key::RightArrow);
+        shot("focus-node-untested")?;
+        assert!(key_focus::step(app.window(), false));
+        assert_eq!(at(), next);
+    }
     // The status deck keeps the keys, and down goes on to the next card.
     app.set_page(0);
     app.set_live_preview(true);

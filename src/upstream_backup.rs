@@ -159,9 +159,12 @@ fn group_definition(name: &str, kind: &str, proxies: Vec<String>, uses: Vec<Stri
         }
     }
     match kind {
-        "url-test" => {
+        "url-test" | "smart" => {
             if let Some(v) = any("tolerance") {
                 out.insert("tolerance".into(), v);
+            }
+            if let Some(v) = text("policy-priority").filter(|_| kind == "smart") {
+                out.insert("policy-priority".into(), v);
             }
         }
         "select" => {

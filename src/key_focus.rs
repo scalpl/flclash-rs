@@ -204,6 +204,18 @@ struct Stops {
     /// How many stops come before the focused item, and that item's own.
     before: usize,
     current: Option<usize>,
+    /// The focused item is an action inside this stop, which Tab passes by.
+    inside: Option<usize>,
+    /// Per stop, the first such action drawn in it.
+    actions: Vec<Option<ItemRc>>,
+}
+
+/// SkipTraversalFocusNode: takes the focus, but is no stop of its own.
+fn is_action(item: &ItemRc) -> bool {
+    item.downcast::<FocusScope>().is_some_and(|scope| {
+        let scope = scope.as_pin_ref();
+        scope.enabled() && !scope.focus_on_tab_navigation()
+    })
 }
 
 fn stops(window: &WindowInner) -> Stops {
@@ -216,13 +228,23 @@ fn stops(window: &WindowInner) -> Stops {
         .filter_map(|(at, item)| shown(item).filter(|(_, on_screen)| *on_screen).map(|(rect, _)| (at, rect)))
         .collect();
     let mut regions: Vec<ItemRc> = Vec::new();
-    let mut found = Stops { items: Vec::new(), spots: Vec::new(), before: 0, current: None };
+    let mut found = Stops { items: Vec::new(), spots: Vec::new(), before: 0, current: None, inside: None, actions: Vec::new() };
     for (at, item) in all.iter().enumerate() {
         let is_focused = focused.as_ref() == Some(item);
         if is_focused {
             found.before = found.items.len();
         }
         if !takes_focus(item) {
+            // Inside a control only: a sheet's own scope holds controls instead.
+            if let Some(card) = found.spots.len().checked_sub(1).filter(|_| is_action(item)) {
+                let rect = window_rect(item);
+                if !rect.is_empty() && found.spots[card].rect.contains(&rect) {
+                    found.actions[card].get_or_insert_with(|| item.clone());
+                    if is_focused {
+                        found.inside = Some(card);
+                    }
+                }
+            }
             continue;
         }
         let Some((rect, on_screen)) = shown(item) else {
@@ -244,6 +266,7 @@ fn stops(window: &WindowInner) -> Stops {
         }
         found.spots.push(Spot { rect: window_rect(item), region, on_screen });
         found.items.push(item.clone());
+        found.actions.push(None);
     }
     found
 }
@@ -274,7 +297,28 @@ pub fn step(window: &slint::Window, forward: bool) -> bool {
 pub fn go(window: &slint::Window, direction: Option<Direction>) -> bool {
     let window = WindowInner::from_pub(window);
     let stops = stops(window);
-    let next = match (stops.current, direction) {
+    // card.dart _enterActionOnRight: right goes into the card, to its action
+    // or its first control, and left comes back out.
+    match (stops.current, stops.inside, direction) {
+        (Some(at), _, Some(Direction::Right)) => {
+            if let Some(action) = &stops.actions[at] {
+                // Slint hands a focus from Tab on past what Tab passes by.
+                window.set_focus_item(action, true, FocusReason::Programmatic);
+                return true;
+            }
+            let card = stops.spots[at].rect;
+            if stops.spots.get(at + 1).is_some_and(|spot| card.contains(&spot.rect) && !spot.rect.contains(&card)) {
+                take(window, &stops.items[at + 1]);
+                return true;
+            }
+        }
+        (None, Some(card), Some(Direction::Left) | None) => {
+            take(window, &stops.items[card]);
+            return true;
+        }
+        _ => {}
+    }
+    let next = match (stops.current.or(stops.inside), direction) {
         (Some(at), Some(direction)) => {
             let others: Vec<usize> = (0..stops.spots.len()).filter(|other| *other != at).collect();
             let spots: Vec<Spot> = others.iter().map(|other| stops.spots[*other]).collect();

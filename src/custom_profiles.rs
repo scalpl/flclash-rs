@@ -566,7 +566,8 @@ pub fn overview(
             || context.nodes.iter().any(|(n, _)| n == name)
     };
     // overrides.dnsProxies: the proxies DNS servers name after `#`.
-    let dns = enabled("dns");
+    // customDnsEnabled: on by the default section unless the profile turns it off.
+    let dns = section("dns").and_then(|m| m.get("enable")).and_then(Value::as_bool) != Some(false);
     let dns_issue = dns
         && section("dns").into_iter().flat_map(|m| m.values()).any(|v| {
             v.as_sequence().into_iter().flatten().chain(v.as_mapping().into_iter().flat_map(|m| m.values())).any(|server| {

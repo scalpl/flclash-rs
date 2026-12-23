@@ -1120,7 +1120,8 @@ mod tests {
         std::fs::write(
             &runtime,
             format!(
-                "mixed-port: {mixed}\nexternal-controller: 127.0.0.1:1\nsecret: ignored\nmode: rule\nproxies: []\nproxy-groups:\n  - {{name: Pick, type: select, proxies: [REJECT, DIRECT]}}\nrules:\n  - MATCH,Pick\n"
+                "mixed-port: {mixed}\nexternal-controller: 127.0.0.1:1\nsecret: ignored\nmode: rule\nproxies: []\nproxy-groups:\n  - {{name: Pick, type: select, proxies: [REJECT, DIRECT]}}\n  - {{name: Best, type: smart, proxies: [DIRECT, REJECT], tolerance: 30, policy-priority: 'DIRECT:0.8'}}\ndns: {dns}\nrules:\n  - MATCH,Pick\n",
+                dns = serde_json::to_string(&crate::dns_section::default_section()).unwrap()
             ),
         )
         .unwrap();
@@ -1224,6 +1225,13 @@ mod tests {
         // proxies.dart changeProxy against the running core.
         let picked = host.client.call("proxy.select", json!({"group-name": "Pick", "proxy-name": "REJECT"})).unwrap();
         assert_eq!(picked["changed"], true, "{picked}");
+        // GroupType.Smart: listed as a computed group whose pick can be fixed and released.
+        for pick in ["REJECT", ""] {
+            host.client.call("proxy.select", json!({"group-name": "Best", "proxy-name": pick})).unwrap();
+            let best = api.get(&["proxies"]).unwrap()["proxies"]["Best"].clone();
+            assert!(crate::proxies::computed(best["type"].as_str().unwrap()), "{best}");
+            assert_eq!(best["fixed"].as_str().unwrap_or(""), pick, "{best}");
+        }
         host.client.call("connection.reset", Value::Null).unwrap();
         host.client.call("connection.closeAll", Value::Null).unwrap();
         let delay = host.client.call("proxy.testDelay", json!({"proxy-name": "REJECT", "test-url": "http://127.0.0.1:9/", "timeout": 500})).unwrap();

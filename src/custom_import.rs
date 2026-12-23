@@ -588,13 +588,13 @@ const PROXY_GROUP_TEXT_KEYS: &[&str] = &[
     "exclude-type",
     "expected-status",
     "hash-key",
+    "policy-priority",
     "default-selected",
     "empty-fallback",
     "icon",
 ];
-/// GroupType.selectableValues: the core refuses a relay group. Adaptation:
-/// v0.9.6 also offers smart (Prism shell), which this app has no form for yet.
-const GROUP_TYPES: &[&str] = &["select", "url-test", "fallback", "load-balance"];
+/// GroupType.selectableValues: the core refuses a relay group.
+const GROUP_TYPES: &[&str] = crate::group_form::TYPES;
 const LOAD_BALANCE_STRATEGIES: &[&str] = &["consistent-hashing", "round-robin", "sticky-sessions"];
 
 fn renamed_list(value: &Value, names: &HashMap<String, String>) -> Vec<String> {
@@ -706,6 +706,7 @@ fn import_group(
     let exclude_type = opt_str(&json, "exclude-type", item)?;
     let expected_status = opt_str(&json, "expected-status", item)?;
     let tolerance = opt_int(&json, "tolerance", item)?;
+    let policy_priority = opt_str(&json, "policy-priority", item)?;
     let strategy = opt_enum(&json, "strategy", LOAD_BALANCE_STRATEGIES, item)?;
     let hash_key = opt_str(&json, "hash-key", item)?;
     let default_selected = opt_str(&json, "default-selected", item)?;
@@ -767,8 +768,11 @@ fn import_group(
     put("include-all-providers", (include_all_providers == Some(true)).then(|| true.into()));
     put("hidden", hidden.map(Into::into));
     put("icon", some_text(&icon).map(Into::into));
-    if kind == "url-test" {
+    if kind == "url-test" || kind == "smart" {
         put("tolerance", tolerance.map(Into::into));
+    }
+    if kind == "smart" {
+        put("policy-priority", some_text(&policy_priority).map(Into::into));
     }
     if kind == "select" {
         put("default-selected", some_text(&default_selected).map(Into::into));
