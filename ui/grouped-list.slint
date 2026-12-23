@@ -50,7 +50,7 @@ export component ListSection inherits Rectangle {
         heading := Text {
             text: root.title; x: root.view-width > 402px ? 20px : 16px; y: root.at-top ? 0px : 35px;
             width: parent.width - 2 * self.x; height: self.preferred-height;
-            font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.text;
+            font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.muted;
             overflow: elide;
         }
     }

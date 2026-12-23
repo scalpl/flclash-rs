@@ -373,7 +373,12 @@ pub fn exchange_rows(rows: Vec<Exchange>) -> ModelRc<crate::ConnExchange> {
 }
 
 pub fn info_rows(rows: Vec<(String, String)>) -> ModelRc<ConnInfoRow> {
-    model(rows.into_iter().map(|(title, value)| ConnInfoRow { title: title.into(), value: value.into() }).collect())
+    let copies = |title: &str| matches!(title, "来源" | "目标地址" | "远程目标" | "主机");
+    model(
+        rows.into_iter()
+            .map(|(title, value)| ConnInfoRow { copy: copies(&title), title: title.into(), value: value.into(), error: false })
+            .collect(),
+    )
 }
 
 #[cfg(test)]

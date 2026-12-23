@@ -2404,10 +2404,6 @@ msgstr "Subida"
 msgid "错误"
 msgstr "Error"
 
-#. connections.slint:197
-msgid "应答 0"
-msgstr "Respuestas 0"
-
 #. connections.slint:198
 msgid "应答 {}"
 msgstr "Respuestas {}"

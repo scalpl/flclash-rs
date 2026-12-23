@@ -719,6 +719,15 @@ fn script_imports_use_unique_names_and_do_not_change_the_active_script() {
     assert_eq!(h.fixture.0.settings().unwrap().config_resources.scripts.len(), 3);
 }
 
+/// The rules without the hit counters the core keeps on each, which any
+/// passing traffic moves.
+fn without_hits(mut rules: serde_json::Value) -> serde_json::Value {
+    for rule in rules.as_array_mut().unwrap() {
+        rule.as_object_mut().unwrap().remove("extra");
+    }
+    rules
+}
+
 #[test]
 #[ignore = "owned event core; module routing rules, validation and rollback"]
 fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rules() {
@@ -756,7 +765,8 @@ fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rule
     assert_eq!(live().as_array().unwrap().len(), 1);
     h.tool("module-enabled", &[&id, "true"]);
     h.wait(|s| s.mitm_modules.modules[0].enabled || !s.error_message.is_empty());
-    let before_rules = live();
+    let rules = || without_hits(live());
+    let before_rules = rules();
     let before_file = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
     h.tool("module-edit", &[&id]);
     h.wait(|s| s.mitm_modules.editor.is_some());
@@ -774,7 +784,7 @@ fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rule
         "{}",
         s.error_message
     );
-    assert_eq!(live(), before_rules);
+    assert_eq!(rules(), before_rules);
     assert_eq!(
         std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
         before_file
@@ -805,7 +815,7 @@ fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rule
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
-        let old_rules = live();
+        let old_rules = rules();
         let old_file = std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap();
         let lock = std::fs::OpenOptions::new()
             .read(true)
@@ -819,7 +829,7 @@ fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rule
             "{}",
             s.error_message
         );
-        assert_eq!(live(), old_rules);
+        assert_eq!(rules(), old_rules);
         assert_eq!(
             std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
             old_file
@@ -936,7 +946,8 @@ fn decrypted_connections_are_matched_in_the_real_core() {
 #[ignore = "owned test core exposed as an external controller to a second client"]
 fn mitm_module_rules_do_not_modify_an_attached_external_core() {
     let external = Harness::new();
-    let before = external.api.get(&["rules"]).unwrap();
+    let rules = || without_hits(external.api.get(&["rules"]).unwrap()["rules"].clone());
+    let before = rules();
     let fixture = Fixture::new();
     fixture
         .0
@@ -1000,7 +1011,7 @@ fn mitm_module_rules_do_not_modify_an_attached_external_core() {
             || !s.error_message.is_empty()
     });
     assert!(s.error_message.is_empty(), "{}", s.error_message);
-    assert_eq!(external.api.get(&["rules"]).unwrap(), before);
+    assert_eq!(rules(), before);
     assert!(!client.fixture.0.dir.join("runtime.yaml").exists());
     drop(client);
     assert!(external.api.get(&["version"]).is_ok());

@@ -26,7 +26,8 @@ export struct ConnRail { kind:string, title:string, labels:[ConnLabel], trailing
 export struct ConnTone { text:string, tone:string }
 /// _MitmExchangeItem: a request captured on a decrypted connection.
 export struct ConnExchange { id:string, url:string, title:string, method:string, labels:[ConnTone] }
-export struct ConnInfoRow { title:string, value:string }
+/// DetailRow.text; a tap copies the value where `copy` is set.
+export struct ConnInfoRow { title:string, value:string, copy:bool, error:bool }
 
 component Chip inherits Rectangle {
     in property <string> label; in property <color> fill; in property <color> ink;
@@ -48,61 +49,141 @@ component MenuItem inherits Rectangle {
     touch := Press { round: parent.border-radius;enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 
+// The details' sections: Prism list.dart, list_sections.dart and list_row.dart
+// at ListTextScale.compact, a 15px title and header over a 13px subtitle.
+global DetailMetrics {
+    // ListInsets.forWidth, by the pane's width with its 20px margins.
+    public pure function leading(width:length) -> length {return width + 48px > 402px ? 20px : 16px;}
+}
+
+// A row's fill, ring and the hairline under it, from its title's start.
+component DetailBase inherits Rectangle {
+    in property <bool> first; in property <bool> last; in property <bool> opens; in property <color> hover; in property <color> line; in property <length> inset; in property <length> title-start;
+    callback pressed;
+    border-top-left-radius:root.first ? 20px : 0px;border-top-right-radius:self.border-top-left-radius;
+    border-bottom-left-radius:root.last ? 20px : 0px;border-bottom-right-radius:self.border-bottom-left-radius;
+    background:root.opens && touch.has-hover ? root.hover : transparent;
+    if !root.last: Rectangle {x:root.title-start;y:root.height - 1px;width:root.width - self.x - root.inset;height:1px;background:root.line;}
+    @children
+    touch := Press {round-top:root.first ? 20px : 0px;round-bottom:root.last ? 20px : 0px;enabled:root.opens;mouse-cursor:root.opens ? pointer : default;clicked=>{root.pressed();}}
+}
+
+component RowChevron inherits Image {
+    width:22px;height:22px;source:@image-url("icons/chevron-right.svg");opacity:0.38;
+}
+
 // TrackerRailRow: the point sits level with the title, on a rail that runs
 // on through the rows above and below.
-component RailRow inherits Rectangle {
-    in property <ConnRail> item; in property <color> ink; in property <color> muted; in property <color> line; in property <color> accent; in property <color> raised; in property <bool> dark;
-    callback pressed(string);
-    height:max(52px,body.preferred-height);
-    border-radius:10px;
-    background:root.item.action != "" && press.has-hover ? root.raised : transparent;
-    press := Press { round: parent.border-radius;enabled:root.item.action != "";mouse-cursor:root.item.action != "" ? pointer : default;clicked=>{root.pressed(root.item.action);}}
-    if root.item.action != "": Rectangle {accessible-role:button;accessible-label:root.item.title;accessible-action-default=>{root.pressed(root.item.action);}}
-    if !root.item.first: Rectangle {x:21px;y:0px;width:1.5px;height:12px;background:root.line;}
-    if !root.item.last: Rectangle {x:21px;y:30px;width:1.5px;height:parent.height - 30px;background:root.line;}
-    Rectangle {x:16px;y:16px;width:11px;height:11px;border-radius:5.5px;border-width:1.7px;
+component RailRow inherits DetailBase {
+    in property <ConnRail> item; in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <bool> dark;
+    property <bool> two-line:root.item.kind != "" || root.item.labels.length > 0;
+    property <length> under:self.two-line ? 4px + 20px * max(1,Appearance.text-scale) : 0px;
+    property <length> title-height:20px * Appearance.text-scale;
+    property <length> rail:root.inset + 12px;
+    property <length> point:(root.height - self.under) / 2;
+    first:root.item.first;last:root.item.last;opens:root.item.action != "";title-start:root.inset + 40px;
+    height:max(44px,self.title-height + self.under + (self.two-line ? 20px : 31px));
+    if root.opens: Rectangle {accessible-role:button;accessible-label:root.item.title;accessible-action-default=>{root.pressed();}}
+    if !root.first: Rectangle {x:root.rail - 0.75px;y:0px;width:1.5px;height:root.point - 8px;background:root.line;}
+    if !root.last: Rectangle {x:root.rail - 0.75px;y:root.point + 8px;width:1.5px;height:root.height - self.y;background:root.line;}
+    Rectangle {x:root.rail - 5px;y:root.point - 5px;width:10px;height:10px;border-radius:5px;border-width:1.7px;
         border-color:root.item.mark == "error" ? #d94e5a : root.item.mark == "end" ? root.accent : root.muted;
         background:root.item.mark == "error" ? #d94e5a : root.item.mark == "end" ? root.accent : transparent;}
-    body := VerticalLayout {x:44px;width:parent.width - 44px - 8px;padding-top:10px;padding-bottom:10px;spacing:4px;
-        HorizontalLayout {spacing:8px;
-            Text {text:root.item.title;color:root.ink;font-weight:root.item.mark == "end" ? 600 : 400;overflow:elide;horizontal-stretch:1;font-size: 14px * Appearance.text-scale;}
-            if root.item.trailing != "": Text {text:root.item.trailing;color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;}
-        }
-        if root.item.kind != "" || root.item.labels.length > 0: HorizontalLayout {spacing:6px;alignment:start;
-            if root.item.kind != "": Text {text:I18n.t(root.item.kind);color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;}
-            for l in root.item.labels: Chip {label:l.text;fill:l.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:l.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
-        }
+    Text {x:root.title-start;y:root.point - self.height / 2;width:max(0px,end.x - self.x - 16px);height:root.title-height;text:root.item.title;color:root.ink;font-weight:root.item.mark == "end" ? 600 : 400;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+    end := Text {x:root.width - root.inset - (root.opens ? 20px : 0px) - self.width;width:self.preferred-width;height:root.height;text:root.item.trailing;color:root.muted;font-size: 13px * Appearance.text-scale;vertical-alignment:center;}
+    if root.two-line: HorizontalLayout {x:root.title-start;y:root.point + root.title-height / 2 + 4px;width:max(0px,end.x - self.x - 16px);height:root.under - 4px;spacing:6px;alignment:start;
+        if root.item.kind != "": Text {text:I18n.t(root.item.kind);color:root.muted;font-size: 13px * Appearance.text-scale;vertical-alignment:center;}
+        for l in root.item.labels: Chip {label:l.text;fill:l.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:l.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
     }
-    if root.item.action != "": Text {x:parent.width - 22px;width:14px;text:"›";color:root.muted;vertical-alignment:center;font-size: 18px * Appearance.text-scale;}
+    if root.opens: RowChevron {x:root.width - root.inset + 6px - self.width;y:(root.height - self.height) / 2;colorize:root.ink;}
 }
 
 // _MitmExchangeItem: the path, then the method and how it ended, and a
 // chevron; it opens the request.
-component ExchangeRow inherits Rectangle {
-    in property <ConnExchange> item; in property <color> ink; in property <color> muted; in property <color> hover; in property <bool> dark;
-    callback opened;
-    height:max(56px,body.preferred-height);
-    border-radius:10px;
-    background:touch.has-hover ? root.hover : transparent;
-    touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.opened();}}
-    accessible-role:button;accessible-label:root.item.method + " " + root.item.title;accessible-action-default=>{root.opened();}
-    body := VerticalLayout {x:12px;width:parent.width - 12px - 32px;padding-top:9px;padding-bottom:9px;spacing:3px;alignment:center;
-        Text {text:root.item.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
-        HorizontalLayout {spacing:8px;alignment:start;
-            Text {text:root.item.method;color:root.muted;font-size: 12px * Appearance.text-scale;}
-            for l in root.item.labels: Text {text:I18n.t(l.text);overflow:elide;font-size: 12px * Appearance.text-scale;
+component ExchangeRow inherits DetailBase {
+    in property <ConnExchange> item; in property <color> ink; in property <color> muted; in property <bool> dark;
+    opens:true;title-start:root.inset;
+    height:20px + 38px * Appearance.text-scale;
+    accessible-role:button;accessible-label:root.item.method + " " + root.item.title;accessible-action-default=>{root.pressed();}
+    VerticalLayout {x:root.inset;width:parent.width - 2 * root.inset - 32px;alignment:center;
+        Text {height:20px * Appearance.text-scale;text:root.item.title;color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+        HorizontalLayout {height:18px * Appearance.text-scale;spacing:8px;alignment:start;
+            Text {text:root.item.method;color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+            for l in root.item.labels: Text {text:I18n.t(l.text);overflow:elide;vertical-alignment:center;font-size: 13px * Appearance.text-scale;
                 color:l.tone == "error" ? (root.dark ? #ffb4ab : #ba1a1a) : l.tone == "success" ? (root.dark ? #7bd88f : #1e8e3e) : root.muted;}
         }
     }
-    Text {x:parent.width - 26px;width:14px;text:"›";color:root.muted;vertical-alignment:center;font-size: 18px * Appearance.text-scale;}
+    RowChevron {x:root.width - root.inset + 6px - self.width;y:(root.height - self.height) / 2;colorize:root.ink;}
+}
+
+// DetailRow.text: the title, and its value ending the line.
+component InfoRow inherits DetailBase {
+    in property <ConnInfoRow> item; in property <color> ink; in property <color> muted;
+    opens:root.item.copy;title-start:root.inset;
+    height:max(44px,31px + max(name.preferred-height,figure.preferred-height));
+    if root.opens: Rectangle {accessible-role:button;accessible-label:I18n.t(root.item.title) + " " + root.item.value;accessible-action-default=>{root.pressed();}}
+    name := Text {x:root.inset;width:min(self.preferred-width,(root.width - 2 * root.inset) / 2);height:root.height;text:I18n.t(root.item.title);color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+    figure := Text {x:name.x + name.width + 24px;width:max(0px,root.width - self.x - root.inset);height:root.height;text:root.item.value;color:root.item.error ? #d94e5a : root.muted;wrap:word-wrap;horizontal-alignment:right;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+}
+
+// DetailRow.stacked with the error glyph: a tap copies the message.
+component ErrorRow inherits DetailBase {
+    in property <string> title; in property <string> message; in property <color> ink; in property <color> muted;
+    first:true;last:true;opens:root.message != "";title-start:root.inset + 34px;
+    height:max(44px,20px + stack.preferred-height);
+    accessible-role:button;accessible-label:I18n.t(root.title) + " " + root.message;accessible-action-default=>{root.pressed();}
+    Image {x:root.inset - 2px;y:(root.height - self.height) / 2;width:22px;height:22px;source:@image-url("icons/error.svg");colorize:#d94e5a;}
+    stack := VerticalLayout {x:root.title-start;width:parent.width - self.x - root.inset;alignment:center;
+        Text {text:I18n.t(root.title);color:root.ink;wrap:word-wrap;font-size: 15px * Appearance.text-scale;}
+        if root.message != "": Text {max-height:54px * Appearance.text-scale;text:I18n.t(root.message);color:root.muted;wrap:word-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
+    }
+}
+
+// ListHeader: 35px under the section before it, none for the first.
+component DetailHeading inherits Rectangle {
+    in property <string> title; in property <bool> lead; in property <color> muted; in property <length> inset;
+    height:(root.lead ? 0px : 35px) + (root.title == "" ? 0px : heading.preferred-height + 6px);
+    heading := Text {x:root.inset;y:root.lead ? 0px : 35px;width:parent.width - 2 * self.x;height:self.preferred-height;text:I18n.t(root.title);color:root.muted;font-size: 15px * Appearance.text-scale;font-weight:600;overflow:elide;}
 }
 
 component Section inherits VerticalLayout {
-    in property <string> title; in property <color> muted; in property <color> fill;
-    spacing:6px;
-    if root.title != "": Text {text:I18n.t(root.title);color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
-    Rectangle {border-radius:14px;background:root.fill;height:inner.preferred-height;
-        inner := VerticalLayout {padding-top:4px;padding-bottom:4px;@children}}
+    in property <string> title; in property <bool> lead; in property <color> muted; in property <color> fill; in property <length> inset;
+    DetailHeading {title:root.title;lead:root.lead;muted:root.muted;inset:root.inset;}
+    Rectangle {border-radius:20px;background:root.fill;height:inner.preferred-height;
+        inner := VerticalLayout {@children}}
+}
+
+// _buildOverview's path and traffic, a column of their own from 760px.
+component InfoRoute inherits VerticalLayout {
+    in property <[ConnRail]> path; in property <bool> lead;
+    in property <string> down; in property <string> up; in property <string> down-speed; in property <string> up-speed;
+    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <color> line; in property <color> hover; in property <bool> dark; in property <length> inset;
+    alignment:start;
+    Section {title:@tr("链路");lead:root.lead;muted:root.muted;fill:root.raised;inset:root.inset;
+        for r in root.path: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
+    }
+    DetailHeading {title:@tr("流量");muted:root.muted;inset:root.inset;}
+    HorizontalLayout {spacing:8px;
+        for cell in [{label:@tr("下载"),figure:root.down,speed:root.down-speed,down:true},{label:@tr("上传"),figure:root.up,speed:root.up-speed,down:false}]: Rectangle {border-radius:20px;background:root.raised;height:cell-body.preferred-height;horizontal-stretch:1;preferred-width:0px;min-width:0px;
+            cell-body := VerticalLayout {padding:12px;padding-left:16px;padding-right:16px;spacing:2px;
+                HorizontalLayout {spacing:4px;
+                    VerticalLayout {alignment:center;Image {width:14px;height:14px;source:cell.down ? @image-url("icons/arrow-down.svg") : @image-url("icons/arrow-up.svg");colorize:root.muted;}}
+                    Text {text:I18n.t(cell.label);color:root.muted;horizontal-stretch:1;overflow:elide;font-size: 13px * Appearance.text-scale;}}
+                Text {text:cell.figure;color:root.ink;font-size: 17px * Appearance.text-scale;font-weight:600;}
+                if cell.speed != "": Text {text:cell.speed;color:root.muted;font-size: 13px * Appearance.text-scale;}
+            }
+        }
+    }
+}
+
+component InfoAddress inherits VerticalLayout {
+    in property <[ConnInfoRow]> rows; in property <bool> lead;
+    in property <color> ink; in property <color> muted; in property <color> raised; in property <color> line; in property <color> hover; in property <length> inset;
+    callback copy(string);
+    alignment:start;
+    Section {title:@tr("地址");lead:root.lead;muted:root.muted;fill:root.raised;inset:root.inset;
+        for a[i] in root.rows: InfoRow {item:a;first:i == 0;last:i == root.rows.length - 1;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;pressed=>{root.copy(a.value);}}
+    }
 }
 
 /// TrackerInfoDetailView: the timeline, a decrypted connection's HTTP
@@ -116,59 +197,55 @@ export component ConnDetail inherits Rectangle {
     in property <bool> http; in property <string> http-label; in property <[ConnExchange]> exchanges;
     in property <string> http-empty; in property <string> http-hint; in property <string> http-footer;
     in-out property <int> tab;
+    /// detail_tabs.dart: off a phone the control keeps 140px a tab.
+    in property <bool> capped;
     in property <color> ink; in property <color> muted; in property <color> accent; in property <color> chosen; in property <color> raised; in property <color> line; in property <color> hover; in property <bool> dark;
     callback event(string,string,string);
     property <int> shown:root.tab == 2 && !root.http ? 0 : root.tab;
-    VerticalLayout {spacing:12px;
-        Rectangle {height:32px;border-radius:16px;background:root.raised;
+    property <length> inset:DetailMetrics.leading(root.width);
+    // _infoColumnsMinWidth, of the pane with its margins.
+    property <bool> columns:root.width + 40px >= 760px;
+    VerticalLayout {
+        HorizontalLayout {alignment:LayoutAlignment.start;
+          Rectangle {height:32px;border-radius:16px;background:root.raised;width:root.capped ? min(root.width,140px * (root.http ? 3 : 2)) : root.width;
             HorizontalLayout {padding:2px;spacing:2px;
-                for t in root.http ? [{i:0,label:"时间线"},{i:2,label:root.http-label},{i:1,label:"信息"}] : [{i:0,label:"时间线"},{i:1,label:"信息"}]: Rectangle {border-radius:14px;background:root.shown == t.i ? root.chosen : transparent;
+                for t in root.http ? [{i:0,label:"时间线"},{i:2,label:root.http-label},{i:1,label:"信息"}] : [{i:0,label:"时间线"},{i:1,label:"信息"}]: Rectangle {horizontal-stretch:1;preferred-width:0px;min-width:0px;border-radius:14px;background:root.shown == t.i ? root.chosen : transparent;
                     Text {text:I18n.t(t.label);color:root.shown == t.i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.shown == t.i ? 600 : 400;}
                     Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.tab=t.i;}}
                     accessible-role:AccessibleRole.tab;accessible-label:t.label;}
             }
+          }
         }
-        if root.shown == 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;
-            Section {muted:root.muted;fill:root.raised;
-                for r in root.timeline: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;
-                    pressed(action)=>{if action == "requests" && root.http {root.tab=2;}}}
+        Rectangle {height:20px;}
+        if root.shown == 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
+            Section {lead:true;muted:root.muted;fill:root.raised;inset:root.inset;
+                for r in root.timeline: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;
+                    pressed=>{if r.action == "requests" && root.http {root.tab=2;}}}
             }
         }}
         if root.shown == 2 && root.exchanges.length == 0: VerticalLayout {vertical-stretch:1;alignment:center;spacing:6px;padding:24px;
             Text {text:I18n.t(root.http-empty);color:root.ink;horizontal-alignment:center;wrap:word-wrap;font-size: 15px * Appearance.text-scale;font-weight:600;}
             if root.http-hint != "": Text {text:I18n.t(root.http-hint);color:root.muted;horizontal-alignment:center;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}
         }
-        if root.shown == 2 && root.exchanges.length > 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:8px;
-            Section {muted:root.muted;fill:root.raised;
-                for e in root.exchanges: ExchangeRow {item:e;ink:root.ink;muted:root.muted;hover:root.hover;dark:root.dark;opened=>{root.event("exchange",e.id,e.url);}}
+        if root.shown == 2 && root.exchanges.length > 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
+            Section {lead:true;muted:root.muted;fill:root.raised;inset:root.inset;
+                for e[i] in root.exchanges: ExchangeRow {item:e;first:i == 0;last:i == root.exchanges.length - 1;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;dark:root.dark;pressed=>{root.event("exchange",e.id,e.url);}}
             }
-            if root.http-footer != "": Text {text:I18n.t(root.http-footer);color:root.muted;wrap:word-wrap;font-size: 12px * Appearance.text-scale;}
+            if root.http-footer != "": VerticalLayout {padding-top:6.5px;padding-left:root.inset;padding-right:root.inset;
+                Text {text:I18n.t(root.http-footer);color:root.muted;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
         }}
-        if root.shown == 1: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
-            if root.failure-title != "": Section {title:@tr("失败");muted:root.muted;fill:root.raised;
-                VerticalLayout {padding:12px;spacing:4px;
-                    Text {text:I18n.t(root.failure-title);color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
-                    Text {text:I18n.t(root.failure);color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
+        if root.shown == 1: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
+            if root.failure-title != "": Section {title:@tr("失败");lead:true;muted:root.muted;fill:root.raised;inset:root.inset;
+                ErrorRow {title:root.failure-title;message:root.failure;ink:root.ink;muted:root.muted;hover:root.hover;line:root.line;inset:root.inset;pressed=>{root.event("copy-text",root.failure,"");}}
             }
-            Section {title:@tr("链路");muted:root.muted;fill:root.raised;
-                for r in root.path: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
+            if root.columns: HorizontalLayout {spacing:16px;
+                InfoRoute {horizontal-stretch:1;preferred-width:0px;path:root.path;lead:root.failure-title == "";down:root.down;up:root.up;down-speed:root.down-speed;up-speed:root.up-speed;
+                    ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;line:root.line;hover:root.hover;dark:root.dark;inset:root.inset;}
+                InfoAddress {horizontal-stretch:1;preferred-width:0px;rows:root.addresses;lead:root.failure-title == "";ink:root.ink;muted:root.muted;raised:root.raised;line:root.line;hover:root.hover;inset:root.inset;copy(value)=>{root.event("copy-text",value,"");}}
             }
-            Text {text:@tr("流量");color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
-            HorizontalLayout {spacing:8px;
-                for cell in [{label:@tr("下载"),figure:root.down,speed:root.down-speed,arrow:"↓"},{label:@tr("上传"),figure:root.up,speed:root.up-speed,arrow:"↑"}]: Rectangle {border-radius:14px;background:root.raised;height:cell-body.preferred-height;
-                    cell-body := VerticalLayout {padding:12px;spacing:2px;
-                        Text {text:cell.arrow + " " + I18n.t(cell.label);color:root.muted;font-size: 12px * Appearance.text-scale;}
-                        Text {text:cell.figure;color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
-                        if cell.speed != "": Text {text:cell.speed;color:root.muted;font-size: 11px * Appearance.text-scale;}
-                    }
-                }
-            }
-            Section {title:@tr("地址");muted:root.muted;fill:root.raised;
-                for a in root.addresses: HorizontalLayout {padding-left:12px;padding-right:12px;padding-top:7px;padding-bottom:7px;spacing:12px;
-                    Text {text:I18n.t(a.title);color:root.muted;width:96px;font-size: 13px * Appearance.text-scale;}
-                    Text {text:a.value;color:root.ink;wrap:word-wrap;horizontal-stretch:1;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
-                }
-            }
+            if !root.columns: InfoRoute {path:root.path;lead:root.failure-title == "";down:root.down;up:root.up;down-speed:root.down-speed;up-speed:root.up-speed;
+                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;line:root.line;hover:root.hover;dark:root.dark;inset:root.inset;}
+            if !root.columns: InfoAddress {rows:root.addresses;ink:root.ink;muted:root.muted;raised:root.raised;line:root.line;hover:root.hover;inset:root.inset;copy(value)=>{root.event("copy-text",value,"");}}
         }}
     }
 }
@@ -179,9 +256,10 @@ export component DnsDetail inherits Rectangle {
     in property <string> domain; in property <string> kind; in property <[ConnLabel]> chips;
     in property <string> error-title; in property <string> error; in property <[string]> answers;
     in property <[ConnRow]> related; in property <[ConnInfoRow]> fields;
-    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <color> hover; in property <bool> dark;
+    in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <color> hover; in property <color> line; in property <bool> dark;
     callback event(string,string);
-    ScrollView {VerticalLayout {alignment:start;padding-right:8px;spacing:16px;
+    property <length> inset:DetailMetrics.leading(root.width);
+    ScrollView {VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
         HorizontalLayout {spacing:12px;
             Rectangle {width:48px;height:48px;border-radius:12px;background:root.raised;
                 Text {text:I18n.t(root.kind);color:root.ink;font-weight:600;horizontal-alignment:center;vertical-alignment:center;font-size: (root.kind.character-count > 2 ? 12px : 16px) * Appearance.text-scale;}}
@@ -191,31 +269,28 @@ export component DnsDetail inherits Rectangle {
                     for c in root.chips: Chip {label:c.text;fill:root.raised;ink:root.muted;}}
             }
         }
-        if root.error-title != "": Section {title:@tr("错误");muted:root.muted;fill:root.raised;
-            VerticalLayout {padding:12px;spacing:4px;
-                Text {text:I18n.t(root.error-title);color:#d94e5a;font-weight:600;font-size: 14px * Appearance.text-scale;}
-                Text {text:I18n.t(root.error);color:root.ink;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
+        // _headerGap.
+        Rectangle {height:24px;}
+        if root.error-title != "": Section {title:@tr("错误");lead:true;muted:root.muted;fill:root.raised;inset:root.inset;
+            ErrorRow {title:root.error-title;message:root.error;ink:root.ink;muted:root.muted;hover:root.hover;line:root.line;inset:root.inset;pressed=>{root.event("copy-answer",root.error);}}
         }
-        if root.answers.length == 0: Text {text:@tr("应答 0");color:root.muted;font-size: 13px * Appearance.text-scale;font-weight:600;}
-        if root.answers.length > 0: Section {title:@tr("应答 {}", root.answers.length);muted:root.muted;fill:root.raised;
-            for a in root.answers: Rectangle {height:40px;border-radius:10px;background:answer-touch.has-hover ? root.hover : transparent;
-                Text {x:12px;width:parent.width - 24px;text:a;color:root.ink;vertical-alignment:center;overflow:elide;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
-                answer-touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event("copy-answer",a);}}
-                accessible-role:button;accessible-label:@tr("复制 {}", a);}
+        if root.answers.length > 0: Section {title:@tr("应答 {}", root.answers.length);lead:root.error-title == "";muted:root.muted;fill:root.raised;inset:root.inset;
+            for a[i] in root.answers: DetailBase {height:max(44px,31px + 20px * Appearance.text-scale);first:i == 0;last:i == root.answers.length - 1;opens:true;hover:root.hover;line:root.line;inset:root.inset;title-start:root.inset;pressed=>{root.event("copy-answer",a);}
+                Text {x:root.inset;width:parent.width - 2 * root.inset;text:a;color:root.ink;vertical-alignment:center;overflow:elide;font-size: 15px * Appearance.text-scale;}
+                accessible-role:button;accessible-label:@tr("复制 {}", a);accessible-action-default=>{root.event("copy-answer",a);}}
         }
-        if root.related.length > 0: Section {title:@tr("相关的连接 {}", root.related.length);muted:root.muted;fill:root.raised;
-            for r in root.related: Rectangle {height:52px;border-radius:10px;background:related-touch.has-hover ? root.hover : transparent;
-                VerticalLayout {x:12px;width:parent.width - 24px;alignment:center;spacing:2px;
-                    Text {text:I18n.t(r.title);color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
-                    Text {text:r.text;color:root.muted;overflow:elide;font-size: 12px * Appearance.text-scale;}}
-                related-touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event("open-connection",r.id);}}
-                accessible-role:button;accessible-label:r.title;}
+        if root.related.length > 0: Section {title:@tr("相关的连接 {}", root.related.length);lead:root.error-title == "" && root.answers.length == 0;muted:root.muted;fill:root.raised;inset:root.inset;
+            for r[i] in root.related: DetailBase {height:24px + 20px * Appearance.text-scale + 20px * max(1,Appearance.text-scale);first:i == 0;last:i == root.related.length - 1;opens:true;hover:root.hover;line:root.line;inset:root.inset;title-start:root.inset;pressed=>{root.event("open-connection",r.id);}
+                VerticalLayout {x:root.inset;width:parent.width - 2 * root.inset - 32px;alignment:center;spacing:4px;
+                    Text {height:20px * Appearance.text-scale;text:I18n.t(r.title);color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+                    HorizontalLayout {height:20px * max(1,Appearance.text-scale);spacing:6px;alignment:start;
+                        if r.text != "": Text {text:r.text;color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+                        for c in r.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}}}
+                RowChevron {x:parent.width - root.inset + 6px - self.width;y:(parent.height - self.height) / 2;colorize:root.ink;}
+                accessible-role:button;accessible-label:r.title;accessible-action-default=>{root.event("open-connection",r.id);}}
         }
-        Section {title:@tr("查询");muted:root.muted;fill:root.raised;
-            for a in root.fields: HorizontalLayout {padding-left:12px;padding-right:12px;padding-top:7px;padding-bottom:7px;spacing:12px;
-                Text {text:I18n.t(a.title);color:root.muted;width:96px;font-size: 13px * Appearance.text-scale;}
-                Text {text:a.value;color:root.ink;wrap:word-wrap;horizontal-stretch:1;font-size: 13px * Appearance.text-scale;}
-            }
+        Section {title:@tr("查询");lead:root.error-title == "" && root.answers.length == 0 && root.related.length == 0;muted:root.muted;fill:root.raised;inset:root.inset;
+            for a[i] in root.fields: InfoRow {item:a;first:i == 0;last:i == root.fields.length - 1;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;pressed=>{root.event("copy-answer",a.value);}}
         }
     }}
 }
@@ -412,13 +487,13 @@ export component ConnectionsView inherits Rectangle {
         if root.selected-id == "": CaptureOverview {event(kind,a)=>{root.event("overview-" + kind,a,"");}}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}}
-            if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+            if !root.dns: ConnDetail {vertical-stretch:1;capped:true;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
                 event(kind,a,b)=>{root.event(kind,a,b);}
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
                 if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
-                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
+                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
         }
     }
     // requests.dart _openSheet: the selection lasts as long as the sheet.
@@ -451,7 +526,7 @@ export component ConnectionsView inherits Rectangle {
                 event(kind,a,b)=>{root.event(kind,a,b);}
                 tab <=> root.detail-tab;ink:root.ink;muted:root.muted;accent:root.accent;chosen:root.chosen;raised:root.raised;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;}
                 if root.dns: DnsDetail {vertical-stretch:1;domain:root.dns-domain;kind:root.dns-kind;chips:root.dns-chips;error-title:root.dns-error-title;error:root.dns-error;answers:root.dns-answers;related:root.dns-related;fields:root.dns-fields;
-                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
+                ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;hover:root.hover;line:root.dark ? #ffffff26 : #0000001f;dark:root.dark;event(kind,a)=>{root.event(kind,a,"");}}
             }
         }
         BannerLayer { }

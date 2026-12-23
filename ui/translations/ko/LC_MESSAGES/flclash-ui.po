@@ -2404,10 +2404,6 @@ msgstr "업로드"
 msgid "错误"
 msgstr "오류"
 
-#. connections.slint:197
-msgid "应答 0"
-msgstr "응답 0"
-
 #. connections.slint:198
 msgid "应答 {}"
 msgstr "응답 {}"

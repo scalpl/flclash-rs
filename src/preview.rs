@@ -5952,13 +5952,19 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     };
     use slint::platform::PointerEventButton::{Left, Right};
     const ORDER_X: f32 = 360.0;
-    press(1011.0, 160.0, Left);
+    press(862.0, 160.0, Left);
     frame(&app, &surface, dir, "connections-detail-info")?;
+    // The whole of it, and in the two columns a wide pane has room for.
+    surface.set_size(PhysicalSize::new(1176, 1300));
+    frame(&app, &surface, dir, "connections-detail-info-tall")?;
+    surface.set_size(PhysicalSize::new(1700, 816));
+    frame(&app, &surface, dir, "connections-detail-info-wide")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
     // trackerDetailMenuItems behind the head's ⋯.
     press(1120.0, 114.0, Left);
     frame(&app, &surface, dir, "connections-detail-menu")?;
     press(700.0, 700.0, Left);
-    press(774.0, 160.0, Left);
+    press(722.0, 160.0, Left);
     press(275.0, 154.0, Left);
     frame(&app, &surface, dir, "connections-status-menu")?;
     press(900.0, 600.0, Left);
@@ -5977,9 +5983,9 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     frame(&app, &surface, dir, "connections-failed")?;
     controller.event(&app, "select", "c", "", &sink);
     frame(&app, &surface, dir, "connections-failed-timeline")?;
-    press(1011.0, 160.0, Left);
+    press(862.0, 160.0, Left);
     frame(&app, &surface, dir, "connections-failed-info")?;
-    press(774.0, 160.0, Left);
+    press(722.0, 160.0, Left);
     controller.event(&app, "select", "d", "", &sink);
     controller.event(&app, "status", "active", "", &sink);
     controller.event(&app, "search", "host:nothing", "", &sink);

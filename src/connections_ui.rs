@@ -73,7 +73,7 @@ fn meta<'a>(t: &'a Tracker, key: &str) -> &'a str {
     t.metadata[key].as_str().unwrap_or("")
 }
 
-fn port(t: &Tracker, key: &str) -> String {
+pub fn port(t: &Tracker, key: &str) -> String {
     let v = &t.metadata[key];
     v.as_str().map(str::to_owned).unwrap_or_else(|| v.as_u64().map(|p| p.to_string()).unwrap_or_default())
 }
@@ -591,6 +591,7 @@ impl Controller {
                     sink(Effect::Copy(endpoint(meta(t, "destinationIP"), &port(t, "destinationPort"))));
                 }
             }
+            "copy-text" => sink(Effect::Copy(a.into())),
             "copy-summary" => {
                 if let Some(t) = self.tracker(a) {
                     sink(Effect::Copy(summary_text(t, Utc::now())));
