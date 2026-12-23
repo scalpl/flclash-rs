@@ -13,5 +13,5 @@
 
 - 主题色彩（src/theme_color.rs）：HCT 色彩空间、求解器、色调调色板与动态色调规则移植自 chen08209/prism_ui（cae9a43，GPL-3.0）的 lib/hct，后者源自 Google material_color_utilities（Copyright 2021 Google LLC，Apache-2.0，https://github.com/material-foundation/material-color-utilities）；按 Apache-2.0 保留版权声明，发布前需附 Apache-2.0 许可全文。
 
-- 圆形国旗（ui/circle-flags/）：circle_flags 7.0.0（pub.dev，原版 v0.9.7 锁定的同一归档），MIT，Copyright (c) 2021-2030 Cedric Vanden Bosch，全文见 ui/circle-flags/LICENSE，改动见 ui/circle-flags/NOTICE.md。
+- 圆形国旗（ui/circle-flags/）：circle_flags 7.0.0（pub.dev，原版 v0.9.7 锁定的同一归档），MIT，Copyright (c) 2021-2030 Cedric Vanden Bosch，全文见 circle_flags-MIT.txt，改动见 ui/circle-flags/NOTICE.md。
 - resvg 0.48.1：Apache-2.0 OR MIT。原为 Slint 的传递依赖（版本已在 Cargo.lock 锁定），本轮直接用于把出口国旗栅格化后绘制球面翻转。
