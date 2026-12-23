@@ -2007,6 +2007,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_busy(s.busy);
             window.set_loading_tag(s.loading.into());
             window.set_updating_all(s.updating_all);
+            let [scripts, rule_sets, icon_sets] = s.resources_loading;
+            window.set_scripts_loading(scripts);
+            window.set_rule_sets_loading(rule_sets);
+            window.set_icon_sets_loading(icon_sets);
             window.set_owned_core(s.owned_core);
             window.set_core_starting(s.core_starting);
             window.set_core_stop_reason(s.core_stop_reason.as_str().into());

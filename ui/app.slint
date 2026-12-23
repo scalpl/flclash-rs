@@ -59,15 +59,18 @@ component IconAction inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <bool> tonal: true;
+    // IconButtonData.isLoading.
+    in property <bool> spinning;
     callback clicked;
     width: 36px; height: 36px;
-    opacity: root.enabled ? 1 : 0.5;
-    accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
+    opacity: root.enabled || root.spinning ? 1 : 0.5;
+    accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled && !root.spinning;
+    accessible-action-default => { if root.enabled && !root.spinning { root.clicked(); } }
     Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y; border-radius: min(self.width, self.height) / 2; background: touch.has-hover ? Theme.selected : root.tonal ? Theme.card : transparent;
-        Image { source: root.icon; width: 21px * touch.state.scale-x; height: 21px * touch.state.scale-y; image-fit: fill; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: Theme.text; }
+        if !root.spinning: Image { source: root.icon; width: 21px * touch.state.scale-x; height: 21px * touch.state.scale-y; image-fit: fill; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: Theme.text; }
+        if root.spinning: TurningIcon { width: 20px; height: 20px; kind: "spinner"; colorize: Theme.muted; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
     }
-    touch := ElasticTouch { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := ElasticTouch { enabled: root.enabled && !root.spinning; mouse-cursor: pointer; clicked => { root.clicked(); } }
     Tooltip { text: @markdown("\{root.label}"); }
 }
 
@@ -2656,7 +2659,12 @@ export component AppWindow inherits Window {
     // applies or the core starts, profiles.dart while one is added or all
     // update, backup_and_restore.dart, about.dart's update check and
     // usage.dart before its first read.
-    property <bool> page-loading: root.page == 1 ? root.loading-tag == "proxies" || root.core-starting
+    // In a sheet proxies.dart marks its bar's last button instead.
+    property <bool> proxies-loading: root.loading-tag == "proxies" || root.core-starting;
+    in property <bool> scripts-loading;
+    in property <bool> rule-sets-loading;
+    in property <bool> icon-sets-loading;
+    property <bool> page-loading: root.page == 1 ? root.proxies-loading
         : root.page == 2 ? root.importing || root.updating-all
         : root.page == 10 ? root.loading-tag == "backup"
         : root.page == 13 ? root.update-checking
@@ -2860,7 +2868,7 @@ export component AppWindow inherits Window {
                 if root.page == 1: Rectangle { width: root.proxy-search-open ? 44px : 88px; height: 44px; border-radius: 22px; background: Theme.card;
                     HorizontalLayout { padding: 4px; spacing: 8px;
                         if !root.proxy-search-open: IconAction { tonal: false; icon: @image-url("icons/search.svg"); label: root.proxy-search-open ? @tr("关闭搜索") : @tr("搜索代理"); clicked => { root.proxy-search-open = !root.proxy-search-open; if !root.proxy-search-open { root.search = ""; root.search-changed(""); } } }
-                        IconAction { tonal: false; icon:root.group-testing ? @image-url("icons/refresh.svg") : @image-url("icons/bolt-filled.svg"); label:root.group-testing ? @tr("正在测试本组延迟") : @tr("测试本组延迟"); enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!=""; clicked => { root.tool-action("group-test", root.selected-group, "", "", ""); } }
+                        IconAction { tonal: false; icon:@image-url("icons/bolt-filled.svg"); spinning:root.group-testing; label:root.group-testing ? @tr("正在测试本组延迟") : @tr("测试本组延迟"); enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!=""; clicked => { root.tool-action("group-test", root.selected-group, "", "", ""); } }
                     }
                 }
                 if root.page == 1: Rectangle { width: 44px; height: 44px; border-radius: 22px; background: Theme.card;
@@ -4285,8 +4293,8 @@ export component AppWindow inherits Window {
                     if !root.proxy-search-open: Heading {text:@tr("代理");vertical-alignment:center;}
                     if root.proxy-search-open: ProxySearchBox {text<=>root.search;edited(value)=>{root.search-changed(value);}closed=>{root.proxy-search-open=false;root.search="";root.search-changed("");}}
                     if !root.proxy-search-open: Rectangle {horizontal-stretch:1;}
-                    if !root.proxy-search-open: IconAction {icon:@image-url("icons/search.svg");label:@tr("搜索代理");clicked=>{root.proxy-search-open=true;}}
-                    if root.proxy-layout=="标签页": IconAction {icon:root.group-testing ? @image-url("icons/refresh.svg") : @image-url("icons/bolt-filled.svg");label:root.group-testing ? @tr("正在测试本组延迟") : @tr("测试本组延迟");enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!="";clicked=>{root.tool-action("group-test",root.selected-group,"","","");}}
+                    if !root.proxy-search-open: IconAction {icon:@image-url("icons/search.svg");label:@tr("搜索代理");spinning:root.proxies-loading && root.proxy-layout!="标签页";clicked=>{root.proxy-search-open=true;}}
+                    if root.proxy-layout=="标签页": IconAction {icon:@image-url("icons/bolt-filled.svg");spinning:root.group-testing || root.proxies-loading;label:root.group-testing ? @tr("正在测试本组延迟") : @tr("测试本组延迟");enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!="";clicked=>{root.tool-action("group-test",root.selected-group,"","","");}}
                     IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭代理选择器");clicked=>{root.close-proxy-picker();}}
                 }
                 ProxyPane {
@@ -4666,7 +4674,7 @@ export component AppWindow inherits Window {
     }
     configuration-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
         configuration-frame:=SheetFrame {name:"configuration-popup";covered:configuration-view.stacked ? Sheets.cover : 0;side:false;tall:true;margin:20px;fill:Theme.card;card-width:1050px;card-height:root.height - 64px;dismiss=>{root.configuration-escape-nonce+=1;}closed=>{configuration-popup.close();}
-        configuration-view:=ConfigurationView {width:100%;height:100%;origin-x:configuration-frame.panel-x;origin-y:configuration-frame.panel-y;find-nonce:root.configuration-find-nonce;escape-nonce:root.configuration-escape-nonce;open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom-profile:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-overview:root.configuration-custom-overview;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rule-target-options:root.configuration-rule-target-options;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
+        configuration-view:=ConfigurationView {width:100%;height:100%;origin-x:configuration-frame.panel-x;origin-y:configuration-frame.panel-y;find-nonce:root.configuration-find-nonce;escape-nonce:root.configuration-escape-nonce;open-tab:root.configuration-tab;proxy-core-issue:root.configuration-proxy-core-issue;link-response:root.configuration-link-response;proxy-rows:root.configuration-proxy-rows;proxy-issues:root.configuration-proxy-issues;proxy-form(a,b,c)=>{return root.configuration-proxy-form(a,b,c);}provider-rows:root.configuration-provider-rows;provider-issues:root.configuration-provider-issues;provider-form(a,b,c)=>{return root.configuration-provider-form(a,b,c);}import-response:root.configuration-import-response;importing:root.configuration-importing;scripts-loading:root.scripts-loading;rule-sets-loading:root.rule-sets-loading;icon-sets-loading:root.icon-sets-loading;delete-response:root.configuration-delete-response;delete-handled(accepted)=>{root.configuration-delete-accepted=accepted;}custom-profile:root.configuration-custom;custom-section:root.configuration-custom-section;custom-base-token:root.configuration-custom-token;custom-overview:root.configuration-custom-overview;custom-rows:root.configuration-custom-rows;open-nonce:root.configuration-open-nonce;save-nonce:root.configuration-save-nonce;dark:root.dark;busy:root.busy;error:I18n.t(root.error-message);profile-id:root.configuration-profile-id;profile-name:root.configuration-profile-name;script-names:root.configuration-script-names;script-index:root.configuration-script-index;script-id:root.configuration-script-id;exits:root.configuration-exits;global-enabled:root.configuration-global-enabled;exit-options:root.configuration-exit-options;exit-error:root.configuration-exit-error;rule-target-choices:root.configuration-rule-target-choices;rule-target-options:root.configuration-rule-target-options;rules:root.configuration-rules;global-rules:root.configuration-global-rules;scripts:root.configuration-scripts;rule-sets:root.configuration-rule-sets;filters:root.configuration-filters;rule-set-response:root.configuration-rule-set-response;targets:root.configuration-targets;actions:root.configuration-actions;
             group-rows:root.configuration-group-rows;group-issues:root.configuration-group-issues;group-filter-issue:root.configuration-group-filter-issue;group-form(a,b,c)=>{return root.configuration-group-form(a,b,c);}rule-rows:root.configuration-rule-rows;rule-issues:root.configuration-rule-issues;rule-form(a,b,c)=>{return root.configuration-rule-form(a,b,c);}rules-text=>{return root.configuration-rules-text();}override-rows:root.configuration-override-rows;override-issues:root.configuration-override-issues;override-notes:root.configuration-override-notes;override-form(a,b,c)=>{return root.configuration-override-form(a,b,c);}script-save(a,b,c,d,e)=>{root.configuration-script-save(a,b,c,d,e);}request(a,b,c,d,e)=>{root.configuration-action(a,b,c,d,e);}profile-menu(action)=>{root.pending-profile-action-id=root.configuration-profile-id;root.pending-profile-action=action;}rename-profile(name)=>{root.profile-action(root.configuration-profile-id,"rename:"+name);}profile-document:root.profile-document;document-nonce:root.configuration-document-nonce;closed=>{Sheets.leave("configuration-popup");}
         }
         }

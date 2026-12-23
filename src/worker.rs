@@ -272,6 +272,8 @@ pub struct Snapshot {
     pub loading: &'static str,
     /// profiles.dart LoadingTag.profilesRefresh: 更新全部 under way.
     pub updating_all: bool,
+    /// LoadingTag.scripts, ruleProviders and iconSets.
+    pub resources_loading: [bool; 3],
     pub owned_core: bool,
     pub core_starting: bool,
     pub core_stop_reason: String,
@@ -8155,6 +8157,7 @@ impl Worker {
             busy,
             loading: self.loading,
             updating_all: !self.update_batch.0.is_empty(),
+            resources_loading: [self.resource_downloads.importing(), self.rule_set_compiles.active(), self.icon_set_jobs.active()],
             owned_core: self.child.is_some(),
             core_starting: self.core_starting,
             core_stop_reason: if self.connected { String::new() } else { self.core_stop_reason.clone() },

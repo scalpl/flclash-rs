@@ -110,6 +110,10 @@ impl Downloads {
             .chain(self.running.iter().map(|(s, _)| s.script.id.clone()))
             .collect()
     }
+    /// scripts.dart runs only an import from a URL under LoadingTag.scripts.
+    pub fn importing(&self) -> bool {
+        self.queued.iter().chain(self.running.iter().map(|(job, _)| job)).any(|job| matches!(job.source, Source::ImportUrl))
+    }
     pub fn enqueue(&mut self, script: Script) -> Result<()> {
         if script.url.is_empty() {
             bail!("本地脚本没有同步地址");

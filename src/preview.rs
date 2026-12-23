@@ -3862,6 +3862,10 @@ fn rule_set_examples(
     frame(app, surface, dir, "rule-sets-probe")?;
     click(371.0, 120.0);
     frame(app, surface, dir, "rule-sets-list")?;
+    // The sheet's own loading: a slot at the end of its bar.
+    app.set_rule_sets_loading(true);
+    frame(app, surface, dir, "rule-sets-loading")?;
+    app.set_rule_sets_loading(false);
     click(1075.0, 120.0);
     frame(app, surface, dir, "rule-sets-add-menu")?;
     click(960.0, 157.0);
@@ -3949,6 +3953,9 @@ fn rule_set_examples(
     app.invoke_configuration_saved();
     click(300.0, 269.0);
     frame(app, surface, dir, "filters-edit")?;
+    app.set_busy(true);
+    frame(app, surface, dir, "filters-saving")?;
+    app.set_busy(false);
     click(761.0, 507.0);
     let save = last("filter-save").unwrap();
     assert_eq!(&save[1..4], ["香港", "香港", r"(?i)hk|hong\s*kong"]);
@@ -7029,7 +7036,7 @@ fn layout_examples(
             w.set_reorder_profiles(ModelRc::new(VecModel::from(rows)));
         }
     });
-    click(1084.0, 48.0);
+    click(1040.0, 48.0);
     frame(app, surface, dir, "profile-sort-layout")?;
     let position = slint::LogicalPosition::new(1120.0, 116.0);
     app.window()
@@ -7759,6 +7766,9 @@ rules: ['MATCH,DIRECT']
     });
     app.invoke_open_proxy_picker("🙂 TAGSS".into());
     frame(app, surface, dir, "proxy-picker-tabs-layout")?;
+    app.set_loading_tag("proxies".into());
+    frame(app, surface, dir, "proxy-picker-loading")?;
+    app.set_loading_tag("".into());
     assert_eq!(app.get_page(), 0);
     assert!(app.get_proxy_picker_open());
     assert_eq!(app.get_nodes().row_count(), 6);

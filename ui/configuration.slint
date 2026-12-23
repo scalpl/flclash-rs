@@ -3,7 +3,7 @@ import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
 import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
-import { ElasticTouch, Motion } from "motion.slint";
+import { ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { BannerLayer } from "banners.slint";
@@ -42,21 +42,26 @@ export struct ConfigurationRuleSetRow {id:string,label:string,behavior:string,ur
 export global Colors {in-out property <bool> dark;out property <color> card:dark ? Appearance.card-dark : Appearance.card-light;out property <color> side:dark ? Appearance.side-dark : Appearance.side-light;out property <color> text:dark ? Appearance.text-dark : Appearance.text-light;out property <color> muted:dark ? Appearance.muted-dark : Appearance.muted-light;out property <color> accent:dark ? Appearance.accent-dark : Appearance.accent-light;out property <color> on-accent:dark ? Appearance.on-accent-dark : Appearance.on-accent-light;out property <color> selected:dark ? Appearance.container-dark : Appearance.container-light;}
 component Button inherits Rectangle {
     in property <string> label;in property <bool> primary;in property <bool> enabled:true;callback clicked;
-    min-width:72px;min-height:36px;max-height:36px;opacity:enabled ? 1 : 0.4;
+    // _buildFootActions: a form's confirm turns while it is at work.
+    in property <bool> spinning;
+    min-width:72px;min-height:36px;max-height:36px;opacity:enabled || spinning ? 1 : 0.4;
     Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y;border-radius:self.height/2;background:primary ? Colors.accent : Colors.side;
         if touch.moving: Text {width:parent.width;height:parent.height;text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale * min(touch.state.scale-x,touch.state.scale-y);}
     }
-    HorizontalLayout {padding-left:14px;padding-right:14px;Text {visible:!touch.moving;text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
-    touch:=ElasticTouch {enabled:root.enabled;clicked=>{root.clicked();}}
+    HorizontalLayout {padding-left:14px;padding-right:14px;Text {visible:!touch.moving && !root.spinning;text:I18n.t(root.label);vertical-alignment:center;horizontal-alignment:center;color:root.primary ? Colors.on-accent : Colors.text;font-size: 13px * Appearance.text-scale;}}
+    if root.spinning: TurningIcon {width:18px;height:18px;kind:"spinner";colorize:root.primary ? Colors.on-accent : Colors.text;turn:mod(animation-tick(), 1s) / 1s * 360deg;}
+    touch:=ElasticTouch {enabled:root.enabled && !root.spinning;clicked=>{root.clicked();}}
 }
 component IconButton inherits Rectangle {
     in property <image> icon;in property <bool> enabled:true;in property <string> label;callback clicked;
-    width:36px;height:36px;opacity:enabled ? 1 : 0.4;
-    accessible-role:button;accessible-label:label;accessible-action-default=>{if root.enabled {root.clicked();}}
+    in property <bool> spinning;
+    width:36px;height:36px;opacity:enabled || spinning ? 1 : 0.4;
+    accessible-role:button;accessible-label:label;accessible-enabled:enabled && !spinning;accessible-action-default=>{if root.enabled && !root.spinning {root.clicked();}}
+    if root.spinning: TurningIcon {width:20px;height:20px;kind:"spinner";colorize:Colors.muted;turn:mod(animation-tick(), 1s) / 1s * 360deg;}
     Rectangle { x: (parent.width - self.width) / 2 + touch.state.x * 1px; y: (parent.height - self.height) / 2 + touch.state.y * 1px; width: parent.width * touch.state.scale-x; height: parent.height * touch.state.scale-y;border-radius:min(self.width,self.height)/2;background:touch.has-hover ? Colors.side : transparent;
-        Image {width:20px*touch.state.scale-x;height:20px*touch.state.scale-y;image-fit:fill;source:root.icon;colorize:Colors.text;}
+        if !root.spinning: Image {width:20px*touch.state.scale-x;height:20px*touch.state.scale-y;image-fit:fill;source:root.icon;colorize:Colors.text;}
     }
-    touch:=ElasticTouch {enabled:root.enabled;clicked=>{root.clicked();}}
+    touch:=ElasticTouch {enabled:root.enabled && !root.spinning;clicked=>{root.clicked();}}
 }
 component Label inherits Text {vertical-stretch:0;preferred-height:20px;color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;min-width:0px;}
 // custom.dart _sectionRow: a glyph, the title, the section's state and a
@@ -671,6 +676,13 @@ export component ConfigurationView inherits Rectangle {
     property <string> dialer-proxy;property <string> dialer-current;property <string> dialer-token;property <[ConfigurationCustomRow]> dialer-options;
     in property <[string]> delete-response;
     in property <bool> importing;
+    // LoadingTag.scripts, ruleProviders and iconSets.
+    in property <bool> scripts-loading;
+    in property <bool> rule-sets-loading;
+    in property <bool> icon-sets-loading;
+    // scaffold.dart _markBusy: a sheet shows its page's loading at the end of
+    // the bar, in a slot of its own (_BusySlot) as these pages end in menus.
+    property <bool> sheet-loading:root.tab=="scripts" ? root.scripts-loading : root.tab=="rule-sets" ? root.rule-sets-loading : root.tab=="icon-sets" && root.icon-sets-loading;
     in property <[string]> import-response;
     property <string> import-kind;property <string> import-message;property <string> import-nonce;property <string> import-url;property <bool> import-visible;
     changed import-response=>{if root.import-response.length==3 {root.import-kind=root.import-response[0];root.import-message=root.import-response[1];root.import-nonce=root.import-response[2];root.import-visible=true;root.present-import-popup();}}
@@ -716,6 +728,7 @@ export component ConfigurationView inherits Rectangle {
             Rectangle {horizontal-stretch:1;}
             if root.tab=="scripts": IconButton {icon:@image-url("icons/refresh.svg");label:@tr("同步全部远程脚本");enabled:!root.busy;clicked=>{root.request("script-update-all","","","","");}}
             if root.tab=="scripts": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{rs-add-menu.show();}}
+            if root.sheet-loading: IconButton {spinning:true;label:@tr("更多");}
             if root.tab=="global-edit" && root.rule-picks=="": IconButton {icon:@image-url("icons/add.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="global";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}}
         }
         if root.profile-id=="": HorizontalLayout {spacing:8px;
@@ -736,6 +749,7 @@ export component ConfigurationView inherits Rectangle {
                 else if root.tab=="scripts" {rs-add-menu.show();}
                 else {root.draft-scope=root.tab=="global" ? "global" : "profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}
             }}
+            if root.sheet-loading: IconButton {spinning:true;label:@tr("更多");}
         }
         if ((root.tab=="global" && root.profile-id=="") || root.tab=="global-edit") && !root.custom && root.rule-picks!="": HorizontalLayout {spacing:8px;height:36px;
             Label {text:@tr("已选择 {} 项", CustomPick.count(root.rule-picks));vertical-alignment:center;horizontal-stretch:1;}
@@ -953,7 +967,8 @@ export component ConfigurationView inherits Rectangle {
             if root.custom-section=="rules": Button {label:@tr("快捷操作");enabled:!root.busy;clicked=>{root.presets-scope="custom";root.preset-flags=[false,false,false,false,false,false,false];root.presets-visible=true;root.present-presets-popup();}}
             if root.custom-section=="proxies": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.request("custom-proxies-links","","","","");}}
             if root.custom-section=="rules": Button {label:@tr("快速编辑");enabled:!root.busy;clicked=>{root.quick-proxies=false;root.quick-confirm="";root.quick-error="";root.quick-text=root.rules-text();root.quick-original=root.quick-text;root.quick-visible=true;root.present-quick-popup();}}
-            if root.home: Button {label:root.importing ? @tr("正在导入…") : @tr("导入");enabled:!root.busy && !root.importing;clicked=>{root.import-y=self.absolute-position.y - root.absolute-position.y + self.height + 6px;import-menu.show();}}
+            if root.home: Button {label:@tr("导入");enabled:!root.busy && !root.importing;clicked=>{root.import-y=self.absolute-position.y - root.absolute-position.y + self.height + 6px;import-menu.show();}}
+            if root.home && root.importing: IconButton {spinning:true;label:@tr("更多");}
             if root.custom-section!="providers" && root.custom-section!="dialers" && root.custom-section!="more" && !root.override-section: Button {label:@tr("添加");enabled:!root.busy;clicked=>{root.custom-key="";root.custom-name=@tr("新集合");root.custom-token=root.custom-base-token;root.custom-kind="select";root.custom-members="DIRECT";root.custom-providers="";root.custom-form=false;root.custom-code=root.custom-section=="proxies" ? "name: 新节点\ntype: ss\nserver: example.invalid\nport: 443\ncipher: aes-128-gcm\npassword: ''\n" : root.custom-section=="rules" ? "DOMAIN,example.invalid,DIRECT" : "";if root.custom-section=="proxy-groups" {root.custom-name="";root.custom-code=root.group-form("open","","type: select\n");root.custom-form=root.custom-code!="";}if root.custom-section=="rules" {root.custom-name="";root.custom-code=root.rule-form("open","","");root.custom-form=true;}if root.custom-section=="proxies" {root.custom-name="";root.open-proxy-form();}root.open-custom-editor();}}
             }}
         }
@@ -1383,7 +1398,7 @@ export component ConfigurationView inherits Rectangle {
             LineEdit {min-height:36px;max-height:36px;enabled:!root.busy;text<=>root.filter-regex;placeholder-text:"(?i)hk|hong\\s*kong";font-family:"Consolas";}
             if root.error!="": Label {text:I18n.t(root.error);color:#c85858;wrap:word-wrap;}
             Rectangle {vertical-stretch:1;}
-            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.filter-visible=false;Sheets.leave("filter-editor");}}Button {label:@tr("保存");primary:true;enabled:!root.busy;clicked=>{root.request("filter-save",root.filter-except,root.filter-label,root.filter-regex,"");}}}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Button {label:@tr("取消");enabled:!root.busy;clicked=>{root.filter-visible=false;Sheets.leave("filter-editor");}}Button {label:@tr("保存");primary:true;enabled:!root.busy;spinning:root.busy;clicked=>{root.request("filter-save",root.filter-except,root.filter-label,root.filter-regex,"");}}}
         }}
         BannerLayer { }
     }
