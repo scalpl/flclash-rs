@@ -11,6 +11,7 @@ pub mod backup;
 pub mod body;
 pub mod ca;
 pub mod export;
+pub mod feed;
 pub mod detail;
 pub mod list;
 pub mod hex;
@@ -376,6 +377,9 @@ pub struct MitmExchangeSummary {
     /// `reject`, `redirect`, `map-local` or `script` — or empty.
     #[serde(default)]
     pub answer: String,
+    /// The connection it went out on, as Concord numbers it.
+    #[serde(default)]
+    pub connection_id: Option<u64>,
 }
 
 /// What answered an exchange without the origin, read from its actions.

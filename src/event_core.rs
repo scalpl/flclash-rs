@@ -273,6 +273,19 @@ mod windows {
                 _ => anyhow::bail!("跨域设置需要 Concord 内核"),
             }
         }
+        pub fn set_mitm_capture(&self, capture: bool) -> Result<()> {
+            match self {
+                Client::Concord(client) => client.set_mitm_capture(capture),
+                Client::Go(_) => Ok(()),
+            }
+        }
+        /// Only Concord takes a host credential.
+        pub fn host_credential(&self) -> Option<&str> {
+            match self {
+                Client::Concord(client) => Some(client.host_credential()),
+                Client::Go(_) => None,
+            }
+        }
         pub fn set_tailscale_inbound(&self, inbound: Value) {
             if let Client::Concord(client) = self {
                 client.set_tailscale_inbound(inbound);

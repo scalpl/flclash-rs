@@ -2334,6 +2334,7 @@ impl Capture {
                     error: detail.error.clone(),
                     app: detail.app.clone(),
                     answer: super::answer_of(&detail.actions),
+                    connection_id: None,
                     action_kinds: detail.actions.iter().fold(Vec::new(), |mut kinds, a| {
                         if !kinds.contains(&a.kind) {
                             kinds.push(a.kind.clone());

@@ -784,3 +784,17 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
      - 偏差：配置卡片的“⋯”菜单只在鼠标悬停时出现，键盘不能打开；焦点在文本框、下拉框、复选框时方向键由控件自己处理，用 Tab 离开；系统控件（文本框等）沿用 Slint 自带的焦点样式。为判断遮挡与滚动容器，直接引用了 Slint 的内部包 `i-slint-core`（与 slint 同版本锁定，升级 Slint 时需一并核对）。
      - 验证：`--render-focus-preview` 对九个页面逐个 Tab 走完一圈并反向，检查方向键、回车、卡片组和免责声明遮罩。按键经真实窗口的部分（Tab 拦截、按住 Escape、鼠标按下隐藏焦点环）未在真实窗口里试过。
    - 不适用：`7c1e41e`、`f1192cd`、`a1c22fc` 为原版日志 / FFI 诊断，本程序的日志与内核启动失败原因自有实现；液态玻璃、Android、图标重绘不适用。
+
+## MITM 改用 Concord（2026-12-23 起，用户已确认方案）
+
+参照 v0.9.7 `common/recipe.dart:_mitmEntries`、`models/clash_config.dart:MitmExt.coreJson`、`providers/mitm.dart`、`features/connection/http_requests.dart`；内核 `75f4014` 的 `crates/mitm`、`crates/config/src/mitm`。分五步，自写代理留到第五步删除，之后 mihomo / Go 内核没有 HTTPS 解密。
+
+第一步（已完成）：
+- 配置：`src/mitm/runtime.rs:core_section` 生成 `mitm` 段，`src/store.rs` 在使用 Concord 时写入运行配置并覆盖订阅自带的同名段；设置变化经 `src/worker.rs:mitm_live_key` 触发重新下发。抓包开关走 `Options.mitmCapture`；每次改 options 都要带上它，漏带即关闭。
+- 证书：本程序的 CA 仍是唯一来源，`src/mitm/ca.rs:share_with_core` 在解密开启时写出内核读取的 `ca.crt` / `ca.key`，关闭后删除。`trusted-fingerprint` 由信任检查记录（`MitmTrustState._record`）。
+- 抓包：`src/mitm/feed.rs` 按版本跟随 `mitm.query`，详情用 `mitm.exchange` / `mitm.body`，连接按 `connection-id` 对应；手动运行脚本用 `mitm.runScript`。
+- 本程序自己的请求带 `hostCredential` 经混合端口，内核不解密它们。
+- 偏差：原版由内核生成 CA 并只存明文私钥，本程序仍自行生成并保留 DPAPI 副本；未信任证书仍解密时，原版不发送指纹，本程序发送当前 CA 的指纹，使更换证书后内核重新读取。模块仍由本程序解析后以行下发，未用 `modules` 列表。
+- 验证：`concord_host::tests::a_real_core_decrypts_with_the_apps_ca` 与 `configuration_tests::decrypted_connections_are_matched_in_the_real_core`（真实内核、回环 TLS）。HTTP/2、虚拟网卡流量、经系统服务启动的内核和真实窗口未测。
+
+待做：② 模块改用 `mitm.readModule` / `validate` / `moduleStatus` / `fetchModule` 与 `modules` 列表，脚本通知（`scriptNotification`）；③ 抓包页其余查询条件与导出对齐；④ 证书弹层、模块出口页、“HTTPS 解密”节、`mitmRefused`；⑤ 收尾并删除自写代理。

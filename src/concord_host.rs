@@ -360,11 +360,11 @@ mod windows {
 
     /// `config.apply` params for a whole profile file (ConfigApplyParams.source.whole): the
     /// selections, options and host settings ride with it as they did beside `profile` before.
-    fn whole_apply(path: &Path, selected: Value, timeout: u64, controller: &str, secret: &str, cors: bool, inbound: &Value) -> Value {
+    fn whole_apply(path: &Path, selected: Value, timeout: u64, capture: bool, controller: &str, secret: &str, cors: bool, inbound: &Value) -> Value {
         let mut whole = json!({
             "path": path.to_string_lossy(),
             "selection": if selected.is_object() { selected } else { json!({}) },
-            "options": {"delayTestTimeout": timeout},
+            "options": {"delayTestTimeout": timeout, "mitmCapture": capture},
             "host": {"externalController": controller, "secret": secret, "externalControllerCors": cors_arg(cors)},
         });
         // v0.9.7 e143ebd: the ports tailnet peers may reach, whole; absent opens none.
@@ -383,6 +383,12 @@ mod windows {
         /// Tailscale.openInbound, sent with every apply.
         tailscale_inbound: Mutex<Value>,
         probe_timeout: AtomicU64,
+        /// Options.mitmCapture, sent with every options change: one that
+        /// leaves it out turns capture off.
+        mitm_capture: AtomicBool,
+        /// hostCredential: what this app's own requests carry to the mixed
+        /// port, which MITM then leaves alone; new with each core.
+        host_credential: String,
         quit: AtomicBool,
         dropped: AtomicU64,
         delays: Mutex<crate::delay::Events>,
@@ -442,9 +448,20 @@ mod windows {
         }
 
         pub fn set_probe_timeout(&self, timeout: u64) -> Result<()> {
-            self.0.core.call("config.patch", json!({"options":{"delayTestTimeout":timeout}}))?;
+            self.0.core.call("config.patch", json!({"options":{"delayTestTimeout":timeout,"mitmCapture":self.0.mitm_capture.load(Ordering::Relaxed)}}))?;
             self.0.probe_timeout.store(timeout, Ordering::Relaxed);
             Ok(())
+        }
+
+        pub fn set_mitm_capture(&self, capture: bool) -> Result<()> {
+            self.0.core.call("config.patch", json!({"options":{"delayTestTimeout":self.0.probe_timeout.load(Ordering::Relaxed),"mitmCapture":capture}}))?;
+            self.0.mitm_capture.store(capture, Ordering::Relaxed);
+            Ok(())
+        }
+
+        /// `user:password` for this app's requests through the mixed port.
+        pub fn host_credential(&self) -> &str {
+            &self.0.host_credential
         }
 
         /// The Go core's method names, mapped onto Concord's.
@@ -557,7 +574,7 @@ mod windows {
             // Serialize with the live patch so a profile reload cannot restore a revoked grant.
             let cors = self.0.controller_cors.lock().map_err(|_| anyhow::anyhow!("控制器设置锁异常"))?;
             let inbound = self.0.tailscale_inbound.lock().map(|i| i.clone()).unwrap_or(Value::Null);
-            let applied = self.0.core.call("config.apply", whole_apply(&path, selected, self.0.probe_timeout.load(Ordering::Relaxed), &self.0.controller, &self.0.secret, *cors, &inbound));
+            let applied = self.0.core.call("config.apply", whole_apply(&path, selected, self.0.probe_timeout.load(Ordering::Relaxed), self.0.mitm_capture.load(Ordering::Relaxed), &self.0.controller, &self.0.secret, *cors, &inbound));
             drop(cors);
             let _ = fs::remove_file(&path);
             let applied = applied?;
@@ -628,6 +645,7 @@ mod windows {
         tailscale_inbound: Value,
         selected: Value,
         probe_timeout: u64,
+        mitm_capture: bool,
         through_helper: bool,
     ) -> Result<Host> {
         let (core, mut child) = Core::launch(executable, home, through_helper)?;
@@ -639,6 +657,8 @@ mod windows {
             controller_cors: Mutex::new(controller_cors),
             tailscale_inbound: Mutex::new(tailscale_inbound),
             probe_timeout: AtomicU64::new(probe_timeout),
+            mitm_capture: AtomicBool::new(mitm_capture),
+            host_credential: format!("flclash-rs:{}", crate::credentials::random_secret()?),
             quit: AtomicBool::new(false),
             dropped: AtomicU64::new(0),
             delays: Default::default(),
@@ -653,6 +673,8 @@ mod windows {
         let client = Client(session.clone());
         let opened = (|| -> Result<mpsc::Receiver<Event>> {
             client.apply(&fs::read_to_string(runtime)?, selected)?;
+            // An apply keeps it.
+            session.core.call("config.patch", json!({"hostCredential": session.host_credential}))?;
             let (tx, rx) = mpsc::sync_channel(256);
             let streams = Streams::open(&session.core)?;
             let pumped = session.clone();
@@ -981,7 +1003,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         std::fs::write(&runtime, serde_yaml::to_string(&config).unwrap()).unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, Value::Null, json!({}), 2000, false).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, Value::Null, json!({}), 2000, false, false).unwrap();
         let mut states = Vec::new();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
@@ -1008,7 +1030,7 @@ mod tests {
         let endpoint = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?);
         let runtime = home.join("runtime.yaml");
         std::fs::write(&runtime, "proxies: []\nrules: ['MATCH,DIRECT']\n")?;
-        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, Value::Null, json!({}), 2000, false)?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, Value::Null, json!({}), 2000, false, false)?;
         let result = host.client.report_network_change(false).and_then(|_| host.client.report_network_change(true));
         drop(host.client);
         host.child.kill()?;
@@ -1028,7 +1050,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         let profile = "proxies: []\nrules: ['MATCH,DIRECT']\n";
         std::fs::write(&runtime, profile)?;
-        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, json!({"tcp": [22], "udp": [53]}), json!({}), 2000, false)?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, json!({"tcp": [22], "udp": [53]}), json!({}), 2000, false, false)?;
         let check = || -> anyhow::Result<()> {
             // The core checks the table it is sent: TCP 1 is the node's PeerAPI.
             host.client.set_tailscale_inbound(json!({"tcp": [1], "udp": []}));
@@ -1058,7 +1080,7 @@ mod tests {
         let runtime = home.join("runtime.yaml");
         let profile = "external-controller-cors: {allow-origins: ['*'], allow-private-network: true}\nproxies: []\nrules: ['MATCH,DIRECT']\n";
         std::fs::write(&runtime, profile)?;
-        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, Value::Null, json!({}), 2000, false)?;
+        let mut host = start(&executable, &home, &runtime, &endpoint, "fixture", false, Value::Null, json!({}), 2000, false, false)?;
         let check = || -> anyhow::Result<()> {
             let client = reqwest::blocking::Client::builder()
                 .no_proxy().pool_max_idle_per_host(0).timeout(Duration::from_secs(1)).build()?;
@@ -1126,7 +1148,7 @@ mod tests {
         )
         .unwrap();
         let endpoint = format!("http://127.0.0.1:{control}");
-        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, Value::Null, json!({"Pick":"DIRECT"}), 2000, false).unwrap();
+        let mut host = start(&executable, &home, &runtime, &endpoint, "s3cret", false, Value::Null, json!({"Pick":"DIRECT"}), 2000, false, false).unwrap();
         let api = crate::api::Api::new(&endpoint, "s3cret").unwrap().with_events(host.client.clone());
         let proxies = api.get(&["proxies"]).unwrap();
         assert_eq!(proxies["proxies"]["Pick"]["now"], "DIRECT", "{}", proxies["proxies"]["Pick"]);
@@ -1263,6 +1285,156 @@ mod tests {
         drop(host.client);
         host.child.kill().unwrap();
         host.child.wait().unwrap();
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    /// Step 1 of the Concord MITM: the app's own CA, handed over, decrypts a
+    /// listed host; the request is read back, and what carries the host
+    /// credential is left alone.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "real Concord core decrypting an isolated loopback TLS server"]
+    fn a_real_core_decrypts_with_the_apps_ca() {
+        use std::io::{Read, Write};
+        let Some(executable) = executable() else {
+            eprintln!("{ENV} is not set");
+            return;
+        };
+        let home = std::env::temp_dir().join(format!("flclash-rs-concord-mitm-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let ca = crate::mitm::ca::Authority::load_or_create(&home).unwrap().info();
+        crate::mitm::ca::share_with_core(&home, true).unwrap();
+
+        let key = rcgen::KeyPair::generate().unwrap();
+        let cert = rcgen::CertificateParams::new(vec!["mitm.test".to_string()]).unwrap().self_signed(&key).unwrap();
+        let origin_der = cert.der().clone();
+        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let server = std::sync::Arc::new(
+            rustls::ServerConfig::builder_with_provider(provider.clone())
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![origin_der.clone()], rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into()))
+                .unwrap(),
+        );
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let server = server.clone();
+                std::thread::spawn(move || {
+                    let mut tls = rustls::StreamOwned::new(rustls::ServerConnection::new(server).unwrap(), stream);
+                    let mut head = Vec::new();
+                    let mut byte = [0u8; 1];
+                    while !head.ends_with(b"\r\n\r\n") && tls.read(&mut byte).is_ok_and(|n| n == 1) {
+                        head.push(byte[0]);
+                    }
+                    let _ = tls.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 6\r\nConnection: close\r\n\r\norigin");
+                    tls.conn.send_close_notify();
+                    let _ = tls.flush();
+                });
+            }
+        });
+
+        let settings = crate::mitm::Mitm {
+            enable: true,
+            hostname: vec![format!("mitm.test:{port}")],
+            skip_server_cert_verify: true,
+            trusted_fingerprint: Some(ca.fingerprint.clone()),
+            capture: true,
+            ..Default::default()
+        };
+        let mut section = crate::mitm::runtime::core_section(&home, &settings).unwrap();
+        section["url-rewrite"] = json!(["^https://mitm\\.test(:\\d+)?/blocked - reject"]);
+        let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (mixed, control) = (free(), free());
+        let runtime = home.join("runtime.yaml");
+        let config = |section: &Value| {
+            serde_json::to_string(&json!({
+                "mixed-port": mixed, "mode": "rule", "hosts": {"mitm.test": "127.0.0.1"}, "proxies": [],
+                "rules": ["MATCH,DIRECT"], "mitm": section,
+            }))
+            .unwrap()
+        };
+        std::fs::write(&runtime, config(&section)).unwrap();
+        let mut host = start(&executable, &home, &runtime, &format!("http://127.0.0.1:{control}"), "s", false, Value::Null, json!({}), 2000, true, false).unwrap();
+
+        // The reply, when the certificate served verifies against `root`.
+        let get = |root: rustls::pki_types::CertificateDer<'static>, auth: Option<&str>, path: &str| -> std::io::Result<String> {
+            let mut roots = rustls::RootCertStore::empty();
+            roots.add(root).unwrap();
+            let client = rustls::ClientConfig::builder_with_provider(provider.clone())
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+            let mut tcp = std::net::TcpStream::connect(("127.0.0.1", mixed))?;
+            tcp.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+            let auth = auth.map(|a| format!("Proxy-Authorization: Basic {}\r\n", crate::mitm::base64::encode(a.as_bytes()))).unwrap_or_default();
+            write!(tcp, "CONNECT mitm.test:{port} HTTP/1.1\r\nHost: mitm.test:{port}\r\n{auth}\r\n")?;
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") && tcp.read(&mut byte)? == 1 {
+                head.push(byte[0]);
+            }
+            assert!(head.starts_with(b"HTTP/1.1 200"), "{}", String::from_utf8_lossy(&head));
+            let name = rustls::pki_types::ServerName::try_from("mitm.test").unwrap();
+            let mut tls = rustls::StreamOwned::new(rustls::ClientConnection::new(std::sync::Arc::new(client), name).unwrap(), tcp);
+            write!(tls, "GET {path} HTTP/1.1\r\nHost: mitm.test:{port}\r\nConnection: close\r\n\r\n")?;
+            let mut reply = Vec::new();
+            match tls.read_to_end(&mut reply) {
+                Err(error) if reply.is_empty() => Err(error),
+                _ => Ok(String::from_utf8_lossy(&reply).into_owned()),
+            }
+        };
+        let ca_der = || {
+            let text: String = ca.pem.lines().filter(|l| !l.starts_with("-----")).collect();
+            rustls::pki_types::CertificateDer::from(crate::mitm::base64::decode(&text))
+        };
+        let reply = get(ca_der(), None, "/page?q=1").unwrap();
+        assert!(reply.starts_with("HTTP/1.1 200") && reply.ends_with("origin"), "{reply}");
+        let blocked = get(ca_der(), None, "/blocked");
+        assert!(!blocked.as_ref().is_ok_and(|r| r.contains("origin")), "{blocked:?}");
+
+        // http_requests.dart: what was captured, and one of it whole.
+        let client = host.client.clone();
+        let feed = crate::mitm::feed::Feed::Core(std::sync::Arc::new(crate::mitm::feed::CoreFeed::new(move |m, p| client.call(m, p))));
+        let (rows, capturing, _) = feed.list();
+        assert!(capturing);
+        let row = rows.iter().find(|r| r.url.contains("/page?q=1")).unwrap_or_else(|| panic!("{rows:?}"));
+        assert_eq!((row.method.as_str(), row.status), ("GET", 200));
+        assert!(row.connection_id.is_some(), "{row:?}");
+        let (exchange, _, body) = feed.snapshot(row.id).unwrap();
+        assert_eq!(crate::mitm::base64::decode(&body.data), b"origin", "{exchange:?}");
+        assert!(rows.iter().any(|r| r.url.contains("/blocked") && r.answer == "reject"), "{rows:?}");
+
+        // hostCredential: the origin's own certificate comes through.
+        let own = host.client.host_credential().unwrap().to_owned();
+        assert!(get(origin_der.clone(), None, "/").is_err());
+        assert!(get(origin_der.clone(), Some(&own), "/").unwrap().ends_with("origin"));
+
+        // Options that say nothing of capture leave it on; the switch ends it.
+        host.client.set_probe_timeout(3000).unwrap();
+        assert!(feed.list().1);
+        host.client.set_mitm_capture(false).unwrap();
+        assert!(!feed.list().1);
+
+        // A replaced CA is read again by the next apply, and off is off.
+        crate::mitm::ca::remove(&home).unwrap();
+        let next = crate::mitm::ca::Authority::load_or_create(&home).unwrap().info();
+        crate::mitm::ca::share_with_core(&home, true).unwrap();
+        let replaced = crate::mitm::Mitm { trusted_fingerprint: None, decrypt_untrusted: true, ..settings.clone() };
+        host.client.reload(&config(&crate::mitm::runtime::core_section(&home, &replaced).unwrap()), json!({})).unwrap();
+        assert!(get(ca_der(), None, "/").is_err(), "the old CA still signs");
+        assert_ne!(next.fingerprint, ca.fingerprint);
+        let off = crate::mitm::Mitm { enable: false, ..settings };
+        host.client.reload(&config(&crate::mitm::runtime::core_section(&home, &off).unwrap()), json!({})).unwrap();
+        assert!(get(origin_der, None, "/").unwrap().ends_with("origin"));
+        crate::mitm::ca::share_with_core(&home, false).unwrap();
+        assert!(!home.join("mitm/ca.key").exists() && home.join("mitm/ca-key.dpapi").exists());
+        drop(host.client);
+        let _ = host.child.kill();
+        let _ = host.child.wait();
         let _ = std::fs::remove_dir_all(home);
     }
 }

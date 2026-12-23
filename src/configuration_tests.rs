@@ -862,8 +862,14 @@ fn decrypted_connections_are_matched_in_the_real_core() {
     let h = Harness::with_mitm_settings(crate::mitm::Mitm {
         enable: true,
         capture: true,
+        skip_server_cert_verify: true,
         decrypt_untrusted: true,
-        hostname: vec!["127.0.0.1".into(), "localhost".into()],
+        // Port 0 is any port to Concord, which decrypts a bare address on 443 only.
+        hostname: if crate::concord_host::executable().is_some() {
+            vec!["127.0.0.1:0".into(), "localhost:0".into()]
+        } else {
+            vec!["127.0.0.1".into(), "localhost".into()]
+        },
         ..Default::default()
     });
     h.tx.send(Command::Navigate(3)).unwrap();
@@ -871,14 +877,23 @@ fn decrypted_connections_are_matched_in_the_real_core() {
     let proxy = address.rsplit('/').next().unwrap().to_string();
     let ca = CertificateDer::from_pem_file(h.fixture.0.dir.join("mitm/ca.pem")).unwrap();
     for host in ["127.0.0.1", "localhost"] {
-        // The origin answers no TLS: the request stays in progress while it
-        // holds the connection and fails once it lets go.
+        // The origin takes the request and answers nothing: it stays in
+        // progress while the connection is held and fails once it is let go.
+        let key = rcgen::KeyPair::generate().unwrap();
+        let cert = rcgen::CertificateParams::new(vec![host.to_string()]).unwrap().self_signed(&key).unwrap();
+        let tls = Arc::new(
+            rustls::ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(vec![cert.der().clone()], rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into()))
+                .unwrap(),
+        );
         let origin = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = origin.local_addr().unwrap().port();
         let (release, held) = mpsc::channel::<()>();
         let server = std::thread::spawn(move || {
-            let (mut socket, _) = origin.accept().unwrap();
-            let _ = socket.read(&mut [0u8; 64]);
+            let (socket, _) = origin.accept().unwrap();
+            let mut session = rustls::StreamOwned::new(rustls::ServerConnection::new(tls).unwrap(), socket);
+            let _ = session.read(&mut [0u8; 1024]);
             let _ = held.recv_timeout(Duration::from_secs(15));
         });
         let (proxy, ca) = (proxy.clone(), ca.clone());
@@ -897,7 +912,7 @@ fn decrypted_connections_are_matched_in_the_real_core() {
             let config = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
             let session = rustls::ClientConnection::new(Arc::new(config), ServerName::try_from(host).unwrap()).unwrap();
             let mut tls = rustls::StreamOwned::new(session, socket);
-            tls.write_all(format!("GET /held HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n").as_bytes()).unwrap();
+            tls.write_all(format!("GET /held HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
             let mut answer = Vec::new();
             let _ = tls.read_to_end(&mut answer);
             String::from_utf8_lossy(&answer).into_owned()
@@ -914,7 +929,7 @@ fn decrypted_connections_are_matched_in_the_real_core() {
                 }
                 if let Some(context) = s.connection_context {
                     let found = trackers.iter().find(|t| {
-                        t.metadata["destinationPort"].as_str() == Some(port.to_string().as_str())
+                        t.metadata["destinationPort"].to_string().trim_matches('"') == port.to_string()
                     });
                     if let Some(list) = found.and_then(|t| context.mitm.get(&t.id)) {
                         if done(list) {

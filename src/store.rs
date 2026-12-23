@@ -818,12 +818,14 @@ impl Store {
         // task.dart: the app's hosts over the profile's, then the modules'.
         crate::hosts_ui::apply(&mut yaml, &settings.hosts);
         crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
-        // task.dart: the app's section is written over every profile's
-        // `mitm`, so a profile never turns MITM on. Only upstream's private
-        // core reads that section; this app's MITM proxy reads the app's
-        // settings, so the profile's own section is simply dropped.
+        // recipe.dart: the app's section is written over every profile's
+        // `mitm`, so a profile never turns MITM on. Only Concord reads it;
+        // for the other cores this app's own proxy reads the settings.
         if let Some(map) = yaml.as_mapping_mut() {
             map.remove(serde_yaml::Value::String("mitm".into()));
+        }
+        if settings.event_core && crate::concord_host::executable().is_some() {
+            yaml["mitm"] = serde_yaml::to_value(crate::mitm::runtime::core_section(&self.dir, &settings.mitm)?)?;
         }
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources, settings.tailscale.enable)?;
@@ -1070,7 +1072,8 @@ mod tests {
             serde_yaml::from_slice(&std::fs::read(runtime).unwrap()).unwrap();
         assert_eq!(yaml["external-controller"].as_str(), Some("127.0.0.1:9090"));
         assert!(yaml.get("external-controller-pipe").is_none());
-        assert!(yaml.get("mitm").is_none(), "a profile never turns MITM on");
+        // Concord is told it is off; the other cores get no section.
+        assert_ne!(yaml["mitm"]["enable"].as_bool(), Some(true), "a profile never turns MITM on");
         assert_eq!(std::fs::read(dir.join("profiles/1.yaml")).unwrap(), source);
         settings.managed_port = Some(17890);
         crate::tools::save_overrides(

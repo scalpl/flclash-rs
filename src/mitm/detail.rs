@@ -1,6 +1,6 @@
 //! Presentation adapter for upstream mitm_exchanges.dart's three detail tabs.
 //! Read a single capture snapshot so eviction cannot mix headers and bodies.
-use super::{proxy::Capture, MitmBody, MitmExchange};
+use super::{feed::Feed, MitmBody, MitmExchange};
 
 /// intl_zh_CN.arb:httpRequestCleared.
 pub const CLEARED_MESSAGE: &str = "这条请求的记录已清除";
@@ -13,7 +13,7 @@ pub struct Detail {
 }
 
 impl Detail {
-    pub fn load(capture: &Capture, id: i64) -> Option<(MitmExchange, Self)> {
+    pub fn load(capture: &Feed, id: i64) -> Option<(MitmExchange, Self)> {
         let (exchange, request, response) = capture.snapshot(id)?;
         let view = Self::from_exchange(&exchange, request, response);
         Some((exchange, view))

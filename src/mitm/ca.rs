@@ -256,6 +256,86 @@ pub fn read_info(data: &Path) -> Option<MitmCertificate> {
     serde_json::from_slice(&bytes).ok()
 }
 
+/// The names Concord reads its CA by (crates/mitm/src/ca.rs).
+const CORE_CERT_FILE: &str = "ca.crt";
+const CORE_KEY_FILE: &str = "ca.key";
+
+/// Hands the CA to the Concord core, which reads only a clear key. The copy
+/// is there while decryption is on and its file is closed to other users;
+/// the protected one stays the app's own.
+pub fn share_with_core(data: &Path, enabled: bool) -> Result<()> {
+    let directory = data.join("mitm");
+    let (cert, key) = (directory.join(CORE_CERT_FILE), directory.join(CORE_KEY_FILE));
+    if !enabled || read_info(data).is_none() {
+        for path in [key, cert] {
+            match fs::remove_file(&path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(error).with_context(|| format!("无法删除 {}", path.display()));
+                }
+                _ => {}
+            }
+        }
+        return Ok(());
+    }
+    let pem = fs::read(directory.join(CERT_FILE)).context("无法读取 MITM CA 证书")?;
+    let secret = crate::credentials::unprotect(&fs::read(directory.join(KEY_FILE))?)?;
+    if fs::read(&key).ok().as_deref() != Some(secret.as_bytes()) {
+        let temporary = key.with_extension("key.tmp");
+        write_private(&temporary, secret.as_bytes()).context("无法写入内核使用的 CA 私钥")?;
+        fs::rename(&temporary, &key).with_context(|| format!("无法保存 {}", key.display()))?;
+    }
+    if fs::read(&cert).ok().as_ref() != Some(&pem) {
+        write_atomic(&cert, &pem)?;
+    }
+    Ok(())
+}
+
+/// A new file only its owner, administrators and SYSTEM may open.
+#[cfg(windows)]
+fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    use std::os::windows::{ffi::OsStrExt, io::FromRawHandle};
+    use windows_sys::Win32::{
+        Foundation::{LocalFree, GENERIC_WRITE, INVALID_HANDLE_VALUE},
+        Security::{Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW, SECURITY_ATTRIBUTES},
+        Storage::FileSystem::{CreateFileW, CREATE_NEW, FILE_ATTRIBUTE_NORMAL},
+    };
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
+    }
+    let sddl: Vec<u16> = "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW)".encode_utf16().chain(Some(0)).collect();
+    let name: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut descriptor = std::ptr::null_mut();
+    if unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.as_ptr(), 1, &mut descriptor, std::ptr::null_mut()) } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor,
+        bInheritHandle: 0,
+    };
+    let handle = unsafe {
+        CreateFileW(name.as_ptr(), GENERIC_WRITE, 0, &attributes, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, std::ptr::null_mut())
+    };
+    let failure = (handle == INVALID_HANDLE_VALUE).then(std::io::Error::last_os_error);
+    unsafe {
+        LocalFree(descriptor);
+    }
+    if let Some(error) = failure {
+        return Err(error.into());
+    }
+    let mut file = unsafe { fs::File::from_raw_handle(handle) };
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    Ok(fs::write(path, bytes)?)
+}
+
 /// mitm_trust.dart regenerate: the CA's files go, so the next use makes a
 /// new one.
 pub fn remove(data: &Path) -> Result<()> {
