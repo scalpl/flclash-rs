@@ -1,3 +1,4 @@
+import { KeyFocus, KeyTarget, Press } from "focus.slint";
 import { DockCell, ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { I18n } from "i18n.slint";
 import { Appearance, Theme } from "appearance.slint";
@@ -135,7 +136,7 @@ component Action inherits Rectangle {
         padding-left: root.least < 86px ? 6px : 16px; padding-right: root.least < 86px ? 6px : 16px;
         Text { text: label; visible: !touch.moving; color: primary && enabled && !touch.has-hover ? (root.destructive ? white : Theme.on-accent) : root.destructive ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.accent; horizontal-alignment: center; vertical-alignment: center; font-size: 13px * Appearance.text-scale; }
     }
-    touch := ElasticTouch { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := ElasticTouch { filled: root.primary; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 component Caption inherits Text { color: Theme.muted; font-size: 13px * Appearance.text-scale; }
 component NavItem inherits Rectangle {
@@ -154,7 +155,7 @@ component NavItem inherits Rectangle {
     background: selected ? (Theme.dark ? #39393f : #d5d4d8) : touch.has-hover ? Theme.border : transparent;
     Image { x: 9.5px; y: (parent.height - self.height) / 2; width: 21px; height: 21px; source: root.icon; colorize: Theme.text; }
     if root.progress > 0.4: Text { x: 44px; width: 160px; height: parent.height; text: root.label; opacity: (root.progress - 0.4) / 0.6; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 export struct NavEntry { label: string, icon: image, target: int }
 // sidebar.dart NavigationSidebar's pane, 48px of icons to 220px with labels.
@@ -167,7 +168,7 @@ component SidePane inherits Rectangle {
     Rectangle { x: 4px; y: 5px; width: 40px; height: 42px; border-radius: 12px; background: toggle-touch.has-hover ? Theme.border : transparent;
         accessible-role: button; accessible-label: root.progress > 0.5 ? @tr("收起") : @tr("展开"); accessible-action-default => { toggle-touch.clicked(); }
         Image { x: 9px; y: 10px; width: 22px; height: 22px; source: @image-url("icons/sidebar.svg"); colorize: Theme.text; }
-        toggle-touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
+        toggle-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.toggle(); } }
     }
     // window_manager.dart WindowHeaderActions' pin; the rest of the caption is
     // the system's here.
@@ -270,6 +271,11 @@ component NavDock inherits Rectangle {
             }
         }
     }
+    // navigation_dock.dart: each destination takes the focus.
+    for item[i] in root.entries: KeyTarget {
+        x: dock-touch.x + root.start-of(i); y: dock-touch.y + (dock-touch.height - self.height) / 2; width: root.size-of(i); height: min(dock-touch.height, 48px);
+        pressed => { if root.floating && Motion.live { root.picked = i; root.chosen(item.target); root.select(); } else { root.chosen(item.target); } }
+    }
     property <int> picked;
 }
 component Card inherits Rectangle {
@@ -310,7 +316,7 @@ component ColorSwatch inherits Rectangle {
         }
     }
     Image {x:13px;y:13px;width:18px;height:18px;source:@image-url("icons/check.svg");colorize:root.item.light-check ? white : black;opacity:root.item.selected ? 1 : 0;animate opacity {duration:200ms;}}
-    touch := TouchArea {mouse-cursor:pointer;
+    touch := Press {mouse-cursor:pointer;
         clicked=>{root.pressed();}
         pointer-event(e)=>{if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && root.item.key != "" {root.menu(self.mouse-x,self.mouse-y);}}
     }
@@ -327,7 +333,7 @@ component PreviewChoice inherits Rectangle {
     Text { x: 76px; width: root.width - 76px - 54px; height: root.height; text: root.label; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
     if root.chosen: Image { x: root.width - 42px; y: (root.height - 24px) / 2; width: 24px; height: 24px; source: @image-url("icons/check.svg"); colorize: Theme.accent; }
     if !root.last: Rectangle { x: 76px; y: root.height - 1px; width: root.width - 94px; height: 1px; background: Theme.border; }
-    choice-touch := TouchArea { mouse-cursor: pointer; enabled: root.enabled; clicked => { root.clicked(); } }
+    choice-touch := Press { round: 22px; mouse-cursor: pointer; enabled: root.enabled; clicked => { root.clicked(); } }
 }
 // palette.dart _LabeledSlider / _GradientSlider: a 20px gradient pill with
 // a 14px-radius thumb travelling between its end caps.
@@ -361,6 +367,13 @@ component ThemeSlider inherits VerticalLayout {
             pointer-event(e) => { if e.kind == PointerEventKind.down { root.changed(max(0, min(1, (self.mouse-x - 14px) / track.travel))); } }
             moved => { if self.pressed { root.changed(max(0, min(1, (self.mouse-x - 14px) / track.travel))); } }
         }
+        // slider.dart _AdjustIntent: a tenth at a time without divisions.
+        KeyTarget { round: 14px;
+            capture-key-pressed(event) => {
+                if event.text == Key.LeftArrow || event.text == Key.RightArrow { root.changed(max(0, min(1, root.value + (event.text == Key.RightArrow ? 0.1 : -0.1)))); return accept; }
+                return reject;
+            }
+        }
     }
 }
 component MenuRow inherits Rectangle {
@@ -381,7 +394,7 @@ component MenuRow inherits Rectangle {
         if root.detail != "✓": Caption { text: I18n.t(root.detail); vertical-alignment: center; overflow: elide; min-width: 0px; }
         if root.has-submenu: Text { text: "›"; color: Theme.muted; font-size: 24px * Appearance.text-scale; vertical-alignment: center; }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { tint: true; round: 0px; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 component DelayLabel inherits Rectangle {
@@ -398,6 +411,7 @@ component DelayLabel inherits Rectangle {
     if (root.value == "未测速" || root.value == "") && root.phase != "running": Image { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : @image-url("icons/bolt.svg"); colorize: Theme.accent; }
     if (root.value == "未测速" || root.value == "") && root.phase == "running": TurningIcon { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; kind: "refresh"; turn: root.turn; colorize: Theme.accent; }
     if root.value != "未测速" && root.value != "": Text { x: 0px; y: 0px; width: parent.width; height: parent.height; text: I18n.t(root.value); font-size: 11px * Appearance.text-scale; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
+    // card.dart _DelayText's SkipTraversalFocusNode: the keys pass it by.
     TouchArea { mouse-cursor:pointer;clicked=>{if !root.busy{root.test();}} }
     Tooltip { text: @markdown("测试此节点延迟"); }
 }
@@ -414,7 +428,7 @@ component GroupPill inherits Rectangle {
         NameLabel { x: 16px * touch.state.scale-x; y: (parent.height - self.height) / 2; width: parent.width - 2 * self.x; height: root.height; text: root.label; font-size: 15px * Appearance.text-scale * min(touch.state.scale-x, touch.state.scale-y); weight: 600; text-color: root.selected ? white : Theme.dark ? Theme.text : #454a56; }
     }
     changed selected => { if root.selected { root.reveal(root.x,root.width); } }
-    touch := ElasticTouch { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := ElasticTouch { filled: root.selected; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 component GroupMenuRow inherits Rectangle {
     in property <bool> highlighted;
@@ -426,7 +440,7 @@ component GroupMenuRow inherits Rectangle {
     accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
     NameLabel { x: 16px; y: 0px; width: parent.width - 56px; height: parent.height; text: root.label; font-size: 15px * Appearance.text-scale; }
     if root.selected: Image { source: @image-url("icons/check.svg"); x: parent.width - 32px; y: 14px; width: 16px; height: 16px; colorize: Theme.text; }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { tint: true; round: 0px; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 component ProxyNode inherits Rectangle {
     in property <NodeRow> entry;
@@ -438,7 +452,7 @@ component ProxyNode inherits Rectangle {
     border-radius: 21px; background: touch.has-hover ? Theme.border : Theme.card;
     accessible-role: button; accessible-label: root.entry.name + " " + root.entry.delay;
     accessible-action-default => { if !root.busy && root.selectable { root.choose(root.entry.name); } }
-    touch := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose(root.entry.name); }
+    touch := Press { round: parent.border-radius; enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose(root.entry.name); }
         pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && (root.selectable || root.entry.importable){root.context-name=root.entry.name;root.context-selectable=root.selectable;root.context-importable=root.entry.importable;root.context-pin=root.entry.can-pin;root.context-chosen=root.entry.can-pin ? root.entry.pinned : root.entry.selected;node-context.show();}}
     }
     node-context:=PopupWindow {x:0px;y:24px;width:220px;height:16px+(root.context-selectable ? 44px : 0px)+(root.context-importable ? 44px : 0px);close-policy:close-on-click-outside;
@@ -490,7 +504,7 @@ component ProxyGroupCard inherits Rectangle {
     Rectangle {x:0px;y:root.fill-start;width:root.width;height:max(0px,root.fill-end - root.fill-start);background:Theme.card;}
     Rectangle {x:0px;y:root.height - 2*root.radius;width:root.width;height:2*root.radius;border-radius:root.radius;background:Theme.card;}
     Rectangle { x: 0px; y: 0px; height: 64px; width: parent.width;
-        TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
+        Press { mouse-cursor: pointer; clicked => { root.toggle(); } }
         HorizontalLayout { padding: 10px; spacing: 12px;
             if root.icon-style != "隐藏": Rectangle { width: 40px; height: 40px; border-radius: 13px; background: root.icon-style == "色块" ? Theme.side : transparent; clip: true;
                 property <bool> has-icon: GroupIcons.present(root.entry.icon, GroupIcons.revision);
@@ -504,7 +518,7 @@ component ProxyGroupCard inherits Rectangle {
             }
             Caption { text: I18n.t(root.entry.kind); vertical-alignment: center; font-size: 11px * Appearance.text-scale; }
             if root.verge: Rectangle { width: 38px; height: 26px; border-radius: 13px; background: Theme.selected; Text { text: root.entry.count; color: Theme.accent; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; } }
-            Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; TurningIcon { kind: "chevron"; colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; turn: root.entry.expanded ? 0deg : 90deg; animate turn { duration: 250ms; easing: ease-out; } } TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } } }
+            Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.side; TurningIcon { kind: "chevron"; colorize: Theme.text; width: 18px; height: 18px; x: 5px; y: 5px; turn: root.entry.expanded ? 0deg : 90deg; animate turn { duration: 250ms; easing: ease-out; } } Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.toggle(); } } }
         }
     }
     if root.entry.expanded || root.height > 66px: Rectangle { x: 10px; y: 68px; width: root.width - 20px; height: root.height - 78px;
@@ -520,7 +534,7 @@ component FeedTab inherits Rectangle {
     background: root.selected ? Theme.accent : touch.has-hover ? Theme.selected : (Theme.dark ? #35353c : #efedf1);
     accessible-role:button;accessible-label:root.label;accessible-action-default=>{root.clicked();}
     text := Text { text:I18n.t(root.label); x:14px; width:parent.width - 28px; height:parent.height; vertical-alignment:center; font-size: 13px * Appearance.text-scale; font-weight:600; color:root.selected ? Theme.on-accent : Theme.muted; }
-    touch := TouchArea { mouse-cursor:pointer; clicked => {root.clicked();} }
+    touch := Press { filled: root.selected; round: parent.border-radius; mouse-cursor:pointer; clicked => {root.clicked();} }
 }
 export struct RequestColumn { id:string, label:string, left:float, size:float, numeric:bool, mark:string }
 // DashboardFadeOut.height is 44 dp upstream. The native renderer composites
@@ -567,7 +581,7 @@ component DashboardGroupsHeader inherits HorizontalLayout {
     Rectangle {width:24px;height:24px;border-radius:12px;background:more.has-hover && root.count>0 ? Theme.selected : transparent;opacity:root.count>0 ? 1 : 0.4;
         accessible-role:button;accessible-label:@tr("策略组");accessible-enabled:root.count>0;accessible-action-default=>{if root.count>0 {root.open();}}
         Image {source:@image-url("icons/chevron-right.svg");x:3px;y:3px;width:18px;height:18px;colorize:Theme.muted;}
-        more := TouchArea {enabled:root.count>0;mouse-cursor:pointer;clicked=>{root.open();}}
+        more := Press { round: parent.border-radius;enabled:root.count>0;mouse-cursor:pointer;clicked=>{root.open();}}
     }
 }
 // proxy_groups.dart _GroupsFigure and _GroupsEmptySummary: how many groups and
@@ -623,7 +637,7 @@ component DashboardStat inherits Rectangle {
         Text {text:root.count;color:Theme.text;font-size: 22px * Appearance.text-scale;font-weight:700;horizontal-alignment:center;}
         Caption {text:root.label;font-size: 12px * Appearance.text-scale;horizontal-alignment:center;overflow:elide;}
     }
-    touch := TouchArea {mouse-cursor:pointer;clicked=>{root.clicked();}}
+    touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 // What the narrow window's cards show beside the Dash global.
 struct CardState {suspended:bool,busy:bool,setup:bool,connected:bool,mode:string,system-proxy:bool,tun:bool,ip:string,port:string,connections:string,recent:string,dns:string,groups:[SummaryGroup],timeouts:int,recording:bool}
@@ -656,7 +670,7 @@ component EditBadge inherits Rectangle {
     accessible-role: button; accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     Image { width: 15px; height: 15px; source: root.icon; colorize: root.ink; }
-    touch := TouchArea { x: -9px; y: -9px; width: 44px; height: 44px; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round: parent.border-radius; x: -9px; y: -9px; width: 44px; height: 44px; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 // _Dimmed: the page's color over what an edit leaves alone.
 component Dimmed inherits Rectangle {
@@ -1040,7 +1054,7 @@ component DashboardGroups inherits Rectangle {
                         NameLabel {text:tile.group.name;font-size: 14px * Appearance.text-scale;weight:600;}
                         NameLabel {text:tile.group.now;text-color:Theme.muted;font-size: 12px * Appearance.text-scale;}
                     }
-                touch := TouchArea {mouse-cursor:pointer;clicked=>{root.open(tile.group.name);}}
+                touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.open(tile.group.name);}}
             }
         }
     }
@@ -1070,7 +1084,7 @@ component DashboardTable inherits Rectangle {
         Rectangle {height:root.head-height;border-radius:12px;background:Theme.dark ? #35353c : #efedf1;
             for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:root.head-height;
                 Text {x:8px;width:max(0px,parent.width - 16px);height:root.head-height;text:I18n.t(col.label)+col.mark;font-size: 12px * Appearance.text-scale;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
-                if root.interactive: TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}}}
+                if root.interactive: Press {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}}}
             }
             for col[i] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:root.head-height;visible:root.interactive && i<root.columns.length - 1;
                 TouchArea {mouse-cursor:ew-resize;property <length> press-x;
@@ -1083,7 +1097,7 @@ component DashboardTable inherits Rectangle {
         body := Rectangle {vertical-stretch:1;
         Flickable {width:parent.width;height:parent.height;content-width:self.width;content-height:root.rows.length*root.row-height;
             for row[r] in root.rows: Rectangle {y:r*root.row-height;width:parent.width;height:root.row-height;border-radius:12px;background:touch.has-hover ? Theme.selected : mod(r,2)==1 ? (Theme.dark ? #35353c : #efedf1) : transparent;
-                touch := TouchArea {mouse-cursor:pointer;clicked=>{root.detail(row.id);}}
+                touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.detail(row.id);}}
                 for col[i] in root.columns: Rectangle {x:col.left*1px+8px;width:max(0px,col.size*1px - 16px);height:root.row-height;
                     if col.id=="source": Rectangle {x:0px;y:(root.row-height - 22px)/2;width:22px;height:22px;border-radius:8px;background:Theme.side;Text {text:row.initial;color:Theme.muted;font-size: 11px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}}
                     NameLabel {x:col.id=="source" ? 30px : 0px;width:max(0px,parent.width - self.x);height:root.row-height;text:root.cell(row,col.id);font-size: 12px * Appearance.text-scale;visible:!col.numeric;}
@@ -1127,7 +1141,7 @@ component RequestRecords inherits Rectangle {
         if root.table: Rectangle {x:0px;y:0px;width:root.width;height:32px;border-radius:8px;background:Theme.card;
             for col[index] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
                 Text {x:0px;width:parent.width - 8px;height:parent.height;text:I18n.t(col.label)+col.mark;color:Theme.muted;font-size: 12px * Appearance.text-scale;font-weight:600;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
-                TouchArea {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,"",0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-x=min(root.width - 208px,col.left*1px);column-menu.show();}}}
+                Press {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,"",0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-x=min(root.width - 208px,col.left*1px);column-menu.show();}}}
             }
             for col[index] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;
                 if index<root.columns.length - 1: TouchArea {property <length> press-x; mouse-cursor:ew-resize;
@@ -1140,7 +1154,7 @@ component RequestRecords inherits Rectangle {
         records := ListView {x:0px;y:root.table ? 32px : 0px;width:root.width + 12px;height:root.height - (root.table ? 32px : 0px);content-y <=> root.scroll-y;
             for row[index] in root.rows: Rectangle {height:row.extent*1px + (index==root.rows.length - 1 ? Sheets.foot : 0px);
                 Rectangle {y:0px;height:row.extent*1px - (root.table ? 0px : 8px);border-radius:root.table ? 8px : 24px;background:row.group ? transparent : touch.has-hover ? Theme.selected : !root.table || row.striped ? Theme.card : transparent;
-                    touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event(row.group ? "collapse" : "detail",row.group ? row.group-key : row.id,"",0);}
+                    touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event(row.group ? "collapse" : "detail",row.group ? row.group-key : row.id,"",0);}
                         pointer-event(e)=>{if !row.group && e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-id=row.id;root.context-host=row.has-host;root.context-destination=row.has-destination;root.context-x=min(root.width - 216px,max(0px,self.mouse-x));root.context-y=max(0px,min(root.height - 148px,row.position*1px + records.content-y + records.y + self.mouse-y));context-menu.show();}}
                     }
                     if row.group: HorizontalLayout {padding-left:8px;padding-right:8px;spacing:8px;Caption {text:row.collapsed ? "▸" : "▾";vertical-alignment:center;}NameLabel {text:row.group-label;weight:600;}Caption {text:row.count;vertical-alignment:center;}}
@@ -1159,7 +1173,7 @@ component RequestRecords inherits Rectangle {
                         for chip in row.route: Rectangle {x:16px+chip.left*1px;y:58px+chip.top*1px;width:chip.size*1px;height:20px;border-radius:10px;background:chip.kind=="rule" ? transparent : Theme.side;
                             if chip.kind!="rule": Text {x:-16px;width:14px;height:20px;text:"→";color:Theme.muted;vertical-alignment:center;}
                             NameLabel {x:chip.kind=="rule" ? 0px : 7px;width:parent.width - (chip.kind=="rule" ? 0px : 14px);text:chip.label;text-color:Theme.muted;font-size: 12px * Appearance.text-scale;weight:chip.kind=="rule" ? 400 : 600;}
-                            TouchArea {mouse-cursor:pointer;clicked=>{root.event("add-filter",chip.kind,chip.value,0);}}
+                            Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event("add-filter",chip.kind,chip.value,0);}}
                         }
                         Text {x:16px;y:58px+row.route-height*1px;width:parent.width - 32px;height:18px;text:row.source;color:Theme.muted;font-size: 13px * Appearance.text-scale;overflow:elide;}
                     }
@@ -1215,7 +1229,7 @@ component ProxyPane inherits VerticalLayout {
                         Image { x: 8px; y: 8px; width: 20px; height: 20px; source: @image-url("icons/chevron-down.svg"); colorize: Theme.text; }
                         group-picker := PopupWindow { x: -204px; y: 44px; width: 240px; height: min(root.proxy-groups.length,7)*44px + 16px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border;
-                                FocusScope { init => { self.focus(); picker-scroll.content-y = -clamp((root.group-menu-index - 3)*44px,0px,max(0px,picker-scroll.content-height - picker-scroll.height)); }
+                                FocusScope { focus-on-tab-navigation: false; init => { self.focus(); picker-scroll.content-y = -clamp((root.group-menu-index - 3)*44px,0px,max(0px,picker-scroll.content-height - picker-scroll.height)); }
                                     key-pressed(event) => {
                                         if root.proxy-groups.length == 0 { group-picker.close(); return accept; }
                                         if event.text == Key.UpArrow || event.text == Key.DownArrow {
@@ -1237,7 +1251,7 @@ component ProxyPane inherits VerticalLayout {
                             }
                         }
                         accessible-role: button; accessible-label: @tr("选择策略组"); accessible-action-default => { root.group-menu-index = root.selected-group-index; group-picker.show(); }
-                        TouchArea { mouse-cursor: pointer; clicked => { root.group-menu-index = root.selected-group-index; group-picker.show(); } }
+                        Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.group-menu-index = root.selected-group-index; group-picker.show(); } }
                         Tooltip { text: @markdown("选择策略组"); }
                     }
                 }
@@ -1276,7 +1290,7 @@ component ProxyPane inherits VerticalLayout {
             }
 
 
-export { Motion, DockCell, ElasticState, CardSort, FlowRect, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
+export { KeyFocus, Motion, DockCell, ElasticState, CardSort, FlowRect, ExternalEdit, DragSort, Dash, Disclaimer, RuleTypes, Choices, ChoiceRow, Appearance, I18n, GroupIcons, IconPicker, IconTile, IconGridRow, IconSource, IconSetRow, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow }
 // theme_summary.dart capsule: a glyph and a footnote in a raised pill.
 component ThemeCapsule inherits Rectangle {
     in property <string> text;
@@ -2143,13 +2157,13 @@ export component AppWindow inherits Window {
             Text { text: @tr("字体"); font-size: 17px * Appearance.text-scale; font-weight: 600; color: Theme.text; }
             Rectangle { height: 40px; border-radius: 10px; background: root.font-family == "" ? Theme.selected : transparent;
                 Text { x: 12px; text: @tr("默认"); color: Theme.text; vertical-alignment: center; height: parent.height; }
-                TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", "", "", ""); Sheets.leave("font-popup"); } }
+                Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", "", "", ""); Sheets.leave("font-popup"); } }
             }
             Text { text: root.font-families.length == 0 ? @tr("未找到已安装字体") : @tr("已安装字体"); font-size: 12px * Appearance.text-scale; color: Theme.muted; }
             ListView { vertical-stretch: 1;
                 for family in root.font-families: Rectangle { height: 40px; border-radius: 10px; background: root.font-family == family ? Theme.selected : family-touch.has-hover ? Theme.side : transparent;
                     Text { x: 12px; width: parent.width - 24px; height: parent.height; text: family; font-family: family; color: Theme.text; vertical-alignment: center; overflow: elide; }
-                    family-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", family, "", ""); Sheets.leave("font-popup"); } }
+                    family-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.tool-action("appearance", "font-family", family, "", ""); Sheets.leave("font-popup"); } }
                 }
             }
         }
@@ -2266,7 +2280,7 @@ export component AppWindow inherits Window {
                         width: cells.cell; height: root.dashboard-middle;
                         SlotCard { card: card; compact: root.dashboard-compact; service-columns: cells.cell >= 290px * root.dashboard-grow ? 2 : 1;
                             ip: root.local-ip; port: root.proxy-port; busy: root.busy; recording: root.traffic-statistics; }
-                        TouchArea { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-slot", root.slot-sheet-index, card, ""); Sheets.leave("slot-sheet"); } }
+                        Press { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-slot", root.slot-sheet-index, card, ""); Sheets.leave("slot-sheet"); } }
                         accessible-role: button; accessible-label: CardSort.label(card);
                         accessible-action-default => { Dash.tool("dashboard-slot", root.slot-sheet-index, card, ""); Sheets.leave("slot-sheet"); }
                     }
@@ -2298,7 +2312,7 @@ export component AppWindow inherits Window {
                     property <bool> selected: Dash.memory-trend == option.trend;
                     height: root.dashboard-mobile ? face.preferred-height : root.dashboard-middle;
                     face := MemoryCard { width: 100%; height: root.dashboard-mobile ? self.preferred-height : parent.height; mobile: root.dashboard-mobile; compact: root.dashboard-compact; preview: true; trend: option.trend; title: option.title; }
-                    TouchArea { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-memory-trend", option.trend ? "true" : "false", "", ""); } }
+                    Press { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-memory-trend", option.trend ? "true" : "false", "", ""); } }
                     accessible-role: button; accessible-label: option.title; accessible-checked: self.selected;
                     accessible-action-default => { Dash.tool("dashboard-memory-trend", option.trend ? "true" : "false", "", ""); }
                     if self.selected: Rectangle { x: parent.width - 12px - 24px; y: 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.accent;
@@ -2326,7 +2340,7 @@ export component AppWindow inherits Window {
                     height: root.dashboard-mobile ? status-face.preferred-height : root.dashboard-top;
                     status-face := OutboundCard { width: 100%; height: root.dashboard-mobile ? self.preferred-height : parent.height; mobile: root.dashboard-mobile; compact: root.dashboard-compact;
                         preview: true; classic: option.classic; suspended: root.on-demand-suspended; uptime: root.uptime; enabled: !root.busy; setup: root.needs-setup; mode: root.mode; }
-                    TouchArea { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-status", "style", option.classic ? "classic" : "bloom", ""); } }
+                    Press { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-status", "style", option.classic ? "classic" : "bloom", ""); } }
                     accessible-role: button; accessible-label: option.title; accessible-checked: self.selected;
                     accessible-action-default => { Dash.tool("dashboard-status", "style", option.classic ? "classic" : "bloom", ""); }
                     if self.selected: Rectangle { x: parent.width - 12px - 24px; y: 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.accent;
@@ -2351,7 +2365,7 @@ export component AppWindow inherits Window {
                 Rectangle { width: 32px; height: 32px; border-radius: 16px; background: root.theme-draft-valid ? Theme.accent : Theme.side; opacity: root.theme-draft-valid ? 1 : 0.5;
                     accessible-role: button; accessible-label: @tr("确定");
                     Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: root.theme-draft-valid ? Theme.on-accent : Theme.muted; }
-                    TouchArea { mouse-cursor: pointer; enabled: root.theme-draft-valid; clicked => {
+                    Press { round: parent.border-radius; filled: root.theme-draft-valid; mouse-cursor: pointer; enabled: root.theme-draft-valid; clicked => {
                         Sheets.leave("theme-color-sheet");
                         if root.theme-editing == "" { root.tool-action("appearance", "primary-color-add", root.theme-draft, "", ""); } else { root.tool-action("appearance", "primary-color-edit", root.theme-editing + " " + root.theme-draft, "", ""); }
                     } }
@@ -2377,7 +2391,7 @@ export component AppWindow inherits Window {
                     background: root.theme-palette-mode == mode.key ? Theme.card : transparent;
                     accessible-role: tab; accessible-label: mode.label;
                     Text { text: I18n.t(mode.label); color: Theme.text; font-size: 13px * Appearance.text-scale; font-weight: root.theme-palette-mode == mode.key ? 600 : 400; horizontal-alignment: center; vertical-alignment: center; }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.theme-palette-mode = mode.key; } }
+                    Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.theme-palette-mode = mode.key; } }
                 }
             }
             // _ColorGrid: 12 hues by 10 rows; the chosen cell is ringed.
@@ -2836,7 +2850,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    TouchArea {mouse-cursor:pointer;clicked=>{request-menu.show();}}
+                    Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{request-menu.show();}}
                 }
                 if root.page==5: HorizontalLayout {spacing:8px;
                     if root.log-search-open: ProxySearchBox {text <=> root.log-query;placeholder:@tr("搜索日志消息或级别");edited(value)=>{root.log-event("search",value);}closed=>{root.log-query="";root.log-search-open=false;root.log-event("search","");}}
@@ -2895,7 +2909,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.proxy-menu-section = ""; proxy-menu.show(); } }
+                    Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.proxy-menu-section = ""; proxy-menu.show(); } }
                 }
                 if root.page == 12: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/refresh.svg");label:@tr("更新");enabled:!root.busy && !root.resource-busy;clicked=>{root.tool-action("update-resources","","","","");}}
                 if root.page == 2: Rectangle {width:132px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
@@ -2921,7 +2935,7 @@ export component AppWindow inherits Window {
                     if root.live-top == "downloading": Image { source:root.update-ring(max(0, root.update-percent) / 100, white, #ffffff60); width:24px; height:24px; x:10px; y:10px; }
                     if root.live-top == "stopped" || root.live-top == "running" || root.live-top == "ready": Image { source:root.live-top == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.live-pill-color; width:24px; height:24px; x:10px; y:10px; }
                     pill-text := Text { x:38px; height:parent.height; text:root.live-pill-text; vertical-alignment:center; font-weight:600; color:root.live-pill-color; }
-                    TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
+                    Press { round: parent.border-radius; filled: root.live-top == "tailnet" || root.live-top == "starting"; mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
                 }
                 if root.page == 0 && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
             }
@@ -3100,7 +3114,7 @@ export component AppWindow inherits Window {
                 profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px + root.foot;
                     property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
                     for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
-                        card-touch := TouchArea {enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.profile-action(profile.id,"apply");}
+                        card-touch := Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.profile-action(profile.id,"apply");}
                             pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.profile-menu-more=false;profile-actions.show();}}
                         }
                         VerticalLayout {x:16px;y:11px;width:parent.width - (profile.active ? 150px : 124px);height:42px;spacing:4px;
@@ -3170,7 +3184,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {padding:3px;spacing:3px;
                         for seg in root.request-segments: Rectangle {border-radius:15px;background:seg.key == "connections" ? Theme.selected : transparent;
                             Text {text:I18n.t(seg.label);color:seg.key == "connections" ? Theme.accent : Theme.text;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;font-weight:seg.key == "connections" ? 600 : 400;}
-                            TouchArea {mouse-cursor:pointer;clicked=>{if seg.key != "connections" {root.page=seg.key == "dns" ? 16 : 24;root.navigate(root.page);}}}
+                            Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{if seg.key != "connections" {root.page=seg.key == "dns" ? 16 : 24;root.navigate(root.page);}}}
                             accessible-role:tab;accessible-label:seg.label;
                         }
                     }
@@ -3181,7 +3195,7 @@ export component AppWindow inherits Window {
                             Text {text:root.page==3 ? @tr("运行中") : @tr("最近请求");color:Theme.text;font-weight:600;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
                             VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:Theme.muted;}}
                         }
-                        TouchArea {mouse-cursor:pointer;clicked=>{feed-menu.show();}}
+                        Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{feed-menu.show();}}
                         feed-menu := PopupWindow {y:40px;width:180px;height:104px;close-policy:close-on-click-outside;
                             Rectangle {background:Theme.card;border-radius:16px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                                 VerticalLayout {padding:8px;
@@ -3198,7 +3212,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {spacing:8px;height:36px;
                         for chip in root.request-chips: Rectangle {width:chip-label.preferred-width+32px;height:36px;border-radius:18px;background:chip.selected ? Theme.selected : Theme.card;
                             chip-label := Text {x:16px;width:parent.width - 32px;height:parent.height;text:I18n.t(chip.label)+(chip.selected && (chip.kind=="app" || chip.kind=="proxy") ? " ×" : "");color:chip.selected ? Theme.accent : Theme.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}
-                            TouchArea {mouse-cursor:pointer;clicked=>{root.request-event("filter",chip.kind,chip.value,0);}}
+                            Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.request-event("filter",chip.kind,chip.value,0);}}
                         }
                     }
                 }
@@ -3375,7 +3389,7 @@ export component AppWindow inherits Window {
                             if phone.sliding: Image { x: root.tab-fade ? 0px : -phone.side * phone.width * phone.progress; opacity: root.tab-fade ? 1 - phone.progress : 1; width: phone.width; height: phone.height; source: root.theme-sketch("page-" + phone.night + "-" + phone.previous, root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); }
                             Image { x: root.tab-fade ? 0px : phone.side * phone.width * (1 - phone.progress); opacity: root.tab-fade ? phone.progress : 1; width: phone.width; height: phone.height; source: root.theme-sketch("page-" + phone.night + "-" + phone.chosen, root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); }
                             Image { width: phone.width; height: phone.height; source: root.theme-sketch("bar-" + phone.night + "-" + phone.chosen, root.theme-add-hex, root.theme-color-style, Appearance.pure-black, root.floating-bar); }
-                            for i in 4: TouchArea { x: (root.floating-bar ? 12.6px + i * 35.7px : i * 42px) * phone.k; y: phone.height - (root.floating-bar ? 39.48px : 30.24px) * phone.k; width: (root.floating-bar ? 35.7px : 42px) * phone.k; height: (root.floating-bar ? 26.88px : 30.24px) * phone.k; mouse-cursor: pointer; clicked => { phone.choose(i); } }
+                            for i in 4: Press { x: (root.floating-bar ? 12.6px + i * 35.7px : i * 42px) * phone.k; y: phone.height - (root.floating-bar ? 39.48px : 30.24px) * phone.k; width: (root.floating-bar ? 35.7px : 42px) * phone.k; height: (root.floating-bar ? 26.88px : 30.24px) * phone.k; mouse-cursor: pointer; clicked => { phone.choose(i); } }
                             // The software renderer clips to straight edges only.
                             Image { width: phone.width; height: phone.height; source: @image-url("icons/phone-corners.svg"); colorize: Theme.page; }
                         }
@@ -3439,7 +3453,7 @@ export component AppWindow inherits Window {
                             Rectangle { x: 6px; y: 6px; width: 32px; height: 32px; border-radius: 16px; background: Theme.side;
                                 Image { x: 6px; y: 6px; width: 20px; height: 20px; source: @image-url("icons/add.svg"); colorize: Theme.muted; }
                             }
-                            add-touch := TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => {
+                            add-touch := Press { round: parent.border-radius; mouse-cursor: pointer; enabled: !root.busy; clicked => {
                                 // _handleAdd: starts from the chosen colour, or the system's.
                                 root.theme-open-color("", root.theme-add-hex);
                             } }
@@ -3451,7 +3465,7 @@ export component AppWindow inherits Window {
                             Text { text: I18n.t(root.theme-color-style-label); color: Theme.muted; vertical-alignment: center; }
                             Text { text: "›"; font-size: 20px * Appearance.text-scale; color: Theme.muted; vertical-alignment: center; }
                         }
-                        TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { theme-style-popup.show(); } }
+                        Press { mouse-cursor: pointer; enabled: !root.busy; clicked => { theme-style-popup.show(); } }
                     }
                     Heading { text: @tr("底栏"); }
                     Card { height: bar-styles.preferred-height; bar-styles := VerticalLayout { alignment: start; padding-top: 4px; padding-bottom: 4px;
@@ -3476,7 +3490,7 @@ export component AppWindow inherits Window {
                             Text { text: root.font-family == "" ? @tr("默认") : root.font-family; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                             Text { text: "›"; font-size: 20px * Appearance.text-scale; color: Theme.muted; vertical-alignment: center; }
                         }
-                        TouchArea { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.load-fonts(); font-popup.show(); } }
+                        Press { mouse-cursor: pointer; enabled: !root.busy; clicked => { root.load-fonts(); font-popup.show(); } }
                     }
                     HorizontalLayout { spacing: 8px;
                         Heading { text: @tr("文本缩放"); horizontal-stretch: 1; vertical-alignment: center; }
@@ -3590,7 +3604,7 @@ export component AppWindow inherits Window {
                                 Rectangle { width: 24px; if root.ua-selected == "": Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
                                 Text { text: @tr("默认"); color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; }
                             }
-                            ua-default-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("requests","select","","",""); } }
+                            ua-default-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.tool-action("requests","select","","",""); } }
                         }
                     }
                     for ua[index] in root.ua-entries: Rectangle { height: max(58px, min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale) + 30px);
@@ -3601,7 +3615,7 @@ export component AppWindow inherits Window {
                                 if root.ua-sorting: SortHandle { list: "user-agents"; index: index; count: root.ua-entries.length; step: parent.height + 6px; key: ua; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.tool-action("requests","move",index + " " + to,"",""); } }
                                 if !root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/edit.svg"); label: @tr("编辑"); clicked => { root.ua-edit-old = ua; root.ua-edit-value = ua; root.ua-error = ""; root.open-ua-entry(); } }
                             }
-                            ua-touch := TouchArea { enabled: !root.ua-sorting; width: parent.width - 56px; x: 0px; mouse-cursor: pointer;
+                            ua-touch := Press { round: parent.border-radius; enabled: !root.ua-sorting; width: parent.width - 56px; x: 0px; mouse-cursor: pointer;
                                 clicked => { root.tool-action("requests","select",ua,"",""); }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.ua-edit-old = ua; root.ua-menu-y = self.absolute-position.y + self.mouse-y - root.absolute-position.y; ua-menu.show(); } }
                             }
@@ -3740,7 +3754,7 @@ export component AppWindow inherits Window {
                         if row.section != "": Heading { text: I18n.t(row.section); }
                         resource := Rectangle { height: 64px * max(1, Appearance.text-scale); border-radius: 18px; background: resource-touch.has-hover ? Theme.selected : Theme.card;
                             accessible-role: button; accessible-label: row.title;
-                            resource-touch := TouchArea { mouse-cursor: row.editable ? pointer : default;
+                            resource-touch := Press { round: parent.border-radius; mouse-cursor: row.editable ? pointer : default;
                                 clicked => { if row.editable && !root.busy { root.ask-general-input("geo-url:" + row.title, row.title, row.url, row.id); } }
                                 pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { resource-menu.show(); } }
                             }
@@ -3921,7 +3935,7 @@ export component AppWindow inherits Window {
                             if root.tailnet-exit-pending != "": TurningIcon { y: (parent.height - 18px) / 2; width: 18px; height: 18px; kind: "spinner"; colorize: Theme.accent; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
                             if !root.tailnet-exit-busy: Text { text: "›"; color: Theme.muted; font-size: 24px * Appearance.text-scale; vertical-alignment: center; }
                         }
-                        tailnet-exit-touch := TouchArea { enabled: !root.tailnet-exit-busy; mouse-cursor: pointer; clicked => { root.open-tailnet-exit(); } }
+                        tailnet-exit-touch := Press { enabled: !root.tailnet-exit-busy; mouse-cursor: pointer; clicked => { root.open-tailnet-exit(); } }
                     }
                 } }
                 if root.tailnet-exit-id != "": Caption { text: @tr("出口节点只用于规则或代理组中指向 TAILSCALE 的流量。"); wrap: word-wrap; }
@@ -3951,7 +3965,7 @@ export component AppWindow inherits Window {
                                 }
                                 Text { text: "›"; color: Theme.muted; font-size: 24px * Appearance.text-scale; vertical-alignment: center; }
                             }
-                            peer-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("tailscale", "peer", peer.id, "", ""); root.open-tailnet-peer(); } }
+                            peer-touch := Press { mouse-cursor: pointer; clicked => { root.tool-action("tailscale", "peer", peer.id, "", ""); root.open-tailnet-peer(); } }
                         }
                     } }
                 }
@@ -3998,7 +4012,7 @@ export component AppWindow inherits Window {
                             }
                             VerticalLayout { alignment: center; Action { label: @tr("导出证书"); enabled: !root.busy; clicked => { root.tool-action("mitm-export-ca", "", "", "", ""); } } }
                         }
-                        cert-touch := TouchArea { x: 0px; width: parent.width - 150px; mouse-cursor: pointer; clicked => { if root.mitm-trusted { mitm-cert-details.show(); } else { root.tool-action("mitm-trust", "", "", "", ""); } } }
+                        cert-touch := Press { x: 0px; width: parent.width - 150px; mouse-cursor: pointer; clicked => { if root.mitm-trusted { mitm-cert-details.show(); } else { root.tool-action("mitm-trust", "", "", "", ""); } } }
                     }
                     if root.mitm-fingerprint != "": MenuRow { label: @tr("重新生成证书"); danger: true; has-submenu: false; clicked => { root.open-mitm-regenerate-confirm(); } }
                 } }
@@ -4052,7 +4066,7 @@ export component AppWindow inherits Window {
                                 Text { text: row.text; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                                 if root.mitm-host-sorting && root.mitm-host-selected == 0: SortHandle { list: "mitm-hosts"; title: row.text; index: row.index; count: root.mitm-host-count; step: 58px; key: row.text; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.mitm-host("move", row.index, to); } }
                             }
-                            host-touch := TouchArea { enabled: !root.mitm-host-sorting || root.mitm-host-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
+                            host-touch := Press { round: parent.border-radius; enabled: !root.mitm-host-sorting || root.mitm-host-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.mitm-host-selected > 0 { root.mitm-host("toggle", row.index, ""); } else { root.mitm-host-edit-index = row.index; root.mitm-host-edit-value = row.text; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.mitm-host("toggle", row.index, ""); } }
                             }
@@ -4093,7 +4107,7 @@ export component AppWindow inherits Window {
                                 }
                                 if root.hosts-sorting && root.hosts-selected == 0: SortHandle { list: "hosts"; index: row.index; count: root.hosts-count; step: parent.height + 6px; key: row.key; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.hosts("move", row.index, to); } }
                             }
-                            hosts-touch := TouchArea { enabled: !root.hosts-sorting || root.hosts-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
+                            hosts-touch := Press { round: parent.border-radius; enabled: !root.hosts-sorting || root.hosts-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.hosts-selected > 0 { root.hosts("toggle", row.index, ""); } else { root.hosts-edit-index = row.index; root.hosts-edit-key = row.key; root.hosts-edit-value = row.value; root.hosts-error = ""; root.open-hosts-entry(); } }
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.hosts("toggle", row.index, ""); } }
                             }
@@ -4113,7 +4127,7 @@ export component AppWindow inherits Window {
                         Rectangle { y: 12px; width: max(80px, od-auth-label.preferred-width + 24px); height: 40px; border-radius: 20px;
                             background: root.on-demand-permission == "granted" ? Theme.accent : (Theme.dark ? #93000a : #ffdad6);
                             od-auth-label := Text { text: root.on-demand-permission == "granted" ? @tr("已授权") : @tr("点击授权"); color: root.on-demand-permission == "granted" ? Theme.on-accent : (Theme.dark ? #ffdad6 : #410002); font-size: 14px * Appearance.text-scale; font-weight: 600; }
-                            TouchArea { mouse-cursor: pointer; clicked => { if root.on-demand-permission != "granted" { root.tool-action("on-demand-permission", "", "", "", ""); } } }
+                            Press { round: parent.border-radius; filled: root.on-demand-permission == "granted"; mouse-cursor: pointer; clicked => { if root.on-demand-permission != "granted" { root.tool-action("on-demand-permission", "", "", "", ""); } } }
                         }
                     } }
                     Caption { text: @tr("根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"); wrap: word-wrap; }
@@ -4133,7 +4147,7 @@ export component AppWindow inherits Window {
                                 Text { text: row.text; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                                 if root.on-demand-sorting && root.on-demand-selected == 0: SortHandle { list: "on-demand"; index: row.index; count: root.on-demand-rows.length; step: 58px + 10px; key: row.text; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.on-demand("move", row.index, to); } }
                             }
-                            od-touch := TouchArea { enabled: !root.on-demand-sorting || root.on-demand-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
+                            od-touch := Press { round: parent.border-radius; enabled: !root.on-demand-sorting || root.on-demand-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.on-demand-selected > 0 { root.on-demand("toggle", row.index, ""); } else { root.on-demand-edit-old = row.text; root.on-demand-edit-value = row.text; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                                 // SelectedDecorationListItem's long press: a right click here.
                                 pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.on-demand("toggle", row.index, ""); } }
@@ -4229,7 +4243,7 @@ export component AppWindow inherits Window {
     animate over-progress { duration: 250ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     Rectangle {visible:root.hotkey-recording;x:0px;y:0px;width:root.width;height:root.height;background:#0006;
         TouchArea {clicked=>{}}
-        hotkey-capture := FocusScope {enabled:root.hotkey-recording;width:0px;height:0px;key-pressed(event)=>{if root.hotkey-recording {root.hotkey-input(event.text,event.modifiers.control,event.modifiers.alt,event.modifiers.shift,event.modifiers.meta);return accept;}return reject;}}
+        hotkey-capture := FocusScope {focus-on-tab-navigation:false;enabled:root.hotkey-recording;width:0px;height:0px;key-pressed(event)=>{if root.hotkey-recording {root.hotkey-input(event.text,event.modifiers.control,event.modifiers.alt,event.modifiers.shift,event.modifiers.meta);return accept;}return reject;}}
         Rectangle {width:min(540px,root.width - 48px);height:360px;x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;
             VerticalLayout {padding:24px;spacing:16px;
                 Heading {text:I18n.t(root.hotkey-title);}
@@ -4245,7 +4259,7 @@ export component AppWindow inherits Window {
             Rectangle {
                 SheetFrame {name:"mitm-detail";width:100%;height:100%;
                     dismiss=>{root.mitm-detail-close();}closed=>{mitm-detail-sheet.close();}
-                    FocusScope {init=>{self.focus();}}
+                    FocusScope {focus-on-tab-navigation:false;init=>{self.focus();}key-pressed(event)=>{return KeyFocus.arrow(event.text) ? accept : reject;}}
                     VerticalLayout {padding:16px;spacing:12px;
                         HorizontalLayout {height:44px;spacing:8px;
                             Text {text:@tr("请求详情");font-size: 20px * Appearance.text-scale;font-weight:600;color:Theme.text;vertical-alignment:center;horizontal-stretch:1;}
@@ -4287,7 +4301,7 @@ export component AppWindow inherits Window {
         Rectangle {
         picker-frame := SheetFrame {name:"proxy-picker";width:100%;height:100%;
             dismiss=>{root.close-proxy-picker();}closed=>{proxy-picker.close();root.finish-proxy-picker();}
-            FocusScope {init=>{self.focus();}key-pressed(event)=>{if event.text==Key.Escape {root.close-proxy-picker();return accept;}return reject;}
+            FocusScope {focus-on-tab-navigation:false;init=>{self.focus();}key-pressed(event)=>{if event.text==Key.Escape {root.close-proxy-picker();return accept;}return KeyFocus.arrow(event.text) ? accept : reject;}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {height:44px;spacing:8px;
                     if !root.proxy-search-open: Heading {text:@tr("代理");vertical-alignment:center;}
@@ -4410,7 +4424,7 @@ export component AppWindow inherits Window {
                         Text { horizontal-stretch: 1; text: row.id == "copy" ? row.detail : I18n.t(row.detail); color: Theme.muted; font-size: 14px * Appearance.text-scale; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
                         if row.id == "copy": Image { width: 16px; source: @image-url("icons/copy.svg"); colorize: Theme.muted; }
                     }
-                    peer-row-touch := TouchArea { enabled: row.id == "copy"; mouse-cursor: pointer; clicked => { root.tool-action("copy", row.detail, "", "", ""); } }
+                    peer-row-touch := Press { enabled: row.id == "copy"; mouse-cursor: pointer; clicked => { root.tool-action("copy", row.detail, "", "", ""); } }
                 }
                 if !root.tailnet-peer-gone && root.tailnet-peer-ping-address != "": Rectangle { height: 60px; background: ping-touch.has-hover ? Theme.selected : transparent;
                     HorizontalLayout { padding-left: 22px; padding-right: 22px; spacing: 14px;
@@ -4421,7 +4435,7 @@ export component AppWindow inherits Window {
                         if root.tailnet-peer-pinging: TurningIcon { y: (parent.height - 20px) / 2; width: 20px; height: 20px; kind: "spinner"; colorize: Theme.accent; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
                         if !root.tailnet-peer-pinging: Image { width: 20px; source: @image-url("icons/radar.svg"); colorize: Theme.text; }
                     }
-                    ping-touch := TouchArea { mouse-cursor: pointer; clicked => { root.tool-action("tailscale", "ping", root.tailnet-peer-ping-address, "", ""); } }
+                    ping-touch := Press { mouse-cursor: pointer; clicked => { root.tool-action("tailscale", "ping", root.tailnet-peer-ping-address, "", ""); } }
                 }
             } }
         } }
@@ -4726,6 +4740,19 @@ export component AppWindow inherits Window {
     // LiveStatusRoute: an alert's scrim with the card under the bar at
     // the window's right edge.
     live-status := PopupWindow { x:0; y:0; width:root.width; height:root.height; close-policy:no-auto-close;
+        // live_status_deck.dart _onKey: up and down past a card's controls step to
+        // the next card, and the focus lands on one of its own.
+        deck := FocusScope { focus-on-tab-navigation: false;
+        init => { self.focus(); if KeyFocus.by-key { landing.running = true; } }
+        function turn(step: int) { root.live-front += step; self.focus(); landing.running = true; }
+        key-pressed(event) => {
+            if KeyFocus.arrow(event.text) { return accept; }
+            if root.live-asking || root.card-count < 2 { return reject; }
+            if event.text == Key.DownArrow { self.turn(1); return accept; }
+            if event.text == Key.UpArrow { self.turn(root.card-count - 1); return accept; }
+            return reject;
+        }
+        landing := Timer { interval: 20ms; running: false; triggered => { self.running = false; KeyFocus.move("land"); } }
         Rectangle { background:#00000052; TouchArea { clicked => { live-status.close(); root.live-preview = false; root.live-asking = false; } } }
         // LiveStatusDeck: the card behind peeks above the front one and
         // comes forward on a click or the wheel.
@@ -4752,7 +4779,7 @@ export component AppWindow inherits Window {
                     Text { text:root.card-awaiting.length == 1 ? @tr("{} 的更新带来了你未同意过的脚本或网络改动", root.card-awaiting[0]) : @tr("{} 个模块的更新带来了你未同意过的脚本或网络改动", root.card-awaiting.length); color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     Rectangle { height:44px; border-radius:22px; background:LiveColors.warning;
                         Text { text:@tr("查看"); color:LiveColors.on-warning; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { if root.live-preview { return; } live-status.close(); root.go-to(20); root.tool-action("module-review", "", "", "", ""); } } }
+                        Press { round: parent.border-radius; enabled:!root.busy; mouse-cursor:pointer; clicked => { if root.live-preview { return; } live-status.close(); root.go-to(20); root.tool-action("module-review", "", "", "", ""); } } }
                 }
             }
             // _DownloadHero and _ReadyHero.
@@ -4780,13 +4807,13 @@ export component AppWindow inherits Window {
                     Text { text:root.live-asking ? @tr("已下载的部分会被删除") : root.card-kind == "ready" ? @tr("更新已下载，点击安装") + "\n" + @tr("FlClash RS 将关闭以安装更新，完成后自动重新打开。") : root.card-percent >= 0 ? root.card-received + " / " + root.card-total : root.card-received; color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     if root.card-kind == "ready": Rectangle { height:44px; border-radius:22px; background:LiveColors.success;
                         Text { text:@tr("安装更新"); color:LiveColors.on-success; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("update-install", "", "", "", ""); live-status.close(); } } } }
+                        Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("update-install", "", "", "", ""); live-status.close(); } } } }
                     if root.card-kind == "downloading" && !root.live-asking: Rectangle { height:44px; border-radius:22px; background:Theme.side;
                         Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
+                        Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
                     if root.card-kind == "downloading" && root.live-asking: HorizontalLayout { height:44px; spacing:8px;
-                        Rectangle { border-radius:22px; background:Theme.side; Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
-                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("停止下载"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; if !root.live-preview { root.tool-action("update-cancel", "", "", "", ""); } } } }
+                        Rectangle { border-radius:22px; background:Theme.side; Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
+                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("停止下载"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { root.live-asking = false; if !root.live-preview { root.tool-action("update-cancel", "", "", "", ""); } } } }
                     }
                 }
             }
@@ -4805,7 +4832,7 @@ export component AppWindow inherits Window {
                                 tailnet-chip-label := Text { x:10px; width:parent.width - 20px; height:parent.height; text:chip; font-size:12px * Appearance.text-scale; font-weight:root.card-tailnet-phase == "connected" && i == 0 ? 600 : 400; color:root.card-tailnet-phase == "connected" && i == 0 ? Theme.text : Theme.muted; vertical-alignment:center; overflow:elide; } }
                         }
                     }
-                    TouchArea { mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } }
+                    Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } }
                 }
                 VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
                     Text { text:root.card-tailnet-phase == "needsLogin" ? @tr("需要登录 Tailscale") : root.card-tailnet-phase == "needsApproval" ? @tr("等待管理员批准") : root.card-tailnet-phase == "connected" ? @tr("Tailscale 已连接") : root.card-tailnet-phase == "failed" ? @tr("Tailscale 连接失败") : @tr("正在连接 Tailscale"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
@@ -4816,10 +4843,10 @@ export component AppWindow inherits Window {
                         color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     if root.card-tailnet-phase == "needsLogin": Rectangle { height:44px; border-radius:22px; background:LiveColors.warning;
                         Text { text:root.tailnet-signing-in && !root.live-preview ? @tr("正在获取登录链接…") : @tr("登录"); color:LiveColors.on-warning; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { enabled:!root.tailnet-signing-in; mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("tailscale", "sign-in", "", "", ""); } } } }
+                        Press { round: parent.border-radius; enabled:!root.tailnet-signing-in; mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("tailscale", "sign-in", "", "", ""); } } } }
                     if root.card-tailnet-phase != "needsLogin" && root.card-tailnet-phase != "off" && root.card-tailnet-phase != "idle": Rectangle { height:44px; border-radius:22px; background:root.card-tailnet-phase == "failed" ? LiveColors.error : Theme.side;
                         Text { text:@tr("查看"); color:root.card-tailnet-phase == "failed" ? LiveColors.on-error : Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } } }
+                        Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } } }
                 }
             }
             if !root.card-consent && !root.card-update && !root.card-tailnet: VerticalLayout { padding:8px; spacing:0px;
@@ -4848,18 +4875,19 @@ export component AppWindow inherits Window {
                     // The card's action; a forced restart asks on the card itself.
                     if !root.live-asking && root.card-phase == "stopped": Rectangle { height:44px; border-radius:22px; background:LiveColors.error;
                         Text { text:@tr("重启核心"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { if !root.live-preview { root.action("restart-core"); } } } }
+                        Press { round: parent.border-radius; enabled:!root.busy; mouse-cursor:pointer; clicked => { if !root.live-preview { root.action("restart-core"); } } } }
                     if !root.live-asking && root.card-phase == "running" && (root.owned-core || root.live-preview): Rectangle { height:44px; border-radius:22px; background:Theme.side;
                         Text { text:@tr("强制重启"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
+                        Press { round: parent.border-radius; enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = true; } } }
                     if root.live-asking: HorizontalLayout { height:44px; spacing:8px;
-                        Rectangle { border-radius:22px; background:Theme.side; Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
-                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("重启"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } TouchArea { enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = false; if !root.live-preview { root.action("restart-core"); } } } }
+                        Rectangle { border-radius:22px; background:Theme.side; Text { text:@tr("取消"); color:Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { root.live-asking = false; } } }
+                        Rectangle { border-radius:22px; background:LiveColors.error; Text { text:@tr("重启"); color:LiveColors.on-error; font-weight:600; horizontal-alignment:center; vertical-alignment:center; } Press { round: parent.border-radius; enabled:!root.busy; mouse-cursor:pointer; clicked => { root.live-asking = false; if !root.live-preview { root.action("restart-core"); } } } }
                     }
                 }
             }
         }
         BannerLayer { ox: 0px; oy: 0px; }
+        }
     }
     // add.dart AddProfileMenu. A menu closes before the dialog it opens shows.
     profile-add-menu := PopupWindow {x:root.width - 236px;y:76px;width:220px;height:216px;close-policy:close-on-click-outside;

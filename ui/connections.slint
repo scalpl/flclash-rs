@@ -3,6 +3,7 @@
 // requests_detail_pane.dart): a filter row, the conditions block, the
 // connections under the minute they opened, and the detail beside the list
 // from 392 + 496 px or in a side sheet below that.
+import { Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
@@ -44,7 +45,7 @@ component MenuItem inherits Rectangle {
         Text {text:I18n.t(root.label);color:root.danger ? #d94e5a : root.ink;vertical-alignment:center;horizontal-stretch:1;overflow:elide;font-size: 14px * Appearance.text-scale;}
         if root.detail!="": Text {text:I18n.t(root.detail);color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
     }
-    touch := TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+    touch := Press { round: parent.border-radius;enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 
 // TrackerRailRow: the point sits level with the title, on a rail that runs
@@ -55,7 +56,7 @@ component RailRow inherits Rectangle {
     height:max(52px,body.preferred-height);
     border-radius:10px;
     background:root.item.action != "" && press.has-hover ? root.raised : transparent;
-    press := TouchArea {enabled:root.item.action != "";mouse-cursor:root.item.action != "" ? pointer : default;clicked=>{root.pressed(root.item.action);}}
+    press := Press { round: parent.border-radius;enabled:root.item.action != "";mouse-cursor:root.item.action != "" ? pointer : default;clicked=>{root.pressed(root.item.action);}}
     if root.item.action != "": Rectangle {accessible-role:button;accessible-label:root.item.title;accessible-action-default=>{root.pressed(root.item.action);}}
     if !root.item.first: Rectangle {x:21px;y:0px;width:1.5px;height:12px;background:root.line;}
     if !root.item.last: Rectangle {x:21px;y:30px;width:1.5px;height:parent.height - 30px;background:root.line;}
@@ -83,7 +84,7 @@ component ExchangeRow inherits Rectangle {
     height:max(56px,body.preferred-height);
     border-radius:10px;
     background:touch.has-hover ? root.hover : transparent;
-    touch := TouchArea {mouse-cursor:pointer;clicked=>{root.opened();}}
+    touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.opened();}}
     accessible-role:button;accessible-label:root.item.method + " " + root.item.title;accessible-action-default=>{root.opened();}
     body := VerticalLayout {x:12px;width:parent.width - 12px - 32px;padding-top:9px;padding-bottom:9px;spacing:3px;alignment:center;
         Text {text:root.item.title;color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
@@ -123,7 +124,7 @@ export component ConnDetail inherits Rectangle {
             HorizontalLayout {padding:2px;spacing:2px;
                 for t in root.http ? [{i:0,label:"时间线"},{i:2,label:root.http-label},{i:1,label:"信息"}] : [{i:0,label:"时间线"},{i:1,label:"信息"}]: Rectangle {border-radius:14px;background:root.shown == t.i ? root.chosen : transparent;
                     Text {text:I18n.t(t.label);color:root.shown == t.i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.shown == t.i ? 600 : 400;}
-                    TouchArea {mouse-cursor:pointer;clicked=>{root.tab=t.i;}}
+                    Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.tab=t.i;}}
                     accessible-role:AccessibleRole.tab;accessible-label:t.label;}
             }
         }
@@ -199,7 +200,7 @@ export component DnsDetail inherits Rectangle {
         if root.answers.length > 0: Section {title:@tr("应答 {}", root.answers.length);muted:root.muted;fill:root.raised;
             for a in root.answers: Rectangle {height:40px;border-radius:10px;background:answer-touch.has-hover ? root.hover : transparent;
                 Text {x:12px;width:parent.width - 24px;text:a;color:root.ink;vertical-alignment:center;overflow:elide;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
-                answer-touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event("copy-answer",a);}}
+                answer-touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event("copy-answer",a);}}
                 accessible-role:button;accessible-label:@tr("复制 {}", a);}
         }
         if root.related.length > 0: Section {title:@tr("相关的连接 {}", root.related.length);muted:root.muted;fill:root.raised;
@@ -207,7 +208,7 @@ export component DnsDetail inherits Rectangle {
                 VerticalLayout {x:12px;width:parent.width - 24px;alignment:center;spacing:2px;
                     Text {text:I18n.t(r.title);color:root.ink;overflow:elide;font-size: 14px * Appearance.text-scale;}
                     Text {text:r.text;color:root.muted;overflow:elide;font-size: 12px * Appearance.text-scale;}}
-                related-touch := TouchArea {mouse-cursor:pointer;clicked=>{root.event("open-connection",r.id);}}
+                related-touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event("open-connection",r.id);}}
                 accessible-role:button;accessible-label:r.title;}
         }
         Section {title:@tr("查询");muted:root.muted;fill:root.raised;
@@ -274,7 +275,7 @@ export component ConnectionsView inherits Rectangle {
             HorizontalLayout {padding:3px;spacing:3px;
                 for seg in root.segments: Rectangle {border-radius:15px;background:seg.key == root.segment ? root.chosen : transparent;
                     Text {text:I18n.t(seg.label);color:seg.key == root.segment ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 14px * Appearance.text-scale;font-weight:seg.key == root.segment ? 600 : 400;}
-                    TouchArea {mouse-cursor:pointer;clicked=>{root.event("segment",seg.key,"");}}
+                    Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event("segment",seg.key,"");}}
                     accessible-role:tab;accessible-label:seg.label;
                 }
             }
@@ -287,7 +288,7 @@ export component ConnectionsView inherits Rectangle {
                     Text {text:root.status-count;color:root.muted;vertical-alignment:center;font-size: 14px * Appearance.text-scale;}
                     VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:root.muted;}}
                 }
-                TouchArea {mouse-cursor:pointer;clicked=>{status-menu.show();}}
+                Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{status-menu.show();}}
                 accessible-role:combobox;accessible-label:@tr("状态 {}", root.status-label);
             }
             order-button := Rectangle {visible:root.orders.length > 0;width:root.orders.length > 0 ? min(order-line.preferred-width,120px) : 0px;border-radius:18px;background:root.card;
@@ -295,13 +296,13 @@ export component ConnectionsView inherits Rectangle {
                     Text {text:I18n.t(root.order-label);color:root.ink;vertical-alignment:center;font-size: 14px * Appearance.text-scale;overflow:elide;}
                     VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");width:16px;height:16px;colorize:root.muted;}}
                 }
-                TouchArea {mouse-cursor:pointer;clicked=>{order-menu.show();}}
+                Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{order-menu.show();}}
                 accessible-role:combobox;accessible-label:@tr("排序 {}", root.order-label);
             }
             Rectangle {horizontal-stretch:1;}
             Rectangle {width:36px;border-radius:18px;background:root.card;
                 Image {source:@image-url("icons/add.svg");width:20px;height:20px;colorize:root.ink;}
-                TouchArea {mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";root.event("draft",root.form-field + ":" + root.form-operator,"");form.show();}}
+                Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";root.event("draft",root.form-field + ":" + root.form-operator,"");form.show();}}
                 accessible-role:button;accessible-label:@tr("添加条件");
             }
         }
@@ -318,7 +319,7 @@ export component ConnectionsView inherits Rectangle {
                                     text:(chip.operator != "" ? chip.operator + " " : "") + chip.value;color:root.ink;}
                                 Rectangle {x:parent.width - 28px;width:28px;
                                     Image {source:@image-url("icons/close.svg");width:14px;height:14px;colorize:root.muted;}
-                                    TouchArea {mouse-cursor:pointer;clicked=>{root.event("condition-remove",chip.key,"");}}
+                                    Press {mouse-cursor:pointer;clicked=>{root.event("condition-remove",chip.key,"");}}
                                     accessible-role:button;accessible-label:@tr("移除 {}", chip.value);
                                 }
                             }
@@ -328,13 +329,13 @@ export component ConnectionsView inherits Rectangle {
                 HorizontalLayout {height:40px;
                     Text {text:@tr("同一行满足其一，各行都要满足");color:root.muted;vertical-alignment:center;horizontal-stretch:1;overflow:elide;font-size: 11px * Appearance.text-scale;}
                     Text {text:@tr("清除全部");color:root.accent;vertical-alignment:center;font-size: 12px * Appearance.text-scale;
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.event("conditions-clear","","");}}}
+                        Press {mouse-cursor:pointer;clicked=>{root.event("conditions-clear","","");}}}
                 }
             }
         }
         if !root.following && root.rows.length > 0: Rectangle {height:32px;border-radius:16px;background:root.chosen;
             Text {text:@tr("回到最新");color:root.accent;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-            TouchArea {mouse-cursor:pointer;clicked=>{list.content-y=0px;root.event("follow","","");}}
+            Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{list.content-y=0px;root.event("follow","","");}}
         }
         if root.rows.length == 0: Rectangle {vertical-stretch:1;
             Text {text:I18n.t(root.empty-text);color:root.muted;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;font-size: 14px * Appearance.text-scale;}
@@ -375,7 +376,7 @@ export component ConnectionsView inherits Rectangle {
                         text:row.primary;color:row.tone == "error" ? #d94e5a : row.tone == "success" ? (root.dark ? #7bd88f : #1e8e3e) : row.active ? root.ink : root.muted;font-weight:row.active ? 600 : 400;font-size: 13px * Appearance.text-scale;}
                     secondary := Text {x:parent.width - 12px - parent.tail-width;width:parent.tail-width;y:32px;height:16px;horizontal-alignment:right;vertical-alignment:center;
                         visible:row.active;text:row.secondary;color:root.muted;font-size: 11px * Appearance.text-scale;}
-                    touch := TouchArea {mouse-cursor:pointer;
+                    touch := Press { round: parent.border-radius;mouse-cursor:pointer;
                         // RecordFeedView.onHover: new rows wait while the pointer rests on the list.
                         changed has-hover=>{root.event("hover",self.has-hover ? "1" : "0","");}
                         clicked=>{root.event("select",row.id,"");}
@@ -410,7 +411,7 @@ export component ConnectionsView inherits Rectangle {
         // requests_detail_pane.dart: nothing picked yet, the capture overview.
         if root.selected-id == "": CaptureOverview {event(kind,a)=>{root.event("overview-" + kind,a,"");}}
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
-            HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=TouchArea {mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}}
+            HorizontalLayout {height:36px;Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;min-width:0px;vertical-alignment:center;}if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more1.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more1:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}}
             if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
@@ -439,10 +440,10 @@ export component ConnectionsView inherits Rectangle {
             dismiss=>{Sheets.leave(self.name);}closed=>{detail-sheet.close();Sheets.nested="";root.event("select","","");}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;vertical-alignment:center;}
-                    if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=TouchArea {mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}
+                    if !root.dns: Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.detail-menu-x=self.absolute-position.x;root.detail-menu-y=self.absolute-position.y;detail-menu.show();}}}
                     Rectangle {width:36px;height:36px;border-radius:18px;
                         Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{Sheets.leave("connection-detail");}}
+                        Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{Sheets.leave("connection-detail");}}
                         accessible-role:button;accessible-label:@tr("关闭");}}
                 if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
@@ -498,19 +499,19 @@ export component ConnectionsView inherits Rectangle {
     // showConditionDialog: a field, how it matches and the value.
     form := PopupWindow {x:(root.width - self.width)/2;y:40px;width:min(440px,root.width - 16px);height:min(root.height - 48px,form-body.preferred-height + 2px);close-policy:no-auto-close;
         Rectangle {background:root.card;border-radius:22px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:16px;drop-shadow-color:#0003;
-            FocusScope {key-pressed(e)=>{if e.text == Key.Escape {form.close();return accept;}return reject;}
+            FocusScope {focus-on-tab-navigation:false;key-pressed(e)=>{if e.text == Key.Escape {form.close();return accept;}return reject;}
             form-body := VerticalLayout {padding:20px;spacing:12px;
                 Text {text:@tr("添加条件");color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
                 HorizontalLayout {spacing:6px;
                     for f in root.fields: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
                         Text {text:I18n.t(f.label);color:f.key == root.form-field ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-field=f.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
+                        Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.form-field=f.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
                         accessible-role:radio-button;accessible-label:f.label;accessible-checked:f.key == root.form-field;}
                 }
                 HorizontalLayout {spacing:6px;
                     for o in [{key:"contains",label:@tr("包含")},{key:"not-contains",label:@tr("不包含")},{key:"equals",label:@tr("等于")},{key:"not-equals",label:@tr("不等于")}]: Rectangle {height:32px;border-radius:16px;background:o.key == root.form-operator ? root.chosen : root.raised;
                         Text {text:I18n.t(o.label);color:o.key == root.form-operator ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-operator=o.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
+                        Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.form-operator=o.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
                         accessible-role:radio-button;accessible-label:o.label;accessible-checked:o.key == root.form-operator;}
                 }
                 LineEdit {text <=> root.form-value;placeholder-text:@tr("值");edited(v)=>{root.event("draft",root.form-field + ":" + root.form-operator,v);}accepted=>{if root.form-value != "" {root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
@@ -520,7 +521,7 @@ export component ConnectionsView inherits Rectangle {
                         HorizontalLayout {padding-left:12px;padding-right:12px;spacing:6px;
                             sug-text := Text {text:I18n.t(s.label);color:root.ink;vertical-alignment:center;overflow:elide;font-size: 12px * Appearance.text-scale;}
                             sug-count := Text {text:s.count;color:root.muted;vertical-alignment:center;font-size: 11px * Appearance.text-scale;}}
-                        TouchArea {mouse-cursor:pointer;clicked=>{root.form-value=s.key;root.event("draft",root.form-field + ":" + root.form-operator,s.key);}}
+                        Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.form-value=s.key;root.event("draft",root.form-field + ":" + root.form-operator,s.key);}}
                         accessible-role:button;accessible-label:s.label;}
                 }
                 Text {text:I18n.t(root.shows);color:root.ink;font-weight:600;font-size: 13px * Appearance.text-scale;}
@@ -528,10 +529,10 @@ export component ConnectionsView inherits Rectangle {
                 HorizontalLayout {spacing:8px;alignment:end;
                     Rectangle {width:80px;height:36px;border-radius:18px;background:root.raised;
                         Text {text:@tr("取消");color:root.accent;horizontal-alignment:center;vertical-alignment:center;}
-                        TouchArea {mouse-cursor:pointer;clicked=>{form.close();}}}
+                        Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{form.close();}}}
                     Rectangle {width:80px;height:36px;border-radius:18px;background:root.form-value != "" ? root.accent : root.raised;
                         Text {text:@tr("添加");color:root.form-value != "" ? (root.dark ? Appearance.on-accent-dark : Appearance.on-accent-light) : root.muted;horizontal-alignment:center;vertical-alignment:center;}
-                        TouchArea {enabled:root.form-value != "";mouse-cursor:pointer;clicked=>{root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
+                        Press { round: parent.border-radius; filled: root.form-value != "";enabled:root.form-value != "";mouse-cursor:pointer;clicked=>{root.event("condition-add",root.form-field + ":" + root.form-operator,root.form-value);form.close();}}}
                 }
             }
             }

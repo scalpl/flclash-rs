@@ -2,6 +2,7 @@
 // capture_overview.dart, capture_hosts.dart): beside the list while nothing
 // is picked, the counts, the live throughput, how the recent connections left
 // and the hosts they went to. src/capture_overview.rs fills Capture.
+import { Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { Colors } from "configuration.slint";
@@ -70,7 +71,7 @@ component SortButton inherits Rectangle {
     border-radius: 15px;
     background: root.selected ? Colors.accent : touch.has-hover ? LiveColors.inset : LiveColors.block;
     label-text := Text { text: root.label; color: root.selected ? Colors.on-accent : Colors.text; font-size: 12px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round: parent.border-radius; filled: root.selected; mouse-cursor: pointer; clicked => { root.clicked(); } }
     accessible-role: button; accessible-label: root.label; accessible-checked: root.selected;
     accessible-action-default => { root.clicked(); }
 }
@@ -253,7 +254,7 @@ export component CaptureOverview inherits Rectangle {
                                 Text { width: root.traffic-width; text: item.traffic; color: Colors.text; font-size: 13px * root.s; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                                 if root.shows-time: Text { width: root.time-width; text: item.time; color: Colors.muted; font-size: 12px * root.s; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                             }
-                            row-touch := TouchArea { mouse-cursor: pointer; clicked => { root.event("host", item.host); } }
+                            row-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.event("host", item.host); } }
                             accessible-role: button; accessible-label: item.host; accessible-checked: item.selected;
                             accessible-action-default => { root.event("host", item.host); }
                         }

@@ -1,5 +1,6 @@
 // disclaimer.dart: the terms, and on first start the consent that asks for
 // the key statement to be typed out.
+import { Press } from "focus.slint";
 import { ScrollView, TextEdit } from "std-widgets.slint";
 import { Appearance } from "appearance.slint";
 import { Colors } from "configuration.slint";
@@ -54,7 +55,7 @@ component ConsentButton inherits Rectangle {
     accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
     HorizontalLayout { padding-left: 20px; padding-right: 20px; Text { text: root.label; color: root.primary ? Colors.on-accent : Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; } }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round: parent.border-radius; filled: root.primary; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component DisclaimerConsent inherits Rectangle {

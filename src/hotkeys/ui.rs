@@ -268,6 +268,25 @@ pub fn close_menus(window: &AppWindow) {
         inner.close_top_popup();
     }
 }
+/// Tab, and the first arrow of a window without focus: what Slint would not
+/// move, or would move behind a scrim. Also FocusMovedByKey._handleKey.
+fn focus_key(window: &AppWindow, key: &WinitKey, shift: bool) -> bool {
+    let WinitKey::Named(key) = key else {
+        return false;
+    };
+    let arrow = matches!(key, NamedKey::ArrowUp | NamedKey::ArrowDown | NamedKey::ArrowLeft | NamedKey::ArrowRight);
+    if !arrow && !matches!(key, NamedKey::Tab | NamedKey::Enter | NamedKey::Space) {
+        return false;
+    }
+    let (any, text) = crate::key_focus::focused(window.window());
+    if matches!(key, NamedKey::Tab | NamedKey::Enter) || !text {
+        window.global::<crate::KeyFocus>().set_by_key(true);
+    }
+    match key {
+        NamedKey::Tab => crate::key_focus::step(window.window(), !shift),
+        _ => arrow && !any && !shift && crate::key_focus::go(window.window(), None),
+    }
+}
 fn run_shortcut(window: &AppWindow, shortcut: Shortcut) -> EventResult {
     use slint::private_unstable_api::re_exports::WindowInner;
     use slint::private_unstable_api::re_exports::PopupClosePolicy;
@@ -389,6 +408,9 @@ pub fn install(
                     c.publish_draft(&w);
                 }
             }
+            WindowEvent::MouseInput { state: ElementState::Pressed, .. } => {
+                w.global::<crate::KeyFocus>().set_by_key(false);
+            }
             WindowEvent::Focused(false) => {
                 c.held.clear();
                 c.modifiers.clear();
@@ -402,6 +424,14 @@ pub fn install(
                     return EventResult::PreventDefault;
                 }
                 if event.state == ElementState::Pressed {
+                    // held_escape_guard.dart: holding Escape closes one layer.
+                    if event.repeat && event.logical_key == WinitKey::Named(NamedKey::Escape) {
+                        return EventResult::PreventDefault;
+                    }
+                    let shift = c.modifiers.iter().eq([&Modifier::Shift]);
+                    if (c.modifiers.is_empty() || shift) && focus_key(&w, &event.logical_key, shift) {
+                        return EventResult::PreventDefault;
+                    }
                     let control = c.modifiers.iter().eq([&Modifier::Control]);
                     if let Some(shortcut) = shortcut(&event.logical_key, event.physical_key, control, c.modifiers.is_empty(), event.repeat) {
                         drop(c);

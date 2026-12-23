@@ -7956,6 +7956,130 @@ fn dashboard_cards(app: &AppWindow) {
 }
 
 /// The upper cards in both densities and both layouts, and their sheets.
+/// The keyboard: Tab through whole pages, the arrows, Enter, a sheet, the
+/// status deck and what a scrim covers.
+pub fn render_focus(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::key_focus;
+    use slint::platform::{Key, WindowEvent};
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    crate::update_ui::install(&app);
+    crate::flags::install(&app);
+    crate::loading::install(&app);
+    key_focus::install(&app);
+    dashboard_cards(&app);
+    let calls = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let sink = calls.clone();
+    app.on_action(move |action| sink.borrow_mut().push(action.into()));
+    app.set_connected(true);
+    app.set_needs_setup(false);
+    app.set_mode("rule".into());
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    let shot = |name: &str| frame(&app, &surface, dir, name);
+    let key = |key: Key| {
+        let text: slint::SharedString = key.into();
+        app.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(WindowEvent::KeyReleased { text });
+    };
+    let at = || key_focus::place(app.window()).expect("a focused control");
+    let tab = || {
+        assert!(key_focus::step(app.window(), true));
+        slint::platform::update_timers_and_animations();
+        at()
+    };
+    // Every page: Tab reaches each control once, in view, and comes round.
+    for (name, page, size) in [
+        ("dashboard", 0, (1176, 816)),
+        ("dashboard-narrow", 0, (420, 760)),
+        ("proxies", 1, (1176, 816)),
+        ("profiles", 2, (1176, 816)),
+        ("requests", 3, (1176, 816)),
+        ("tools", 4, (1176, 816)),
+        ("logs", 5, (1176, 816)),
+        ("general", 6, (1176, 816)),
+        ("theme", 7, (1176, 816)),
+    ] {
+        surface.set_size(PhysicalSize::new(size.0, size.1));
+        app.set_page(page);
+        shot(&format!("focus-{name}-none"))?;
+        let mut stops = vec![tab()];
+        shot(&format!("focus-{name}-first"))?;
+        for _ in 0..300 {
+            let spot = tab();
+            assert!(spot.0 < size.0 as f32 && spot.1 < size.1 as f32 && spot.0 + spot.2 > 0.0 && spot.1 + spot.3 > 0.0, "{name}: {spot:?} is out of view");
+            if key_focus::order(app.window()) == Some(0) { break; }
+            stops.push(spot);
+            if stops.len() % 7 == 0 { shot(&format!("focus-{name}-{}", stops.len()))?; }
+        }
+        println!("{name}: {} stops {:?}", stops.len(), stops);
+        assert_eq!(key_focus::order(app.window()), Some(0), "{name} comes round");
+        assert!(key_focus::step(app.window(), false));
+        assert_eq!(key_focus::order(app.window()), Some(stops.len() - 1), "{name}: Shift+Tab goes back");
+    }
+    // The sidebar by arrow, then across to the page and back.
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_page(0);
+    shot("focus-arrows")?;
+    while key_focus::order(app.window()) != Some(0) { tab(); }
+    key(Key::DownArrow);
+    let first = at();
+    key(Key::DownArrow);
+    let second = at();
+    assert!(second.1 > first.1 && second.0 == first.0, "{first:?} {second:?}");
+    shot("focus-arrows-sidebar")?;
+    key(Key::RightArrow);
+    let page = at();
+    assert!(page.0 >= 200.0, "{page:?}");
+    shot("focus-arrows-page")?;
+    key(Key::LeftArrow);
+    assert!(at().0 < page.0);
+    // Enter answers like a click.
+    while at().0 > 200.0 { key(Key::LeftArrow); }
+    let before = app.get_page();
+    key(Key::DownArrow);
+    key(Key::Return);
+    shot("focus-enter")?;
+    assert_ne!(app.get_page(), before, "Enter opens the page");
+    // The status deck keeps the keys, and down goes on to the next card.
+    app.set_page(0);
+    app.set_live_preview(true);
+    app.invoke_open_live_status();
+    shot("focus-deck")?;
+    assert!(key_focus::go(app.window(), None));
+    shot("focus-deck-landed")?;
+    let mut seen = Vec::new();
+    for turn in 0..6 {
+        key(Key::DownArrow);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        shot(&format!("focus-deck-{turn}"))?;
+        let spot = at();
+        // A card without a control of its own leaves the focus on the deck.
+        assert!(spot.0 > 800.0 || spot == (0.0, 0.0, 1176.0, 816.0), "{spot:?} left the deck");
+        seen.push(spot);
+    }
+    println!("deck: {seen:?}");
+    assert!(app.invoke_escape_dialog());
+    shot("focus-deck-closed")?;
+    // Nothing behind the disclaimer can be reached.
+    app.set_consent_open(true);
+    shot("focus-consent")?;
+    for _ in 0..12 {
+        let spot = tab();
+        assert!(spot.1 > 700.0, "{spot:?} is behind the disclaimer");
+    }
+    shot("focus-consent-button")?;
+    app.set_consent_open(false);
+    app.set_dark(true);
+    app.set_page(4);
+    shot("focus-dark")?;
+    for _ in 0..12 { tab(); }
+    shot("focus-dark")?;
+    Ok(())
+}
 pub fn render_dashboard(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use crate::{dashboard_cards as cards, ip_quality, probes::Quality, routed_probe::Phase, Dash};
     std::fs::create_dir_all(dir)?;

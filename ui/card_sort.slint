@@ -1,3 +1,4 @@
+import { Press } from "focus.slint";
 import { Appearance } from "appearance.slint";
 
 // The narrow window's cards (views/dashboard/dashboard.dart _MobileDashboard)
@@ -165,7 +166,7 @@ export component CardBadge inherits Rectangle {
     accessible-role: button; accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     Image { width: 16px; height: 16px; source: root.icon; colorize: root.ink; }
-    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 // _AddRow

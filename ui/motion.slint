@@ -1,3 +1,5 @@
+import { KeyTarget } from "focus.slint";
+
 // What src/motion.rs moves: the floating bar's lens and its neighbours
 // (navigation_dock.dart) and the buttons under ElasticPress.
 export struct ElasticState { ticket: int, x: float, y: float, scale-x: float, scale-y: float }
@@ -42,6 +44,8 @@ export component TurningIcon inherits Image {
 // pointer and stretches after it. The button draws itself by `state`; its
 // place in a layout stays as it is at rest.
 export component ElasticTouch inherits TouchArea {
+    in property <bool> filled;
+    in property <length> round: min(self.width, self.height) / 2;
     property <int> ticket;
     property <ElasticState> lent: Motion.elastic[Math.mod(root.ticket, 8)];
     out property <bool> moving: root.ticket > 0 && root.lent.ticket == root.ticket;
@@ -57,4 +61,5 @@ export component ElasticTouch inherits TouchArea {
         if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { root.tell("down"); }
         if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.tell("up"); }
     }
+    KeyTarget { enabled: root.enabled; round: root.round; filled: root.filled; pressed => { root.clicked(); } }
 }

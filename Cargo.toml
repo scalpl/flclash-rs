@@ -24,6 +24,8 @@ rquickjs = { version = "=0.12.0", default-features = false }
 regex = "=1.13.1"
 percent-encoding = "=2.3.2"
 unicode-segmentation = "=1.13.3"
+# Already part of slint; named for ItemRc::parent_item, which src/key_focus.rs needs.
+i-slint-core = { version = "=1.18.1", default-features = false }
 slint = { version = "=1.18.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18", "accessibility", "unstable-winit-030"] }
 reqwest = { version = "0.12", features = ["blocking", "json"] }
 serde = { version = "1", features = ["derive", "rc"] }

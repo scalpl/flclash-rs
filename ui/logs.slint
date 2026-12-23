@@ -3,6 +3,7 @@
 // the records as a table of time / level / source / content on a wide window
 // and as a run of rows on a narrow one, and a record's details in a sheet.
 // src/log_ui.rs fills them.
+import { Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { Colors } from "configuration.slint";
@@ -40,7 +41,7 @@ export component LogStatusTabs inherits Rectangle {
         accessible-role: tab; accessible-label: s.label + " " + s.count; accessible-checked: root.status == s.key;
         accessible-action-default => { root.picked(s.key); }
         Text { x: 6px; width: parent.width - 12px; text: I18n.t(s.label) + " " + s.count; color: Colors.text; font-size: 13px * Appearance.text-scale; font-weight: root.status == s.key ? 600 : 400; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
-        TouchArea { mouse-cursor: pointer; clicked => { root.picked(s.key); } }
+        Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.picked(s.key); } }
     }
 }
 
@@ -59,7 +60,7 @@ export component LogStatusButton inherits Rectangle {
         Text { text: root.count; color: Colors.muted; vertical-alignment: center; font-size: 14px * Appearance.text-scale; }
         Image { width: 16px; height: 16px; y: (parent.height - 16px) / 2; source: @image-url("icons/chevron-down.svg"); colorize: Colors.muted; }
     }
-    TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { menu.show(); } }
     accessible-role: combobox; accessible-label: @tr("状态 {}", I18n.t(root.label));
     menu := PopupWindow { x: 0px; y: 0px; width: 220px; height: root.statuses.length * 40px + 16px;
         Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
@@ -71,7 +72,7 @@ export component LogStatusButton inherits Rectangle {
                         Rectangle { width: 16px;
                             if s.key == root.status: Image { width: 16px; height: 16px; y: (parent.height - 16px) / 2; source: @image-url("icons/check.svg"); colorize: Colors.accent; } }
                     }
-                    hover := TouchArea { mouse-cursor: pointer; clicked => { root.picked(s.key); menu.close(); } }
+                    hover := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.picked(s.key); menu.close(); } }
                 }
             }
         }
@@ -141,7 +142,7 @@ export component LogRow inherits Rectangle {
     border-top-right-radius: root.table ? 12px : root.entry.first ? 16px : 0px;
     border-bottom-left-radius: root.table ? 12px : root.entry.last ? 16px : 0px;
     border-bottom-right-radius: root.table ? 12px : root.entry.last ? 16px : 0px;
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.open(root.entry.id); }
+    touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.open(root.entry.id); }
         pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.menu-x = min(self.mouse-x, root.width - 200px); root.menu-y = self.mouse-y; menu.show(); } }
         scroll-event(e) => { if e.delta-y != 0px { root.scroll(e.delta-y / 1px); return accept; } return reject; }
     }
@@ -173,7 +174,7 @@ export component LogRow inherits Rectangle {
                     Image { width: 18px; height: 18px; y: (parent.height - 18px) / 2; source: @image-url("icons/copy.svg"); colorize: Colors.text; }
                     Text { text: @tr("复制"); color: Colors.text; font-size: 14px * Appearance.text-scale; vertical-alignment: center; }
                 }
-                copy-touch := TouchArea { mouse-cursor: pointer; clicked => { root.copy(root.entry.id); menu.close(); } }
+                copy-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.copy(root.entry.id); menu.close(); } }
             }
         }
     }

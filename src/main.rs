@@ -41,6 +41,7 @@ mod circle_flags;
 mod exit_flag;
 mod spring;
 mod usage_bars;
+mod key_focus;
 mod loading;
 mod flag_assets;
 mod flags;
@@ -575,6 +576,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-focus-preview") {
+        return preview::render_focus(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-sheets-preview") {
         return preview::render_sheets(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -829,6 +835,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.global::<Sheets>().on_animated(|| true);
     motion::install(&window, true);
     loading::install(&window);
+    key_focus::install(&window);
     dashboard_list::apply_slots(&window, &settings.dashboard_view.slots);
     dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
         send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)

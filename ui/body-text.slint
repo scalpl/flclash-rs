@@ -1,3 +1,4 @@
+import { Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { LineEdit, TextEdit } from "std-widgets.slint";
@@ -20,7 +21,7 @@ component FindButton inherits Rectangle {
     accessible-action-default=>{if root.enabled {root.clicked();}}
     if root.caption!="": Text {text:I18n.t(root.caption);color:root.selected ? root.on-accent : root.foreground;font-size: 14px * Appearance.text-scale;horizontal-alignment:center;vertical-alignment:center;}
     if root.caption=="": Image {source:root.icon;x:6px;y:6px;width:20px;height:20px;colorize:root.foreground;}
-    TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
+    Press { round: parent.border-radius; filled: root.selected;enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 
 export component BodyTextView inherits Rectangle {

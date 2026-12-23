@@ -1,3 +1,4 @@
+import { Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 // Upstream _MitmExchangeItem: two-line title/outcome and a separate trailing time.
@@ -31,7 +32,7 @@ export component MitmExchangeItem inherits Rectangle {
     tail:=Text {x:parent.width - 12px - root.tail-width;width:root.tail-width;height:parent.height;
         text:root.elapsed;color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;horizontal-alignment:right;
     }
-    touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.opened();}
+    touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.opened();}
         pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.context(self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}}
     }
 }

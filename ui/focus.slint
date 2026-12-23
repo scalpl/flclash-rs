@@ -1,0 +1,62 @@
+// Prism c661c80 focus.dart, focus_moved_by_key.dart and surface.dart's
+// focusRingSide: what Tab and the arrow keys land on. src/key_focus.rs moves
+// the focus; a control only takes it, shows it and answers Enter and Space.
+import { Theme } from "appearance.slint";
+
+export global KeyFocus {
+    // FocusMovedByKey: only focus a key moved is ringed, not a click's.
+    in-out property <bool> by-key;
+    // "up", "down", "left", "right" or "land"; whether the focus moved.
+    callback move(string) -> bool;
+    public function arrow(key: string) -> bool {
+        return key == Key.UpArrow ? self.move("up") : key == Key.DownArrow ? self.move("down")
+            : key == Key.LeftArrow ? self.move("left") : key == Key.RightArrow ? self.move("right") : false;
+    }
+}
+
+export component KeyTarget inherits FocusScope {
+    in property <length> round: min(self.width, self.height) / 2;
+    in property <length> round-top: root.round;
+    in property <length> round-bottom: root.round;
+    // On the primary color a primary ring reads as the button grown.
+    in property <bool> filled;
+    // PressRegion.focusOverlay: a tint, for the rows of a menu.
+    in property <bool> tint;
+    callback pressed;
+    focus-on-click: false;
+    focus-gained(reason) => { if reason == FocusReason.tab-navigation { KeyFocus.by-key = true; } }
+    key-pressed(event) => {
+        if event.modifiers.control || event.modifiers.alt || event.modifiers.meta { return reject; }
+        if event.text == " " || event.text == Key.Return {
+            if root.enabled && !event.repeat { root.pressed(); }
+            return accept;
+        }
+        return KeyFocus.arrow(event.text) ? accept : reject;
+    }
+    if root.has-focus && KeyFocus.by-key: Rectangle {
+        border-top-left-radius: root.round-top; border-top-right-radius: root.round-top;
+        border-bottom-left-radius: root.round-bottom; border-bottom-right-radius: root.round-bottom;
+        background: root.tint ? (Theme.dark ? #ffffff1f : #0000001f) : transparent;
+        border-width: root.tint ? 0px : 2px;
+        border-color: root.filled ? Theme.text : Theme.accent;
+    }
+}
+
+// A TouchArea the keys reach too.
+export component Press inherits TouchArea {
+    in property <bool> focusable: true;
+    in property <length> round: min(12px, min(self.width, self.height) / 2);
+    in property <length> round-top: root.round;
+    in property <length> round-bottom: root.round;
+    in property <bool> filled;
+    in property <bool> tint;
+    out property <bool> focused: keys.has-focus;
+    public function take-focus() { keys.focus(); }
+    mouse-cursor: pointer;
+    keys := KeyTarget {
+        enabled: root.enabled && root.focusable;
+        round-top: root.round-top; round-bottom: root.round-bottom;
+        filled: root.filled; tint: root.tint;
+        pressed => { root.clicked(); }
+    }
+}

@@ -1390,6 +1390,7 @@ dependencies = [
  "flate2",
  "flclash-ui",
  "global-hotkey",
+ "i-slint-core",
  "image",
  "jaq-core",
  "jaq-json",

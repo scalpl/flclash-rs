@@ -1,3 +1,4 @@
+import { KeyFocus, KeyTarget, Press } from "focus.slint";
 import { ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
@@ -177,13 +178,15 @@ export component Toggle inherits Rectangle {
     in property <bool> checked;
     in property <bool> enabled: true;
     in property <string> label;
+    // False in a row that answers the keys itself.
+    in property <bool> focusable: true;
     callback clicked;
     width: 49px; height: 29px; border-radius: 15px;
     background: checked ? Colors.accent : Colors.dark ? Colors.card.mix(white, 82%) : Colors.side.darker(0.08);
     opacity: enabled ? 1 : 0.5;
     accessible-role: switch; accessible-label: label; accessible-checked: checked; accessible-enabled: enabled;
     Rectangle { width: 22px; height: 22px; y: 3.5px; x: root.checked ? 23px : 4px; border-radius: 11px; background: root.checked ? white : #7a7d87; }
-    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Press { round: parent.border-radius; filled: root.checked; focusable: root.focusable; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component CardSurface inherits Rectangle {
@@ -241,7 +244,7 @@ export component CardTap inherits Rectangle {
     background: touch.pressed ? Colors.text.with-alpha(0.06) : transparent;
     accessible-role: button; accessible-label: root.label; accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round: parent.border-radius; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 // DashboardChip: 0 idle, 1 ok, 2 warn.
@@ -293,7 +296,7 @@ component StatusPick inherits Rectangle {
             if root.picks: Image { width: 14px; y: (parent.height - 14px) / 2; height: 14px; source: @image-url("icons/chevron-down.svg"); colorize: Colors.muted; }
         }
     }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round: parent.border-radius; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component OutboundCard inherits CardSurface {
@@ -405,7 +408,7 @@ export component OutboundCard inherits CardSurface {
                             width: self.ring; height: self.ring;
                             kind: "spinner"; colorize: Colors.accent; turn: mod(animation-tick(), 1s) / 1s * 360deg;
                         }
-                        badge-touch := TouchArea { enabled: root.active && !Dash.ip-checking && !root.preview; mouse-cursor: pointer;
+                        badge-touch := Press { round: self.width / 2; enabled: root.active && !Dash.ip-checking && !root.preview; mouse-cursor: pointer;
                             pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(1, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
                             moved => { Motion.press(1, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
                             clicked => { Dash.tool("dashboard-check", "ip", "", ""); } }
@@ -419,7 +422,7 @@ export component OutboundCard inherits CardSurface {
                         if root.ip != "": FitText {
                             text: Dash.hide-ip && !root.preview ? "*****" : root.ip; ink: root.active ? Colors.text : Colors.muted; size: figure.size;
                             accessible-role: button; accessible-label: @tr("出站 IP详情"); accessible-action-default => { root.open-ip(); }
-                            TouchArea { enabled: !root.preview; mouse-cursor: pointer; clicked => { root.open-ip(); } }
+                            Press { enabled: !root.preview; mouse-cursor: pointer; clicked => { root.open-ip(); } }
                         }
                         if root.ip == "" && root.ip-failed: FitText { text: @tr("检测失败"); ink: LiveColors.error; size: figure.size; }
                         if root.ip == "" && !root.ip-failed && root.active: Skeleton { x: 0px; width: min(140px, parent.width); height: figure.size * 0.8; }
@@ -467,7 +470,7 @@ export component OutboundCard inherits CardSurface {
                                         Text { text: item.label; color: Colors.text; font-size: 14px * root.s; vertical-alignment: center; horizontal-stretch: 1; }
                                         if root.mode == item.key: Image { width: 16px; y: (parent.height - 16px) / 2; height: 16px; source: @image-url("icons/check.svg"); colorize: Colors.accent; }
                                     }
-                                    pick := TouchArea { mouse-cursor: pointer; clicked => { root.choose-mode(item.key); } }
+                                    pick := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.choose-mode(item.key); } }
                                 }
                             }
                         }
@@ -519,7 +522,7 @@ export component OutboundCard inherits CardSurface {
                     x: (parent.width - self.width) / 2 + starter.elastic.x * 1px; y: (parent.height - self.height) / 2 + starter.elastic.y * 1px;
                     source: root.active && root.suspended ? @image-url("icons/wifi-off.svg") : Dash.start-glyph(root.morph);
                 }
-                start-touch := TouchArea { enabled: root.enabled && !root.preview; mouse-cursor: pointer;
+                start-touch := Press { round: self.width / 2; filled: true; enabled: root.enabled && !root.preview; mouse-cursor: pointer;
                     pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(0, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
                     moved => { Motion.press(0, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
                     clicked => { root.toggle(); } }
@@ -556,7 +559,7 @@ export component OutboundCard inherits CardSurface {
                     source: root.active && root.suspended ? @image-url("icons/wifi-off.svg") : @image-url("icons/power.svg");
                     colorize: root.enabled ? Colors.accent.mix(bloom.ink, clamp(bloom.inner / 0.6, 0, 1)) : bloom.ink;
                 }
-                bloom-touch := TouchArea { enabled: root.enabled && !root.preview; mouse-cursor: pointer;
+                bloom-touch := Press { round: self.width / 2; filled: true; enabled: root.enabled && !root.preview; mouse-cursor: pointer;
                     pointer-event(e) => { if e.button == PointerEventButton.left { Motion.press(0, e.kind == PointerEventKind.down ? "down" : "up", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); } }
                     moved => { Motion.press(0, "move", self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px); }
                     clicked => { root.toggle(); } }
@@ -619,7 +622,7 @@ component ModeButton inherits Rectangle {
     Image { x: (parent.width - (root.tall ? 18px : root.content)) / 2; y: root.tall ? (parent.height - 20px - short.preferred-height) / 2 : (parent.height - 18px) / 2; width: 18px; height: 18px; source: root.icon; colorize: root.ink; }
     short := Text { visible: root.tall; x: 4px; y: (parent.height + 20px - self.preferred-height) / 2; width: parent.width - 8px; text: root.label; color: root.ink; font-size: 13px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; overflow: elide; }
     name := Text { visible: !root.tall; x: (parent.width - root.content) / 2 + 24px; width: max(0px, root.content - 24px); height: parent.height; text: root.label; color: root.ink; font-size: 15px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; overflow: elide; }
-    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := Press { round-top: parent.border-top-left-radius; round-bottom: parent.border-bottom-left-radius; filled: root.selected; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component ModeBar inherits CardSurface {
@@ -716,7 +719,7 @@ component SwitchBlock inherits Rectangle {
     callback toggled;
     property <bool> show-icon: name.preferred-width <= root.width - root.start - root.end - root.icon-size - 24px - 49px;
     property <length> text-x: root.show-icon ? root.start + root.icon-size + 12px : root.title-start;
-    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.toggled(); } }
+    Press { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.toggled(); } }
     if root.show-icon: Rectangle {
         x: root.start; width: root.icon-size; height: root.icon-size;
         if root.checked: Image { width: parent.width; height: parent.height; source: @image-url("icons/shape-cookie6.svg"); colorize: Colors.accent; }
@@ -728,7 +731,7 @@ component SwitchBlock inherits Rectangle {
         name := Text { text: root.title; color: Colors.text; font-size: 15px * Appearance.text-scale; font-weight: 600; overflow: elide; min-width: 0px; }
         if root.subtitle != "": Small { text: root.subtitle; }
     }
-    Toggle { x: root.width - root.end - self.width; y: (parent.height - self.height) / 2; label: root.title; checked: root.checked; enabled: root.enabled; clicked => { root.toggled(); } }
+    Toggle { x: root.width - root.end - self.width; y: (parent.height - self.height) / 2; focusable: false; label: root.title; checked: root.checked; enabled: root.enabled; clicked => { root.toggled(); } }
 }
 
 export component TakeoverTile inherits CardSurface {
@@ -855,7 +858,7 @@ export component ProfileCard inherits CardSurface {
     // _soonDays
     property <color> ends-ink: Dash.profile-days >= 0 && Dash.profile-days <= 7 ? LiveColors.warning : Colors.muted;
     accessible-role: groupbox; accessible-label: @tr("配置");
-    if !root.mobile && !Dash.profile-present: TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
+    if !root.mobile && !Dash.profile-present: Press { mouse-cursor: pointer; clicked => { root.open(); } }
     if root.mobile: CardTap { label: @tr("配置详情"); clicked => { root.open(); } }
     VerticalLayout {
         padding-left: root.mobile || root.compact ? 20px : 22px; padding-right: self.padding-left; padding-top: root.mobile ? 18px : root.compact ? 16px : 20px; padding-bottom: self.padding-top;
@@ -1126,7 +1129,7 @@ component ServiceLine inherits Rectangle {
     accessible-role: button; accessible-label: root.service.label + " " + I18n.t(root.service.status);
     accessible-action-default => { if touch.enabled { Dash.tool("dashboard-check", "service", root.service.id, ""); } }
     Rectangle { x: 4px; width: parent.width - 8px; border-radius: 16px; background: touch.has-hover && touch.enabled ? LiveColors.block : transparent; }
-    touch := TouchArea { enabled: !root.service.loading && Dash.connected; mouse-cursor: pointer; clicked => { Dash.tool("dashboard-check", "service", root.service.id, ""); } }
+    touch := Press { enabled: !root.service.loading && Dash.connected; mouse-cursor: pointer; clicked => { Dash.tool("dashboard-check", "service", root.service.id, ""); } }
     ServiceBadge { x: 12px; width: 40px; height: 40px; border-radius: 10px; background: LiveColors.inset; service: root.service; around: touch.has-hover && touch.enabled ? LiveColors.block : Colors.card; dot: root.service.loading ? 9 : root.service.dot; }
     Text { x: 64px; y: parent.height / 2 - self.preferred-height; width: max(0px, parent.width - 88px - state.width); text: root.service.label; color: Colors.text; font-size: 15px * Appearance.text-scale; overflow: elide; }
     line := Rectangle {
@@ -1138,7 +1141,7 @@ component ServiceLine inherits Rectangle {
             x: line.flagged ? 19px : 0px; width: min(self.preferred-width, parent.width - self.x); height: parent.height;
             text: root.service.address != "" ? root.service.address : root.service.node != "" ? root.service.node : root.service.flag == "" ? "—" : "";
             color: root.service.address-tone == 0 ? Colors.muted : LiveColors.tone(root.service.address-tone); font-size: 13px * Appearance.text-scale; vertical-alignment: center; overflow: elide;
-            if root.service.ip != "": TouchArea { mouse-cursor: pointer; clicked => { Dash.open-ip(root.service.ip, "services"); } }
+            if root.service.ip != "": Press { mouse-cursor: pointer; clicked => { Dash.open-ip(root.service.ip, "services"); } }
         }
     }
     state := Text { x: parent.width - self.width - 16px; width: min(self.preferred-width, parent.width / 2); height: parent.height; visible: !root.service.loading; text: I18n.t(root.service.status); color: LiveColors.tone(root.service.tone); font-size: 13px * Appearance.text-scale; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
@@ -1166,7 +1169,7 @@ component ManageList inherits Rectangle {
         z: self.held ? 1 : 0;
         y: 4px + (self.held ? clamp(i * root.step + root.moved, 0px, root.height - root.step - 8px) : root.slot(i) * root.step);
         background: self.held ? Colors.selected : drag.has-hover ? LiveColors.block : transparent;
-        drag := TouchArea {
+        drag := Press { round: parent.border-radius;
             property <length> from;
             property <bool> sliding;
             mouse-cursor: pointer;
@@ -1328,9 +1331,9 @@ component IpSheet inherits VerticalLayout {
     Group {
         Rectangle {
             height: 48px * max(1, Appearance.text-scale);
-            TouchArea { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-services", "hide-ip", Dash.hide-ip ? "false" : "true", ""); } }
+            Press { mouse-cursor: pointer; clicked => { Dash.tool("dashboard-services", "hide-ip", Dash.hide-ip ? "false" : "true", ""); } }
             Text { x: 16px; text: @tr("隐藏 IP"); color: Colors.text; font-size: 15px * Appearance.text-scale; }
-            Toggle { x: parent.width - 65px; label: @tr("隐藏 IP"); checked: Dash.hide-ip; clicked => { Dash.tool("dashboard-services", "hide-ip", Dash.hide-ip ? "false" : "true", ""); } }
+            Toggle { x: parent.width - 65px; focusable: false; label: @tr("隐藏 IP"); checked: Dash.hide-ip; clicked => { Dash.tool("dashboard-services", "hide-ip", Dash.hide-ip ? "false" : "true", ""); } }
         }
     }
     // ListFooter detectionTip.
@@ -1402,7 +1405,7 @@ export component DashboardSheet inherits Rectangle {
     SheetFrame { name: "dashboard"; width: 100%; height: 100%;
         dismiss => { Sheets.leave(self.name); }
         closed => { root.close(); }
-        FocusScope { init => { self.focus(); } key-pressed(event) => { if event.text == Key.Escape { Sheets.leave("dashboard"); return accept; } return reject; } }
+        FocusScope { focus-on-tab-navigation: false; init => { self.focus(); } key-pressed(event) => { if event.text == Key.Escape { Sheets.leave("dashboard"); return accept; } return KeyFocus.arrow(event.text) ? accept : reject; } }
         VerticalLayout {
             padding: 20px; spacing: 12px;
             HorizontalLayout {
