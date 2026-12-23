@@ -129,6 +129,7 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         started: Instant::now(),
     }))?;
     let app = AppWindow::new()?;
+    crate::loading::install(&app);
     crate::i18n::install(&app);
     crate::update_ui::install(&app);
     app.set_page(10);
@@ -187,7 +188,20 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.invoke_show_update_dialog("close".into());
     surface.set_size(PhysicalSize::new(1176, 816));
     app.set_update_checking(true);
+    // The update check's loading line grows in under the bar.
     frame(&app, &surface, dir, "about-checking")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    frame(&app, &surface, dir, "about-checking")?;
+    // backup_and_restore.dart: a backup under way shows the same line.
+    app.set_update_checking(false);
+    app.set_page(10);
+    app.set_loading_tag("backup".into());
+    frame(&app, &surface, dir, "backup-loading")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    frame(&app, &surface, dir, "backup-loading")?;
+    app.set_loading_tag("".into());
+    app.set_page(13);
+    app.set_update_checking(true);
     app.set_update_checking(false);
     app.set_update_kind("new".into());
     app.set_update_user(false);

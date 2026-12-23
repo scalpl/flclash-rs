@@ -1,0 +1,48 @@
+// Prism c661c80 lib/loading.dart LoadingBar: the line under a page's bar
+// while it loads, painted over the page so nothing moves when it comes and
+// goes. A faint track grows in, and two segments run along it, one after
+// the other, every 1.8 s.
+import { Theme } from "appearance.slint";
+
+// _LoadingBarPainter's two segments at a point of the loop, as fractions
+// of the width; src/loading.rs works them out from the original curves.
+export struct LoadingSegments { lead-start: float, lead-end: float, trail-start: float, trail-end: float }
+export global Loading {
+    pure callback segments(float) -> LoadingSegments;
+}
+
+export component LoadingBar inherits Rectangle {
+    in property <bool> active;
+    in property <color> ink: Theme.accent;
+    // LoadingBar.extent.
+    height: 3px;
+    property <float> rise: 0;
+    states [
+        shown when root.active: {
+            rise: 1;
+            in { animate rise { duration: 240ms; easing: cubic-bezier(0.215, 0.61, 0.355, 1); } }
+            out { animate rise { duration: 200ms; easing: ease-in-out; } }
+        }
+    ]
+
+    if root.rise > 0: run := Rectangle {
+        property <float> fade: min(root.rise * 4, 1);
+        property <length> tall: root.height * root.rise;
+        property <float> t: mod(animation-tick(), 1800ms) / 1800ms;
+        property <LoadingSegments> at: Loading.segments(self.t);
+        property <length> lead-left: self.at.lead-start * self.width;
+        property <length> lead-right: self.at.lead-end * self.width;
+        property <length> trail-left: self.at.trail-start * self.width;
+        property <length> trail-right: self.at.trail-end * self.width;
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        Rectangle { x: 0px; y: 0px; width: run.width; height: run.tall; background: root.ink.with-alpha(0.2 * run.fade); }
+        if run.lead-right > run.lead-left: Rectangle {
+            x: run.lead-left; y: 0px; width: run.lead-right - run.lead-left; height: run.tall;
+            border-radius: run.tall / 2; background: root.ink.with-alpha(run.fade);
+        }
+        if run.trail-right > run.trail-left: Rectangle {
+            x: run.trail-left; y: 0px; width: run.trail-right - run.trail-left; height: run.tall;
+            border-radius: run.tall / 2; background: root.ink.with-alpha(run.fade);
+        }
+    }
+}

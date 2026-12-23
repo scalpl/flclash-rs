@@ -23,6 +23,8 @@ import { LogDisplay, LogStatus, LogColumn, LogDetail, LogStatusTabs, LogStatusBu
 export { LogDisplay, LogStatus, LogColumn, LogDetail }
 import { RuleTypes, Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, CustomOverview, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
+import { LoadingBar, Loading, LoadingSegments } from "loading.slint";
+export { Loading, LoadingSegments }
 import { Usage, UsageTodayCard, UsageView, UsageAllView, UsageDetailView, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView, UsageBody, UsageRingView } from "usage.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
 
@@ -2646,6 +2648,20 @@ export component AppWindow inherits Window {
         return @tr("默认");
     }
     in property <bool> update-checking;
+    // globalState.loadingRun's tag for the command under way, and
+    // LoadingTag.profilesRefresh.
+    in property <string> loading-tag;
+    in property <bool> updating-all;
+    // Each page's Scaffold isLoading (v0.9.7): proxies.dart while a profile
+    // applies or the core starts, profiles.dart while one is added or all
+    // update, backup_and_restore.dart, about.dart's update check and
+    // usage.dart before its first read.
+    property <bool> page-loading: root.page == 1 ? root.loading-tag == "proxies" || root.core-starting
+        : root.page == 2 ? root.importing || root.updating-all
+        : root.page == 10 ? root.loading-tag == "backup"
+        : root.page == 13 ? root.update-checking
+        : root.page == 31 ? root.traffic-statistics && !Usage.ready
+        : false;
     in property <string> update-kind;
     in property <bool> update-user;
     in property <string> update-tag;
@@ -2740,10 +2756,10 @@ export component AppWindow inherits Window {
     }
     Rectangle { background: Theme.page; x: root.narrow ? 0px : side.width; y: 0px; width: root.width - self.x; height: root.height - root.dock-room; clip: true;
         if root.narrow: IconAction { x: parent.width - 40px; y: 4px; tonal: false; icon: root.window-pinned ? @image-url("icons/pin-filled.svg") : @image-url("icons/pin.svg"); label: root.window-pinned ? @tr("取消置顶") : @tr("窗口置顶"); clicked => { root.window-pinned = !root.window-pinned; } }
-        VerticalLayout {
+        page-body := VerticalLayout {
             x: root.switching && !root.tab-fade ? root.switch-side * parent.width * (1 - root.switch-progress) : 0px; y: root.narrow ? 32px : 0px; width: parent.width; height: parent.height - self.y;
             padding: 16px; padding-top: root.narrow ? 8px : root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 || root.foot > 0px ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
-            HorizontalLayout {
+            page-head := HorizontalLayout {
                 height: 44px; spacing: 10px;
                 if root.page == 18 || root.page == 20 || root.page == 23 || root.page == 29: Action { label: @tr("返回工具"); clicked => { root.go-to(6); } }
                 if root.page == 11: Action { label: root.override-back-label; clicked => { root.override-back(); } }
@@ -4183,6 +4199,9 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        // Scaffold isLoading (Prism c661c80 ScaffoldBar): the page's loading
+        // line under its bar, painted over the page.
+        LoadingBar { x: page-body.x; y: page-body.y + page-head.y + page-head.height; width: parent.width; active: root.page-loading; }
         // The page left, drawn once as it was.
         if root.switching: Image { x: root.tab-fade ? 0px : -root.switch-side * parent.width * root.switch-progress; y: 0px; width: root.width; height: root.height; source: root.shot; opacity: root.tab-fade ? 1 - root.switch-progress : 1; }
     }

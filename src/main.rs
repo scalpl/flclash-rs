@@ -41,6 +41,7 @@ mod circle_flags;
 mod exit_flag;
 mod spring;
 mod usage_bars;
+mod loading;
 mod flag_assets;
 mod flags;
 mod connection_detail;
@@ -827,6 +828,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     banners::install(&window);
     window.global::<Sheets>().on_animated(|| true);
     motion::install(&window, true);
+    loading::install(&window);
     dashboard_list::apply_slots(&window, &settings.dashboard_view.slots);
     dashboard_list::install(&window, &settings.dashboard_view.cards, move |cards| {
         send(&list_tx, Command::Tool("dashboard-cards".into(), cards), &list_weak)
@@ -2003,6 +2005,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             banners::accept(&s.notices, || window.invoke_error_answered());
             window.set_connected(s.connected);
             window.set_busy(s.busy);
+            window.set_loading_tag(s.loading.into());
+            window.set_updating_all(s.updating_all);
             window.set_owned_core(s.owned_core);
             window.set_core_starting(s.core_starting);
             window.set_core_stop_reason(s.core_stop_reason.as_str().into());

@@ -54,6 +54,23 @@ pub enum Command {
     Tool(String, Vec<String>),
     Shutdown,
 }
+/// globalState.loadingRun's tags (LoadingTag) for the commands that run here:
+/// switching profiles applies the config (setup_apply.dart LoadingTag.proxies)
+/// and the backup page's backups and restores (LoadingTag.backup_restore).
+fn loading_tag(command: &Command) -> &'static str {
+    match command {
+        Command::Profile(_, action) if action == "apply" => "proxies",
+        Command::Tool(action, _)
+            if matches!(
+                action.as_str(),
+                "backup" | "dav-backup" | "backup-upstream" | "dav-backup-upstream" | "restore" | "dav-restore"
+            ) =>
+        {
+            "backup"
+        }
+        _ => "",
+    }
+}
 struct CustomImportDownload {
     profile: String,
     token: String,
@@ -250,6 +267,11 @@ pub struct Snapshot {
     pub mitm_modules: Arc<crate::mitm::manager::View>,
     pub connected: bool,
     pub busy: bool,
+    /// globalState.loadingRun's tag for the command under way, which the
+    /// page it belongs to shows as its loading bar.
+    pub loading: &'static str,
+    /// profiles.dart LoadingTag.profilesRefresh: 更新全部 under way.
+    pub updating_all: bool,
     pub owned_core: bool,
     pub core_starting: bool,
     pub core_stop_reason: String,
@@ -515,6 +537,7 @@ struct Worker {
     /// setup_tun.dart TunDisabled (v0.9.7 4b96085, 8817fa5): TUN authorization failed
     /// in this run. The saved switch stays; the core runs without TUN until asked again.
     tun_denied: bool,
+    loading: &'static str,
     /// What the last build of the active profile ignored (source_restrict),
     /// and the (profile, count) last told.
     ignored_pending: std::cell::Cell<Option<usize>>,
@@ -676,6 +699,7 @@ pub fn run(
         tailnet_exit: None,
         on_demand: Default::default(),
         tun_denied: false,
+        loading: "",
         ignored_pending: Default::default(),
         ignored_shown: Default::default(),
         last_uplink: None,
@@ -933,6 +957,7 @@ pub fn run(
                 };
                 worker.core_starting = matches!(&command, Command::Connect(_))
                     || matches!(&command, Command::Action(a) if a == "start" || a == "restart-core");
+                worker.loading = loading_tag(&command);
                 if !local {
                     worker.emit(&tx, true);
                 }
@@ -944,6 +969,7 @@ pub fn run(
                     worker.push_log(format!("[客户端] {error:#}"));
                 }
                 worker.core_starting = false;
+                worker.loading = "";
                 #[cfg(test)]
                 {
                     worker.done += 1;
@@ -8127,6 +8153,8 @@ impl Worker {
             mitm_revision: self.mitm_revision,
             connected,
             busy,
+            loading: self.loading,
+            updating_all: !self.update_batch.0.is_empty(),
             owned_core: self.child.is_some(),
             core_starting: self.core_starting,
             core_stop_reason: if self.connected { String::new() } else { self.core_stop_reason.clone() },
