@@ -1700,7 +1700,7 @@ export component AppWindow inherits Window {
     callback dns-event(string,string,string);
     // http_requests.dart: the HTTP segment, while decryption and capture are on.
     in property <[ConnRow]> http-rows; in property <[ConnStatus]> http-statuses; in property <string> http-status; in property <string> http-status-label; in property <string> http-status-count;
-    in property <[ConnConditionRow]> http-conditions; in property <string> http-empty; in property <bool> http-following:true;
+    in property <[ConnConditionRow]> http-conditions; in property <string> http-empty; in property <string> http-hint; in property <bool> http-following:true;
     callback http-event(string,string,string);
     // RequestsViewProps.segment: the list style opens on the segment last
     // picked; HTTP only while capture shows it.
@@ -2542,7 +2542,7 @@ export component AppWindow inherits Window {
     callback mitm-menu-open(string,string,bool,bool,bool,length,length);
     mitm-menu-open(id,url,response,body,map-local,x,y)=>{root.mitm-menu-id=id;root.mitm-menu-url=url;root.mitm-menu-response=response;root.mitm-menu-body=body;root.mitm-menu-map-local=map-local;root.mitm-menu-x=x;root.mitm-menu-y=y;mitm-export-menu.show();}
     callback mitm-export-request(string);
-    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-menu-id!="" ? root.mitm-menu-id : root.mitm-detail-id;root.mitm-export-url=root.mitm-menu-id!="" ? root.mitm-menu-url : root.mitm-detail-url;root.mitm-menu-id="";root.mitm-export-format=format;mitm-export-menu.close();if format=="link" && root.mitm-export-url!="" {root.tool-action("mitm-copy-link",root.mitm-export-url,"","","");}else if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,"","");}else{root.open-mitm-export-confirm();}}
+    mitm-export-request(format)=>{root.mitm-export-id=root.mitm-menu-id!="" ? root.mitm-menu-id : root.mitm-detail-id;root.mitm-export-url=root.mitm-menu-id!="" ? root.mitm-menu-url : root.mitm-detail-url;root.mitm-menu-id="";root.mitm-export-format=format;mitm-export-menu.close();if format=="link" && root.mitm-export-url!="" {root.tool-action("mitm-copy-link",root.mitm-export-url,"","","");}else if format=="link" || root.mitm-export-accepted {root.tool-action(format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,format,format=="har" ? root.mitm-export-url : "","");}else{root.open-mitm-export-confirm();}}
     property <string> mitm-rule-exchange;
     property <string> mitm-rule-kind;
     property <string> mitm-rule-target;
@@ -3255,9 +3255,9 @@ export component AppWindow inherits Window {
             }
             if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;suggestions:root.http-suggestions;values-in:root.http-values-in;shows:root.http-shows;
                 segments:root.request-segments;segment:"http";
-                fields:[{key:"host",label:@tr("主机")},{key:"path",label:@tr("路径")},{key:"method",label:@tr("方法")},{key:"status",label:@tr("状态码")},{key:"app",label:@tr("应用")}];
+                fields:[{key:"host",label:@tr("主机")},{key:"path",label:@tr("路径")},{key:"method",label:@tr("方法")},{key:"status",label:@tr("状态码")},{key:"kind",label:@tr("类型")},{key:"app",label:@tr("应用")}];
                 rows:root.http-rows;statuses:root.http-statuses;status:root.http-status;status-label:root.http-status-label;status-count:root.http-status-count;
-                conditions:root.http-conditions;selected-id:"";empty-text:I18n.t(root.http-empty);following:root.http-following;dark:Theme.dark;
+                conditions:root.http-conditions;selected-id:"";empty-text:I18n.t(root.http-empty);empty-hint:root.http-hint;following:root.http-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a != "http" {root.pick-segment(a);}}else{root.http-event(kind,a,b);}}
             }
@@ -4366,10 +4366,10 @@ export component AppWindow inherits Window {
     mitm-export-menu:=PopupWindow {x:max(12px,min(root.width - self.width - 12px,root.mitm-menu-x));y:max(12px,min(root.height - self.height - 12px,root.mitm-menu-y));width:280px;height:16px + 44px*(5+(root.mitm-menu-response ? 1 : 0)+(root.mitm-menu-body ? 1 : 0)+(root.mitm-menu-map-local ? 1 : 0));close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:20px;VerticalLayout {padding:8px;spacing:0px;
             MenuRow {height:44px;label:@tr("复制链接");has-submenu:false;clicked=>{root.mitm-export-request("link");}}
-            MenuRow {height:44px;label:@tr("复制为 cURL（POSIX）");has-submenu:false;clicked=>{root.mitm-export-request("curl");}}
+            MenuRow {height:44px;label:@tr("复制为 cURL");has-submenu:false;clicked=>{root.mitm-export-request("curl");}}
             MenuRow {height:44px;label:@tr("复制请求");has-submenu:false;clicked=>{root.mitm-export-request("request");}}
             if root.mitm-menu-response: MenuRow {height:44px;label:@tr("复制响应");has-submenu:false;clicked=>{root.mitm-export-request("response");}}
-            if root.mitm-menu-body: MenuRow {height:44px;label:@tr("复制响应正文");has-submenu:false;clicked=>{root.mitm-export-request("body");}}
+            if root.mitm-menu-body: MenuRow {height:44px;label:@tr("复制响应体");has-submenu:false;clicked=>{root.mitm-export-request("body");}}
             MenuRow {height:44px;label:@tr("导出 HAR");has-submenu:false;clicked=>{root.mitm-export-request("har");}}
             MenuRow {height:44px;label:@tr("添加拒绝规则");clicked=>{root.mitm-rule-request("reject");}}
             if root.mitm-menu-map-local: MenuRow {height:44px;label:@tr("添加 map-local 规则");clicked=>{root.mitm-rule-request("map-local");}}
@@ -4692,7 +4692,7 @@ export component AppWindow inherits Window {
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:root.mitm-subject;}Caption {text:@tr("有效期至 {}\n\nSHA-256\n{}", root.mitm-not-after, root.mitm-fingerprint);wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("关闭");clicked=>{mitm-cert-details.close();}}Action {label:@tr("移除证书");primary:true;destructive:true;clicked=>{mitm-cert-details.close();root.tool-action("mitm-untrust","","","","");}}}}}
     }
     mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;
-        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("导出请求数据");}Caption {text:@tr("请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-export-confirm.close();}}Action {label:@tr("继续");primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,"","");}}}}}
+        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("包含隐私信息");}Caption {text:@tr("请求里可能有 Cookie、令牌、密码和表单内容，分享前请确认内容和对象。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-export-confirm.close();}}Action {label:root.mitm-export-format=="har" ? @tr("导出 HAR") : root.mitm-export-format=="curl" ? @tr("复制为 cURL") : root.mitm-export-format=="request" ? @tr("复制请求") : root.mitm-export-format=="response" ? @tr("复制响应") : root.mitm-export-format=="body" ? @tr("复制响应体") : @tr("复制 Base64");primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,root.mitm-export-format=="har" ? root.mitm-export-url : "","");}}}}}
     }
     configuration-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
         configuration-frame:=SheetFrame {name:"configuration-popup";covered:configuration-view.stacked ? Sheets.cover : 0;side:false;tall:true;margin:20px;fill:Theme.card;card-width:1050px;card-height:root.height - 64px;dismiss=>{root.configuration-escape-nonce+=1;}closed=>{configuration-popup.close();}

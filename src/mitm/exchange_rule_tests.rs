@@ -12,6 +12,7 @@ fn exchange() -> MitmExchange {
         original_url: "https://original.invalid/api?private=fixture".into(),
         proto: "HTTP/1.1".into(),
         status: 201,
+        reason: String::new(),
         request_size: 0,
         response_size: 4,
         error: String::new(),
@@ -22,6 +23,7 @@ fn exchange() -> MitmExchange {
             vec!["application/octet-stream".into()],
         )]),
         actions: vec![],
+        route: None,
         app: None,
     }
 }

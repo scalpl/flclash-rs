@@ -378,7 +378,7 @@ fn reply_for_reject(kind: &str) -> Reply {
 }
 
 fn action(kind: &str, phase: &str, detail: &str) -> MitmAction {
-    MitmAction { kind: kind.into(), phase: phase.into(), detail: detail.into() }
+    MitmAction { kind: kind.into(), phase: phase.into(), detail: detail.into(), module: String::new() }
 }
 
 fn replace_first(re: &Regex, text: &str, replacement: &str) -> String {

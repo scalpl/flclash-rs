@@ -12,7 +12,11 @@ use std::sync::Arc;
 
 /// isFailed: answered 4xx or 5xx, or not answered at all.
 pub fn is_failed(e: &MitmExchangeSummary) -> bool {
-    e.status >= 400 || (!e.pending && e.status == 0)
+    match e.status_class.as_str() {
+        "4xx" | "5xx" | "failed" => true,
+        "" => e.status >= 400 || (!e.pending && e.status == 0),
+        _ => false,
+    }
 }
 
 pub fn path_of(url: &str) -> String {
@@ -95,7 +99,7 @@ impl Status {
         match self {
             Status::All => true,
             Status::Failed => is_failed(e),
-            Status::Rewritten => !e.action_kinds.is_empty(),
+            Status::Rewritten => e.rewritten,
         }
     }
     pub fn key(self) -> &'static str {
@@ -121,25 +125,26 @@ impl Status {
     }
 }
 
-/// HttpField, without the content kind and the app the capture does not
-/// record.
+/// HttpField.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
     Host,
     Path,
     Method,
     Status,
+    Kind,
     App,
 }
 
 impl Field {
-    pub const ALL: [Field; 5] = [Field::Host, Field::Path, Field::Method, Field::Status, Field::App];
+    pub const ALL: [Field; 6] = [Field::Host, Field::Path, Field::Method, Field::Status, Field::Kind, Field::App];
     pub fn name(self) -> &'static str {
         match self {
             Field::Host => "host",
             Field::Path => "path",
             Field::Method => "method",
             Field::Status => "status",
+            Field::Kind => "kind",
             Field::App => "app",
         }
     }
@@ -152,15 +157,17 @@ impl Field {
             Field::Path => "路径",
             Field::Method => "方法",
             Field::Status => "状态码",
+            Field::Kind => "类型",
             Field::App => "应用",
         }
     }
     pub fn values_of(self, e: &MitmExchangeSummary) -> Vec<String> {
         match self {
-            Field::Host => vec![host_of(&e.url)],
-            Field::Path => vec![path_of(&e.url)],
+            Field::Host => vec![e.host.clone()],
+            Field::Path => vec![e.path.clone()],
             Field::Method => vec![e.method.clone()],
             Field::Status => if e.status > 0 { vec![e.status.to_string()] } else { Vec::new() },
+            Field::Kind => vec![e.kind.clone()],
             Field::App => e.app.iter().flat_map(|a| [a.process.clone(), a.process_path.clone()]).collect(),
         }
     }
@@ -204,7 +211,7 @@ impl Condition {
 
 /// searchFields.
 fn search_text(e: &MitmExchangeSummary) -> String {
-    let mut fields = vec![e.method.clone(), host_of(&e.url), path_of(&e.url), e.error.clone()];
+    let mut fields = vec![e.method.clone(), e.host.clone(), e.path.clone(), e.error.clone()];
     if e.status > 0 {
         fields.push(e.status.to_string());
     }
@@ -282,6 +289,8 @@ pub struct Controller {
     following: bool,
     /// The pointer rests on the list: new rows wait, as on upstream's desktop.
     hovered: bool,
+    /// httpCaptureHasNoHost: nothing is listed for the capture to record.
+    pub no_host: bool,
     shown: Vec<ConnRow>,
     /// The filters as last remembered, which a change is told against.
     remembered: Option<crate::request_view::RecordFilterProps>,
@@ -297,7 +306,6 @@ fn start_of(e: &MitmExchangeSummary) -> Option<DateTime<Utc>> {
 
 /// HttpRequestRow.
 fn row_of(e: &MitmExchangeSummary) -> ConnRow {
-    let path = path_of(&e.url);
     let mut chips = vec![ConnLabel { text: millis_text(e.duration).into(), error: false }];
     if let Some(mark) = mark(e) {
         chips.push(ConnLabel { text: mark.into(), error: false });
@@ -312,9 +320,9 @@ fn row_of(e: &MitmExchangeSummary) -> ConnRow {
     ConnRow {
         id: e.id.to_string().into(),
         minute: "".into(),
-        title: if path.is_empty() { e.url.clone() } else { path }.into(),
+        title: if e.path.is_empty() { &e.url } else { &e.path }.as_str().into(),
         letter: e.method.as_str().into(),
-        text: host_of(&e.url).into(),
+        text: e.host.as_str().into(),
         chips: model(chips),
         primary: status.into(),
         secondary: crate::api::bytes(e.response_size.max(0) as u64).into(),
@@ -405,6 +413,7 @@ impl Controller {
         w.set_http_following(self.following);
         w.set_http_conditions(model(self.condition_rows()));
         w.set_http_empty(if self.filters.narrows_past_status() { "没有匹配的结果" } else { self.filters.status.empty_label() }.into());
+        w.set_http_hint(if self.no_host && !self.filters.narrows_past_status() { "在“主机名”中添加主机后才会记录。" } else { "" }.into());
     }
 
     fn condition_rows(&self) -> Vec<ConnConditionRow> {
@@ -494,6 +503,10 @@ mod tests {
             method: method.into(),
             url: url.into(),
             status,
+            host: host_of(url),
+            path: path_of(url),
+            kind: if url.ends_with(".js") { "script" } else { "json" }.into(),
+            rewritten: !kinds.is_empty(),
             action_kinds: kinds.iter().map(|k| k.to_string()).collect(),
             ..Default::default()
         }
@@ -530,7 +543,16 @@ mod tests {
         f.query = "chrome.exe".into();
         assert_eq!(shown(&f), [3]);
         assert_eq!(Field::App.suggested_of(&list[2]), ["chrome.exe"]);
-        f.query = "status:401".into();
+        // HttpField.kind: Concord's names for what the response holds.
+        f.query = "kind:=script".into();
+        assert_eq!(shown(&f), [3]);
+        f.query = "-kind:json".into();
+        assert_eq!(shown(&f), [3]);
+        // The core's own class decides: an answer cut short has failed too.
+        let mut cut = list[0].clone();
+        assert!(!is_failed(&cut));
+        cut.status_class = "failed".into();
+        assert!(is_failed(&cut));
         assert_eq!(path_of(&list[0].url), "/v1/items?page=2");
         assert_eq!(mark(&list[1]).unwrap(), "Header 重写 +1");
         let mut answered = list[3].clone();

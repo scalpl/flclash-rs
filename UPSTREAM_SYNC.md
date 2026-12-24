@@ -805,4 +805,12 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 偏差：非 Concord 内核和外接控制器仍用本程序的解析器与代理；使用 Concord 时远程文件由内核保存，换回旧内核需重新更新模块。模块行仍以整行文字显示，未做原版 `_MitmLineParts` 分列；模块出口页留到第四步；`mitm.validate` 未接入，主机名页不标内核判定的无效项。
 - 验证：`concord_host::tests::a_real_core_reads_and_applies_the_modules`（真实内核、回环 HTTP：Loon / Stash / Surge 读取、规则与重写生效、远程文件成功与 404、脚本通知）、`mitm::reader::tests`、`mitm::runtime::tests::concord_is_named_the_modules_and_applies_them_itself`。真实窗口、真实网站的模块未测。
 
-待做：③ 抓包页其余查询条件与导出对齐；④ 证书弹层、模块出口页、“HTTPS 解密”节、`mitmRefused`；⑤ 收尾并删除自写代理。
+第三步，抓包记录（已完成）：
+- 查询条件：`src/http_ui.rs` 的条件补齐到 `HttpField` 六项（新增 `kind`）；失败与已改写按内核的 `status-class`、`rewritten` 判断。原版只用 `mitm.query` 的 `before` / `since` / `limit` 跟随，条件在本地筛选；`MitmFilter`、`facets`、`rate` 在 v0.9.7 界面中没有使用，因此不接。
+- 空列表：`httpCaptureHasNoHost` 时附说明（`HttpSegmentList.emptyDescription`）。
+- 导出：`src/mitm/export.rs` 与 `common/mitm_export.dart` 逐项对照，格式已一致；对齐了默认文件名、菜单与隐私提示文字、确认按钮（以动作命名）、记录已清除的提示。文件名里 IPv6 地址的冒号改为连字符（Windows 不允许），HAR 的 creator 为本程序名。
+- 详情数据：`mitm.exchange` 的 `reason`、`route` 与动作的 `module` 已显示；详情的分节样式、耗时条、所属连接和 `mitmActionDetail` 的动词留到第四步。
+- 验证：全部测试通过（含真实内核：主机、路径、类型、状态类别、改写标记、命中规则与 HAR 正文取自 `mitm.query` / `mitm.exchange` / `mitm.body`）；宽、窄窗口的条件对话框、空列表和隐私提示已看过离屏渲染。真实窗口、另存为对话框和真实网站未测。
+- 偏差：复制时正文被截断会附带提示，复制 Base64 也先确认隐私提示，原版都没有。
+
+待做：④ 交换详情按原版分节、证书弹层、模块出口页、“HTTPS 解密”节、`mitmRefused`；⑤ 收尾并删除自写代理。

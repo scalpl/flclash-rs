@@ -27,13 +27,15 @@ impl Detail {
             }
         };
         field("URL", &exchange.url);
-        field("原始 URL", &exchange.original_url);
+        if exchange.original_url != exchange.url {
+            field("原始 URL", &exchange.original_url);
+        }
         field("方法", &exchange.method);
         field("协议", &exchange.proto);
         field(
             "状态",
             &if exchange.status != 0 {
-                exchange.status.to_string()
+                format!("{} {}", exchange.status, exchange.reason).trim_end().to_owned()
             } else if exchange.pending {
                 "进行中".into()
             } else {
@@ -41,6 +43,15 @@ impl Detail {
             },
         );
         field("错误", &exchange.error);
+        if let Some(route) = &exchange.route {
+            let rule = if route.rule_payload.is_empty() || route.rule.is_empty() {
+                route.rule.clone()
+            } else {
+                format!("{}({})", route.rule, route.rule_payload)
+            };
+            field("规则", &rule);
+            field("代理链", &route.chains.iter().rev().map(String::as_str).collect::<Vec<_>>().join(" → "));
+        }
         field("创建时间", &exchange.start);
         if exchange.status != 0 {
             field("首字节耗时", &millis(exchange.ttfb));
@@ -61,6 +72,7 @@ impl Detail {
                 "url-rewrite" => "URL 重写",
                 "header-rewrite" => "头重写",
                 "body-rewrite" => "正文重写",
+                "request-body-mock" => "请求体替换",
                 "map-local" => "本地映射",
                 "script" => "脚本",
                 other => other,
@@ -71,7 +83,12 @@ impl Detail {
                 "answer" => "应答",
                 other => other,
             };
-            overview.push_str(&format!("{kind}  {phase}  {}\n", action.detail));
+            overview.push_str(&format!("{kind}  {phase}  {}", action.detail));
+            if !action.module.is_empty() {
+                overview.push_str("  ");
+                overview.push_str(&format!("来自 {}", action.module));
+            }
+            overview.push('\n');
         }
         Self {
             overview: bounded(overview),
@@ -132,11 +149,11 @@ mod tests {
         serde_json::from_value(serde_json::json!({
             "id":1,"start":"2026-11-18T00:00:00Z","method":"POST",
             "url":"https://example.invalid/changed","original-url":"https://example.invalid/original",
-            "proto":"HTTP/1.1","status":200,"ttfb":1100,"duration":1250,
+            "proto":"HTTP/1.1","status":200,"reason":"OK","route":{"rule":"DOMAIN","rule-payload":"example.invalid","chains":["香港 01","Proxy"]},"ttfb":1100,"duration":1250,
             "request-size":3,"response-size":4,
             "request-header":{"Content-Type":["text/plain"],"X-Repeated":["one","two"]},
             "response-header":{"Content-Type":["text/plain"]},
-            "actions":[{"kind":"map-local","phase":"response","detail":"fixture"}]
+            "actions":[{"kind":"map-local","phase":"response","detail":"fixture","module":"演示"}]
         })).unwrap()
     }
     #[test]
@@ -156,7 +173,9 @@ mod tests {
             .overview
             .contains("原始 URL：https://example.invalid/original"));
         assert!(view.overview.contains("首字节耗时：1.1 s"));
-        assert!(view.overview.contains("本地映射  响应  fixture"));
+        assert!(view.overview.contains("本地映射  响应  fixture  来自 演示"));
+        assert!(view.overview.contains("状态：200 OK"));
+        assert!(view.overview.contains("规则：DOMAIN(example.invalid)\n代理链：Proxy → 香港 01"));
         assert!(!view.overview.contains("X-Repeated"));
         assert!(view.request.contains("X-Repeated: one\nX-Repeated: two"));
         assert!(view.request.contains("\nreq\n"));

@@ -1548,10 +1548,6 @@ msgstr "Le premier profil restant est ensuite sélectionné."
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "C'est le dernier profil ; le supprimer arrête le noyau lancé par ce programme."
 
-#. app.slint:3547
-msgid "复制为 cURL（POSIX）"
-msgstr "Copier comme cURL (POSIX)"
-
 #. app.slint:3548
 msgid "复制请求"
 msgstr "Copier la requête"
@@ -1559,10 +1555,6 @@ msgstr "Copier la requête"
 #. app.slint:3549
 msgid "复制响应"
 msgstr "Copier la réponse"
-
-#. app.slint:3550
-msgid "复制响应正文"
-msgstr "Copier le corps de la réponse"
 
 #. app.slint:3551
 msgid "导出 HAR"
@@ -1679,14 +1671,6 @@ msgstr "Valide jusqu'au {}\n\nSHA-256\n{}"
 #. app.slint:3786
 msgid "移除证书"
 msgstr "Supprimer le certificat"
-
-#. app.slint:3789
-msgid "导出请求数据"
-msgstr "Exporter les données des requêtes"
-
-#. app.slint:3789
-msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
-msgstr "Les requêtes et réponses peuvent contenir des mots de passe, cookies, jetons et autres informations privées. Protégez ce que vous copiez ou exportez."
 
 #. app.slint:3789
 msgid "继续"
@@ -6380,10 +6364,6 @@ msgstr "Cette plateforme n'a pas encore de sélecteur de fichiers pour l'export 
 msgid "此平台尚未接入证书保存选择器"
 msgstr "Cette plateforme n'a pas encore de sélecteur d'enregistrement de certificat"
 
-#. platform.rs:345
-msgid "导出交换记录"
-msgstr "Exporter les échanges"
-
 #. platform.rs:351
 msgid "此平台尚未接入 HAR 保存选择器"
 msgstr "Cette plateforme n'a pas encore de sélecteur d'enregistrement HAR"
@@ -7576,7 +7556,6 @@ msgstr "Seul un noyau lancé par ce client peut être arrêté"
 msgid "停止内核失败"
 msgstr "L'arrêt du noyau a échoué"
 
-
 #. worker.rs:2084
 msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。助手服务未能启动内核"
 msgstr "Échec de l’autorisation TUN ; TUN n’est pas utilisé pendant cette session. Le service assistant n'a pas pu démarrer le noyau"
@@ -7676,10 +7655,6 @@ msgstr "Sens du corps invalide"
 #. worker.rs:2643
 msgid "MITM 代理未启动"
 msgstr "Le proxy MITM n'est pas en cours d'exécution"
-
-#. worker.rs:2644
-msgid "交换记录已被清理，请重新选择"
-msgstr "L'échange a été effacé ; choisissez à nouveau"
 
 #. worker.rs:2650
 msgid "无效的正文显示方式"
@@ -9984,3 +9959,27 @@ msgstr "Le déchiffrement HTTPS n’est pas lancé"
 #. worker.rs:7708
 msgid "脚本 {}\n{}"
 msgstr "Script {}\n{}"
+
+#. app.slint:4369
+msgid "复制为 cURL"
+msgstr "Copier en cURL"
+
+#. app.slint:4372
+msgid "复制响应体"
+msgstr "Copier le corps de la réponse"
+
+#. app.slint:4695
+msgid "包含隐私信息"
+msgstr "Contient des données privées"
+
+#. app.slint:4695
+msgid "请求里可能有 Cookie、令牌、密码和表单内容，分享前请确认内容和对象。"
+msgstr "Une requête peut contenir des cookies, des jetons, des mots de passe et le contenu de formulaires. Vérifiez ce que vous partagez, et avec qui."
+
+#. http_ui.rs:416
+msgid "在“主机名”中添加主机后才会记录。"
+msgstr "Rien n’est enregistré tant qu’aucun hôte n’est ajouté dans Nom d’hôte."
+
+#. mitm/detail.rs:89
+msgid "来自 {}"
+msgstr "De {}"

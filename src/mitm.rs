@@ -368,6 +368,18 @@ pub struct MitmExchangeSummary {
     pub response_size: i64,
     #[serde(default)]
     pub error: String,
+    #[serde(default)]
+    pub host: String,
+    #[serde(default)]
+    pub path: String,
+    /// `1xx` to `5xx`, `failed` or `pending`; empty when not told.
+    #[serde(default)]
+    pub status_class: String,
+    /// What the response holds, by `content_kind`.
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub rewritten: bool,
     /// MitmExchangeSummary.actionKinds: each kind of rewrite applied, in order.
     #[serde(default)]
     pub action_kinds: Vec<String>,
@@ -381,6 +393,27 @@ pub struct MitmExchangeSummary {
     /// The connection it went out on, as Concord numbers it.
     #[serde(default)]
     pub connection_id: Option<u64>,
+}
+
+/// What a response holds, read from its `Content-Type`, as Concord's
+/// `ContentKind` names it.
+pub fn content_kind(content_type: &str) -> &'static str {
+    let mime = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let (top, sub) = mime.split_once('/').unwrap_or((&mime, ""));
+    match (top, sub) {
+        (_, "json") => "json",
+        (_, sub) if sub.ends_with("+json") => "json",
+        ("text", "html") | ("application", "xhtml+xml") => "html",
+        ("text" | "application", "javascript" | "ecmascript" | "x-javascript" | "x-ecmascript") => "script",
+        ("text", "css") => "css",
+        ("image", _) => "image",
+        ("font", _) | ("application", "vnd.ms-fontobject") => "font",
+        ("application", sub) if sub.starts_with("font-") || sub.starts_with("x-font-") => "font",
+        ("audio" | "video", _) => "media",
+        ("text", _) | ("application", "xml") => "text",
+        (_, sub) if sub.ends_with("+xml") => "text",
+        _ => "other",
+    }
 }
 
 /// What answered an exchange without the origin, read from its actions.
@@ -415,6 +448,19 @@ pub struct MitmAction {
     pub phase: String,
     #[serde(default)]
     pub detail: String,
+    /// The module whose line it was, where the core tells.
+    #[serde(default)]
+    pub module: String,
+}
+
+/// models/core.dart:MitmRoute: the rule that decided a request and the chain
+/// it left through, exit first.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", default)]
+pub struct MitmRoute {
+    pub rule: String,
+    pub rule_payload: String,
+    pub chains: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -439,6 +485,8 @@ pub struct MitmExchange {
     #[serde(default)]
     pub status: i64,
     #[serde(default)]
+    pub reason: String,
+    #[serde(default)]
     pub request_size: i64,
     #[serde(default)]
     pub response_size: i64,
@@ -452,6 +500,8 @@ pub struct MitmExchange {
     pub response_header: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub actions: Vec<MitmAction>,
+    #[serde(default)]
+    pub route: Option<MitmRoute>,
     #[serde(default)]
     pub app: Option<MitmApp>,
 }

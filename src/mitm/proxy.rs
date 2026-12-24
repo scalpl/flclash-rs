@@ -902,7 +902,7 @@ impl Rewriting {
         let source = match std::fs::read_to_string(&rule.path) {
             Ok(source) => source,
             Err(_) => {
-                self.actions.push(MitmAction { kind: "script".into(), phase: phase.into(), detail: format!("{}：无法读取脚本文件", rule.name) });
+                self.actions.push(MitmAction { kind: "script".into(), phase: phase.into(), detail: format!("{}：无法读取脚本文件", rule.name), module: String::new() });
                 return None;
             }
         };
@@ -927,7 +927,7 @@ impl Rewriting {
             Some(error) => format!("{}：{}", rule.name, error.lines().next().unwrap_or("")),
             None => rule.name.clone(),
         };
-        self.actions.push(MitmAction { kind: "script".into(), phase: phase.into(), detail });
+        self.actions.push(MitmAction { kind: "script".into(), phase: phase.into(), detail, module: String::new() });
         output.done
     }
 
@@ -2117,6 +2117,7 @@ impl ExchangeStart {
                 original_url: self.original_url,
                 proto: "HTTP/1.1".into(),
                 status: status as i64,
+                reason: String::new(),
                 request_size,
                 response_size,
                 error: error.to_string(),
@@ -2124,6 +2125,7 @@ impl ExchangeStart {
                 request_header: self.request_header,
                 response_header: header_map(headers),
                 actions: self.actions,
+                route: None,
                 app: self.app,
             },
             request_body: self.request,
@@ -2332,6 +2334,11 @@ impl Capture {
                     request_size: detail.request_size,
                     response_size: detail.response_size,
                     error: detail.error.clone(),
+                    host: crate::http_ui::host_of(&detail.url),
+                    path: crate::http_ui::path_of(&detail.url),
+                    status_class: String::new(),
+                    kind: super::content_kind(super::body::header_value(&detail.response_header, "Content-Type")).into(),
+                    rewritten: !detail.actions.is_empty(),
                     app: detail.app.clone(),
                     answer: super::answer_of(&detail.actions),
                     connection_id: None,

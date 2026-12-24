@@ -1488,7 +1488,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         if action == "mitm-export" {
             if let Some(window) = weak.upgrade() {
-                match platform::choose_mitm_export() {
+                match platform::choose_mitm_export(&mitm::export::har_name(&a, &c)) {
                     Ok(Some(path)) => send(
                         &tx,
                         Command::Tool(action.into(), vec![a.into(), path]),
@@ -2090,6 +2090,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_page(3);
                     window.invoke_navigate(3);
                 } else if let Ok(mut h) = http_segment.try_borrow_mut() {
+                    h.no_host = s.mitm_capture_no_host;
                     h.accept(&window, s.http_exchanges);
                 }
             } else if window.get_page() == 16 {

@@ -1548,10 +1548,6 @@ msgstr "삭제 후 남은 첫 번째 프로필이 선택됩니다."
 msgid "这是最后一份配置，删除后会停止本程序启动的内核。"
 msgstr "마지막 프로필입니다. 삭제하면 이 프로그램이 시작한 코어가 중지됩니다."
 
-#. app.slint:3547
-msgid "复制为 cURL（POSIX）"
-msgstr "cURL(POSIX)로 복사"
-
 #. app.slint:3548
 msgid "复制请求"
 msgstr "요청 복사"
@@ -1559,10 +1555,6 @@ msgstr "요청 복사"
 #. app.slint:3549
 msgid "复制响应"
 msgstr "응답 복사"
-
-#. app.slint:3550
-msgid "复制响应正文"
-msgstr "응답 본문 복사"
 
 #. app.slint:3551
 msgid "导出 HAR"
@@ -1679,14 +1671,6 @@ msgstr "유효 기간 {}\n\nSHA-256\n{}"
 #. app.slint:3786
 msgid "移除证书"
 msgstr "인증서 제거"
-
-#. app.slint:3789
-msgid "导出请求数据"
-msgstr "요청 데이터 내보내기"
-
-#. app.slint:3789
-msgid "请求与响应可能包含密码、Cookie、令牌和其它私人信息。复制或导出后请妥善保管。"
-msgstr "요청과 응답에는 비밀번호, 쿠키, 토큰 등 개인 정보가 포함될 수 있습니다. 복사하거나 내보낸 내용은 안전하게 보관하세요."
 
 #. app.slint:3789
 msgid "继续"
@@ -6380,10 +6364,6 @@ msgstr "이 플랫폼에는 아직 로그 내보내기 파일 선택기가 없�
 msgid "此平台尚未接入证书保存选择器"
 msgstr "이 플랫폼에는 아직 인증서 저장 선택기가 없습니다"
 
-#. platform.rs:345
-msgid "导出交换记录"
-msgstr "교환 내보내기"
-
 #. platform.rs:351
 msgid "此平台尚未接入 HAR 保存选择器"
 msgstr "이 플랫폼에는 아직 HAR 저장 선택기가 없습니다"
@@ -7576,7 +7556,6 @@ msgstr "이 클라이언트가 시작한 코어만 중지할 수 있습니다"
 msgid "停止内核失败"
 msgstr "코어 중지 실패"
 
-
 #. worker.rs:2084
 msgid "虚拟网卡授权失败，本次运行不使用虚拟网卡。助手服务未能启动内核"
 msgstr "TUN 권한 부여에 실패했습니다. 이번 실행에서는 TUN을 사용하지 않습니다. 헬퍼 서비스가 코어를 시작하지 못했습니다"
@@ -7676,10 +7655,6 @@ msgstr "본문 방향이 잘못되었습니다"
 #. worker.rs:2643
 msgid "MITM 代理未启动"
 msgstr "MITM 프록시가 실행 중이 아닙니다"
-
-#. worker.rs:2644
-msgid "交换记录已被清理，请重新选择"
-msgstr "교환이 지워졌습니다. 다시 선택하세요"
 
 #. worker.rs:2650
 msgid "无效的正文显示方式"
@@ -9984,3 +9959,27 @@ msgstr "HTTPS 복호화가 실행 중이 아닙니다"
 #. worker.rs:7708
 msgid "脚本 {}\n{}"
 msgstr "스크립트 {}\n{}"
+
+#. app.slint:4369
+msgid "复制为 cURL"
+msgstr "cURL로 복사"
+
+#. app.slint:4372
+msgid "复制响应体"
+msgstr "응답 본문 복사"
+
+#. app.slint:4695
+msgid "包含隐私信息"
+msgstr "개인 정보 포함"
+
+#. app.slint:4695
+msgid "请求里可能有 Cookie、令牌、密码和表单内容，分享前请确认内容和对象。"
+msgstr "요청에는 쿠키, 토큰, 비밀번호, 양식 내용이 담길 수 있습니다. 공유할 내용과 대상을 확인하세요."
+
+#. http_ui.rs:416
+msgid "在“主机名”中添加主机后才会记录。"
+msgstr "호스트 이름에 호스트를 추가할 때까지 아무것도 기록되지 않습니다."
+
+#. mitm/detail.rs:89
+msgid "来自 {}"
+msgstr "{}에서"

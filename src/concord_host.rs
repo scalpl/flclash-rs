@@ -1416,6 +1416,13 @@ mod tests {
         let (exchange, _, body) = feed.snapshot(row.id).unwrap();
         assert_eq!(crate::mitm::base64::decode(&body.data), b"origin", "{exchange:?}");
         assert!(rows.iter().any(|r| r.url.contains("/blocked") && r.answer == "reject"), "{rows:?}");
+        // HttpField.kind and the rest the filters read come from the core.
+        assert_eq!((row.host.as_str(), row.path.as_str(), row.kind.as_str(), row.status_class.as_str(), row.rewritten), ("mitm.test", "/page?q=1", "text", "2xx", false));
+        assert!(rows.iter().any(|r| r.url.contains("/blocked") && r.rewritten), "{rows:?}");
+        assert_eq!(exchange.reason, "OK");
+        assert_eq!(exchange.route.as_ref().map(|r| r.rule.to_ascii_uppercase()).as_deref(), Some("MATCH"), "{exchange:?}");
+        let har: Value = serde_json::from_str(&crate::mitm::export::har(&exchange, None, Some(&body), "test")).unwrap();
+        assert_eq!(har["log"]["entries"][0]["response"]["content"]["text"], "origin");
 
         // hostCredential: the origin's own certificate comes through.
         let own = host.client.host_credential().unwrap().to_owned();

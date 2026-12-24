@@ -6120,6 +6120,10 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         url: url.into(),
         status,
         response_size: 1200 * id,
+        host: crate::http_ui::host_of(url),
+        path: crate::http_ui::path_of(url),
+        kind: if url.ends_with(".js") { "script" } else { "json" }.into(),
+        rewritten: !kinds.is_empty(),
         action_kinds: kinds.iter().map(|k| k.to_string()).collect(),
         ..Default::default()
     };
@@ -6143,8 +6147,24 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     press(1020.0, 228.0, Left);
     frame(&app, &surface, dir, "connections-http-menu-limit")?;
     press(600.0, 600.0, Left);
+    press(1138.0, 154.0, Left);
+    http.event(&app, "draft", "kind:contains", "");
+    frame(&app, &surface, dir, "connections-http-condition-form")?;
+    surface.set_size(PhysicalSize::new(380, 740));
+    frame(&app, &surface, dir, "connections-http-condition-form-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
     http.event(&app, "status", "rewritten", "");
     frame(&app, &surface, dir, "connections-http-rewritten")?;
+    {
+        let mut empty = crate::http_ui::Controller::new();
+        empty.no_host = true;
+        empty.accept(&app, Some(Default::default()));
+        frame(&app, &surface, dir, "connections-http-no-host")?;
+        surface.set_size(PhysicalSize::new(380, 740));
+        frame(&app, &surface, dir, "connections-http-no-host-narrow")?;
+        surface.set_size(PhysicalSize::new(1176, 816));
+    }
     http.event(&app, "status", "all", "");
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "connections-http-narrow")?;

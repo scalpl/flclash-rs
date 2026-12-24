@@ -33,6 +33,14 @@ pub fn save(path: &std::path::Path, text: &str) -> anyhow::Result<()> {
     result
 }
 
+/// _exportHar: the name offered to save under, with nothing a file name
+/// cannot hold, as an IPv6 address would.
+pub fn har_name(id: &str, url: &str) -> String {
+    let host = url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_owned)).unwrap_or_default();
+    let host = host.trim_matches(['[', ']']).replace(':', "-");
+    format!("{}-{id}.har", if host.is_empty() { "FlClash RS" } else { &host })
+}
+
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
@@ -228,6 +236,12 @@ mod tests {
             data: base64::encode(bytes),
             ..Default::default()
         }
+    }
+    #[test]
+    fn a_har_is_named_by_host_and_id() {
+        assert_eq!(har_name("7", "https://api.example.com:8443/a"), "api.example.com-7.har");
+        assert_eq!(har_name("8", "https://[::1]/a"), "--1-8.har");
+        assert_eq!(har_name("9", "nonsense"), "FlClash RS-9.har");
     }
     #[test]
     fn raw_and_curl_follow_the_original_text_binary_and_quoting_rules() {

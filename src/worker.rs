@@ -249,6 +249,7 @@ pub struct Snapshot {
     pub mitm_not_after: String,
     /// _MitmCaptureView's footers.
     pub mitm_capture_footer: String,
+    pub mitm_capture_no_host: bool,
     pub mitm_capture_limit_desc: String,
     pub mitm_ca_path: String,
     pub mitm_trusted: bool,
@@ -2625,6 +2626,11 @@ impl Worker {
         Ok(())
     }
 
+    /// httpCaptureHasNoHost: no listed host and no module to list one.
+    fn capture_has_no_host(&self) -> bool {
+        self.settings.mitm.hostname.iter().all(|l| l.starts_with('-')) && !self.mitm_modules.view().modules.iter().any(|m| m.enabled)
+    }
+
     fn mitm_pem(&self) -> Option<String> {
         std::fs::read_to_string(self.store.dir.join("mitm/ca.pem")).ok()
     }
@@ -3107,7 +3113,7 @@ impl Worker {
                     _ => bail!("无效的正文方向"),
                 };
                 let capture = self.mitm_feed().context("HTTPS 解密未启动")?;
-                let (exchange, request, reply) = capture.snapshot(id).context("交换记录已被清理，请重新选择")?;
+                let (exchange, request, reply) = capture.snapshot(id).context(crate::mitm::detail::CLEARED_MESSAGE)?;
                 let sequence = self.mitm_body_sequence.wrapping_add(1).max(1);
                 let mut view = crate::mitm::hex::View::new(sequence, &exchange, if response {&reply} else {&request}, response)?;
                 view.show_content = match args.get(2).map(String::as_str).unwrap_or("") {
@@ -3136,7 +3142,7 @@ impl Worker {
                 let kind = args.get(1).map(String::as_str).unwrap_or("");
                 let target = args.get(2).filter(|s| !s.is_empty()).map(|s| s.parse::<i64>()).transpose().context("无效的模块 ID")?;
                 let capture = self.mitm_feed().context("HTTPS 解密未启动")?;
-                let (exchange, _, response) = capture.snapshot(id).context("交换记录已被清理，请重新选择")?;
+                let (exchange, _, response) = capture.snapshot(id).context(crate::mitm::detail::CLEARED_MESSAGE)?;
                 if let Some(line) = self.mitm_modules.rule(target, kind, &exchange, Some(&response))? {
                     self.clipboard_text = line;
                     self.clipboard_revision = self.clipboard_revision.wrapping_add(1);
@@ -3149,7 +3155,7 @@ impl Worker {
                 let capture = self.mitm_feed().context("HTTPS 解密未启动")?;
                 let (exchange, request, response) = capture
                     .snapshot(id)
-                    .context("交换记录已被清理，请重新选择")?;
+                    .context(crate::mitm::detail::CLEARED_MESSAGE)?;
                 let request = (exchange.request_size != 0 && !exchange.pending).then_some(request);
                 let response =
                     (exchange.response_size != 0 && !exchange.pending).then_some(response);
@@ -7512,7 +7518,7 @@ impl Worker {
             failures: self.connection_log.failed_count(),
             enabled,
             http: captured.as_deref().map(crate::capture_overview::http_quality),
-            rewritten: captured.as_deref().map_or(0, |c| c.iter().filter(|e| !e.action_kinds.is_empty()).count()),
+            rewritten: captured.as_deref().map_or(0, |c| c.iter().filter(|e| e.rewritten).count()),
             dns: self.history.dns_quality(),
             recent: crate::capture_overview::Recent::of(self.connection_log.iter().rev()),
         }))
@@ -8297,11 +8303,8 @@ impl Worker {
                 .unwrap_or_default(),
             mitm_fingerprint: self.mitm_certificate.as_ref().map(|c| c.fingerprint.clone()).unwrap_or_default(),
             mitm_subject: self.mitm_certificate.as_ref().map(|c| c.subject.clone()).unwrap_or_default(),
-            mitm_capture_footer: if self.settings.mitm.enable
-                && self.settings.mitm.capture
-                && self.settings.mitm.hostname.iter().all(|l| l.starts_with('-'))
-                && !self.mitm_modules.view().modules.iter().any(|m| m.enabled)
-            {
+            mitm_capture_no_host: self.capture_has_no_host(),
+            mitm_capture_footer: if self.settings.mitm.enable && self.settings.mitm.capture && self.capture_has_no_host() {
                 "未列出任何主机，不会记录内容。请在 MITM 的“主机名”中添加。".into()
             } else {
                 "记录“主机名”中列出的主机的请求，在交换记录中查看。记录只保存在内存中。".into()

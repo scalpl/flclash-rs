@@ -380,7 +380,7 @@ export component ConnectionsView inherits Rectangle {
     in property <string> detail-down; in property <string> detail-up; in property <string> detail-down-speed; in property <string> detail-up-speed;
     property <int> detail-tab;
     in property <bool> detail-active;
-    in property <string> empty-text;
+    in property <string> empty-text; in property <string> empty-hint;
     in property <bool> searching;
     in property <bool> following:true;
     in property <bool> dark;
@@ -462,8 +462,9 @@ export component ConnectionsView inherits Rectangle {
             Text {text:@tr("回到最新");color:root.accent;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
             Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{list.content-y=0px;root.event("follow","","");}}
         }
-        if root.rows.length == 0: Rectangle {vertical-stretch:1;
-            Text {text:I18n.t(root.empty-text);color:root.muted;horizontal-alignment:center;vertical-alignment:center;wrap:word-wrap;font-size: 14px * Appearance.text-scale;}
+        if root.rows.length == 0: VerticalLayout {vertical-stretch:1;alignment:center;spacing:6px;
+            Text {text:I18n.t(root.empty-text);color:root.muted;horizontal-alignment:center;wrap:word-wrap;font-size: 14px * Appearance.text-scale;}
+            if root.empty-hint != "": Text {text:I18n.t(root.empty-hint);color:root.muted;horizontal-alignment:center;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}
         }
         // RecordFeedView: FloatingScrollbar whose hint is the record's time.
         list-box := Rectangle {vertical-stretch:1;visible:root.rows.length > 0;
@@ -633,8 +634,12 @@ export component ConnectionsView inherits Rectangle {
             FocusScope {focus-on-tab-navigation:false;key-pressed(e)=>{if e.text == Key.Escape {form.close();return accept;}return reject;}
             form-body := VerticalLayout {padding:20px;spacing:12px;
                 Text {text:@tr("添加条件");color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;}
-                HorizontalLayout {spacing:6px;
-                    for f in root.fields: Rectangle {height:32px;border-radius:16px;background:f.key == root.form-field ? root.chosen : root.raised;
+                // A narrow window has no room for six names in one row.
+                Rectangle {
+                    property <int> columns:self.width < 390px && root.fields.length > 4 ? 3 : max(1,root.fields.length);
+                    height:ceil(root.fields.length / self.columns) * 38px - 6px;
+                    for f[i] in root.fields: Rectangle {width:(parent.width - (parent.columns - 1) * 6px) / parent.columns;height:32px;border-radius:16px;
+                        x:mod(i,parent.columns) * (self.width + 6px);y:floor(i / parent.columns) * 38px;background:f.key == root.form-field ? root.chosen : root.raised;
                         Text {text:I18n.t(f.label);color:f.key == root.form-field ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
                         Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.form-field=f.key;root.event("draft",root.form-field + ":" + root.form-operator,root.form-value);}}
                         accessible-role:radio-button;accessible-label:f.label;accessible-checked:f.key == root.form-field;}
