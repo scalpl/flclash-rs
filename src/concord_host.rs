@@ -755,11 +755,10 @@ mod windows {
             }
         };
         let open_connections = |snapshot: &Value| {
-            for info in snapshot["connections"].as_array().into_iter().flatten() {
-                if let Some(event) = request_event(info) {
-                    send("request", event);
-                }
-            }
+            let infos = snapshot["connections"].as_array().into_iter().flatten();
+            let mut opened: Vec<Value> = infos.filter_map(request_event).collect();
+            crate::connection_owner::fill(opened.iter_mut());
+            opened.into_iter().for_each(|event| send("request", event));
         };
         open_connections(&streams.connections.snapshot);
         route(&streams.route.snapshot);
@@ -770,9 +769,10 @@ mod windows {
                 match event {
                     WatchEvent::Batch { data, .. } => {
                         for delta in &data {
-                            for (kind, event) in connection_events(delta) {
-                                send(kind, event);
-                            }
+                            let mut events = connection_events(delta);
+                            let opened = events.iter_mut().filter(|(kind, _)| *kind == "request");
+                            crate::connection_owner::fill(opened.map(|(_, event)| event));
+                            events.into_iter().for_each(|(kind, event)| send(kind, event));
                         }
                     }
                     WatchEvent::Resync => {
@@ -1176,13 +1176,14 @@ mod tests {
         // A connection through the mixed port to a local server is reported.
         let target = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = target.local_addr().unwrap().port();
-        let _ = std::net::TcpStream::connect(("127.0.0.1", mixed)).and_then(|mut s| {
+        // Held open: a closed one no longer has an owner to look up.
+        let _held = std::net::TcpStream::connect(("127.0.0.1", mixed)).and_then(|mut s| {
             use std::io::{Read, Write};
             write!(s, "CONNECT 127.0.0.1:{port} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n")?;
             s.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
             let mut reply = [0u8; 64];
             assert!(s.read(&mut reply)? > 0);
-            Ok(())
+            Ok(s)
         });
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let mut kinds = Vec::new();
@@ -1190,6 +1191,9 @@ mod tests {
             if let Ok(event) = host.events.recv_timeout(std::time::Duration::from_millis(200)) {
                 if event.kind == "request" {
                     assert_eq!(event.data["metadata"]["destinationPort"], port, "{}", event.data);
+                    // No process rule asked the core for it; connection_owner did.
+                    let exe = std::env::current_exe().unwrap();
+                    assert_eq!(event.data["metadata"]["process"], exe.file_name().unwrap().to_str().unwrap());
                 }
                 kinds.push(event.kind);
             }

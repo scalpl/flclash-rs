@@ -156,7 +156,7 @@ pub fn process_name(path: &str) -> &str {
     path.rsplit(['\\', '/'])
         .next()
         .filter(|s| !s.is_empty())
-        .unwrap_or("未知进程")
+        .unwrap_or("—")
 }
 pub fn from_connection(c: &Value, up_speed: &str, down_speed: &str) -> RequestRow {
     let m = &c["metadata"];

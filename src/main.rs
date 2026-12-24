@@ -48,6 +48,7 @@ mod flags;
 mod connection_detail;
 mod connection_filter;
 mod connection_log;
+mod connection_owner;
 mod history;
 mod ports;
 mod helper_client;

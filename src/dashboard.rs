@@ -20,9 +20,12 @@ pub fn date(seconds: u64) -> String {
         })
         .unwrap_or_default()
 }
+/// connections_table.dart _Source: a name the core could not give is "—"
+/// beside a "?".
 pub fn initial(process: &str) -> String {
     process
         .chars()
+        .filter(|c| *c != '—')
         .next()
         .map(|c| c.to_uppercase().to_string())
         .unwrap_or_else(|| "?".into())
@@ -92,6 +95,11 @@ pub fn live(connections: &serde_json::Value) -> Vec<FeedRow> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn a_connection_without_a_process_reads_as_upstream() {
+        assert_eq!(crate::requests::process_name(""), "—");
+        assert_eq!((initial("—"), initial("svchost.exe")), ("?".into(), "S".into()));
+    }
     #[test]
     fn group_summary_uses_url_scoped_selected_routes_and_unicode_monograms() {
         let all = json!({"A":{"all":["n"],"now":"n","testUrl":"https://a.invalid/"},"B":{"all":["n"],"now":"n","testUrl":"https://b.invalid/"},"Alias":{"all":["A"],"now":"A"},"Empty":{"all":[]},"n":{"type":"Shadowsocks"}});
