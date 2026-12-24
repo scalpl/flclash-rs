@@ -455,33 +455,7 @@ impl Controller {
             .iter()
             .rev()
             .filter(|t| t.dns_queries.contains(&q.id))
-            .map(|t| {
-                let field = |key: &str| t.metadata[key].as_str().unwrap_or("");
-                let process = field("process");
-                let lifetime = crate::connections_ui::lifetime_text(t, now);
-                // RelatedConnectionRow: a failure stands alone, else the
-                // address, the node and how long it has run.
-                let (text, chips) = match &t.failure {
-                    Some(f) => (String::new(), vec![label(crate::connections_ui::failure_label(f.kind), true)]),
-                    None => {
-                        let state = crate::i18n::t(if t.is_active() { "活动" } else { "已关闭" });
-                        let node = t.chains.first().filter(|n| !n.is_empty()).map(|n| label(n, false));
-                        (
-                            crate::connections_ui::endpoint(field("destinationIP"), &crate::connections_ui::port(t, "destinationPort")),
-                            node.into_iter().chain([label(&format!("{state} {lifetime}"), false)]).collect(),
-                        )
-                    }
-                };
-                let row = ConnRow {
-                    id: t.id.as_str().into(),
-                    letter: crate::connections_ui::well_letter(t).into(),
-                    title: if process.is_empty() { field("host") } else { process }.into(),
-                    text: text.into(),
-                    chips: model(chips),
-                    ..Default::default()
-                };
-                self.icons.put(t, row)
-            })
+            .map(|t| self.icons.put(t, crate::connections_ui::related_row(t, now)))
             .collect();
         w.set_dns_detail_related(model(related));
         let mut fields = vec![("记录类型", q.kind.clone())];

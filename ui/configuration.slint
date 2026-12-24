@@ -266,6 +266,24 @@ export component ProxyFormRowView inherits Rectangle {
 // dialog, recommended icons and the sets) and icon_sets.dart
 // _IconSetPreviewView (one set's icons) share this panel; IconPicker holds
 // what Rust laid out for it.
+/// _OutboundSheet for an exit: 默认 with where it goes, then the outbounds.
+export component ExitOptions inherits ListView {
+    in property <[ConfigurationExitOption]> options;in property <string> current;in property <string> default-target;
+    callback picked(string);
+    for option in root.options: Rectangle {height:option.header!="" ? 80px : 50px;
+        if option.header!="": Text {x:12px;y:4px;height:26px;text:I18n.t(option.header);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
+        Rectangle {y:parent.height - 50px;height:48px;border-radius:12px;background:option.value==root.current ? Colors.selected : option-touch.has-hover ? Colors.side : transparent;
+            HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
+                VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
+                    Label {text:option.value=="" ? @tr("默认") : option.label;}
+                    if (option.value=="" ? root.default-target : option.subtitle)!="": Label {text:I18n.t(option.value=="" ? root.default-target : option.subtitle);font-size: 12px * Appearance.text-scale;color:Colors.muted;}
+                }
+                if option.value==root.current: Image {y:(parent.height - 20px) / 2;width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}
+            }
+            option-touch:=Press { round: parent.border-radius;enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.picked(option.value);}}
+        }
+    }
+}
 /// added_rules.dart ExitsSection._buildExit: an exit, where its default
 /// goes and the modules using it, and the target picked for it.
 component ExitRowView inherits Rectangle {
@@ -1135,19 +1153,8 @@ export component ConfigurationView inherits Rectangle {
                     target-touch:=Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.draft-target=option.value;root.draft-target-label=option.value;root.draft-exit=option.exit;root.draft-new-exit=false;root.exit-visible=false;Sheets.leave("exit-picker");}}
                 }
             }}
-            if !root.exit-for-rule: ListView {vertical-stretch:1;for option in root.exit-options: Rectangle {height:option.header!="" ? 80px : 50px;
-                if option.header!="": Text {x:12px;y:4px;height:26px;text:I18n.t(option.header);font-size: 12px * Appearance.text-scale;color:Colors.muted;vertical-alignment:center;}
-                Rectangle {y:parent.height - 50px;height:48px;border-radius:12px;background:option.value==root.exit-current ? Colors.selected : option-touch.has-hover ? Colors.side : transparent;
-                    HorizontalLayout {padding-left:12px;padding-right:12px;spacing:8px;
-                        VerticalLayout {alignment:center;horizontal-stretch:1;spacing:2px;
-                            Label {text:option.value=="" ? @tr("默认") : option.label;}
-                            if (option.value=="" ? root.exit-default : option.subtitle)!="": Label {text:I18n.t(option.value=="" ? root.exit-default : option.subtitle);font-size: 12px * Appearance.text-scale;color:Colors.muted;}
-                        }
-                        if option.value==root.exit-current: Image {y:(parent.height - 20px) / 2;width:20px;height:20px;source:@image-url("icons/check.svg");colorize:Colors.accent;}
-                    }
-                    option-touch:=Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.request("exit-target",root.exit-name,option.value,"","");root.exit-visible=false;Sheets.leave("exit-picker");}}
-                }
-            }}
+            if !root.exit-for-rule: ExitOptions {vertical-stretch:1;options:root.exit-options;current:root.exit-current;default-target:root.exit-default;enabled:!root.busy;
+                picked(value)=>{root.request("exit-target",root.exit-name,value,"","");root.exit-visible=false;Sheets.leave("exit-picker");}}
         }}
         BannerLayer { }
     }

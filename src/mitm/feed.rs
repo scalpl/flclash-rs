@@ -114,12 +114,22 @@ impl Feed {
         }
     }
 
+    /// The request alone, without reading its bodies.
+    pub fn exchange(&self, id: i64) -> Option<MitmExchange> {
+        match self {
+            Self::Own { capture, .. } => capture.exchange(id),
+            Self::Core(feed) => {
+                let reply = (feed.call)("mitm.exchange", json!({"id": id})).ok()?;
+                serde_json::from_value(reply["result"].clone()).ok()
+            }
+        }
+    }
+
     pub fn snapshot(&self, id: i64) -> Option<(MitmExchange, MitmBody, MitmBody)> {
         match self {
             Self::Own { capture, .. } => capture.snapshot(id),
             Self::Core(feed) => {
-                let reply = (feed.call)("mitm.exchange", json!({"id": id})).ok()?;
-                let exchange: MitmExchange = serde_json::from_value(reply["result"].clone()).ok()?;
+                let exchange = self.exchange(id)?;
                 let side = |size: i64, response| if size > 0 { feed.body(id, response).unwrap_or_default() } else { MitmBody::default() };
                 let request = side(exchange.request_size, false);
                 let response = side(exchange.response_size, true);

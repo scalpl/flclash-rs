@@ -187,6 +187,32 @@ pub(crate) fn well_letter(t: &Tracker) -> String {
     name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
 }
 
+/// RelatedConnectionRow: a failure stands alone, else the address, the node
+/// and how long it has run.
+pub(crate) fn related_row(t: &Tracker, now: DateTime<Utc>) -> ConnRow {
+    let label = |text: &str, error: bool| crate::ConnLabel { text: text.into(), error };
+    let process = meta(t, "process");
+    let (text, chips) = match &t.failure {
+        Some(f) => (String::new(), vec![label(failure_label(f.kind), true)]),
+        None => {
+            let state = crate::i18n::t(if t.is_active() { "活动" } else { "已关闭" });
+            let node = t.chains.first().filter(|n| !n.is_empty()).map(|n| label(n, false));
+            (
+                endpoint(meta(t, "destinationIP"), &port(t, "destinationPort")),
+                node.into_iter().chain([label(&format!("{state} {}", lifetime_text(t, now)), false)]).collect(),
+            )
+        }
+    };
+    ConnRow {
+        id: t.id.as_str().into(),
+        letter: well_letter(t).into(),
+        title: if process.is_empty() { meta(t, "host") } else { process }.into(),
+        text: text.into(),
+        chips: model(chips),
+        ..Default::default()
+    }
+}
+
 /// The icon files read so far, by path.
 #[derive(Default)]
 pub(crate) struct AppIcons {
@@ -478,6 +504,9 @@ impl Controller {
         w.set_conn_http_empty(requests.empty.into());
         w.set_conn_http_hint(requests.hint.into());
         w.set_conn_http_footer(requests.footer.into());
+        let change = selected.and_then(|t| crate::mitm::host_change::of(&t.metadata, context.hostname.as_deref()));
+        w.set_conn_host_change(change.map(|c| c.title).unwrap_or("").into());
+        w.set_conn_refused(selected.is_some_and(|t| t.metadata["mitmRefused"].as_bool() == Some(true)));
         w.set_conn_addresses(d::info_rows(selected.map(d::addresses).unwrap_or_default()));
         let failure = selected.and_then(|t| t.failure.as_ref());
         w.set_conn_failure_title(failure.map(|f| failure_label(f.kind)).unwrap_or("").into());
@@ -634,6 +663,17 @@ impl Controller {
                 if let Some(t) = self.tracker(a) {
                     sink(Effect::Copy(endpoint(meta(t, "destinationIP"), &port(t, "destinationPort"))));
                 }
+            }
+            // applyMitmHostChange asks first.
+            "mitm-host" => {
+                let selected = self.selected.as_ref().and_then(|id| self.tracker(id));
+                if let Some(change) = selected.and_then(|t| crate::mitm::host_change::of(&t.metadata, self.context.hostname.as_deref())) {
+                    w.set_mitm_host_change_title(change.title.into());
+                    w.set_mitm_host_change_tip(change.tip.into());
+                    w.set_mitm_host_change_lines(change.hostname.join("\n").into());
+                    w.invoke_open_mitm_host_change();
+                }
+                return;
             }
             "copy-text" => sink(Effect::Copy(a.into())),
             "copy-summary" => {

@@ -41,7 +41,7 @@ impl Item {
             elapsed: if summary.pending {
                 "进行中".into()
             } else {
-                super::detail::millis(summary.duration)
+                crate::http_ui::millis_text(summary.duration)
             },
             failed,
         }

@@ -1,5 +1,7 @@
 # MITM 交换详情标签移植
 
+> 2026-12-24 起三个标签改按 v0.9.7 `mitm_exchange_detail.dart` 分节显示，见 [UPSTREAM_SYNC.md](../../UPSTREAM_SYNC.md) 的“MITM 改用 Concord”第四步。以下为改动前的记录。
+
 参考提交：`be84736605527034689c95bf27828ff27d912c5e`。
 原版：`lib/features/connection/mitm_exchanges.dart` 的 `_MitmExchangeDetail`、`_MitmSideView`，以及 `detail_tabs.dart`。
 

@@ -9983,3 +9983,135 @@ msgstr "「ホスト名」にホストを追加するまで何も記録されま
 #. mitm/detail.rs:89
 msgid "来自 {}"
 msgstr "{} から"
+
+#. app.slint:2117
+msgid "未生成"
+msgstr "未生成"
+
+#. app.slint:4696
+msgid "解密 HTTPS 需要 FlClash 在本机生成的根证书。"
+msgstr "HTTPS の復号には、FlClash がこの端末で生成するルート証明書が必要です。"
+
+#. app.slint:4697
+msgid "生成"
+msgstr "生成"
+
+#. connections.slint:185
+msgid "客户端拒绝了证书。请安装证书；如果应用固定了证书，请排除此主机。"
+msgstr "クライアントが証明書を拒否しました。証明書をインストールするか、アプリが証明書を固定している場合はこのホストを除外してください。"
+
+#. exchange-detail.slint:100
+msgid "内存紧张时未记录这段内容。"
+msgstr "メモリ不足のため記録されていません。"
+
+#. exchange-detail.slint:103
+msgid "查看全部"
+msgstr "すべて表示"
+
+#. exchange-detail.slint:112
+msgid "二进制数据"
+msgstr "バイナリデータ"
+
+#. exchange-detail.slint:156
+msgid "命中的规则"
+msgstr "一致したルール"
+
+#. exchange-detail.slint:159
+msgid "所属连接"
+msgstr "所属する接続"
+
+#. exchange-detail.slint:164
+msgid "请求体"
+msgstr "リクエストボディ"
+
+#. exchange-detail.slint:165
+msgid "响应头"
+msgstr "レスポンスヘッダー"
+
+#. exchange-detail.slint:165
+msgid "响应体"
+msgstr "レスポンスボディ"
+
+#. mitm-certificate.slint:19
+msgid "有效期至 {}"
+msgstr "有効期限 {}"
+
+#. mitm-certificate.slint:23
+msgid "安装到系统"
+msgstr "システムにインストール"
+
+#. configuration_ui.rs:382
+msgid "仅对当前配置「{}」生效，切换配置后按各自的设置"
+msgstr "現在のプロファイル「{}」にのみ適用され、切り替えると各プロファイルの設定が使われます。"
+
+#. connection_detail.rs:170
+msgid "客户端拒绝了证书"
+msgstr "クライアントが証明書を拒否"
+
+#. mitm/detail.rs:142
+msgid "原 URL"
+msgstr "元の URL"
+
+#. mitm/detail.rs:201
+msgid "正则替换"
+msgstr "正規表現で置換"
+
+#. mitm/detail.rs:219
+msgid "文本"
+msgstr "テキスト"
+
+#. mitm/detail.rs:239
+msgid "暂无响应"
+msgstr "レスポンスはまだありません"
+
+#. mitm/detail.rs:241
+msgid "暂无请求"
+msgstr "リクエストはまだありません"
+
+#. mitm/detail.rs:260
+msgid "无法解码 {}，显示的是传输时的原始数据。"
+msgstr "{} をデコードできないため、送信時のままのデータを表示しています。"
+
+#. mitm/detail.rs:262
+msgid "只记录了这段内容的开头部分。"
+msgstr "このボディは先頭部分のみ記録されています。"
+
+#. mitm/detail.rs:265
+msgid "按 Protobuf 解析，没有 .proto：只有字段编号，类型是推测的。"
+msgstr "スキーマなしで Protobuf として解析しました。フィールド番号のみで、型は推測です。"
+
+#. mitm/host_change.rs:32
+msgid "排除解密"
+msgstr "復号から除外"
+
+#. mitm/host_change.rs:33
+msgid "要把 -{} 加到主机名列表顶部吗？之后不再解密该主机。"
+msgstr "ホスト名リストの先頭に -{} を追加しますか？以後このホストは復号されません。"
+
+#. mitm/host_change.rs:38
+msgid "解密此主机"
+msgstr "このホストを復号"
+
+#. mitm/host_change.rs:39
+msgid "要把 {} 加入主机名列表吗？之后 FlClash 能读取发往它的内容，包括 Cookie 和密码。"
+msgstr "{} をホスト名リストに追加しますか？FlClash は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。"
+
+#. mitm_detail_ui.rs:71
+msgid "等待响应 {}"
+msgstr "待機 {}"
+
+#. mitm_detail_ui.rs:72
+msgid "接收 {}"
+msgstr "受信 {}"
+
+#. worker.rs:3163
+msgid "证书已安装"
+msgstr "証明書をインストールしました"
+
+#. worker.rs:3180
+msgid "无法把证书从系统信任的根证书中移除"
+msgstr "証明書をシステムの信頼されたルートから削除できませんでした"
+
+#. worker.rs:3182
+msgid "已移除证书"
+msgstr "証明書を削除しました"

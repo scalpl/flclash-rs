@@ -256,11 +256,13 @@ pub struct Snapshot {
     pub mitm_rows: Vec<MitmRow>,
     /// The captured requests, when they changed since the HTTP segment took them.
     pub http_exchanges: Option<std::sync::Arc<Vec<crate::mitm::MitmExchangeSummary>>>,
-    pub mitm_detail: String,
-    pub mitm_detail_exists: bool,
-    pub mitm_detail_request: String,
-    pub mitm_detail_response: String,
-    pub mitm_detail_request_body: bool,
+    /// None once the record is gone.
+    pub mitm_detail: Option<Arc<crate::mitm::detail::Detail>>,
+    /// The connection it ran on and its app's icon file.
+    pub mitm_detail_connection: Option<(crate::connection_log::Tracker, Option<String>)>,
+    pub module_exits: Option<Arc<crate::configuration::ModuleExits>>,
+    /// Concord decrypts, not the app's own proxy.
+    pub mitm_by_core: bool,
     pub mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
     pub mitm_detail_id: String,
     pub mitm_menu: crate::mitm::exchange_rule::Menu,
@@ -566,15 +568,18 @@ struct Worker {
     /// The Concord core's capture, when that core decrypts in the proxy's place.
     core_mitm: Option<Arc<crate::mitm::feed::CoreFeed>>,
     mitm_status: String,
+    /// A Concord core stands ready to run.
+    concord_present: bool,
     mitm_trusted: bool,
     /// The saved CA's details, read without its key.
     mitm_certificate: Option<crate::mitm::MitmCertificate>,
     mitm_rows: Vec<MitmRow>,
-    mitm_detail: String,
-    mitm_detail_exists: bool,
-    mitm_detail_request: String,
-    mitm_detail_response: String,
-    mitm_detail_request_body: bool,
+    mitm_detail: Option<Arc<crate::mitm::detail::Detail>>,
+    /// What mitm_detail was read from.
+    mitm_detail_exchange: Option<crate::mitm::MitmExchange>,
+    module_exits: Option<Arc<crate::configuration::ModuleExits>>,
+    /// The profile and tailnet module_exits was read for.
+    module_exits_of: Option<(String, bool)>,
     mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
     mitm_body_sequence: u64,
     mitm_detail_id: String,
@@ -770,13 +775,13 @@ pub fn run(
         mitm: None,
         mitm_status: "未启动".into(),
         mitm_trusted: false,
+        concord_present: crate::concord_host::executable().is_some(),
         mitm_certificate: None,
         mitm_rows: Vec::new(),
-        mitm_detail: String::new(),
-        mitm_detail_exists: false,
-        mitm_detail_request: String::new(),
-        mitm_detail_response: String::new(),
-        mitm_detail_request_body: false,
+        mitm_detail: None,
+        mitm_detail_exchange: None,
+        module_exits: None,
+        module_exits_of: None,
         mitm_body_view: None,
         mitm_body_sequence: 0,
         mitm_detail_id: String::new(),
@@ -950,6 +955,7 @@ pub fn run(
                             | "mitm-export-ca"
                             | "mitm-regenerate"
                             | "mitm-trust"
+                            | "mitm-trust-check"
                             | "mitm-untrust"
                             | "mitm-refresh"
                             | "mitm-exchange"
@@ -1212,6 +1218,7 @@ impl Worker {
             .updates
             .start(self.store.dir.clone(), self.settings.clone(), proxy)?;
         changed |= self.tick_mitm();
+        self.refresh_module_exits()?;
         // The helper core serves bursts of form edits, then goes away.
         if self
             .core_helper
@@ -1870,6 +1877,7 @@ impl Worker {
                     self.usage_action("open", "")?;
                 }
                 self.page = page;
+                self.module_exits_of = None;
                 if page == 20 || (matches!(page, 11 | 12 | 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
                 }
@@ -2562,12 +2570,9 @@ impl Worker {
             self.module_status_due = true;
         }
         self.mitm_rows.clear();
-        self.mitm_detail.clear();
-        self.mitm_detail_exists=false;
-        self.mitm_detail_request.clear();
-        self.mitm_detail_response.clear();
+        self.mitm_detail = None;
+        self.mitm_detail_exchange = None;
         self.mitm_detail_id.clear();
-        self.mitm_detail_request_body = false;
         self.mitm_body_view = None;
         self.mitm_menu = Default::default();
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
@@ -2649,20 +2654,19 @@ impl Worker {
 
     fn refresh_mitm_rows(&mut self) {
         self.mitm_rows = self.mitm_rows();
+        self.refresh_mitm_detail();
+        self.mitm_revision = self.mitm_revision.wrapping_add(1);
+        self.last_mitm = Instant::now();
+    }
+
+    fn refresh_mitm_detail(&mut self) {
         if let Ok(id) = self.mitm_detail_id.parse::<i64>() {
             if !self.load_mitm_detail(id) {
-                self.mitm_detail_exists=false;
-                self.mitm_detail = crate::mitm::detail::CLEARED_MESSAGE.into();
-                self.mitm_detail_request.clear();
-                self.mitm_detail_response.clear();
-                self.mitm_detail_request_body = false;
                 self.mitm_menu.response = false;
                 self.mitm_menu.body = false;
                 self.mitm_menu.map_local = false;
             }
         }
-        self.mitm_revision = self.mitm_revision.wrapping_add(1);
-        self.last_mitm = Instant::now();
     }
 
     fn tick_mitm(&mut self) -> bool {
@@ -2672,6 +2676,7 @@ impl Worker {
             if self.last_mitm.elapsed() < Duration::from_secs(2) {
                 return false;
             }
+            self.refresh_mitm_detail();
             self.mitm_revision = self.mitm_revision.wrapping_add(1);
             self.last_mitm = Instant::now();
             return true;
@@ -2688,10 +2693,6 @@ impl Worker {
 
     fn open_mitm_exchange(&mut self, id: i64, url: &str) -> Result<()> {
         if !self.load_mitm_detail(id) {
-            self.mitm_detail_exists=false;
-            self.mitm_detail = crate::mitm::detail::CLEARED_MESSAGE.into();
-            self.mitm_detail_request.clear();self.mitm_detail_response.clear();
-            self.mitm_detail_request_body=false;
             self.mitm_menu=crate::mitm::exchange_rule::Menu {url:url.into(),..Default::default()};
         }
         self.mitm_detail_id = id.to_string();
@@ -2700,17 +2701,85 @@ impl Worker {
     }
 
     fn load_mitm_detail(&mut self, id: i64) -> bool {
-        let Some((exchange, detail)) = self.mitm_feed()
-            .and_then(|feed| crate::mitm::detail::Detail::load(&feed, id)) else {
+        let feed = self.mitm_feed();
+        // _BodyHold: an ended request is read and decoded once.
+        let known = self.mitm_detail_exchange.as_ref().filter(|e| e.id == id && !e.pending && self.mitm_detail.is_some());
+        if known.is_some() && feed.as_ref().and_then(|f| f.exchange(id)).as_ref() == known {
+            return true;
+        }
+        let Some((exchange, detail)) = feed.and_then(|feed| crate::mitm::detail::Detail::load(&feed, id)) else {
+            self.mitm_detail = None;
+            self.mitm_detail_exchange = None;
             return false;
         };
-        self.mitm_detail_exists=true;
         self.mitm_menu = crate::mitm::exchange_rule::Menu::for_exchange(&exchange);
-        self.mitm_detail_request_body = !exchange.pending && exchange.request_size > 0;
-        self.mitm_detail = detail.overview;
-        self.mitm_detail_request = detail.request;
-        self.mitm_detail_response = detail.response;
+        self.mitm_detail = Some(Arc::new(detail));
+        self.mitm_detail_exchange = Some(exchange);
         true
+    }
+
+    /// showsConnection: the HTTP segment's request names its connection while
+    /// the log keeps it; from a connection's detail it would name itself.
+    fn mitm_detail_connection(&self) -> Option<(crate::connection_log::Tracker, Option<String>)> {
+        if !matches!(self.page, 19 | 24) {
+            return None;
+        }
+        let id = self.mitm_detail_exchange.as_ref()?.connection_id?;
+        let tracker = self.connection_log.get(&id.to_string())?.clone();
+        let icon = self.app_icon(tracker.metadata["processPath"].as_str().unwrap_or(""));
+        Some((tracker, icon))
+    }
+
+    /// OwnPackageIcon: the app's icon by its executable, cached under the
+    /// data directory as upstream's app_icon_file does.
+    fn app_icon(&self, path: &str) -> Option<String> {
+        if path.is_empty() {
+            return None;
+        }
+        self.app_icons
+            .borrow_mut()
+            .entry(path.to_string())
+            .or_insert_with(|| {
+                crate::app_icon::icon_file(path, 80, &self.store.dir.join("app-icons"))
+                    .ok()
+                    .flatten()
+                    .map(|f| f.to_string_lossy().into_owned())
+            })
+            .clone()
+    }
+
+    /// ExitsSection.module follows the profile in use while the modules show.
+    fn refresh_module_exits(&mut self) -> Result<()> {
+        let key = (self.settings.active_profile.clone(), self.settings.tailscale.enable);
+        if self.page != 20 || self.module_exits_of.as_ref() == Some(&key) {
+            return Ok(());
+        }
+        // Taken as read first, so that a profile that cannot be read says so once.
+        self.module_exits_of = Some(key.clone());
+        self.module_exits = None;
+        let profile = self.store.profiles()?.into_iter().find(|p| p.id == key.0);
+        self.module_exits = match profile {
+            Some(p) => {
+                let mut context = crate::configuration::ExitContext::read(
+                    &crate::profile_ops::raw(&self.store, &p.id)?,
+                    &p.extension,
+                    &self.settings.config_resources,
+                );
+                context.mesh = crate::configuration::mesh_outbounds(key.1);
+                Some(Arc::new(crate::configuration::ModuleExits { profile: p.name, targets: p.extension.exit_targets, context }))
+            }
+            None => None,
+        };
+        self.emit_due = true;
+        Ok(())
+    }
+
+    /// Whether Concord decrypts: the running core, or the one a start would run.
+    fn mitm_by_core(&self) -> bool {
+        if self.child.is_some() {
+            return self.core_decrypts();
+        }
+        self.settings.event_core && self.concord_present
     }
 
     fn refresh_mitm_trust(&mut self) {
@@ -2964,6 +3033,17 @@ impl Worker {
             self.module_status_due = true;
             return Ok(());
         }
+        if action == "module-exit-target" {
+            // A module's page has no apply button: the profile applies at once.
+            self.flush_selections(true)?;
+            let mut profiles = self.store.profiles()?;
+            let mut next = self.settings.clone();
+            let active = self.settings.active_profile.clone();
+            crate::configuration::mutate("exit-target", args, &active, &mut profiles, &mut next.config_resources)?;
+            self.commit_configuration(next, profiles)?;
+            self.module_exits_of = None;
+            return self.refresh_module_exits();
+        }
         if action.starts_with("module-") {
             self.sync_module_reader();
             self.module_status_due = true;
@@ -3064,6 +3144,10 @@ impl Worker {
                 }
                 return Ok(());
             }
+            "mitm-trust-check" => {
+                self.refresh_mitm_trust();
+                return Ok(());
+            }
             "mitm-trust" => {
                 let path = self.store.dir.join("mitm/ca.pem");
                 if !path.is_file() {
@@ -3076,7 +3160,7 @@ impl Worker {
                     proxy.set_module(self.mitm_module_settings()?)?;
                 }
                 if self.mitm_trusted {
-                    self.notices.success("CA 已安装到当前用户的根证书库");
+                    self.notices.success("证书已安装");
                 } else {
                     self.notices.error("certutil 已返回，但当前用户根证书库中仍未找到该 CA；可能取消了系统确认");
                 }
@@ -3086,16 +3170,16 @@ impl Worker {
                 let pem = self
                     .mitm_pem()
                     .context("尚未生成证书")?;
-                crate::mitm::ca::uninstall(&pem)?;
+                let _ = crate::mitm::ca::uninstall(&pem);
                 self.refresh_mitm_trust();
                 self.apply_module_rules()?;
                 if let Some(proxy) = &self.mitm {
                     proxy.set_module(self.mitm_module_settings()?)?;
                 }
                 if self.mitm_trusted {
-                    self.notices.error("根证书库中仍存在该 CA，请检查 certutil 输出");
+                    self.notices.error("无法把证书从系统信任的根证书中移除");
                 } else {
-                    self.notices.success("已从当前用户的根证书库移除 CA");
+                    self.notices.success("已移除证书");
                 }
                 return Ok(());
             }
@@ -7554,23 +7638,10 @@ impl Worker {
             .collect();
         // OwnPackageIcon: the app's icon by its executable, cached under the
         // data directory as upstream's app_icon_file does.
-        let mut cache = self.app_icons.borrow_mut();
         let mut icons = std::collections::HashMap::new();
         for tracker in self.connection_log.iter() {
             let path = tracker.metadata["processPath"].as_str().unwrap_or("");
-            if path.is_empty() {
-                continue;
-            }
-            let file = cache
-                .entry(path.to_string())
-                .or_insert_with(|| {
-                    crate::app_icon::icon_file(path, 80, &self.store.dir.join("app-icons"))
-                        .ok()
-                        .flatten()
-                        .map(|f| f.to_string_lossy().into_owned())
-                })
-                .clone();
-            if let Some(file) = file {
+            if let Some(file) = self.app_icon(path) {
                 icons.insert(path.to_string(), file);
             }
         }
@@ -7593,6 +7664,7 @@ impl Worker {
             icons,
             standing,
             mitm: self.connection_exchanges(),
+            hostname: self.settings.mitm.enable.then(|| self.settings.mitm.hostname.clone()),
         }
     }
     fn groups(&self) -> Vec<String> {
@@ -8325,10 +8397,9 @@ impl Worker {
                 None
             },
             mitm_detail: self.mitm_detail.clone(),
-            mitm_detail_exists: self.mitm_detail_exists,
-            mitm_detail_request: self.mitm_detail_request.clone(),
-            mitm_detail_response: self.mitm_detail_response.clone(),
-            mitm_detail_request_body: self.mitm_detail_request_body,
+            mitm_detail_connection: self.mitm_detail_connection(),
+            module_exits: self.module_exits.clone(),
+            mitm_by_core: self.mitm_by_core(),
             mitm_body_view: self.mitm_body_view.clone(),
             mitm_detail_id: self.mitm_detail_id.clone(),
             mitm_menu: self.mitm_menu.clone(),

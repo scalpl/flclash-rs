@@ -11,6 +11,8 @@ import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow, ConnTone, ConnExchange } from "connections.slint";
+import { ExchangeDetail, ExchangeView, ExchangeField, ExchangeRule, ExchangeBody, ExchangeSide } from "exchange-detail.slint";
+import { CertificateSections } from "mitm-certificate.slint";
 import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow, ModuleResourceRow } from "mitm-modules.slint";
 import { StartupErrorView } from "startup-error.slint";
 import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint";
@@ -1501,11 +1503,15 @@ export component AppWindow inherits Window {
     changed page => {
         Sheets.nested = "";
         root.search = ""; root.proxy-search-open = false;
-        if root.page==19 && root.mitm-sheet-resume && root.mitm-sheet-id!="" {
-            root.mitm-sheet-resume=false;mitm-detail-sheet.show();
-        } else if root.page!=19 {
-            if root.page!=21 {root.mitm-sheet-resume=false;root.mitm-sheet-id="";root.mitm-body-ticket="";root.mitm-list-scroll-y=0px;root.mitm-list-restore=false;}
-            mitm-detail-sheet.close();
+        if root.page==root.mitm-body-back && root.mitm-sheet-resume && root.mitm-sheet-id!="" {
+            root.mitm-sheet-resume=false;
+            // The connections page shows its own sheet again first.
+            if root.page==19 {mitm-detail-sheet.show();}else{root.mitm-sheet-reopen=true;}
+        } else {
+            root.mitm-sheet-reopen=false;
+            if root.page!=21 && (root.page!=19 || root.mitm-sheet-resume) {root.mitm-sheet-resume=false;root.mitm-sheet-id="";root.mitm-body-ticket="";}
+            if root.page!=21 && root.page!=19 {root.mitm-list-scroll-y=0px;root.mitm-list-restore=false;}
+            if root.page!=19 {mitm-detail-sheet.close();}
         }
     }
     in-out property <bool> proxy-search-open: false;
@@ -1682,6 +1688,7 @@ export component AppWindow inherits Window {
     in property <string> conn-selected; in property <bool> conn-detail-host; in property <bool> conn-detail-destination;
     in property <[ConnRail]> conn-timeline; in property <[ConnRail]> conn-path; in property <[ConnInfoRow]> conn-addresses;
     in property <bool> conn-http; in property <string> conn-http-label; in property <[ConnExchange]> conn-exchanges;
+    in property <string> conn-host-change; in property <bool> conn-refused;
     in property <string> conn-http-empty; in property <string> conn-http-hint; in property <string> conn-http-footer;
     in property <string> conn-failure-title; in property <string> conn-failure;
     in property <string> conn-down; in property <string> conn-up; in property <string> conn-down-speed; in property <string> conn-up-speed; in property <string> conn-empty;
@@ -2104,23 +2111,32 @@ export component AppWindow inherits Window {
     in property <bool> mitm-quic-block;
     in property <bool> mitm-h2;
     in property <bool> mitm-decrypt-untrusted;
+    /// Concord decrypts, not the app's own proxy.
+    in property <bool> mitm-by-core;
+    /// mitmTrustLabel.
+    property <string> mitm-certificate-status: root.mitm-fingerprint == "" ? @tr("未生成") : root.mitm-trusted ? @tr("已信任") : @tr("未安装");
+    in-out property <bool> mitm-certificate-wanted;
+    /// "remove" or "regenerate" while the certificate sheet asks.
+    in-out property <string> mitm-certificate-asking;
+    changed mitm-fingerprint => { if root.mitm-certificate-wanted && root.mitm-fingerprint != "" { root.mitm-certificate-wanted = false; root.open-mitm-certificate(); } }
     in property <string> mitm-capture-entries;
     in property <[string]> mitm-capture-options;
     in property <string> mitm-capture-footer;
     in property <string> mitm-capture-limit-desc;
     in property <[MitmRow]> mitm-rows;
+    in property <[ConfigurationExitRow]> mitm-module-exits;in property <[ConfigurationExitOption]> mitm-module-exit-options;in property <string> mitm-module-exits-footer;in property <bool> mitm-module-exits-usable;
     in-out property <length> mitm-list-scroll-y;
     property <length> mitm-list-saved-y;
     property <bool> mitm-list-restore;
+    property <bool> mitm-sheet-reopen;
+    Timer {interval:20ms;running:root.mitm-sheet-reopen;triggered=>{root.mitm-sheet-reopen=false;if root.mitm-sheet-id!="" {mitm-detail-sheet.show();}}}
     // Native ListView recreation resets its offset; restore once after layout.
     Timer {interval:16ms;running:root.page==19 && root.mitm-list-restore && root.mitm-rows.length>0;
         triggered=>{root.mitm-list-scroll-y=root.mitm-list-saved-y;root.mitm-list-restore=false;}}
 
-    in property <string> mitm-detail;
+    in property <ExchangeView> mitm-detail;
+    in property <[ConnRow]> mitm-detail-related;
     in property <bool> mitm-detail-exists;
-    in property <string> mitm-detail-request;
-    in property <string> mitm-detail-response;
-    in property <bool> mitm-detail-request-body;
     in property <string> mitm-body-sequence;
     in property <string> mitm-body-title;
     in property <string> mitm-body-count;
@@ -2472,17 +2488,20 @@ export component AppWindow inherits Window {
     changed mitm-detail-opened=>{
         if !root.mitm-detail-opened && root.page!=21 {root.mitm-sheet-resume=false;root.mitm-body-ticket="";root.mitm-sheet-id="";}
     }
-    callback mitm-body-open;
-    mitm-body-open=>{
+    // The page the text or hexadecimal view was opened from.
+    in-out property <int> mitm-body-back:19;
+    callback mitm-body-open(string);
+    mitm-body-open(mode)=>{
         if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && root.mitm-detail-opened {
             root.mitm-body-request+=1;root.mitm-body-ticket=root.mitm-sheet-id+":"+root.mitm-body-request;
-            root.tool-action("mitm-body",root.mitm-sheet-id,root.mitm-detail-tab==1 ? "request" : "response","preview",root.mitm-body-ticket);
+            root.tool-action("mitm-body",root.mitm-sheet-id,root.mitm-detail-tab==1 ? "request" : "response",mode,root.mitm-body-ticket);
         }
     }
     callback mitm-body-eligible(string)->bool;
-    mitm-body-eligible(ticket)=>{return ticket=="" || (root.page==19 && root.mitm-detail-opened && root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ticket==root.mitm-body-ticket);}
+    mitm-body-eligible(ticket)=>{return ticket=="" || (root.page!=21 && root.mitm-detail-opened && root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ticket==root.mitm-body-ticket);}
     callback mitm-body-enter;
     mitm-body-enter=>{
+        root.mitm-body-back=root.page==21 ? 19 : root.page;
         root.mitm-sheet-resume=root.mitm-detail-opened;root.mitm-body-ticket="";
         if root.mitm-sheet-resume {root.mitm-list-saved-y=root.mitm-list-scroll-y;root.mitm-list-restore=true;}
     }
@@ -2798,7 +2817,7 @@ export component AppWindow inherits Window {
                 if root.page == 25 || root.page == 26 || root.page == 27: Action { label: @tr("返回常规"); clicked => { root.ua-sorting = false; root.hosts-sorting = false; root.go-to(9); } }
                 if root.page == 22: Action { label: @tr("返回选项"); clicked => { root.go-to(18); } }
                 if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
-                if root.page == 21: Action {label:@tr("返回交换记录");clicked=>{root.go-to(19);}}
+                if root.page == 21: Action {label:root.mitm-body-back==19 ? @tr("返回交换记录") : @tr("返回请求");clicked=>{root.go-to(root.mitm-body-back);}}
                 if root.tools-child: IconAction { label: @tr("返回工具"); icon: @image-url("icons/chevron-left.svg"); tonal: false; clicked => { root.go-to(6); } }
                 if root.page >= 7 && root.page != 11 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29 && root.page != 30 && root.page != 32 && !(root.page == 31 && root.usage-in-bar): Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
                 if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), root.override-title, @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置"),"Tailscale",@tr("流量统计"),Usage.all-title][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
@@ -3237,6 +3256,7 @@ export component AppWindow inherits Window {
                 orders:root.conn-orders;order:root.conn-order;order-label:root.conn-order-label;
                 conditions:root.conn-conditions;selected-id:root.conn-selected;head:root.conn-head;detail-title:@tr("连接详情");detail-host:root.conn-detail-host;detail-destination:root.conn-detail-destination;
                 detail-timeline:root.conn-timeline;detail-path:root.conn-path;detail-addresses:root.conn-addresses;detail-failure-title:root.conn-failure-title;detail-failure:root.conn-failure;
+                detail-host-change:root.conn-host-change;detail-refused:root.conn-refused;
                 detail-http:root.conn-http;detail-http-label:root.conn-http-label;detail-exchanges:root.conn-exchanges;detail-http-empty:root.conn-http-empty;detail-http-hint:root.conn-http-hint;detail-http-footer:root.conn-http-footer;
                 detail-down:root.conn-down;detail-up:root.conn-up;detail-down-speed:root.conn-down-speed;detail-up-speed:root.conn-up-speed;
                 empty-text:I18n.t(root.conn-empty);searching:root.conn-searching;following:root.conn-following;dark:Theme.dark;
@@ -3328,15 +3348,16 @@ export component AppWindow inherits Window {
                         ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); tone: 0; label: "DNS"; clicked => { root.open-override("dns"); } }
                         ListRow { view-width: root.width; last: true; glyph: @image-url("icons/computer.svg"); tone: 0; label: "Tailscale"; clicked => { if !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.go-to(29); } } }
                     }
-                    // mitm.dart MitmSection; the certificate stays on the options page.
+                    // mitm.dart MitmSection.
                     ListSection { view-width: root.width; title: "MITM";
                         ListRow { view-width: root.width; first: true; toggle: true; glyph: @image-url("icons/lock-open.svg"); tone: 3; label: @tr("HTTPS 解密"); checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/certificate.svg"); tone: 2; label: @tr("证书"); subtitle: root.mitm-certificate-status; enabled: !root.busy; clicked => { if root.mitm-fingerprint == "" { root.open-mitm-generate-confirm(); } else { root.open-mitm-certificate(); } } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/puzzle.svg"); tone: 1; label: @tr("模块"); subtitle: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/target.svg"); tone: 0; label: @tr("主机名"); subtitle: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.go-to(23); } }
                         ListRow { view-width: root.width; last: true; glyph: @image-url("icons/sliders.svg"); tone: 2; label: @tr("选项"); clicked => { root.go-to(18); } }
                     }
                     // The app's own proxy stands where upstream's core decrypts.
-                    ListFooter { view-width: root.width; text: @tr("状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。", I18n.t(root.mitm-status)); }
+                    if !root.mitm-by-core: ListFooter { view-width: root.width; text: @tr("状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。", I18n.t(root.mitm-status)); }
                     ListSection { view-width: root.width; title: @tr("设置");
                         ListRow { view-width: root.width; first: true; glyph: @image-url("icons/language.svg"); tone: 2; label: @tr("语言"); value: root.locale-label(root.locale); clicked => { root.locale-anchor = self.absolute-position.y + self.height / 2; locale-popup.show(); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/paintbrush.svg"); tone: 2; label: @tr("主题"); clicked => { root.go-to(8); } }
@@ -4010,29 +4031,16 @@ export component AppWindow inherits Window {
             }}
             // mitm.dart MitmOptionsView: the certificate, capture and options.
             if root.page == 18: mitm-options-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-options-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
-                Card { height: mitm-cert.preferred-height; mitm-cert := VerticalLayout { spacing: 0px;
-                    if root.mitm-fingerprint == "": MenuRow { label: @tr("生成证书"); has-submenu: false; clicked => { root.tool-action("mitm-generate", "", "", "", ""); } }
-                    if root.mitm-fingerprint != "": Rectangle { height: 68px; background: cert-touch.has-hover ? Theme.selected : transparent;
-                        HorizontalLayout { height: 68px; padding-left: 22px; padding-right: 22px; spacing: 14px;
-                            VerticalLayout { alignment: center; spacing: 2px; horizontal-stretch: 1;
-                                Text { text: root.mitm-subject; color: Theme.text; font-size: 16px * Appearance.text-scale; overflow: elide; }
-                                Text { text: root.mitm-trusted ? @tr("已信任") : @tr("未安装"); color: root.mitm-trusted ? #09883c : Theme.muted; font-size: 13px * Appearance.text-scale; }
-                            }
-                            VerticalLayout { alignment: center; Action { label: @tr("导出证书"); enabled: !root.busy; clicked => { root.tool-action("mitm-export-ca", "", "", "", ""); } } }
-                        }
-                        cert-touch := Press { x: 0px; width: parent.width - 150px; mouse-cursor: pointer; clicked => { if root.mitm-trusted { mitm-cert-details.show(); } else { root.tool-action("mitm-trust", "", "", "", ""); } } }
-                    }
-                    if root.mitm-fingerprint != "": MenuRow { label: @tr("重新生成证书"); danger: true; has-submenu: false; clicked => { root.open-mitm-regenerate-confirm(); } }
-                } }
-                if root.mitm-fingerprint != "" && !root.mitm-trusted: Caption { text: @tr("点击证书安装到当前用户的根证书库；Windows 会弹出确认，取消则不会写入。"); wrap: word-wrap; }
-                Card { height: 56px; MenuRow { label: @tr("抓包"); detail: root.mitm-enabled && root.mitm-capture ? @tr("已开启") : @tr("已关闭"); clicked => { root.go-to(22); } } }
-                Card { height: mitm-opts.preferred-height; mitm-opts := VerticalLayout { padding: 18px; spacing: 14px;
-                    HorizontalLayout { spacing: 12px; Text { text: @tr("跳过服务器证书验证"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-skip-verify; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "skip-server-cert-verify", root.mitm-skip-verify ? "false" : "true", "", ""); } } }
-                    HorizontalLayout { spacing: 12px; Text { text: @tr("阻止 QUIC"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-quic-block; enabled: false; } }
-                    HorizontalLayout { spacing: 12px; Text { text: "HTTP/2"; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-h2; enabled: false; } }
-                    HorizontalLayout { spacing: 12px; Text { text: @tr("本机未信任时也解密"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.mitm-decrypt-untrusted; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "decrypt-untrusted", root.mitm-decrypt-untrusted ? "false" : "true", "", ""); } } }
-                } }
-                Caption { text: @tr("本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"); wrap: word-wrap; }
+                ListSection { view-width: root.width; at-top: true;
+                    ListRow { view-width: root.width; first: true; last: true; label: @tr("抓包"); trailing-glyph: @image-url("icons/chevron-right.svg"); value: root.mitm-enabled && root.mitm-capture ? @tr("已开启") : @tr("已关闭"); clicked => { root.go-to(22); } }
+                }
+                ListSection { view-width: root.width; at-top: true;
+                    ListRow { view-width: root.width; first: true; toggle: true; label: @tr("跳过服务器证书验证"); checked: root.mitm-skip-verify; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "skip-server-cert-verify", root.mitm-skip-verify ? "false" : "true", "", ""); } }
+                    ListRow { view-width: root.width; toggle: true; label: @tr("阻止 QUIC"); checked: root.mitm-quic-block; enabled: root.mitm-by-core && !root.busy; clicked => { root.tool-action("mitm-option", "auto-quic-block", root.mitm-quic-block ? "false" : "true", "", ""); } }
+                    ListRow { view-width: root.width; toggle: true; label: "HTTP/2"; checked: root.mitm-h2; enabled: root.mitm-by-core && !root.busy; clicked => { root.tool-action("mitm-option", "h2", root.mitm-h2 ? "false" : "true", "", ""); } }
+                    ListRow { view-width: root.width; last: true; toggle: true; label: @tr("本机未信任时也解密"); checked: root.mitm-decrypt-untrusted; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "decrypt-untrusted", root.mitm-decrypt-untrusted ? "false" : "true", "", ""); } }
+                }
+                if !root.mitm-by-core: Caption { text: @tr("本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"); wrap: word-wrap; }
             } }
             // mitm.dart _MitmCaptureView.
             if root.page == 22: mitm-capture-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-capture-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
@@ -4171,6 +4179,7 @@ export component AppWindow inherits Window {
                 rows:root.mitm-module-rows;selected-id:root.mitm-module-selected;selected-name:root.mitm-module-name;description:root.mitm-module-description;
                 selected-enabled:root.mitm-module-enabled;selected-remote:root.mitm-module-remote;selected-updating:root.mitm-module-updating;
                 source:root.mitm-module-source;updated:root.mitm-module-updated;system-tip:root.mitm-module-system-tip;arguments-footer:root.mitm-module-arguments-footer;rules-footer:root.mitm-module-rules-footer;
+                exits:root.mitm-module-exits;exit-options:root.mitm-module-exit-options;exits-footer:root.mitm-module-exits-footer;exits-usable:root.mitm-module-exits-usable;
                 arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;network:root.mitm-module-network;attachments:root.mitm-module-attachments;resources:root.mitm-module-resources;read-error:root.mitm-module-read-error;
                 editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;run-sequence:root.mitm-module-run-sequence;run-title:root.mitm-module-run-title;run-output:root.mitm-module-run-output;
                 consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-title:root.mitm-module-consent-title;consent-emphasis:root.mitm-module-consent-emphasis;consent-message:root.mitm-module-consent-message;consent-sequence:root.mitm-module-consent-sequence;
@@ -4275,17 +4284,13 @@ export component AppWindow inherits Window {
                                 clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 60px,72px);}}
                             IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭请求详情");clicked=>{root.mitm-detail-close();}}
                         }
-                        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id: HorizontalLayout {height:36px;spacing:8px;
-                            Action {horizontal-stretch:1;label:@tr("概览");primary:root.mitm-detail-tab==0;clicked=>{root.mitm-detail-tab=0;}}
-                            Action {horizontal-stretch:1;label:@tr("请求");primary:root.mitm-detail-tab==1;clicked=>{root.mitm-detail-tab=1;}}
-                            Action {horizontal-stretch:1;label:@tr("响应");primary:root.mitm-detail-tab==2;clicked=>{root.mitm-detail-tab=2;}}
-                        }
                         if root.error-message!="": Caption {text:I18n.t(root.error-message);color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;max-lines:3;overflow:elide;}
-                        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ((root.mitm-detail-tab==1 && root.mitm-detail-request-body) || (root.mitm-detail-tab==2 && root.mitm-can-body)):
-                            Action {label:@tr("查看正文");enabled:!root.busy;clicked=>{root.mitm-body-open();}}
                         if root.mitm-sheet-id!=root.mitm-detail-id: Caption {text:@tr("正在加载…");vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
-                        if root.mitm-sheet-id==root.mitm-detail-id: TextEdit {text:!root.mitm-detail-exists || root.mitm-detail-tab==0 ? root.mitm-detail : root.mitm-detail-tab==1 ? root.mitm-detail-request : root.mitm-detail-response;
-                            read-only:true;min-width:0px;vertical-stretch:1;font-family:"Consolas";font-size: 12px * Appearance.text-scale;}
+                        if root.mitm-sheet-id==root.mitm-detail-id && !root.mitm-detail-exists: Caption {text:@tr("这条请求的记录已清除");vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
+                        if root.mitm-sheet-id==root.mitm-detail-id && root.mitm-detail-exists: ExchangeDetail {vertical-stretch:1;view:root.mitm-detail;related:root.mitm-detail-related;compact:root.narrow;tab <=> root.mitm-detail-tab;
+                            copy(value)=>{root.dns-event("copy-answer",value,"");}
+                            open-body(mode)=>{root.mitm-body-open(mode);}
+                            open-connection(id)=>{root.mitm-detail-close();root.dns-event("open-connection",id,"");}}
                     }
                 }
             }
@@ -4685,11 +4690,44 @@ export component AppWindow inherits Window {
             Caption {text:@tr("位置权限已被拒绝，无法获取当前 Wi-Fi 名称。请前往系统设置手动开启位置权限。");wrap:word-wrap;}
             HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{on-demand-settings.close();}}Action {label:@tr("前往");primary:true;clicked=>{root.tool-action("on-demand-location-settings","","","","");on-demand-settings.close();}}}}}
     }
-    mitm-regenerate-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:220px;close-policy:no-auto-close;
-        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("重新生成证书");}Caption {text:@tr("新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-regenerate-confirm.close();}}Action {label:@tr("确定");primary:true;destructive:true;clicked=>{mitm-regenerate-confirm.close();root.tool-action("mitm-regenerate","","","","");}}}}}
+    // mitm_certificate.dart _confirmGenerate, MitmCertificateSheet and _confirmRemove.
+    mitm-generate-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:generate-body.preferred-height;close-policy:no-auto-close;
+        Card {generate-body := VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("生成证书");}Caption {text:@tr("解密 HTTPS 需要 FlClash 在本机生成的根证书。");wrap:word-wrap;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-generate-confirm.close();}}Action {label:@tr("生成");primary:true;clicked=>{mitm-generate-confirm.close();root.mitm-certificate-wanted=true;root.tool-action("mitm-generate","","","","");}}}}}
     }
-    mitm-cert-details:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(520px,root.width - 40px);height:260px;close-policy:close-on-click-outside;
-        Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:root.mitm-subject;}Caption {text:@tr("有效期至 {}\n\nSHA-256\n{}", root.mitm-not-after, root.mitm-fingerprint);wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("关闭");clicked=>{mitm-cert-details.close();}}Action {label:@tr("移除证书");primary:true;destructive:true;clicked=>{mitm-cert-details.close();root.tool-action("mitm-untrust","","","","");}}}}}
+    mitm-certificate:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;
+        SheetFrame {name:"mitm-certificate";fill:Theme.page;fit:certificate-body.preferred-height + 92px;dismiss=>{Sheets.leave(self.name);}closed=>{mitm-certificate.close();}
+            VerticalLayout {padding:16px;spacing:16px;
+                HorizontalLayout {height:44px;spacing:8px;Heading {text:@tr("证书");font-size: 20px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;}
+                    IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{Sheets.leave("mitm-certificate");}}}
+                certificate-room := Rectangle {vertical-stretch:1;ScrollView {width:100%;height:100%;horizontal-scrollbar-policy:always-off;
+                    certificate-body := CertificateSections {width:certificate-room.width - 10px;view-width:certificate-room.width;busy:root.busy;status:root.mitm-certificate-status;trusted:root.mitm-trusted;
+                        subject:root.mitm-subject;not-after:root.mitm-not-after;fingerprint:root.mitm-fingerprint;
+                        install=>{root.tool-action("mitm-trust","","","","");}export=>{root.tool-action("mitm-export-ca","","","","");}
+                        remove=>{root.mitm-certificate-asking="remove";}regenerate=>{root.mitm-certificate-asking="regenerate";}}}}
+            }
+        }
+        // Drawn in the sheet: another popup would close it.
+        if root.mitm-certificate-asking != "": Rectangle {background:#00000066;
+            TouchArea {clicked=>{root.mitm-certificate-asking="";}}
+            Card {x:(root.width - self.width)/2;y:max(20px,min(100px,(root.height - self.height)/2));width:min(460px,root.width - 40px);height:asking-body.preferred-height;
+                TouchArea {}
+                asking-body := VerticalLayout {padding:24px;spacing:14px;
+                    Heading {text:root.mitm-certificate-asking=="remove" ? @tr("移除证书") : @tr("重新生成证书");}
+                    Caption {text:root.mitm-certificate-asking=="remove" ? root.mitm-subject : @tr("新证书会替换当前证书，FlClash 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。");wrap:word-wrap;}
+                    HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{root.mitm-certificate-asking="";}}
+                        Action {label:root.mitm-certificate-asking=="remove" ? @tr("移除证书") : @tr("确定");primary:true;destructive:true;clicked=>{
+                            root.tool-action(root.mitm-certificate-asking=="remove" ? "mitm-untrust" : "mitm-regenerate","","","","");root.mitm-certificate-asking="";}}}
+                }
+            }
+        }
+        BannerLayer { ox: 0px; oy: 0px; }
+    }
+    // tracker_mitm_host.dart applyMitmHostChange.
+    in property <string> mitm-host-change-title;in property <string> mitm-host-change-tip;in property <string> mitm-host-change-lines;
+    mitm-host-change:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(460px,root.width - 40px);height:host-change-body.preferred-height;close-policy:no-auto-close;
+        Card {host-change-body := VerticalLayout {padding:24px;spacing:14px;Heading {text:I18n.t(root.mitm-host-change-title);}Caption {text:root.mitm-host-change-tip;wrap:word-wrap;}
+            HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-host-change.close();}}Action {label:@tr("确定");primary:true;clicked=>{mitm-host-change.close();root.tool-action("mitm-hostname",root.mitm-host-change-lines,"","","");}}}}}
     }
     mitm-export-confirm:=PopupWindow {x:(root.width - self.width)/2;y:100px;width:min(500px,root.width - 40px);height:240px;close-policy:no-auto-close;
         Card {VerticalLayout {padding:24px;spacing:14px;Heading {text:@tr("包含隐私信息");}Caption {text:@tr("请求里可能有 Cookie、令牌、密码和表单内容，分享前请确认内容和对象。");wrap:word-wrap;vertical-stretch:1;}HorizontalLayout {spacing:8px;Rectangle {horizontal-stretch:1;}Action {label:@tr("取消");clicked=>{mitm-export-confirm.close();}}Action {label:root.mitm-export-format=="har" ? @tr("导出 HAR") : root.mitm-export-format=="curl" ? @tr("复制为 cURL") : root.mitm-export-format=="request" ? @tr("复制请求") : root.mitm-export-format=="response" ? @tr("复制响应") : root.mitm-export-format=="body" ? @tr("复制响应体") : @tr("复制 Base64");primary:true;clicked=>{root.mitm-export-accepted=true;mitm-export-confirm.close();root.tool-action(root.mitm-export-format=="body64" ? "mitm-body-copy64" : root.mitm-export-format=="har" ? "mitm-export" : "mitm-copy",root.mitm-export-id,root.mitm-export-format,root.mitm-export-format=="har" ? root.mitm-export-url : "","");}}}}}
@@ -5070,7 +5108,7 @@ export component AppWindow inherits Window {
         if root.page == 25 || root.page == 26 || root.page == 27 { root.go-to(9); return true; }
         if root.page == 22 { root.go-to(18); return true; }
         if root.page == 19 { root.go-to(22); return true; }
-        if root.page == 21 { root.go-to(19); return true; }
+        if root.page == 21 { root.go-to(root.mitm-body-back); return true; }
         if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 { root.go-to(6); return true; }
         return false;
     }
@@ -5121,7 +5159,9 @@ export component AppWindow inherits Window {
     public function open-close-all-confirm() { close-all-confirm.show(); }
     public function open-hosts-delete() { hosts-delete.show(); }
     public function open-on-demand-entry() { on-demand-entry.show(); }
-    public function open-mitm-regenerate-confirm() { mitm-regenerate-confirm.show(); }
+    public function open-mitm-generate-confirm() { mitm-generate-confirm.show(); }
+    public function open-mitm-certificate() { root.tool-action("mitm-trust-check", "", "", "", ""); root.mitm-certificate-asking = ""; mitm-certificate.show(); }
+    public function open-mitm-host-change() { mitm-host-change.show(); }
     public function open-mitm-export-confirm() { mitm-export-confirm.show(); }
     public function open-live-status() { live-status.show(); }
     public function open-profile-age-key-popup() { profile-age-key-popup.show(); }
@@ -5162,7 +5202,10 @@ export component AppWindow inherits Window {
         }
         if hosts-delete.is-open { hosts-delete.close(); return true; }
         if on-demand-entry.is-open { on-demand-entry.close(); return true; }
-        if mitm-regenerate-confirm.is-open { mitm-regenerate-confirm.close(); return true; }
+        if root.mitm-certificate-asking != "" { root.mitm-certificate-asking = ""; return true; }
+        if mitm-generate-confirm.is-open { mitm-generate-confirm.close(); return true; }
+        if mitm-host-change.is-open { mitm-host-change.close(); return true; }
+        if mitm-certificate.is-open { Sheets.leave("mitm-certificate"); return true; }
         if mitm-export-confirm.is-open { mitm-export-confirm.close(); return true; }
         if live-status.is-open { live-status.close(); root.live-preview = false; root.live-asking = false; return true; }
         if profile-age-key-popup.is-open { root.submit-age-key(root.age-request-id, ""); root.age-request-key = ""; profile-age-key-popup.close(); return true; }

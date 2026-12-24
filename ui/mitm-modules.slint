@@ -2,7 +2,8 @@ import { Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import {LineEdit,TextEdit,ScrollView,ListView,ComboBox} from "std-widgets.slint";
-import {Sheets} from "sheet.slint";
+import {Sheets, SheetFrame} from "sheet.slint";
+import { ConfigurationExitRow, ConfigurationExitOption, ExitOptions } from "configuration.slint";
 import {ElasticTouch,TurningIcon} from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
 import { DragSort, SortHandle, SortScroll } from "sort.slint";
@@ -48,6 +49,9 @@ export component MitmModulesView inherits Rectangle {
     in property<string> source;in property<string> updated;in property<string> system-tip;in property<string> arguments-footer;in property<string> rules-footer;
     in property<[ModuleArgumentRow]> arguments;in property<[ModuleGroup]> groups;in property<[ModuleNetworkRow]> network;in property<[string]> attachments;
     in property<[ModuleResourceRow]> resources;in property<string> read-error;
+    // ExitsSection.module: the module rules' named policies in the profile in use.
+    in property<[ConfigurationExitRow]> exits;in property<[ConfigurationExitOption]> exit-options;in property<string> exits-footer;in property<bool> exits-usable;
+    property<ConfigurationExitRow> exit;
     in property<int> editor-sequence;in property<string> editor-id;in property<string> editor-title;in property<string> editor-source;in property<int> saved-nonce;
     in property<bool> editor-modified;
     in property<int> run-sequence;in property<string> run-title;in property<string> run-output;
@@ -111,6 +115,17 @@ export component MitmModulesView inherits Rectangle {
                 if argument.kind=="input": Button {label:argument.value=="" ? @tr("设置") : argument.value;enabled:!root.selected-updating;clicked=>{root.argument-name=argument.name;root.argument-label=argument.label;root.argument-value=argument.value;argument-popup.show();}}
             }}
             if root.arguments-footer!="": Label {text:I18n.t(root.arguments-footer);}
+            if root.exits.length>0: Text {text:@tr("出口");color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
+            for exit in root.exits: Rectangle {height:58px;border-radius:18px;background:exit-touch.has-hover ? Colors.side : Colors.card;opacity:root.exits-usable ? 1 : 0.38;
+                accessible-role:button;accessible-label:exit.name;accessible-value:exit.target=="" ? @tr("默认") : exit.target;accessible-enabled:exit-touch.enabled;accessible-action-default=>{exit-touch.clicked();}
+                HorizontalLayout {padding-left:16px;padding-right:12px;spacing:8px;
+                    Text {text:exit.name;color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;min-width:0px;vertical-alignment:center;horizontal-stretch:1;}
+                    Text {text:exit.target=="" ? @tr("默认") : exit.target;color:exit.invalid ? #d94e5a : Colors.muted;font-size: 15px * Appearance.text-scale;overflow:elide;min-width:0px;vertical-alignment:center;}
+                    VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-right.svg");width:18px;height:18px;colorize:Colors.muted;}}
+                }
+                exit-touch:=Press {round:parent.border-radius;enabled:root.exits-usable && !root.busy;mouse-cursor:pointer;clicked=>{root.exit=exit;exit-picker.show();}}
+            }
+            if root.exits.length>0: Label {text:root.exits-footer;}
             // mitm_module_detail.dart _resourceItem / _fetchResourcesItem.
             if root.resources.length>0: Text {text:@tr("远程文件");color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
             for file in root.resources: Rectangle {height:66px;border-radius:18px;background:Colors.card;HorizontalLayout {padding:12px;padding-left:16px;padding-right:16px;spacing:8px;
@@ -173,6 +188,16 @@ export component MitmModulesView inherits Rectangle {
                 HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:@tr("确定");primary:true;clicked=>{root.inner-output=false;}}}}}}
     }
         BannerLayer { ox: root.absolute-position.x; oy: root.absolute-position.y; }
+    }
+    exit-picker:=PopupWindow {x:-root.absolute-position.x;y:-root.absolute-position.y;width:Sheets.window-width;height:Sheets.window-height;close-policy:no-auto-close;
+        SheetFrame {name:"module-exit";fill:Colors.card;dismiss=>{Sheets.leave(self.name);}closed=>{Sheets.nested="";exit-picker.close();}init=>{Sheets.nested="module-exit";}
+            VerticalLayout {padding:20px;spacing:10px;
+                HorizontalLayout {Text {text:root.exit.name;color:Colors.text;font-size: 20px * Appearance.text-scale;font-weight:700;overflow:elide;vertical-alignment:center;horizontal-stretch:1;}
+                    Icon {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{Sheets.leave("module-exit");}}}
+                ExitOptions {vertical-stretch:1;options:root.exit-options;current:root.exit.target;default-target:root.exit.default-target;enabled:!root.busy;
+                    picked(value)=>{if value!=root.exit.target {root.request("module-exit-target",root.exit.name,value,"");}Sheets.leave("module-exit");}}
+            }
+        }
     }
     // _runScript: the script's name over its _runOutput text.
     run-popup:=PopupWindow {x:(parent.width - self.width)/2;y:40px;width:min(520px,parent.width);height:min(parent.height - 80px,max(180px,run-popup-text.preferred-height + 140px));close-policy:no-auto-close;Rectangle {background:Colors.card;border-radius:22px;drop-shadow-blur:16px;drop-shadow-color:#0003;VerticalLayout {padding:20px;spacing:14px;Text {text:I18n.t(root.run-title);color:Colors.text;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;}

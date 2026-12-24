@@ -164,6 +164,17 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
         });
         times.push((at(timing.and_then(|t| t.decrypted)), false));
     }
+    if t.metadata["mitmRefused"].as_bool() == Some(true) {
+        events.push(Rail {
+            kind: "解密".into(),
+            title: crate::i18n::t("客户端拒绝了证书").into_owned(),
+            notes: Vec::new(),
+            trailing: String::new(),
+            mark: "error",
+            action: "",
+        });
+        times.push((None, false));
+    }
     let exchanges = context.mitm.get(&t.id).filter(|l| l.capturing).map(|l| l.exchanges.as_slice()).unwrap_or_default();
     let first = exchanges.iter().min_by(|a, b| a.start.cmp(&b.start));
     let latest = exchanges.iter().rev().max_by(|a, b| a.start.cmp(&b.start));
@@ -433,6 +444,15 @@ mod tests {
         let connection = failed.iter().find(|e| e.kind == "连接").unwrap();
         assert_eq!((connection.mark, connection.notes[0].clone()), ("error", ("连接被拒绝".to_string(), true)));
         assert_eq!(failed.last().unwrap().title, "已关闭 3 s");
+    }
+
+    #[test]
+    fn a_refused_certificate_is_a_failed_step() {
+        let mut tracker = sample(false);
+        tracker.metadata["mitmRefused"] = json!(true);
+        let events = timeline(&tracker, &context(), Utc::now());
+        let refused = events.iter().find(|e| e.kind == "解密").unwrap();
+        assert_eq!((refused.title.as_str(), refused.mark), ("客户端拒绝了证书", "error"));
     }
 
     /// Concord's ConnectionTiming and ConnectionEnd on the steps.

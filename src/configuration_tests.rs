@@ -1087,6 +1087,18 @@ fn added_rules_reach_named_custom_exits_through_the_core() {
     assert_eq!(h.runtime()["rules"][0], "DOMAIN,media.invalid,pick");
     h.config("exit-target", &["Media", ""]);
     assert!(h.wait(|s| s.configuration_profile.as_ref().is_some_and(|p| p.extension.exit_targets.is_empty())).error_message.is_empty());
+    // The same exit from a module's page, for the profile in use.
+    h.tx.send(Command::Navigate(20)).unwrap();
+    let s = h.wait(|s| s.module_exits.is_some());
+    let exits = s.module_exits.as_ref().unwrap();
+    assert!(exits.context.groups.iter().any(|g| g.0 == "pick") && exits.targets.is_empty());
+    h.tool("module-exit-target", &["Media", "pick", ""]);
+    h.wait(|s| s.module_exits.as_ref().is_some_and(|e| e.targets.get("Media").is_some_and(|t| t == "pick")));
+    assert_eq!(h.runtime()["rules"][0], "DOMAIN,media.invalid,pick");
+    h.tool("module-exit-target", &["Media", "", ""]);
+    h.wait(|s| s.module_exits.as_ref().is_some_and(|e| e.targets.is_empty()));
+    assert_eq!(h.runtime()["rules"][0], "DOMAIN,media.invalid,DIRECT");
+    h.open("1");
     // Editing keeps the rule on its exit; a known exit arrives as "exit".
     h.config("rule-save", &["profile", &rule.id, "DOMAIN,media.invalid,Media", "exit"]);
     for (flag, message) in [("new:", "名称不能为空"), ("new:a,b", "名称不能包含逗号或换行"), ("new:DIRECT", "名称当前已存在")] {

@@ -787,6 +787,14 @@ pub struct ExitContext {
     /// meshOutbounds: what the tailnet adds, offered and accepted as rule targets.
     pub mesh: Vec<String>,
 }
+/// ExitsSection.module reads the profile in use: its name, where its exits go
+/// and what they may pick.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct ModuleExits {
+    pub profile: String,
+    pub targets: std::collections::BTreeMap<String, String>,
+    pub context: ExitContext,
+}
 impl ExitContext {
     pub fn read(raw: &[u8], extension: &Extension, resources: &Resources) -> Self {
         let Ok(mut config) = serde_yaml::from_slice::<Value>(raw) else {

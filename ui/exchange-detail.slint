@@ -1,0 +1,167 @@
+// A captured request's detail (mitm_exchange_detail.dart, mitm_timing.dart,
+// mitm_body.dart): its head, then the overview, the request and the response
+// in sections. Every text is laid out by Rust (mitm/detail.rs).
+import { I18n } from "i18n.slint";
+import { Appearance, Theme } from "appearance.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Chip, ConnRow, ConnTone, DetailBase, DetailHeader, DetailHeading, DetailMetrics, DetailTabs, RelatedRow, RowChevron, Section } from "connections.slint";
+
+/// DetailRow: `stacked` sets the value under the title and copies on a tap.
+export struct ExchangeField { title:string, value:string, stacked:bool, tone:string }
+/// _MatchedRuleRow.
+export struct ExchangeRule { title:string, detail:string, labels:[string] }
+/// MitmBodySection. `state` is "pending", "missing", "text", "image" or
+/// "binary", and empty where the side has no body.
+export struct ExchangeBody { state:string, caption:string, preview:string, cut:bool, kept:string, picture:image, footer:string }
+export struct ExchangeSide { headers:[ExchangeField], body:ExchangeBody, empty:string }
+export struct ExchangeView {
+    method:string, path:string, labels:[ConnTone], info:[ExchangeField], rules:[ExchangeRule],
+    /// TimingCard: the wait's share of the whole.
+    timed:bool, share:float, total:string, waiting:string, receiving:string,
+    request:ExchangeSide, response:ExchangeSide,
+}
+
+component FieldRow inherits DetailBase {
+    in property <ExchangeField> field;
+    property <color> tint:root.field.tone == "error" ? (Theme.dark ? #ffb4ab : #ba1a1a) : root.field.tone == "success" ? (Theme.dark ? #7bd88f : #1e8e3e) : Theme.muted;
+    opens:root.field.stacked;title-start:root.inset;hover:Theme.selected;line:Theme.border;
+    height:root.field.stacked ? max(44px,20px + stack.preferred-height) : max(44px,31px + max(name.preferred-height,figure.preferred-height));
+    if root.opens: Rectangle {accessible-role:button;accessible-label:I18n.t(root.field.title) + " " + root.field.value;accessible-action-default=>{root.pressed();}}
+    stack := VerticalLayout {visible:root.field.stacked;x:root.inset;width:parent.width - 2 * root.inset;alignment:center;
+        Text {text:I18n.t(root.field.title);color:Theme.text;overflow:elide;font-size: 15px * Appearance.text-scale;}
+        Text {max-height:54px * Appearance.text-scale;text:root.field.value;color:root.tint;wrap:char-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
+    }
+    name := Text {visible:!root.field.stacked;x:root.inset;width:min(self.preferred-width,(root.width - 2 * root.inset) / 2);height:root.height;text:I18n.t(root.field.title);color:Theme.text;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+    figure := Text {visible:!root.field.stacked;x:name.x + name.width + 24px;width:max(0px,root.width - self.x - root.inset);height:root.height;text:root.field.stacked ? "" : root.field.value;color:root.tint;wrap:word-wrap;horizontal-alignment:right;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+}
+
+component RuleRow inherits DetailBase {
+    in property <ExchangeRule> rule;
+    title-start:root.inset;line:Theme.border;
+    height:max(44px,20px + stack.preferred-height);
+    stack := VerticalLayout {x:root.inset;width:parent.width - 2 * root.inset;alignment:center;spacing:4px;
+        Text {text:root.rule.title;color:Theme.text;overflow:elide;font-size: 15px * Appearance.text-scale;}
+        if root.rule.detail != "": Text {max-height:54px * Appearance.text-scale;text:root.rule.detail;color:Theme.muted;wrap:char-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
+        if root.rule.labels.length > 0: Rectangle {height:20px * max(1,Appearance.text-scale);clip:true;HorizontalLayout {spacing:4px;alignment:start;
+            for l in root.rule.labels: Chip {label:l;fill:Theme.side;ink:Theme.muted;}}}
+    }
+}
+
+// A row that opens a page: a title, a value and the chevron.
+component OpenRow inherits DetailBase {
+    in property <string> title; in property <string> value;
+    opens:true;title-start:root.inset;hover:Theme.selected;line:Theme.border;
+    height:max(44px,31px + 20px * Appearance.text-scale);
+    accessible-role:button;accessible-label:root.title;accessible-value:root.value;accessible-action-default=>{root.pressed();}
+    Text {x:root.inset;width:max(0px,end.x - self.x - 16px);text:root.title;color:Theme.text;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+    end := Text {x:root.width - root.inset - 20px - self.width;width:self.preferred-width;height:root.height;text:root.value;color:Theme.muted;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+    RowChevron {x:root.width - root.inset + 6px - self.width;y:(root.height - self.height) / 2;colorize:Theme.text;}
+}
+
+component PlainRow inherits DetailBase {
+    in property <string> title;
+    first:true;last:true;title-start:root.inset;
+    height:max(44px,31px + 20px * Appearance.text-scale);
+    Text {x:root.inset;width:parent.width - 2 * root.inset;text:root.title;color:Theme.text;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+}
+
+// The wait for the first byte, then the rest of the answer.
+component TimingCard inherits Rectangle {
+    in property <float> share; in property <string> total; in property <string> waiting; in property <string> receiving; in property <length> inset;
+    border-radius:20px;background:Theme.card;height:card.preferred-height;
+    card := VerticalLayout {padding:16px;padding-left:root.inset;padding-right:root.inset;spacing:12px;
+        HorizontalLayout {
+            Text {text:@tr("总计");color:Theme.text;horizontal-stretch:1;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+            Text {text:root.total;color:Theme.text;font-weight:600;vertical-alignment:center;font-size: 17px * Appearance.text-scale;}
+        }
+        bar := Rectangle {height:6px;border-radius:3px;clip:true;
+            property <length> room:self.width - 2px;
+            Rectangle {x:0px;width:bar.room * root.share;background:Theme.accent.with-alpha(38%);}
+            Rectangle {x:bar.room * root.share + 2px;width:bar.room * (1 - root.share);background:Theme.accent;}
+        }
+        HorizontalLayout {spacing:16px;alignment:start;
+            for part[i] in [root.waiting,root.receiving]: HorizontalLayout {spacing:6px;
+                VerticalLayout {alignment:center;Rectangle {width:6px;height:6px;border-radius:3px;background:i == 0 ? Theme.accent.with-alpha(38%) : Theme.accent;}}
+                Text {text:part;color:Theme.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}}
+        }
+    }
+}
+
+component BodySection inherits VerticalLayout {
+    in property <string> title; in property <ExchangeBody> body; in property <bool> lead; in property <length> inset;
+    callback open(string);
+    Rectangle {height:heading.height;
+        heading := DetailHeading {width:parent.width;title:root.title;lead:root.lead;muted:Theme.muted;inset:root.inset;}
+        if root.body.caption != "": Text {x:parent.width - root.inset - self.width;y:parent.height - self.height - 6px;height:18px * Appearance.text-scale;text:root.body.caption;color:Theme.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+    }
+    Rectangle {border-radius:20px;background:Theme.card;height:rows.preferred-height;
+        rows := VerticalLayout {
+            if root.body.state == "pending": PlainRow {title:@tr("进行中");inset:root.inset;}
+            if root.body.state == "missing": PlainRow {title:@tr("内存紧张时未记录这段内容。");inset:root.inset;}
+            if root.body.state == "text": DetailBase {first:true;opens:true;title-start:root.inset;inset:root.inset;hover:Theme.selected;line:Theme.border;
+                height:max(44px,code.preferred-height + 24px);pressed=>{root.open("preview");}
+                accessible-role:button;accessible-label:@tr("查看全部");accessible-action-default=>{root.open("preview");}
+                code := Text {x:root.inset;y:12px;width:parent.width - 2 * root.inset;height:self.preferred-height;text:root.body.preview;color:Theme.text;wrap:char-wrap;font-family:"Consolas";font-size: 13px * Appearance.text-scale;}
+            }
+            if root.body.state == "text" && root.body.cut: OpenRow {title:@tr("查看全部");inset:root.inset;pressed=>{root.open("preview");}}
+            if root.body.state == "image": DetailBase {first:true;title-start:root.inset;inset:root.inset;line:Theme.border;
+                property <length> room:max(1px,self.width - 2 * root.inset);
+                property <length> tall:root.body.picture.width == 0 ? 20px * Appearance.text-scale : min(240px,min(root.body.picture.height * 1px,self.room * root.body.picture.height / root.body.picture.width));
+                height:self.tall + 24px;
+                if root.body.picture.width > 0: Image {width:parent.room;height:parent.tall;source:root.body.picture;image-fit:contain;}
+                if root.body.picture.width == 0: Text {text:@tr("二进制数据");color:Theme.text;font-size: 15px * Appearance.text-scale;}
+            }
+            if root.body.state == "text" || root.body.state == "image" || root.body.state == "binary": OpenRow {first:root.body.state == "binary";last:true;inset:root.inset;
+                title:root.body.state == "binary" ? @tr("二进制数据") : @tr("十六进制");value:root.body.kept;pressed=>{root.open("hex");}}
+        }
+    }
+    if root.body.footer != "": VerticalLayout {padding-top:6.5px;padding-left:root.inset;padding-right:root.inset;
+        Text {text:root.body.footer;color:Theme.muted;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
+}
+
+// _MitmSideView: the headers by name, then the body.
+component SideView inherits ScrollView {
+    in property <ExchangeSide> side; in property <string> title; in property <string> body-title; in property <length> inset;
+    callback copy(string); callback open(string);
+    vertical-stretch:1;horizontal-scrollbar-policy:always-off;
+    VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
+        if root.side.headers.length > 0: Section {title:root.title;lead:true;muted:Theme.muted;fill:Theme.card;inset:root.inset;
+            for f[i] in root.side.headers: FieldRow {field:f;first:i == 0;last:i == root.side.headers.length - 1;inset:root.inset;pressed=>{root.copy(f.value);}}
+        }
+        if root.side.body.state != "": BodySection {title:root.body-title;body:root.side.body;lead:root.side.headers.length == 0;inset:root.inset;open(mode)=>{root.open(mode);}}
+    }
+}
+
+export component ExchangeDetail inherits Rectangle {
+    in property <ExchangeView> view; in property <bool> compact;
+    /// RelatedConnections: the connection it ran on, while the log keeps it.
+    in property <[ConnRow]> related;
+    in-out property <int> tab;
+    callback copy(string); callback open-body(string); callback open-connection(string);
+    out property <length> tabs-y:tabs.absolute-position.y;
+    property <length> inset:DetailMetrics.leading(root.width);
+    property <ExchangeSide> side:root.tab == 2 ? root.view.response : root.view.request;
+    VerticalLayout {
+        DetailHeader {vertical-stretch:0;height:self.preferred-height;head:{letter:root.view.method,title:root.view.path};tones:root.view.labels;kind:true;compact:root.compact;ink:Theme.text;muted:Theme.muted;fill:Theme.card;hover:Theme.selected;page:transparent;dark:Theme.dark;}
+        Rectangle {height:root.compact ? 16px : 20px;}
+        tabs := DetailTabs {tabs:[{i:0,label:"概览"},{i:1,label:"请求"},{i:2,label:"响应"}];shown:root.tab;full:root.compact;room:root.width;
+            ink:Theme.text;accent:Theme.accent;chosen:Theme.selected;raised:Theme.card;picked(i)=>{root.tab=i;}}
+        Rectangle {height:20px;}
+        if root.tab == 0: ScrollView {vertical-stretch:1;horizontal-scrollbar-policy:always-off;VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
+            Section {title:@tr("基础信息");lead:true;muted:Theme.muted;fill:Theme.card;inset:root.inset;
+                for f[i] in root.view.info: FieldRow {field:f;first:i == 0;last:i == root.view.info.length - 1;inset:root.inset;pressed=>{root.copy(f.value);}}
+            }
+            if root.view.timed: DetailHeading {title:@tr("耗时");muted:Theme.muted;inset:root.inset;}
+            if root.view.timed: TimingCard {share:root.view.share;total:root.view.total;waiting:root.view.waiting;receiving:root.view.receiving;inset:root.inset;}
+            if root.view.rules.length > 0: Section {title:@tr("命中的规则");muted:Theme.muted;fill:Theme.card;inset:root.inset;
+                for r[i] in root.view.rules: RuleRow {rule:r;first:i == 0;last:i == root.view.rules.length - 1;inset:root.inset;}
+            }
+            if root.related.length > 0: Section {title:@tr("所属连接");muted:Theme.muted;fill:Theme.card;inset:root.inset;
+                for r[i] in root.related: RelatedRow {of:r;first:i == 0;last:i == root.related.length - 1;ink:Theme.text;muted:Theme.muted;raised:Theme.side;hover:Theme.selected;line:Theme.border;dark:Theme.dark;inset:root.inset;pressed=>{root.open-connection(r.id);}}
+            }
+        }}
+        if root.tab != 0 && root.side.empty != "": Text {vertical-stretch:1;text:I18n.t(root.side.empty);color:Theme.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+        if root.tab == 1 && root.side.empty == "": SideView {side:root.view.request;title:@tr("请求头");body-title:@tr("请求体");inset:root.inset;copy(v)=>{root.copy(v);}open(m)=>{root.open-body(m);}}
+        if root.tab == 2 && root.side.empty == "": SideView {side:root.view.response;title:@tr("响应头");body-title:@tr("响应体");inset:root.inset;copy(v)=>{root.copy(v);}open(m)=>{root.open-body(m);}}
+    }
+}

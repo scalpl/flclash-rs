@@ -57,11 +57,8 @@ fn missing_exchange_replaces_selection_without_stale_fields_or_capabilities() {
                 continue;
             }
             assert!(state.error_message.is_empty(), "{}", state.error_message);
-            assert!(!state.mitm_detail_exists);
-            assert!(state.mitm_detail.contains("已清除"));
-            assert!(state.mitm_detail_request.is_empty());
-            assert!(state.mitm_detail_response.is_empty());
-            assert!(!state.mitm_detail_request_body);
+            assert!(state.mitm_detail.is_none());
+            assert!(state.mitm_detail_connection.is_none());
             assert_eq!(state.mitm_menu.url, url);
             assert!(
                 !state.mitm_menu.response && !state.mitm_menu.body && !state.mitm_menu.map_local

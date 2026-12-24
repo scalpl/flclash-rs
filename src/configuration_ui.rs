@@ -320,16 +320,78 @@ fn toggle_pick(keys: &str, key: &str) -> String {
     picked.join(",")
 }
 
+/// ExitsSection._buildExit: an exit, the default's target and the modules
+/// whose rules use it.
+fn exit_row(
+    exit: &str,
+    targets: &std::collections::BTreeMap<String, String>,
+    context: &crate::configuration::ExitContext,
+    names: &std::collections::HashSet<String>,
+) -> ConfigurationExitRow {
+    let usable = |t: &str| crate::configuration::outbound_defined(t, names, &context.mesh);
+    let fallback = context.fallback.as_deref().filter(|f| usable(f));
+    let target = targets.get(exit).cloned().unwrap_or_default();
+    let invalid = !target.is_empty() && !usable(&target);
+    let named = names.contains(exit).then(|| exit.to_owned());
+    let actual = if !target.is_empty() && !invalid { None } else { named.clone().or(fallback.map(String::from)) };
+    let modules = context.module_exits.iter().find(|(e, _)| e == exit).map(|(_, m)| format!("来自模块：{}", m.join(", ")));
+    let lines: Vec<String> = actual.into_iter().chain(modules).collect();
+    ConfigurationExitRow {
+        name: exit.into(),
+        target: target.into(),
+        actual: lines.join("\n").into(),
+        default_target: named.or(context.fallback.clone()).unwrap_or_default().into(),
+        invalid,
+    }
+}
+
+/// _OutboundSheet for an exit: the default, the basic targets with the
+/// tailnet's, the groups and the nodes.
+fn exit_options(context: &crate::configuration::ExitContext) -> Vec<ConfigurationExitOption> {
+    let option = |value: &str, subtitle: &str, header: &str| ConfigurationExitOption { value: value.into(), label: value.into(), subtitle: subtitle.into(), header: header.into(), exit: false, own: false };
+    let basic = crate::configuration::RULE_TARGETS
+        .iter()
+        .copied()
+        .filter(|t| !context.groups.iter().any(|(n, _)| n == t))
+        .chain(context.mesh.iter().map(String::as_str));
+    let mut options = vec![option("", "", "")];
+    options.extend(basic.enumerate().map(|(i, t)| option(t, "", if i == 0 { "基础策略" } else { "" })));
+    options.extend(context.groups.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "规则目标" } else { "" })));
+    options.extend(context.proxies.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "代理" } else { "" })));
+    options
+}
+
+/// ExitsSection.module: the named policies of a module's rules, set in the
+/// profile in use.
+pub fn accept_module_exits(w: &AppWindow, exits: &[String], profile: Option<&crate::configuration::ModuleExits>) {
+    let empty = crate::configuration::ModuleExits::default();
+    let of = profile.unwrap_or(&empty);
+    let names = of.context.names();
+    let rows = exits
+        .iter()
+        .map(|exit| {
+            let mut row = exit_row(exit, &of.targets, &of.context, &names);
+            row.invalid &= of.context.loaded;
+            row
+        })
+        .collect();
+    w.set_mitm_module_exits(ui_models::sync(&w.get_mitm_module_exits(), rows));
+    w.set_mitm_module_exit_options(ui_models::sync(&w.get_mitm_module_exit_options(), exit_options(&of.context)));
+    w.set_mitm_module_exits_usable(profile.is_some());
+    w.set_mitm_module_exits_footer(match profile {
+        Some(p) => crate::i18n::tf("仅对当前配置「{}」生效，切换配置后按各自的设置", &[&p.profile]).into(),
+        None => crate::i18n::t("选择一个配置后可设置").as_ref().into(),
+    });
+}
+
 /// added_rules.dart ExitsSection and RuleForm: the exits the profile's
 /// added rules and enabled global rules go to, each with where it goes; the
 /// targets an exit may pick; the targets a rule may name.
 pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resources, context: &crate::configuration::ExitContext) {
-    use crate::configuration::{custom_exits, outbound_defined, RULE_TARGETS};
+    use crate::configuration::{custom_exits, RULE_TARGETS};
     let own: &[Rule] = profile.map(|p| p.extension.rules.as_slice()).unwrap_or(&[]);
     let enabled = resources.rules.iter().filter(|r| profile.is_none_or(|p| !p.extension.disabled_global.contains(&r.id)));
     let names = context.names();
-    let usable = |t: &str| outbound_defined(t, &names, &context.mesh);
-    let fallback = context.fallback.as_deref().filter(|f| usable(f));
     let rows = match profile {
         Some(p) => {
             // custom.dart ExitsSection(modulesOnly: true): a custom profile
@@ -343,35 +405,15 @@ pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resour
             exits
         }
             .into_iter()
-            .map(|exit| {
-                let target = p.extension.exit_targets.get(&exit).cloned().unwrap_or_default();
-                let invalid = !target.is_empty() && !usable(&target);
-                let named = names.contains(&exit).then(|| exit.clone());
-                let actual = if !target.is_empty() && !invalid { None } else { named.clone().or(fallback.map(String::from)) };
-                // ExitsSection._buildExit: the default's target, then the
-                // modules whose rules use it.
-                let modules = context.module_exits.iter().find(|(e, _)| *e == exit).map(|(_, m)| format!("来自模块：{}", m.join(", ")));
-                let lines: Vec<String> = actual.into_iter().chain(modules).collect();
-                ConfigurationExitRow {
-                    name: exit.as_str().into(),
-                    target: target.into(),
-                    actual: lines.join("\n").into(),
-                    default_target: named.or(context.fallback.clone()).unwrap_or_default().into(),
-                    invalid,
-                }
-            })
+            .map(|exit| exit_row(&exit, &p.extension.exit_targets, context, &names))
             .collect(),
         None => Vec::new(),
     };
     w.set_configuration_exits(ui_models::sync(&w.get_configuration_exits(), rows));
     let groups: std::collections::HashSet<&str> = context.groups.iter().map(|(n, _)| n.as_str()).collect();
     let option = |value: &str, subtitle: &str, header: &str| ConfigurationExitOption { value: value.into(), label: value.into(), subtitle: subtitle.into(), header: header.into(), exit: false, own: false };
-    let mut options = vec![option("", "", "")];
     let basic: Vec<&str> = RULE_TARGETS.iter().copied().filter(|t| !groups.contains(t)).collect();
-    options.extend(basic.iter().enumerate().map(|(i, t)| option(t, "", if i == 0 { "基础策略" } else { "" })));
-    options.extend(context.groups.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "规则目标" } else { "" })));
-    options.extend(context.proxies.iter().enumerate().map(|(i, (n, k))| option(n, k, if i == 0 { "代理" } else { "" })));
-    w.set_configuration_exit_options(ui_models::sync(&w.get_configuration_exit_options(), options));
+    w.set_configuration_exit_options(ui_models::sync(&w.get_configuration_exit_options(), exit_options(context)));
     // added_rules.dart _OutboundSheet (v0.9.7 ed78bb8): a profile rule's target is picked
     // from the basic targets and the tailnet's, the profile's groups and nodes, and the
     // exits the enabled global rules go to; no new exit is named there. A header row has
@@ -398,7 +440,7 @@ pub fn accept_exits(w: &AppWindow, profile: Option<&Profile>, resources: &Resour
     w.set_configuration_rule_target_options(ui_models::sync(&w.get_configuration_rule_target_options(), targets));
     // added_rules.dart invalidMessageOf: a profile rule naming a target the profile lacks.
     let rows: Vec<ConfigurationRuleRow> = slint::Model::iter(&w.get_configuration_rules())
-        .map(|row| ConfigurationRuleRow { invalid: context.loaded && !row.exit && !usable(row.target.as_str()), ..row })
+        .map(|row| ConfigurationRuleRow { invalid: context.loaded && !row.exit && !crate::configuration::outbound_defined(row.target.as_str(), &names, &context.mesh), ..row })
         .collect();
     w.set_configuration_rules(ui_models::sync(&w.get_configuration_rules(), rows));
     w.set_configuration_exit_error(context.error.as_str().into());

@@ -17,6 +17,7 @@ fn exchange() -> MitmExchange {
         response_size: 4,
         error: String::new(),
         connection: String::new(),
+        connection_id: None,
         request_header: BTreeMap::new(),
         response_header: BTreeMap::from([(
             "content-type".into(),

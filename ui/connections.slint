@@ -29,7 +29,7 @@ export struct ConnExchange { id:string, url:string, title:string, method:string,
 /// DetailRow.text; a tap copies the value where `copy` is set.
 export struct ConnInfoRow { title:string, value:string, copy:bool, error:bool }
 
-component Chip inherits Rectangle {
+export component Chip inherits Rectangle {
     in property <string> label; in property <color> fill; in property <color> ink;
     height:20px; width:chip-text.preferred-width + 12px; border-radius:6px; background:root.fill;
     chip-text := Text {x:6px;width:parent.width - 12px;height:parent.height;text:I18n.t(root.label);color:root.ink;font-size: 11px * Appearance.text-scale;vertical-alignment:center;overflow:elide;}
@@ -51,13 +51,13 @@ component MenuItem inherits Rectangle {
 
 // The details' sections: Prism list.dart, list_sections.dart and list_row.dart
 // at ListTextScale.compact, a 15px title and header over a 13px subtitle.
-global DetailMetrics {
+export global DetailMetrics {
     // ListInsets.forWidth, by the pane's width with its 20px margins.
     public pure function leading(width:length) -> length {return width + 48px > 402px ? 20px : 16px;}
 }
 
 // A row's fill, ring and the hairline under it, from its title's start.
-component DetailBase inherits Rectangle {
+export component DetailBase inherits Rectangle {
     in property <bool> first; in property <bool> last; in property <bool> opens; in property <color> hover; in property <color> line; in property <length> inset; in property <length> title-start;
     callback pressed;
     border-top-left-radius:root.first ? 20px : 0px;border-top-right-radius:self.border-top-left-radius;
@@ -68,7 +68,7 @@ component DetailBase inherits Rectangle {
     touch := Press {round-top:root.first ? 20px : 0px;round-bottom:root.last ? 20px : 0px;enabled:root.opens;mouse-cursor:root.opens ? pointer : default;clicked=>{root.pressed();}}
 }
 
-component RowChevron inherits Image {
+export component RowChevron inherits Image {
     width:22px;height:22px;source:@image-url("icons/chevron-right.svg");opacity:0.38;
 }
 
@@ -140,13 +140,13 @@ component ErrorRow inherits DetailBase {
 }
 
 // ListHeader: 35px under the section before it, none for the first.
-component DetailHeading inherits Rectangle {
+export component DetailHeading inherits Rectangle {
     in property <string> title; in property <bool> lead; in property <color> muted; in property <length> inset;
     height:(root.lead ? 0px : 35px) + (root.title == "" ? 0px : heading.preferred-height + 6px);
     heading := Text {x:root.inset;y:root.lead ? 0px : 35px;width:parent.width - 2 * self.x;height:self.preferred-height;text:I18n.t(root.title);color:root.muted;font-size: 15px * Appearance.text-scale;font-weight:600;overflow:elide;}
 }
 
-component Section inherits VerticalLayout {
+export component Section inherits VerticalLayout {
     in property <string> title; in property <bool> lead; in property <color> muted; in property <color> fill; in property <length> inset;
     DetailHeading {title:root.title;lead:root.lead;muted:root.muted;inset:root.inset;}
     Rectangle {border-radius:20px;background:root.fill;height:inner.preferred-height;
@@ -158,6 +158,8 @@ component InfoRoute inherits VerticalLayout {
     in property <[ConnRail]> path; in property <bool> lead;
     in property <string> down; in property <string> up; in property <string> down-speed; in property <string> up-speed;
     in property <color> ink; in property <color> muted; in property <color> accent; in property <color> raised; in property <color> line; in property <color> hover; in property <bool> dark; in property <length> inset;
+    /// MitmHostSection: what the row does, and whether the client refused.
+    in property <string> host-change; in property <bool> refused; callback change-host;
     alignment:start;
     Section {title:@tr("链路");lead:root.lead;muted:root.muted;fill:root.raised;inset:root.inset;
         for r in root.path: RailRow {item:r;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;accent:root.accent;raised:root.dark ? #ffffff14 : #0000000d;dark:root.dark;}
@@ -174,6 +176,13 @@ component InfoRoute inherits VerticalLayout {
             }
         }
     }
+    if root.host-change != "": Section {title:@tr("HTTPS 解密");muted:root.muted;fill:root.raised;inset:root.inset;
+        DetailBase {first:true;last:true;opens:true;height:max(44px,31px + 20px * Appearance.text-scale);hover:root.hover;line:root.line;inset:root.inset;title-start:root.inset;pressed=>{root.change-host();}
+            accessible-role:button;accessible-label:I18n.t(root.host-change);accessible-action-default=>{root.change-host();}
+            Text {x:root.inset;width:parent.width - 2 * root.inset;text:I18n.t(root.host-change);color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}}
+    }
+    if root.host-change != "" && root.refused: VerticalLayout {padding-top:6.5px;padding-left:root.inset;padding-right:root.inset;
+        Text {text:@tr("客户端拒绝了证书。请安装证书；如果应用固定了证书，请排除此主机。");color:root.muted;wrap:word-wrap;font-size: 13px * Appearance.text-scale;}}
 }
 
 component InfoAddress inherits VerticalLayout {
@@ -183,6 +192,23 @@ component InfoAddress inherits VerticalLayout {
     alignment:start;
     Section {title:@tr("地址");lead:root.lead;muted:root.muted;fill:root.raised;inset:root.inset;
         for a[i] in root.rows: InfoRow {item:a;first:i == 0;last:i == root.rows.length - 1;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;pressed=>{root.copy(a.value);}}
+    }
+}
+
+/// detail_tabs.dart: off a phone the control keeps 140px a tab.
+export struct DetailTab { i:int, label:string }
+export component DetailTabs inherits HorizontalLayout {
+    in property <[DetailTab]> tabs; in property <int> shown; in property <bool> full; in property <length> room;
+    in property <color> ink; in property <color> accent; in property <color> chosen; in property <color> raised;
+    callback picked(int);
+    alignment:LayoutAlignment.start;
+    Rectangle {height:32px;border-radius:16px;background:root.raised;width:root.full ? root.room : min(root.room,140px * root.tabs.length);
+        HorizontalLayout {padding:2px;spacing:2px;
+            for t in root.tabs: Rectangle {horizontal-stretch:1;preferred-width:0px;min-width:0px;border-radius:14px;background:root.shown == t.i ? root.chosen : transparent;
+                Text {text:I18n.t(t.label);color:root.shown == t.i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.shown == t.i ? 600 : 400;}
+                Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.picked(t.i);}}
+                accessible-role:AccessibleRole.tab;accessible-label:t.label;accessible-item-selected:root.shown == t.i;accessible-action-default=>{root.picked(t.i);}}
+        }
     }
 }
 
@@ -196,8 +222,8 @@ export component ConnDetail inherits Rectangle {
     /// MitmExchangesView.
     in property <bool> http; in property <string> http-label; in property <[ConnExchange]> exchanges;
     in property <string> http-empty; in property <string> http-hint; in property <string> http-footer;
+    in property <string> host-change; in property <bool> refused;
     in-out property <int> tab;
-    /// detail_tabs.dart: off a phone the control keeps 140px a tab.
     in property <bool> capped;
     in property <color> ink; in property <color> muted; in property <color> accent; in property <color> chosen; in property <color> raised; in property <color> line; in property <color> hover; in property <bool> dark;
     callback event(string,string,string);
@@ -206,16 +232,8 @@ export component ConnDetail inherits Rectangle {
     // _infoColumnsMinWidth, of the pane with its margins.
     property <bool> columns:root.width + 40px >= 760px;
     VerticalLayout {
-        HorizontalLayout {alignment:LayoutAlignment.start;
-          Rectangle {height:32px;border-radius:16px;background:root.raised;width:root.capped ? min(root.width,140px * (root.http ? 3 : 2)) : root.width;
-            HorizontalLayout {padding:2px;spacing:2px;
-                for t in root.http ? [{i:0,label:"时间线"},{i:2,label:root.http-label},{i:1,label:"信息"}] : [{i:0,label:"时间线"},{i:1,label:"信息"}]: Rectangle {horizontal-stretch:1;preferred-width:0px;min-width:0px;border-radius:14px;background:root.shown == t.i ? root.chosen : transparent;
-                    Text {text:I18n.t(t.label);color:root.shown == t.i ? root.accent : root.ink;horizontal-alignment:center;vertical-alignment:center;font-size: 13px * Appearance.text-scale;font-weight:root.shown == t.i ? 600 : 400;}
-                    Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.tab=t.i;}}
-                    accessible-role:AccessibleRole.tab;accessible-label:t.label;}
-            }
-          }
-        }
+        DetailTabs {tabs:root.http ? [{i:0,label:"时间线"},{i:2,label:root.http-label},{i:1,label:"信息"}] : [{i:0,label:"时间线"},{i:1,label:"信息"}];shown:root.shown;full:!root.capped;room:root.width;
+            ink:root.ink;accent:root.accent;chosen:root.chosen;raised:root.raised;picked(i)=>{root.tab=i;}}
         Rectangle {height:20px;}
         if root.shown == 0: ScrollView {vertical-stretch:1;VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
             Section {lead:true;muted:root.muted;fill:root.raised;inset:root.inset;
@@ -239,11 +257,11 @@ export component ConnDetail inherits Rectangle {
                 ErrorRow {title:root.failure-title;message:root.failure;ink:root.ink;muted:root.muted;hover:root.hover;line:root.line;inset:root.inset;pressed=>{root.event("copy-text",root.failure,"");}}
             }
             if root.columns: HorizontalLayout {spacing:16px;
-                InfoRoute {horizontal-stretch:1;preferred-width:0px;path:root.path;lead:root.failure-title == "";down:root.down;up:root.up;down-speed:root.down-speed;up-speed:root.up-speed;
+                InfoRoute {host-change:root.host-change;refused:root.refused;change-host=>{root.event("mitm-host","","");}horizontal-stretch:1;preferred-width:0px;path:root.path;lead:root.failure-title == "";down:root.down;up:root.up;down-speed:root.down-speed;up-speed:root.up-speed;
                     ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;line:root.line;hover:root.hover;dark:root.dark;inset:root.inset;}
                 InfoAddress {horizontal-stretch:1;preferred-width:0px;rows:root.addresses;lead:root.failure-title == "";ink:root.ink;muted:root.muted;raised:root.raised;line:root.line;hover:root.hover;inset:root.inset;copy(value)=>{root.event("copy-text",value,"");}}
             }
-            if !root.columns: InfoRoute {path:root.path;lead:root.failure-title == "";down:root.down;up:root.up;down-speed:root.down-speed;up-speed:root.up-speed;
+            if !root.columns: InfoRoute {host-change:root.host-change;refused:root.refused;change-host=>{root.event("mitm-host","","");}path:root.path;lead:root.failure-title == "";down:root.down;up:root.up;down-speed:root.down-speed;up-speed:root.up-speed;
                 ink:root.ink;muted:root.muted;accent:root.accent;raised:root.raised;line:root.line;hover:root.hover;dark:root.dark;inset:root.inset;}
             if !root.columns: InfoAddress {rows:root.addresses;ink:root.ink;muted:root.muted;raised:root.raised;line:root.line;hover:root.hover;inset:root.inset;copy(value)=>{root.event("copy-text",value,"");}}
         }}
@@ -271,8 +289,8 @@ component HeaderButton inherits Rectangle {
 
 // record.dart DetailHeader: the well, the name over a line of labels, and the
 // actions in one pill. `kind` sets the letter as a LabelWell's record type.
-component DetailHeader inherits HorizontalLayout {
-    in property <ConnRow> head; in property <bool> kind; in property <bool> compact;
+export component DetailHeader inherits HorizontalLayout {
+    in property <ConnRow> head; in property <[ConnTone]> tones; in property <bool> kind; in property <bool> compact;
     in property <bool> closable; in property <bool> menu;
     in property <color> ink; in property <color> muted; in property <color> fill; in property <color> hover; in property <color> page; in property <bool> dark;
     callback close(); callback more(length,length);
@@ -293,6 +311,7 @@ component DetailHeader inherits HorizontalLayout {
             HorizontalLayout {width:parent.width;spacing:4px;alignment:start;
                 if root.head.text != "": Text {text:root.head.text;color:root.muted;vertical-alignment:center;overflow:elide;min-width:0px;font-size: 13px * Appearance.text-scale;}
                 for c in root.head.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.fill;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}
+                for t in root.tones: Chip {label:t.text;fill:t.tone == "error" ? (root.dark ? #5c2a2e : #fde4e6) : t.tone == "success" ? (root.dark ? #1f3d29 : #e2f4e6) : root.fill;ink:t.tone == "error" ? (root.dark ? #ffb4ab : #ba1a1a) : t.tone == "success" ? (root.dark ? #7bd88f : #1e8e3e) : root.muted;}
             }
         }
     }
@@ -304,6 +323,21 @@ component DetailHeader inherits HorizontalLayout {
             }
         }
     }
+}
+
+/// RelatedConnectionRow: the app, then the failure alone or the address, the
+/// node and how long it has run.
+export component RelatedRow inherits DetailBase {
+    in property <ConnRow> of; in property <color> ink; in property <color> muted; in property <color> raised; in property <bool> dark;
+    height:24px + 20px * Appearance.text-scale + 20px * max(1,Appearance.text-scale);opens:true;title-start:root.inset + 40px;
+    accessible-role:button;accessible-label:root.of.title;accessible-action-default=>{root.pressed();}
+    AppWell {x:root.inset;y:(parent.height - self.height) / 2;width:24px;of:root.of;ink:root.muted;fill:root.raised;letter-size:15px;}
+    VerticalLayout {x:root.inset + 40px;width:parent.width - 2 * root.inset - 40px - 32px;alignment:center;spacing:4px;
+        Text {height:20px * Appearance.text-scale;text:I18n.t(root.of.title);color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
+        HorizontalLayout {height:20px * max(1,Appearance.text-scale);spacing:6px;alignment:start;
+            if root.of.text != "": Text {text:root.of.text;color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
+            for c in root.of.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}}}
+    RowChevron {x:parent.width - root.inset + 6px - self.width;y:(parent.height - self.height) / 2;colorize:root.ink;}
 }
 
 /// DnsQueryDetailView: the head, the error, the answers, the connections it
@@ -329,15 +363,7 @@ export component DnsDetail inherits Rectangle {
                 accessible-role:button;accessible-label:@tr("复制 {}", a);accessible-action-default=>{root.event("copy-answer",a);}}
         }
         if root.related.length > 0: Section {title:@tr("相关的连接 {}", root.related.length);lead:root.error-title == "" && root.answers.length == 0;muted:root.muted;fill:root.raised;inset:root.inset;
-            for r[i] in root.related: DetailBase {height:24px + 20px * Appearance.text-scale + 20px * max(1,Appearance.text-scale);first:i == 0;last:i == root.related.length - 1;opens:true;hover:root.hover;line:root.line;inset:root.inset;title-start:root.inset + 40px;pressed=>{root.event("open-connection",r.id);}
-                AppWell {x:root.inset;y:(parent.height - self.height) / 2;width:24px;of:r;ink:root.muted;fill:root.raised;letter-size:15px;}
-                VerticalLayout {x:root.inset + 40px;width:parent.width - 2 * root.inset - 40px - 32px;alignment:center;spacing:4px;
-                    Text {height:20px * Appearance.text-scale;text:I18n.t(r.title);color:root.ink;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
-                    HorizontalLayout {height:20px * max(1,Appearance.text-scale);spacing:6px;alignment:start;
-                        if r.text != "": Text {text:r.text;color:root.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
-                        for c in r.chips: Chip {label:c.text;fill:c.error ? (root.dark ? #5c2a2e : #fde4e6) : root.raised;ink:c.error ? (root.dark ? #ffb4ab : #ba1a1a) : root.muted;}}}
-                RowChevron {x:parent.width - root.inset + 6px - self.width;y:(parent.height - self.height) / 2;colorize:root.ink;}
-                accessible-role:button;accessible-label:r.title;accessible-action-default=>{root.event("open-connection",r.id);}}
+            for r[i] in root.related: RelatedRow {of:r;first:i == 0;last:i == root.related.length - 1;ink:root.ink;muted:root.muted;raised:root.raised;hover:root.hover;line:root.line;dark:root.dark;inset:root.inset;pressed=>{root.event("open-connection",r.id);}}
         }
         Section {title:@tr("查询");lead:root.error-title == "" && root.answers.length == 0 && root.related.length == 0;muted:root.muted;fill:root.raised;inset:root.inset;
             for a[i] in root.fields: InfoRow {item:a;first:i == 0;last:i == root.fields.length - 1;ink:root.ink;muted:root.muted;line:root.line;hover:root.hover;inset:root.inset;pressed=>{root.event("copy-answer",a.value);}}
@@ -379,6 +405,7 @@ export component ConnectionsView inherits Rectangle {
     in property <string> detail-failure-title; in property <string> detail-failure;
     in property <string> detail-down; in property <string> detail-up; in property <string> detail-down-speed; in property <string> detail-up-speed;
     property <int> detail-tab;
+    in property <string> detail-host-change; in property <bool> detail-refused;
     in property <bool> detail-active;
     in property <string> empty-text; in property <string> empty-hint;
     in property <bool> searching;
@@ -539,7 +566,7 @@ export component ConnectionsView inherits Rectangle {
         if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             if !root.dns: DetailHeader {head:root.head;closable:root.head.active;menu:true;padding-bottom:8px;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:root.card;dark:root.dark;
                 close=>{root.event("close",root.selected-id,"");}more(x,y)=>{root.open-detail-menu(x,y);}}
-            if !root.dns: ConnDetail {vertical-stretch:1;capped:true;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+            if !root.dns: ConnDetail {vertical-stretch:1;capped:true;host-change:root.detail-host-change;refused:root.detail-refused;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
                 event(kind,a,b)=>{root.event(kind,a,b);}
@@ -574,7 +601,7 @@ export component ConnectionsView inherits Rectangle {
                         accessible-role:button;accessible-label:@tr("关闭");}}
                 if !root.dns: DetailHeader {head:root.head;compact:Sheets.narrow;closable:root.head.active;padding-bottom:self.compact ? 4px : 8px;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:root.card;dark:root.dark;
                     close=>{root.event("close",root.selected-id,"");}}
-                if !root.dns: ConnDetail {vertical-stretch:1;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
+                if !root.dns: ConnDetail {vertical-stretch:1;host-change:root.detail-host-change;refused:root.detail-refused;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;
                 failure-title:root.detail-failure-title;failure:root.detail-failure;down:root.detail-down;up:root.detail-up;down-speed:root.detail-down-speed;up-speed:root.detail-up-speed;
                 http:root.detail-http;http-label:root.detail-http-label;exchanges:root.detail-exchanges;http-empty:root.detail-http-empty;http-hint:root.detail-http-hint;http-footer:root.detail-http-footer;hover:root.hover;
                 event(kind,a,b)=>{root.event(kind,a,b);}
@@ -612,6 +639,7 @@ export component ConnectionsView inherits Rectangle {
                 if root.detail-host: MenuItem {label:@tr("复制主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy",root.selected-id,"");}}
                 if root.detail-destination: MenuItem {label:@tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-destination",root.selected-id,"");}}
                 if !root.dns: MenuItem {label:@tr("复制摘要");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-summary",root.selected-id,"");}}
+                if !root.dns && root.detail-host-change != "": MenuItem {label:root.detail-host-change;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("mitm-host","","");}}
             }
         }
     }

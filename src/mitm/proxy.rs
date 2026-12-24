@@ -2122,6 +2122,7 @@ impl ExchangeStart {
                 response_size,
                 error: error.to_string(),
                 connection: String::new(),
+                connection_id: None,
                 request_header: self.request_header,
                 response_header: header_map(headers),
                 actions: self.actions,

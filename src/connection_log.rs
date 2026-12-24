@@ -254,6 +254,8 @@ pub struct Context {
     pub standing: std::collections::HashSet<String>,
     /// mitmExchanges: each decrypted connection's captured requests.
     pub mitm: std::collections::HashMap<String, crate::mitm::MitmExchangeList>,
+    /// The MITM hostnames, none while decryption is off.
+    pub hostname: Option<Vec<String>>,
 }
 
 /// Start, then the order the log learned of it.
@@ -454,10 +456,12 @@ impl ConnectionLog {
                         next.timing = known.timing;
                     }
                     next.start = known.start;
-                    // metadata.mitm is the app's mark from the opening
+                    // metadata.mitm and mitmRefused are marks from the opening
                     // event; a snapshot does not carry it.
-                    if known.metadata["mitm"].as_bool() == Some(true) && next.metadata.is_object() {
-                        next.metadata["mitm"] = true.into();
+                    for mark in ["mitm", "mitmRefused"] {
+                        if known.metadata[mark].as_bool() == Some(true) && next.metadata.is_object() {
+                            next.metadata[mark] = true.into();
+                        }
                     }
                     if *known != next {
                         *known = next;

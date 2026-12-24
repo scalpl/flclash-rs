@@ -1,0 +1,30 @@
+// mitm_certificate.dart MitmCertificateSheet: whether this computer trusts the
+// root certificate, what it is, and what can be done with it.
+import { I18n } from "i18n.slint";
+import { Appearance, Theme } from "appearance.slint";
+import { ListSection, ListRow } from "grouped-list.slint";
+
+export component CertificateSections inherits VerticalLayout {
+    in property <string> status; in property <bool> trusted;
+    in property <string> subject; in property <string> not-after; in property <string> fingerprint;
+    in property <bool> busy;
+    in property <length> view-width;
+    callback install(); callback export(); callback remove(); callback regenerate();
+    property <color> danger: Theme.dark ? #ffb4ab : #ba1a1a;
+    alignment: start;
+    ListSection { view-width: root.view-width; at-top: true;
+        ListRow { view-width: root.view-width; first: true; last: true; passive: true; has-submenu: false; label: @tr("状态"); value: I18n.t(root.status); value-color: root.trusted ? Theme.muted : Theme.dark ? #ffdb9e : #855400; }
+    }
+    ListSection { view-width: root.view-width;
+        ListRow { view-width: root.view-width; first: true; passive: true; has-submenu: false; label: root.subject; subtitle: @tr("有效期至 {}", root.not-after); }
+        ListRow { view-width: root.view-width; last: true; passive: true; has-submenu: false; label: "SHA-256"; subtitle: root.fingerprint; code: true; }
+    }
+    ListSection { view-width: root.view-width;
+        if !root.trusted: ListRow { view-width: root.view-width; first: true; has-submenu: false; enabled: !root.busy; label: @tr("安装到系统"); clicked => { root.install(); } }
+        ListRow { view-width: root.view-width; first: root.trusted; last: true; has-submenu: false; enabled: !root.busy; label: @tr("导出证书"); clicked => { root.export(); } }
+    }
+    ListSection { view-width: root.view-width;
+        if root.trusted: ListRow { view-width: root.view-width; first: true; has-submenu: false; enabled: !root.busy; label: @tr("移除证书"); label-color: root.danger; clicked => { root.remove(); } }
+        ListRow { view-width: root.view-width; first: !root.trusted; last: true; has-submenu: false; enabled: !root.busy; label: @tr("重新生成证书"); label-color: root.danger; clicked => { root.regenerate(); } }
+    }
+}

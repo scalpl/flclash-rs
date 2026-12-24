@@ -68,6 +68,10 @@ export component ListRow inherits Rectangle {
     in property <string> label;
     in property <string> value;
     in property <string> subtitle;
+    // A subtitle of code, such as a fingerprint, on as many lines as it takes.
+    in property <bool> code;
+    in property <color> label-color: Theme.text;
+    in property <color> value-color: Theme.muted;
     in property <bool> enabled: true;
     in property <bool> has-submenu: true;
     in property <bool> toggle;
@@ -135,17 +139,18 @@ export component ListRow inherits Rectangle {
         y: (root.height - root.title-height - root.sub-height) / 2;
         height: root.title-height; vertical-alignment: center; overflow: elide;
         opacity: root.enabled ? 1 : 0.5;
-        text: root.label; font-size: 17px * Appearance.text-scale; color: Theme.text;
+        text: root.label; font-size: 17px * Appearance.text-scale; color: root.label-color;
     }
     sub := Text {
         x: title.x; y: title.y + title.height; width: title.width; height: root.sub-height;
-        text: root.subtitle; color: Theme.muted; font-size: 15px * Appearance.text-scale;
+        text: root.subtitle; color: Theme.muted; font-size: (root.code ? 13px : 15px) * Appearance.text-scale;
+        font-family: root.code ? "Consolas" : ""; wrap: root.code ? TextWrap.char-wrap : TextWrap.no-wrap;
         vertical-alignment: center; overflow: elide;
     }
     trailing := Text {
         width: root.value == "" ? 0px : min(self.preferred-width, max(0px, (arrow.x - root.title-start - 16px) / 2));
-        x: root.toggle ? root.width - root.leading - 49px : arrow.x - self.width - 4px; height: root.height;
-        text: root.value; color: Theme.muted; font-size: 17px * Appearance.text-scale;
+        x: root.toggle ? root.width - root.leading - 49px : root.has-submenu ? arrow.x - self.width - 4px : root.width - root.leading - self.width; height: root.height;
+        text: root.value; color: root.value-color; font-size: 17px * Appearance.text-scale;
         vertical-alignment: center; overflow: elide;
     }
     if root.toggle: Toggle {

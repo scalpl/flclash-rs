@@ -9983,3 +9983,135 @@ msgstr "Ничего не записывается, пока в «Имя хос�
 #. mitm/detail.rs:89
 msgid "来自 {}"
 msgstr "Из {}"
+
+#. app.slint:2117
+msgid "未生成"
+msgstr "Не создан"
+
+#. app.slint:4696
+msgid "解密 HTTPS 需要 FlClash 在本机生成的根证书。"
+msgstr "Для расшифровки HTTPS нужен корневой сертификат, который FlClash создаёт на этом устройстве."
+
+#. app.slint:4697
+msgid "生成"
+msgstr "Создать"
+
+#. connections.slint:185
+msgid "客户端拒绝了证书。请安装证书；如果应用固定了证书，请排除此主机。"
+msgstr "Клиент отклонил сертификат. Установите сертификат или исключите этот хост, если приложение закрепляет свой сертификат."
+
+#. exchange-detail.slint:100
+msgid "内存紧张时未记录这段内容。"
+msgstr "Не записано: не хватало памяти."
+
+#. exchange-detail.slint:103
+msgid "查看全部"
+msgstr "Показать всё"
+
+#. exchange-detail.slint:112
+msgid "二进制数据"
+msgstr "Двоичные данные"
+
+#. exchange-detail.slint:156
+msgid "命中的规则"
+msgstr "Сработавшие правила"
+
+#. exchange-detail.slint:159
+msgid "所属连接"
+msgstr "Соединение"
+
+#. exchange-detail.slint:164
+msgid "请求体"
+msgstr "Тело запроса"
+
+#. exchange-detail.slint:165
+msgid "响应头"
+msgstr "Заголовки ответа"
+
+#. exchange-detail.slint:165
+msgid "响应体"
+msgstr "Тело ответа"
+
+#. mitm-certificate.slint:19
+msgid "有效期至 {}"
+msgstr "Действителен до {}"
+
+#. mitm-certificate.slint:23
+msgid "安装到系统"
+msgstr "Установить в систему"
+
+#. configuration_ui.rs:382
+msgid "仅对当前配置「{}」生效，切换配置后按各自的设置"
+msgstr "Настройка действует только для профиля «{}». У каждого профиля своя настройка."
+
+#. connection_detail.rs:170
+msgid "客户端拒绝了证书"
+msgstr "Клиент отклонил сертификат"
+
+#. mitm/detail.rs:142
+msgid "原 URL"
+msgstr "Исходный URL"
+
+#. mitm/detail.rs:201
+msgid "正则替换"
+msgstr "Замена по регулярному выражению"
+
+#. mitm/detail.rs:219
+msgid "文本"
+msgstr "Текст"
+
+#. mitm/detail.rs:239
+msgid "暂无响应"
+msgstr "Ответа пока нет"
+
+#. mitm/detail.rs:241
+msgid "暂无请求"
+msgstr "Запроса пока нет"
+
+#. mitm/detail.rs:260
+msgid "无法解码 {}，显示的是传输时的原始数据。"
+msgstr "Не удалось декодировать {}, показаны данные в том виде, в каком они были переданы."
+
+#. mitm/detail.rs:262
+msgid "只记录了这段内容的开头部分。"
+msgstr "Записано только начало тела."
+
+#. mitm/detail.rs:265
+msgid "按 Protobuf 解析，没有 .proto：只有字段编号，类型是推测的。"
+msgstr "Прочитано как Protobuf без схемы: только номера полей, типы предполагаемые."
+
+#. mitm/host_change.rs:32
+msgid "排除解密"
+msgstr "Исключить из расшифровки"
+
+#. mitm/host_change.rs:33
+msgid "要把 -{} 加到主机名列表顶部吗？之后不再解密该主机。"
+msgstr "Добавить -{} в начало списка имён хостов? После этого узел никогда не будет расшифровываться."
+
+#. mitm/host_change.rs:38
+msgid "解密此主机"
+msgstr "Расшифровывать этот хост"
+
+#. mitm/host_change.rs:39
+msgid "要把 {} 加入主机名列表吗？之后 FlClash 能读取发往它的内容，包括 Cookie 和密码。"
+msgstr "Добавить {} в список имён хостов? FlClash сможет читать всё, что на него отправляется, включая cookie и пароли."
+
+#. mitm_detail_ui.rs:71
+msgid "等待响应 {}"
+msgstr "Ожидание {}"
+
+#. mitm_detail_ui.rs:72
+msgid "接收 {}"
+msgstr "Получение {}"
+
+#. worker.rs:3163
+msgid "证书已安装"
+msgstr "Сертификат установлен"
+
+#. worker.rs:3180
+msgid "无法把证书从系统信任的根证书中移除"
+msgstr "Не удалось удалить сертификат из доверенных корневых сертификатов системы"
+
+#. worker.rs:3182
+msgid "已移除证书"
+msgstr "Сертификат удалён"

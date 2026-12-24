@@ -9983,3 +9983,135 @@ msgstr "No se registra nada hasta que añadas hosts en Nombre de host."
 #. mitm/detail.rs:89
 msgid "来自 {}"
 msgstr "De {}"
+
+#. app.slint:2117
+msgid "未生成"
+msgstr "No generado"
+
+#. app.slint:4696
+msgid "解密 HTTPS 需要 FlClash 在本机生成的根证书。"
+msgstr "Descifrar HTTPS requiere un certificado raíz que FlClash genera en este dispositivo."
+
+#. app.slint:4697
+msgid "生成"
+msgstr "Generar"
+
+#. connections.slint:185
+msgid "客户端拒绝了证书。请安装证书；如果应用固定了证书，请排除此主机。"
+msgstr "El cliente rechazó el certificado. Instala la CA o excluye este host si la app fija su certificado."
+
+#. exchange-detail.slint:100
+msgid "内存紧张时未记录这段内容。"
+msgstr "No se registró por falta de memoria."
+
+#. exchange-detail.slint:103
+msgid "查看全部"
+msgstr "Ver todo"
+
+#. exchange-detail.slint:112
+msgid "二进制数据"
+msgstr "Datos binarios"
+
+#. exchange-detail.slint:156
+msgid "命中的规则"
+msgstr "Reglas aplicadas"
+
+#. exchange-detail.slint:159
+msgid "所属连接"
+msgstr "Conexión"
+
+#. exchange-detail.slint:164
+msgid "请求体"
+msgstr "Cuerpo de la solicitud"
+
+#. exchange-detail.slint:165
+msgid "响应头"
+msgstr "Encabezados de respuesta"
+
+#. exchange-detail.slint:165
+msgid "响应体"
+msgstr "Cuerpo de la respuesta"
+
+#. mitm-certificate.slint:19
+msgid "有效期至 {}"
+msgstr "Válido hasta el {}"
+
+#. mitm-certificate.slint:23
+msgid "安装到系统"
+msgstr "Instalar en el sistema"
+
+#. configuration_ui.rs:382
+msgid "仅对当前配置「{}」生效，切换配置后按各自的设置"
+msgstr "Solo se aplica a «{}». Cada perfil tiene su propio ajuste."
+
+#. connection_detail.rs:170
+msgid "客户端拒绝了证书"
+msgstr "El cliente rechazó el certificado"
+
+#. mitm/detail.rs:142
+msgid "原 URL"
+msgstr "URL original"
+
+#. mitm/detail.rs:201
+msgid "正则替换"
+msgstr "Reemplazo por regex"
+
+#. mitm/detail.rs:219
+msgid "文本"
+msgstr "Texto"
+
+#. mitm/detail.rs:239
+msgid "暂无响应"
+msgstr "Aún no hay respuesta"
+
+#. mitm/detail.rs:241
+msgid "暂无请求"
+msgstr "Aún no hay solicitud"
+
+#. mitm/detail.rs:260
+msgid "无法解码 {}，显示的是传输时的原始数据。"
+msgstr "No se pudo decodificar {}, así que se muestran los datos tal como se enviaron."
+
+#. mitm/detail.rs:262
+msgid "只记录了这段内容的开头部分。"
+msgstr "Solo se registró el comienzo de este cuerpo."
+
+#. mitm/detail.rs:265
+msgid "按 Protobuf 解析，没有 .proto：只有字段编号，类型是推测的。"
+msgstr "Leído como Protobuf sin esquema: solo números de campo, y los tipos son supuestos."
+
+#. mitm/host_change.rs:32
+msgid "排除解密"
+msgstr "Excluir del descifrado"
+
+#. mitm/host_change.rs:33
+msgid "要把 -{} 加到主机名列表顶部吗？之后不再解密该主机。"
+msgstr "¿Añadir -{} al principio de la lista de nombres de host? El host ya no se descifrará nunca."
+
+#. mitm/host_change.rs:38
+msgid "解密此主机"
+msgstr "Descifrar este host"
+
+#. mitm/host_change.rs:39
+msgid "要把 {} 加入主机名列表吗？之后 FlClash 能读取发往它的内容，包括 Cookie 和密码。"
+msgstr "¿Añadir {} a la lista de nombres de host? FlClash podrá leer lo que se le envíe, incluidas cookies y contraseñas."
+
+#. mitm_detail_ui.rs:71
+msgid "等待响应 {}"
+msgstr "Espera {}"
+
+#. mitm_detail_ui.rs:72
+msgid "接收 {}"
+msgstr "Recepción {}"
+
+#. worker.rs:3163
+msgid "证书已安装"
+msgstr "Certificado instalado"
+
+#. worker.rs:3180
+msgid "无法把证书从系统信任的根证书中移除"
+msgstr "No se pudo quitar el certificado de las raíces de confianza del sistema"
+
+#. worker.rs:3182
+msgid "已移除证书"
+msgstr "Certificado quitado"

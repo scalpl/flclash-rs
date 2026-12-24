@@ -63,6 +63,7 @@ pub fn request_event(info: &Value) -> Option<Value> {
         "specialRules": pick("specialRules"),
         "specialProxy": pick("specialProxy"),
         "mitm": info["mitm"].as_bool().unwrap_or(false),
+        "mitmRefused": info["mitmRefused"].as_bool().unwrap_or(false),
     });
     let mut event = json!({
         "id": id.to_string(),

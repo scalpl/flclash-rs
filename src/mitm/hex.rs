@@ -18,14 +18,14 @@ pub struct View {
     pub show_content: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PreviewImage {
     pub width: u32,
     pub height: u32,
     pub rgba: Arc<[u8]>,
 }
 
-fn preview_image(bytes: &[u8]) -> Option<PreviewImage> {
+pub fn preview_image(bytes: &[u8]) -> Option<PreviewImage> {
     let reader = || {
         image::ImageReader::new(std::io::Cursor::new(bytes))
             .with_guessed_format()

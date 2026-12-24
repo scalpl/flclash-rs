@@ -15,6 +15,7 @@ pub mod feed;
 pub mod detail;
 pub mod list;
 pub mod hex;
+pub mod host_change;
 pub mod find;
 pub mod exchange_rule;
 pub mod manager;
@@ -494,6 +495,9 @@ pub struct MitmExchange {
     pub error: String,
     #[serde(default)]
     pub connection: String,
+    /// The connection it ran on, where the core tells.
+    #[serde(default)]
+    pub connection_id: Option<u64>,
     #[serde(default, deserialize_with = "headers")]
     pub request_header: BTreeMap<String, Vec<String>>,
     #[serde(default, deserialize_with = "headers")]

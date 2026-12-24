@@ -61,6 +61,7 @@ mod motion;
 mod form_rows;
 mod mitm;
 mod mitm_ui;
+mod mitm_detail_ui;
 mod module_reader;
 mod mitm_hosts_ui;
 mod app_links;
@@ -1621,6 +1622,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut clipboard_revision = 0;
     let mut mitm_revision = u64::MAX;
     let mut mitm_module_revision = u64::MAX;
+    let mut mitm_detail: Option<std::sync::Arc<mitm::detail::Detail>> = None;
+    let mut module_exits: Option<std::sync::Arc<configuration::ModuleExits>> = None;
     let mut mitm_body_sequence = 0;
     let hotkey_poll = hotkey_controller.clone();
     let observed_connection = saw_connection.clone();
@@ -1856,11 +1859,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 mitm_revision = s.mitm_revision;
                 window.set_mitm_rows(ui_models::sync(&window.get_mitm_rows(), s.mitm_rows));
                 mitm_ui::detail_session(&window,&s.mitm_detail_id);
-                window.set_mitm_detail(s.mitm_detail.into());
-                window.set_mitm_detail_exists(s.mitm_detail_exists);
-                window.set_mitm_detail_request(s.mitm_detail_request.into());
-                window.set_mitm_detail_response(s.mitm_detail_response.into());
-                window.set_mitm_detail_request_body(s.mitm_detail_request_body);
+                let same = match (&mitm_detail, &s.mitm_detail) {
+                    (Some(old), Some(new)) => std::sync::Arc::ptr_eq(old, new),
+                    (None, None) => true,
+                    _ => false,
+                };
+                if !same {
+                    window.set_mitm_detail(s.mitm_detail.as_deref().map(mitm_detail_ui::view).unwrap_or_default());
+                }
+                window.set_mitm_detail_exists(s.mitm_detail.is_some());
+                mitm_detail = s.mitm_detail;
+                mitm_detail_ui::related(&window, s.mitm_detail_connection.as_ref());
                 window.set_mitm_detail_url(s.mitm_menu.url.into());
                 if window.get_mitm_detail_id().as_str() != s.mitm_detail_id {
                     window.set_mitm_detail_tab(0);
@@ -1869,6 +1878,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_mitm_can_response(s.mitm_menu.response);
                 window.set_mitm_can_body(s.mitm_menu.body);
                 window.set_mitm_can_map_local(s.mitm_menu.map_local);
+            }
+            if mitm_module_revision != s.mitm_modules.revision
+                || module_exits.as_ref().map(std::sync::Arc::as_ptr) != s.module_exits.as_ref().map(std::sync::Arc::as_ptr)
+            {
+                module_exits = s.module_exits;
+                let exits = s.mitm_modules.content.as_ref().map(|c| c.exits.as_slice()).unwrap_or_default();
+                configuration_ui::accept_module_exits(&window, exits, module_exits.as_deref());
             }
             if mitm_module_revision != s.mitm_modules.revision {
                 mitm_module_revision = s.mitm_modules.revision;
@@ -2141,6 +2157,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.set_mitm_fingerprint(s.mitm_fingerprint.into());
             window.set_mitm_ca_path(s.mitm_ca_path.into());
             window.set_mitm_trusted(s.mitm_trusted);
+            window.set_mitm_by_core(s.mitm_by_core);
             window.set_mitm_subject(s.mitm_subject.into());
             window.set_mitm_not_after(s.mitm_not_after.into());
             window.set_mitm_capture_footer(s.mitm_capture_footer.into());
