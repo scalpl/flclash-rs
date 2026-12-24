@@ -10110,3 +10110,15 @@ msgstr "Certificado quitado"
 
 msgid "HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"
 msgstr "El descifrado HTTPS requiere el núcleo Concord iniciado por esta aplicación; el núcleo actual no descifra ni captura. Con el interruptor activado, las reglas, el DNS y los hosts de los módulos se siguen aplicando."
+
+msgid "定时"
+msgstr "Programado"
+
+msgid "事件"
+msgstr "Evento"
+
+msgid "通用"
+msgstr "Genérico"
+
+msgid "无法读取此模块的主机名"
+msgstr "No se pudieron leer los hosts de este módulo"

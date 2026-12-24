@@ -505,10 +505,13 @@ export component ConnectionsView inherits Rectangle {
           }
           function seek(delta:float) {
             list.content-y=clamp(list.content-y + delta * 1px,-self.extent,0px);
-            root.event(list.content-y >= -1px ? "follow" : "unfollow","","");
           }
           list := ListView {width:parent.width;height:parent.height;vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;
-            scrolled=>{root.event(self.content-y >= -1px ? "follow" : "unfollow","","");}
+            // Told once as the list leaves or reaches the newest row, not at each step.
+            property <bool> at-top:self.content-y >= -1px;
+            changed at-top=>{root.event(self.at-top ? "follow" : "unfollow","","");}
+            property <bool> following:root.following;
+            changed following=>{if self.following {self.content-y=0px;}}
             for row[at] in root.rows: Rectangle {property <length> own:row.minute != "" ? 32px : 60px;height:self.own + (at == root.rows.length - 1 ? Sheets.foot : 0px);
                 if row.minute != "": Text {x:16px;y:0px;text:row.minute;color:root.muted;vertical-alignment:bottom;height:parent.own - 6px;font-size: 12px * Appearance.text-scale;font-weight:600;}
                 if row.minute == "": Rectangle {x:4px;y:0px;width:parent.width - 8px;height:parent.own;border-radius:12px;

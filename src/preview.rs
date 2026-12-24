@@ -621,8 +621,15 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
             "rules": [{"line": 3, "rule": "DOMAIN,ads.example", "policy": {"builtin": "REJECT"}}, {"line": 4, "rule": "DOMAIN,video.example", "policy": {"named": "流媒体"}}],
             "views": {
                 "hostname": [{"index": 7, "view": {"type": "hosts", "entries": [{"host": "api.example"}, {"host": "login.example", "exclude": true}, {"host": "bad host", "reason": "invalid host"}]}}],
-                "script": [{"index": 9, "view": {"type": "script", "name": "签到", "kind": "cron"}}]
+                "url-rewrite": [
+                    {"index": 1, "view": {"type": "urlRewrite", "pattern": "^https?://api\\.example\\.com/v2/splash/list\\?device=.*&channel=.*&version=.*", "action": "302", "replacement": "https://example.invalid/empty.json"}},
+                    {"index": 2, "view": {"type": "urlRewrite", "pattern": "^https://ads\\.example/", "action": "reject-dict"}}
+                ],
+                "header-rewrite": [{"index": 3, "view": {"type": "headerRewrite", "phase": "response", "pattern": "^https://api\\.example", "action": "header-replace", "name": "Cache-Control", "value": "no-store"}}],
+                "map-local": [{"index": 4, "view": {"type": "mapLocal", "pattern": "^https://api\\.example/config", "dataType": "text", "data": "{\"ads\":[]}", "status": 200, "contentType": "application/json"}}],
+                "script": [{"index": 9, "view": {"type": "script", "name": "签到", "kind": "cron", "cronexp": "0 8 * * *", "path": "https://example.invalid/sign.js", "requiresBody": true, "timeoutMs": 30000}}]
             },
+            "issues": {"url-rewrite": [{"index": 5, "message": "unknown type \"307x\""}]},
             "ignored": [{"line": 5, "text": "FINAL,DIRECT", "reason": "finalRule"}]
         })));
         let file = |url: &str, state: &str, failed, fetching| ResourceStatus { url: url.into(), state: state.into(), failed, fetching };
@@ -653,11 +660,10 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         app.set_dark(true);
         frame(&app, &surface, dir, "modules-core-detail-narrow-dark")?;
         app.set_dark(false);
-        surface.set_size(PhysicalSize::new(1176, 1300));
+        surface.set_size(PhysicalSize::new(1176, 1700));
         frame(&app, &surface, dir, "modules-core-detail")?;
-        surface.set_size(PhysicalSize::new(1176, 1300));
         for pressed in [true, false] {
-            let position = slint::LogicalPosition::new(400.0, 331.0);
+            let position = slint::LogicalPosition::new(400.0, 509.0);
             let button = slint::platform::PointerEventButton::Left;
             app.window().dispatch_event(if pressed {
                 slint::platform::WindowEvent::PointerPressed { position, button }
@@ -668,8 +674,20 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
         frame(&app, &surface, dir, "modules-exit-picker")?;
         assert!(app.invoke_escape_dialog());
         frame(&app, &surface, dir, "modules-exit-picker-closed")?;
-        for (y, name) in [(961.0, "modules-core-hosts"), (1109.0, "modules-core-rules"), (1183.0, "modules-core-ignored")] {
+        for (y, name) in [(1139.0, "modules-core-hosts"), (1213.0, "modules-core-url"), (1287.0, "modules-core-header"), (1361.0, "modules-core-map-local"), (1435.0, "modules-core-script"), (1509.0, "modules-core-rules"), (1583.0, "modules-core-ignored")] {
             click(690.0, y);
+            if name == "modules-core-url" {
+                // showMitmLine, and the rows in a narrow window and in the dark.
+                click(500.0, 180.0);
+                frame(&app, &surface, dir, "modules-core-line")?;
+                click(30.0, 30.0);
+                click(260.0, 1600.0);
+                surface.set_size(PhysicalSize::new(380, 740));
+                app.set_dark(true);
+                frame(&app, &surface, dir, "modules-core-url-narrow-dark")?;
+                app.set_dark(false);
+                surface.set_size(PhysicalSize::new(1176, 1700));
+            }
             frame(&app, &surface, dir, name)?;
             // The close button, wherever the sheet's top is.
             for y in (30..140).step_by(8) {
@@ -698,6 +716,12 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.tasks_available = true;
     view.running_tasks = vec!["每日签到".into()];
     crate::mitm_ui::accept(&app, &view);
+    app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(690.0, 600.0),
+        delta_x: 0.0,
+        delta_y: -4000.0,
+    });
+    std::thread::sleep(std::time::Duration::from_millis(300));
     frame(&app, &surface, dir, "modules-scripts-detail")?;
     click(690.0, 697.0);
     frame(&app, &surface, dir, "modules-scripts-lines")?;
@@ -3124,7 +3148,18 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         // The MITM section of 进阶配置 and its sub-pages (advanced.dart, mitm.dart).
         let theme = if dark { "dark" } else { "light" };
         crate::mitm_hosts_ui::install(&app);
-        crate::mitm_hosts_ui::set_lines(&app, &["api.example.com".into(), "-private.example.com".into(), "*.internal.test".into()]);
+        {
+            use crate::mitm::reader::{HostPage, HostSection, Line};
+            let line = |text: &str, issue: Option<&str>, excluded| Line { text: text.into(), issue: issue.map(Into::into), excluded, ..Default::default() };
+            crate::mitm_hosts_ui::set_read(&app, &std::sync::Arc::new(HostPage {
+                issues: [("bad host".to_string(), "invalid host \"bad host\"".to_string())].into(),
+                sections: vec![
+                    HostSection { title: "视频去广告".into(), rows: vec![line("video.example.com", None, false), line("login.example.com:443", None, true), line("wrong host", Some("invalid host \"wrong host\""), false)], unread: None },
+                    HostSection { title: "读不出的模块".into(), rows: vec![], unread: Some("内核未能读取 MITM 模块".into()) },
+                ],
+            }));
+        }
+        crate::mitm_hosts_ui::set_lines(&app, &["api.example.com".into(), "-private.example.com".into(), "*.internal.test".into(), "bad host".into()]);
         app.set_mitm_subject("FlClash CA 1A2B3C4D".into());
         app.set_mitm_not_after("2036-11-25".into());
         app.set_mitm_capture_entries("1000".into());
@@ -3177,6 +3212,15 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             app.invoke_mitm_host("toggle".into(), "1".into(), "".into());
             frame(&app, &surface, dir, "mitm-hosts-selected")?;
             app.invoke_mitm_host("clear".into(), "".into(), "".into());
+            surface.set_size(PhysicalSize::new(380, 740));
+            frame(&app, &surface, dir, "mitm-hosts-narrow")?;
+            app.set_mitm_line_title("视频去广告".into());
+            app.set_mitm_line_text("wrong host".into());
+            app.set_mitm_line_issue("invalid host \"wrong host\"".into());
+            app.invoke_open_mitm_line();
+            frame(&app, &surface, dir, "mitm-hosts-line-narrow")?;
+            assert!(app.invoke_escape_dialog());
+            surface.set_size(PhysicalSize::new(1176, 816));
             let press = |x: f32, y: f32| {
                 let position = slint::LogicalPosition::new(x, y);
                 let button = slint::platform::PointerEventButton::Left;
@@ -5915,6 +5959,86 @@ broken".into(), "".into()));
     assert!(calls.iter().any(|c| c == "on-demand delete 家里的 Wi-Fi"), "{calls:?}");
     std::fs::write(dir.join("general.txt"), calls.join("
 "))?;
+    Ok(())
+}
+/// The list keeps its place while the wheel turns and snapshots keep coming:
+/// `scroll-quiet` (no snapshots) and `scroll-live` must stand at the same rows.
+pub fn render_connections_scroll(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_page(3);
+    app.set_connected(true);
+    let start = chrono::Utc::now() - chrono::Duration::minutes(40);
+    let trackers = |tick: u64| {
+        std::sync::Arc::new(
+            (0..271u64)
+                .map(|i| {
+                    let at = start + chrono::Duration::seconds(i as i64 * 7);
+                    let mut data = serde_json::json!({
+                        "id": format!("t{i}"), "start": at.to_rfc3339(), "upload": 0, "download": 1000 + if i % 5 == 0 { tick } else { 0 },
+                        "metadata": {"host": format!("host-{i}.example.com"), "process": "svchost.exe"}, "chains": ["DIRECT"],
+                    });
+                    if i % 5 != 0 {
+                        data["closedAt"] = serde_json::json!((at + chrono::Duration::seconds(3)).to_rfc3339());
+                    }
+                    crate::connection_log::Tracker::from_json(&data).unwrap()
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(String, String, String)>::new()));
+    let queue = events.clone();
+    app.on_conn_event(move |kind, a, b| queue.borrow_mut().push((kind.into(), a.into(), b.into())));
+    let mut controller = crate::connections_ui::Controller::new();
+    let wheel = |delta_y: f32| {
+        let position = slint::LogicalPosition::new(500.0, 500.0);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y });
+    };
+    for live in [false, true] {
+        controller.accept(&app, Some(trackers(0)), None);
+        let mut tick = 0;
+        let handled = std::cell::Cell::new(0);
+        let mut turn = |controller: &mut crate::connections_ui::Controller, frames: usize| {
+            for _ in 0..frames {
+                slint::platform::update_timers_and_animations();
+                surface.request_redraw();
+                let size = app.window().size();
+                let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
+                surface.draw_if_needed(|renderer| {
+                    renderer.render(pixels.make_mut_slice(), size.width as usize);
+                });
+                let batch: Vec<_> = events.borrow_mut().drain(..).collect();
+                handled.set(handled.get() + batch.len());
+                for (kind, a, b) in batch {
+                    controller.event(&app, &kind, &a, &b, &|_| {});
+                }
+                tick += 1;
+                if live && tick % 4 == 0 {
+                    controller.accept(&app, Some(trackers(tick)), None);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(16));
+            }
+        };
+        for _ in 0..10 {
+            wheel(-60.0);
+            turn(&mut controller, 12);
+        }
+        turn(&mut controller, 30);
+        println!("live={live}: {} events", handled.get());
+        frame(&app, &surface, dir, if live { "scroll-live" } else { "scroll-quiet" })?;
+        for _ in 0..12 {
+            wheel(60.0);
+            turn(&mut controller, 12);
+        }
+        turn(&mut controller, 30);
+        frame(&app, &surface, dir, if live { "scroll-live-back" } else { "scroll-quiet-back" })?;
+    }
     Ok(())
 }
 

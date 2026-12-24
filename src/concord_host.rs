@@ -240,6 +240,7 @@ pub fn pure_request(method: &str, arguments: &Value) -> Option<(&'static str, Va
         ),
         "proxy.convert" => ("convert.subscription", json!({"profile": path()})),
         "mitm.readModule" => ("mitm.readModule", arguments.clone()),
+        "mitm.validate" => ("mitm.validate", arguments.clone()),
         _ => return None,
     })
 }
@@ -1501,6 +1502,23 @@ mod tests {
         let empty = std::collections::BTreeMap::new();
         let loon = repository.parse("#!name = L\n[Argument]\nmode = select,\"a\",\"b\",tag=Mode\n[Rule]\nDOMAIN,l.test,REJECT\n[Mitm]\nhostname = l.test", &empty, &empty).unwrap();
         assert_eq!((loon.name.as_deref(), loon.arguments[0].options.len(), loon.rules.as_slice()), (Some("L"), 2, ["DOMAIN,l.test,REJECT".to_string()].as_slice()));
+        // mitmHostnameIssues, by the user's own line.
+        let hosts = ["api.example.com".to_string(), "bad host".into(), "-*.example.com".into()];
+        let issues = reader::of(&home).unwrap().hostname_issues(&hosts).unwrap();
+        assert_eq!(issues.keys().collect::<Vec<_>>(), ["bad host"]);
+        assert!(!issues["bad host"].is_empty());
+        // _MitmLineParts from the core's own views.
+        let laid = repository.parse("#!name=P\n[Rule]\nDOMAIN,p.test,REJECT,no-resolve\n[URL Rewrite]\n^http://p\\.test/a http://p.test/b 302\n[Header Rewrite]\nhttp-response ^http://p\\.test header-del X-A\n[MITM]\nhostname = p.test, -q.test", &empty, &empty).unwrap();
+        let laid = laid.core.unwrap();
+        let shown: Vec<_> = laid.lists.iter().flat_map(|(_, lines)| lines).map(|line| line.parts.clone().unwrap_or_else(|| panic!("{line:?}"))).chain(laid.rule_parts.iter().map(|p| p.clone().unwrap()))
+            .map(|p| (p.primary, p.details, p.tag)).collect();
+        let row = |primary: &str, details: &[&str], tag: &str| (primary.to_string(), details.iter().map(|d| d.to_string()).collect::<Vec<_>>(), tag.to_string());
+        assert_eq!(shown, [
+            row("p.test", &[], ""), row("q.test", &[], "排除"),
+            row("^http://p\\.test/a", &["→ http://p.test/b"], "302"),
+            row("^http://p\\.test", &["header-del X-A"], "响应"),
+            row("DOMAIN", &["p.test"], "REJECT"),
+        ]);
         let stash = repository.parse("name: S\nhttp:\n  mitm:\n    - s.test\n  url-rewrite:\n    - ^http://s\\.test/x _ reject\n", &empty, &empty).unwrap();
         let lists: Vec<_> = stash.core.as_ref().unwrap().lists.iter().map(|(k, l)| (k.as_str(), l.len())).collect();
         assert_eq!((stash.name.as_deref(), lists), (Some("S"), vec![("hostname", 1), ("url-rewrite", 1)]));

@@ -52,6 +52,44 @@ fn speed_of(t: &Tracker) -> u64 {
     t.upload_speed.unwrap_or(0).saturating_add(t.download_speed.unwrap_or(0))
 }
 
+/// The list's rows in the model it already shows. A new model would make the
+/// ListView measure every row by the first one again, a minute's head at half
+/// a row's height, and so jump far down at each snapshot or wheel step.
+pub fn sync_rows(current: &ModelRc<ConnRow>, mut rows: Vec<ConnRow>) -> ModelRc<ConnRow> {
+    use slint::Model;
+    let Some(model) = current.as_any().downcast_ref::<VecModel<ConnRow>>() else {
+        return ModelRc::new(VecModel::from(rows));
+    };
+    // A minute's head keeps its place while its count grows.
+    let same = |a: &ConnRow, b: &ConnRow| a.id == b.id && a.minute.split("  ").next() == b.minute.split("  ").next();
+    let old: Vec<ConnRow> = model.iter().collect();
+    let head = old.iter().zip(&rows).take_while(|(a, b)| same(a, b)).count();
+    let tail = old[head..].iter().rev().zip(rows[head..].iter().rev()).take_while(|(a, b)| same(a, b)).count();
+    let (gone, new) = (old.len() - head - tail, rows.len() - head - tail);
+    let mut put = |at: usize, was: &ConnRow, row: &mut ConnRow| {
+        if was.chips.iter().eq(row.chips.iter()) {
+            row.chips = was.chips.clone();
+        }
+        if was != row {
+            model.set_row_data(at, row.clone());
+        }
+    };
+    for i in 0..head + gone.min(new) {
+        put(i, &old[i], &mut rows[i]);
+    }
+    for i in 0..tail {
+        let (from, to) = (old.len() - 1 - i, rows.len() - 1 - i);
+        put(from, &old[from], &mut rows[to]);
+    }
+    for i in (new..gone).rev() {
+        model.remove(head + i);
+    }
+    for i in gone..new {
+        model.insert(head + i, rows[head + i].clone());
+    }
+    current.clone()
+}
+
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
@@ -469,7 +507,7 @@ impl Controller {
         if (self.following && !self.hovered) || self.shown.is_empty() {
             self.shown = self.rows(now);
         }
-        w.set_conn_rows(model(self.shown.clone()));
+        w.set_conn_rows(sync_rows(&w.get_conn_rows(), self.shown.clone()));
         w.set_conn_following(self.following);
         w.set_conn_conditions(model(self.condition_rows()));
         w.set_conn_searching(self.filters.narrows_past_status());
@@ -580,14 +618,23 @@ impl Controller {
                 // Beside the list, choosing the selected row again empties the pane.
                 self.selected = if a.is_empty() || self.selected.as_deref() == Some(a) { None } else { Some(a.into()) };
             }
-            "follow" => self.following = true,
-            "hover" => {
-                self.hovered = a == "1";
-                if self.hovered {
+            "follow" => {
+                if std::mem::replace(&mut self.following, true) {
                     return;
                 }
             }
-            "unfollow" => self.following = false,
+            "hover" => {
+                self.hovered = a == "1";
+                // Only a list that follows has rows waiting for the pointer to leave.
+                if self.hovered || !self.following {
+                    return;
+                }
+            }
+            "unfollow" => {
+                self.following = false;
+                w.set_conn_following(false);
+                return;
+            }
             "condition-add" => {
                 let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
                 if let Some(field) = Field::from_name(field) {
@@ -719,6 +766,26 @@ fn group_digits(n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rows_shown_are_updated_in_place() {
+        use slint::Model;
+        let row = |id: &str, primary: &str| ConnRow { id: id.into(), primary: primary.into(), chips: model(vec![crate::ConnLabel { text: "DIRECT".into(), error: false }]), ..Default::default() };
+        let head = |minute: &str| ConnRow { minute: minute.into(), ..Default::default() };
+        let shown = |m: &ModelRc<ConnRow>| m.iter().map(|r| format!("{}{}{}", r.minute, r.id, r.primary)).collect::<Vec<_>>();
+        let first = sync_rows(&ModelRc::default(), vec![head("10:01  1"), row("b", "1"), head("10:00  1"), row("a", "1")]);
+        let chips = first.row_data(3).unwrap().chips;
+        // Newer ones under the same minute, and one row changed.
+        let next = sync_rows(&first, vec![head("10:01  3"), row("d", "1"), row("c", "1"), row("b", "2"), head("10:00  1"), row("a", "1")]);
+        assert_eq!(next, first);
+        assert_eq!(shown(&next), ["10:01  3", "d1", "c1", "b2", "10:00  1", "a1"]);
+        assert_eq!(next.row_data(5).unwrap().chips, chips, "an unchanged row is left alone");
+        // Another order, fewer rows, none and back.
+        for rows in [vec![row("a", "1"), row("c", "1"), row("d", "1")], vec![row("c", "1")], vec![], vec![head("10:02  1"), row("e", "1")]] {
+            let expected: Vec<String> = rows.iter().map(|r| format!("{}{}{}", r.minute, r.id, r.primary)).collect();
+            assert_eq!(shown(&sync_rows(&first, rows)), expected);
+        }
+    }
 
     #[test]
     fn texts_follow_tracker_texts() {

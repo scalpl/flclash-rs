@@ -11,6 +11,7 @@ pub mod ca;
 pub mod export;
 pub mod feed;
 pub mod detail;
+pub mod line_view;
 pub mod list;
 pub mod hex;
 pub mod host_change;

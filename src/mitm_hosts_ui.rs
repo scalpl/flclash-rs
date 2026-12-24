@@ -3,7 +3,8 @@
 //! as lines, and reorder (the first match decides). Each change is saved
 //! with the `mitm-hostname` tool action.
 use crate::AppWindow;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, SharedString};
+use crate::mitm::reader::HostPage;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
@@ -14,6 +15,7 @@ struct Hosts {
     lines: Vec<String>,
     query: String,
     selected: BTreeSet<String>,
+    read: std::sync::Arc<HostPage>,
 }
 
 thread_local! {
@@ -69,8 +71,42 @@ pub fn matches(query: &str, text: &str) -> bool {
     query.to_lowercase().split_whitespace().all(|term| text.contains(term))
 }
 
+/// _moduleSections: each enabled module's name over its hosts.
+fn module_rows(read: &HostPage, query: &str) -> Vec<crate::MitmHostRow> {
+    let mut rows = Vec::new();
+    for section in &read.sections {
+        let row = |kind: &str, text: &str, issue: &str, excluded| crate::MitmHostRow {
+            text: text.into(),
+            index: -1,
+            selected: false,
+            issue: issue.into(),
+            excluded,
+            kind: kind.into(),
+            module: section.title.as_str().into(),
+        };
+        let shown: Vec<_> = match &section.unread {
+            Some(error) if query.trim().is_empty() => vec![row("unread", "无法读取此模块的主机名", error, false)],
+            Some(_) => Vec::new(),
+            None => section
+                .rows
+                .iter()
+                .filter(|line| {
+                    let excluded = if line.excluded { crate::i18n::t("排除").into_owned() } else { String::new() };
+                    matches(query, &format!("{} {} {excluded}", line.text, line.issue.as_deref().unwrap_or_default()))
+                })
+                .map(|line| row("module", &line.text, line.issue.as_deref().unwrap_or_default(), line.excluded))
+                .collect(),
+        };
+        if !shown.is_empty() {
+            rows.push(row("section", &section.title, "", false));
+            rows.extend(shown);
+        }
+    }
+    rows
+}
+
 fn render(window: &AppWindow, hosts: &Hosts) {
-    let rows: Vec<crate::MitmHostRow> = hosts
+    let mut rows: Vec<crate::MitmHostRow> = hosts
         .lines
         .iter()
         .enumerate()
@@ -79,9 +115,18 @@ fn render(window: &AppWindow, hosts: &Hosts) {
             text: line.as_str().into(),
             index: index as i32,
             selected: hosts.selected.contains(line),
+            issue: hosts.read.issues.get(line).cloned().unwrap_or_default().into(),
+            ..Default::default()
         })
         .collect();
-    window.set_mitm_host_rows(ModelRc::new(VecModel::from(rows)));
+    let sections = module_rows(&hosts.read, &hosts.query);
+    // ListEditorPage.itemsTitle: the user's own only need a head beside others.
+    if !rows.is_empty() && !sections.is_empty() {
+        rows.insert(0, crate::MitmHostRow { kind: "title".into(), text: "自定义".into(), index: -1, ..Default::default() });
+    }
+    rows.extend(sections);
+    // In place: the heads and rows differ in height, and a new model loses the scroll.
+    window.set_mitm_host_rows(crate::ui_models::sync(&window.get_mitm_host_rows(), rows));
     window.set_mitm_host_selected(hosts.selected.len() as i32);
     window.set_mitm_host_count(hosts.lines.len() as i32);
 }
@@ -95,6 +140,17 @@ pub fn set_lines(window: &AppWindow, lines: &[String]) {
         let kept: BTreeSet<String> = hosts.selected.iter().filter(|s| lines.contains(s)).cloned().collect();
         hosts.selected = kept;
         render(window, &hosts);
+    });
+}
+
+/// What the core and the enabled modules add to the page.
+pub fn set_read(window: &AppWindow, read: &std::sync::Arc<HostPage>) {
+    STATE.with(|state| {
+        let mut hosts = state.borrow_mut();
+        if !std::sync::Arc::ptr_eq(&hosts.read, read) {
+            hosts.read = read.clone();
+            render(window, &hosts);
+        }
     });
 }
 
@@ -201,6 +257,24 @@ mod tests {
         assert_eq!(entry("'-c.com'", &list, None), Ok("-c.com".into()));
         assert!(matches("API example", "api.example.com"));
         assert!(!matches("api other", "api.example.com"));
+    }
+
+    #[test]
+    fn enabled_modules_list_their_hosts_below() {
+        use crate::mitm::reader::{HostSection, Line};
+        let line = |text: &str, issue: Option<&str>, excluded| Line { text: text.into(), issue: issue.map(Into::into), excluded, ..Default::default() };
+        let read = HostPage {
+            sections: vec![
+                HostSection { title: "M".into(), rows: vec![line("a.test", None, false), line("b.test", None, true), line("bad host", Some("invalid"), false)], unread: None },
+                HostSection { title: "N".into(), rows: vec![], unread: Some("why".into()) },
+            ],
+            ..Default::default()
+        };
+        let shown = |query: &str| module_rows(&read, query).iter().map(|r| format!("{}:{}", r.kind, r.text)).collect::<Vec<_>>();
+        assert_eq!(shown(""), ["section:M", "module:a.test", "module:b.test", "module:bad host", "section:N", "unread:无法读取此模块的主机名"]);
+        assert_eq!(shown("排除"), ["section:M", "module:b.test"]);
+        assert_eq!(shown("INVALID"), ["section:M", "module:bad host"]);
+        assert!(shown("nothing").is_empty());
     }
 
     #[test]

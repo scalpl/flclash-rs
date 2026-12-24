@@ -22,7 +22,7 @@ fn render(window: &AppWindow, page: &Page) {
         .ssids
         .iter()
         .enumerate()
-        .map(|(index, ssid)| crate::MitmHostRow { text: ssid.as_str().into(), index: index as i32, selected: page.selected.contains(ssid) })
+        .map(|(index, ssid)| crate::MitmHostRow { text: ssid.as_str().into(), index: index as i32, selected: page.selected.contains(ssid), ..Default::default() })
         .collect();
     window.set_on_demand_rows(ModelRc::new(VecModel::from(rows)));
     window.set_on_demand_selected(page.selected.len() as i32);

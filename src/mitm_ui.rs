@@ -145,6 +145,23 @@ mod hex_tests {
 fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(rows))
 }
+/// _lineRow / _ruleRow: how a line is laid out, or as written, in up to three
+/// lines, when the core gave no view of it.
+fn line_row(text: &str, parts: Option<&crate::mitm::line_view::Parts>) -> ModuleLine {
+    let Some(parts) = parts else {
+        return ModuleLine { primary: text.into(), code: true, wrap_lines: 3, ..Default::default() };
+    };
+    ModuleLine {
+        primary: parts.primary.as_str().into(),
+        code: parts.code,
+        wrap_lines: if parts.literal { 1 } else { 2 },
+        details: model(parts.details.iter().map(|d| d.as_str().into()).collect()),
+        tag: parts.tag.as_str().into(),
+        tone: parts.tone.key().into(),
+        literal: parts.literal,
+        ..Default::default()
+    }
+}
 pub fn accept(window: &AppWindow, view: &View) {
     if view.editor.is_some() && window.get_page() == 19 {
         window.set_page(20);
@@ -295,7 +312,7 @@ pub fn accept(window: &AppWindow, view: &View) {
         // mitm_modules.dart: the lists in MitmList's order, only those with
         // lines, then the routing rules and the ignored lines.
         let plain = |lines: &[String]| {
-            model(lines.iter().map(|text| ModuleLine { text: text.as_str().into(), ..Default::default() }).collect())
+            model(lines.iter().map(|text| ModuleLine { text: text.as_str().into(), ..line_row(text, None) }).collect())
         };
         // mitmRunScriptItem / MitmTaskRunning: a cron, event or generic line
         // of an enabled module runs now while decryption is on, one at a time.
@@ -311,7 +328,7 @@ pub fn accept(window: &AppWindow, view: &View) {
                             runnable: !task.is_empty() && module.enabled && view.tasks_available,
                             running,
                             task: task.into(),
-                            ..Default::default()
+                            ..line_row(text, None)
                         }
                     })
                     .collect(),
@@ -328,10 +345,10 @@ pub fn accept(window: &AppWindow, view: &View) {
                         ModuleLine {
                             text: line.text.as_str().into(),
                             issue: line.issue.clone().unwrap_or_default().into(),
-                            excluded: line.excluded,
                             runnable: !task.is_empty() && module.enabled && view.tasks_available,
                             running,
                             task: task.into(),
+                            ..line_row(&line.text, line.parts.as_ref())
                         }
                     })
                     .collect();
@@ -357,7 +374,7 @@ pub fn accept(window: &AppWindow, view: &View) {
                             .rules
                             .iter()
                             .enumerate()
-                            .map(|(i, rule)| ModuleLine { text: rule.as_str().into(), issue: refused(i).unwrap_or_default().into(), ..Default::default() })
+                            .map(|(i, rule)| ModuleLine { text: rule.as_str().into(), issue: refused(i).unwrap_or_default().into(), ..line_row(rule, core.rule_parts.get(i).and_then(Option::as_ref)) })
                             .collect(),
                     ),
                 });
@@ -368,7 +385,7 @@ pub fn accept(window: &AppWindow, view: &View) {
                     note: "".into(),
                     invalid: 0,
                     notes: true,
-                    lines: model(core.ignored.iter().map(|(text, why)| ModuleLine { text: text.as_str().into(), issue: why.as_str().into(), ..Default::default() }).collect()),
+                    lines: model(core.ignored.iter().map(|(text, why)| ModuleLine { text: text.as_str().into(), issue: why.as_str().into(), ..line_row(text, None) }).collect()),
                 });
             }
         }
@@ -412,7 +429,7 @@ pub fn accept(window: &AppWindow, view: &View) {
                         .map(|s| ModuleLine {
                             text: s.line.clone().into(),
                             issue: skip_text(&s.reason, &s.section).into(),
-                            ..Default::default()
+                            ..line_row(&s.line, None)
                         })
                         .collect(),
                 ),

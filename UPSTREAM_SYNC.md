@@ -802,7 +802,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 下发：`core_section` 改发 `modules`（启用的带正文，停用的只给路径）、`module-policy`、`module-language`；规则、规则集、DNS、Hosts 由内核应用，本程序只处理虚拟网卡路由和系统代理绕过（`_mitmTunEntries`）。
 - 状态：`mitm.moduleStatus` 在内核事件 `mitmModule`、切换模块、配置下发后重读；“重新下载”调用 `mitm.fetchModule`。
 - 脚本通知：`scriptNotification` 事件，仅窗口在前台时显示，每秒至多一条。
-- 偏差：非 Concord 内核和外接控制器仍用本程序的解析器读取模块，只应用规则、DNS 与 Hosts；使用 Concord 时远程文件由内核保存，换回旧内核需重新更新模块。模块行仍以整行文字显示，未做原版 `_MitmLineParts` 分列；模块出口见第四步；`mitm.validate` 未接入，主机名页不标内核判定的无效项。
+- 偏差：非 Concord 内核和外接控制器仍用本程序的解析器读取模块，只应用规则、DNS 与 Hosts；使用 Concord 时远程文件由内核保存，换回旧内核需重新更新模块。模块行与主机名校验于 2026-12-24 补齐：`src/mitm/line_view.rs` 对应 `mitm_module_lines.dart` 的 `_MitmLineParts`，`Reader::hostname_issues` 对应 `mitmHostnameIssues`（`mitm.validate`），主机名页下方按模块列出主机名；旧内核没有行视图，仍显示整行。模块出口见第四步。
 - 验证：`concord_host::tests::a_real_core_reads_and_applies_the_modules`（真实内核、回环 HTTP：Loon / Stash / Surge 读取、规则与重写生效、远程文件成功与 404、脚本通知）、`mitm::reader::tests`、`mitm::runtime::tests::concord_is_named_the_modules_and_applies_them_itself`。真实窗口、真实网站的模块未测。
 
 第三步，抓包记录（已完成）：

@@ -3,6 +3,7 @@
 //! while Concord is the core in use; without one, `module::parse` reads
 //! modules for the older cores.
 use super::{
+    line_view::{self, host_text, Parts},
     module::{Argument, ArgumentType, Content},
     modules::attachments_of,
     network::{ListEdit, Network},
@@ -26,6 +27,8 @@ pub struct Line {
     pub task: Option<String>,
     /// A host the module leaves alone.
     pub excluded: bool,
+    /// How the page lays it out; none shows the line as written.
+    pub parts: Option<Parts>,
 }
 
 /// What only the core's answer tells of a module.
@@ -36,6 +39,8 @@ pub struct CoreRead {
     pub lists: Vec<(String, Vec<Line>)>,
     /// The module line of each of `Content::rules`.
     pub rule_lines: Vec<u64>,
+    /// _ruleRow of each of `Content::rules`.
+    pub rule_parts: Vec<Option<Parts>>,
     /// Each ignored line with its reason.
     pub ignored: Vec<(String, String)>,
     pub asks_consent: bool,
@@ -126,16 +131,6 @@ fn network(json: &Value) -> Network {
     }
 }
 
-/// mitmHostText.
-fn host_text(entry: &Value) -> String {
-    let host = entry["host"].as_str().unwrap_or_default();
-    match entry["port"].as_u64() {
-        Some(port) if host.contains(':') => format!("[{host}]:{port}"),
-        Some(port) => format!("{host}:{port}"),
-        None => host.into(),
-    }
-}
-
 /// mitmModuleDetailsOf: the core's answer over the module's own lines.
 pub fn content(source: &str, read: &Value) -> Content {
     let normalized = source.replace("\r\n", "\n").replace('\r', "\n");
@@ -167,10 +162,12 @@ pub fn content(source: &str, read: &Value) -> Content {
                     out.mitm.hostname.push(own.clone());
                     // MitmModuleDetails.hostRows.
                     for entry in entries() {
+                        let excluded = entry["exclude"].as_bool().unwrap_or(false);
                         rows.push(Line {
                             text: host_text(entry),
                             issue: text(&entry["reason"]),
-                            excluded: entry["exclude"].as_bool().unwrap_or(false),
+                            excluded,
+                            parts: Some(line_view::host(host_text(entry), excluded)),
                             ..Default::default()
                         });
                     }
@@ -193,7 +190,7 @@ pub fn content(source: &str, read: &Value) -> Content {
                 }
             }
             let task = matches!(view["kind"].as_str(), Some("cron" | "event" | "generic")).then(|| text(&view["name"])).flatten();
-            rows.push(Line { text: own, issue: issue.map(str::to_owned), task: task.filter(|_| key == "script"), excluded: false });
+            rows.push(Line { text: own, issue: issue.map(str::to_owned), task: task.filter(|_| key == "script"), excluded: false, parts: line_view::parts(view) });
         }
         core.lists.push((key.into(), rows));
     }
@@ -225,6 +222,11 @@ pub fn content(source: &str, read: &Value) -> Content {
         .collect();
     out.declared_script_lines = read["declaredScripts"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(line_text).collect();
     static REQUEST_RULE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(^|\()\s*(URL-REGEX|USER-AGENT),").unwrap());
+    // A rule set shows where it reads from, over the name the core made for it.
+    let rule_set = |name: &str| {
+        let source = &read["ruleSets"].as_array()?.iter().find(|set| set["name"] == name)?["source"];
+        text(&source["url"]).or_else(|| Some(text(&source["file"])?.rsplit(['/', '\\']).next()?.to_owned()))
+    };
     for rule in read["rules"].as_array().into_iter().flatten() {
         // _ruleText (mitm_module_lines.dart).
         let body = rule["rule"].as_str().unwrap_or_default();
@@ -237,6 +239,7 @@ pub fn content(source: &str, read: &Value) -> Content {
             }
         }
         out.rules.push(line);
+        core.rule_parts.push(line_view::rule(body, name, rule_set));
         core.rule_lines.push(rule["line"].as_u64().unwrap_or(0));
         out.request_rules += usize::from(REQUEST_RULE.is_match(body));
         if let Some(named) = policy["named"].as_str() {
@@ -257,6 +260,21 @@ pub fn content(source: &str, read: &Value) -> Content {
         && ignored().all(|l| l["reason"] == "section" && l["detail"].is_null());
     out.core = Some(Arc::new(core));
     out
+}
+
+/// _MitmHostnameView._moduleSection: an enabled module's hosts, or why they
+/// could not be read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HostSection {
+    pub title: String,
+    pub rows: Vec<Line>,
+    pub unread: Option<String>,
+}
+/// What the hostname page shows besides the user's own lines.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HostPage {
+    pub issues: BTreeMap<String, String>,
+    pub sections: Vec<HostSection>,
 }
 
 type Ask = Box<dyn Fn(&str, Value) -> Result<Value> + Send + Sync>;
@@ -298,6 +316,16 @@ impl Reader {
             kept.insert(key, read.clone());
         }
         Ok(read)
+    }
+
+    /// mitmHostnameIssues: why the core skips each of the user's hostnames.
+    pub fn hostname_issues(&self, hostname: &[String]) -> Result<BTreeMap<String, String>> {
+        if hostname.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let answer = (self.ask)("mitm.validate", json!({"config": {"hostname": hostname}}))?;
+        let issues = super::read_issues(&answer["issues"]).remove(&MitmList::Hostname).unwrap_or_default();
+        Ok(issues.into_iter().filter_map(|(index, why)| Some((hostname.get(index)?.clone(), why))).collect())
     }
 
     /// A module that failed to read is read again after 1, 2, 4 … 60 s.
@@ -428,6 +456,17 @@ mod tests {
         assert_eq!(c.network.hosts, [("h.test".to_string(), vec!["1.1.1.1".to_string()])]);
         assert_eq!(c.network.bypass_domain.as_ref().unwrap().after, ["*.corp"]);
         assert!(content("[Panel]\nx", &json!({"ignored": [{"line": 2, "text": "x", "reason": "section"}]})).core.unwrap().empty);
+    }
+
+    #[test]
+    fn hostnames_the_core_skips_are_told_by_their_line() {
+        let reader = Reader::new(|method, params| {
+            assert_eq!((method, &params), ("mitm.validate", &json!({"config": {"hostname": ["a.test", "bad host"]}})));
+            Ok(json!({"issues": {"hostname": [{"index": 1, "kind": "invalid", "message": "why"}, {"index": 9, "message": "x"}]}, "views": {}}))
+        });
+        let issues = reader.hostname_issues(&["a.test".into(), "bad host".into()]).unwrap();
+        assert_eq!(issues, [("bad host".to_string(), "why".to_string())].into());
+        assert!(reader.hostname_issues(&[]).unwrap().is_empty());
     }
 
     #[test]

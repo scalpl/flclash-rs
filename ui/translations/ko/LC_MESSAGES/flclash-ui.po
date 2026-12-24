@@ -10110,3 +10110,15 @@ msgstr "인증서를 제거했습니다"
 
 msgid "HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"
 msgstr "HTTPS 복호화에는 이 앱이 시작한 Concord 코어가 필요합니다. 현재 코어는 복호화나 캡처를 하지 않습니다. 스위치가 켜져 있으면 모듈의 규칙, DNS, Hosts는 계속 적용됩니다."
+
+msgid "定时"
+msgstr "예약"
+
+msgid "事件"
+msgstr "이벤트"
+
+msgid "通用"
+msgstr "일반"
+
+msgid "无法读取此模块的主机名"
+msgstr "이 모듈의 호스트 이름을 읽을 수 없습니다"

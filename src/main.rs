@@ -610,6 +610,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-connections-scroll-preview") {
+        return preview::render_connections_scroll(std::path::Path::new(args.get(2).map_or(std::ffi::OsStr::new("previews"), |s| s.as_os_str())));
+    }
     if args.get(1).is_some_and(|a| a == "--render-connections-preview") {
         return preview::render_connections(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
@@ -1887,6 +1890,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let exits = s.mitm_modules.content.as_ref().map(|c| c.exits.as_slice()).unwrap_or_default();
                 configuration_ui::accept_module_exits(&window, exits, module_exits.as_deref());
             }
+            mitm_hosts_ui::set_read(&window, &s.mitm_hosts);
             if mitm_module_revision != s.mitm_modules.revision {
                 mitm_module_revision = s.mitm_modules.revision;
                 mitm_ui::accept(&window, &s.mitm_modules);

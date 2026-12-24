@@ -580,6 +580,30 @@ impl Repository {
         }
         Ok(contents)
     }
+    /// _MitmHostnameView._moduleSections: each enabled module's hosts.
+    pub fn host_sections(&self) -> Result<Vec<super::reader::HostSection>> {
+        use super::reader::{HostSection, Line};
+        let mut sections = Vec::new();
+        for row in self.list()?.into_iter().filter(|m| m.enabled) {
+            let read = self.read(row.id).and_then(|text| self.parse(&text, &row.arguments, &row.resources));
+            let section = match read {
+                Ok(content) => HostSection {
+                    title: row.name,
+                    rows: match &content.core {
+                        Some(core) => core.lists.iter().find(|(key, _)| key == "hostname").map(|(_, rows)| rows.clone()).unwrap_or_default(),
+                        None => content.inserted_hostname.iter().chain(&content.mitm.hostname).map(|host| Line { text: host.clone(), ..Default::default() }).collect(),
+                    },
+                    unread: None,
+                },
+                Err(error) if error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) => continue,
+                Err(error) => HostSection { title: row.name, rows: Vec::new(), unread: Some(format!("{error:#}")) },
+            };
+            if !section.rows.is_empty() || section.unread.is_some() {
+                sections.push(section);
+            }
+        }
+        Ok(sections)
+    }
     /// The enabled modules' network changes in their order, with each
     /// module's id and name (mitmModuleNetworkChanges, mitmTakeover).
     pub fn networks(&self) -> Result<Vec<(i64, String, super::network::Network)>> {

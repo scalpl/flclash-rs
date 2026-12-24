@@ -259,6 +259,8 @@ pub struct Snapshot {
     /// The connection it ran on and its app's icon file.
     pub mitm_detail_connection: Option<(crate::connection_log::Tracker, Option<String>)>,
     pub module_exits: Option<Arc<crate::configuration::ModuleExits>>,
+    /// The hostname page's issues and module hosts, read while it shows.
+    pub mitm_hosts: Arc<crate::mitm::reader::HostPage>,
     /// The core in use, or the one a start would run, is Concord, which decrypts.
     pub mitm_by_core: bool,
     pub mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
@@ -577,6 +579,10 @@ struct Worker {
     module_exits: Option<Arc<crate::configuration::ModuleExits>>,
     /// The profile and tailnet module_exits was read for.
     module_exits_of: Option<(String, bool)>,
+    mitm_hosts: Arc<crate::mitm::reader::HostPage>,
+    /// The hostnames and module revision mitm_hosts was read for.
+    mitm_hosts_of: Option<(Vec<String>, u64)>,
+    mitm_hosts_retry: Option<Instant>,
     mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
     mitm_body_sequence: u64,
     mitm_detail_id: String,
@@ -778,6 +784,9 @@ pub fn run(
         mitm_detail_exchange: None,
         module_exits: None,
         module_exits_of: None,
+        mitm_hosts: Default::default(),
+        mitm_hosts_of: None,
+        mitm_hosts_retry: None,
         mitm_body_view: None,
         mitm_body_sequence: 0,
         mitm_detail_id: String::new(),
@@ -1095,6 +1104,7 @@ pub fn run(
             Ok(changed)=>emit|=changed,
             Err(error)=>{worker.error_message=error.to_string();emit=true;}
         }
+        emit |= worker.refresh_mitm_hosts();
         emit |= worker.tick_update();
         emit |= worker.tick_memory();
         emit |= worker.tick_theme();
@@ -1871,6 +1881,7 @@ impl Worker {
                 }
                 self.page = page;
                 self.module_exits_of = None;
+                self.mitm_hosts_of = None;
                 if page == 20 || (matches!(page, 11 | 12 | 18 | 19) && self.store.dir.join("mitm/modules.json").is_file()) {
                     self.mitm_modules.command("module-list",&[])?;
                 }
@@ -2744,6 +2755,37 @@ impl Worker {
         };
         self.emit_due = true;
         Ok(())
+    }
+
+    /// mitmHostnameIssues and the enabled modules' hosts, while the hostname
+    /// page shows. Only Concord tells the issues.
+    fn refresh_mitm_hosts(&mut self) -> bool {
+        let key = (self.settings.mitm.hostname.clone(), self.mitm_modules.view().revision);
+        if self.page != 23 || self.mitm_hosts_of.as_ref() == Some(&key) || self.mitm_hosts_retry.is_some_and(|at| at > Instant::now()) {
+            return false;
+        }
+        self.mitm_hosts_retry = None;
+        let read = (|| -> Result<crate::mitm::reader::HostPage> {
+            Ok(crate::mitm::reader::HostPage {
+                issues: crate::mitm::reader::of(&self.store.dir).map(|r| r.hostname_issues(&key.0)).transpose()?.unwrap_or_default(),
+                sections: crate::mitm::modules::Repository::new(&self.store.dir)?.host_sections()?,
+            })
+        })();
+        match read {
+            Ok(page) => {
+                self.mitm_hosts_of = Some(key);
+                let changed = *self.mitm_hosts != page;
+                if changed {
+                    self.mitm_hosts = Arc::new(page);
+                }
+                changed
+            }
+            // Asked again shortly; what was last read stays.
+            Err(_) => {
+                self.mitm_hosts_retry = Some(Instant::now() + Duration::from_secs(5));
+                false
+            }
+        }
     }
 
     /// Whether Concord decrypts: the running core, or the one a start would run.
@@ -8217,6 +8259,7 @@ impl Worker {
             mitm_detail: self.mitm_detail.clone(),
             mitm_detail_connection: self.mitm_detail_connection(),
             module_exits: self.module_exits.clone(),
+            mitm_hosts: self.mitm_hosts.clone(),
             mitm_by_core: self.mitm_by_core(),
             mitm_body_view: self.mitm_body_view.clone(),
             mitm_detail_id: self.mitm_detail_id.clone(),
