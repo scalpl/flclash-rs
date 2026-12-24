@@ -1,10 +1,10 @@
-//! Where the captured requests are read from: this app's own proxy, or the
-//! Concord core that decrypts instead (http_requests.dart follows
-//! `mitm.query` by version; `mitm.exchange` and `mitm.body` give one).
-use super::{proxy::Capture, MitmBody, MitmExchange, MitmExchangeSummary};
+//! The captured requests, read from the Concord core that decrypts
+//! (http_requests.dart follows `mitm.query` by version; `mitm.exchange` and
+//! `mitm.body` give one).
+use super::{MitmBody, MitmExchange, MitmExchangeSummary};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 /// http_requests.dart:mitmQueryPageLimit.
 const PAGE: usize = 64;
@@ -89,59 +89,36 @@ impl CoreFeed {
     }
 }
 
-#[derive(Clone)]
-pub enum Feed {
-    Own { capture: Arc<Capture>, capturing: bool },
-    Core(Arc<CoreFeed>),
-}
-
-impl Feed {
+impl CoreFeed {
     /// Oldest first.
     pub fn summaries(&self) -> Vec<MitmExchangeSummary> {
-        match self {
-            Self::Own { capture, .. } => capture.summaries(),
-            Self::Core(feed) => feed.read(|held| held.exchanges.values().cloned().collect()).unwrap_or_default(),
-        }
+        self.read(|held| held.exchanges.values().cloned().collect()).unwrap_or_default()
     }
 
     /// `summaries`, whether it captures, and since when, of one moment.
     pub fn list(&self) -> (Vec<MitmExchangeSummary>, bool, Option<String>) {
-        match self {
-            Self::Own { capture, capturing } => (capture.summaries(), *capturing, capture.since()),
-            Self::Core(feed) => feed
-                .read(|held| (held.exchanges.values().cloned().collect(), held.capturing, held.since.clone()))
-                .unwrap_or_default(),
-        }
+        self.read(|held| (held.exchanges.values().cloned().collect(), held.capturing, held.since.clone())).unwrap_or_default()
     }
 
     /// The request alone, without reading its bodies.
     pub fn exchange(&self, id: i64) -> Option<MitmExchange> {
-        match self {
-            Self::Own { capture, .. } => capture.exchange(id),
-            Self::Core(feed) => {
-                let reply = (feed.call)("mitm.exchange", json!({"id": id})).ok()?;
-                serde_json::from_value(reply["result"].clone()).ok()
-            }
-        }
+        let reply = (self.call)("mitm.exchange", json!({"id": id})).ok()?;
+        serde_json::from_value(reply["result"].clone()).ok()
     }
 
     pub fn snapshot(&self, id: i64) -> Option<(MitmExchange, MitmBody, MitmBody)> {
-        match self {
-            Self::Own { capture, .. } => capture.snapshot(id),
-            Self::Core(feed) => {
-                let exchange = self.exchange(id)?;
-                let side = |size: i64, response| if size > 0 { feed.body(id, response).unwrap_or_default() } else { MitmBody::default() };
-                let request = side(exchange.request_size, false);
-                let response = side(exchange.response_size, true);
-                Some((exchange, request, response))
-            }
-        }
+        let exchange = self.exchange(id)?;
+        let side = |size: i64, response| if size > 0 { self.body(id, response).unwrap_or_default() } else { MitmBody::default() };
+        let request = side(exchange.request_size, false);
+        let response = side(exchange.response_size, true);
+        Some((exchange, request, response))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
     fn row(id: i64, pending: bool) -> Value {
         json!({"id": id, "start": "2027-01-15T08:00:00Z", "pending": pending, "duration": 1, "method": "GET",
@@ -155,7 +132,7 @@ mod tests {
     fn the_core_is_followed_by_version() {
         let asked = Arc::new(Mutex::new(Vec::new()));
         let log = asked.clone();
-        let feed = Feed::Core(Arc::new(CoreFeed::new(move |method, params| {
+        let feed = CoreFeed::new(move |method, params| {
             let mut log = log.lock().unwrap();
             log.push((method.to_owned(), params.clone()));
             Ok(match log.len() {
@@ -165,7 +142,7 @@ mod tests {
                 4 => json!({"capturing": true, "version": 1, "oldest": 1, "held": 0, "matched": 0, "exchanges": []}),
                 _ => json!({"capturing": true, "version": 1, "oldest": 1, "held": 0, "matched": 0, "exchanges": []}),
             })
-        })));
+        });
         let (rows, capturing, since) = feed.list();
         assert_eq!(rows.iter().map(|r| r.id).collect::<Vec<_>>(), [1, 2]);
         assert_eq!((rows[0].connection_id, rows[0].answer.as_str()), (Some(9), "redirect"));

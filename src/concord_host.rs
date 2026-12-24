@@ -1408,7 +1408,7 @@ mod tests {
 
         // http_requests.dart: what was captured, and one of it whole.
         let client = host.client.clone();
-        let feed = crate::mitm::feed::Feed::Core(std::sync::Arc::new(crate::mitm::feed::CoreFeed::new(move |m, p| client.call(m, p))));
+        let feed = crate::mitm::feed::CoreFeed::new(move |m, p| client.call(m, p));
         let (rows, capturing, _) = feed.list();
         assert!(capturing);
         let row = rows.iter().find(|r| r.url.contains("/page?q=1")).unwrap_or_else(|| panic!("{rows:?}"));

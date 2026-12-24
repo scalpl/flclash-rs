@@ -2152,8 +2152,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_backup_alert_message(s.backup_alert.2.into());
                 window.invoke_show_backup_popup("alert".into());
             }
-            window.set_mitm_status(s.mitm_status.into());
-            window.set_mitm_address(s.mitm_address.into());
             window.set_mitm_fingerprint(s.mitm_fingerprint.into());
             window.set_mitm_ca_path(s.mitm_ca_path.into());
             window.set_mitm_trusted(s.mitm_trusted);

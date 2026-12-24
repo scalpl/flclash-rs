@@ -730,7 +730,7 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.task_output = Some((
         9,
         "面板".into(),
-        crate::mitm::tasks::output_text(&crate::mitm::tasks::TaskOutput {
+        crate::mitm::tasks::output_text(&crate::mitm::MitmScriptOutput {
             logs: vec!["签到成功，获得 10 积分".into(), "下次签到：明天 08:00".into()],
             result: r#"{"title":"今日流量","content":"已用 1.2 GB / 剩余 98.8 GB"}"#.into(),
             error: String::new(),
@@ -3098,8 +3098,6 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         app.set_mitm_hosts("api.example.com\n- private.example.com\n*.internal.test".into());
         app.set_mitm_capture(true);
         app.set_mitm_trusted(true);
-        app.set_mitm_status("已启动 · 127.0.0.1:49152".into());
-        app.set_mitm_address("127.0.0.1:49152".into());
         app.set_mitm_fingerprint(
             "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:\
              AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
@@ -3224,6 +3222,21 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
             app.set_mitm_enabled(true);
             app.set_page(18);
             frame(&app, &surface, dir, "mitm-options-after-cancel")?;
+            // A core that cannot decrypt: the switch goes off, not on.
+            let size = app.window().size();
+            app.set_mitm_by_core(false);
+            app.set_page(6);
+            for (width, layout) in [(1176, "wide"), (380, "narrow")] {
+                surface.set_size(slint::PhysicalSize::new(width, 1200));
+                for on in [true, false] {
+                    app.set_mitm_enabled(on);
+                    frame(&app, &surface, dir, &format!("mitm-other-core-{layout}-{}", if on { "on" } else { "off" }))?;
+                }
+            }
+            app.set_mitm_enabled(true);
+            app.set_mitm_by_core(true);
+            surface.set_size(size);
+            app.set_page(18);
             press(305.0, 180.0);
             frame(&app, &surface, dir, "mitm-regenerate-confirm")?;
             press(685.0, 278.0);
@@ -3242,8 +3255,6 @@ fn render_inner(dir: &Path, source: Option<&Path>) -> Result<(), Box<dyn std::er
         )?;
     }
     app.set_mitm_enabled(false);
-    app.set_mitm_status("未启用".into());
-    app.set_mitm_address("".into());
     app.set_mitm_fingerprint("".into());
     app.set_mitm_trusted(false);
     app.set_mitm_rows(ModelRc::new(VecModel::from(Vec::<crate::MitmRow>::new())));

@@ -1,5 +1,7 @@
 # 本地 MITM 抓包生命周期
 
+> 2026-12-24 起自写的本地代理、重写与脚本引擎已删除，解密改由 Concord 内核完成，见 [UPSTREAM_SYNC.md](../../UPSTREAM_SYNC.md) 的“MITM 改用 Concord”。以下为历史记录。
+
 参考：固定上游提交 `be84736605527034689c95bf27828ff27d912c5e`，`lib/models/core.dart` 的 `MitmExchange.pending`、`lib/providers/mitm.dart` 的 `mitmExchanges` / `mitmExchange` 刷新条件，以及 `mitm_exchanges.dart` 的进行中显示。
 
 固定提交的 Go 核心没有实际 MITM 处理器。本批是已授权的本地 HTTP/1.1 代理适配，不声称复用了不存在的上游抓包核心。

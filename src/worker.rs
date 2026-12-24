@@ -11,7 +11,6 @@ use serde_json::{json, Value};
 use std::{
     collections::VecDeque,
     io::{BufRead, BufReader},
-    net::SocketAddr,
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, SyncSender},
@@ -243,7 +242,6 @@ pub struct Snapshot {
     pub settings_revision: u64,
     pub settings: Settings,
     pub mitm_status: String,
-    pub mitm_address: String,
     pub mitm_fingerprint: String,
     pub mitm_subject: String,
     pub mitm_not_after: String,
@@ -261,7 +259,7 @@ pub struct Snapshot {
     /// The connection it ran on and its app's icon file.
     pub mitm_detail_connection: Option<(crate::connection_log::Tracker, Option<String>)>,
     pub module_exits: Option<Arc<crate::configuration::ModuleExits>>,
-    /// Concord decrypts, not the app's own proxy.
+    /// The core in use, or the one a start would run, is Concord, which decrypts.
     pub mitm_by_core: bool,
     pub mitm_body_view: Option<Arc<crate::mitm::hex::View>>,
     pub mitm_detail_id: String,
@@ -564,7 +562,6 @@ struct Worker {
     /// v0.9.4 8298573 coreStopReason: why the core stopped, kept until it
     /// runs again or the user disconnects.
     core_stop_reason: String,
-    mitm: Option<crate::mitm::proxy::Proxy>,
     /// The Concord core's capture, when that core decrypts in the proxy's place.
     core_mitm: Option<Arc<crate::mitm::feed::CoreFeed>>,
     mitm_status: String,
@@ -772,7 +769,6 @@ pub fn run(
         log_rx: None,
         native_log_running: false,
         connected: false,
-        mitm: None,
         mitm_status: "未启动".into(),
         mitm_trusted: false,
         concord_present: crate::concord_host::executable().is_some(),
@@ -1669,9 +1665,6 @@ impl Worker {
             &self.selected_for(id)?,
             &self.selected_for(&self.settings.active_profile)?,
         )?;
-        if let Some(proxy) = &self.mitm {
-            proxy.event("profile-reloaded");
-        }
         // A reload may have put another rule where a connection's stood.
         self.rules_stale.set(true);
         Ok(())
@@ -2444,7 +2437,7 @@ impl Worker {
                     if !matches!(url.host_str(), Some("127.0.0.1" | "localhost")) {
                         bail!("当前版本仅为本地内核设置系统代理");
                     }
-                    Some(self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?)
+                    Some(self.mixed_port().context("内核没有启用 HTTP 或 mixed 代理端口")?)
                 } else {
                     None
                 };
@@ -2521,19 +2514,6 @@ impl Worker {
         self.child.is_some() && self.native.as_ref().is_some_and(|core| core.is_concord())
     }
 
-    fn mitm_running(&self) -> bool {
-        self.mitm.is_some() || self.core_mitm.is_some()
-    }
-
-    fn mitm_feed(&self) -> Option<crate::mitm::feed::Feed> {
-        use crate::mitm::feed::Feed;
-        match (&self.core_mitm, &self.mitm) {
-            (Some(feed), _) => Some(Feed::Core(feed.clone())),
-            (None, Some(proxy)) => Some(Feed::Own { capture: proxy.capture(), capturing: proxy.capturing() }),
-            (None, None) => None,
-        }
-    }
-
     /// Gives the CA to Concord, which reads it from disk, while decryption is on.
     fn share_mitm_ca(&mut self) -> Result<()> {
         let on = self.settings.mitm.enable && self.settings.event_core && crate::concord_host::executable().is_some();
@@ -2547,8 +2527,8 @@ impl Worker {
 
     /// What of the modules and the MITM settings the running core was given.
     /// Modules are read by Concord while it is the core in use: the running
-    /// one, else a short-lived one. An attached external core leaves them to
-    /// this app's own reader and proxy.
+    /// one, else a short-lived one. With an attached external core this app's
+    /// own parser reads them.
     fn sync_module_reader(&mut self) {
         let attached = self.api.is_some() && self.child.is_none();
         let running = self.native.as_ref().filter(|_| self.core_decrypts()).cloned();
@@ -2564,8 +2544,7 @@ impl Worker {
     }
 
     fn stop_mitm(&mut self) {
-        let core = self.core_mitm.take().is_some();
-        if self.mitm.take().is_some() || core {
+        if self.core_mitm.take().is_some() {
             self.mitm_status = "已停止".into();
             self.module_status_due = true;
         }
@@ -2578,13 +2557,6 @@ impl Worker {
         self.mitm_revision = self.mitm_revision.wrapping_add(1);
     }
 
-    fn proxy_port(&self) -> Option<u16> {
-        self.mitm
-            .as_ref()
-            .map(|proxy| proxy.address().port())
-            .or_else(|| self.mixed_port())
-    }
-
     /// The saved switch onto a core of ours: on when it runs, off otherwise.
     fn apply_system_proxy(&mut self) -> Result<()> {
         if !self.settings.network.system_proxy || self.child.is_none() || !self.connected || self.on_demand.suspended {
@@ -2593,7 +2565,7 @@ impl Worker {
         if self.proxy_enabled {
             return Ok(());
         }
-        let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口，未设置系统代理")?;
+        let port = self.mixed_port().context("内核没有启用 HTTP 或 mixed 代理端口，未设置系统代理")?;
         self.start_system_proxy(port)
     }
 
@@ -2601,7 +2573,7 @@ impl Worker {
         if !self.proxy_enabled {
             return Ok(());
         }
-        let Some(port) = self.proxy_port() else {
+        let Some(port) = self.mixed_port() else {
             return self.stop_system_proxy();
         };
         self.start_system_proxy(port)
@@ -2611,7 +2583,7 @@ impl Worker {
     /// written the setting, so it is turned off again.
     fn start_system_proxy(&mut self, port: u16) -> Result<()> {
         self.proxy_enabled = true;
-        let modules = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable).map(|n| n.0).unwrap_or_default();
+        let modules = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable).unwrap_or_default();
         if !crate::system_proxy::start_for(&self.settings.network, modules.bypass_domain.as_ref(), port) {
             let _ = self.stop_system_proxy();
             // proxy.dart systemProxyFailed (v0.9.7 8817fa5): the banner says why.
@@ -2641,7 +2613,7 @@ impl Worker {
     }
 
     fn mitm_rows(&self) -> Vec<MitmRow> {
-        let Some(feed) = self.mitm_feed() else {
+        let Some(feed) = self.core_mitm.clone() else {
             return Vec::new();
         };
         let mut summaries = feed.summaries();
@@ -2672,7 +2644,7 @@ impl Worker {
     fn tick_mitm(&mut self) -> bool {
         // mitmExchangesProvider: a connection's requests are read again every
         // two seconds until it has closed with none in progress.
-        if matches!(self.page, 3 | 15) && self.mitm_running() && self.connection_mitm_unsettled.get() {
+        if matches!(self.page, 3 | 15) && self.core_mitm.is_some() && self.connection_mitm_unsettled.get() {
             if self.last_mitm.elapsed() < Duration::from_secs(2) {
                 return false;
             }
@@ -2681,7 +2653,7 @@ impl Worker {
             self.last_mitm = Instant::now();
             return true;
         }
-        if !matches!(self.page, 18 | 19 | 24) || !self.mitm_running() {
+        if !matches!(self.page, 18 | 19 | 24) || self.core_mitm.is_none() {
             return false;
         }
         if self.last_mitm.elapsed() < Duration::from_secs(1) {
@@ -2701,7 +2673,7 @@ impl Worker {
     }
 
     fn load_mitm_detail(&mut self, id: i64) -> bool {
-        let feed = self.mitm_feed();
+        let feed = self.core_mitm.clone();
         // _BodyHold: an ended request is read and decoded once.
         let known = self.mitm_detail_exchange.as_ref().filter(|e| e.id == id && !e.pending && self.mitm_detail.is_some());
         if known.is_some() && feed.as_ref().and_then(|f| f.exchange(id)).as_ref() == known {
@@ -2779,7 +2751,8 @@ impl Worker {
         if self.child.is_some() {
             return self.core_decrypts();
         }
-        self.settings.event_core && self.concord_present
+        // An attached external core is not this app's to configure.
+        self.api.is_none() && self.settings.event_core && self.concord_present
     }
 
     fn refresh_mitm_trust(&mut self) {
@@ -2805,9 +2778,7 @@ impl Worker {
         self.refresh_mitm_trust();
         if !self.settings.mitm.enable {
             self.stop_mitm();
-            if self.mitm.is_none() {
-                self.mitm_status = "未启用".into();
-            }
+            self.mitm_status = "未启用".into();
             return;
         }
         if self.core_decrypts() {
@@ -2821,40 +2792,12 @@ impl Worker {
             }
             return;
         }
-        if self.mitm.is_some() {
-            return;
-        }
-        match self.start_mitm() {
-            Ok(()) => {}
-            Err(error) => self.mitm_status = format!("未启动：{error}"),
-        }
-    }
-
-    fn start_mitm(&mut self) -> Result<()> {
-        let upstream = self
-            .mixed_port()
-            .context("内核没有启用 HTTP 或 mixed 代理端口")?;
-        let config = crate::mitm::proxy::Config {
-            data: self.store.dir.clone(),
-            listen: SocketAddr::from(([127, 0, 0, 1], 0)),
-            upstream: Some(SocketAddr::from(([127, 0, 0, 1], upstream))),
-            upstream_auth: self.proxy_credentials(),
-            decrypt: self.module_hosts()?,
-            capture: self.settings.mitm.capture,
-            capture_entries: self
-                .settings
-                .mitm
-                .capture_limit(crate::mitm::Platform::Desktop),
-            capture_bytes: crate::mitm::capture_bytes(crate::mitm::Platform::Desktop) as usize,
-            max_body: crate::mitm::max_body_size(crate::mitm::Platform::Desktop) as usize,
-            extra_roots: Vec::new(),
+        self.stop_mitm();
+        self.mitm_status = if self.api.is_none() {
+            "随内核启动".into()
+        } else {
+            "未启动：需要由本程序启动的 Concord 内核".into()
         };
-        let mut proxy = crate::mitm::proxy::Proxy::start(config)?;
-        proxy.set_module(self.mitm_module_settings()?)?;
-        proxy.start_tasks();
-        self.mitm_status = format!("已启动 · 127.0.0.1:{}", proxy.address().port());
-        self.mitm = Some(proxy);
-        Ok(())
     }
 
     fn request_location_permission(&mut self) {
@@ -2989,13 +2932,8 @@ impl Worker {
                 self.api()?.patch(json!({"tun": {"enable": true}}))?;
             }
             self.poll()?;
-            // The MITM proxy's upstream dials were refused while parked.
-            if park.ports && self.mitm.is_some() {
-                self.stop_mitm();
-                self.refresh_mitm();
-            }
             if park.system_proxy {
-                let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
+                let port = self.mixed_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
                 self.start_system_proxy(port)?;
             }
         }
@@ -3006,24 +2944,12 @@ impl Worker {
         if action == "module-run-script" {
             // mitmRunScriptItem: only while decryption is on.
             let name = args.first().context("缺少脚本名称")?;
-            if self.core_mitm.is_some() {
-                // mitm.runScript on the running core.
-                let client = self.native.clone().context("内核未运行")?;
-                let script = name.clone();
-                return self.mitm_modules.run_task(name, move || {
-                    match client.call("mitm.runScript", json!({"name": script})) {
-                        Ok(reply) => {
-                            let output: crate::mitm::MitmScriptOutput =
-                                serde_json::from_value(reply["result"].clone()).unwrap_or_default();
-                            crate::mitm::tasks::TaskOutput { logs: output.logs, result: output.result, error: output.error }
-                        }
-                        Err(error) => crate::mitm::tasks::TaskOutput { error: format!("{error:#}"), ..Default::default() },
-                    }
-                });
-            }
-            let proxy = self.mitm.as_ref().filter(|_| self.settings.mitm.enable).context("HTTPS 解密未开启")?;
-            let runner = proxy.task(name).context("没有找到这个脚本；模块可能已关闭")?;
-            return self.mitm_modules.run_task(name, runner);
+            let client = self.native.clone().filter(|_| self.core_mitm.is_some()).context("HTTPS 解密未开启")?;
+            let script = name.clone();
+            return self.mitm_modules.run_task(name, move || match client.call("mitm.runScript", json!({"name": script})) {
+                Ok(reply) => serde_json::from_value(reply["result"].clone()).unwrap_or_default(),
+                Err(error) => crate::mitm::MitmScriptOutput { error: format!("{error:#}"), ..Default::default() },
+            });
         }
         if action == "module-fetch" {
             // MitmModulesAction.fetchResources.
@@ -3097,7 +3023,7 @@ impl Worker {
                     }
                 }
                 self.apply_mitm(next)?;
-                if action != "mitm-capture" && !self.mitm_running() && self.mitm_status.starts_with("未启动：") {
+                if matches!(action, "mitm" | "mitm-enable") && self.core_mitm.is_none() && self.mitm_status.starts_with("未启动：") {
                     let text = format!("MITM {}", self.mitm_status);
                     self.notices.error(text);
                 }
@@ -3136,9 +3062,6 @@ impl Worker {
                 self.share_mitm_ca()?;
                 self.apply_module_rules()?;
                 self.refresh_mitm();
-                if self.proxy_enabled && self.settings.mitm.enable {
-                    self.repoint_proxy()?;
-                }
                 if left {
                     self.notices.error(format!("无法移除旧证书 {subject}，请自行从信任的根证书中移除。"));
                 }
@@ -3156,9 +3079,6 @@ impl Worker {
                 crate::mitm::ca::install(&path)?;
                 self.refresh_mitm_trust();
                 self.apply_module_rules()?;
-                if let Some(proxy) = &self.mitm {
-                    proxy.set_module(self.mitm_module_settings()?)?;
-                }
                 if self.mitm_trusted {
                     self.notices.success("证书已安装");
                 } else {
@@ -3173,9 +3093,6 @@ impl Worker {
                 let _ = crate::mitm::ca::uninstall(&pem);
                 self.refresh_mitm_trust();
                 self.apply_module_rules()?;
-                if let Some(proxy) = &self.mitm {
-                    proxy.set_module(self.mitm_module_settings()?)?;
-                }
                 if self.mitm_trusted {
                     self.notices.error("无法把证书从系统信任的根证书中移除");
                 } else {
@@ -3196,7 +3113,7 @@ impl Worker {
                     Some("response") => true,
                     _ => bail!("无效的正文方向"),
                 };
-                let capture = self.mitm_feed().context("HTTPS 解密未启动")?;
+                let capture = self.core_mitm.clone().context("HTTPS 解密未启动")?;
                 let (exchange, request, reply) = capture.snapshot(id).context(crate::mitm::detail::CLEARED_MESSAGE)?;
                 let sequence = self.mitm_body_sequence.wrapping_add(1).max(1);
                 let mut view = crate::mitm::hex::View::new(sequence, &exchange, if response {&reply} else {&request}, response)?;
@@ -3225,7 +3142,7 @@ impl Worker {
                 let id: i64 = a.parse().context("无效的交换记录 ID")?;
                 let kind = args.get(1).map(String::as_str).unwrap_or("");
                 let target = args.get(2).filter(|s| !s.is_empty()).map(|s| s.parse::<i64>()).transpose().context("无效的模块 ID")?;
-                let capture = self.mitm_feed().context("HTTPS 解密未启动")?;
+                let capture = self.core_mitm.clone().context("HTTPS 解密未启动")?;
                 let (exchange, _, response) = capture.snapshot(id).context(crate::mitm::detail::CLEARED_MESSAGE)?;
                 if let Some(line) = self.mitm_modules.rule(target, kind, &exchange, Some(&response))? {
                     self.clipboard_text = line;
@@ -3236,7 +3153,7 @@ impl Worker {
             }
             "mitm-copy" | "mitm-export" => {
                 let id: i64 = a.parse().context("无效的交换记录 ID")?;
-                let capture = self.mitm_feed().context("HTTPS 解密未启动")?;
+                let capture = self.core_mitm.clone().context("HTTPS 解密未启动")?;
                 let (exchange, request, response) = capture
                     .snapshot(id)
                     .context(crate::mitm::detail::CLEARED_MESSAGE)?;
@@ -3421,10 +3338,6 @@ impl Worker {
                 self.settings_revision += 1;
                 self.save_runtime_settings(next, "端口")?;
                 if mixed != old_mixed {
-                    if self.mitm.is_some() {
-                        self.stop_mitm();
-                        self.refresh_mitm();
-                    }
                     self.repoint_proxy()?;
                 }
                 return Ok(());
@@ -3531,14 +3444,7 @@ impl Worker {
             "network" => {
                 let next = self.settings.network.edit(a, args.get(1).map(String::as_str).unwrap_or(""))?;
                 self.settings_revision = self.settings_revision.wrapping_add(1);
-                let credentials = self.settings.network.authentication.credentials();
                 self.save_network(next)?;
-                // The MITM proxy dials the core with the credentials it started with.
-                if credentials != self.settings.network.authentication.credentials() && self.mitm.is_some() {
-                    self.stop_mitm();
-                    self.refresh_mitm();
-                    self.repoint_proxy()?;
-                }
                 return Ok(());
             }
             // general.dart externalController / ExternalControllerSecretItem:
@@ -5029,20 +4935,6 @@ impl Worker {
         }
         Ok(scheduled || before != self.resource_downloads.ids())
     }
-    /// What the proxy takes from the enabled modules and the MITM options:
-    /// skipServerCertVerify covers every host, and TLS passes through unless
-    /// the CA is trusted here or decryptUntrusted is on (Mitm.decryptTls).
-    fn mitm_module_settings(&self) -> Result<crate::mitm::proxy::ModuleSettings> {
-        let (_, mut settings) = crate::mitm::runtime::network(&self.store.dir, self.settings.mitm.enable)?;
-        if self.settings.mitm.skip_server_cert_verify {
-            settings.skip_verify = vec!["*".into()];
-        }
-        settings.pass_tls = !self.settings.mitm.decrypt_untrusted && !self.mitm_trusted;
-        Ok(settings)
-    }
-    /// Saves the MITM settings and applies them: the proxy restarts when it
-    /// is turned on or off or its hosts or limits change, and otherwise
-    /// takes the capture switch and options in place.
     /// tailnet.dart: the core's status once a second while the tailnet is
     /// on and this app's Concord core runs; a sign-in opens the link it gives.
     fn tick_tailnet(&mut self) -> bool {
@@ -5546,13 +5438,11 @@ impl Worker {
             .and_then(|_| self.store.write("runtime.yaml", &candidate))
             .context("Tailscale 设置已保存，但应用到内核失败")
     }
+    /// Saves the MITM settings and gives them to the running core.
     fn apply_mitm(&mut self, mut next: crate::mitm::Mitm) -> Result<()> {
         self.refresh_mitm_trust();
         next.trusted_fingerprint = self.settings.mitm.trusted_fingerprint.clone();
         self.settings_revision += 1;
-        let restart = self.settings.mitm.enable != next.enable
-            || self.settings.mitm.hostname != next.hostname
-            || self.settings.mitm.capture_entries != next.capture_entries;
         let capture = next.capture;
         let mut settings = self.settings.clone();
         settings.mitm = next;
@@ -5575,37 +5465,10 @@ impl Worker {
         if !on {
             self.share_mitm_ca()?;
         }
-        if self.core_decrypts() {
-            self.mitm_modules.request_scan();
-            self.refresh_mitm();
-            self.refresh_mitm_rows();
-            return if self.proxy_enabled { self.repoint_proxy() } else { Ok(()) };
-        }
-        if !restart {
-            if let Some(proxy) = &self.mitm {
-                proxy.set_capture(capture);
-                proxy.set_module(self.mitm_module_settings()?)?;
-                self.refresh_mitm_rows();
-                return Ok(());
-            }
-        }
         self.mitm_modules.request_scan();
-        self.stop_mitm();
         self.refresh_mitm();
-        if self.proxy_enabled {
-            self.repoint_proxy()?;
-        }
-        Ok(())
-    }
-    fn module_hosts(&self) -> Result<Vec<String>> {
-        if self.store.dir.join("mitm/modules.json").is_file() {
-            Ok(crate::mitm::modules::Repository::new(&self.store.dir)?
-                .compiled(&self.settings.mitm.hostname)?
-                .0
-                .hostname)
-        } else {
-            Ok(self.settings.mitm.hostname.clone())
-        }
+        self.refresh_mitm_rows();
+        self.repoint_proxy()
     }
     /// request.dart checkForUpdate on a short-lived thread. An automatic check
     /// is silent unless it finds a release; a failed one is only logged.
@@ -5846,15 +5709,10 @@ impl Worker {
 
     fn apply_module_changes(&mut self) -> Result<()> {
         self.apply_module_rules()?;
-        let settings = self.mitm_module_settings()?;
-        if let Some(proxy) = &self.mitm {
-            proxy.set_decrypt(self.module_hosts()?)?;
-            proxy.set_module(settings)?;
-        }
         // proxies.dart: the modules' skip-proxy edits the system proxy's
         // bypass list.
         if self.proxy_enabled {
-            if let Some(port) = self.proxy_port() {
+            if let Some(port) = self.mixed_port() {
                 self.start_system_proxy(port)?;
             }
         }
@@ -5913,7 +5771,7 @@ impl Worker {
         };
         let proxy = self.settings.managed_port.filter(|_| self.child.is_some()).map(|port| self.own_proxy(port));
         let before = self.mitm_modules.view();
-        self.mitm_modules.set_tasks_available(self.settings.mitm.enable && self.mitm_running());
+        self.mitm_modules.set_tasks_available(self.settings.mitm.enable && self.core_mitm.is_some());
         let result = self.mitm_modules.tick(
             proxy,
             self.settings.mitm.enable,
@@ -5937,7 +5795,7 @@ impl Worker {
         if changed {
             if before.modules != self.mitm_modules.view().modules {
                 self.apply_module_changes()?;
-                if self.settings.mitm.enable && !self.mitm_running() {
+                if self.settings.mitm.enable && self.core_mitm.is_none() {
                     self.refresh_mitm();
                 }
             }
@@ -7073,7 +6931,7 @@ impl Worker {
         }
         let (a, b) = (&old.network, &self.settings.network);
         if self.proxy_enabled && (a.bypass_domain != b.bypass_domain || a.pac_mode != b.pac_mode || (b.pac_mode && a.pac_script != b.pac_script)) {
-            let port = self.proxy_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
+            let port = self.mixed_port().context("内核没有启用 HTTP 或 mixed 代理端口")?;
             self.start_system_proxy(port)?;
         }
         if reaches_runtime && self.api.is_some() {
@@ -7453,9 +7311,6 @@ impl Worker {
                     tracker.upload_speed = Some(up);
                     tracker.download_speed = Some(down);
                 }
-                if self.mitm_link(&tracker.metadata, tracker.start).is_some() {
-                    tracker.metadata["mitm"] = true.into();
-                }
             }
             self.connection_log.sync(open, requested_at);
         }
@@ -7533,26 +7388,11 @@ impl Worker {
             .timeout(Duration::from_secs(6))
             .build()?)
     }
-    /// TrackerInfo.metadata.mitm: a connection mihomo lists from loopback is
-    /// a decrypted one when the MITM proxy dialled it (`proxy::Link`).
-    fn mitm_link(&self, metadata: &Value, start: chrono::DateTime<chrono::Utc>) -> Option<crate::mitm::proxy::Link> {
-        let proxy = self.mitm.as_ref()?;
-        let source: std::net::IpAddr = metadata["sourceIP"].as_str()?.parse().ok()?;
-        if !source.is_loopback() {
-            return None;
-        }
-        let port = |v: &Value| v.as_u64().or_else(|| v.as_str()?.parse().ok()).and_then(|p| u16::try_from(p).ok());
-        let host = match metadata["host"].as_str() {
-            Some(host) if !host.is_empty() => host,
-            _ => metadata["destinationIP"].as_str()?,
-        };
-        proxy.link(port(&metadata["sourcePort"])?, host, port(&metadata["destinationPort"])?, start)
-    }
     /// mitmExchanges(connectionId) for each decrypted connection the log holds.
     fn connection_exchanges(&self) -> std::collections::HashMap<String, crate::mitm::MitmExchangeList> {
         let mut lists = std::collections::HashMap::new();
         self.connection_mitm_unsettled.set(false);
-        let Some(feed) = self.mitm_feed() else { return lists };
+        let Some(feed) = self.core_mitm.clone() else { return lists };
         let decrypted: Vec<_> = self.connection_log.iter().filter(|t| t.metadata["mitm"].as_bool() == Some(true)).collect();
         if decrypted.is_empty() {
             return lists;
@@ -7560,16 +7400,8 @@ impl Worker {
         let (summaries, capturing, since) = feed.list();
         let mut unsettled = false;
         for tracker in decrypted {
-            let exchanges: Vec<_> = if self.core_mitm.is_some() {
-                let id = tracker.id.parse::<u64>().ok();
-                summaries.iter().filter(|e| id.is_some() && e.connection_id == id).cloned().collect()
-            } else {
-                self.mitm_link(&tracker.metadata, tracker.start)
-                    .and_then(|l| l.exchange)
-                    .and_then(|id| summaries.iter().find(|e| e.id == id).cloned())
-                    .into_iter()
-                    .collect()
-            };
+            let id = tracker.id.parse::<u64>().ok();
+            let exchanges: Vec<_> = summaries.iter().filter(|e| id.is_some() && e.connection_id == id).cloned().collect();
             let closed = !tracker.is_active();
             unsettled |= !closed || exchanges.iter().any(|e| e.pending);
             lists.insert(
@@ -7593,7 +7425,7 @@ impl Worker {
         }
         self.capture_overview_sent.set(Some(key));
         // httpCapturing with a feed that reads: the proxy is up to read from.
-        let captured = enabled.then(|| self.mitm_feed().map(|feed| feed.summaries())).flatten();
+        let captured = enabled.then(|| self.core_mitm.as_ref().map(|feed| feed.summaries())).flatten();
         Some(std::sync::Arc::new(crate::capture_overview::Overview {
             connected,
             count: self.history.request_total,
@@ -7754,12 +7586,6 @@ impl Worker {
                 if event.kind == "dialerLoop" {
                     loops.extend(event.data.as_str().map(str::to_owned));
                     continue;
-                }
-                if event.kind == "request" {
-                    let start = event.data["start"].as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok());
-                    if start.is_some_and(|s| self.mitm_link(&event.data["metadata"], s.with_timezone(&chrono::Utc)).is_some()) {
-                        event.data["metadata"]["mitm"] = true.into();
-                    }
                 }
                 changed |= if event.kind == "delay" {
                     self.delays.remote(&event.data)
@@ -8365,14 +8191,6 @@ impl Worker {
             settings_revision: self.settings_revision,
             settings: self.settings.clone(),
             mitm_status: self.mitm_status.clone(),
-            mitm_address: self
-                .mitm
-                .as_ref()
-                .map(|proxy| proxy.address().port())
-                // The core decrypts on its own mixed port.
-                .or_else(|| self.settings.managed_port.filter(|_| self.core_mitm.is_some()))
-                .map(|port| format!("127.0.0.1:{port}"))
-                .unwrap_or_default(),
             mitm_fingerprint: self.mitm_certificate.as_ref().map(|c| c.fingerprint.clone()).unwrap_or_default(),
             mitm_subject: self.mitm_certificate.as_ref().map(|c| c.subject.clone()).unwrap_or_default(),
             mitm_capture_no_host: self.capture_has_no_host(),
@@ -8392,7 +8210,7 @@ impl Worker {
             mitm_rows: self.mitm_rows.clone(),
             http_exchanges: if self.page == 24 && self.http_sent.get() != Some(self.mitm_revision) {
                 self.http_sent.set(Some(self.mitm_revision));
-                Some(std::sync::Arc::new(self.mitm_feed().map(|feed| feed.summaries()).unwrap_or_default()))
+                Some(std::sync::Arc::new(self.core_mitm.as_ref().map(|feed| feed.summaries()).unwrap_or_default()))
             } else {
                 None
             },

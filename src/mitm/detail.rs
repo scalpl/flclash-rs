@@ -2,7 +2,7 @@
 //! mitm_timing.dart, mitm_body.dart, mitm_texts.dart): the head, the overview
 //! and both sides as upstream's sections.
 //! Read a single capture snapshot so eviction cannot mix headers and bodies.
-use super::{body, feed::Feed, hex::PreviewImage, MitmAction, MitmBody, MitmExchange};
+use super::{body, feed::CoreFeed, hex::PreviewImage, MitmAction, MitmBody, MitmExchange};
 use crate::http_ui::{action_label, millis_text, path_of, status_tone};
 use crate::i18n::{t, tf};
 use std::collections::BTreeMap;
@@ -79,7 +79,7 @@ pub struct Detail {
 }
 
 impl Detail {
-    pub fn load(capture: &Feed, id: i64) -> Option<(MitmExchange, Self)> {
+    pub fn load(capture: &CoreFeed, id: i64) -> Option<(MitmExchange, Self)> {
         let (exchange, request, response) = capture.snapshot(id)?;
         let view = Self::from_exchange(&exchange, &request, &response);
         Some((exchange, view))

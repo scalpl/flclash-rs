@@ -2,10 +2,8 @@
 //! `lib/models/clash_config.dart` (Mitm / MitmRules / limits) and
 //! `lib/core/interface.dart` (the eight `mitm.*` methods).
 //!
-//! The bundled core answers `not_implemented` for every one of those methods
-//! (`core/common_test.go:mitmAbsent`), so this module models the protocol and
-//! tells a missing method apart from a failed one instead of pretending the
-//! feature works. Progress and open core work: docs/MITM_PLAN.md.
+//! Only Concord implements those methods; the Go cores answer
+//! `not_implemented`, and there is no decryption with them.
 pub mod base64;
 pub mod backup;
 pub mod body;
@@ -24,13 +22,9 @@ mod manager_tests;
 pub mod module;
 pub mod modules;
 pub mod network;
-pub mod owner;
 pub mod protobuf;
-pub mod proxy;
 pub mod reader;
 pub mod requirement;
-pub mod rewrite;
-pub mod script;
 pub mod tasks;
 pub mod runtime;
 

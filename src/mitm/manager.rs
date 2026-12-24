@@ -171,7 +171,7 @@ pub struct Manager {
     editor_base: Option<String>,
     editor_attachments: BTreeMap<String, Arc<Vec<u8>>>,
     scan: Instant,
-    task_runs: Vec<(String, mpsc::Receiver<super::tasks::TaskOutput>)>,
+    task_runs: Vec<(String, mpsc::Receiver<super::MitmScriptOutput>)>,
     statuses: BTreeMap<i64, super::reader::Status>,
 }
 impl Manager {
@@ -216,7 +216,7 @@ impl Manager {
     pub fn run_task(
         &mut self,
         name: &str,
-        runner: impl FnOnce() -> super::tasks::TaskOutput + Send + 'static,
+        runner: impl FnOnce() -> super::MitmScriptOutput + Send + 'static,
     ) -> Result<()> {
         if self.task_runs.iter().any(|(n, _)| n == name) {
             bail!("脚本 {name} 仍在运行");

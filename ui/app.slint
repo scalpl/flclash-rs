@@ -1917,8 +1917,6 @@ export component AppWindow inherits Window {
     in-out property <bool> mitm-enabled: false;
     in-out property <string> mitm-hosts;
     in-out property <bool> mitm-capture: false;
-    in property <string> mitm-status: "未启用";
-    in property <string> mitm-address;
     in property <string> mitm-fingerprint;
     in property <string> mitm-ca-path;
     in property <bool> mitm-trusted;
@@ -2111,7 +2109,7 @@ export component AppWindow inherits Window {
     in property <bool> mitm-quic-block;
     in property <bool> mitm-h2;
     in property <bool> mitm-decrypt-untrusted;
-    /// Concord decrypts, not the app's own proxy.
+    /// The core in use is Concord, the only one that decrypts.
     in property <bool> mitm-by-core;
     /// mitmTrustLabel.
     property <string> mitm-certificate-status: root.mitm-fingerprint == "" ? @tr("未生成") : root.mitm-trusted ? @tr("已信任") : @tr("未安装");
@@ -3350,14 +3348,14 @@ export component AppWindow inherits Window {
                     }
                     // mitm.dart MitmSection.
                     ListSection { view-width: root.width; title: "MITM";
-                        ListRow { view-width: root.width; first: true; toggle: true; glyph: @image-url("icons/lock-open.svg"); tone: 3; label: @tr("HTTPS 解密"); checked: root.mitm-enabled; enabled: !root.busy; clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } }
+                        ListRow { view-width: root.width; first: true; toggle: true; glyph: @image-url("icons/lock-open.svg"); tone: 3; label: @tr("HTTPS 解密"); checked: root.mitm-enabled; enabled: !root.busy && (root.mitm-by-core || root.mitm-enabled); clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/certificate.svg"); tone: 2; label: @tr("证书"); subtitle: root.mitm-certificate-status; enabled: !root.busy; clicked => { if root.mitm-fingerprint == "" { root.open-mitm-generate-confirm(); } else { root.open-mitm-certificate(); } } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/puzzle.svg"); tone: 1; label: @tr("模块"); subtitle: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/target.svg"); tone: 0; label: @tr("主机名"); subtitle: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.go-to(23); } }
                         ListRow { view-width: root.width; last: true; glyph: @image-url("icons/sliders.svg"); tone: 2; label: @tr("选项"); clicked => { root.go-to(18); } }
                     }
-                    // The app's own proxy stands where upstream's core decrypts.
-                    if !root.mitm-by-core: ListFooter { view-width: root.width; text: @tr("状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。", I18n.t(root.mitm-status)); }
+                    // Upstream always runs Concord; the other cores cannot decrypt.
+                    if !root.mitm-by-core: ListFooter { view-width: root.width; text: @tr("HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"); }
                     ListSection { view-width: root.width; title: @tr("设置");
                         ListRow { view-width: root.width; first: true; glyph: @image-url("icons/language.svg"); tone: 2; label: @tr("语言"); value: root.locale-label(root.locale); clicked => { root.locale-anchor = self.absolute-position.y + self.height / 2; locale-popup.show(); } }
                         ListRow { view-width: root.width; glyph: @image-url("icons/paintbrush.svg"); tone: 2; label: @tr("主题"); clicked => { root.go-to(8); } }
@@ -4040,7 +4038,7 @@ export component AppWindow inherits Window {
                     ListRow { view-width: root.width; toggle: true; label: "HTTP/2"; checked: root.mitm-h2; enabled: root.mitm-by-core && !root.busy; clicked => { root.tool-action("mitm-option", "h2", root.mitm-h2 ? "false" : "true", "", ""); } }
                     ListRow { view-width: root.width; last: true; toggle: true; label: @tr("本机未信任时也解密"); checked: root.mitm-decrypt-untrusted; enabled: !root.busy; clicked => { root.tool-action("mitm-option", "decrypt-untrusted", root.mitm-decrypt-untrusted ? "false" : "true", "", ""); } }
                 }
-                if !root.mitm-by-core: Caption { text: @tr("本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"); wrap: word-wrap; }
+                if !root.mitm-by-core: Caption { text: @tr("HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"); wrap: word-wrap; }
             } }
             // mitm.dart _MitmCaptureView.
             if root.page == 22: mitm-capture-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-capture-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;

@@ -1,5 +1,7 @@
 # MITM HTTP/1.1 临时头过滤
 
+> 2026-12-24 起自写的本地代理、重写与脚本引擎已删除，解密改由 Concord 内核完成，见 [UPSTREAM_SYNC.md](../../UPSTREAM_SYNC.md) 的“MITM 改用 Concord”。以下为历史记录。
+
 ## 来源和范围
 
 固定上游 `be84736605527034689c95bf27828ff27d912c5e` 的 `core/protocol.go` 只有 MITM 方法声明；`core/common_test.go` 明确将相关方法列为缺失处理器。因此本批属于用户已授权的自有代理传输修正，不声称迁入了不存在的上游实现。

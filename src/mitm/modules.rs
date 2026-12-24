@@ -499,6 +499,8 @@ impl Repository {
         }
         Ok(())
     }
+    /// What the enabled modules add up to, as the core merges them.
+    #[cfg(test)]
     pub fn compiled(&self, hostname: &[String]) -> Result<(super::MitmRules, Vec<String>)> {
         Ok(module::merge(hostname, &self.enabled_contents()?))
     }
@@ -583,28 +585,10 @@ impl Repository {
     pub fn networks(&self) -> Result<Vec<(i64, String, super::network::Network)>> {
         Ok(self.enabled_rows()?.into_iter().filter(|(_, c)| !c.network.is_empty()).map(|(m, c)| (m.id, m.name, c.network)).collect())
     }
-    /// v0.9.4 5766b05 mitmModuleNetwork with the enabled modules'
-    /// skip-server-cert-verify hosts and client-source-address.
-    pub fn network(&self) -> Result<(super::network::Network, super::proxy::ModuleSettings)> {
+    /// v0.9.4 5766b05 mitmModuleNetwork.
+    pub fn network(&self) -> Result<super::network::Network> {
         let contents = self.enabled_contents()?;
-        let network = super::network::Network::merge(contents.iter().map(|c| &c.network));
-        let mut lists = super::MitmRules::default();
-        // The core applies the lines it read itself.
-        for c in contents.iter().filter(|c| c.core.is_none()) {
-            lists.url_rewrite.extend(c.mitm.url_rewrite.iter().cloned());
-            lists.header_rewrite.extend(c.mitm.header_rewrite.iter().cloned());
-            lists.body_rewrite.extend(c.mitm.body_rewrite.iter().cloned());
-            lists.map_local.extend(c.mitm.map_local.iter().cloned());
-            lists.request_body_mock.extend(c.mitm.request_body_mock.iter().cloned());
-            lists.script.extend(c.mitm.script.iter().cloned());
-        }
-        let settings = super::proxy::ModuleSettings {
-            skip_verify: contents.iter().flat_map(|c| c.skip_verify_hostname.iter().cloned()).collect(),
-            client_source: contents.iter().flat_map(|c| c.client_source_address.iter().cloned()).collect(),
-            rewrites: std::sync::Arc::new(super::rewrite::Rules::compile(&lists, &self.directory.join("resources"))),
-            ..Default::default()
-        };
-        Ok((network, settings))
+        Ok(super::network::Network::merge(contents.iter().map(|c| &c.network)))
     }
     /// Call only at an idle worker boundary. Files prepared by an in-flight
     /// save/download are passed in `held`, matching the upstream held-file set.

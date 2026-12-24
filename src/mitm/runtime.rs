@@ -49,9 +49,8 @@ pub fn apply(config: &mut Value, routing: &super::modules::Routing, exit_targets
     prepend(config, &rules)
 }
 
-/// The enabled modules' DNS, hosts, TUN and bypass edits, and what the MITM
-/// proxy takes from them.
-pub fn network(data: &Path, enabled: bool) -> Result<(super::network::Network, super::proxy::ModuleSettings)> {
+/// The enabled modules' DNS, hosts, TUN and bypass edits.
+pub fn network(data: &Path, enabled: bool) -> Result<super::network::Network> {
     if !enabled || !data.join("mitm/modules.json").is_file() {
         return Ok(Default::default());
     }
@@ -97,7 +96,7 @@ pub fn live_key(data: &Path, enabled: bool) -> Result<Vec<String>> {
     let routing = routing(data, enabled)?;
     let mut key = routing.rules;
     key.push(format!("providers:{:?}", routing.providers));
-    key.push(format!("network:{:?}", network(data, enabled)?.0));
+    key.push(format!("network:{:?}", network(data, enabled)?));
     Ok(key)
 }
 

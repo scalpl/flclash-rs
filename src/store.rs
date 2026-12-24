@@ -820,15 +820,14 @@ impl Store {
         // recipe.dart (v0.9.7): Concord applies its modules' rules, rule sets,
         // DNS and hosts itself; the TUN routes stay the host's.
         let concord = settings.event_core && crate::concord_host::executable().is_some();
-        let modules = crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0;
+        let modules = crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?;
         if concord {
             modules.apply_to_tun(&mut yaml);
         } else {
             modules.apply(&mut yaml);
         }
         // recipe.dart: the app's section is written over every profile's
-        // `mitm`, so a profile never turns MITM on. Only Concord reads it;
-        // for the other cores this app's own proxy reads the settings.
+        // `mitm`, so a profile never turns MITM on. Only Concord reads it.
         if let Some(map) = yaml.as_mapping_mut() {
             map.remove(serde_yaml::Value::String("mitm".into()));
         }

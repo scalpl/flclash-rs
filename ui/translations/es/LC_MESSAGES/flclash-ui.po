@@ -1132,10 +1132,6 @@ msgstr "Descifrado HTTPS"
 msgid "模块"
 msgstr "Módulos"
 
-#. app.slint:3006
-msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
-msgstr "Estado: {}. El proxy del sistema apunta aquí mientras está activo y se restaura al detenerse el núcleo o desactivar el descifrado HTTPS; el tráfico TUN no pasa por él."
-
 #. app.slint:3009
 msgid "系统"
 msgstr "Sistema"
@@ -1375,10 +1371,6 @@ msgstr "Bloquear QUIC"
 #. app.slint:3215
 msgid "本机未信任时也解密"
 msgstr "Descifrar sin confianza local"
-
-#. app.slint:3217
-msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
-msgstr "El proxy MITM de este programa solo gestiona tráfico HTTP/1.1 que llega por el proxy del sistema; \"Bloquear QUIC\" y \"HTTP/2\" aún no están disponibles."
 
 #. app.slint:3226
 msgid "交换记录"
@@ -10115,3 +10107,6 @@ msgstr "No se pudo quitar el certificado de las raíces de confianza del sistema
 #. worker.rs:3182
 msgid "已移除证书"
 msgstr "Certificado quitado"
+
+msgid "HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"
+msgstr "El descifrado HTTPS requiere el núcleo Concord iniciado por esta aplicación; el núcleo actual no descifra ni captura. Con el interruptor activado, las reglas, el DNS y los hosts de los módulos se siguen aplicando."

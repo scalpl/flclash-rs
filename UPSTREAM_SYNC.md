@@ -26,7 +26,7 @@
 | 订阅调度与编辑 | `lib/models/profile.dart`、`lib/providers/actions/profiles.dart`、`lib/views/profiles/edit.dart`、`lib/application.dart`、`lib/common/request.dart` | `src/subscriptions.rs`（20 分钟扫描 / 后台下载 / 解压 / 取消）、`src/store.rs`（持久化和事务回退）、`src/worker.rs`（最新编辑与运行内核协调）、`ui/app.slint`；默认与重试规则随上游核对，不另加退避算法 |
 | 配置、备份、资源 | `lib/providers/actions/backup.dart`、`lib/views/config`、`lib/views/resources.dart` | `src/store.rs`、`src/tools.rs`、`src/bootstrap.rs` |
 | MITM 模块解析 / 管理 / 备份 | `lib/common/mitm_module.dart`、`lib/providers/actions/mitm_modules.dart`、`lib/common/backup.dart:BackupEntries` | `src/mitm/module.rs`、`src/mitm/modules.rs`、`src/mitm/manager.rs`、`src/mitm/backup.rs`、`src/mitm_ui.rs`、`ui/mitm-modules.slint`；具体映射和剩余项见 docs/mitm/MITM_MODULE_PORT.md |
-| MITM 设置（进阶配置分组、选项、抓包、证书） | `lib/views/config/advanced.dart`（MITM 分组）、`lib/views/config/mitm.dart`、`lib/common/mitm_trust.dart` | `ui/app.slint`（进阶配置 MITM 标签、第 18 / 22 / 23 页及确认弹窗）、`src/worker.rs:apply_mitm / mitm_module_settings`、`src/mitm/ca.rs:read_info / remove`、`src/mitm/proxy.rs:ModuleSettings.pass_tls`；阻止 QUIC / HTTP/2 由 Concord 执行，自有代理不支持；主机名列表 `src/mitm_hosts_ui.rs`（ListEditorPage、list_edit_view.dart showListEntryDialog、quick_edit.dart、input_entries.dart parseListInput、search.dart SearchQuery） |
+| MITM 设置（进阶配置分组、选项、抓包、证书） | `lib/views/config/advanced.dart`（MITM 分组）、`lib/views/config/mitm.dart`、`lib/common/mitm_trust.dart` | `ui/app.slint`（进阶配置 MITM 标签、第 18 / 22 / 23 页及确认弹窗）、`src/worker.rs:apply_mitm`、`src/mitm/ca.rs:read_info / remove`；各选项由 Concord 执行；主机名列表 `src/mitm_hosts_ui.rs`（ListEditorPage、list_edit_view.dart showListEntryDialog、quick_edit.dart、input_entries.dart parseListInput、search.dart SearchQuery） |
 | 模块普通路由规则 | `lib/providers/state/profile.dart:setupState / mitmModuleSources`、`lib/common/task.dart:makeRealProfileTask` | `src/mitm/runtime.rs`、`src/store.rs:runtime_with_profiles`、`src/worker.rs:apply_module_rules`；自有内核校验 / 应用 / 失败恢复，外部控制器不修改，见 docs/mitm/MITM_MODULE_ROUTING.md |
 | MITM 交换导出及生成规则 | `lib/features/connection/mitm_exchange_menu.dart`、`lib/features/mitm/module_editor.dart`、`lib/common/mitm_export.dart` | `src/mitm/export.rs`、`src/mitm/exchange_rule.rs`、`src/mitm/manager.rs:rule`、`ui/app.slint`；详情菜单、规则草稿与附件保存见 docs/mitm/MITM_EXCHANGE_RULES.md，重写执行仍未完成 |
 | MITM 交换列表 | `lib/features/connection/mitm_exchanges.dart:_pathOf / _millis / _MitmExchangeItem / MitmExchangesView` | `src/mitm/list.rs`、`src/mitm_ui.rs:exchange_row`、`src/worker.rs:mitm_rows`、`ui/mitm-exchange-item.slint`；列表规则 / 空态已接，桌面详情侧栏见 docs/mitm/MITM_DETAIL_SHEET.md；连接级请求标签见下文“解密连接的 HTTP 请求（2026-12-12）” |
@@ -36,7 +36,7 @@
 | MITM 正文图片 / 全文 | `lib/features/connection/mitm_body.dart:MitmBodySection`、`lib/pages/editor.dart` | `src/mitm/hex.rs:View / preview_image`、`src/mitm_ui.rs:body`、`ui/app.slint`；静态图片 240px、完整文本只读查看、原始字节导出不受显示影响；保留缺口及 codec 许可见 docs/mitm/MITM_BODY_CONTENT.md |
 | MITM 正文查找 | `lib/pages/editor.dart:FindPanel`、`plugins/code_forge/lib/code_forge/find_controller.dart / keyboard_shortcuts.dart / controller.dart` | `src/mitm/find.rs`、`src/mitm_find_ui.rs`、`ui/body-text.slint`；后台 ECMAScript 查询、原生字节偏移选择、大小写 / 正则 / 快捷键、440px 换行；高亮及光标差异见 docs/mitm/MITM_BODY_FIND.md |
 
-自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。
+自有 MITM 传输适配：固定上游 core/common_test.go 明确无 MITM handler，HTTP/1.1 Connection 头转发按 RFC 9110 §7.6.1 实现，统一入口 src/mitm/proxy.rs:forwarded_headers，内存 wire 回归位于 src/mitm/proxy_header_tests.rs；不是复用上游 MITM 核心。证据与限制见 docs/mitm/MITM_HOP_HEADERS.md。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
 
 ## 2026-12-20 Windows 托盘和字体
 
@@ -330,7 +330,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 ## 请求页 HTTP 分段“应用”字段（2026-11-30）
 
-`lib/models/core.dart:MitmApp`、`lib/models/connection_query.dart:HttpField.app`、`lib/features/connection/http_requests.dart`（searchFields、suggestedValuesOf）→ `src/mitm.rs:MitmApp`、`src/mitm/owner.rs`、`src/http_ui.rs:Field::App`。原版由私有内核填写；本程序的 MITM 代理直接接受浏览器的回环连接，按客户端套接字在 `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_CONNECTIONS)` 中找到所属进程，再以 `QueryFullProcessImageNameW` 取路径，仅在抓包开启时查询。非回环客户端（局域网设备）没有应用。HttpField.kind 仍未迁移。
+`lib/models/core.dart:MitmApp`、`lib/models/connection_query.dart:HttpField.app`、`lib/features/connection/http_requests.dart`（searchFields、suggestedValuesOf）→ `src/mitm.rs:MitmApp`、`src/mitm/owner.rs`、`src/http_ui.rs:Field::App`。原版由私有内核填写；本程序的 MITM 代理直接接受浏览器的回环连接，按客户端套接字在 `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_CONNECTIONS)` 中找到所属进程，再以 `QueryFullProcessImageNameW` 取路径，仅在抓包开启时查询。非回环客户端（局域网设备）没有应用。HttpField.kind 仍未迁移。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
 
 ## 常规页（2026-11-30）
 
@@ -338,7 +338,7 @@ QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、license
 
 内核分区（同日）：`general.dart:HostsItem`、`features/form/map_edit_view.dart`、`features/form/quick_edit.dart:showMapQuickEdit`、`common/input_entries.dart:parseMapInput`、`common/string.dart:splitByMultipleSeparators`、`common/task.dart`（hosts、appendSystemDns）→ `src/hosts_ui.rs`、`src/store.rs`、`src/worker.rs:save_runtime_settings`。适配：长按多选改为右键，拖动排序改为上移 / 下移；hosts 存于本程序设置（原版 patchClashConfig）。
 
-入站认证（同日）：`general.dart:AuthenticationItem / AuthenticationAccountItem / AuthenticationPasswordItem`、`models/config.dart:AuthenticationProps`、`common/string.dart:generateRandomSecret`、`common/task.dart:inboundConfigOf`、`common/http.dart:findProxyForReader` → `src/network.rs:Authentication`、`src/credentials.rs:random_text`、`src/mitm/proxy.rs:connect_target`、`src/worker.rs:proxy_credentials`。适配：MITM 代理是本程序自有的，向内核发 CONNECT 时带 Basic 凭据；Windows 系统代理不能携带凭据，与原版相同，浏览器会自行询问。
+入站认证（同日）：`general.dart:AuthenticationItem / AuthenticationAccountItem / AuthenticationPasswordItem`、`models/config.dart:AuthenticationProps`、`common/string.dart:generateRandomSecret`、`common/task.dart:inboundConfigOf`、`common/http.dart:findProxyForReader` → `src/network.rs:Authentication`、`src/credentials.rs:random_text`、`src/mitm/proxy.rs:connect_target`、`src/worker.rs:proxy_credentials`。适配：MITM 代理是本程序自有的，向内核发 CONNECT 时带 Basic 凭据；Windows 系统代理不能携带凭据，与原版相同，浏览器会自行询问。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
 
 入站端口（同日）：`general.dart:PortItem`、`general/port_form.dart`（validatePort、_handleReset）、`common/task.dart:inboundConfigOf` → `src/ports.rs`、`src/store.rs`（inbound_ports）、`src/worker.rs`（ports / ports-reset）。适配见 FUNCTIONAL_PARITY 常规行：混合端口映射到托管端口，额外检查控制器端口与占用。
 
@@ -447,7 +447,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - `tracker_timeline.dart:trackerTimelineEvents` 的解密与 HTTP 步骤 → `connection_detail::timeline`（`RailRow` 的 `action` 为 `requests` 时可点击）。`mitmCertificateRefused` 依赖原版内核的 MITM，未提供；`timing.decrypted` 等各步计时使用 Concord 时已显示（见阶段 3 的“请求时间线与抓包概览”）。
 - `providers/mitm.dart:mitmExchanges`（连接关闭且无进行中请求前每 2 秒刷新）→ `worker.rs:tick_mitm` 在请求页按 `connection_mitm_unsettled` 每 2 秒更新，`connection_exchanges` 生成每条连接的 `MitmExchangeList`。
 - `models/core.dart:MitmExchangeList.capturing / since / closed` → `Proxy::capturing`、`Capture::since`（开启抓包时为当前时间，淘汰记录后移到被淘汰请求的开始时间）与连接是否已关闭；`trackerInfo.start < since` 时显示 httpRequestsMissing。
-- 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。`src/configuration_tests.rs:decrypted_connections_are_matched_in_the_real_core` 用自有事件内核与回环源站验证 IP、域名两种目标。
+- 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。`src/configuration_tests.rs:decrypted_connections_are_matched_in_the_real_core` 用自有事件内核与回环源站验证 IP、域名两种目标。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
 
 ## 仪表盘布局（2026-12-12）
 
@@ -787,7 +787,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 ## MITM 改用 Concord（2026-12-23 起，用户已确认方案）
 
-参照 v0.9.7 `common/recipe.dart:_mitmEntries`、`models/clash_config.dart:MitmExt.coreJson`、`providers/mitm.dart`、`features/connection/http_requests.dart`；内核 `75f4014` 的 `crates/mitm`、`crates/config/src/mitm`。分五步，自写代理留到第五步删除，之后 mihomo / Go 内核没有 HTTPS 解密。
+参照 v0.9.7 `common/recipe.dart:_mitmEntries`、`models/clash_config.dart:MitmExt.coreJson`、`providers/mitm.dart`、`features/connection/http_requests.dart`；内核 `75f4014` 的 `crates/mitm`、`crates/config/src/mitm`。分五步，均已完成；mihomo / Go 内核不再有 HTTPS 解密。
 
 第一步（已完成）：
 - 配置：`src/mitm/runtime.rs:core_section` 生成 `mitm` 段，`src/store.rs` 在使用 Concord 时写入运行配置并覆盖订阅自带的同名段；设置变化经 `src/worker.rs:mitm_live_key` 触发重新下发。抓包开关走 `Options.mitmCapture`；每次改 options 都要带上它，漏带即关闭。
@@ -802,7 +802,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 下发：`core_section` 改发 `modules`（启用的带正文，停用的只给路径）、`module-policy`、`module-language`；规则、规则集、DNS、Hosts 由内核应用，本程序只处理虚拟网卡路由和系统代理绕过（`_mitmTunEntries`）。
 - 状态：`mitm.moduleStatus` 在内核事件 `mitmModule`、切换模块、配置下发后重读；“重新下载”调用 `mitm.fetchModule`。
 - 脚本通知：`scriptNotification` 事件，仅窗口在前台时显示，每秒至多一条。
-- 偏差：非 Concord 内核和外接控制器仍用本程序的解析器与代理；使用 Concord 时远程文件由内核保存，换回旧内核需重新更新模块。模块行仍以整行文字显示，未做原版 `_MitmLineParts` 分列；模块出口见第四步；`mitm.validate` 未接入，主机名页不标内核判定的无效项。
+- 偏差：非 Concord 内核和外接控制器仍用本程序的解析器读取模块，只应用规则、DNS 与 Hosts；使用 Concord 时远程文件由内核保存，换回旧内核需重新更新模块。模块行仍以整行文字显示，未做原版 `_MitmLineParts` 分列；模块出口见第四步；`mitm.validate` 未接入，主机名页不标内核判定的无效项。
 - 验证：`concord_host::tests::a_real_core_reads_and_applies_the_modules`（真实内核、回环 HTTP：Loon / Stash / Surge 读取、规则与重写生效、远程文件成功与 404、脚本通知）、`mitm::reader::tests`、`mitm::runtime::tests::concord_is_named_the_modules_and_applies_them_itself`。真实窗口、真实网站的模块未测。
 
 第三步，抓包记录（已完成）：
@@ -820,4 +820,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 模块出口：`ExitsSection.module` → `configuration_ui::accept_module_exits`，写入当前配置并立即应用；出口选项补上 tailnet 的策略。
 - 验证：全部测试通过（含真实内核；模块出口经真实内核写入运行规则）；详情、证书、模块出口、加入主机与选项页的宽、窄、深色离屏渲染已看过。真实窗口、真实网站，以及安装和移除系统根证书未测。
 
-待做：⑤ 收尾并删除自写代理。
+第五步，删除自写代理（已完成，2026-12-24）：
+- 删除 `src/mitm/proxy.rs`、`rewrite.rs`、`script.rs`、`owner.rs` 与 `tasks.rs` 的调度部分及其测试，CA 不再签发站点证书；去掉依赖 rustls-native-certs、fancy-regex、brotli、jaq-core / jaq-std / jaq-json，rustls 只用于测试。`src/mitm/feed.rs` 只剩内核一个来源，系统代理始终指向内核端口。
+- 非 Concord 内核与外接控制器：`src/worker.rs:mitm_by_core` 为假，工具页不能开启“HTTPS 解密”（已开启的可关闭），工具页与选项页说明原因；原版只有 Concord，没有这种状态，说明文字为本程序所加。解密开启时，模块的规则、规则集、DNS 与 Hosts 仍写入本程序启动的旧内核。
+- 验证：全部测试通过（含真实 Concord 内核）；不提供 Concord 时另跑了 MITM、模块与配置测试（真实 mihomo / Go 内核），也全部通过；工具页与选项页在两种内核下的宽、窄窗口离屏渲染已看过。真实窗口、真实网站未测。

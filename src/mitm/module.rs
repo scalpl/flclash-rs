@@ -148,6 +148,7 @@ impl Content {
 
 /// User exclusions precede every module; inserts precede every append, including
 /// appends from earlier modules. This order is significant for host matching.
+#[cfg(test)]
 pub fn merge(hostname: &[String], modules: &[Content]) -> (MitmRules, Vec<String>) {
     let mut mitm = MitmRules {
         hostname: hostname.to_vec(),

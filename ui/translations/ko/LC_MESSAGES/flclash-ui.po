@@ -1132,10 +1132,6 @@ msgstr "HTTPS 복호화"
 msgid "模块"
 msgstr "모듈"
 
-#. app.slint:3006
-msgid "状态：{}。开启系统代理时会指向此代理，停止内核或关闭 HTTPS 解密后恢复；虚拟网卡流量不经过它。"
-msgstr "상태: {}. 켜져 있는 동안 시스템 프록시가 여기를 가리키며, 코어가 중지되거나 HTTPS 복호화를 끄면 복원됩니다. TUN 트래픽은 이곳을 거치지 않습니다."
-
 #. app.slint:3009
 msgid "系统"
 msgstr "시스템"
@@ -1375,10 +1371,6 @@ msgstr "QUIC 차단"
 #. app.slint:3215
 msgid "本机未信任时也解密"
 msgstr "로컬 신뢰 없이 복호화"
-
-#. app.slint:3217
-msgid "本程序的 MITM 代理只处理经系统代理到达的 HTTP/1.1 流量，“阻止 QUIC”与“HTTP/2”暂不可用。"
-msgstr "이 프로그램의 MITM 프록시는 시스템 프록시를 통해 들어오는 HTTP/1.1 트래픽만 처리합니다. \"QUIC 차단\"과 \"HTTP/2\"는 아직 사용할 수 없습니다."
 
 #. app.slint:3226
 msgid "交换记录"
@@ -10115,3 +10107,6 @@ msgstr "인증서를 시스템의 신뢰할 수 있는 루트에서 제거하지
 #. worker.rs:3182
 msgid "已移除证书"
 msgstr "인증서를 제거했습니다"
+
+msgid "HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"
+msgstr "HTTPS 복호화에는 이 앱이 시작한 Concord 코어가 필요합니다. 현재 코어는 복호화나 캡처를 하지 않습니다. 스위치가 켜져 있으면 모듈의 규칙, DNS, Hosts는 계속 적용됩니다."

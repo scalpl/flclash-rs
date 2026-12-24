@@ -859,22 +859,22 @@ fn decrypted_connections_are_matched_in_the_real_core() {
     use rustls::pki_types::{pem::PemObject, CertificateDer, ServerName};
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
+    // Only Concord decrypts.
+    if crate::concord_host::executable().is_none() {
+        return;
+    }
     let h = Harness::with_mitm_settings(crate::mitm::Mitm {
         enable: true,
         capture: true,
         skip_server_cert_verify: true,
         decrypt_untrusted: true,
         // Port 0 is any port to Concord, which decrypts a bare address on 443 only.
-        hostname: if crate::concord_host::executable().is_some() {
-            vec!["127.0.0.1:0".into(), "localhost:0".into()]
-        } else {
-            vec!["127.0.0.1".into(), "localhost".into()]
-        },
+        hostname: vec!["127.0.0.1:0".into(), "localhost:0".into()],
         ..Default::default()
     });
     h.tx.send(Command::Navigate(3)).unwrap();
-    let address = h.wait(|s| !s.mitm_address.is_empty()).mitm_address;
-    let proxy = address.rsplit('/').next().unwrap().to_string();
+    let port = h.wait(|s| s.mitm_status.starts_with("已启动")).settings.managed_port.unwrap();
+    let proxy = format!("127.0.0.1:{port}");
     let ca = CertificateDer::from_pem_file(h.fixture.0.dir.join("mitm/ca.pem")).unwrap();
     for host in ["127.0.0.1", "localhost"] {
         // The origin takes the request and answers nothing: it stays in

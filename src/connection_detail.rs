@@ -150,9 +150,7 @@ pub fn timeline(t: &Tracker, context: &Context, now: DateTime<Utc>) -> Vec<Rail>
         action: "",
     });
     times.push((at(timing.and_then(|t| t.dial_end.or(t.connected))), false));
-    // The decryption and the requests on it: upstream's core marks the
-    // connection itself; here the MITM proxy's own connection to mihomo is
-    // the one marked (`proxy::Link`).
+    // The decryption and the requests on it; the core marks the connection.
     if t.metadata["mitm"].as_bool() == Some(true) {
         events.push(Rail {
             kind: "解密".into(),

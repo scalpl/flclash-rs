@@ -1,5 +1,7 @@
 # 模块普通规则应用（2026-11-17）
 
+> 2026-12-24 起自写的本地代理、重写与脚本引擎已删除，解密改由 Concord 内核完成，见 [UPSTREAM_SYNC.md](../../UPSTREAM_SYNC.md) 的“MITM 改用 Concord”。以下做法只用于非 Concord 内核。
+
 参考 FlClash `be84736605527034689c95bf27828ff27d912c5e`：
 
 - `providers/state/profile.dart:setupState / mitmModuleSources`：只有 MITM 开启时汇总模块，只使用已启用且正文存在的模块。

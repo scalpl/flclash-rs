@@ -1,5 +1,7 @@
 # MITM 实现工作记录
 
+> 2026-12-24 起自写的本地代理、重写与脚本引擎已删除，解密改由 Concord 内核完成，见 [UPSTREAM_SYNC.md](../../UPSTREAM_SYNC.md) 的“MITM 改用 Concord”。以下为历史记录。
+
 2026-11-10：用户要求 MITM 也要实现，撤销旧的“暂缓”。开始生产实现前已保存 ../history/PROJECT_HANDOVER_0.30.0.md 与 ../history/BASELINE_0.30.0.json；发布入口仍为已验收 0.30.0。
 
 ## 当前核对结果
