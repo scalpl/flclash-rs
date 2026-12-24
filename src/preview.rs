@@ -7493,3 +7493,84 @@ fn write_bmp(path: &Path, pixels: &[Rgb8Pixel], width: u32, height: u32) -> std:
     }
     file.write_all(&output)
 }
+
+/// The list keeps its place while the wheel turns and snapshots keep coming:
+/// `scroll-quiet` (no snapshots) and `scroll-live` must stand at the same rows.
+pub fn render_connections_scroll(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(dir)?;
+    let surface = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen { window: surface.clone(), started: Instant::now() }))?;
+    let app = AppWindow::new()?;
+    crate::i18n::install(&app);
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.show()?;
+    app.set_page(3);
+    app.set_connected(true);
+    let start = chrono::Utc::now() - chrono::Duration::minutes(40);
+    let trackers = |tick: u64| {
+        std::sync::Arc::new(
+            (0..271u64)
+                .map(|i| {
+                    let at = start + chrono::Duration::seconds(i as i64 * 7);
+                    let mut data = serde_json::json!({
+                        "id": format!("t{i}"), "start": at.to_rfc3339(), "upload": 0, "download": 1000 + if i % 5 == 0 { tick } else { 0 },
+                        "metadata": {"host": format!("host-{i}.example.com"), "process": "svchost.exe"}, "chains": ["DIRECT"],
+                    });
+                    if i % 5 != 0 {
+                        data["closedAt"] = serde_json::json!((at + chrono::Duration::seconds(3)).to_rfc3339());
+                    }
+                    crate::connection_log::Tracker::from_json(&data).unwrap()
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(String, String, String)>::new()));
+    let queue = events.clone();
+    app.on_conn_event(move |kind, a, b| queue.borrow_mut().push((kind.into(), a.into(), b.into())));
+    let mut controller = crate::connections_ui::Controller::new();
+    let wheel = |delta_y: f32| {
+        let position = slint::LogicalPosition::new(500.0, 500.0);
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y });
+    };
+    for live in [false, true] {
+        controller.accept(&app, Some(trackers(0)), None);
+        let mut tick = 0;
+        let handled = std::cell::Cell::new(0);
+        let mut turn = |controller: &mut crate::connections_ui::Controller, frames: usize| {
+            for _ in 0..frames {
+                slint::platform::update_timers_and_animations();
+                surface.request_redraw();
+                let size = app.window().size();
+                let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
+                surface.draw_if_needed(|renderer| {
+                    renderer.render(pixels.make_mut_slice(), size.width as usize);
+                });
+                let batch: Vec<_> = events.borrow_mut().drain(..).collect();
+                handled.set(handled.get() + batch.len());
+                for (kind, a, b) in batch {
+                    controller.event(&app, &kind, &a, &b, &|_| {});
+                }
+                tick += 1;
+                if live && tick % 4 == 0 {
+                    controller.accept(&app, Some(trackers(tick)), None);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(16));
+            }
+        };
+        for _ in 0..10 {
+            wheel(-60.0);
+            turn(&mut controller, 12);
+        }
+        turn(&mut controller, 30);
+        println!("live={live}: {} events", handled.get());
+        frame(&app, &surface, dir, if live { "scroll-live" } else { "scroll-quiet" })?;
+        for _ in 0..12 {
+            wheel(60.0);
+            turn(&mut controller, 12);
+        }
+        turn(&mut controller, 30);
+        frame(&app, &surface, dir, if live { "scroll-live-back" } else { "scroll-quiet-back" })?;
+    }
+    Ok(())
+}

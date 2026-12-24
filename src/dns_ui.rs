@@ -364,7 +364,7 @@ impl Controller {
         if (self.following && !self.hovered) || self.shown.is_empty() {
             self.shown = self.rows();
         }
-        w.set_dns_rows(model(self.shown.clone()));
+        w.set_dns_rows(crate::connections_ui::sync_rows(&w.get_dns_rows(), self.shown.clone()));
         w.set_dns_following(self.following);
         w.set_dns_conditions(model(self.condition_rows()));
         w.set_dns_empty(if self.filters.narrows_past_status() { "没有匹配的结果" } else { self.filters.status.empty_label() }.into());
@@ -474,14 +474,23 @@ impl Controller {
                 let id = a.parse::<u64>().ok();
                 self.selected = if id.is_none() || self.selected == id { None } else { id };
             }
-            "follow" => self.following = true,
-            "hover" => {
-                self.hovered = a == "1";
-                if self.hovered {
+            "follow" => {
+                if std::mem::replace(&mut self.following, true) {
                     return;
                 }
             }
-            "unfollow" => self.following = false,
+            "hover" => {
+                self.hovered = a == "1";
+                // Only a list that follows has rows waiting for the pointer to leave.
+                if self.hovered || !self.following {
+                    return;
+                }
+            }
+            "unfollow" => {
+                self.following = false;
+                w.set_dns_following(false);
+                return;
+            }
             "condition-add" => {
                 let (field, operator) = a.split_once(':').unwrap_or((a, "contains"));
                 // The dialog's fields are the connections'; DNS takes its own.

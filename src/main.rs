@@ -382,6 +382,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             args.get(2).ok_or("missing output directory")?,
         ));
     }
+    if args.get(1).is_some_and(|a| a == "--render-connections-scroll-preview") {
+        return preview::render_connections_scroll(std::path::Path::new(
+            args.get(2).ok_or("missing output directory")?,
+        ));
+    }
     if args.get(1).is_some_and(|a| a == "--render-connections-preview") {
         return preview::render_connections(std::path::Path::new(
             args.get(2).ok_or("missing output directory")?,
