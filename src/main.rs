@@ -61,6 +61,7 @@ mod motion;
 mod form_rows;
 mod mitm;
 mod mitm_ui;
+mod module_reader;
 mod mitm_hosts_ui;
 mod app_links;
 mod disclaimer;

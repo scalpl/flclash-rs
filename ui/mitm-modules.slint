@@ -9,8 +9,10 @@ import { DragSort, SortHandle, SortScroll } from "sort.slint";
 import { BannerLayer } from "banners.slint";
 export struct ModuleRow {id:string,name:string,subtitle:string,enabled:bool,remote:bool,updating:bool}
 export struct ModuleArgumentRow {name:string,label:string,value:string,kind:string,options:[string]}
-export struct ModuleLine {text:string,issue:string,task:string,running:bool,runnable:bool}
-export struct ModuleGroup {label:string,note:string,lines:[ModuleLine]}
+export struct ModuleLine {text:string,issue:string,task:string,running:bool,runnable:bool,excluded:bool}
+// invalid: how many lines the core skips; notes: the issues only explain.
+export struct ModuleGroup {label:string,note:string,lines:[ModuleLine],invalid:int,notes:bool}
+export struct ModuleResourceRow {url:string,state:string,failed:bool,fetching:bool}
 export struct ModuleNetworkRow {title:string,value:string}
 global Colors {in-out property<bool> dark;out property<color> card:dark ? Appearance.card-dark : Appearance.card-light;out property<color> text:dark ? Appearance.text-dark : Appearance.text-light;out property<color> muted:dark ? Appearance.muted-dark : Appearance.muted-light;out property<color> side:dark ? Appearance.side-dark : Appearance.side-light;out property<color> accent:dark ? Appearance.accent-dark : Appearance.accent-light;out property<color> on-accent:dark ? Appearance.on-accent-dark : Appearance.on-accent-light;out property<color> selected:dark ? Appearance.container-dark : Appearance.container-light;}
 component Button inherits Rectangle {
@@ -45,6 +47,7 @@ export component MitmModulesView inherits Rectangle {
     in property<bool> selected-enabled;in property<bool> selected-remote;in property<bool> selected-updating;
     in property<string> source;in property<string> updated;in property<string> system-tip;in property<string> arguments-footer;in property<string> rules-footer;
     in property<[ModuleArgumentRow]> arguments;in property<[ModuleGroup]> groups;in property<[ModuleNetworkRow]> network;in property<[string]> attachments;
+    in property<[ModuleResourceRow]> resources;in property<string> read-error;
     in property<int> editor-sequence;in property<string> editor-id;in property<string> editor-title;in property<string> editor-source;in property<int> saved-nonce;
     in property<bool> editor-modified;
     in property<int> run-sequence;in property<string> run-title;in property<string> run-output;
@@ -55,6 +58,7 @@ export component MitmModulesView inherits Rectangle {
     property<string> delete-id;property<string> delete-kind;property<string> delete-name;
     property<string> argument-name;property<string> argument-label;property<string> argument-value;
     property<string> lines-title;property<int> lines-index:-1;property<[ModuleLine]> lines:root.lines-index>=0 && root.lines-index<root.groups.length ? root.groups[root.lines-index].lines : [];
+    property<bool> lines-notes:root.lines-index>=0 && root.lines-index<root.groups.length && root.groups[root.lines-index].notes;
     property<string> run-name;property<bool> lines-open;property<bool> menu-open;property<bool> inner-output;property<length> menu-x;property<length> menu-y;
     callback request(string,string,string,string);
     callback dismiss-editor;dismiss-editor=>{if root.editor-code!=root.editor-source || root.editor-modified {discard.show();}else{editor.close();root.request("module-cancel-edit","","","");}}
@@ -72,7 +76,6 @@ export component MitmModulesView inherits Rectangle {
             if root.selected-id=="" && root.rows.length>1: Icon {label:@tr("排序");icon:root.sorting?@image-url("icons/sort-done.svg"):@image-url("icons/sort.svg");clicked=>{root.sorting=!root.sorting;}}
             if root.selected-id=="": Icon {label:@tr("添加模块");icon:@image-url("icons/add.svg");clicked=>{add.show();}}
         }
-        Label {text:@tr("主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。");}
         if root.error!="": Label {text:I18n.t(root.error);color:#d94e5a;}
         if root.note!="": Label {text:I18n.t(root.note);}
         if root.selected-id=="" && root.rows.length==0: Rectangle {vertical-stretch:1;Label {text:@tr("暂无 MITM 模块，点击右上角添加");horizontal-alignment:center;vertical-alignment:center;}}
@@ -91,6 +94,7 @@ export component MitmModulesView inherits Rectangle {
         if root.selected-id!="": ScrollView {VerticalLayout {padding-bottom:Sheets.foot;spacing:16px;
             Rectangle {height:74px;border-radius:22px;background:Colors.card;HorizontalLayout {padding:18px;Text {text:@tr("启用");color:Colors.text;font-size: 16px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;}Switch {checked:root.selected-enabled;enabled:!root.selected-updating;clicked=>{root.request("module-enabled",root.selected-id,root.selected-enabled ? "false" : "true","");}}}}
             if root.description!="": Label {text:I18n.t(root.description);}
+            if root.read-error!="": Label {text:I18n.t(root.read-error);}
             if root.system-tip!="": Label {text:I18n.t(root.system-tip);}
             Text {text:@tr("来源");color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
             Rectangle {height:150px;border-radius:22px;background:Colors.card;VerticalLayout {padding:18px;spacing:10px;Label {text:root.source;}Label {text:@tr("上次更新  {}", root.updated);}HorizontalLayout {Rectangle {horizontal-stretch:1;}Button {label:root.selected-remote ? @tr("更新") : @tr("编辑");enabled:!root.selected-updating;clicked=>{root.request(root.selected-remote ? "module-update" : "module-edit",root.selected-id,"","");}}}}}
@@ -107,6 +111,16 @@ export component MitmModulesView inherits Rectangle {
                 if argument.kind=="input": Button {label:argument.value=="" ? @tr("设置") : argument.value;enabled:!root.selected-updating;clicked=>{root.argument-name=argument.name;root.argument-label=argument.label;root.argument-value=argument.value;argument-popup.show();}}
             }}
             if root.arguments-footer!="": Label {text:I18n.t(root.arguments-footer);}
+            // mitm_module_detail.dart _resourceItem / _fetchResourcesItem.
+            if root.resources.length>0: Text {text:@tr("远程文件");color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
+            for file in root.resources: Rectangle {height:66px;border-radius:18px;background:Colors.card;HorizontalLayout {padding:12px;padding-left:16px;padding-right:16px;spacing:8px;
+                VerticalLayout {horizontal-stretch:1;min-width:0px;alignment:center;spacing:4px;
+                    Text {text:file.url;color:Colors.text;font-size: 14px * Appearance.text-scale;overflow:elide;min-width:0px;}
+                    Text {text:I18n.t(file.state);color:file.failed ? #d94e5a : Colors.muted;font-size: 13px * Appearance.text-scale;overflow:elide;min-width:0px;}
+                }
+                if file.fetching: VerticalLayout {alignment:center;TurningIcon {kind:"spinner";width:24px;height:24px;colorize:Colors.accent;turn:mod(animation-tick(),1s)/1s*360deg;accessible-role:progress-indicator;accessible-label:@tr("正在下载");}}
+            }}
+            if root.resources.length>0: HorizontalLayout {alignment:start;Button {preferred-width:120px;label:@tr("重新下载");clicked=>{root.request("module-fetch",root.selected-id,"","");}}}
             // mitm_modules.dart: mitmNetworkChanges, after the arguments.
             if root.network.length>0: Text {text:@tr("网络设置");color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
             for change in root.network: Rectangle {height:max(58px,change-row.preferred-height);border-radius:18px;background:Colors.card;change-row:=VerticalLayout {padding:14px;padding-left:16px;spacing:4px;
@@ -115,7 +129,7 @@ export component MitmModulesView inherits Rectangle {
             }}
             if root.network.length>0: Label {text:@tr("生成配置时，它会修改下列网络设置，并优先于你在 FlClash 中对同一项的设置。关闭或删除模块后即恢复。");}
             if root.groups.length>0: Text {text:@tr("规则");color:Colors.text;font-weight:600;font-size: 16px * Appearance.text-scale;}
-            for group[group-index] in root.groups: Rectangle {height:max(58px,group-row.preferred-height);border-radius:18px;background:Colors.card;group-row:=HorizontalLayout {padding:16px;spacing:8px;VerticalLayout {horizontal-stretch:1;spacing:4px;alignment:center;Text {text:group.label;color:Colors.text;font-size: 15px * Appearance.text-scale;}if group.note!="": Label {text:group.note;}}Label {text:@tr("{} 项", group.lines.length);vertical-alignment:center;}VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");transform-rotation:-90deg;width:18px;height:18px;colorize:Colors.muted;}}}Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.lines-title=group.label;root.lines-index=group-index;root.lines-open=true;lines-popup.show();}}}
+            for group[group-index] in root.groups: Rectangle {height:max(58px,group-row.preferred-height);border-radius:18px;background:Colors.card;group-row:=HorizontalLayout {padding:16px;spacing:8px;VerticalLayout {horizontal-stretch:1;spacing:4px;alignment:center;Text {text:group.label;color:Colors.text;font-size: 15px * Appearance.text-scale;}if group.note!="": Label {text:group.note;}}Label {text:group.invalid>0 ? @tr("{1} 条中 {0} 条无效", group.invalid, group.lines.length) : @tr("{} 项", group.lines.length);vertical-alignment:center;wrap:no-wrap;}VerticalLayout {alignment:center;Image {source:@image-url("icons/chevron-down.svg");transform-rotation:-90deg;width:18px;height:18px;colorize:Colors.muted;}}}Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.lines-title=group.label;root.lines-index=group-index;root.lines-open=true;lines-popup.show();}}}
             if root.rules-footer!="": Label {text:I18n.t(root.rules-footer);}
             Rectangle {height:10px;}
         }}
@@ -146,7 +160,7 @@ export component MitmModulesView inherits Rectangle {
     lines-popup:=PopupWindow {x:0px;y:0px;width:root.width;height:root.height;close-policy:no-auto-close;lines-card:=Rectangle {background:Colors.card;border-radius:22px;VerticalLayout {padding:18px;spacing:12px;HorizontalLayout {Text {text:root.lines-title;color:Colors.text;font-size: 18px * Appearance.text-scale;font-weight:600;horizontal-stretch:1;}Icon {label:@tr("关闭");icon:@image-url("icons/close.svg");clicked=>{root.lines-open=false;root.menu-open=false;root.inner-output=false;lines-popup.close();}}}lines-list:=ListView {for row in root.lines: Rectangle {height:line-body.preferred-height;
             // mitm_modules.dart _lineRow: a script line's menu runs it now; a running one shows the indicator.
             TouchArea {pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && row.runnable && !row.running {root.run-name=row.task;root.menu-x=min(lines-card.width - 190px,max(10px,self.absolute-position.x - lines-card.absolute-position.x + self.mouse-x));root.menu-y=min(lines-card.height - 66px,self.absolute-position.y - lines-card.absolute-position.y + self.mouse-y);root.menu-open=true;}}}
-            line-body:=HorizontalLayout {padding:8px;spacing:8px;VerticalLayout {horizontal-stretch:1;spacing:5px;Text {text:row.text;color:Colors.text;font-family:"Consolas";font-size: 13px * Appearance.text-scale;wrap:word-wrap;}if row.issue!="": Label {text:I18n.t(row.issue);color:#d94e5a;}Rectangle {height:8px;}}
+            line-body:=HorizontalLayout {padding:8px;spacing:8px;VerticalLayout {horizontal-stretch:1;spacing:5px;Text {text:row.text;color:Colors.text;font-family:"Consolas";font-size: 13px * Appearance.text-scale;wrap:word-wrap;}if row.excluded: Label {text:@tr("排除");}if row.issue!="": Label {text:I18n.t(row.issue);color:root.lines-notes ? Colors.muted : #d94e5a;}Rectangle {height:8px;}}
                 if row.running: VerticalLayout {alignment:start;TurningIcon {kind:"spinner";width:24px;height:24px;colorize:Colors.accent;turn:mod(animation-tick(),1s)/1s*360deg;accessible-role:progress-indicator;accessible-label:@tr("运行中");}}}
         }}}
         // ContextMenuRegion over the lines: one item, closed by any click outside it.

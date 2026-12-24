@@ -2828,10 +2828,6 @@ msgstr "Volver a la lista"
 msgid "添加模块"
 msgstr "Añadir módulo"
 
-#. mitm-modules.slint:74
-msgid "主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。"
-msgstr "Las listas de hosts eligen qué descifrar, las reglas simples van al núcleo de este programa y las reescrituras de URL / cabecera / cuerpo, el mapeo local y los scripts se ejecutan en el proxy MITM de este programa."
-
 #. mitm-modules.slint:77
 msgid "暂无 MITM 模块，点击右上角添加"
 msgstr "Aún no hay módulos MITM; añade uno arriba a la derecha"
@@ -9832,3 +9828,159 @@ msgstr "Básicos"
 #. app.slint:3599
 msgid "进阶"
 msgstr "Avanzados"
+
+#. mitm-modules.slint:116
+msgid "远程文件"
+msgstr "Archivos remotos"
+
+#. mitm-modules.slint:122
+msgid "正在下载"
+msgstr "Descargando"
+
+#. mitm-modules.slint:124
+msgid "重新下载"
+msgstr "Descargar de nuevo"
+
+#. mitm-modules.slint:133
+msgid "{1} 条中 {0} 条无效"
+msgstr "{0} de {1} no válidos"
+
+#. mitm-modules.slint:164
+msgid "排除"
+msgstr "Excluido"
+
+#. mitm/ca.rs:284
+msgid "无法写入内核使用的 CA 私钥"
+msgstr "No se pudo escribir la clave privada de CA que usa el núcleo"
+
+#. mitm/reader.rs:67
+msgid "不支持 [{}] 段"
+msgstr "La sección [{}] no es compatible"
+
+#. mitm/reader.rs:68
+msgid "此行不在任何段内"
+msgstr "Esta línea no está dentro de ninguna sección"
+
+#. mitm/reader.rs:71
+msgid "这是原 App 独有的功能，FlClash 没有对应项"
+msgstr "Es una función propia de la app original que FlClash no tiene"
+
+#. mitm/reader.rs:72
+msgid "模块不能修改节点和策略组"
+msgstr "Un módulo no puede cambiar proxies ni grupos de proxies"
+
+#. mitm/reader.rs:73
+msgid "不支持此设置"
+msgstr "Este ajuste no es compatible"
+
+#. mitm/reader.rs:74
+msgid "CA 证书由 FlClash 管理，模块不能更改"
+msgstr "FlClash gestiona el certificado de la CA; un módulo no puede cambiarlo"
+
+#. mitm/reader.rs:76
+msgid "无法识别此行的生效条件"
+msgstr "No se puede leer el requisito de esta línea"
+
+#. mitm/reader.rs:77
+msgid "不支持此类脚本"
+msgstr "Este tipo de script no es compatible"
+
+#. mitm/reader.rs:82
+msgid "不支持此规则类型"
+msgstr "Este tipo de regla no es compatible"
+
+#. mitm/reader.rs:83
+msgid "此规则的策略没有指向任何目标"
+msgstr "La política de esta regla no nombra nada"
+
+#. mitm/reader.rs:84
+msgid "规则集里不能再引用规则集"
+msgstr "Un conjunto de reglas no puede incluir otro"
+
+#. mitm/reader.rs:85
+msgid "FlClash 不能把数据包原路弹回"
+msgstr "FlClash no puede devolver los paquetes a su remitente"
+
+#. mitm/reader.rs:87
+msgid "此行引用的文件不是附件，请改用 URL 或添加为附件"
+msgstr "El archivo que nombra esta línea no está adjunto; usa una URL o adjúntalo"
+
+#. mitm/reader.rs:88
+msgid "无法判断此条件"
+msgstr "Esta condición no se puede comprobar"
+
+#. mitm/reader.rs:89
+msgid "此行需要只有当前请求才有的值"
+msgstr "Esta línea necesita un valor que solo tiene la solicitud en curso"
+
+#. mitm/reader.rs:90
+msgid "无法识别此行"
+msgstr "No se puede leer esta línea"
+
+#. mitm/reader.rs:293
+msgid "内核未能读取 MITM 模块"
+msgstr "El núcleo no pudo leer el módulo MITM"
+
+#. mitm/reader.rs:362
+msgid "已下载"
+msgstr "Descargado"
+
+#. mitm/reader.rs:364
+msgid "尚未下载"
+msgstr "Aún no descargado"
+
+#. mitm/reader.rs:365
+msgid "下载失败：服务器返回 {}"
+msgstr "Error de descarga: el servidor respondió {}"
+
+#. mitm/reader.rs:366
+msgid "下载失败：无法解析主机名"
+msgstr "Error de descarga: no se pudo resolver el nombre del host"
+
+#. mitm/reader.rs:367
+msgid "下载失败：无法建立安全连接"
+msgstr "Error de descarga: no se pudo establecer la conexión segura"
+
+#. mitm/reader.rs:368
+msgid "下载失败：服务器响应超时"
+msgstr "Error de descarga: el servidor tardó demasiado"
+
+#. mitm/reader.rs:369
+msgid "下载失败：连接中断"
+msgstr "Error de descarga: se perdió la conexión"
+
+#. mitm/reader.rs:370
+msgid "下载失败"
+msgstr "Error de descarga"
+
+#. mitm_ui.rs:338
+msgid "开启 TUN 时，需包含 TUN 地址才能解密本机应用。"
+msgstr "Con TUN activado, incluye su dirección para descifrar las apps de este dispositivo."
+
+#. mitm_ui.rs:432
+msgid "先于配置自身的规则匹配。"
+msgstr "Se evalúan antes que las reglas del perfil."
+
+#. mitm_ui.rs:435
+msgid "URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。"
+msgstr "Las reglas URL-REGEX y USER-AGENT funcionan como reescrituras de URL; en HTTPS, solo para los hosts de la lista."
+
+#. module_reader.rs:32
+msgid "内核锁异常"
+msgstr "Error de bloqueo del núcleo"
+
+#. module_reader.rs:34
+msgid "缺少 Concord 内核"
+msgstr "Falta el núcleo Concord"
+
+#. worker.rs:2744
+msgid "已启动 · Concord 内核"
+msgstr "En ejecución · núcleo Concord"
+
+#. worker.rs:3108
+msgid "HTTPS 解密未启动"
+msgstr "El descifrado HTTPS no está en ejecución"
+
+#. worker.rs:7708
+msgid "脚本 {}\n{}"
+msgstr "Script {}\n{}"

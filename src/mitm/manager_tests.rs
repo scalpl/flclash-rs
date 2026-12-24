@@ -428,10 +428,13 @@ fn worker_module_actions_work_without_a_connected_core() {
         ))
         .unwrap();
     let detail = until(&|s| s.mitm_modules.selected.is_some());
-    assert_eq!(
-        detail.mitm_modules.content.as_ref().unwrap().mitm.hostname,
-        ["worker.example"]
-    );
+    // Read by Concord when it is the core in use, its hosts one a row.
+    let content = detail.mitm_modules.content.as_ref().unwrap();
+    let hosts = match &content.core {
+        Some(core) => core.lists[0].1.iter().map(|l| l.text.clone()).collect(),
+        None => content.mitm.hostname.clone(),
+    };
+    assert_eq!(hosts, ["worker.example"]);
 }
 
 #[test]

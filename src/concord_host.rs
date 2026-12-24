@@ -169,6 +169,10 @@ pub enum CoreEvent {
     Geo(Value),
     /// The Go `dialerLoop` event: the proxy's name.
     DialerLoop(Value),
+    /// A module's remote files are being fetched or were: its name.
+    Module(Value),
+    /// `scriptNotification`, as the core tells it.
+    Script(Value),
     Other,
 }
 
@@ -176,6 +180,8 @@ pub fn core_event(event: &Value) -> CoreEvent {
     match event["type"].as_str() {
         Some("delay") => CoreEvent::Delay(json!({"name": event["name"], "url": event["url"], "value": event["value"]})),
         Some("dialerLoop") => CoreEvent::DialerLoop(event["name"].clone()),
+        Some("scriptNotification") => CoreEvent::Script(event.clone()),
+        Some("resourceUpdate") if event["kind"] == "mitmModule" => CoreEvent::Module(event["name"].clone()),
         Some("resourceUpdate") if event["kind"] == "geo" => {
             let phase = event["phase"].as_str().unwrap_or("");
             CoreEvent::Geo(json!({
@@ -232,6 +238,7 @@ pub fn pure_request(method: &str, arguments: &Value) -> Option<(&'static str, Va
             json!({"profile": path(), "key": arguments["age-secret-key"], "output": {"inline": true}}),
         ),
         "proxy.convert" => ("convert.subscription", json!({"profile": path()})),
+        "mitm.readModule" => ("mitm.readModule", arguments.clone()),
         _ => return None,
     })
 }
@@ -814,6 +821,8 @@ mod windows {
                                 }
                                 CoreEvent::Geo(geo) => send("geoUpdate", geo),
                                 CoreEvent::DialerLoop(name) => send("dialerLoop", name),
+                                CoreEvent::Module(name) => send("mitmModule", name),
+                                CoreEvent::Script(notice) => send("scriptNotification", notice),
                                 CoreEvent::Other => {}
                             }
                         }
@@ -1344,7 +1353,7 @@ mod tests {
             capture: true,
             ..Default::default()
         };
-        let mut section = crate::mitm::runtime::core_section(&home, &settings).unwrap();
+        let mut section = crate::mitm::runtime::core_section(&home, &settings, str::to_owned).unwrap();
         section["url-rewrite"] = json!(["^https://mitm\\.test(:\\d+)?/blocked - reject"]);
         let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let (mixed, control) = (free(), free());
@@ -1424,14 +1433,145 @@ mod tests {
         let next = crate::mitm::ca::Authority::load_or_create(&home).unwrap().info();
         crate::mitm::ca::share_with_core(&home, true).unwrap();
         let replaced = crate::mitm::Mitm { trusted_fingerprint: None, decrypt_untrusted: true, ..settings.clone() };
-        host.client.reload(&config(&crate::mitm::runtime::core_section(&home, &replaced).unwrap()), json!({})).unwrap();
+        host.client.reload(&config(&crate::mitm::runtime::core_section(&home, &replaced, str::to_owned).unwrap()), json!({})).unwrap();
         assert!(get(ca_der(), None, "/").is_err(), "the old CA still signs");
         assert_ne!(next.fingerprint, ca.fingerprint);
         let off = crate::mitm::Mitm { enable: false, ..settings };
-        host.client.reload(&config(&crate::mitm::runtime::core_section(&home, &off).unwrap()), json!({})).unwrap();
+        host.client.reload(&config(&crate::mitm::runtime::core_section(&home, &off, str::to_owned).unwrap()), json!({})).unwrap();
         assert!(get(origin_der, None, "/").unwrap().ends_with("origin"));
         crate::mitm::ca::share_with_core(&home, false).unwrap();
         assert!(!home.join("mitm/ca.key").exists() && home.join("mitm/ca-key.dpapi").exists());
+        drop(host.client);
+        let _ = host.child.kill();
+        let _ = host.child.wait();
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    /// v0.9.7: the core reads the modules, applies them and keeps their
+    /// remote files; this app only names them (UPSTREAM_SYNC.md, step 2).
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "starts a real Concord core, FLCLASH_RS_CONCORD"]
+    fn a_real_core_reads_and_applies_the_modules() {
+        use crate::mitm::{modules::{Module, Repository}, reader};
+        use std::io::{Read, Write};
+        let Some(executable) = executable() else {
+            eprintln!("{ENV} is not set");
+            return;
+        };
+        let home = std::env::temp_dir().join(format!("flclash-rs-concord-modules-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        // The remote script and, for any other path, the plain-HTTP origin.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut head = Vec::new();
+                let mut byte = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).is_ok_and(|n| n == 1) {
+                    head.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&head).into_owned();
+                let (status, body) = if head.contains("/tick.js") {
+                    ("200 OK", "$notification.post('T', 'S', 'B', {url: 'https://open.test/'}); $done();")
+                } else if head.contains("/gone.js") {
+                    ("404 Not Found", "")
+                } else {
+                    ("200 OK", "origin")
+                };
+                let _ = write!(stream, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+
+        let mut reading = crate::module_reader::Host::new(&home);
+        reading.sync(true, None);
+        let mut repository = Repository::new(&home).unwrap();
+        let empty = std::collections::BTreeMap::new();
+        let loon = repository.parse("#!name = L\n[Argument]\nmode = select,\"a\",\"b\",tag=Mode\n[Rule]\nDOMAIN,l.test,REJECT\n[Mitm]\nhostname = l.test", &empty, &empty).unwrap();
+        assert_eq!((loon.name.as_deref(), loon.arguments[0].options.len(), loon.rules.as_slice()), (Some("L"), 2, ["DOMAIN,l.test,REJECT".to_string()].as_slice()));
+        let stash = repository.parse("name: S\nhttp:\n  mitm:\n    - s.test\n  url-rewrite:\n    - ^http://s\\.test/x _ reject\n", &empty, &empty).unwrap();
+        let lists: Vec<_> = stash.core.as_ref().unwrap().lists.iter().map(|(k, l)| (k.as_str(), l.len())).collect();
+        assert_eq!((stash.name.as_deref(), lists), (Some("S"), vec![("hostname", 1), ("url-rewrite", 1)]));
+        assert!(repository.create(Module { id: 9, name: "no".into(), ..Default::default() }, "hello", empty.clone(), false, false).is_err());
+
+        let text = format!("#!name=M\n[Rule]\nDOMAIN,blocked.test,REJECT\nDOMAIN,named.test,AI\nFINAL,DIRECT\n[URL Rewrite]\n^http://127\\.0\\.0\\.1:{port}/blocked - reject\n[MITM]\nhostname = 127.0.0.1:{port}\n[Script]\ntick = type=generic,script-path=http://127.0.0.1:{port}/tick.js\ngone = type=generic,script-path=http://127.0.0.1:{port}/gone.js\n");
+        let on = repository.create(Module { id: 1, name: "on".into(), ..Default::default() }, &text, empty.clone(), false, false).unwrap();
+        assert_eq!((on.name.as_str(), on.scripts, on.enabled, on.resources.len()), ("M", 2, false, 0));
+        repository.set_enabled(1, true, true).unwrap();
+        repository.create(Module { id: 2, name: "off".into(), ..Default::default() }, "[Rule]\nDOMAIN,off.test,REJECT", empty.clone(), false, false).unwrap();
+        repository.set_enabled(2, false, false).unwrap();
+
+        let settings = crate::mitm::Mitm { enable: true, decrypt_untrusted: true, ..Default::default() };
+        crate::mitm::ca::Authority::load_or_create(&home).unwrap();
+        crate::mitm::ca::share_with_core(&home, true).unwrap();
+        let section = crate::mitm::runtime::core_section(&home, &settings, |policy| if policy == "AI" { "DIRECT".into() } else { policy.into() }).unwrap();
+        assert_eq!(section["module-policy"], json!({"AI": "DIRECT"}));
+        assert_eq!(section["modules"][1], json!({"name": "2", "path": "modules/2.txt", "enabled": false}));
+        let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (mixed, control) = (free(), free());
+        let runtime = home.join("runtime.yaml");
+        std::fs::write(&runtime, serde_json::to_string(&json!({"mixed-port": mixed, "mode": "rule", "proxies": [], "rules": ["MATCH,DIRECT"], "mitm": section})).unwrap()).unwrap();
+        let mut host = start(&executable, &home, &runtime, &format!("http://127.0.0.1:{control}"), "s", false, Value::Null, json!({}), 2000, false, false).unwrap();
+
+        let mut status = Default::default();
+        for _ in 0..100 {
+            status = reader::statuses(&host.client.call("mitm.moduleStatus", json!({})).unwrap());
+            let m: &reader::Status = &status[&1];
+            if m.resources.iter().all(|r| !r.fetching && r.state != "尚未下载") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let of = |name: &str| status[&1].resources.iter().find(|r| r.url.contains(name)).unwrap().state.clone();
+        assert_eq!((of("tick.js").as_str(), of("gone.js").as_str()), ("已下载", "下载失败：服务器返回 404"), "{status:?}");
+        assert!(status.contains_key(&2) && status[&1].refused.is_empty());
+        let raw = host.client.call("mitm.moduleStatus", json!({})).unwrap();
+        assert!(raw["modules"][1]["problem"].is_null() && raw["modules"][0]["inForce"] == true && raw["modules"][1]["inForce"] == false, "{raw}");
+
+        let get = |path: &str| {
+            let mut tcp = std::net::TcpStream::connect(("127.0.0.1", mixed)).unwrap();
+            tcp.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+            write!(tcp, "GET http://127.0.0.1:{port}{path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").unwrap();
+            let mut reply = Vec::new();
+            let _ = tcp.read_to_end(&mut reply);
+            String::from_utf8_lossy(&reply).into_owned()
+        };
+        assert!(get("/page").ends_with("origin"));
+        assert!(!get("/blocked").contains("origin"));
+        let rules = host.client.call_checked("rule.list", json!({}));
+        if let Ok(rules) = rules {
+            let text = rules.to_string();
+            assert!(text.contains("blocked.test") && !text.contains("off.test"), "{text}");
+        }
+
+        host.client.call("mitm.runScript", json!({"name": "tick"})).unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut notice = None;
+        while notice.is_none() && std::time::Instant::now() < until {
+            if let Ok(event) = host.events.recv_timeout(std::time::Duration::from_millis(200)) {
+                if event.kind == "scriptNotification" {
+                    notice = Some(event.data);
+                }
+            }
+        }
+        let notice = notice.expect("scriptNotification");
+        assert_eq!((&notice["title"], &notice["subtitle"], &notice["body"], &notice["url"]), (&json!("T"), &json!("S"), &json!("B"), &json!("https://open.test/")), "{notice}");
+        // MitmModulesAction.fetchResources, told of by `resourceUpdate`.
+        host.client.call("mitm.fetchModule", json!({"name": "1"})).unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut fetched = false;
+        while !fetched && std::time::Instant::now() < until {
+            fetched = host.events.recv_timeout(std::time::Duration::from_millis(200)).is_ok_and(|event| event.kind == "mitmModule" && event.data == "1");
+        }
+        assert!(fetched);
+        // Files the core keeps are not this app's to clean.
+        let managed = || std::fs::read_dir(home.join("mitm/resources/managed")).unwrap().count();
+        let kept = managed();
+        assert!(kept > 0);
+        repository.clean(&Default::default()).unwrap();
+        assert_eq!(managed(), kept);
+        drop(reading);
+        assert!(reader::of(&home).is_none());
         drop(host.client);
         let _ = host.child.kill();
         let _ = host.child.wait();

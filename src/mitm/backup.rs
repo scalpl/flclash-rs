@@ -24,6 +24,18 @@ pub struct Saved {
     pub attachments: BTreeMap<String, String>,
 }
 
+/// applyRestore's recheckConsent judges the module by its text; one that
+/// cannot be read asks.
+fn recheck(repo: &Repository, row: &mut Module, text: &str) {
+    match repo.parse(text, &row.arguments, &row.resources) {
+        Ok(content) => {
+            row.scripts = content.declared_script_lines.len();
+            row.asks_consent = content.asks_consent();
+        }
+        Err(_) => row.asks_consent = true,
+    }
+}
+
 fn read_local(path: &Path, limit: usize) -> Result<Option<Vec<u8>>> {
     if !path.try_exists()? {
         return Ok(None);
@@ -182,9 +194,7 @@ impl Saved {
                 let path = root.join("modules").join(row.filename());
                 if let Some(text) = self.bodies.get(&row.id.to_string()) {
                     guard.overwrite(&path, text.as_bytes())?;
-                    let content = super::module::parse(text, &row.arguments, &row.resources);
-                    row.scripts = content.declared_script_lines.len();
-                    row.asks_consent = content.asks_consent();
+                    recheck(&repo, &mut row, text);
                 } else if row.url.is_some() && rows[at].url == row.url {
                     // A remote module's cached text stays until it updates.
                     row.scripts = rows[at].scripts;
@@ -215,10 +225,7 @@ impl Saved {
                     &root.join("modules").join(format!("{slot}.txt")),
                     text.as_bytes(),
                 )?;
-                let content = super::module::parse(text, &row.arguments, &row.resources);
-                row.scripts = content.declared_script_lines.len();
-                // applyRestore's recheckConsent judges the module by its text.
-                row.asks_consent = content.asks_consent();
+                recheck(&repo, &mut row, text);
             } else {
                 // recheckConsent: a module whose file cannot be read asks.
                 row.asks_consent = true;

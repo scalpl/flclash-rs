@@ -26,6 +26,7 @@ pub mod network;
 pub mod owner;
 pub mod protobuf;
 pub mod proxy;
+pub mod reader;
 pub mod requirement;
 pub mod rewrite;
 pub mod script;

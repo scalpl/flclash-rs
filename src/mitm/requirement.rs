@@ -37,8 +37,9 @@ impl Environment {
     }
 }
 
+/// mitmModuleLanguage: the system locale, as `zh-CN`.
 #[cfg(windows)]
-fn locale() -> String {
+pub fn locale() -> String {
     use windows_sys_061::Win32::Globalization::GetUserDefaultLocaleName;
     let mut buffer = [0u16; 85];
     // SAFETY: the buffer holds LOCALE_NAME_MAX_LENGTH characters.
@@ -50,7 +51,7 @@ fn locale() -> String {
 }
 
 #[cfg(not(windows))]
-fn locale() -> String {
+pub fn locale() -> String {
     std::env::var("LANG").ok().and_then(|l| l.split('.').next().map(str::to_string)).unwrap_or_default()
 }
 

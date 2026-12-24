@@ -794,7 +794,15 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 证书：本程序的 CA 仍是唯一来源，`src/mitm/ca.rs:share_with_core` 在解密开启时写出内核读取的 `ca.crt` / `ca.key`，关闭后删除。`trusted-fingerprint` 由信任检查记录（`MitmTrustState._record`）。
 - 抓包：`src/mitm/feed.rs` 按版本跟随 `mitm.query`，详情用 `mitm.exchange` / `mitm.body`，连接按 `connection-id` 对应；手动运行脚本用 `mitm.runScript`。
 - 本程序自己的请求带 `hostCredential` 经混合端口，内核不解密它们。
-- 偏差：原版由内核生成 CA 并只存明文私钥，本程序仍自行生成并保留 DPAPI 副本；未信任证书仍解密时，原版不发送指纹，本程序发送当前 CA 的指纹，使更换证书后内核重新读取。模块仍由本程序解析后以行下发，未用 `modules` 列表。
+- 偏差：原版由内核生成 CA 并只存明文私钥，本程序仍自行生成并保留 DPAPI 副本；未信任证书仍解密时，原版不发送指纹，本程序发送当前 CA 的指纹，使更换证书后内核重新读取。
 - 验证：`concord_host::tests::a_real_core_decrypts_with_the_apps_ca` 与 `configuration_tests::decrypted_connections_are_matched_in_the_real_core`（真实内核、回环 TLS）。HTTP/2、虚拟网卡流量、经系统服务启动的内核和真实窗口未测。
 
-待做：② 模块改用 `mitm.readModule` / `validate` / `moduleStatus` / `fetchModule` 与 `modules` 列表，脚本通知（`scriptNotification`）；③ 抓包页其余查询条件与导出对齐；④ 证书弹层、模块出口页、“HTTPS 解密”节、`mitmRefused`；⑤ 收尾并删除自写代理。
+第二步，模块（已完成）：
+- 读取：`src/mitm/reader.rs` 把 `mitm.readModule` 的回答转成模块页所需内容（对应 `models/mitm_module.dart`、`common/mitm_texts.dart`），`src/module_reader.rs` 决定由哪个内核回答：运行中的，否则临时启动一个，空闲 120 秒后退出。读取失败按 1–60 秒退避重试。
+- 下发：`core_section` 改发 `modules`（启用的带正文，停用的只给路径）、`module-policy`、`module-language`；规则、规则集、DNS、Hosts 由内核应用，本程序只处理虚拟网卡路由和系统代理绕过（`_mitmTunEntries`）。
+- 状态：`mitm.moduleStatus` 在内核事件 `mitmModule`、切换模块、配置下发后重读；“重新下载”调用 `mitm.fetchModule`。
+- 脚本通知：`scriptNotification` 事件，仅窗口在前台时显示，每秒至多一条。
+- 偏差：非 Concord 内核和外接控制器仍用本程序的解析器与代理；使用 Concord 时远程文件由内核保存，换回旧内核需重新更新模块。模块行仍以整行文字显示，未做原版 `_MitmLineParts` 分列；模块出口页留到第四步；`mitm.validate` 未接入，主机名页不标内核判定的无效项。
+- 验证：`concord_host::tests::a_real_core_reads_and_applies_the_modules`（真实内核、回环 HTTP：Loon / Stash / Surge 读取、规则与重写生效、远程文件成功与 404、脚本通知）、`mitm::reader::tests`、`mitm::runtime::tests::concord_is_named_the_modules_and_applies_them_itself`。真实窗口、真实网站的模块未测。
+
+待做：③ 抓包页其余查询条件与导出对齐；④ 证书弹层、模块出口页、“HTTPS 解密”节、`mitmRefused`；⑤ 收尾并删除自写代理。

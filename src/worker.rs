@@ -362,6 +362,10 @@ struct Worker {
     proxy_core_revision: u64,
     proxy_core_reply: Vec<String>,
     core_helper: Option<(crate::event_core::Helper, Instant)>,
+    module_reader: crate::module_reader::Host,
+    /// mitmModuleStatusProvider was invalidated.
+    module_status_due: bool,
+    script_notice: Option<Instant>,
     rule_set_compiles: crate::rule_sets::Compiles,
     rule_sets_checked: bool,
     /// providers.dart replies: [ticket, kind ("open" | "delete"), ...].
@@ -612,6 +616,9 @@ pub fn run(
         proxy_core_revision: 0,
         proxy_core_reply: Vec::new(),
         core_helper: None,
+        module_reader: crate::module_reader::Host::new(&store.dir),
+        module_status_due: false,
+        script_notice: None,
         rule_set_compiles: Default::default(),
         rule_sets_checked: false,
         rule_set_reply_revision: 0,
@@ -776,6 +783,7 @@ pub fn run(
         mitm_revision: 0,
         last_mitm: Instant::now() - Duration::from_secs(3),
     };
+    worker.sync_module_reader();
     if !worker.settings.active_profile.is_empty() {
         if let Err(error) = worker.action("connect") {
             let result = if !worker.settings.auto_run_enabled() {
@@ -1211,6 +1219,7 @@ impl Worker {
         {
             self.core_helper = None;
         }
+        self.module_reader.rest();
         Ok(changed)
     }
     /// The owned core's local mixed port, for downloads made through it.
@@ -2216,6 +2225,7 @@ impl Worker {
                     bail!("此地址已有内核运行，请直接点击连接内核");
                 }
                 self.authorize_tun()?;
+                self.sync_module_reader();
                 self.refresh_mitm_trust();
                 self.share_mitm_ca()?;
                 let runtime = self.runtime_for(&self.settings)?;
@@ -2311,6 +2321,7 @@ impl Worker {
                         .restore_selections(&self.selected_for(&self.settings.active_profile)?)?;
                 }
                 self.poll()?;
+                self.module_status_due = true;
                 self.module_rules_live = Some(self.mitm_live_key()?);
                 self.refresh_mitm();
                 // SystemProxyQueue.apply on start; a failure is reported
@@ -2526,10 +2537,19 @@ impl Worker {
     }
 
     /// What of the modules and the MITM settings the running core was given.
+    /// Modules are read by Concord while it is the core in use: the running
+    /// one, else a short-lived one. An attached external core leaves them to
+    /// this app's own reader and proxy.
+    fn sync_module_reader(&mut self) {
+        let attached = self.api.is_some() && self.child.is_none();
+        let running = self.native.as_ref().filter(|_| self.core_decrypts()).cloned();
+        self.module_reader.sync(self.settings.event_core && !attached, running);
+    }
+
     fn mitm_live_key(&self) -> Result<Vec<String>> {
         let mut key = crate::mitm::runtime::live_key(&self.store.dir, self.settings.mitm.enable)?;
         if self.core_decrypts() {
-            key.push(format!("mitm:{}", crate::mitm::runtime::core_section(&self.store.dir, &self.settings.mitm)?));
+            key.push(format!("mitm:{}", crate::mitm::runtime::core_section(&self.store.dir, &self.settings.mitm, str::to_owned)?));
         }
         Ok(key)
     }
@@ -2538,6 +2558,7 @@ impl Worker {
         let core = self.core_mitm.take().is_some();
         if self.mitm.take().is_some() || core {
             self.mitm_status = "已停止".into();
+            self.module_status_due = true;
         }
         self.mitm_rows.clear();
         self.mitm_detail.clear();
@@ -2929,7 +2950,17 @@ impl Worker {
             let runner = proxy.task(name).context("没有找到这个脚本；模块可能已关闭")?;
             return self.mitm_modules.run_task(name, runner);
         }
+        if action == "module-fetch" {
+            // MitmModulesAction.fetchResources.
+            let id = args.first().context("无效的 MITM 模块 ID")?;
+            let core = self.native.as_ref().filter(|_| self.core_mitm.is_some()).context("HTTPS 解密未开启")?;
+            core.call("mitm.fetchModule", json!({"name": id}))?;
+            self.module_status_due = true;
+            return Ok(());
+        }
         if action.starts_with("module-") {
+            self.sync_module_reader();
+            self.module_status_due = true;
             let before=self.mitm_modules.view();
             self.mitm_modules.command(action,args)?;
             if before.modules!=self.mitm_modules.view().modules{self.apply_module_changes()?;}
@@ -5768,9 +5799,23 @@ impl Worker {
             return Err(error.context("模块已保存，但规则应用失败；旧内核配置已恢复"));
         }
         self.module_rules_live = Some(rules);
+        self.module_status_due = true;
         Ok(())
     }
     fn tick_mitm_modules(&mut self) -> Result<bool> {
+        self.sync_module_reader();
+        if self.module_reader.retry_due() {
+            self.mitm_modules.reread()?;
+            self.apply_module_changes()?;
+        }
+        if std::mem::take(&mut self.module_status_due) {
+            // mitmModuleStatusProvider: what the core says of the modules of
+            // the profile in force.
+            let answer = self.native.as_ref().filter(|_| self.core_mitm.is_some()).and_then(|core| core.call("mitm.moduleStatus", json!({})).ok());
+            let before = self.mitm_modules.view().revision;
+            self.mitm_modules.set_statuses(answer.as_ref().map(crate::mitm::reader::statuses).unwrap_or_default());
+            self.emit_due |= before != self.mitm_modules.view().revision;
+        }
         let config = if self.settings.mitm.enable && self.mitm_modules.needs_config() {
             crate::tools::parse_overrides(&crate::tools::overrides(&self.store)?)?
         } else {
@@ -7587,6 +7632,7 @@ impl Worker {
     fn drain_events(&mut self) -> bool {
         let mut changed = false;
         let mut loops = Vec::new();
+        let mut notices = Vec::new();
         if self.native.is_none() && self.geo_updates.clear() {
             self.emit_due = true;
         }
@@ -7619,6 +7665,14 @@ impl Worker {
                     }
                     continue;
                 }
+                if event.kind == "mitmModule" {
+                    self.module_status_due = true;
+                    continue;
+                }
+                if event.kind == "scriptNotification" {
+                    notices.push(std::mem::take(&mut event.data));
+                    continue;
+                }
                 if event.kind == "dialerLoop" {
                     loops.extend(event.data.as_str().map(str::to_owned));
                     continue;
@@ -7637,10 +7691,28 @@ impl Worker {
                 };
             }
         }
+        for notice in notices {
+            self.script_banner(&notice, crate::platform::window_in_front());
+        }
         for name in loops {
             self.core_banner(format!("经 {name} 拨号会绕回使用它的代理，连接已中止"));
         }
         changed
+    }
+    /// core_manager.dart _onScriptNotification: a script's `$notification`,
+    /// told only while the window is in front, at most one a second.
+    fn script_banner(&mut self, notice: &Value, in_front: bool) {
+        let text = ["title", "subtitle", "body"].iter().filter_map(|k| notice[*k].as_str().filter(|s| !s.is_empty())).collect::<Vec<_>>().join("\n");
+        if text.is_empty() || !in_front || self.script_notice.is_some_and(|at| at.elapsed() < Duration::from_secs(1)) {
+            return;
+        }
+        let text = format!("脚本 {}\n{text}", notice["script"].as_str().unwrap_or_default());
+        match notice["url"].as_str().filter(|u| url::Url::parse(u).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))) {
+            Some(link) => self.notices.offer(crate::banners::Level::Info, text, format!("{}{link}", crate::banners::LINK)),
+            None => self.notices.info(text),
+        }
+        self.script_notice = Some(Instant::now());
+        self.emit_due = true;
     }
     /// core_manager.dart onLog / onDialerLoop: an error of the core's shows
     /// at most every three seconds.

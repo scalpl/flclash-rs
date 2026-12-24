@@ -54,11 +54,14 @@ pub struct Notice {
     pub text: String,
     /// What a tap opens.
     pub failures: Vec<Failure>,
-    /// showBanner's onTap: the tool action a tap runs.
-    pub tap: Option<&'static str>,
+    /// showBanner's onTap: the tool action a tap runs, or a page after LINK.
+    pub tap: Option<String>,
     /// An action's own error, which the dialog it was asked in shows itself.
     pub answer: bool,
 }
+
+/// Leads a tap that opens a page instead of running an action.
+pub const LINK: &str = "open-link:";
 
 /// The worker's latest messages. A snapshot the window never took loses
 /// none of them, as the next one carries them too.
@@ -94,10 +97,10 @@ impl Notices {
     pub fn error(&mut self, text: impl Into<String>) {
         self.say(Level::Error, text);
     }
-    pub fn offer(&mut self, level: Level, text: impl Into<String>, action: &'static str) {
+    pub fn offer(&mut self, level: Level, text: impl Into<String>, action: impl Into<String>) {
         self.say(level, text);
         if let Some(notice) = self.list.back_mut() {
-            notice.tap = Some(action);
+            notice.tap = Some(action.into());
         }
     }
     /// dialogs.showFailures.
@@ -210,7 +213,7 @@ struct Message {
     text: String,
     level: Level,
     failures: Vec<Failure>,
-    tap: Option<&'static str>,
+    tap: Option<String>,
 }
 
 impl Message {
@@ -269,7 +272,7 @@ impl Host {
     pub fn show(&mut self, text: &str, level: Level, failures: Vec<Failure>, now: Duration) {
         self.offer(text, level, failures, None, now);
     }
-    pub fn offer(&mut self, text: &str, level: Level, failures: Vec<Failure>, tap: Option<&'static str>, now: Duration) {
+    pub fn offer(&mut self, text: &str, level: Level, failures: Vec<Failure>, tap: Option<String>, now: Duration) {
         if text.is_empty() {
             return;
         }
@@ -390,13 +393,13 @@ impl Host {
     }
     /// `reach` is how far up hides it: its place and its height. Returns
     /// what a tap opens.
-    pub fn release(&mut self, reach: f32, now: Duration) -> (Vec<Failure>, Option<&'static str>) {
+    pub fn release(&mut self, reach: f32, now: Duration) -> (Vec<Failure>, Option<String>) {
         let nothing = || (Vec::new(), None);
         let Some(drag) = self.drag.take() else { return nothing() };
         let Some(i) = self.entries.iter().position(|e| e.visible && e.message.id == drag.id) else { return nothing() };
         if !drag.moved {
             let message = &self.entries[i].message;
-            let (taps, opens) = (message.taps(), (message.failures.clone(), message.tap));
+            let (taps, opens) = (message.taps(), (message.failures.clone(), message.tap.clone()));
             if taps {
                 self.dismiss(drag.id, now);
             }
@@ -553,6 +556,13 @@ pub fn install(window: &AppWindow) {
         let (mut failures, mut tap) = (Vec::new(), None);
         s.change(|host, now| (failures, tap) = host.release(reach, now));
         if let Some(action) = tap {
+            // dialogs.openUrl.
+            if let Some(url) = action.strip_prefix(LINK) {
+                if let Err(error) = crate::app_update::open(url) {
+                    show(&error.to_string(), Level::Error);
+                }
+                return;
+            }
             window.invoke_tool_action(action.into(), "".into(), "".into(), "".into(), "".into());
         }
         if failures.is_empty() {
@@ -596,7 +606,7 @@ pub fn accept(notices: &[Notice], answered: impl Fn() -> bool) {
         if notice.at.elapsed() > STALE || (notice.answer && answered()) {
             continue;
         }
-        s.change(|host, now| host.offer(&notice.text, notice.level, notice.failures.clone(), notice.tap, now));
+        s.change(|host, now| host.offer(&notice.text, notice.level, notice.failures.clone(), notice.tap.clone(), now));
     }
 }
 
@@ -714,11 +724,11 @@ mod tests {
         notices.offer(Level::Success, "更新已下载，点击安装", "update-install");
         let notice = notices.latest().pop().unwrap();
         let mut host = Host { stacked: true, ..Default::default() };
-        host.offer(&notice.text, notice.level, notice.failures.clone(), notice.tap, ms(0));
+        host.offer(&notice.text, notice.level, notice.failures.clone(), notice.tap.clone(), ms(0));
         run(&mut host, 0, 500);
         assert!(host.rows(ms(500))[0].tap);
         host.press(1, 10.0, ms(500));
-        assert_eq!(host.release(111.0, ms(550)).1, Some("update-install"));
+        assert_eq!(host.release(111.0, ms(550)).1, Some("update-install".to_string()));
         run(&mut host, 550, 900);
         assert!(host.entries.iter().all(|e| !e.visible), "a tap takes it away");
     }

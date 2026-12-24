@@ -86,13 +86,25 @@ impl Module {
         if self.url.is_some() {
             BTreeMap::new()
         } else {
-            self.resources
-                .iter()
-                .filter(|(key, _)| !resource_url(key) && !key.starts_with(module::INLINE_RESOURCE))
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect()
+            attachments_of(&self.resources)
         }
     }
+    /// enabledMitmModules: only what was agreed to, or asks about nothing,
+    /// takes effect.
+    fn agreed(&self, content: &Content) -> bool {
+        match content.core {
+            Some(_) => self.accepted == Some(true) || (!content.asks_consent() && content.declared_script_lines.is_empty()),
+            None => self.consent_settled || !content.asks_consent(),
+        }
+    }
+}
+/// mitmAttachments: the user's own files among a module's resources.
+pub fn attachments_of(resources: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    resources
+        .iter()
+        .filter(|(key, _)| !resource_url(key) && !key.starts_with(module::INLINE_RESOURCE))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum EnableResult {
@@ -103,6 +115,7 @@ pub enum EnableResult {
 }
 pub struct Repository {
     directory: PathBuf,
+    reader: Option<std::sync::Arc<super::reader::Reader>>,
 }
 impl Repository {
     pub fn new(data: &Path) -> Result<Self> {
@@ -121,7 +134,14 @@ impl Repository {
                 bail!("MITM 子目录越界");
             }
         }
-        Ok(Self { directory })
+        Ok(Self { reader: super::reader::of(&base), directory })
+    }
+    /// The module as the core in use reads it.
+    pub fn parse(&self, text: &str, arguments: &BTreeMap<String, String>, resources: &BTreeMap<String, String>) -> Result<Content> {
+        match &self.reader {
+            Some(reader) => reader.read(text, arguments, resources),
+            None => Ok(module::parse(text, arguments, resources)),
+        }
     }
     pub fn list(&self) -> Result<Vec<Module>> {
         let file = self.directory.join("modules.json");
@@ -188,7 +208,7 @@ impl Repository {
         if rows.iter().any(|m| m.id == module.id) {
             bail!("MITM 模块 ID 已存在");
         }
-        let content = module::parse(text, &module.arguments, &resources);
+        let content = self.parse(text, &module.arguments, &resources)?;
         if !edited && empty(&content) {
             bail!("无效的 MITM 模块");
         }
@@ -232,7 +252,7 @@ impl Repository {
         let old_text = self.read(row.id).ok();
         let mut resources = row.attachments();
         resources.extend(downloaded);
-        let content = module::parse(text, &row.arguments, &resources);
+        let content = self.parse(text, &row.arguments, &resources)?;
         if !edited && empty(&content) {
             bail!("无效的 MITM 模块");
         }
@@ -252,10 +272,10 @@ impl Repository {
     ) -> Result<EnableResult> {
         // answerMitmModule asks by the module's file as it reads now; one
         // that cannot be read asks too.
-        let asks = self.read(id).ok().map(|text| {
+        let asks = self.read(id).ok().and_then(|text| {
             let row = self.list().ok().and_then(|rows| rows.into_iter().find(|m| m.id == id));
             let (arguments, resources) = row.map(|m| (m.arguments, m.resources)).unwrap_or_default();
-            module::parse(&text, &arguments, &resources).asks_consent()
+            self.parse(&text, &arguments, &resources).ok().map(|c| c.asks_consent())
         });
         let mut rows = self.list()?;
         let row = rows
@@ -299,10 +319,14 @@ impl Repository {
         let mut rows = self.list()?;
         let mut settled = 0;
         for row in rows.iter_mut().filter(|m| !m.consent_settled) {
-            let asks = self
-                .read(row.id)
-                .ok()
-                .map(|text| module::parse(&text, &row.arguments, &row.resources).asks_consent());
+            let asks = match self.read(row.id) {
+                Ok(text) => match self.parse(&text, &row.arguments, &row.resources) {
+                    Ok(content) => Some(content.asks_consent()),
+                    // Settled once the core reads it.
+                    Err(_) => continue,
+                },
+                Err(_) => None,
+            };
             row.asks_consent = asks.unwrap_or(true);
             row.accepted = match (row.enabled, row.asks_consent) {
                 (false, _) => Some(false),
@@ -315,6 +339,15 @@ impl Repository {
             };
             row.consent_settled = true;
             settled += 1;
+        }
+        // recheckConsent: the core may ask about what this app's own reader
+        // left out, so a module on without an answer is judged again.
+        if self.reader.is_some() {
+            for row in rows.iter_mut().filter(|m| m.enabled && m.accepted != Some(true)) {
+                let Ok(content) = self.read(row.id).and_then(|text| self.parse(&text, &row.arguments, &row.resources)) else { continue };
+                row.take_content(&content);
+                settled += usize::from(!row.enabled);
+            }
         }
         if settled > 0 {
             self.index(&rows)?;
@@ -334,7 +367,7 @@ impl Repository {
             .iter_mut()
             .find(|m| m.id == id)
             .context("MITM 模块不存在")?;
-        let content = module::parse(&self.read(id)?, &arguments, &row.resources);
+        let content = self.parse(&self.read(id)?, &arguments, &row.resources)?;
         row.arguments = arguments;
         row.take_content(&content);
         let missing = content
@@ -489,6 +522,41 @@ impl Repository {
         }
         Ok(routing)
     }
+    /// mitmModuleSourcesOf: every installed module as the core's `modules`
+    /// list names it, so that it keeps the files of those off, and the
+    /// policies those in force leave to the profile.
+    pub fn sources(&self) -> Result<(Vec<serde_json::Value>, Vec<String>)> {
+        use serde_json::json;
+        let in_force = self.enabled_rows()?;
+        let mut policies: Vec<String> = Vec::new();
+        let mut modules = Vec::new();
+        for row in self.list()? {
+            let mut entry = json!({"name": row.id.to_string()});
+            match in_force.iter().find(|(m, _)| m.id == row.id) {
+                Some((_, content)) => {
+                    entry["text"] = self.read(row.id)?.into();
+                    for exit in &content.exits {
+                        if !policies.contains(exit) {
+                            policies.push(exit.clone());
+                        }
+                    }
+                }
+                None => {
+                    entry["path"] = format!("modules/{}", row.filename()).into();
+                    entry["enabled"] = false.into();
+                }
+            }
+            if !row.arguments.is_empty() {
+                entry["arguments"] = json!(row.arguments);
+            }
+            let attachments = row.attachments();
+            if !attachments.is_empty() {
+                entry["attachments"] = json!(attachments);
+            }
+            modules.push(entry);
+        }
+        Ok((modules, policies))
+    }
     fn enabled_contents(&self) -> Result<Vec<module::Content>> {
         Ok(self.enabled_rows()?.into_iter().map(|(_, c)| c).collect())
     }
@@ -497,8 +565,10 @@ impl Repository {
         for row in self.list()?.iter().filter(|m| m.enabled) {
             match self.read(row.id) {
                 Ok(text)=>{
-                    let content = module::parse(&text,&row.arguments,&row.resources);
-                    if row.consent_settled || !content.asks_consent() {
+                    // enabledMitmModules: one that fails to read adds nothing, so the
+                    // core still starts; it is read again later.
+                    let Ok(content) = self.parse(&text, &row.arguments, &row.resources) else { continue };
+                    if row.agreed(&content) {
                         contents.push((row.clone(), content));
                     }
                 }
@@ -519,7 +589,8 @@ impl Repository {
         let contents = self.enabled_contents()?;
         let network = super::network::Network::merge(contents.iter().map(|c| &c.network));
         let mut lists = super::MitmRules::default();
-        for c in &contents {
+        // The core applies the lines it read itself.
+        for c in contents.iter().filter(|c| c.core.is_none()) {
             lists.url_rewrite.extend(c.mitm.url_rewrite.iter().cloned());
             lists.header_rewrite.extend(c.mitm.header_rewrite.iter().cloned());
             lists.body_rewrite.extend(c.mitm.body_rewrite.iter().cloned());
@@ -581,6 +652,9 @@ impl Repository {
     }
 }
 fn empty(c: &Content) -> bool {
+    if let Some(core) = &c.core {
+        return core.empty;
+    }
     c.inserted_hostname.is_empty()
         && c.mitm == super::MitmRules::default()
         && c.rules.is_empty()

@@ -2828,10 +2828,6 @@ msgstr "一覧に戻る"
 msgid "添加模块"
 msgstr "モジュールを追加"
 
-#. mitm-modules.slint:74
-msgid "主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。"
-msgstr "ホストリストで復号対象を選び、通常のルールはこのプログラムのコアに渡され、URL / ヘッダー / ボディの書き換え、ローカルマップ、スクリプトはこのプログラムの MITM プロキシで実行されます。"
-
 #. mitm-modules.slint:77
 msgid "暂无 MITM 模块，点击右上角添加"
 msgstr "MITM モジュールはまだありません。右上から追加してください"
@@ -9832,3 +9828,159 @@ msgstr "基本"
 #. app.slint:3599
 msgid "进阶"
 msgstr "詳細"
+
+#. mitm-modules.slint:116
+msgid "远程文件"
+msgstr "リモートファイル"
+
+#. mitm-modules.slint:122
+msgid "正在下载"
+msgstr "ダウンロード中"
+
+#. mitm-modules.slint:124
+msgid "重新下载"
+msgstr "再ダウンロード"
+
+#. mitm-modules.slint:133
+msgid "{1} 条中 {0} 条无效"
+msgstr "{1} 件中 {0} 件が無効"
+
+#. mitm-modules.slint:164
+msgid "排除"
+msgstr "除外"
+
+#. mitm/ca.rs:284
+msgid "无法写入内核使用的 CA 私钥"
+msgstr "コアが使う CA 秘密鍵を書き込めません"
+
+#. mitm/reader.rs:67
+msgid "不支持 [{}] 段"
+msgstr "[{}] セクションには対応していません"
+
+#. mitm/reader.rs:68
+msgid "此行不在任何段内"
+msgstr "この行はどのセクションにも属していません"
+
+#. mitm/reader.rs:71
+msgid "这是原 App 独有的功能，FlClash 没有对应项"
+msgstr "元のアプリ固有の機能で、FlClash には対応するものがありません"
+
+#. mitm/reader.rs:72
+msgid "模块不能修改节点和策略组"
+msgstr "モジュールはプロキシやプロキシグループを変更できません"
+
+#. mitm/reader.rs:73
+msgid "不支持此设置"
+msgstr "この設定には対応していません"
+
+#. mitm/reader.rs:74
+msgid "CA 证书由 FlClash 管理，模块不能更改"
+msgstr "CA 証明書は FlClash が管理しており、モジュールからは変更できません"
+
+#. mitm/reader.rs:76
+msgid "无法识别此行的生效条件"
+msgstr "この行の動作条件を読み取れません"
+
+#. mitm/reader.rs:77
+msgid "不支持此类脚本"
+msgstr "この種類のスクリプトには対応していません"
+
+#. mitm/reader.rs:82
+msgid "不支持此规则类型"
+msgstr "この種類のルールには対応していません"
+
+#. mitm/reader.rs:83
+msgid "此规则的策略没有指向任何目标"
+msgstr "このルールのポリシーが何も指していません"
+
+#. mitm/reader.rs:84
+msgid "规则集里不能再引用规则集"
+msgstr "ルールセットの中に別のルールセットは入れられません"
+
+#. mitm/reader.rs:85
+msgid "FlClash 不能把数据包原路弹回"
+msgstr "FlClash はパケットを送信元へ折り返せません"
+
+#. mitm/reader.rs:87
+msgid "此行引用的文件不是附件，请改用 URL 或添加为附件"
+msgstr "この行が指すファイルは添付されていません。URL を使うか、添付してください"
+
+#. mitm/reader.rs:88
+msgid "无法判断此条件"
+msgstr "この条件は判定できません"
+
+#. mitm/reader.rs:89
+msgid "此行需要只有当前请求才有的值"
+msgstr "この行には処理中のリクエストにしかない値が必要です"
+
+#. mitm/reader.rs:90
+msgid "无法识别此行"
+msgstr "この行を読み取れません"
+
+#. mitm/reader.rs:293
+msgid "内核未能读取 MITM 模块"
+msgstr "コアが MITM モジュールを読み取れませんでした"
+
+#. mitm/reader.rs:362
+msgid "已下载"
+msgstr "ダウンロード済み"
+
+#. mitm/reader.rs:364
+msgid "尚未下载"
+msgstr "まだダウンロードされていません"
+
+#. mitm/reader.rs:365
+msgid "下载失败：服务器返回 {}"
+msgstr "ダウンロード失敗：サーバーの応答 {}"
+
+#. mitm/reader.rs:366
+msgid "下载失败：无法解析主机名"
+msgstr "ダウンロード失敗：ホスト名を解決できませんでした"
+
+#. mitm/reader.rs:367
+msgid "下载失败：无法建立安全连接"
+msgstr "ダウンロード失敗：安全な接続を確立できませんでした"
+
+#. mitm/reader.rs:368
+msgid "下载失败：服务器响应超时"
+msgstr "ダウンロード失敗：サーバーの応答が遅すぎます"
+
+#. mitm/reader.rs:369
+msgid "下载失败：连接中断"
+msgstr "ダウンロード失敗：接続が切れました"
+
+#. mitm/reader.rs:370
+msgid "下载失败"
+msgstr "ダウンロード失敗"
+
+#. mitm_ui.rs:338
+msgid "开启 TUN 时，需包含 TUN 地址才能解密本机应用。"
+msgstr "TUN がオンのときは、この端末のアプリを復号するには TUN のアドレスを含めてください。"
+
+#. mitm_ui.rs:432
+msgid "先于配置自身的规则匹配。"
+msgstr "プロファイル自身のルールより先に照合されます。"
+
+#. mitm_ui.rs:435
+msgid "URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。"
+msgstr "URL-REGEX と USER-AGENT のルールは URL 書き換えとして動作し、HTTPS ではホスト名に含まれるホストだけが対象です。"
+
+#. module_reader.rs:32
+msgid "内核锁异常"
+msgstr "コアのロックエラー"
+
+#. module_reader.rs:34
+msgid "缺少 Concord 内核"
+msgstr "Concord コアがありません"
+
+#. worker.rs:2744
+msgid "已启动 · Concord 内核"
+msgstr "実行中 · Concord コア"
+
+#. worker.rs:3108
+msgid "HTTPS 解密未启动"
+msgstr "HTTPS 復号は実行されていません"
+
+#. worker.rs:7708
+msgid "脚本 {}\n{}"
+msgstr "スクリプト {}\n{}"

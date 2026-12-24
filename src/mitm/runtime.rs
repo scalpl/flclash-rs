@@ -58,30 +58,29 @@ pub fn network(data: &Path, enabled: bool) -> Result<(super::network::Network, s
     Repository::new(data)?.network()
 }
 
-/// recipe.dart _mitmEntries: the section the Concord core decrypts by. The
-/// app's hosts and switches lead, then the enabled modules' lines, whose
-/// files the core reads from `mitm/resources` as this app keeps them.
-pub fn core_section(data: &Path, mitm: &super::Mitm) -> Result<serde_json::Value> {
+/// recipe.dart _mitmEntries: the section the Concord core decrypts by: the
+/// app's hosts and switches, and the installed modules, which the core reads
+/// and applies itself. `exit` gives the outbound a module's policy goes to.
+pub fn core_section(data: &Path, mitm: &super::Mitm, exit: impl Fn(&str) -> String) -> Result<serde_json::Value> {
     use serde_json::json;
     if !mitm.enable {
         return Ok(json!({"enable": false}));
     }
-    let mut rules = super::MitmRules { hostname: mitm.hostname.clone(), ..Default::default() };
-    let (mut skip_verify, mut clients) = (Vec::new(), Vec::new());
-    if data.join("mitm/modules.json").is_file() {
-        let repository = Repository::new(data)?;
-        rules = repository.compiled(&mitm.hostname)?.0;
-        let settings = repository.network()?.1;
-        (skip_verify, clients) = (settings.skip_verify, settings.client_source);
-    }
+    let rules = super::MitmRules { hostname: mitm.hostname.clone(), ..Default::default() };
     let mut section = mitm.core_json(&rules, super::Platform::Desktop);
     // The core has its own defaults; only the picked limit is sent.
     section["limits"] = match mitm.capture_entries {
         Some(entries) => json!({"capture-entries": entries}),
         None => json!({}),
     };
-    section["skip-server-cert-verify-hostname"] = json!(skip_verify);
-    section["client-source-address"] = json!(clients);
+    if data.join("mitm/modules.json").is_file() {
+        let (modules, policies) = Repository::new(data)?.sources()?;
+        section["modules"] = modules.into();
+        section["module-language"] = super::requirement::locale().into();
+        if !policies.is_empty() {
+            section["module-policy"] = policies.into_iter().map(|p| (p.clone(), exit(&p).into())).collect::<serde_json::Map<_, _>>().into();
+        }
+    }
     // Naming the CA has the core read it again after it was replaced, also
     // where decrypting without its being trusted is allowed.
     if mitm.decrypt_untrusted {

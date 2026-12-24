@@ -460,17 +460,17 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     };
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-list-light")?;
-    click(1065.0, 203.0);
+    click(1065.0, 174.0);
     assert!(calls
         .borrow()
         .iter()
         .any(|c| c.0 == "module-enabled" && c.1 == "1" && c.2 == "false"));
-    click(400.0, 195.0);
+    click(400.0, 166.0);
     assert!(calls
         .borrow()
         .iter()
         .any(|c| c.0 == "module-open" && c.1 == "1"));
-    click(1118.0, 288.0);
+    click(1118.0, 259.0);
     frame(&app, &surface, dir, "modules-remote-menu")?;
     click(1050.0, 154.0);
     assert!(calls
@@ -485,8 +485,8 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     crate::mitm_ui::accept(&app, &view);
     frame(&app, &surface, dir, "modules-loading")?;
     let before = calls.borrow().len();
-    click(1065.0, 288.0);
-    click(1118.0, 288.0);
+    click(1065.0, 259.0);
+    click(1118.0, 259.0);
     assert_eq!(
         calls.borrow().len(),
         before,
@@ -609,6 +609,51 @@ pub fn render_mitm_modules(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     view.selected = None;
     view.content = None;
     crate::mitm_ui::accept(&app, &view);
+    // The page as Concord reads the module: skipped lines, remote files, refused rules.
+    {
+        use crate::mitm::reader::{self, ResourceStatus, Status};
+        app.set_dark(false);
+        let source = "#!name=视频去广告\n[Rule]\nDOMAIN,ads.example,REJECT\nDOMAIN,video.example,流媒体\nFINAL,DIRECT\n[MITM]\nhostname = api.example, -login.example, bad host\n[Script]\n签到 = type=cron,cronexp=\"0 8 * * *\",script-path=https://example.invalid/sign.js";
+        view.selected = Some(local.clone());
+        view.network.clear();
+        view.content = Some(reader::content(source, &serde_json::json!({
+            "declaredScripts": [9],
+            "rules": [{"line": 3, "rule": "DOMAIN,ads.example", "policy": {"builtin": "REJECT"}}, {"line": 4, "rule": "DOMAIN,video.example", "policy": {"named": "流媒体"}}],
+            "views": {
+                "hostname": [{"index": 7, "view": {"type": "hosts", "entries": [{"host": "api.example"}, {"host": "login.example", "exclude": true}, {"host": "bad host", "reason": "invalid host"}]}}],
+                "script": [{"index": 9, "view": {"type": "script", "name": "签到", "kind": "cron"}}]
+            },
+            "ignored": [{"line": 5, "text": "FINAL,DIRECT", "reason": "finalRule"}]
+        })));
+        let file = |url: &str, state: &str, failed, fetching| ResourceStatus { url: url.into(), state: state.into(), failed, fetching };
+        view.status = Status {
+            resources: vec![
+                file("https://example.invalid/sign.js", "已下载", false, false),
+                file("https://example.invalid/a/long/path/that/does/not/fit/a/narrow/window/response.json", "正在下载", false, true),
+                file("https://example.invalid/gone.js", "下载失败：服务器返回 404", true, false),
+            ],
+            refused: vec![(4, "no outbound named 流媒体".into())],
+        };
+        crate::mitm_ui::accept(&app, &view);
+        for (name, width, height) in [("modules-core-detail", 1176, 1300), ("modules-core-detail-narrow", 380, 1400)] {
+            surface.set_size(PhysicalSize::new(width, height));
+            frame(&app, &surface, dir, name)?;
+        }
+        app.set_dark(true);
+        frame(&app, &surface, dir, "modules-core-detail-narrow-dark")?;
+        app.set_dark(false);
+        surface.set_size(PhysicalSize::new(1176, 1300));
+        frame(&app, &surface, dir, "modules-core-detail")?;
+        for (y, name) in [(961.0, "modules-core-hosts"), (1109.0, "modules-core-rules"), (1183.0, "modules-core-ignored")] {
+            click(690.0, y);
+            frame(&app, &surface, dir, name)?;
+            // The close button, wherever the sheet's top is.
+            for y in (30..140).step_by(8) {
+                click(1120.0, y as f32);
+            }
+        }
+        view.status = Status::default();
+    }
     // mitmRunScriptItem / MitmTaskRunning / _runScript: script lines run now.
     app.set_dark(false);
     surface.set_size(PhysicalSize::new(1176, 816));

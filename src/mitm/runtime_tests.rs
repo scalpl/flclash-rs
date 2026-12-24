@@ -22,6 +22,8 @@ fn module(repo: &mut Repository, id: i64, text: &str) {
 fn settings() -> Settings {
     let mut s = Settings::default();
     s.mitm.enable = true;
+    // The older cores, for which this app applies the modules itself.
+    s.event_core = false;
     s
 }
 fn build(f: &Fixture, s: &Settings, profile: &Profile) -> Value {
@@ -175,4 +177,35 @@ fn module_exits_follow_the_profile_and_rule_sets_join_the_providers() {
     assert_eq!(y["rule-providers"][name]["type"], "inline");
     let routing = routing(&f.0.dir, true).unwrap();
     assert_eq!(routing.exits, [("Streaming".to_string(), vec!["Streams".to_string()]), ("AI".to_string(), vec!["Streams".to_string()])]);
+}
+
+/// recipe.dart _mitmEntries / _mitmTunEntries: Concord applies the modules'
+/// rules, DNS and hosts, so the profile keeps its own; the TUN stays the host's.
+#[test]
+fn concord_is_named_the_modules_and_applies_them_itself() {
+    if crate::concord_host::executable().is_none() {
+        return;
+    }
+    let f = Fixture::new();
+    let mut repo = Repository::new(&f.0.dir).unwrap();
+    module(&mut repo, 1, "[General]\ntun-excluded-routes = %APPEND% 10.9.0.0/16\ndns-server = 1.1.1.1\n[Host]\nads.example = 0.0.0.0\n[Rule]\nDOMAIN,video.example,Streaming\nDOMAIN,ai.example,AI");
+    repo.set_enabled(1, true, true).unwrap();
+    module(&mut repo, 2, "[Rule]\nDOMAIN,off.example,REJECT");
+    repo.set_enabled(2, false, false).unwrap();
+    let mut profile = Profile::default();
+    profile.extension.exit_targets.insert("AI".into(), "REJECT".into());
+    let mut s = settings();
+    s.event_core = true;
+    let y = build(&f, &s, &profile);
+    assert_eq!(y["rules"].as_sequence().unwrap().len(), 1);
+    assert!(y["hosts"].get("ads.example").is_none() && y.get("rule-providers").is_none_or(|p| p.as_mapping().is_none_or(|m| m.is_empty())));
+    assert_eq!(y["tun"]["route-exclude-address"].as_sequence().unwrap().last().unwrap(), "10.9.0.0/16");
+    let modules = y["mitm"]["modules"].as_sequence().unwrap();
+    assert!(modules[0]["text"].as_str().unwrap().contains("video.example"));
+    assert_eq!((modules[1]["path"].as_str(), modules[1]["enabled"].as_bool()), (Some("modules/2.txt"), Some(false)));
+    // No group named Streaming: the profile's last MATCH target.
+    assert_eq!((&y["mitm"]["module-policy"]["Streaming"], &y["mitm"]["module-policy"]["AI"]), (&"DIRECT".into(), &"REJECT".into()));
+    s.mitm.enable = false;
+    let y = build(&f, &s, &profile);
+    assert!(y["mitm"].get("modules").is_none() && y["mitm"]["enable"] == false);
 }

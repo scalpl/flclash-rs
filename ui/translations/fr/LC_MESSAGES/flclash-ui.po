@@ -2828,10 +2828,6 @@ msgstr "Retour à la liste"
 msgid "添加模块"
 msgstr "Ajouter un module"
 
-#. mitm-modules.slint:74
-msgid "主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。"
-msgstr "Les listes d'hôtes choisissent quoi déchiffrer, les règles simples vont au noyau de ce programme, et les réécritures d'URL / en-tête / corps, le mappage local et les scripts s'exécutent dans le proxy MITM de ce programme."
-
 #. mitm-modules.slint:77
 msgid "暂无 MITM 模块，点击右上角添加"
 msgstr "Aucun module MITM pour l'instant ; ajoutez-en un en haut à droite"
@@ -9832,3 +9828,159 @@ msgstr "De base"
 #. app.slint:3599
 msgid "进阶"
 msgstr "Avancées"
+
+#. mitm-modules.slint:116
+msgid "远程文件"
+msgstr "Fichiers distants"
+
+#. mitm-modules.slint:122
+msgid "正在下载"
+msgstr "Téléchargement en cours"
+
+#. mitm-modules.slint:124
+msgid "重新下载"
+msgstr "Télécharger à nouveau"
+
+#. mitm-modules.slint:133
+msgid "{1} 条中 {0} 条无效"
+msgstr "{0} sur {1} invalides"
+
+#. mitm-modules.slint:164
+msgid "排除"
+msgstr "Exclu"
+
+#. mitm/ca.rs:284
+msgid "无法写入内核使用的 CA 私钥"
+msgstr "Impossible d’écrire la clé privée de la CA utilisée par le noyau"
+
+#. mitm/reader.rs:67
+msgid "不支持 [{}] 段"
+msgstr "La section [{}] n’est pas prise en charge"
+
+#. mitm/reader.rs:68
+msgid "此行不在任何段内"
+msgstr "Cette ligne n’est dans aucune section"
+
+#. mitm/reader.rs:71
+msgid "这是原 App 独有的功能，FlClash 没有对应项"
+msgstr "Fonction propre à l’app d’origine, sans équivalent dans FlClash"
+
+#. mitm/reader.rs:72
+msgid "模块不能修改节点和策略组"
+msgstr "Un module ne peut pas modifier les proxys ni les groupes de proxys"
+
+#. mitm/reader.rs:73
+msgid "不支持此设置"
+msgstr "Ce réglage n’est pas pris en charge"
+
+#. mitm/reader.rs:74
+msgid "CA 证书由 FlClash 管理，模块不能更改"
+msgstr "FlClash gère le certificat de l’AC ; un module ne peut pas le modifier"
+
+#. mitm/reader.rs:76
+msgid "无法识别此行的生效条件"
+msgstr "La condition requise de cette ligne est illisible"
+
+#. mitm/reader.rs:77
+msgid "不支持此类脚本"
+msgstr "Ce type de script n'est pas pris en charge"
+
+#. mitm/reader.rs:82
+msgid "不支持此规则类型"
+msgstr "Ce type de règle n’est pas pris en charge"
+
+#. mitm/reader.rs:83
+msgid "此规则的策略没有指向任何目标"
+msgstr "La stratégie de cette règle ne désigne rien"
+
+#. mitm/reader.rs:84
+msgid "规则集里不能再引用规则集"
+msgstr "Un ensemble de règles ne peut pas en inclure un autre"
+
+#. mitm/reader.rs:85
+msgid "FlClash 不能把数据包原路弹回"
+msgstr "FlClash ne peut pas renvoyer les paquets à leur expéditeur"
+
+#. mitm/reader.rs:87
+msgid "此行引用的文件不是附件，请改用 URL 或添加为附件"
+msgstr "Le fichier que nomme cette ligne n’est pas joint ; utilisez une URL ou joignez-le"
+
+#. mitm/reader.rs:88
+msgid "无法判断此条件"
+msgstr "Cette condition ne peut pas être vérifiée"
+
+#. mitm/reader.rs:89
+msgid "此行需要只有当前请求才有的值"
+msgstr "Cette ligne demande une valeur que seule la requête en cours possède"
+
+#. mitm/reader.rs:90
+msgid "无法识别此行"
+msgstr "Cette ligne est illisible"
+
+#. mitm/reader.rs:293
+msgid "内核未能读取 MITM 模块"
+msgstr "Le noyau n’a pas pu lire le module MITM"
+
+#. mitm/reader.rs:362
+msgid "已下载"
+msgstr "Téléchargé"
+
+#. mitm/reader.rs:364
+msgid "尚未下载"
+msgstr "Pas encore téléchargé"
+
+#. mitm/reader.rs:365
+msgid "下载失败：服务器返回 {}"
+msgstr "Échec du téléchargement : le serveur a répondu {}"
+
+#. mitm/reader.rs:366
+msgid "下载失败：无法解析主机名"
+msgstr "Échec du téléchargement : le nom d’hôte n’a pas pu être résolu"
+
+#. mitm/reader.rs:367
+msgid "下载失败：无法建立安全连接"
+msgstr "Échec du téléchargement : la connexion sécurisée n’a pas pu être établie"
+
+#. mitm/reader.rs:368
+msgid "下载失败：服务器响应超时"
+msgstr "Échec du téléchargement : le serveur a mis trop de temps"
+
+#. mitm/reader.rs:369
+msgid "下载失败：连接中断"
+msgstr "Échec du téléchargement : la connexion a été perdue"
+
+#. mitm/reader.rs:370
+msgid "下载失败"
+msgstr "Échec du téléchargement"
+
+#. mitm_ui.rs:338
+msgid "开启 TUN 时，需包含 TUN 地址才能解密本机应用。"
+msgstr "Avec TUN activé, incluez son adresse pour déchiffrer les apps de cet appareil."
+
+#. mitm_ui.rs:432
+msgid "先于配置自身的规则匹配。"
+msgstr "Évaluées avant les règles du profil."
+
+#. mitm_ui.rs:435
+msgid "URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。"
+msgstr "Les règles URL-REGEX et USER-AGENT agissent comme des réécritures d’URL, en HTTPS seulement pour les hôtes listés."
+
+#. module_reader.rs:32
+msgid "内核锁异常"
+msgstr "Erreur de verrou du noyau"
+
+#. module_reader.rs:34
+msgid "缺少 Concord 内核"
+msgstr "Le noyau Concord est manquant"
+
+#. worker.rs:2744
+msgid "已启动 · Concord 内核"
+msgstr "En cours · noyau Concord"
+
+#. worker.rs:3108
+msgid "HTTPS 解密未启动"
+msgstr "Le déchiffrement HTTPS n’est pas lancé"
+
+#. worker.rs:7708
+msgid "脚本 {}\n{}"
+msgstr "Script {}\n{}"

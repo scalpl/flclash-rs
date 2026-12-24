@@ -114,6 +114,10 @@ pub struct View {
     pub network: Vec<(String, String)>,
     /// mitmTakeover over the enabled modules.
     pub takeover: super::network::Takeover,
+    /// Why the core could not read the selected module.
+    pub read_error: String,
+    /// mitmModuleStatus of the selected module.
+    pub status: super::reader::Status,
     /// mitmRunScriptItem: decryption is on, so scripts can run now.
     pub tasks_available: bool,
     /// The cron, event and generic scripts run now and not yet finished.
@@ -168,6 +172,7 @@ pub struct Manager {
     editor_attachments: BTreeMap<String, Arc<Vec<u8>>>,
     scan: Instant,
     task_runs: Vec<(String, mpsc::Receiver<super::tasks::TaskOutput>)>,
+    statuses: BTreeMap<i64, super::reader::Status>,
 }
 impl Manager {
     pub fn new(data: PathBuf) -> Self {
@@ -181,7 +186,22 @@ impl Manager {
             editor_attachments: BTreeMap::new(),
             scan: Instant::now() - Duration::from_secs(60),
             task_runs: Vec::new(),
+            statuses: BTreeMap::new(),
         }
+    }
+    /// The running core's `mitm.moduleStatus`, empty without one.
+    pub fn set_statuses(&mut self, statuses: BTreeMap<i64, super::reader::Status>) {
+        self.statuses = statuses;
+        let status = self.view.selected.as_ref().and_then(|m| self.statuses.get(&m.id)).cloned().unwrap_or_default();
+        if self.view.status != status {
+            let view = self.state();
+            view.status = status;
+            view.revision = view.revision.wrapping_add(1);
+        }
+    }
+    /// Reads the modules again after the core failed to.
+    pub fn reread(&mut self) -> Result<()> {
+        self.refresh()
     }
     /// Whether decryption is on, which the run-now item needs.
     pub fn set_tasks_available(&mut self, available: bool) {
@@ -331,10 +351,14 @@ impl Manager {
             .as_ref()
             .and_then(|old| rows.iter().find(|m| m.id == old.id))
             .cloned();
+        let mut read_error = String::new();
         let content = selected
             .as_ref()
             .map(|m| match repo.read(m.id) {
-                Ok(text) => Ok(Some(module::parse(&text, &m.arguments, &m.resources))),
+                Ok(text) => Ok(repo
+                    .parse(&text, &m.arguments, &m.resources)
+                    .map_err(|error| read_error = format!("{error:#}"))
+                    .ok()),
                 Err(error)
                     if error
                         .downcast_ref::<std::io::Error>()
@@ -382,13 +406,16 @@ impl Manager {
             _ => Vec::new(),
         };
         let takeover = super::network::Takeover::of(networks.iter().map(|(_, name, n)| (name.as_str(), n)));
+        let status = selected.as_ref().and_then(|m| self.statuses.get(&m.id)).cloned().unwrap_or_default();
         let v = self.state();
+        v.status = status;
+        v.read_error = read_error;
         v.modules = rows;
         v.selected = selected;
         v.content = content;
         v.network = network;
         v.takeover = takeover;
-        if v.selected.is_some() && v.content.is_none() {
+        if v.selected.is_some() && v.content.is_none() && v.read_error.is_empty() {
             v.note = "模块正文缺失；远程模块可以通过更新恢复".into();
         } else if v.note == "模块正文缺失；远程模块可以通过更新恢复" {
             v.note.clear();
@@ -417,9 +444,8 @@ impl Manager {
     fn consent_for(&self, module: &Module) -> Consent {
         let content = self
             .repo()
-            .and_then(|repo| repo.read(module.id))
-            .ok()
-            .map(|text| module::parse(&text, &module.arguments, &module.resources));
+            .and_then(|repo| repo.parse(&repo.read(module.id)?, &module.arguments, &module.resources))
+            .ok();
         consent_text(module.id, &module.name, content.as_ref().map_or(module.scripts, |c| c.declared_script_lines.len()), content.as_ref(), &user_overrides(&self.data))
     }
     /// The modules awaiting an answer, for the dashboard card.
@@ -670,8 +696,8 @@ impl Manager {
             }
             "module-argument" => {
                 let mut row = self.row(id()?)?;
-                let parsed =
-                    module::parse(&self.repo()?.read(row.id)?, &row.arguments, &row.resources);
+                let repo = self.repo()?;
+                let parsed = repo.parse(&repo.read(row.id)?, &row.arguments, &row.resources)?;
                 if !parsed.arguments.iter().any(|a| a.name == arg(1)) {
                     bail!("模块参数已变化，请重新打开");
                 }
@@ -907,7 +933,9 @@ fn download(job: Job, data: &std::path::Path, proxy: Option<&str>) -> Result<Dow
         known.insert(name.clone(), cached.clone());
         attached.insert(name.clone(), cached);
     }
-    let content = module::parse(&text, &job.module.arguments, &known);
+    // With the core reading modules there are none here to fetch: it keeps
+    // their remote files and inline scripts itself.
+    let content = repo.parse(&text, &job.module.arguments, &known)?;
     let urls: BTreeSet<String> = if job.resources_only {
         content
             .resource_urls

@@ -2828,10 +2828,6 @@ msgstr "Back to list"
 msgid "添加模块"
 msgstr "Add module"
 
-#. mitm-modules.slint:74
-msgid "主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。"
-msgstr "Host lists choose what to decrypt, plain rules go to this program's core, and URL / header / body rewrites, map-local and scripts run in this program's MITM proxy."
-
 #. mitm-modules.slint:77
 msgid "暂无 MITM 模块，点击右上角添加"
 msgstr "No MITM modules yet; add one at the top right"
@@ -9832,3 +9828,159 @@ msgstr "Basic"
 #. app.slint:3599
 msgid "进阶"
 msgstr "Advanced"
+
+#. mitm-modules.slint:116
+msgid "远程文件"
+msgstr "Remote files"
+
+#. mitm-modules.slint:122
+msgid "正在下载"
+msgstr "Downloading"
+
+#. mitm-modules.slint:124
+msgid "重新下载"
+msgstr "Download again"
+
+#. mitm-modules.slint:133
+msgid "{1} 条中 {0} 条无效"
+msgstr "{0} of {1} invalid"
+
+#. mitm-modules.slint:164
+msgid "排除"
+msgstr "Excluded"
+
+#. mitm/ca.rs:284
+msgid "无法写入内核使用的 CA 私钥"
+msgstr "Couldn’t write the CA private key the core uses"
+
+#. mitm/reader.rs:67
+msgid "不支持 [{}] 段"
+msgstr "The [{}] section is not supported"
+
+#. mitm/reader.rs:68
+msgid "此行不在任何段内"
+msgstr "This line is outside any section"
+
+#. mitm/reader.rs:71
+msgid "这是原 App 独有的功能，FlClash 没有对应项"
+msgstr "A feature of the app this was written for that FlClash does not have"
+
+#. mitm/reader.rs:72
+msgid "模块不能修改节点和策略组"
+msgstr "A module cannot change proxies or proxy groups"
+
+#. mitm/reader.rs:73
+msgid "不支持此设置"
+msgstr "This setting is not supported"
+
+#. mitm/reader.rs:74
+msgid "CA 证书由 FlClash 管理，模块不能更改"
+msgstr "FlClash manages the CA certificate; a module cannot change it"
+
+#. mitm/reader.rs:76
+msgid "无法识别此行的生效条件"
+msgstr "This line’s requirement cannot be read"
+
+#. mitm/reader.rs:77
+msgid "不支持此类脚本"
+msgstr "This script type is not supported"
+
+#. mitm/reader.rs:82
+msgid "不支持此规则类型"
+msgstr "This rule type is not supported"
+
+#. mitm/reader.rs:83
+msgid "此规则的策略没有指向任何目标"
+msgstr "This rule’s policy names nothing"
+
+#. mitm/reader.rs:84
+msgid "规则集里不能再引用规则集"
+msgstr "A rule set cannot include another rule set"
+
+#. mitm/reader.rs:85
+msgid "FlClash 不能把数据包原路弹回"
+msgstr "FlClash cannot send packets back to their sender"
+
+#. mitm/reader.rs:87
+msgid "此行引用的文件不是附件，请改用 URL 或添加为附件"
+msgstr "The file this line names is not attached; use a URL or attach it"
+
+#. mitm/reader.rs:88
+msgid "无法判断此条件"
+msgstr "This condition cannot be tested"
+
+#. mitm/reader.rs:89
+msgid "此行需要只有当前请求才有的值"
+msgstr "This line needs a value only the request at hand has"
+
+#. mitm/reader.rs:90
+msgid "无法识别此行"
+msgstr "This line cannot be read"
+
+#. mitm/reader.rs:293
+msgid "内核未能读取 MITM 模块"
+msgstr "The core couldn’t read the MITM module"
+
+#. mitm/reader.rs:362
+msgid "已下载"
+msgstr "Downloaded"
+
+#. mitm/reader.rs:364
+msgid "尚未下载"
+msgstr "Not downloaded yet"
+
+#. mitm/reader.rs:365
+msgid "下载失败：服务器返回 {}"
+msgstr "Download failed: the server answered {}"
+
+#. mitm/reader.rs:366
+msgid "下载失败：无法解析主机名"
+msgstr "Download failed: the host name could not be resolved"
+
+#. mitm/reader.rs:367
+msgid "下载失败：无法建立安全连接"
+msgstr "Download failed: the secure connection could not be set up"
+
+#. mitm/reader.rs:368
+msgid "下载失败：服务器响应超时"
+msgstr "Download failed: the server took too long"
+
+#. mitm/reader.rs:369
+msgid "下载失败：连接中断"
+msgstr "Download failed: the connection was lost"
+
+#. mitm/reader.rs:370
+msgid "下载失败"
+msgstr "Download failed"
+
+#. mitm_ui.rs:338
+msgid "开启 TUN 时，需包含 TUN 地址才能解密本机应用。"
+msgstr "With TUN on, include its address to decrypt this device’s apps."
+
+#. mitm_ui.rs:432
+msgid "先于配置自身的规则匹配。"
+msgstr "Matched before the profile’s rules."
+
+#. mitm_ui.rs:435
+msgid "URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。"
+msgstr "URL-REGEX and USER-AGENT rules run as URL rewrites, on HTTPS only for listed hosts."
+
+#. module_reader.rs:32
+msgid "内核锁异常"
+msgstr "Core lock error"
+
+#. module_reader.rs:34
+msgid "缺少 Concord 内核"
+msgstr "The Concord core is missing"
+
+#. worker.rs:2744
+msgid "已启动 · Concord 内核"
+msgstr "Running · Concord core"
+
+#. worker.rs:3108
+msgid "HTTPS 解密未启动"
+msgstr "HTTPS decryption isn’t running"
+
+#. worker.rs:7708
+msgid "脚本 {}\n{}"
+msgstr "Script {}\n{}"

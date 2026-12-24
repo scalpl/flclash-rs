@@ -4,7 +4,7 @@ use crate::mitm::{
     module::{ArgumentType, SkipReason},
     MitmList,
 };
-use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow, ModuleRow};
+use crate::{AppWindow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow, ModuleResourceRow, ModuleRow};
 use slint::{Model, ModelRc, VecModel};
 
 /// Runtime stop clears the selected ID: close its sheet and body return route.
@@ -243,6 +243,14 @@ pub fn accept(window: &AppWindow, view: &View) {
             .join("\n\n")
             .into(),
     );
+    window.set_mitm_module_read_error(view.read_error.as_str().into());
+    window.set_mitm_module_resources(model(
+        view.status
+            .resources
+            .iter()
+            .map(|r| ModuleResourceRow { url: r.url.as_str().into(), state: r.state.as_str().into(), failed: r.failed, fetching: r.fetching })
+            .collect(),
+    ));
     window.set_mitm_module_attachments(model(
         view.selected
             .as_ref()
@@ -309,7 +317,63 @@ pub fn accept(window: &AppWindow, view: &View) {
                     .collect(),
             )
         };
-        for list in MitmList::ALL {
+        // _rulesSection: what the core read, each line with why it skips it.
+        if let Some(core) = &content.core {
+            for (key, lines) in &core.lists {
+                let rows = lines
+                    .iter()
+                    .map(|line| {
+                        let task = line.task.clone().unwrap_or_default();
+                        let running = !task.is_empty() && view.running_tasks.contains(&task);
+                        ModuleLine {
+                            text: line.text.as_str().into(),
+                            issue: line.issue.clone().unwrap_or_default().into(),
+                            excluded: line.excluded,
+                            runnable: !task.is_empty() && module.enabled && view.tasks_available,
+                            running,
+                            task: task.into(),
+                        }
+                    })
+                    .collect();
+                let note = if key == "client-source-address" { "开启 TUN 时，需包含 TUN 地址才能解密本机应用。" } else { "" };
+                groups.push(ModuleGroup {
+                    label: crate::mitm::reader::label(key).into(),
+                    note: note.into(),
+                    invalid: lines.iter().filter(|l| l.issue.is_some()).count() as i32,
+                    notes: false,
+                    lines: model(rows),
+                });
+            }
+            if !content.rules.is_empty() {
+                // mitmRuleLine: a rule the core left out names why.
+                let refused = |i: usize| core.rule_lines.get(i).and_then(|line| view.status.refused.iter().find(|(l, _)| l == line)).map(|(_, why)| why.as_str());
+                groups.push(ModuleGroup {
+                    label: "分流规则".into(),
+                    note: "".into(),
+                    invalid: (0..content.rules.len()).filter(|i| refused(*i).is_some()).count() as i32,
+                    notes: false,
+                    lines: model(
+                        content
+                            .rules
+                            .iter()
+                            .enumerate()
+                            .map(|(i, rule)| ModuleLine { text: rule.as_str().into(), issue: refused(i).unwrap_or_default().into(), ..Default::default() })
+                            .collect(),
+                    ),
+                });
+            }
+            if !core.ignored.is_empty() {
+                groups.push(ModuleGroup {
+                    label: "忽略的行".into(),
+                    note: "".into(),
+                    invalid: 0,
+                    notes: true,
+                    lines: model(core.ignored.iter().map(|(text, why)| ModuleLine { text: text.as_str().into(), issue: why.as_str().into(), ..Default::default() }).collect()),
+                });
+            }
+        }
+        let own: &[MitmList] = if content.core.is_some() { &[] } else { &MitmList::ALL };
+        for &list in own {
             if list == MitmList::Script {
                 // mitmClientSourceTunTip under the client addresses.
                 for (label, note, lines) in [
@@ -317,7 +381,7 @@ pub fn accept(window: &AppWindow, view: &View) {
                     ("不校验证书的主机", "", &content.skip_verify_hostname),
                 ] {
                     if !lines.is_empty() {
-                        groups.push(ModuleGroup { label: label.into(), note: note.into(), lines: plain(lines) });
+                        groups.push(ModuleGroup { label: label.into(), note: note.into(), lines: plain(lines), ..Default::default() });
                     }
                 }
             }
@@ -329,16 +393,18 @@ pub fn accept(window: &AppWindow, view: &View) {
             lines.extend(content.mitm.lines(list).iter().cloned());
             if !lines.is_empty() {
                 let lines = if list == MitmList::Script { scripts(&lines) } else { plain(&lines) };
-                groups.push(ModuleGroup { label: list.label().into(), note: "".into(), lines });
+                groups.push(ModuleGroup { label: list.label().into(), note: "".into(), lines, ..Default::default() });
             }
         }
-        if !content.rules.is_empty() {
-            groups.push(ModuleGroup { label: "分流规则".into(), note: "".into(), lines: plain(&content.rules) });
+        if content.core.is_none() && !content.rules.is_empty() {
+            groups.push(ModuleGroup { label: "分流规则".into(), note: "".into(), lines: plain(&content.rules), ..Default::default() });
         }
         if !content.skipped.is_empty() {
             groups.push(ModuleGroup {
                 label: "忽略的行".into(),
                 note: "".into(),
+                notes: true,
+                invalid: 0,
                 lines: model(
                     content
                         .skipped
@@ -363,9 +429,10 @@ pub fn accept(window: &AppWindow, view: &View) {
     ));
     window.set_mitm_module_arguments_footer(footer.join("\n").into());
     // mitmModuleRulesDesc, and mitmRequestRulesDesc for request rules.
-    let mut rules_footer = String::from("分流规则排在配置自身的规则之前。");
+    let mut rules_footer = String::from("先于配置自身的规则匹配。");
     if view.content.as_ref().is_some_and(|c| c.request_rules > 0) {
-        rules_footer.push_str(" 模块里的 URL-REGEX 和 USER-AGENT 规则已改成 URL 重写，逐个请求判断：明文 HTTP 请求都会判断，HTTPS 只在 MITM 主机名里的连接上判断。");
+        rules_footer.push('\n');
+        rules_footer.push_str("URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。");
     }
     window.set_mitm_module_rules_footer(if view.content.is_some() { rules_footer.into() } else { "".into() });
     window.set_mitm_module_saved(view.saved as i32);

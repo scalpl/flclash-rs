@@ -113,6 +113,9 @@ pub struct Content {
     /// 5766b05 requestRules: its URL-REGEX and USER-AGENT rules, which became
     /// URL rewrites judged request by request.
     pub request_rules: usize,
+    /// Set when the Concord core read the module (`reader.rs`); None when
+    /// `parse` did, for the older cores.
+    pub core: Option<std::sync::Arc<super::reader::CoreRead>>,
 }
 /// Keys of the scripts a module carries in its own text.
 pub const INLINE_RESOURCE: &str = "inline:";
@@ -129,6 +132,9 @@ impl Content {
     /// MitmModuleContent.asksConsent: turning it on changes what the user
     /// set for traffic it does not itself rewrite.
     pub fn asks_consent(&self) -> bool {
+        if let Some(core) = &self.core {
+            return core.asks_consent;
+        }
         !self.network.is_empty() || !self.skip_verify_hostname.is_empty() || !self.client_source_address.is_empty()
     }
     fn skip(&mut self, section: &str, line: &str, reason: SkipReason) {

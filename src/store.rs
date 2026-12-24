@@ -817,15 +817,20 @@ impl Store {
         // Android's VPN upstream.
         // task.dart: the app's hosts over the profile's, then the modules'.
         crate::hosts_ui::apply(&mut yaml, &settings.hosts);
-        crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0.apply(&mut yaml);
+        // recipe.dart (v0.9.7): Concord applies its modules' rules, rule sets,
+        // DNS and hosts itself; the TUN routes stay the host's.
+        let concord = settings.event_core && crate::concord_host::executable().is_some();
+        let modules = crate::mitm::runtime::network(&self.dir, settings.mitm.enable)?.0;
+        if concord {
+            modules.apply_to_tun(&mut yaml);
+        } else {
+            modules.apply(&mut yaml);
+        }
         // recipe.dart: the app's section is written over every profile's
         // `mitm`, so a profile never turns MITM on. Only Concord reads it;
         // for the other cores this app's own proxy reads the settings.
         if let Some(map) = yaml.as_mapping_mut() {
             map.remove(serde_yaml::Value::String("mitm".into()));
-        }
-        if settings.event_core && crate::concord_host::executable().is_some() {
-            yaml["mitm"] = serde_yaml::to_value(crate::mitm::runtime::core_section(&self.dir, &settings.mitm)?)?;
         }
         if !profile.custom {
             crate::configuration::rules(&mut yaml, &profile.extension, &settings.config_resources, settings.tailscale.enable)?;
@@ -865,11 +870,21 @@ impl Store {
             crate::custom_profiles::inject_profiles(&mut yaml, profiles, &self.dir)?;
             crate::rule_sets::inject(&mut yaml, &settings.config_resources.rule_providers, &self.dir);
         }
-        crate::mitm::runtime::apply(
-            &mut yaml,
-            &crate::mitm::runtime::routing(&self.dir, settings.mitm.enable)?,
-            &profile.extension.exit_targets,
-        )?;
+        if concord {
+            // After the rules and groups, which a module's policies go to.
+            let outbounds = crate::configuration::outbound_names(&yaml);
+            let fallback = crate::configuration::last_match_target(&yaml["rules"]);
+            let section = crate::mitm::runtime::core_section(&self.dir, &settings.mitm, |policy| {
+                crate::configuration::resolve_exit(policy, &profile.extension.exit_targets, &outbounds, fallback.as_deref())
+            })?;
+            yaml["mitm"] = serde_yaml::to_value(section)?;
+        } else {
+            crate::mitm::runtime::apply(
+                &mut yaml,
+                &crate::mitm::runtime::routing(&self.dir, settings.mitm.enable)?,
+                &profile.extension.exit_targets,
+            )?;
+        }
         // task.dart: _applyMesh after the rules and groups.
         crate::tailscale::apply_mesh(
             &mut yaml,

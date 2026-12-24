@@ -2828,10 +2828,6 @@ msgstr "Назад к списку"
 msgid "添加模块"
 msgstr "Добавить модуль"
 
-#. mitm-modules.slint:74
-msgid "主机列表用于解密，普通规则应用到自有内核，URL / 头 / 正文重写、本地映射与脚本由本程序的 MITM 代理执行。"
-msgstr "Списки хостов определяют, что расшифровывать, обычные правила уходят в ядро программы, а перезапись URL / заголовков / тела, локальная подмена и скрипты выполняются в MITM-прокси программы."
-
 #. mitm-modules.slint:77
 msgid "暂无 MITM 模块，点击右上角添加"
 msgstr "Модулей MITM пока нет; добавьте справа вверху"
@@ -9832,3 +9828,159 @@ msgstr "Основные"
 #. app.slint:3599
 msgid "进阶"
 msgstr "Расширенные"
+
+#. mitm-modules.slint:116
+msgid "远程文件"
+msgstr "Удалённые файлы"
+
+#. mitm-modules.slint:122
+msgid "正在下载"
+msgstr "Загрузка"
+
+#. mitm-modules.slint:124
+msgid "重新下载"
+msgstr "Загрузить снова"
+
+#. mitm-modules.slint:133
+msgid "{1} 条中 {0} 条无效"
+msgstr "Недействительно: {0} из {1}"
+
+#. mitm-modules.slint:164
+msgid "排除"
+msgstr "Исключено"
+
+#. mitm/ca.rs:284
+msgid "无法写入内核使用的 CA 私钥"
+msgstr "Не удалось записать закрытый ключ ЦС для ядра"
+
+#. mitm/reader.rs:67
+msgid "不支持 [{}] 段"
+msgstr "Раздел [{}] не поддерживается"
+
+#. mitm/reader.rs:68
+msgid "此行不在任何段内"
+msgstr "Эта строка не входит ни в один раздел"
+
+#. mitm/reader.rs:71
+msgid "这是原 App 独有的功能，FlClash 没有对应项"
+msgstr "Это функция исходного приложения, которой нет в FlClash"
+
+#. mitm/reader.rs:72
+msgid "模块不能修改节点和策略组"
+msgstr "Модуль не может изменять прокси и группы прокси"
+
+#. mitm/reader.rs:73
+msgid "不支持此设置"
+msgstr "Этот параметр не поддерживается"
+
+#. mitm/reader.rs:74
+msgid "CA 证书由 FlClash 管理，模块不能更改"
+msgstr "Сертификатом ЦС управляет FlClash; модуль не может его изменить"
+
+#. mitm/reader.rs:76
+msgid "无法识别此行的生效条件"
+msgstr "Не удалось прочитать условие этой строки"
+
+#. mitm/reader.rs:77
+msgid "不支持此类脚本"
+msgstr "Этот тип скриптов не поддерживается"
+
+#. mitm/reader.rs:82
+msgid "不支持此规则类型"
+msgstr "Этот тип правила не поддерживается"
+
+#. mitm/reader.rs:83
+msgid "此规则的策略没有指向任何目标"
+msgstr "Политика этого правила ни на что не указывает"
+
+#. mitm/reader.rs:84
+msgid "规则集里不能再引用规则集"
+msgstr "Набор правил не может включать другой набор"
+
+#. mitm/reader.rs:85
+msgid "FlClash 不能把数据包原路弹回"
+msgstr "FlClash не может отправить пакеты обратно отправителю"
+
+#. mitm/reader.rs:87
+msgid "此行引用的文件不是附件，请改用 URL 或添加为附件"
+msgstr "Файл из этой строки не прикреплён; укажите URL или прикрепите его"
+
+#. mitm/reader.rs:88
+msgid "无法判断此条件"
+msgstr "Это условие нельзя проверить"
+
+#. mitm/reader.rs:89
+msgid "此行需要只有当前请求才有的值"
+msgstr "Этой строке нужно значение, которое есть только у текущего запроса"
+
+#. mitm/reader.rs:90
+msgid "无法识别此行"
+msgstr "Эту строку не удалось прочитать"
+
+#. mitm/reader.rs:293
+msgid "内核未能读取 MITM 模块"
+msgstr "Ядру не удалось прочитать модуль MITM"
+
+#. mitm/reader.rs:362
+msgid "已下载"
+msgstr "Загружено"
+
+#. mitm/reader.rs:364
+msgid "尚未下载"
+msgstr "Ещё не загружено"
+
+#. mitm/reader.rs:365
+msgid "下载失败：服务器返回 {}"
+msgstr "Ошибка загрузки: сервер ответил {}"
+
+#. mitm/reader.rs:366
+msgid "下载失败：无法解析主机名"
+msgstr "Ошибка загрузки: не удалось разрешить имя хоста"
+
+#. mitm/reader.rs:367
+msgid "下载失败：无法建立安全连接"
+msgstr "Ошибка загрузки: не удалось установить защищённое соединение"
+
+#. mitm/reader.rs:368
+msgid "下载失败：服务器响应超时"
+msgstr "Ошибка загрузки: сервер отвечал слишком долго"
+
+#. mitm/reader.rs:369
+msgid "下载失败：连接中断"
+msgstr "Ошибка загрузки: соединение прервано"
+
+#. mitm/reader.rs:370
+msgid "下载失败"
+msgstr "Ошибка загрузки"
+
+#. mitm_ui.rs:338
+msgid "开启 TUN 时，需包含 TUN 地址才能解密本机应用。"
+msgstr "При включённом TUN добавьте его адрес, чтобы расшифровывать приложения этого устройства."
+
+#. mitm_ui.rs:432
+msgid "先于配置自身的规则匹配。"
+msgstr "Проверяются раньше правил профиля."
+
+#. mitm_ui.rs:435
+msgid "URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。"
+msgstr "Правила URL-REGEX и USER-AGENT работают как перезаписи URL, для HTTPS — только для хостов из списка."
+
+#. module_reader.rs:32
+msgid "内核锁异常"
+msgstr "Ошибка блокировки ядра"
+
+#. module_reader.rs:34
+msgid "缺少 Concord 内核"
+msgstr "Ядро Concord отсутствует"
+
+#. worker.rs:2744
+msgid "已启动 · Concord 内核"
+msgstr "Работает · ядро Concord"
+
+#. worker.rs:3108
+msgid "HTTPS 解密未启动"
+msgstr "Расшифровка HTTPS не запущена"
+
+#. worker.rs:7708
+msgid "脚本 {}\n{}"
+msgstr "Скрипт {}\n{}"

@@ -11,7 +11,7 @@ import { ExternalEdit } from "external-edit.slint";
 import { MitmExchangeItem } from "mitm-exchange-item.slint";
 import { BodyTextView } from "body-text.slint";
 import { ConnectionsView, ConnRow, ConnStatus, ConnChip, ConnConditionRow, ConnSegment, ConnLabel, ConnRail, ConnInfoRow, ConnTone, ConnExchange } from "connections.slint";
-import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow } from "mitm-modules.slint";
+import { MitmModulesView, ModuleRow, ModuleArgumentRow, ModuleGroup, ModuleLine, ModuleNetworkRow, ModuleResourceRow } from "mitm-modules.slint";
 import { StartupErrorView } from "startup-error.slint";
 import { Disclaimer, DisclaimerConsent, DisclaimerTerms } from "disclaimer.slint";
 import { CardChip, CardHeader, CardSurface, CardTap, Dash, DashboardSheet, LanCard, LiveColors, MemoryCard, ModeBar, ModeCard, NetworkSpeedCard, OutboundCard, ProfileCard, ServiceCard, SpeedCard, TakeoverCard, TakeoverTile, Toggle } from "dashboard.slint";
@@ -2510,6 +2510,8 @@ export component AppWindow inherits Window {
     in property <[ModuleGroup]> mitm-module-groups;
     in property <[ModuleNetworkRow]> mitm-module-network;
     in property <[string]> mitm-module-attachments;
+    in property <[ModuleResourceRow]> mitm-module-resources;
+    in property <string> mitm-module-read-error;
     in property <string> mitm-module-note;
     in property <int> mitm-module-editor-sequence;
     in property <string> mitm-module-editor-id;
@@ -4169,7 +4171,7 @@ export component AppWindow inherits Window {
                 rows:root.mitm-module-rows;selected-id:root.mitm-module-selected;selected-name:root.mitm-module-name;description:root.mitm-module-description;
                 selected-enabled:root.mitm-module-enabled;selected-remote:root.mitm-module-remote;selected-updating:root.mitm-module-updating;
                 source:root.mitm-module-source;updated:root.mitm-module-updated;system-tip:root.mitm-module-system-tip;arguments-footer:root.mitm-module-arguments-footer;rules-footer:root.mitm-module-rules-footer;
-                arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;network:root.mitm-module-network;attachments:root.mitm-module-attachments;
+                arguments:root.mitm-module-arguments;groups:root.mitm-module-groups;network:root.mitm-module-network;attachments:root.mitm-module-attachments;resources:root.mitm-module-resources;read-error:root.mitm-module-read-error;
                 editor-sequence:root.mitm-module-editor-sequence;editor-id:root.mitm-module-editor-id;editor-title:root.mitm-module-editor-title;editor-source:root.mitm-module-editor-source;editor-modified:root.mitm-module-editor-modified;saved-nonce:root.mitm-module-saved;run-sequence:root.mitm-module-run-sequence;run-title:root.mitm-module-run-title;run-output:root.mitm-module-run-output;
                 consent-id:root.mitm-module-consent-id;consent-name:root.mitm-module-consent-name;consent-title:root.mitm-module-consent-title;consent-emphasis:root.mitm-module-consent-emphasis;consent-message:root.mitm-module-consent-message;consent-sequence:root.mitm-module-consent-sequence;
                 request(a,b,c,d)=>{root.tool-action(a,b,c,d,"");}
