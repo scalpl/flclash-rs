@@ -1,15 +1,15 @@
-# FlClash RS 0.39.0-beta.6
+# FlClash RS 0.39.0-beta.7
 
 Rust + Slint 编写的 Windows 原生桌面客户端，以原版 [chen08209/FlClash](https://github.com/chen08209/FlClash) 的源码为依据迁移功能与交互。界面为 Slint 本地绘制，不依赖 Flutter、Electron 或 WebView。
 
-这是仍在完善的重写，尚未覆盖原版全部功能，缺口见 [FUNCTIONAL_PARITY.md](FUNCTIONAL_PARITY.md)。当前正式版本 **0.38.2**，测试版本 **0.39.0-beta.6**，在 [发布页](https://git.eula.uk/scalp/flclash-rs/releases) 下载；各版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+这是仍在完善的重写，尚未覆盖原版全部功能，缺口见 [FUNCTIONAL_PARITY.md](FUNCTIONAL_PARITY.md)。当前正式版本 **0.38.2**，测试版本 **0.39.0-beta.7**，在 [发布页](https://git.eula.uk/scalp/flclash-rs/releases) 下载；各版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 分支
 
 - `port/mitm-live-capture`：0.38 发布线，只修 bug 与安全问题。
 - `port/upstream-096`：跟进原版 v0.9.7，内核换成原版的 Concord。计划与进度见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) 的“v0.9.7 跟进计划”。
 
-开发分支的构建、测试和待办见[当前交接](docs/history/HANDOVER_CURRENT.md)。以下功能随测试版 0.39.0-beta.6 提供，正式版 0.38.2 没有。
+开发分支的构建、测试和待办见[当前交接](docs/history/HANDOVER_CURRENT.md)。以下功能随测试版 0.39.0-beta.7 提供，正式版 0.38.2 没有。
 
 - 在「工具 → 常规 → 入站」启用自管 Concord 的外部控制器后，可选择「允许跨域访问」。默认关闭。开启后网页面板可从任意来源访问回环控制器，仍需密钥。关闭后不再允许跨域请求。
 - 「工具 → 资源」列出远程图标集、规则集、脚本和模块。右键可同步单项或复制链接。启动后及每 20 分钟检查一次是否到期，间隔按小时设置。规则集按源文件修改时间判断，定时刷新要求内核已连接。模块另行扫描，批量更新后可能需要确认。
