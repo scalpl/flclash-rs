@@ -244,11 +244,11 @@ component RangeHeader inherits HorizontalLayout {
     Rectangle { width: 76px; height: 36px; y: (parent.height - 36px) / 2; border-radius: 18px; background: LiveColors.block;
         HorizontalLayout {
             Rectangle { accessible-role: button; accessible-label: @tr("上一段");
-                Image { width: 20px; height: 20px; source: @image-url("icons/chevron-left.svg"); colorize: Colors.text; }
+                Image { width: 20px; height: 20px; source: @image-url("icons/chevron-left-filled.svg"); colorize: Colors.text; }
                 Press { mouse-cursor: pointer; clicked => { Usage.action("older", ""); } }
             }
             Rectangle { accessible-role: button; accessible-label: @tr("下一段"); opacity: Usage.can-newer ? 1 : 0.38;
-                Image { width: 20px; height: 20px; source: @image-url("icons/chevron-right.svg"); colorize: Colors.text; }
+                Image { width: 20px; height: 20px; source: @image-url("icons/chevron-right-filled.svg"); colorize: Colors.text; }
                 Press { enabled: Usage.can-newer; mouse-cursor: pointer; clicked => { Usage.action("newer", ""); } }
             }
         }
@@ -393,7 +393,7 @@ export component UsageDetailView inherits Rectangle {
         HorizontalLayout { padding-right: 12px; spacing: 8px;
             Text { text: Usage.detail-title; color: Colors.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
             Rectangle { width: 36px; height: 36px; border-radius: 18px; background: close-touch.has-hover ? Colors.selected : transparent; accessible-role: button; accessible-label: @tr("关闭");
-                Image { width: 20px; height: 20px; source: @image-url("icons/close.svg"); colorize: Colors.text; }
+                Image { width: 20px; height: 20px; source: @image-url("icons/close-filled.svg"); colorize: Colors.text; }
                 close-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.close(); } }
             }
         }

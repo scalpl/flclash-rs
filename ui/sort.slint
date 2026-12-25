@@ -125,7 +125,7 @@ export component SortHandle inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: 20px;
         height: 20px;
-        source: @image-url("icons/sort.svg");
+        source: @image-url("icons/drag-handle.svg");
         colorize: root.lifted || DragSort.dragged(root.list, root.index) ? root.accent : root.tint;
     }
     keys := FocusScope {
@@ -256,7 +256,7 @@ export component SortScroll inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        Image { x: parent.width - 42px; width: 20px; height: 20px; source: @image-url("icons/sort.svg"); colorize: root.tint; }
+        Image { x: parent.width - 42px; width: 20px; height: 20px; source: @image-url("icons/drag-handle.svg"); colorize: root.tint; }
     }
     // Gets no events while the pressed row holds the pointer.
     TouchArea {

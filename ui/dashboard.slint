@@ -1391,7 +1391,7 @@ component ProfileSheet inherits VerticalLayout {
                 Text { text: provider.name; color: Colors.text; font-size: 15px * Appearance.text-scale; overflow: elide; min-width: 0px; }
                 Small { text: (provider.proxies ? @tr("代理") : @tr("规则")) + " · " + provider.vehicle + " · " + @tr("{} 项", provider.count) + (provider.updated == "" ? "" : " · " + I18n.t(provider.updated)); font-size: 13px * Appearance.text-scale; }
             }
-            if provider.remote: VerticalLayout { alignment: center; SheetButton { icon: @image-url("icons/sync.svg"); label: @tr("更新"); enabled: !root.busy; clicked => { root.update-provider(provider.id); } } }
+            if provider.remote: VerticalLayout { alignment: center; SheetButton { icon: @image-url("icons/sync-filled.svg"); label: @tr("更新"); enabled: !root.busy; clicked => { root.update-provider(provider.id); } } }
         }
     }
 }
@@ -1410,18 +1410,18 @@ export component DashboardSheet inherits Rectangle {
             padding: 20px; spacing: 12px;
             HorizontalLayout {
                 height: 40px; spacing: 4px;
-                if Dash.sheet-back != "": SheetButton { icon: @image-url("icons/chevron-left.svg"); label: @tr("返回"); clicked => { Dash.open(Dash.sheet-back); } }
+                if Dash.sheet-back != "": SheetButton { icon: @image-url("icons/arrow-back-filled.svg"); label: @tr("返回"); clicked => { Dash.open(Dash.sheet-back); } }
                 Text {
                     text: Dash.sheet == "ip" ? @tr("出站 IP") : Dash.sheet == "services" ? @tr("服务状态") : Dash.sheet == "manage" ? @tr("管理服务") : Dash.sheet == "memory" ? @tr("内存信息") : Dash.profile-name;
                     color: Colors.text; font-size: 20px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; overflow: elide;
                 }
-                if Dash.sheet == "ip": SheetButton { icon: @image-url("icons/refresh.svg"); label: @tr("重新查询"); spinning: Dash.quality-loading; clicked => { Dash.tool("dashboard-check", "quality", Dash.sheet-ip, ""); } }
-                if Dash.sheet == "services": SheetButton { icon: @image-url("icons/bolt.svg"); label: @tr("全部检测"); spinning: Dash.any-loading; enabled: Dash.connected; clicked => { Dash.tool("dashboard-check", "all", "", ""); } }
-                if Dash.sheet == "services": SheetButton { icon: @image-url("icons/sliders.svg"); label: @tr("管理服务"); clicked => { Dash.sheet-back = "services"; Dash.sheet = "manage"; Dash.watch(); } }
-                if Dash.sheet == "memory": SheetButton { icon: @image-url("icons/broom.svg"); label: @tr("释放内存"); spinning: Dash.releasing; enabled: Dash.connected && !root.busy; clicked => { Dash.releasing = true; Dash.tool("release-memory", "", "", ""); } }
-                if Dash.sheet == "profile" && Dash.profile-kind == 1: SheetButton { icon: @image-url("icons/sync.svg"); label: @tr("同步"); spinning: Dash.profile-updating; enabled: !root.busy; clicked => { root.sync-profile(); } }
-                if Dash.sheet == "profile": SheetButton { icon: @image-url("icons/eye.svg"); label: @tr("运行时配置"); clicked => { root.preview-profile(); } }
-                SheetButton { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("dashboard"); } }
+                if Dash.sheet == "ip": SheetButton { icon: @image-url("icons/reload-filled.svg"); label: @tr("重新查询"); spinning: Dash.quality-loading; clicked => { Dash.tool("dashboard-check", "quality", Dash.sheet-ip, ""); } }
+                if Dash.sheet == "services": SheetButton { icon: @image-url("icons/bolt-filled.svg"); label: @tr("全部检测"); spinning: Dash.any-loading; enabled: Dash.connected; clicked => { Dash.tool("dashboard-check", "all", "", ""); } }
+                if Dash.sheet == "services": SheetButton { icon: @image-url("icons/sliders-filled.svg"); label: @tr("管理服务"); clicked => { Dash.sheet-back = "services"; Dash.sheet = "manage"; Dash.watch(); } }
+                if Dash.sheet == "memory": SheetButton { icon: @image-url("icons/broom-filled.svg"); label: @tr("释放内存"); spinning: Dash.releasing; enabled: Dash.connected && !root.busy; clicked => { Dash.releasing = true; Dash.tool("release-memory", "", "", ""); } }
+                if Dash.sheet == "profile" && Dash.profile-kind == 1: SheetButton { icon: @image-url("icons/sync-filled.svg"); label: @tr("同步"); spinning: Dash.profile-updating; enabled: !root.busy; clicked => { root.sync-profile(); } }
+                if Dash.sheet == "profile": SheetButton { icon: @image-url("icons/eye-filled.svg"); label: @tr("运行时配置"); clicked => { root.preview-profile(); } }
+                SheetButton { icon: @image-url("icons/close-filled.svg"); label: @tr("关闭"); clicked => { Sheets.leave("dashboard"); } }
             }
             body := ScrollView {
                 vertical-stretch: 1;

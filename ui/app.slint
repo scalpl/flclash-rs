@@ -143,9 +143,18 @@ component Action inherits Rectangle {
     touch := ElasticTouch { filled: root.primary; enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 component Caption inherits Text { color: Theme.muted; font-size: 13px * Appearance.text-scale; }
+export struct NavEntry { label: string, icon: image, filled: image, target: int }
+// animated_glyph.dart: the outline gives way to the filled glyph.
+component NavGlyph inherits Rectangle {
+    in property <NavEntry> item; in property <bool> on; in property <color> ink;
+    property <float> fill: root.on ? 1 : 0;
+    animate fill { duration: 350ms; easing: ease-in-out; }
+    if root.fill < 1: Image { width: 100%; height: 100%; source: root.item.icon; colorize: root.ink; opacity: 1 - root.fill; }
+    if root.fill > 0: Image { width: 100%; height: 100%; source: root.item.filled; colorize: root.ink; opacity: root.fill; }
+}
 component NavItem inherits Rectangle {
-    in property <string> label;
-    in property <image> icon;
+    in property <NavEntry> item;
+    property <string> label: root.item.label;
     in property <bool> selected;
     // sidebar.dart _SidebarPane: labels fade in over the last of the widening.
     in property <float> progress: 1;
@@ -157,11 +166,10 @@ component NavItem inherits Rectangle {
     border-radius: 12px;
     clip: true;
     background: selected ? (Theme.dark ? #39393f : #d5d4d8) : touch.has-hover ? Theme.border : transparent;
-    Image { x: 9.5px; y: (parent.height - self.height) / 2; width: 21px; height: 21px; source: root.icon; colorize: Theme.text; }
+    NavGlyph { x: 9.5px; y: (parent.height - self.height) / 2; width: 21px; height: 21px; item: root.item; on: root.selected; ink: Theme.text; }
     if root.progress > 0.4: Text { x: 44px; width: 160px; height: parent.height; text: root.label; opacity: (root.progress - 0.4) / 0.6; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
     touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
-export struct NavEntry { label: string, icon: image, target: int }
 // sidebar.dart NavigationSidebar's pane, 48px of icons to 220px with labels.
 component SidePane inherits Rectangle {
     in property <[NavEntry]> entries; in property <int> current; in property <float> progress: 1;
@@ -178,7 +186,7 @@ component SidePane inherits Rectangle {
     // the system's here.
     if root.progress == 1: IconAction { x: parent.width - 40px; y: 8px; tonal: false; icon: root.pinned ? @image-url("icons/pin-filled.svg") : @image-url("icons/pin.svg"); label: root.pinned ? @tr("取消置顶") : @tr("窗口置顶"); clicked => { root.pin(); } }
     list := Flickable { x: 4px; y: 58px; width: parent.width - 8px; height: max(0px, foot.y - self.y); content-width: self.width; content-height: root.entries.length * 44px;
-        for item[i] in root.entries: NavItem { x: 0px; y: i * 44px; width: list.width; label: item.label; icon: item.icon; progress: root.progress; selected: i == root.current; clicked => { root.chosen(item.target); } }
+        for item[i] in root.entries: NavItem { x: 0px; y: i * 44px; width: list.width; item: item; progress: root.progress; selected: i == root.current; clicked => { root.chosen(item.target); } }
         // _SelectionIndicator.
         Rectangle { x: 0px; y: root.current * 44px + 12px; width: 3px; height: 18px; border-radius: 2px; background: Theme.accent; animate y { duration: 320ms; easing: ease-out; } }
     }
@@ -197,7 +205,7 @@ component SidePane inherits Rectangle {
 component DockItem inherits Rectangle {
     in property <NavEntry> item; in property <color> ink; in property <float> size: 1; in property <float> label-scale: 1; in property <length> label-height;
     property <length> top: (root.height - (29px + root.label-height) * root.size) / 2 - 0.5px * root.size;
-    Image { x: (parent.width - self.width) / 2; y: root.top; width: 28px * root.size; height: self.width; source: root.item.icon; colorize: root.ink; }
+    Image { x: (parent.width - self.width) / 2; y: root.top; width: 28px * root.size; height: self.width; source: root.item.filled; colorize: root.ink; }
     Text { x: 2px; y: root.top + 29px * root.size; width: parent.width - 4px; height: root.label-height * root.size; text: root.item.label; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
         color: root.ink; font-size: 10px * Appearance.text-scale * root.size * root.label-scale; font-weight: 600; }
 }
@@ -242,7 +250,7 @@ component NavDock inherits Rectangle {
             property <bool> on: i == root.current;
             accessible-role: tab; accessible-label: item.label; accessible-item-selected: i == root.current; accessible-item-index: i; accessible-action-default => { root.chosen(item.target); }
             if !root.floating: Rectangle { x: (parent.width - self.width) / 2; y: 13px; width: parent.on ? 64px : 0px; height: 32px; border-radius: 16px; background: root.lens; opacity: parent.on ? 1 : 0; animate width, opacity { duration: 350ms; easing: cubic-bezier(0.2, 0, 0, 1); } }
-            if !root.floating: Image { x: (parent.width - self.width) / 2; y: 17px; width: 24px; height: 24px; source: item.icon; colorize: parent.on ? Theme.accent : Theme.muted; }
+            if !root.floating: NavGlyph { x: (parent.width - self.width) / 2; y: 17px; width: 24px; height: 24px; item: item; on: parent.on; ink: parent.on ? Theme.accent : Theme.muted; }
             if !root.floating: Text { x: 2px; y: 49px; width: parent.width - 4px; height: 18px; text: item.label; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
                 color: parent.on ? Theme.text : Theme.muted; font-size: 12px * Appearance.text-scale; font-weight: 600; }
             if root.floating: DockItem { x: Motion.parallax[i] * parent.width; width: parent.width; height: parent.height; item: item; ink: Theme.muted; size: bar.size; label-scale: bar.label-scale; label-height: root.label-height; }
@@ -319,7 +327,7 @@ component ColorSwatch inherits Rectangle {
             Image {x:2px;y:2px;width:12px;height:12px;source:@image-url("icons/eyedropper.svg");colorize:Theme.text;}
         }
     }
-    Image {x:13px;y:13px;width:18px;height:18px;source:@image-url("icons/check.svg");colorize:root.item.light-check ? white : black;opacity:root.item.selected ? 1 : 0;animate opacity {duration:200ms;}}
+    Image {x:13px;y:13px;width:18px;height:18px;source:@image-url("icons/check-filled.svg");colorize:root.item.light-check ? white : black;opacity:root.item.selected ? 1 : 0;animate opacity {duration:200ms;}}
     touch := Press {mouse-cursor:pointer;
         clicked=>{root.pressed();}
         pointer-event(e)=>{if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && root.item.key != "" {root.menu(self.mouse-x,self.mouse-y);}}
@@ -335,7 +343,7 @@ component PreviewChoice inherits Rectangle {
     Rectangle { x: 6px; y: 3px; width: root.width - 12px; height: root.height - 6px; border-radius: 22px; background: choice-touch.has-hover ? Theme.side : transparent; }
     Image { x: 18px; y: (root.height - self.height) / 2; width: 43.636px; height: 30px; source: root.sketch; }
     Text { x: 76px; width: root.width - 76px - 54px; height: root.height; text: root.label; color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; overflow: elide; }
-    if root.chosen: Image { x: root.width - 42px; y: (root.height - 24px) / 2; width: 24px; height: 24px; source: @image-url("icons/check.svg"); colorize: Theme.accent; }
+    if root.chosen: Image { x: root.width - 42px; y: (root.height - 24px) / 2; width: 24px; height: 24px; source: @image-url("icons/check-filled.svg"); colorize: Theme.accent; }
     if !root.last: Rectangle { x: 76px; y: root.height - 1px; width: root.width - 94px; height: 1px; background: Theme.border; }
     choice-touch := Press { round: 22px; mouse-cursor: pointer; enabled: root.enabled; clicked => { root.clicked(); } }
 }
@@ -412,7 +420,7 @@ component DelayLabel inherits Rectangle {
     height: 18px;
     accessible-role: button; accessible-label: @tr("测试此节点延迟"); accessible-enabled: !root.busy;
     accessible-action-default => { if !root.busy { root.test(); } }
-    if (root.value == "未测速" || root.value == "") && root.phase != "running": Image { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; source: root.phase=="queued" ? @image-url("icons/connections.svg") : @image-url("icons/bolt.svg"); colorize: Theme.accent; }
+    if (root.value == "未测速" || root.value == "") && root.phase != "running": Image { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; source: root.phase=="queued" ? @image-url("icons/clock.svg") : @image-url("icons/bolt.svg"); colorize: Theme.accent; }
     if (root.value == "未测速" || root.value == "") && root.phase == "running": TurningIcon { x: root.align-right ? root.width - 16px : 0px; y: 1px; width: 16px; height: 16px; kind: "refresh"; turn: root.turn; colorize: Theme.accent; }
     figure := Text { visible: self.text != ""; x: 0px; y: 0px; width: parent.width; height: parent.height; text: root.value == "未测速" ? "" : I18n.t(root.value); font-size: 11px * Appearance.text-scale; font-weight: 600; color: root.value == "超时" || root.value == "失败" ? #c85858 : #09883c; vertical-alignment: center; horizontal-alignment: root.align-right ? right : left; }
     TouchArea { mouse-cursor:pointer;clicked=>{if !root.busy{root.test();}} }
@@ -449,7 +457,7 @@ component GroupMenuRow inherits Rectangle {
     background: touch.has-hover || root.highlighted ? Theme.selected : transparent;
     accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
     NameLabel { x: 16px; y: 0px; width: parent.width - 56px; height: parent.height; text: root.label; font-size: 15px * Appearance.text-scale; }
-    if root.selected: Image { source: @image-url("icons/check.svg"); x: parent.width - 32px; y: 14px; width: 16px; height: 16px; colorize: Theme.text; }
+    if root.selected: Image { source: @image-url("icons/check-filled.svg"); x: parent.width - 32px; y: 14px; width: 16px; height: 16px; colorize: Theme.text; }
     touch := Press { tint: true; round: 0px; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 component ProxyNode inherits Rectangle {
@@ -1404,10 +1412,13 @@ export component AppWindow inherits Window {
     // What the pages lay out for, without the widening's steps.
     out property <length> side-width: root.narrow ? 0px : root.wide && root.sidebar-expanded ? 220px : 48px;
     // home.dart BottomInsetScope: a page runs on under the floating bar and
-    // scrolls clear of it. One with controls of its own at the foot stays above.
-    property <bool> foot-controls: root.page == 21 || (root.page == 11 && root.app-override-page != "network" && root.app-override-page != "custom" && root.app-override-page != "mitm");
-    property <length> foot: root.narrow && root.floating-bar && !root.foot-controls ? dock.height + 8px : 0px;
-    property <length> dock-room: root.narrow && root.foot == 0px ? dock.height : 0px;
+    // scrolls clear of it.
+    property <length> foot: root.dock-shown && root.floating-bar ? dock.height + 8px : 0px;
+    property <length> dock-room: root.dock-shown && !root.floating-bar ? dock.height : 0px;
+    // home.dart _usesRootNavigator: a page opened from another covers the bar.
+    property <bool> dock-shown: root.narrow && root.at-root;
+    property <float> dock-progress: root.dock-shown ? 1 : 0;
+    animate dock-progress { duration: 300ms; easing: cubic-bezier(0, 0, 0, 1); }
     // v0.9.6 views/navigation.dart and providers/state/navigation.dart.
     // The worker knows which groups are shown even outside the proxy page.
     in property <bool> nav-has-proxies: false;
@@ -1422,13 +1433,13 @@ export component AppWindow inherits Window {
     property <int> usage-slot: root.log-slot + (root.logs-in-bar ? 1 : 0);
     property <int> tools-slot: root.usage-slot + (root.usage-in-bar ? 1 : 0);
     pure function entry-at(i: int) -> NavEntry {
-        if i == 0 { return {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), target: 0}; }
-        if root.nav-has-proxies && i == root.proxy-slot { return {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), target: 1}; }
-        if i == root.profile-slot { return {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), target: 2}; }
-        if root.requests-in-bar && i == root.request-slot { return {label: @tr("请求"), icon: @image-url("icons/connections.svg"), target: 3}; }
-        if root.logs-in-bar && i == root.log-slot { return {label: @tr("日志"), icon: @image-url("icons/logs.svg"), target: 5}; }
-        if root.usage-in-bar && i == root.usage-slot { return {label: @tr("流量统计"), icon: @image-url("icons/data-usage.svg"), target: 31}; }
-        return {label: @tr("工具"), icon: @image-url("icons/tools.svg"), target: 6};
+        if i == 0 { return {label: @tr("仪表盘"), icon: @image-url("icons/dashboard.svg"), filled: @image-url("icons/dashboard-filled.svg"), target: 0}; }
+        if root.nav-has-proxies && i == root.proxy-slot { return {label: @tr("代理"), icon: @image-url("icons/proxies.svg"), filled: @image-url("icons/proxies-filled.svg"), target: 1}; }
+        if i == root.profile-slot { return {label: @tr("配置"), icon: @image-url("icons/profiles.svg"), filled: @image-url("icons/profiles-filled.svg"), target: 2}; }
+        if root.requests-in-bar && i == root.request-slot { return {label: @tr("请求"), icon: @image-url("icons/requests.svg"), filled: @image-url("icons/requests-filled.svg"), target: 3}; }
+        if root.logs-in-bar && i == root.log-slot { return {label: @tr("日志"), icon: @image-url("icons/logs.svg"), filled: @image-url("icons/logs-filled.svg"), target: 5}; }
+        if root.usage-in-bar && i == root.usage-slot { return {label: @tr("流量统计"), icon: @image-url("icons/data-usage.svg"), filled: @image-url("icons/data-usage-filled.svg"), target: 31}; }
+        return {label: @tr("工具"), icon: @image-url("icons/tools.svg"), filled: @image-url("icons/tools-filled.svg"), target: 6};
     }
     out property <[NavEntry]> entries: root.tools-slot == 2 ? [root.entry-at(0), root.entry-at(1), root.entry-at(2)]
         : root.tools-slot == 3 ? [root.entry-at(0), root.entry-at(1), root.entry-at(2), root.entry-at(3)]
@@ -1443,10 +1454,37 @@ export component AppWindow inherits Window {
         if root.is-request(page) && root.requests-in-bar { return root.request-slot; }
         if page == 5 && root.logs-in-bar { return root.log-slot; }
         if (page == 31 || page == 32) && root.usage-in-bar { return root.usage-slot; }
+        if page == 30 && root.tailnet-view-back == 0 { return 0; }
+        if page == 21 && root.is-request(root.mitm-body-back) && root.requests-in-bar { return root.request-slot; }
         return root.tools-slot;
     }
-    property <bool> tools-child: (!root.requests-in-bar && root.is-request(root.page))
-        || (root.page == 5 && !root.logs-in-bar) || root.page == 4;
+    pure function home-of(page: int) -> int { return root.entries[root.tab-of(page)].target; }
+    // Whether the page is a destination itself, with nothing to go back to.
+    property <bool> at-root: root.page == 1 || (root.is-request(root.page) ? root.requests-in-bar : root.home-of(root.page) == root.page);
+    // home.dart keeps a navigator for each destination: one left with a page
+    // open shows it again. The requests keep their segment, in nav-target.
+    property <int> kept-dashboard: 0; property <int> kept-profiles: 2; property <int> kept-usage: 31; property <int> kept-tools: 6;
+    property <string> kept-override: "network";
+    function keep-page() {
+        if root.page == 11 && root.app-override-page != "custom" { root.kept-override = root.app-override-page; }
+        // A body is let go of with its page; its opener stands in for it.
+        note-page(root.page == 21 ? root.mitm-body-back : root.page);
+    }
+    function note-page(page: int) {
+        if root.home-of(page) == 0 { root.kept-dashboard = page; }
+        else if root.home-of(page) == 2 { root.kept-profiles = page; }
+        else if root.home-of(page) == 31 { root.kept-usage = page; }
+        else if root.home-of(page) == 6 { root.kept-tools = page; }
+    }
+    function open-tab(target: int) {
+        if root.home-of(root.page) == target || (target == 3 && root.is-request(root.page)) { return; }
+        if target == 3 { root.go-to(root.nav-target(3)); return; }
+        if target == 2 && root.kept-profiles == 11 { root.app-override-page = "custom"; root.go-to(11); return; }
+        if target == 6 && root.kept-tools == 11 { root.app-override-page = root.kept-override; root.go-to(11); return; }
+        root.back-to(target, target == 0 ? root.kept-dashboard : target == 2 ? root.kept-profiles : target == 31 ? root.kept-usage : target == 6 ? root.kept-tools : target);
+    }
+    // The kept page, if it still belongs there.
+    function back-to(target: int, kept: int) { root.go-to(root.home-of(kept) == target ? kept : target); }
     // home.dart _toPage: between two tabs of a narrow window the new page
     // slides or fades over a picture of the old one.
     callback window-shot() -> image;
@@ -1502,7 +1540,9 @@ export component AppWindow inherits Window {
     callback profile-order-move(int,int);
     callback profile-order-save;
     in-out property <int> page: 0;
+    changed app-override-page => { root.keep-page(); }
     changed page => {
+        root.keep-page();
         Sheets.nested = "";
         root.search = ""; root.proxy-search-open = false;
         if root.page==root.mitm-body-back && root.mitm-sheet-resume && root.mitm-sheet-id!="" {
@@ -1739,7 +1779,7 @@ export component AppWindow inherits Window {
     Timer {interval:1ms;running:root.request-detail-pending;triggered=>{root.request-detail-pending=false;request-detail-popup.show();}}
     request-detail-popup := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
         SheetFrame { name: "request-detail-popup"; fill: Theme.card; dismiss => { Sheets.leave(self.name); } closed => { request-detail-popup.close(); }VerticalLayout {padding:20px;spacing:12px;
-            HorizontalLayout {Heading {text:@tr("连接详情");}Rectangle {horizontal-stretch:1;}IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭详情");clicked=>{Sheets.leave("request-detail-popup");}}}
+            HorizontalLayout {Heading {text:@tr("连接详情");}Rectangle {horizontal-stretch:1;}IconAction {icon:@image-url("icons/close-filled.svg");label:@tr("关闭详情");clicked=>{Sheets.leave("request-detail-popup");}}}
             TextEdit {text:root.request-overview;read-only:true;vertical-stretch:1;font-size: 13px * Appearance.text-scale;}
         }}
         BannerLayer { }
@@ -2300,7 +2340,7 @@ export component AppWindow inherits Window {
             closed => { slot-sheet.close(); if !CardSort.slot-services && Dash.shown-count != 0 { Dash.shown-count = 0; Dash.watch(); } }
             VerticalLayout { padding: 16px; spacing: 16px; alignment: start;
                 HorizontalLayout { spacing: 8px; Heading { text: @tr("替换「{}」", CardSort.label(CardSort.slots[root.slot-sheet-index])); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("slot-sheet"); } } }
+                    IconAction { icon: @image-url("icons/close-filled.svg"); label: @tr("关闭"); clicked => { Sheets.leave("slot-sheet"); } } }
                 cells := Rectangle {
                     property <int> columns: self.width >= 240px * 2 + root.dashboard-gap ? 2 : 1;
                     property <length> cell: (self.width - root.dashboard-gap * (self.columns - 1)) / self.columns;
@@ -2323,8 +2363,8 @@ export component AppWindow inherits Window {
         SheetFrame { name: "log-detail"; fill: Theme.page; dismiss => { Sheets.leave(self.name); } closed => { root.log-event("detail-closed", ""); log-detail-popup.close(); }
             VerticalLayout { padding: 16px; spacing: 16px;
                 HorizontalLayout { spacing: 8px; Heading { text: @tr("日志详情"); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                    IconAction { icon: @image-url("icons/copy.svg"); label: @tr("复制"); clicked => { root.log-event("copy", root.log-selected); } }
-                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("log-detail"); } } }
+                    IconAction { icon: @image-url("icons/copy-filled.svg"); label: @tr("复制"); clicked => { root.log-event("copy", root.log-selected); } }
+                    IconAction { icon: @image-url("icons/close-filled.svg"); label: @tr("关闭"); clicked => { Sheets.leave("log-detail"); } } }
                 Flickable { vertical-stretch: 1; viewport-height: log-detail-body.preferred-height + 20px;
                     log-detail-body := LogDetailView { width: parent.width; detail: root.log-detail; } }
             }
@@ -2337,7 +2377,7 @@ export component AppWindow inherits Window {
         SheetFrame { name: "memory-settings"; fill: Theme.page; dismiss => { Sheets.leave(self.name); } closed => { memory-settings.close(); }
             VerticalLayout { padding: 16px; spacing: 16px; alignment: start;
                 HorizontalLayout { spacing: 8px; Heading { text: @tr("内存卡设置"); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("memory-settings"); } } }
+                    IconAction { icon: @image-url("icons/close-filled.svg"); label: @tr("关闭"); clicked => { Sheets.leave("memory-settings"); } } }
                 for option in [{trend: false, title: @tr("分布")}, {trend: true, title: @tr("趋势")}]: Rectangle {
                     property <bool> selected: Dash.memory-trend == option.trend;
                     height: root.dashboard-mobile ? face.preferred-height : root.dashboard-middle;
@@ -2346,7 +2386,7 @@ export component AppWindow inherits Window {
                     accessible-role: button; accessible-label: option.title; accessible-checked: self.selected;
                     accessible-action-default => { Dash.tool("dashboard-memory-trend", option.trend ? "true" : "false", "", ""); }
                     if self.selected: Rectangle { x: parent.width - 12px - 24px; y: 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.accent;
-                        Image { x: 5px; y: 5px; width: 14px; height: 14px; source: @image-url("icons/check.svg"); colorize: Theme.on-accent; } }
+                        Image { x: 5px; y: 5px; width: 14px; height: 14px; source: @image-url("icons/check-filled.svg"); colorize: Theme.on-accent; } }
                 }
             }
         }
@@ -2358,7 +2398,7 @@ export component AppWindow inherits Window {
             Flickable { width: 100%; height: 100%; viewport-height: status-body.preferred-height;
             status-body := VerticalLayout { width: parent.width; padding: 16px; spacing: 16px; alignment: start;
                 HorizontalLayout { spacing: 8px; Heading { text: @tr("状态卡设置"); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                    IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("status-settings"); } } }
+                    IconAction { icon: @image-url("icons/close-filled.svg"); label: @tr("关闭"); clicked => { Sheets.leave("status-settings"); } } }
                 VerticalLayout { spacing: 6px;
                     Rectangle { background: Theme.card; border-radius: 16px; height: 56px;
                         SwitchRow { label: @tr("出口 IP 检测"); checked: Dash.status-exit; toggled => { Dash.tool("dashboard-status", "exit", Dash.status-exit ? "false" : "true", ""); } } }
@@ -2374,7 +2414,7 @@ export component AppWindow inherits Window {
                     accessible-role: button; accessible-label: option.title; accessible-checked: self.selected;
                     accessible-action-default => { Dash.tool("dashboard-status", "style", option.classic ? "classic" : "bloom", ""); }
                     if self.selected: Rectangle { x: parent.width - 12px - 24px; y: 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.accent;
-                        Image { x: 5px; y: 5px; width: 14px; height: 14px; source: @image-url("icons/check.svg"); colorize: Theme.on-accent; } }
+                        Image { x: 5px; y: 5px; width: 14px; height: 14px; source: @image-url("icons/check-filled.svg"); colorize: Theme.on-accent; } }
                 }
             }
             }
@@ -2394,7 +2434,7 @@ export component AppWindow inherits Window {
                 Text { text: @tr("自定义颜色"); color: Theme.text; font-size: 17px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
                 Rectangle { width: 32px; height: 32px; border-radius: 16px; background: root.theme-draft-valid ? Theme.accent : Theme.side; opacity: root.theme-draft-valid ? 1 : 0.5;
                     accessible-role: button; accessible-label: @tr("确定");
-                    Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: root.theme-draft-valid ? Theme.on-accent : Theme.muted; }
+                    Image { x: 7px; y: 7px; width: 18px; height: 18px; source: @image-url("icons/check-filled.svg"); colorize: root.theme-draft-valid ? Theme.on-accent : Theme.muted; }
                     Press { round: parent.border-radius; filled: root.theme-draft-valid; mouse-cursor: pointer; enabled: root.theme-draft-valid; clicked => {
                         Sheets.leave("theme-color-sheet");
                         if root.theme-editing == "" { root.tool-action("appearance", "primary-color-add", root.theme-draft, "", ""); } else { root.tool-action("appearance", "primary-color-edit", root.theme-editing + " " + root.theme-draft, "", ""); }
@@ -2761,7 +2801,6 @@ export component AppWindow inherits Window {
         root.go-to(11);
     }
     property <string> override-title: root.app-override-page == "network" ? @tr("网络") : root.app-override-page == "dns" ? "DNS" : root.app-override-page == "tun" ? @tr("虚拟网卡") : root.app-override-page == "general" ? @tr("内核") : root.app-override-page == "custom" ? @tr("配置资源") : @tr("YAML 覆写");
-    property <string> override-back-label: root.app-override-page == "tun" ? @tr("返回网络") : root.app-override-page == "general" || root.app-override-page == "yaml" ? @tr("返回常规") : root.app-override-page == "custom" ? @tr("返回配置") : @tr("返回工具");
     function override-back() {
         if root.app-override-page == "tun" { root.open-override("network"); }
         else if root.app-override-page == "general" || root.app-override-page == "yaml" { root.go-to(9); }
@@ -2826,7 +2865,7 @@ export component AppWindow inherits Window {
         entries: root.entries; current: root.tab-of(root.page); pinned: root.window-pinned; connected: root.connected; version: root.app-version;
         toggle => { if root.wide { root.sidebar-expanded = !root.sidebar-expanded; root.tool-action("appearance", "sidebar-expanded", root.sidebar-expanded ? "true" : "false", "", ""); } else { root.side-over = true; } }
         pin => { root.window-pinned = !root.window-pinned; }
-        chosen(target) => { root.go-to(root.nav-target(target)); }
+        chosen(target) => { root.open-tab(target); }
     }
     Rectangle { background: Theme.page; x: root.narrow ? 0px : side.width; y: 0px; width: root.width - self.x; height: root.height - root.dock-room; clip: true;
         if root.narrow: IconAction { x: parent.width - 40px; y: 4px; tonal: false; icon: root.window-pinned ? @image-url("icons/pin-filled.svg") : @image-url("icons/pin.svg"); label: root.window-pinned ? @tr("取消置顶") : @tr("窗口置顶"); clicked => { root.window-pinned = !root.window-pinned; } }
@@ -2835,25 +2874,17 @@ export component AppWindow inherits Window {
             padding: 16px; padding-top: root.narrow ? 8px : root.page == 1 ? 16px : 26px; padding-bottom: root.page == 1 || root.foot > 0px ? 0px : 16px; spacing: root.page == 1 ? 24px : 14px;
             page-head := HorizontalLayout {
                 height: 44px; spacing: 10px;
-                if root.page == 18 || root.page == 20 || root.page == 23 || root.page == 29: Action { label: @tr("返回工具"); clicked => { root.go-to(6); } }
-                if root.page == 11: Action { label: root.override-back-label; clicked => { root.override-back(); } }
-                if root.page == 30: Action { label: root.tailnet-view-back == 29 ? @tr("返回 Tailscale 设置") : @tr("返回"); clicked => { root.go-to(root.tailnet-view-back); } }
-                if root.page == 32: Action { label: @tr("返回"); clicked => { Usage.action("all-close", ""); root.go-to(31); } }
-                if root.page == 25 || root.page == 26 || root.page == 27: Action { label: @tr("返回常规"); clicked => { root.ua-sorting = false; root.hosts-sorting = false; root.go-to(9); } }
-                if root.page == 22: Action { label: @tr("返回选项"); clicked => { root.go-to(18); } }
-                if root.page == 19: Action { label: @tr("返回抓包"); clicked => { root.go-to(22); } }
-                if root.page == 21: Action {label:root.mitm-body-back==19 ? @tr("返回交换记录") : @tr("返回请求");clicked=>{root.go-to(root.mitm-body-back);}}
-                if root.tools-child: IconAction { label: @tr("返回工具"); icon: @image-url("icons/chevron-left.svg"); tonal: false; clicked => { root.go-to(6); } }
-                if root.page >= 7 && root.page != 11 && root.page != 15 && root.page != 16 && root.page != 24 && root.page != 18 && root.page != 19 && root.page != 20 && root.page != 21 && root.page != 22 && root.page != 23 && root.page != 25 && root.page != 26 && root.page != 27 && root.page != 29 && root.page != 30 && root.page != 32 && !(root.page == 31 && root.usage-in-bar): Action { label: root.page == 16 ? @tr("返回请求") : @tr("返回工具"); clicked => { root.page = root.page == 16 ? 3 : 6; root.navigate(root.page); } }
+                // glyphs.dart backFor: the arrow, on Windows.
+                if !root.at-root: VerticalLayout { alignment: center; IconAction { tonal: false; icon: @image-url("icons/arrow-back-filled.svg"); label: @tr("返回"); clicked => { root.step-back(); } } }
                 if !(root.page == 1 && root.proxy-search-open) && !(root.page==5 && root.log-search-open) && root.page!=3 && root.page!=15 && root.page!=16 && root.page!=24: Text { text: root.page == 0 && CardSort.editing ? @tr("编辑仪表盘") : [@tr("仪表盘"), @tr("代理"), @tr("配置"), @tr("运行中"), @tr("规则"), @tr("日志"), @tr("工具"), @tr("内核连接"), @tr("主题"), @tr("常规"), @tr("备份与恢复"), root.override-title, @tr("资源"), @tr("关于"), @tr("免责声明"), @tr("最近请求"), @tr("DNS 查询"),@tr("快捷键管理"),@tr("选项"),@tr("MITM 交换"),@tr("MITM 模块"),root.mitm-body-mode==0 ? @tr("十六进制") : @tr("查看正文"),@tr("抓包"),@tr("主机名"),@tr("请求"),@tr("用户代理"),"Hosts",@tr("按需运行"),@tr("开发者模式"),@tr("Tailscale 设置"),"Tailscale",@tr("流量统计"),Usage.all-title][root.page]; font-size: 24px * Appearance.text-scale; font-weight: 650; color: Theme.text; vertical-alignment: center; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Text {text:@tr("请求");font-size: 24px * Appearance.text-scale;font-weight:650;color:Theme.text;vertical-alignment:center;}
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open: ProxySearchBox {placeholder:(root.page==3 || root.page==15) && root.request-table-style ? @tr("搜索进程、目标、规则或出口") : root.page==24 ? @tr("搜索，或 host: path: method: status:") : root.page==16 ? @tr("搜索，或 domain: type: initiator: upstream:") : @tr("搜索，或 host: app: exit: rule: net: ip:");text <=> root.request-query;edited(value)=>{if root.page==16 {root.dns-event("search",value,"");}else if root.page==24 {root.http-event("search",value,"");}else if root.request-table-style {root.request-event("search",value,"",0);}else{root.conn-event("search",value,"");}}closed=>{root.close-request-search();}}
                 if !(root.page == 1 && root.proxy-search-open) && !((root.page==3 || root.page==15 || root.page==16 || root.page==24) && root.request-search-open): Rectangle { horizontal-stretch: 1; }
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
-                    if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search.svg");label:@tr("搜索请求");clicked=>{root.request-search-open=true;}}
+                    if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search-filled.svg");label:@tr("搜索请求");clicked=>{root.request-search-open=true;}}
                 }}
                 if root.page==3 || root.page==15 || root.page==16 || (root.page==24 && root.mitm-enabled): Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
-                    Image {source:@image-url("icons/ellipsis.svg");width:24px;height:24px;x:10px;y:10px;colorize:Theme.text;}
+                    Image {source:@image-url("icons/ellipsis-filled.svg");width:24px;height:24px;x:10px;y:10px;colorize:Theme.text;}
                     // _buildMenuItems: the HTTP capture section while decryption is on,
                     // then the segment's own item.
                     request-menu := PopupWindow {x:-236px;y:48px;width:280px;height:menu-body.preferred-height;close-policy:close-on-click-outside;
@@ -2906,9 +2937,9 @@ export component AppWindow inherits Window {
                 }
                 if root.page==5: HorizontalLayout {spacing:8px;
                     if root.log-search-open: ProxySearchBox {text <=> root.log-query;placeholder:@tr("搜索日志消息或级别");edited(value)=>{root.log-event("search",value);}closed=>{root.log-query="";root.log-search-open=false;root.log-event("search","");}}
-                    if !root.log-search-open: IconAction {icon:@image-url("icons/search.svg");label:@tr("搜索日志");clicked=>{root.log-search-open=true;}}
+                    if !root.log-search-open: IconAction {icon:@image-url("icons/search-filled.svg");label:@tr("搜索日志");clicked=>{root.log-search-open=true;}}
                     // logs.dart _buildMenuItems: 导出日志, then 日志级别's options.
-                    IconAction {icon:@image-url("icons/ellipsis.svg");label:@tr("更多");clicked=>{log-menu.show();}
+                    IconAction {icon:@image-url("icons/ellipsis-filled.svg");label:@tr("更多");clicked=>{log-menu.show();}
                         log-menu := PopupWindow {x:-236px;y:42px;width:280px;height:log-menu-body.preferred-height;close-policy:close-on-click-outside;
                             Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                                 log-menu-body := VerticalLayout {padding:8px;
@@ -2927,13 +2958,13 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    IconAction {icon:@image-url("icons/broom.svg");label:@tr("清空日志");clicked=>{root.log-event("clear","");root.action("clear-logs");}}
+                    IconAction {icon:@image-url("icons/broom-filled.svg");label:@tr("清空日志");clicked=>{root.log-event("clear","");root.action("clear-logs");}}
                 }
                 if root.page == 1 && root.proxy-search-open: ProxySearchBox { text <=> root.search; edited(value) => { root.search-changed(value); } closed => { root.proxy-search-open = false; root.search = ""; root.search-changed(""); } }
 
                 if root.page == 1: Rectangle { width: root.proxy-search-open ? 44px : 88px; height: 44px; border-radius: 22px; background: Theme.card;
                     HorizontalLayout { padding: 4px; spacing: 8px;
-                        if !root.proxy-search-open: IconAction { tonal: false; icon: @image-url("icons/search.svg"); label: root.proxy-search-open ? @tr("关闭搜索") : @tr("搜索代理"); clicked => { root.proxy-search-open = !root.proxy-search-open; if !root.proxy-search-open { root.search = ""; root.search-changed(""); } } }
+                        if !root.proxy-search-open: IconAction { tonal: false; icon: @image-url("icons/search-filled.svg"); label: root.proxy-search-open ? @tr("关闭搜索") : @tr("搜索代理"); clicked => { root.proxy-search-open = !root.proxy-search-open; if !root.proxy-search-open { root.search = ""; root.search-changed(""); } } }
                         IconAction { tonal: false; icon:@image-url("icons/bolt-filled.svg"); spinning:root.group-testing; label:root.group-testing ? @tr("正在测试本组延迟") : @tr("测试本组延迟"); enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!=""; clicked => { root.tool-action("group-test", root.selected-group, "", "", ""); } }
                     }
                 }
@@ -2963,33 +2994,33 @@ export component AppWindow inherits Window {
                     }
                     Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.proxy-menu-section = ""; proxy-menu.show(); } }
                 }
-                if root.page == 12: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/refresh.svg");label:@tr("更新");enabled:!root.busy && !root.resource-busy;clicked=>{root.tool-action("update-resources","","","","");}}
+                if root.page == 12: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/sync-filled.svg");label:@tr("更新");enabled:!root.busy && !root.resource-busy;clicked=>{root.tool-action("update-resources","","","","");}}
                 if root.page == 2: Rectangle {width:132px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
-                    IconAction {tonal:false;icon:@image-url("icons/refresh.svg");label:@tr("更新全部订阅");enabled:!root.busy && root.profiles.length>0;clicked=>{root.action("update-profiles");}}
-                    IconAction {tonal:false;icon:@image-url("icons/sort.svg");label:@tr("配置排序");enabled:!root.busy && root.profiles.length>1;clicked=>{root.reorder-profiles=root.profiles;profile-sort.show();}}
+                    IconAction {tonal:false;icon:@image-url("icons/sync-filled.svg");label:@tr("更新全部订阅");enabled:!root.busy && root.profiles.length>0;clicked=>{root.action("update-profiles");}}
+                    IconAction {tonal:false;icon:@image-url("icons/sort-filled.svg");label:@tr("配置排序");enabled:!root.busy && root.profiles.length>1;clicked=>{root.reorder-profiles=root.profiles;profile-sort.show();}}
                     // profiles.dart _buildActions (8fbbe3a): the profile resources.
-                    IconAction {tonal:false;icon:@image-url("icons/resource-box.svg");label:@tr("配置资源");clicked=>{root.open-override("custom");}}
+                    IconAction {tonal:false;icon:@image-url("icons/resource-box-filled.svg");label:@tr("配置资源");clicked=>{root.open-override("custom");}}
                 }}
-                if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add.svg");label:@tr("添加配置");clicked=>{root.open-profile-add-menu();}}
+                if root.page == 2: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/add-filled.svg");label:@tr("添加配置");clicked=>{root.open-profile-add-menu();}}
 
                 if root.busy && root.page != 1 && root.page!=3 && root.page!=15: Caption { text: @tr("处理中…"); vertical-alignment: center; }
                 // LiveStatusButton: the core's phase; a running core alone
                 // leaves a check. It opens the status card.
-                if root.page == 0 && CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/check.svg");label:@tr("完成");clicked=>{CardSort.done();}}
+                if root.page == 0 && CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/check-filled.svg");label:@tr("完成");clicked=>{CardSort.done();}}
                 if root.page == 0 && !CardSort.editing: Rectangle { width:root.live-pill-text != "" ? 50px + pill-text.preferred-width : 44px; height:44px; border-radius:22px; accessible-role:button; accessible-label:@tr("实时状态"); accessible-value:root.live-pill-text;
                     background: root.live-top == "tailnet" ? Theme.accent : root.live-top == "consent" ? LiveColors.warning-container : root.live-top == "stopped" ? LiveColors.error-container : root.live-top == "starting" || root.live-top == "downloading" ? Theme.accent : LiveColors.success-container;
-                    if root.live-top == "consent": Image { source:@image-url("icons/puzzle.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
+                    if root.live-top == "consent": Image { source:@image-url("icons/puzzle-filled.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
                     // TailnetLiveStatus.pillOf / pillBadgeOf: the computer, and the
                     // phase's badge on the button's corner.
-                    if root.live-top == "tailnet": Image { source:@image-url("icons/computer.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
+                    if root.live-top == "tailnet": Image { source:@image-url("icons/computer-filled.svg"); colorize:root.live-pill-color; width:22px; height:22px; x:11px; y:11px; }
                     if root.live-top == "tailnet": TailnetBadge { width:44px; height:44px; phase:root.tailnet-phase; ring:Theme.page; }
                     if root.live-top == "starting": TurningIcon { kind:"spinner"; colorize:white; width:20px; height:20px; x:12px; y:12px; turn:root.core-turn; }
                     if root.live-top == "downloading": Image { source:root.update-ring(max(0, root.update-percent) / 100, white, #ffffff60); width:24px; height:24px; x:10px; y:10px; }
-                    if root.live-top == "stopped" || root.live-top == "running" || root.live-top == "ready": Image { source:root.live-top == "stopped" ? @image-url("icons/error.svg") : @image-url("icons/check.svg"); colorize:root.live-pill-color; width:24px; height:24px; x:10px; y:10px; }
+                    if root.live-top == "stopped" || root.live-top == "running" || root.live-top == "ready": Image { source:root.live-top == "stopped" ? @image-url("icons/error-filled.svg") : @image-url("icons/check-filled.svg"); colorize:root.live-pill-color; width:24px; height:24px; x:10px; y:10px; }
                     pill-text := Text { x:38px; height:parent.height; text:root.live-pill-text; vertical-alignment:center; font-weight:600; color:root.live-pill-color; }
                     Press { round: parent.border-radius; filled: root.live-top == "tailnet" || root.live-top == "starting"; mouse-cursor:pointer; clicked => { root.live-asking = false; root.live-front = 0; root.open-live-status(); } }
                 }
-                if root.page == 0 && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
+                if root.page == 0 && !CardSort.editing: IconAction {width:44px;height:44px;border-radius:22px;icon:@image-url("icons/edit-filled.svg");label:@tr("编辑仪表盘");clicked=>{CardSort.editing=true;}}
             }
             if root.page == 4: HorizontalLayout {
                 spacing: 8px;
@@ -3180,8 +3211,8 @@ export component AppWindow inherits Window {
                             Caption {text:I18n.t(profile.state!="" ? profile.state : profile.subtitle);font-size: 12px * Appearance.text-scale;overflow:elide;color:profile.updating ? Theme.accent : profile.state!="" ? #c85858 : Theme.muted;}
                         }
                         Caption {x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? @tr("更新中…") : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size: 12px * Appearance.text-scale;overflow:elide;}
-                        if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check.svg");x:5px;y:5px;width:14px;height:14px;colorize:Theme.on-accent;}}
-                        if card-touch.has-hover: IconAction {x:parent.width - 36px;y:2px;width:32px;height:28px;icon:@image-url("icons/ellipsis.svg");label:@tr("配置操作（也可右键）");clicked=>{root.profile-menu-more=false;profile-actions.show();}}
+                        if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check-filled.svg");x:5px;y:5px;width:14px;height:14px;colorize:Theme.on-accent;}}
+                        if card-touch.has-hover: IconAction {x:parent.width - 36px;y:2px;width:32px;height:28px;icon:@image-url("icons/ellipsis-filled.svg");label:@tr("配置操作（也可右键）");clicked=>{root.profile-menu-more=false;profile-actions.show();}}
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
                             Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
                                 if !root.profile-menu-more: VerticalLayout {spacing:0px;
@@ -3373,41 +3404,41 @@ export component AppWindow inherits Window {
                     width: tools-scroll.visible-width; min-width: 0px; alignment: start;
                     padding-bottom: root.foot + 20px;
                     ListSection { view-width: root.width; at-top: true;
-                        if !root.requests-in-bar: ListRow { view-width: root.width; first: true; glyph: @image-url("icons/connections.svg"); tone: 0; label: @tr("请求"); clicked => { root.go-to(root.nav-target(3)); } }
-                        ListRow { view-width: root.width; first: root.requests-in-bar; glyph: @image-url("icons/rules.svg"); tone: 2; label:@tr("规则");clicked=>{root.go-to(4);}}
-                        if root.narrow && root.open-logs: ListRow { view-width: root.width; glyph: @image-url("icons/logs.svg"); tone: 3; label:@tr("日志");clicked=>{root.go-to(5);}}
-                        if !root.usage-in-bar: ListRow { view-width: root.width; glyph: @image-url("icons/data-usage.svg"); tone: 1; label: @tr("流量统计"); clicked => { root.go-to(31); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); tone: 0; label: @tr("DNS 查询"); clicked => { root.go-to(16); } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/resources.svg"); tone: 1; label: @tr("资源"); clicked => { root.go-to(12); } }
+                        if !root.requests-in-bar: ListRow { view-width: root.width; first: true; glyph: @image-url("icons/requests.svg"); glyph-filled: @image-url("icons/requests-filled.svg"); tone: 0; label: @tr("请求"); clicked => { root.go-to(root.nav-target(3)); } }
+                        ListRow { view-width: root.width; first: root.requests-in-bar; glyph: @image-url("icons/rules.svg"); glyph-filled: @image-url("icons/rules-filled.svg"); tone: 2; label:@tr("规则");clicked=>{root.go-to(4);}}
+                        if root.narrow && root.open-logs: ListRow { view-width: root.width; glyph: @image-url("icons/logs.svg"); glyph-filled: @image-url("icons/logs-filled.svg"); tone: 3; label:@tr("日志");clicked=>{root.go-to(5);}}
+                        if !root.usage-in-bar: ListRow { view-width: root.width; glyph: @image-url("icons/data-usage.svg"); glyph-filled: @image-url("icons/data-usage-filled.svg"); tone: 1; label: @tr("流量统计"); clicked => { root.go-to(31); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); glyph-filled: @image-url("icons/dns-filled.svg"); tone: 0; label: @tr("DNS 查询"); clicked => { root.go-to(16); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/resources.svg"); glyph-filled: @image-url("icons/resources-filled.svg"); tone: 1; label: @tr("资源"); clicked => { root.go-to(12); } }
                     }
                     // tools.dart _getCoreList (v0.9.7).
                     ListSection { view-width: root.width; title: @tr("核心");
-                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/key.svg"); tone: 2; label: @tr("网络"); clicked => { root.open-override("network"); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); tone: 0; label: "DNS"; clicked => { root.open-override("dns"); } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/computer.svg"); tone: 0; label: "Tailscale"; clicked => { if !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.go-to(29); } } }
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/key.svg"); glyph-filled: @image-url("icons/key-filled.svg"); tone: 2; label: @tr("网络"); clicked => { root.open-override("network"); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/dns.svg"); glyph-filled: @image-url("icons/dns-filled.svg"); tone: 0; label: "DNS"; clicked => { root.open-override("dns"); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/computer.svg"); glyph-filled: @image-url("icons/computer-filled.svg"); tone: 0; label: "Tailscale"; clicked => { if !root.busy { root.tool-action("tailscale", "targets", "", "", ""); root.go-to(29); } } }
                     }
                     // mitm.dart MitmSection.
                     ListSection { view-width: root.width; title: "MITM";
-                        ListRow { view-width: root.width; first: true; toggle: true; glyph: @image-url("icons/lock-open.svg"); tone: 3; label: @tr("HTTPS 解密"); checked: root.mitm-enabled; enabled: !root.busy && (root.mitm-by-core || root.mitm-enabled); clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/certificate.svg"); tone: 2; label: @tr("证书"); subtitle: root.mitm-certificate-status; enabled: !root.busy; clicked => { if root.mitm-fingerprint == "" { root.open-mitm-generate-confirm(); } else { root.open-mitm-certificate(); } } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/puzzle.svg"); tone: 1; label: @tr("模块"); subtitle: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/target.svg"); tone: 0; label: @tr("主机名"); subtitle: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.go-to(23); } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/sliders.svg"); tone: 2; label: @tr("选项"); clicked => { root.go-to(18); } }
+                        ListRow { view-width: root.width; first: true; toggle: true; glyph: @image-url("icons/lock-open.svg"); glyph-filled: @image-url("icons/lock-open-filled.svg"); tone: 3; label: @tr("HTTPS 解密"); checked: root.mitm-enabled; enabled: !root.busy && (root.mitm-by-core || root.mitm-enabled); clicked => { if root.mitm-enabled { root.tool-action("mitm-enable", "false", "", "", ""); } else { root.open-mitm-enable-confirm(); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/certificate.svg"); glyph-filled: @image-url("icons/certificate-filled.svg"); tone: 2; label: @tr("证书"); subtitle: root.mitm-certificate-status; enabled: !root.busy; clicked => { if root.mitm-fingerprint == "" { root.open-mitm-generate-confirm(); } else { root.open-mitm-certificate(); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/puzzle.svg"); glyph-filled: @image-url("icons/puzzle-filled.svg"); tone: 1; label: @tr("模块"); subtitle: @tr("{} 项", root.mitm-module-rows.length); clicked => { root.go-to(20); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/target.svg"); glyph-filled: @image-url("icons/target-filled.svg"); tone: 0; label: @tr("主机名"); subtitle: root.mitm-host-count == 0 ? @tr("无") : @tr("{} 项", root.mitm-host-count); clicked => { root.go-to(23); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/sliders.svg"); glyph-filled: @image-url("icons/sliders-filled.svg"); tone: 2; label: @tr("选项"); clicked => { root.go-to(18); } }
                     }
                     // Upstream always runs Concord; the other cores cannot decrypt.
                     if !root.mitm-by-core: ListFooter { view-width: root.width; text: @tr("HTTPS 解密需要由本程序启动的 Concord 内核，当前内核不会解密或抓包。解密开关开启时，模块的规则、DNS 与 Hosts 仍会应用。"); }
                     ListSection { view-width: root.width; title: @tr("设置");
-                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/language.svg"); tone: 2; label: @tr("语言"); value: root.locale-label(root.locale); clicked => { root.locale-anchor = self.absolute-position.y + self.height / 2; locale-popup.show(); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/paintbrush.svg"); tone: 2; label: @tr("主题"); clicked => { root.go-to(8); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/keyboard.svg"); tone: 2; label: @tr("快捷键管理"); clicked => { root.go-to(17); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/backup-restore.svg"); tone: 1; label: @tr("备份与恢复"); clicked => { root.go-to(10); root.tool-action("dav-ping","","","",""); } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/settings.svg"); tone: 2; label: @tr("常规"); clicked => { root.go-to(9); } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/cpu.svg"); tone: 2; label: @tr("内核连接"); clicked => { root.go-to(7); } }
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/language.svg"); glyph-filled: @image-url("icons/language-filled.svg"); tone: 2; label: @tr("语言"); value: root.locale-label(root.locale); clicked => { root.locale-anchor = self.absolute-position.y + self.height / 2; locale-popup.show(); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/paintbrush.svg"); glyph-filled: @image-url("icons/paintbrush-filled.svg"); tone: 2; label: @tr("主题"); clicked => { root.go-to(8); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/keyboard.svg"); glyph-filled: @image-url("icons/keyboard-filled.svg"); tone: 2; label: @tr("快捷键管理"); clicked => { root.go-to(17); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/backup-restore.svg"); glyph-filled: @image-url("icons/backup-restore-filled.svg"); tone: 1; label: @tr("备份与恢复"); clicked => { root.go-to(10); root.tool-action("dav-ping","","","",""); } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/settings.svg"); glyph-filled: @image-url("icons/settings-filled.svg"); tone: 2; label: @tr("常规"); clicked => { root.go-to(9); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/cpu.svg"); glyph-filled: @image-url("icons/cpu-filled.svg"); tone: 2; label: @tr("内核连接"); clicked => { root.go-to(7); } }
                     }
                     ListSection { view-width: root.width; title: @tr("其他");
-                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/gavel.svg"); tone: 3; label: @tr("免责声明"); clicked => { root.go-to(14); } }
-                        if root.developer-mode: ListRow { view-width: root.width; glyph: @image-url("icons/cpu.svg"); tone: 2; label: @tr("开发者模式"); clicked => { root.go-to(28); } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/info.svg"); tone: 3; label: @tr("关于"); clicked => { root.go-to(13); } }
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/gavel.svg"); glyph-filled: @image-url("icons/gavel-filled.svg"); tone: 3; label: @tr("免责声明"); clicked => { root.go-to(14); } }
+                        if root.developer-mode: ListRow { view-width: root.width; glyph: @image-url("icons/cpu.svg"); glyph-filled: @image-url("icons/cpu-filled.svg"); tone: 2; label: @tr("开发者模式"); clicked => { root.go-to(28); } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/info.svg"); glyph-filled: @image-url("icons/info-filled.svg"); tone: 3; label: @tr("关于"); clicked => { root.go-to(13); } }
                     }
                 }
             }
@@ -3661,14 +3692,14 @@ export component AppWindow inherits Window {
             if root.page == 25: VerticalLayout { spacing: 12px;
                 HorizontalLayout { height: 40px; spacing: 8px;
                     Rectangle { horizontal-stretch: 1; }
-                    if root.ua-entries.length > 1: IconAction { y: 2px; icon: root.ua-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
-                    IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; root.open-ua-entry(); } }
+                    if root.ua-entries.length > 1: IconAction { y: 2px; icon: root.ua-sorting ? @image-url("icons/sort-done-filled.svg") : @image-url("icons/sort-filled.svg"); label: @tr("排序"); tonal: !root.ua-sorting; clicked => { root.ua-sorting = !root.ua-sorting; } }
+                    IconAction { y: 2px; icon: @image-url("icons/add-filled.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.ua-edit-old = ""; root.ua-edit-value = ""; root.ua-error = ""; root.open-ua-entry(); } }
                 }
                 Rectangle {z:1;vertical-stretch:1;ua-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: ua-scroll.visible-width; alignment: start;
                     Rectangle { height: 58px;
                         Rectangle { y: 3px; height: 52px; border-radius: 16px; background: root.ua-selected == "" ? Theme.selected : ua-default-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
-                                Rectangle { width: 24px; if root.ua-selected == "": Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
+                                Rectangle { width: 24px; if root.ua-selected == "": Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check-filled.svg"); colorize: Theme.accent; } }
                                 Text { text: @tr("默认"); color: Theme.text; font-size: 15px * Appearance.text-scale; vertical-alignment: center; horizontal-stretch: 1; }
                             }
                             ua-default-touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.tool-action("requests","select","","",""); } }
@@ -3677,7 +3708,7 @@ export component AppWindow inherits Window {
                     for ua[index] in root.ua-entries: Rectangle { height: max(58px, min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale) + 30px);
                         Rectangle { y: 3px + DragSort.shift("user-agents", index);animate y {duration:DragSort.glide("user-agents",index);easing:ease-in-out;} height: parent.height - 6px; border-radius: 16px; background: ua == root.ua-selected ? Theme.selected : ua-touch.has-hover ? Theme.side : Theme.card; border-width: 1px; border-color: Theme.border;
                             HorizontalLayout { padding-left: 14px; padding-right: 8px; spacing: 10px;
-                                Rectangle { width: 24px; if ua == root.ua-selected: Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check.svg"); colorize: Theme.accent; } }
+                                Rectangle { width: 24px; if ua == root.ua-selected: Image { y: (parent.height - 20px) / 2; width: 20px; height: 20px; source: @image-url("icons/check-filled.svg"); colorize: Theme.accent; } }
                                 VerticalLayout { horizontal-stretch: 1; alignment: center; Rectangle { clip: true; height: min(ua-text.preferred-height, 2 * 21px * Appearance.text-scale); ua-text := Text { y: 0px; width: parent.width; text: ua; color: Theme.text; font-size: 15px * Appearance.text-scale; wrap: word-wrap; } } }
                                 if root.ua-sorting: SortHandle { list: "user-agents"; index: index; count: root.ua-entries.length; step: parent.height + 6px; key: ua; reach: self.x; enabled: !root.busy; tint: Theme.muted; accent: Theme.accent; moved(to) => { root.tool-action("requests","move",index + " " + to,"",""); } }
                                 if !root.ua-sorting: IconAction { y: (parent.height - self.height) / 2; tonal: false; icon: @image-url("icons/edit.svg"); label: @tr("编辑"); clicked => { root.ua-edit-old = ua; root.ua-edit-value = ua; root.ua-error = ""; root.open-ua-entry(); } }
@@ -3698,7 +3729,7 @@ export component AppWindow inherits Window {
                         // ListItem with the account glyph and a TonalButton; the
                         // subtitle of a bound account is _DavConnectionIndicator.
                         dav-row := ListRow { view-width: root.width; first: true; last: !root.dav-bound; passive: true; has-submenu: false;
-                            glyph: @image-url("icons/account.svg"); tone: 1; accessory: dav-act.width + 16px;
+                            glyph: @image-url("icons/account.svg"); glyph-filled: @image-url("icons/account-filled.svg"); tone: 1; accessory: dav-act.width + 16px;
                             label: root.dav-bound ? root.dav-saved-user : @tr("暂无信息");
                             subtitle: root.dav-bound ? @tr("连通性：") : @tr("请绑定WebDAV");
                             if root.dav-bound: Rectangle { x: dav-row.subtitle-end + 6px; y: dav-row.subtitle-middle - 6px; width: 12px; height: 12px;
@@ -3730,7 +3761,7 @@ export component AppWindow inherits Window {
             }
             if root.page == 11: VerticalLayout { spacing: 12px;
                 if root.app-override-page == "yaml": Caption { text: @tr("用户覆写独立保存；支持 DNS、网络、规则和代理等 mihomo YAML 字段。对象递归合并，列表整体替换。独立代理端口和控制器由本程序管理；扩展规则与脚本通过各配置的“扩展”入口管理。"); wrap: word-wrap; }
-                if root.app-override-page == "yaml": HorizontalLayout { Rectangle { horizontal-stretch: 1; } IconAction { icon: @image-url("icons/open-external.svg"); label: @tr("用外部编辑器打开"); enabled: !root.busy; clicked => { ExternalEdit.open("override","yaml",root.override-text); } } }
+                if root.app-override-page == "yaml": HorizontalLayout { Rectangle { horizontal-stretch: 1; } IconAction { icon: @image-url("icons/open-external-filled.svg"); label: @tr("用外部编辑器打开"); enabled: !root.busy; clicked => { ExternalEdit.open("override","yaml",root.override-text); } } }
                 if root.app-override-page == "yaml": TextEdit { text <=> root.override-text; font-family: "Consolas"; font-size: 13px * Appearance.text-scale; vertical-stretch: 1; }
                 // advanced.dart: the mesh networks, then the custom resources.
                 // profiles/resources.dart ProfileResourcesView (v0.9.7), from the
@@ -3738,14 +3769,14 @@ export component AppWindow inherits Window {
                 if root.app-override-page == "custom": res-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off;
                     VerticalLayout { width: res-scroll.visible-width; min-width: 0px; alignment: start; padding-bottom: root.foot + 20px;
                     ListSection { view-width: root.width; title: @tr("基础"); at-top: true;
-                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/rules.svg"); tone: 2; label: @tr("附加规则"); clicked => { if !root.busy { root.configuration-tab = "global"; root.configuration-action("open","","","",""); } } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/code.svg"); tone: 3; label: @tr("脚本"); clicked => { if !root.busy { root.configuration-tab = "scripts"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/rules.svg"); glyph-filled: @image-url("icons/rules-filled.svg"); tone: 2; label: @tr("附加规则"); clicked => { if !root.busy { root.configuration-tab = "global"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/code.svg"); glyph-filled: @image-url("icons/code-filled.svg"); tone: 3; label: @tr("脚本"); clicked => { if !root.busy { root.configuration-tab = "scripts"; root.configuration-action("open","","","",""); } } }
                     }
                     ListSection { view-width: root.width; title: @tr("进阶");
-                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/proxies.svg"); tone: 0; label: @tr("代理"); clicked => { if !root.busy { root.configuration-tab = "proxies"; root.configuration-action("open","","","",""); } } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/resources.svg"); tone: 1; label: @tr("规则集"); clicked => { if !root.busy { root.configuration-tab = "rule-sets"; root.configuration-action("open","","","",""); } } }
-                        ListRow { view-width: root.width; glyph: @image-url("icons/filter.svg"); tone: 2; label: @tr("筛选"); clicked => { if !root.busy { root.configuration-tab = "filters"; root.configuration-action("open","","","",""); } } }
-                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/photos.svg"); tone: 1; label: @tr("图标集"); clicked => { if !root.busy { root.configuration-tab = "icon-sets"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; first: true; glyph: @image-url("icons/proxies.svg"); glyph-filled: @image-url("icons/proxies-filled.svg"); tone: 0; label: @tr("代理"); clicked => { if !root.busy { root.configuration-tab = "proxies"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/resources.svg"); glyph-filled: @image-url("icons/resources-filled.svg"); tone: 1; label: @tr("规则集"); clicked => { if !root.busy { root.configuration-tab = "rule-sets"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; glyph: @image-url("icons/filter.svg"); glyph-filled: @image-url("icons/filter-filled.svg"); tone: 2; label: @tr("筛选"); clicked => { if !root.busy { root.configuration-tab = "filters"; root.configuration-action("open","","","",""); } } }
+                        ListRow { view-width: root.width; last: true; glyph: @image-url("icons/photos.svg"); glyph-filled: @image-url("icons/photos-filled.svg"); tone: 1; label: @tr("图标集"); clicked => { if !root.busy { root.configuration-tab = "icon-sets"; root.configuration-action("open","","","",""); } } }
                     }
                 } }
                 if root.app-override-page == "network": net-scroll := ScrollView { vertical-stretch: 1; min-width: 0px; content-width: self.visible-width; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: net-scroll.visible-width; min-width: 0px; spacing: 14px; padding-right: 12px; alignment: start;
@@ -3876,16 +3907,16 @@ export component AppWindow inherits Window {
                     }
                     Rectangle { height: 8px; }
                     ListSection { view-width: root.width; title: @tr("更新");
-                        ListRow { view-width: root.width; first: true; toggle: true; leading-style: "tile"; glyph: @image-url("icons/auto-check-update.svg"); tone: 3; label: @tr("自动检查更新"); checked: root.auto-check-update; clicked => { root.tool-action("update-auto", root.auto-check-update ? "false" : "true", "", "", ""); } }
-                        ListRow { view-width: root.width; last: true; leading-style: "tile"; glyph: @image-url("icons/update-channel.svg"); tone: 3; label: @tr("更新渠道"); value: root.update-channel == "pre" ? @tr("预览版") : @tr("正式版"); clicked => { root.channel-anchor = self.absolute-position.y + self.height / 2; update-channel-popup.show(); } }
+                        ListRow { view-width: root.width; first: true; toggle: true; leading-style: "tile"; glyph: @image-url("icons/auto-check-update.svg"); glyph-filled: @image-url("icons/auto-check-update-filled.svg"); tone: 3; label: @tr("自动检查更新"); checked: root.auto-check-update; clicked => { root.tool-action("update-auto", root.auto-check-update ? "false" : "true", "", "", ""); } }
+                        ListRow { view-width: root.width; last: true; leading-style: "tile"; glyph: @image-url("icons/update-channel.svg"); glyph-filled: @image-url("icons/update-channel-filled.svg"); tone: 3; label: @tr("更新渠道"); value: root.update-channel == "pre" ? @tr("预览版") : @tr("正式版"); clicked => { root.channel-anchor = self.absolute-position.y + self.height / 2; update-channel-popup.show(); } }
                     }
                     // _buildMoreSection: links that open in the browser. This
                     // program's repository, the original and the core it runs;
                     // prism_ui and the Telegram group are upstream's own.
                     ListSection { view-width: root.width; title: @tr("更多");
-                        for link[i] in [{ id: "project", glyph: @image-url("icons/code.svg"), tone: 3, title: @tr("项目"), label: "git.eula.uk/scalp/flclash-rs" }, { id: "upstream", glyph: @image-url("icons/layers.svg"), tone: 2, title: @tr("原版"), label: "github.com/chen08209/FlClash" }, { id: "core", glyph: @image-url("icons/cpu.svg"), tone: 2, title: @tr("内核"), label: "github.com/concord-net/concord" }]: ListRow {
-                            view-width: root.width; first: i == 0; last: i == 2; leading-style: "tile"; glyph: link.glyph; tone: link.tone;
-                            label: link.title; subtitle: link.label; has-submenu: false; trailing-glyph: @image-url("icons/link-out.svg");
+                        for link[i] in [{ id: "project", glyph: @image-url("icons/code.svg"), filled: @image-url("icons/code-filled.svg"), tone: 3, title: @tr("项目"), label: "git.eula.uk/scalp/flclash-rs" }, { id: "upstream", glyph: @image-url("icons/layers.svg"), filled: @image-url("icons/layers-filled.svg"), tone: 2, title: @tr("原版"), label: "github.com/chen08209/FlClash" }, { id: "core", glyph: @image-url("icons/cpu.svg"), filled: @image-url("icons/cpu-filled.svg"), tone: 2, title: @tr("内核"), label: "github.com/concord-net/concord" }]: ListRow {
+                            view-width: root.width; first: i == 0; last: i == 2; leading-style: "tile"; glyph: link.glyph; glyph-filled: link.filled; tone: link.tone;
+                            label: link.title; subtitle: link.label; has-submenu: false; trailing-glyph: @image-url("icons/open-external.svg");
                             clicked => { root.tool-action("open-link", link.id, "", "", ""); }
                         }
                     }
@@ -4063,7 +4094,7 @@ export component AppWindow inherits Window {
                     Card {height:row.failure=="" ? 72px : 104px;HorizontalLayout {padding:16px;spacing:12px;
                         VerticalLayout {spacing:5px;Text {text:row.label;color:Theme.text;font-size: 15px * Appearance.text-scale;vertical-alignment:center;}if row.failure!="": Text {text:@tr("未能注册，可能已被其他应用占用\n{}", row.failure);color:#d94e5a;font-size: 11px * Appearance.text-scale;wrap:word-wrap;}}
                         Action {label:row.combination;width:min(320px,(root.width - root.side-width - 100px)*0.45);horizontal-stretch:0;clicked=>{root.hotkey-edit(row.id);}}
-                        if row.bound: IconAction {icon:@image-url("icons/close.svg");label:@tr("移除快捷键");clicked=>{root.hotkey-remove(row.id);}}
+                        if row.bound: IconAction {icon:@image-url("icons/close-filled.svg");label:@tr("移除快捷键");clicked=>{root.hotkey-remove(row.id);}}
                     }}
                 }
             }}
@@ -4096,9 +4127,9 @@ export component AppWindow inherits Window {
                 HorizontalLayout { height: 40px; spacing: 8px;
                     if root.mitm-host-selected == 0 && root.mitm-host-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.mitm-host-query; changed text => { root.mitm-host("search", self.text, ""); } init => { self.focus(); } property <int> focus-nonce: SearchFocus.nonce; changed focus-nonce => { self.focus(); self.select-all(); } }
                     if root.mitm-host-selected == 0 && !root.mitm-host-searching: Rectangle { horizontal-stretch: 1; }
-                    if root.mitm-host-selected == 0: IconAction { y: 2px; icon: root.mitm-host-searching ? @image-url("icons/close.svg") : @image-url("icons/search.svg"); label: @tr("搜索"); clicked => { if root.mitm-host-searching { root.mitm-host-query = ""; root.mitm-host("search", "", ""); } root.mitm-host-searching = !root.mitm-host-searching; } }
-                    if root.mitm-host-selected == 0 && root.mitm-host-count > 1 && root.mitm-host-query == "": IconAction { y: 2px; icon: root.mitm-host-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.mitm-host-sorting; clicked => { root.mitm-host-sorting = !root.mitm-host-sorting; } }
-                    if root.mitm-host-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { host-add-menu.show(); }
+                    if root.mitm-host-selected == 0: IconAction { y: 2px; icon: root.mitm-host-searching ? @image-url("icons/close-filled.svg") : @image-url("icons/search-filled.svg"); label: @tr("搜索"); clicked => { if root.mitm-host-searching { root.mitm-host-query = ""; root.mitm-host("search", "", ""); } root.mitm-host-searching = !root.mitm-host-searching; } }
+                    if root.mitm-host-selected == 0 && root.mitm-host-count > 1 && root.mitm-host-query == "": IconAction { y: 2px; icon: root.mitm-host-sorting ? @image-url("icons/sort-done-filled.svg") : @image-url("icons/sort-filled.svg"); label: @tr("排序"); tonal: !root.mitm-host-sorting; clicked => { root.mitm-host-sorting = !root.mitm-host-sorting; } }
+                    if root.mitm-host-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add-filled.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { host-add-menu.show(); }
                         host-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
                                 MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { host-add-menu.close(); root.mitm-host-edit-index = -1; root.mitm-host-edit-value = ""; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
@@ -4107,9 +4138,9 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.mitm-host-selected > 0: Text { horizontal-stretch: 1; text: @tr("已选择 {} 项", root.mitm-host-selected); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; }
-                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.open-mitm-host-delete(); } }
-                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.mitm-host("select-all", "", ""); } }
-                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.mitm-host("clear", "", ""); } }
+                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete-filled.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.open-mitm-host-delete(); } }
+                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/select-all-filled.svg"); label: @tr("全选"); clicked => { root.mitm-host("select-all", "", ""); } }
+                    if root.mitm-host-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close-filled.svg"); label: @tr("取消选择"); clicked => { root.mitm-host("clear", "", ""); } }
                 }
                 if root.mitm-host-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.mitm-host-query != "" ? @tr("没有匹配的结果") : @tr("暂无主机名"); horizontal-alignment: center; vertical-alignment: center; } }
                 if root.mitm-host-rows.length > 0: Rectangle {z:1;vertical-stretch:1;sorted-10:=ListView { vertical-stretch: 1;
@@ -4141,9 +4172,9 @@ export component AppWindow inherits Window {
                 HorizontalLayout { height: 40px; spacing: 8px;
                     if root.hosts-selected == 0 && root.hosts-searching: LineEdit { y: 2px; horizontal-stretch: 1; min-height: 36px; max-height: 36px; placeholder-text: @tr("搜索"); text <=> root.hosts-query; changed text => { root.hosts("search", self.text, ""); } init => { self.focus(); } property <int> focus-nonce: SearchFocus.nonce; changed focus-nonce => { self.focus(); self.select-all(); } }
                     if root.hosts-selected == 0 && !root.hosts-searching: Rectangle { horizontal-stretch: 1; }
-                    if root.hosts-selected == 0: IconAction { y: 2px; icon: root.hosts-searching ? @image-url("icons/close.svg") : @image-url("icons/search.svg"); label: @tr("搜索"); clicked => { if root.hosts-searching { root.hosts-query = ""; root.hosts("search", "", ""); } root.hosts-searching = !root.hosts-searching; } }
-                    if root.hosts-selected == 0 && root.hosts-count > 1 && root.hosts-query == "": IconAction { y: 2px; icon: root.hosts-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.hosts-sorting; clicked => { root.hosts-sorting = !root.hosts-sorting; } }
-                    if root.hosts-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { hosts-add-menu.show(); }
+                    if root.hosts-selected == 0: IconAction { y: 2px; icon: root.hosts-searching ? @image-url("icons/close-filled.svg") : @image-url("icons/search-filled.svg"); label: @tr("搜索"); clicked => { if root.hosts-searching { root.hosts-query = ""; root.hosts("search", "", ""); } root.hosts-searching = !root.hosts-searching; } }
+                    if root.hosts-selected == 0 && root.hosts-count > 1 && root.hosts-query == "": IconAction { y: 2px; icon: root.hosts-sorting ? @image-url("icons/sort-done-filled.svg") : @image-url("icons/sort-filled.svg"); label: @tr("排序"); tonal: !root.hosts-sorting; clicked => { root.hosts-sorting = !root.hosts-sorting; } }
+                    if root.hosts-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add-filled.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { hosts-add-menu.show(); }
                         hosts-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
                             Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
                                 MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { hosts-add-menu.close(); root.hosts-edit-index = -1; root.hosts-edit-key = ""; root.hosts-edit-value = ""; root.hosts-error = ""; root.open-hosts-entry(); } }
@@ -4152,9 +4183,9 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.hosts-selected > 0: Text { horizontal-stretch: 1; text: @tr("已选择 {} 项", root.hosts-selected); color: Theme.text; font-size: 16px * Appearance.text-scale; vertical-alignment: center; }
-                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.open-hosts-delete(); } }
-                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.hosts("select-all", "", ""); } }
-                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.hosts("clear", "", ""); } }
+                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete-filled.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.open-hosts-delete(); } }
+                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/select-all-filled.svg"); label: @tr("全选"); clicked => { root.hosts("select-all", "", ""); } }
+                    if root.hosts-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close-filled.svg"); label: @tr("取消选择"); clicked => { root.hosts("clear", "", ""); } }
                 }
                 if root.hosts-rows.length == 0: Rectangle { vertical-stretch: 1; Caption { text: root.hosts-query != "" ? @tr("没有匹配的结果") : @tr("暂无 Hosts"); horizontal-alignment: center; vertical-alignment: center; } }
                 if root.hosts-rows.length > 0: Rectangle {z:1;vertical-stretch:1;hosts-scroll := ScrollView { vertical-stretch: 1; horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: hosts-scroll.visible-width; alignment: start;
@@ -4194,11 +4225,11 @@ export component AppWindow inherits Window {
                     Caption { text: @tr("根据系统要求，获取Wi-Fi名称需要您授予位置权限。Android 上请选择“始终允许”，否则应用在后台时无法获取 Wi-Fi 名称。"); wrap: word-wrap; }
                     HorizontalLayout { height: 40px; spacing: 8px;
                         Heading { text: @tr("排除SSIDs"); vertical-alignment: center; horizontal-stretch: 1; }
-                        if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.on-demand("delete", "", ""); } }
-                        if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/check.svg"); label: @tr("全选"); clicked => { root.on-demand("select-all", "", ""); } }
-                        if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close.svg"); label: @tr("取消选择"); clicked => { root.on-demand("clear", "", ""); } }
-                        if root.on-demand-selected == 0 && root.on-demand-rows.length > 1: IconAction { y: 2px; icon: root.on-demand-sorting ? @image-url("icons/sort-done.svg") : @image-url("icons/sort.svg"); label: @tr("排序"); tonal: !root.on-demand-sorting; clicked => { root.on-demand-sorting = !root.on-demand-sorting; } }
-                        if root.on-demand-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.on-demand-edit-old = ""; root.on-demand-edit-value = ""; root.on-demand-error = ""; root.open-on-demand-entry(); } }
+                        if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/delete-filled.svg"); label: @tr("删除"); enabled: !root.busy; clicked => { root.on-demand("delete", "", ""); } }
+                        if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/select-all-filled.svg"); label: @tr("全选"); clicked => { root.on-demand("select-all", "", ""); } }
+                        if root.on-demand-selected > 0: IconAction { y: 2px; icon: @image-url("icons/close-filled.svg"); label: @tr("取消选择"); clicked => { root.on-demand("clear", "", ""); } }
+                        if root.on-demand-selected == 0 && root.on-demand-rows.length > 1: IconAction { y: 2px; icon: root.on-demand-sorting ? @image-url("icons/sort-done-filled.svg") : @image-url("icons/sort-filled.svg"); label: @tr("排序"); tonal: !root.on-demand-sorting; clicked => { root.on-demand-sorting = !root.on-demand-sorting; } }
+                        if root.on-demand-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add-filled.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { root.on-demand-edit-old = ""; root.on-demand-edit-value = ""; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                     }
                     if root.on-demand-rows.length == 0: Rectangle { height: 120px; Caption { text: @tr("SSIDs为空"); horizontal-alignment: center; vertical-alignment: center; } }
                     for row in root.on-demand-rows: Rectangle { height: 58px;
@@ -4254,7 +4285,7 @@ export component AppWindow inherits Window {
 
             if root.page == 21: VerticalLayout { spacing:12px;
                 HorizontalLayout {spacing:8px;Heading {text:I18n.t(root.mitm-body-title);}Rectangle {horizontal-stretch:1;}
-                    if root.mitm-body-kind==1 && root.mitm-body-mode==1: IconAction {icon:@image-url("icons/search.svg");label:@tr("查找正文");enabled:!root.busy;clicked=>{root.mitm-find-open=true;root.mitm-find-focus-nonce+=1;root.mitm-find-event("query");}}
+                    if root.mitm-body-kind==1 && root.mitm-body-mode==1: IconAction {icon:@image-url("icons/search-filled.svg");label:@tr("查找正文");enabled:!root.busy;clicked=>{root.mitm-find-open=true;root.mitm-find-focus-nonce+=1;root.mitm-find-event("query");}}
                     Action {label:@tr("复制 Base64");enabled:!root.busy && root.mitm-body-sequence!="";clicked=>{root.mitm-body-copy-request();}}
                 }
                 if root.mitm-body-sequence!="": HorizontalLayout {spacing:8px;
@@ -4289,7 +4320,7 @@ export component AppWindow inherits Window {
         // The page left, drawn once as it was.
         if root.switching: Image { x: root.tab-fade ? 0px : -root.switch-side * parent.width * root.switch-progress; y: 0px; width: root.width; height: root.height; source: root.shot; opacity: root.tab-fade ? 1 - root.switch-progress : 1; }
     }
-    dock := NavDock { visible: root.narrow; x: 0px; y: root.height - self.height; width: root.width; entries: root.entries; current: root.tab-of(root.page); floating: root.floating-bar; chosen(target) => { if root.nav-target(target) != root.page { root.go-to(root.nav-target(target)); } } }
+    dock := NavDock { visible: root.dock-progress > 0; opacity: root.dock-progress; x: 0px; y: root.height - self.height * root.dock-progress; width: root.width; entries: root.entries; current: root.tab-of(root.page); floating: root.floating-bar; chosen(target) => { root.open-tab(target); } }
     // _SidebarOverlay: where the page is too narrow to make room.
     if root.side-over || root.over-progress > 0: Rectangle { x: 0px; y: 0px; width: root.width; height: root.height;
         TouchArea { clicked => { root.side-over = false; } scroll-event(e) => { return accept; } }
@@ -4298,7 +4329,7 @@ export component AppWindow inherits Window {
             entries: root.entries; current: root.tab-of(root.page); pinned: root.window-pinned; connected: root.connected; version: root.app-version;
             toggle => { root.side-over = false; }
             pin => { root.window-pinned = !root.window-pinned; }
-            chosen(target) => { root.side-over = false; root.go-to(root.nav-target(target)); }
+            chosen(target) => { root.side-over = false; root.open-tab(target); }
         }
     }
     property <float> over-progress: root.side-over ? 1 : 0;
@@ -4325,9 +4356,9 @@ export component AppWindow inherits Window {
                     VerticalLayout {padding:16px;spacing:12px;
                         HorizontalLayout {height:44px;spacing:8px;
                             Text {text:@tr("请求详情");font-size: 20px * Appearance.text-scale;font-weight:600;color:Theme.text;vertical-alignment:center;horizontal-stretch:1;}
-                            if root.mitm-detail-exists: IconAction {icon:@image-url("icons/ellipsis.svg");label:@tr("复制 / 导出");enabled:!root.busy && root.mitm-sheet-id==root.mitm-detail-id;
+                            if root.mitm-detail-exists: IconAction {icon:@image-url("icons/ellipsis-filled.svg");label:@tr("复制 / 导出");enabled:!root.busy && root.mitm-sheet-id==root.mitm-detail-id;
                                 clicked=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,root.width - 60px,72px);}}
-                            IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭请求详情");clicked=>{root.mitm-detail-close();}}
+                            IconAction {icon:@image-url("icons/close-filled.svg");label:@tr("关闭请求详情");clicked=>{root.mitm-detail-close();}}
                         }
                         if root.error-message!="": Caption {text:I18n.t(root.error-message);color:Theme.dark ? #ffb4ab : #ba1a1a;wrap:word-wrap;max-lines:3;overflow:elide;}
                         if root.mitm-sheet-id!=root.mitm-detail-id: Caption {text:@tr("正在加载…");vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
@@ -4365,9 +4396,9 @@ export component AppWindow inherits Window {
                     if !root.proxy-search-open: Heading {text:@tr("代理");vertical-alignment:center;}
                     if root.proxy-search-open: ProxySearchBox {text<=>root.search;edited(value)=>{root.search-changed(value);}closed=>{root.proxy-search-open=false;root.search="";root.search-changed("");}}
                     if !root.proxy-search-open: Rectangle {horizontal-stretch:1;}
-                    if !root.proxy-search-open: IconAction {icon:@image-url("icons/search.svg");label:@tr("搜索代理");spinning:root.proxies-loading && root.proxy-layout!="标签页";clicked=>{root.proxy-search-open=true;}}
+                    if !root.proxy-search-open: IconAction {icon:@image-url("icons/search-filled.svg");label:@tr("搜索代理");spinning:root.proxies-loading && root.proxy-layout!="标签页";clicked=>{root.proxy-search-open=true;}}
                     if root.proxy-layout=="标签页": IconAction {icon:@image-url("icons/bolt-filled.svg");spinning:root.group-testing || root.proxies-loading;label:root.group-testing ? @tr("正在测试本组延迟") : @tr("测试本组延迟");enabled:root.connected && !root.busy && !root.group-testing && root.selected-group!="";clicked=>{root.tool-action("group-test",root.selected-group,"","","");}}
-                    IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭代理选择器");clicked=>{root.close-proxy-picker();}}
+                    IconAction {icon:@image-url("icons/close-filled.svg");label:@tr("关闭代理选择器");clicked=>{root.close-proxy-picker();}}
                 }
                 ProxyPane {
                     searching: root.search != "";
@@ -4750,7 +4781,7 @@ export component AppWindow inherits Window {
         SheetFrame {name:"mitm-certificate";fill:Theme.page;fit:certificate-body.preferred-height + 92px;dismiss=>{Sheets.leave(self.name);}closed=>{mitm-certificate.close();}
             VerticalLayout {padding:16px;spacing:16px;
                 HorizontalLayout {height:44px;spacing:8px;Heading {text:@tr("证书");font-size: 20px * Appearance.text-scale;vertical-alignment:center;horizontal-stretch:1;}
-                    IconAction {icon:@image-url("icons/close.svg");label:@tr("关闭");clicked=>{Sheets.leave("mitm-certificate");}}}
+                    IconAction {icon:@image-url("icons/close-filled.svg");label:@tr("关闭");clicked=>{Sheets.leave("mitm-certificate");}}}
                 certificate-room := Rectangle {vertical-stretch:1;ScrollView {width:100%;height:100%;horizontal-scrollbar-policy:always-off;
                     certificate-body := CertificateSections {width:certificate-room.width - 10px;view-width:certificate-room.width;busy:root.busy;status:root.mitm-certificate-status;trusted:root.mitm-trusted;
                         subject:root.mitm-subject;not-after:root.mitm-not-after;fingerprint:root.mitm-fingerprint;
@@ -4795,8 +4826,8 @@ export component AppWindow inherits Window {
         Rectangle {background:Theme.card;border-radius:24px;border-width:1px;border-color:Theme.border;
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Heading {text:@tr("{} · 配置文件", root.profile-document-title);overflow:elide;horizontal-stretch:1;}
-                    IconAction {icon:@image-url("icons/open-external.svg");label:@tr("用外部编辑器打开");enabled:!root.busy;clicked=>{root.action("clear-error");ExternalEdit.open("profile-file:" + root.file-edit-id,"yaml",root.file-edit-text);}}
-                    IconAction {icon:@image-url("icons/upload.svg");label:@tr("上传：从文件替换当前草稿");enabled:!root.busy;clicked=>{root.file-discard-confirm=false;if root.file-edit-text!=root.file-edit-original {root.file-replace-confirm=true;}else{root.choose-profile-file(root.file-edit-id);}}}
+                    IconAction {icon:@image-url("icons/open-external-filled.svg");label:@tr("用外部编辑器打开");enabled:!root.busy;clicked=>{root.action("clear-error");ExternalEdit.open("profile-file:" + root.file-edit-id,"yaml",root.file-edit-text);}}
+                    IconAction {icon:@image-url("icons/upload-filled.svg");label:@tr("上传：从文件替换当前草稿");enabled:!root.busy;clicked=>{root.file-discard-confirm=false;if root.file-edit-text!=root.file-edit-original {root.file-replace-confirm=true;}else{root.choose-profile-file(root.file-edit-id);}}}
                 }
                 Caption {text:@tr("编辑原始 YAML。订阅更新后会替换此文件；长期修改请使用独立覆写。");wrap:word-wrap;}
                 Rectangle {vertical-stretch:1;border-width:1px;border-color:Theme.border;border-radius:8px;
@@ -4862,7 +4893,7 @@ export component AppWindow inherits Window {
             if root.card-consent: VerticalLayout { padding:8px; spacing:0px;
                 Rectangle { height:156px; border-radius:20px; background:LiveColors.warning-container;
                     VerticalLayout { alignment:center; spacing:14px; padding-left:16px; padding-right:16px;
-                        HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.warning; Image { source:@image-url("icons/puzzle.svg"); colorize:LiveColors.on-warning; width:28px; height:28px; x:16px; y:16px; } } }
+                        HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.warning; Image { source:@image-url("icons/puzzle-filled.svg"); colorize:LiveColors.on-warning; width:28px; height:28px; x:16px; y:16px; } } }
                         HorizontalLayout { alignment:center; spacing:8px;
                             for name[i] in root.card-awaiting: Rectangle { visible:i < 2; width:i < 2 ? chip-text.preferred-width + 20px : 0px; height:26px; border-radius:13px; background:Theme.card;
                                 chip-text := Text { x:10px; height:parent.height; text:name; font-size:12px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; overflow:elide; } }
@@ -4890,7 +4921,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.card-kind == "ready": VerticalLayout { alignment:center; spacing:14px; padding-left:16px; padding-right:16px;
-                        HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.success; Image { source:@image-url("icons/check.svg"); colorize:LiveColors.on-success; width:28px; height:28px; x:16px; y:16px; } } }
+                        HorizontalLayout { alignment:center; Rectangle { width:60px; height:60px; border-radius:30px; background:LiveColors.success; Image { source:@image-url("icons/check-filled.svg"); colorize:LiveColors.on-success; width:28px; height:28px; x:16px; y:16px; } } }
                         HorizontalLayout { alignment:center; spacing:8px;
                             Rectangle { width:old-version.preferred-width + 20px; height:26px; border-radius:13px; background:Theme.card; old-version := Text { x:10px; height:parent.height; text:root.app-version; font-size:13px * Appearance.text-scale; color:Theme.muted; vertical-alignment:center; } }
                             Image { source:@image-url("icons/chevron-right.svg"); colorize:LiveColors.on-success-container; width:16px; }
@@ -5124,7 +5155,7 @@ export component AppWindow inherits Window {
             root.shot = root.window-shot(); root.switch-side = root.tab-of(target) > root.tab-of(root.page) ? 1 : -1;
             root.switch-since = animation-tick(); root.switching = true;
         }
-        root.page = target; root.navigate(target);
+        root.page = target; root.keep-page(); root.navigate(target);
     }
     public function open-dashboard-profile() {
         if !Dash.profile-present { root.go-to(2); }
@@ -5150,18 +5181,20 @@ export component AppWindow inherits Window {
         if root.page == 25 && root.ua-sorting { root.ua-sorting = false; return true; }
         if root.page == 27 && root.on-demand-selected > 0 { root.on-demand("clear", "", ""); return true; }
         if root.page == 27 && root.on-demand-sorting { root.on-demand-sorting = false; return true; }
-        if root.page == 18 || root.page == 20 || root.page == 23 || root.page == 29 { root.go-to(6); return true; }
-        if root.page == 11 { root.override-back(); return true; }
-        if root.page == 30 { root.go-to(root.tailnet-view-back); return true; }
-        if root.page == 32 { Usage.action("all-close", ""); root.go-to(31); return true; }
-        if root.tools-child { root.go-to(6); return true; }
-        if root.page == 31 && root.usage-in-bar { return false; }
-        if root.page == 25 || root.page == 26 || root.page == 27 { root.go-to(9); return true; }
-        if root.page == 22 { root.go-to(18); return true; }
-        if root.page == 19 { root.go-to(22); return true; }
-        if root.page == 21 { root.go-to(root.mitm-body-back); return true; }
-        if root.page >= 7 && root.page != 15 && root.page != 16 && root.page != 24 { root.go-to(6); return true; }
-        return false;
+        if root.at-root { return false; }
+        root.step-back();
+        return true;
+    }
+    // The page this one was opened from.
+    function step-back() {
+        if root.page == 11 { root.override-back(); }
+        else if root.page == 30 { root.go-to(root.tailnet-view-back); }
+        else if root.page == 32 { Usage.action("all-close", ""); root.go-to(31); }
+        else if root.page == 25 || root.page == 26 || root.page == 27 { root.ua-sorting = false; root.hosts-sorting = false; root.on-demand-sorting = false; root.go-to(9); }
+        else if root.page == 22 { root.go-to(18); }
+        else if root.page == 19 { root.go-to(22); }
+        else if root.page == 21 { root.go-to(root.mitm-body-back); }
+        else { root.go-to(6); }
     }
     // The same for the dialog in front, as its cancel button; an editor with
     // changes asks first.
@@ -5327,7 +5360,7 @@ export component AppWindow inherits Window {
     failure-details := PopupWindow { x: 0px; y: 0px; width: root.width; height: root.height; close-policy: no-auto-close;
         SheetFrame { name: "failure-details"; fit: failure-rows.preferred-height + 96px; dismiss => { Sheets.leave(self.name); } closed => { failure-details.close(); } 
         failure-body := VerticalLayout { padding: 20px; spacing: 12px;
-            HorizontalLayout { Heading { text: @tr("错误详情"); horizontal-stretch: 1; vertical-alignment: center; } IconAction { icon: @image-url("icons/close.svg"); label: @tr("关闭"); clicked => { Sheets.leave("failure-details"); } } }
+            HorizontalLayout { Heading { text: @tr("错误详情"); horizontal-stretch: 1; vertical-alignment: center; } IconAction { icon: @image-url("icons/close-filled.svg"); label: @tr("关闭"); clicked => { Sheets.leave("failure-details"); } } }
             failure-scroll := ScrollView { min-width: 0px; min-height: 60px; preferred-height: failure-rows.preferred-height; content-width: self.visible-width; content-height: failure-rows.preferred-height; horizontal-scrollbar-policy: always-off;
                 failure-rows := VerticalLayout { width: failure-scroll.visible-width; padding-right: 12px; spacing: 16px; alignment: start;
                     for group in Banners.failures: VerticalLayout { spacing: 8px;

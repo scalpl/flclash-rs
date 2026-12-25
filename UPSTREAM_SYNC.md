@@ -708,7 +708,7 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 
 - `lib/views/navigation.dart:getItems`、`lib/providers/state/navigation.dart:navigationItemsState / currentNavigationItemsState / moreToolsSelectorState`、`lib/views/tools.dart` → `ui/app.slint:entry-at / tab-of / tools-child`。600 及以下用底栏。开启解密并抓取 HTTP 时请求排第二，否则桌面端在配置后，窄窗口从工具打开。日志开启时仅在桌面侧栏或窄窗口工具页显示。流量统计关闭时仍可从工具进入。资源常驻工具页。
 - `src/worker.rs:Snapshot.groups_ready` 区分首份代理响应和空策略组。`src/proxies.rs:show_in_navigation` 加载期间参考是否有配置，加载后参考按模式过滤的组数，直连始终隐藏。`src/main.rs` 从全页快照更新入口，已打开的代理页失去入口时回仪表盘。
-- 桌面适配保留原有规则和 DNS 查询快捷入口。窄窗口子页用返回按钮或 Esc 回工具，沿用现有页面模型，未实现 Flutter 完整的 stackedDestinations 栈。`--render-navigation-preview` 覆盖两个宽度下的 32 种入口组合、选中与拖动、工具子页往返、抓包切换。
+- 桌面适配保留原有规则和 DNS 查询快捷入口。窄窗口子页用返回按钮或 Esc 退一级，沿用现有页面模型；返回与各项保留的子页见“页面层级与字形”。`--render-navigation-preview` 覆盖两个宽度下的 32 种入口组合、选中与拖动、工具子页往返、抓包切换。
 
 ### 2026-12-19 工具页分组列表与语言菜单
 
@@ -825,3 +825,10 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
 - 删除 `src/mitm/proxy.rs`、`rewrite.rs`、`script.rs`、`owner.rs` 与 `tasks.rs` 的调度部分及其测试，CA 不再签发站点证书；去掉依赖 rustls-native-certs、fancy-regex、brotli、jaq-core / jaq-std / jaq-json，rustls 只用于测试。`src/mitm/feed.rs` 只剩内核一个来源，系统代理始终指向内核端口。
 - 非 Concord 内核与外接控制器：`src/worker.rs:mitm_by_core` 为假，工具页不能开启“HTTPS 解密”（已开启的可关闭），工具页与选项页说明原因；原版只有 Concord，没有这种状态，说明文字为本程序所加。解密开启时，模块的规则、规则集、DNS 与 Hosts 仍写入本程序启动的旧内核。
 - 验证：全部测试通过（含真实 Concord 内核）；不提供 Concord 时另跑了 MITM、模块与配置测试（真实 mihomo / Go 内核），也全部通过；工具页与选项页在两种内核下的宽、窄窗口离屏渲染已看过。真实窗口、真实网站未测。
+
+## 页面层级与字形（2026-12-25，v0.9.7）
+
+- 层级：`lib/pages/home.dart`（_usesRootNavigator、_toPage、HomeBackScopeContainer）、`lib/ui/scaffold/scaffold_actions.dart`（_buildPopButton）、prism_ui `glyphs.dart` backFor / `animated_visibility.dart` → `ui/app.slint` 的 at-root、dock-shown、keep-page、open-tab、step-back。Windows 上返回用 arrowBack，不是 chevronBack。
+- 偏差：每项只保留最后打开的一页，再往上退按固定的上级页走；正文页（21）离开即释放，保留的是打开它的页面。没有 CardPageRoute 的滑入与拖动返回。
+- 字形：`scripts/make-glyphs.py` 按标签读取 `app_glyphs.dart`（v0.9.7）和 prism_ui `glyphs.dart`（c661c80），线条版对应 GlyphPainter 的 fill 0，`-filled` 对应 fill 1（主体填实、细节镂空、线条 2.2）；只写出程序用到的文件。实心用在 `TonalButtonTheme` 下的按钮、`GlyphBadge`、选中标记和悬浮底栏；侧栏与停靠底栏按 `AnimatedGlyph` 切换，只做淡入淡出。
+- 检查：`--render-navigation-preview` 覆盖各项保留的页面、当前项再次点按、窄窗口子页无底栏与返回箭头。

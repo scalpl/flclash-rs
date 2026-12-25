@@ -4277,12 +4277,14 @@ fn frame(
     dir: &Path,
     name: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    thread_local!(static LAST: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) });
+    thread_local!(static LAST: std::cell::Cell<(u32, u32, i32)> = const { std::cell::Cell::new((0, 0, 0)) });
     let size = app.window().size();
     let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(size.width, size.height);
     // The sidebar folds and unfolds across the breakpoints; an optimised
-    // build would draw and click while it still moves.
-    let resized = LAST.replace((size.width, size.height)) != (size.width, size.height);
+    // build would draw and click while it still moves. So does the bar below,
+    // from a destination to a page opened in it.
+    let now = (size.width, size.height, if size.width <= 600 { app.get_page() } else { -1 });
+    let resized = LAST.replace(now) != now;
     for round in 0..if resized { 7 } else { 5 } {
         if resized && round == 2 {
             std::thread::sleep(std::time::Duration::from_millis(350));
@@ -4330,6 +4332,8 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let mut appearance = crate::appearance::Appearance::default();
     crate::apply_appearance(&app, &appearance);
     app.set_page(6);
+    // No footnote under MITM, which would push the settings down.
+    app.set_mitm_by_core(true);
     app.set_open_logs(true);
     frame(&app, &surface, dir, "tools-outline")?;
     // ListItem.options: the title and the trailing value both open the menu.
@@ -4337,9 +4341,9 @@ pub fn render_theme(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     app.set_locale("en".into());
     // The core and MITM sections (v0.9.7) stand above the settings.
     for x in [340.0, 1100.0] {
-        click(x, 885.0);
+        click(x, 924.0);
         frame(&app, &surface, dir, "tools-language-menu")?;
-        click(985.0, 755.0);
+        click(985.0, 794.0);
         assert_eq!(&*edits.borrow(), &["locale en "]);
         edits.borrow_mut().clear();
         frame(&app, &surface, dir, "tools-language-closed")?;
@@ -4620,6 +4624,9 @@ pub fn render_sheets(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     crate::dashboard_cards::install(&app, |_, _| {});
     surface.set_size(PhysicalSize::new(400, 740));
     app.set_nav_has_proxies(true);
+    // A page left open in the tools would come back with them.
+    app.set_page(6);
+    settled("dock-tools")?;
     app.set_page(0);
     settled("dock-rest")?;
     let moved = |x: f32| send(WindowEvent::PointerMoved { position: at(x, 690.0) });
@@ -5247,6 +5254,36 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     click(24.0, 26.0);
     assert_eq!(edits.borrow().last().unwrap(), "appearance sidebar-expanded true");
     settled("sidebar-expanded-again")?;
+    // Each destination keeps the page opened in it; the one shown stays put.
+    app.set_page(8);
+    settled("kept-theme")?;
+    click(100.0, 123.0);
+    settled("kept-away")?;
+    assert_eq!(app.get_page(), 1);
+    for _ in 0..2 {
+        click(100.0, 300.0);
+        settled("kept-back")?;
+        assert_eq!(app.get_page(), 8);
+    }
+    app.set_app_override_page("tun".into());
+    app.set_page(11);
+    settled("kept-tun")?;
+    click(100.0, 167.0);
+    settled("kept-profiles")?;
+    assert_eq!(app.get_page(), 2);
+    app.set_app_override_page("custom".into());
+    app.set_page(11);
+    settled("kept-custom")?;
+    click(100.0, 300.0);
+    settled("kept-tun-again")?;
+    assert_eq!((app.get_page(), app.get_app_override_page().as_str()), (11, "tun"));
+    click(100.0, 167.0);
+    settled("kept-custom-again")?;
+    assert_eq!((app.get_page(), app.get_app_override_page().as_str()), (11, "custom"));
+    assert!(app.invoke_escape_back());
+    assert_eq!(app.get_page(), 2);
+    app.set_page(1);
+    settled("kept-done")?;
 
     // 601 to 840: the labels come over the page, and go with a choice, a
     // press beside them or Escape; the setting is not touched.
@@ -5270,6 +5307,27 @@ pub fn render_navigation(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     settled("laptop-dismissed")?;
     assert_eq!(app.get_page(), 2);
     assert_eq!(edits.borrow().len(), told);
+
+    // A page opened from another covers the bar and has the arrow back.
+    surface.set_size(PhysicalSize::new(380, 740));
+    app.set_page(6);
+    settled("narrow-root")?;
+    app.set_page(8);
+    settled("narrow-pushed")?;
+    for x in [60.0, 190.0, 320.0] {
+        click(x, 690.0);
+        assert_eq!(app.get_page(), 8, "the bar is gone");
+    }
+    click(34.0, 58.0);
+    settled("narrow-popped")?;
+    assert_eq!(app.get_page(), 6);
+    app.set_dark(true);
+    app.set_page(29);
+    settled("narrow-pushed-dark")?;
+    app.set_dark(false);
+    app.set_page(6);
+    settled("narrow-root-again")?;
+    app.set_page(2);
 
     // Up to 600: the bar below, and the pages change places.
     surface.set_size(PhysicalSize::new(601, 740));

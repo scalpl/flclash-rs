@@ -318,8 +318,8 @@ export component DetailHeader inherits HorizontalLayout {
     if root.closable || root.menu: VerticalLayout {alignment:center;
         Rectangle {height:44px;border-radius:22px;background:root.fill;
             HorizontalLayout {
-                if root.closable: HeaderButton {icon:@image-url("icons/block.svg");label:@tr("关闭连接");ink:root.dark ? #ffb4ab : #ba1a1a;hover:root.hover;clicked=>{root.close();}}
-                if root.menu: HeaderButton {icon:@image-url("icons/ellipsis.svg");label:@tr("更多");ink:root.ink;hover:root.hover;clicked=>{root.more(self.absolute-position.x,self.absolute-position.y);}}
+                if root.closable: HeaderButton {icon:@image-url("icons/block-filled.svg");label:@tr("关闭连接");ink:root.dark ? #ffb4ab : #ba1a1a;hover:root.hover;clicked=>{root.close();}}
+                if root.menu: HeaderButton {icon:@image-url("icons/ellipsis-filled.svg");label:@tr("更多");ink:root.ink;hover:root.hover;clicked=>{root.more(self.absolute-position.x,self.absolute-position.y);}}
             }
         }
     }
@@ -453,7 +453,7 @@ export component ConnectionsView inherits Rectangle {
             }
             Rectangle {horizontal-stretch:1;}
             Rectangle {width:36px;border-radius:18px;background:root.card;
-                Image {source:@image-url("icons/add.svg");width:20px;height:20px;colorize:root.ink;}
+                Image {source:@image-url("icons/plus-filled.svg");width:20px;height:20px;colorize:root.ink;}
                 Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.form-value="";root.form-field=root.fields[0].key;root.form-operator="contains";root.event("draft",root.form-field + ":" + root.form-operator,"");form.show();}}
                 accessible-role:button;accessible-label:@tr("添加条件");
             }
@@ -597,9 +597,9 @@ export component ConnectionsView inherits Rectangle {
             dismiss=>{Sheets.leave(self.name);}closed=>{detail-sheet.close();Sheets.nested="";root.event("select","","");}
             VerticalLayout {padding:20px;spacing:12px;
                 HorizontalLayout {Text {text:I18n.t(root.detail-title);color:root.ink;font-size: 18px * Appearance.text-scale;font-weight:600;overflow:elide;horizontal-stretch:1;vertical-alignment:center;}
-                    Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.open-detail-menu(self.absolute-position.x,self.absolute-position.y);}Image {source:@image-url("icons/ellipsis.svg");width:20px;height:20px;colorize:root.ink;}more2:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.open-detail-menu(self.absolute-position.x,self.absolute-position.y);}}}
+                    Rectangle {width:36px;height:36px;border-radius:18px;background:more2.has-hover ? root.hover : transparent;accessible-role:button;accessible-label:@tr("更多");accessible-action-default=>{root.open-detail-menu(self.absolute-position.x,self.absolute-position.y);}Image {source:@image-url("icons/ellipsis-filled.svg");width:20px;height:20px;colorize:root.ink;}more2:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.open-detail-menu(self.absolute-position.x,self.absolute-position.y);}}}
                     Rectangle {width:36px;height:36px;border-radius:18px;
-                        Image {source:@image-url("icons/close.svg");width:18px;height:18px;colorize:root.ink;}
+                        Image {source:@image-url("icons/close-filled.svg");width:18px;height:18px;colorize:root.ink;}
                         Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{Sheets.leave("connection-detail");}}
                         accessible-role:button;accessible-label:@tr("关闭");}}
                 if !root.dns: DetailHeader {head:root.head;compact:Sheets.narrow;closable:root.head.active;padding-bottom:self.compact ? 4px : 8px;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:root.card;dark:root.dark;

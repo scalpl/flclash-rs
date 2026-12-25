@@ -63,6 +63,8 @@ export component ListSection inherits Rectangle {
 
 export component ListRow inherits Rectangle {
     in property <image> glyph;
+    // The same glyph as GlyphBadge fills it.
+    in property <image> glyph-filled;
     // GlyphTone order is shared with theme_color::glyph_fills.
     in property <int> tone;
     in property <string> label;
@@ -129,7 +131,7 @@ export component ListRow inherits Rectangle {
         background: root.leading-style == "avatar" ? Theme.selected : root.boxed ? Theme.side : root.filled ? root.badges[root.tone * 2] : transparent;
         if root.leading-style == "avatar": Image { source: root.glyph; width: 40px; height: 40px; }
         if root.leading-style != "avatar": Image {
-            source: root.glyph; width: root.boxed || root.filled ? 20px : 22px; height: self.width;
+            source: root.filled && !root.boxed && root.glyph-filled.width > 0 ? root.glyph-filled : root.glyph; width: root.boxed || root.filled ? 20px : 22px; height: self.width;
             x: (parent.width - self.width) / 2; y: self.x;
             colorize: root.boxed ? Theme.muted : root.filled ? root.badges[root.tone * 2 + 1] : Theme.muted;
         }

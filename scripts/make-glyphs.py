@@ -8,21 +8,45 @@ Usage: python -X utf8 scripts/make-glyphs.py
 """
 import math
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "ui" / "icons"
+# The checkouts under .dev stand at other versions; these are read as tagged.
 SOURCES = [
-    ROOT / ".dev/flclash-reference/lib/ui/icons/app_glyphs.dart",
-    ROOT / ".dev/prism-ui-reference/lib/icons/glyphs.dart",
+    (ROOT / ".dev/flclash-reference", "v0.9.7:lib/ui/icons/app_glyphs.dart"),
+    (ROOT / ".dev/prism-reference", "c661c80:lib/icons/glyphs.dart"),
 ]
+# Upstream's name to ours. Ones drawn filled somewhere get a "-filled" twin.
 GLYPHS = {
-    "status": "status", "split": "split", "shuffle": "shuffle", "vpn": "vpn",
-    "radar": "radar", "memory": "memory", "swap": "swap", "sliders": "sliders",
-    "wifi": "wifi", "wifiOff": "wifi-off", "target": "target", "rules": "rules",
-    "arrowUp": "arrow-up", "arrowDown": "arrow-down", "sync": "sync",
-    "copy": "copy", "eye": "eye", "gavel": "gavel",
+    "account": "account", "add": "plus", "addCircle": "add", "arrowBack": "arrow-back",
+    "arrowDown": "arrow-down", "arrowUp": "arrow-up", "autoCheckUpdate": "auto-check-update",
+    "backupRestore": "backup-restore", "block": "block", "bolt": "bolt", "broom": "broom",
+    "certificate": "certificate", "check": "check", "chevronBack": "chevron-left",
+    "chevronDown": "chevron-down", "chevronForward": "chevron-right", "chevronUp": "chevron-up",
+    "clock": "clock", "close": "close", "code": "code", "computer": "computer",
+    "connections": "connections", "copy": "copy", "cpu": "cpu", "dashboard": "dashboard",
+    "dataUsage": "data-usage", "delete": "delete", "devices": "devices", "dns": "dns", "dragHandle": "drag-handle",
+    "edit": "edit", "error": "error", "export": "export", "eye": "eye", "eyedropper": "eyedropper",
+    "filter": "filter", "gavel": "gavel", "info": "info", "key": "key", "keyboard": "keyboard",
+    "language": "language", "layers": "layers", "link": "link", "lockOpen": "lock-open",
+    "logs": "logs", "memory": "memory", "more": "ellipsis", "openExternal": "open-external",
+    "paintbrush": "paintbrush", "photos": "photos", "picker": "picker", "pin": "pin",
+    "power": "power", "profiles": "profiles", "proxies": "proxies", "puzzle": "puzzle", "refresh": "reload",
+    "radar": "radar", "remove": "minus", "requests": "requests", "reset": "reset",
+    "resourceBox": "resource-box", "resources": "resources", "rules": "rules", "search": "search",
+    "settings": "settings", "shuffle": "shuffle", "sliders": "sliders", "sort": "sort",
+    "sortDone": "sort-done", "speed": "speed", "split": "split", "status": "status", "swap": "swap",
+    "sync": "sync", "target": "target", "textSize": "text-size", "tools": "tools",
+    "updateChannel": "update-channel", "upload": "upload", "vpn": "vpn", "wifi": "wifi",
+    "wifiOff": "wifi-off", "selectAll": "select-all",
 }
+# Kept to what the program names, so the program carries no spare pictures.
+USED = "".join(
+    p.read_text(encoding="utf-8") for p in [*(ROOT / "ui").glob("*.slint"), *(ROOT / "src").rglob("*.rs")]
+)
+FILLED = {file for file in GLYPHS.values() if f"icons/{file}-filled.svg" in USED}
 
 
 def n(value):
@@ -79,42 +103,94 @@ def polyline(vertices, closed):
     return path + ("Z" if closed else "")
 
 
-def glyph(source, name):
+def shapes_of(source, name):
+    """Each shape as its role, whether it is solid, and its element."""
     at = re.search(rf"static const {name} = Glyph\(", source)
+    if not at:
+        # An alias, or a const list: AppGlyphs hands some on to Glyphs.
+        raise SystemExit(f"{name}: not a plain glyph")
     body, _ = call(source, at.end() - 1)
-    shapes, i = [], 0
-    for match in re.finditer(r"Glyph(Box|Circle|Arc|Oval|Path|Polyline)\(", body):
+    shapes = []
+    for match in re.finditer(r"Glyph(Box|Circle|Arc|Oval|Path|Polyline|Link)\(", body):
         args, _ = call(body, match.end() - 1)
         parts = split_args(args)
         named = {p.split(":")[0]: p.split(":")[1].strip() for p in parts if re.match(r"^\w+:", p)}
         plain = [p for p in parts if not re.match(r"^\w+:", p)]
         solid = named.get("solid") == "true"
+        role = named.get("role", "GlyphRole.body").split(".")[-1]
         kind = match.group(1)
-        paint = ' fill="#000" stroke="none"' if solid else ""
         if kind == "Path":
             d = "".join(re.findall(r"'([^']*)'", plain[0]))
-            shapes.append(f'<path d="{d}"{paint}/>')
+            element = f'<path d="{d}"/>'
         elif kind == "Polyline":
             vertices = []
             for v in re.finditer(r"GlyphVertex\(([^)]*)\)", plain[0]):
                 values = [number(p) for p in split_args(v.group(1))]
                 vertices.append((values + [0.0])[:3])
-            shapes.append(f'<path d="{polyline(vertices, named.get("closed") == "true")}"/>')
+            element = f'<path d="{polyline(vertices, named.get("closed") == "true")}"/>'
+        elif kind == "Link":
+            role = "line"
+            (ax, ay), (bx, by) = ([number(v) for v in split_args(re.fullmatch(r"Offset\((.*)\)", p).group(1))] for p in plain[:2])
+            inset = (number(plain[2]) + 1.8) / math.hypot(bx - ax, by - ay)
+            dx, dy = (bx - ax) * inset, (by - ay) * inset
+            element = f'<path d="M{n(ax + dx)} {n(ay + dy)}L{n(bx - dx)} {n(by - dy)}"/>'
         else:
             v = [number(p) for p in plain]
             if kind == "Box":
-                shapes.append(f'<rect x="{n(v[0])}" y="{n(v[1])}" width="{n(v[2]-v[0])}" height="{n(v[3]-v[1])}" rx="{n(v[4])}"/>')
+                element = f'<rect x="{n(v[0])}" y="{n(v[1])}" width="{n(v[2]-v[0])}" height="{n(v[3]-v[1])}" rx="{n(v[4])}"/>'
             elif kind == "Circle":
-                shapes.append(f'<circle cx="{n(v[0])}" cy="{n(v[1])}" r="{n(v[2])}"{paint}/>')
+                element = f'<circle cx="{n(v[0])}" cy="{n(v[1])}" r="{n(v[2])}"/>'
             elif kind == "Oval":
-                shapes.append(f'<ellipse cx="{n((v[0]+v[2])/2)}" cy="{n((v[1]+v[3])/2)}" rx="{n((v[2]-v[0])/2)}" ry="{n((v[3]-v[1])/2)}"/>')
+                element = f'<ellipse cx="{n((v[0]+v[2])/2)}" cy="{n((v[1]+v[3])/2)}" rx="{n((v[2]-v[0])/2)}" ry="{n((v[3]-v[1])/2)}"/>'
             else:
                 x, y, r, start, sweep = v
                 a, b = (x + r * math.cos(start), y + r * math.sin(start)), (x + r * math.cos(start + sweep), y + r * math.sin(start + sweep))
-                shapes.append(f'<path d="M{n(a[0])} {n(a[1])}A{n(r)} {n(r)} 0 {int(abs(sweep) > math.pi)} {int(sweep > 0)} {n(b[0])} {n(b[1])}"/>')
+                element = f'<path d="M{n(a[0])} {n(a[1])}A{n(r)} {n(r)} 0 {int(abs(sweep) > math.pi)} {int(sweep > 0)} {n(b[0])} {n(b[1])}"/>'
+        shapes.append((role, solid, element))
+    return shapes
+
+
+def with_paint(element, paint):
+    return element.replace("/>", f" {paint}/>")
+
+
+def glyph(shapes):
+    """GlyphPainter at fill 0."""
+    body = "".join(with_paint(e, 'fill="#000" stroke="none"') if solid else e for _, solid, e in shapes)
+    return svg(1.8, body)
+
+
+def filled(shapes):
+    """GlyphPainter at fill 1: bodies filled, details cut out of them, and
+    lines at _filledLineWidth, all but the details' cuts drawn over again."""
+    bodies = "".join(e for role, _, e in shapes if role == "body")
+    details = "".join(
+        with_paint(e, 'fill="#000" stroke="none"') if solid else e for role, solid, e in shapes if role == "detail"
+    )
+    fill = f'<g fill="#000" stroke="none">{bodies}</g>' if bodies else ""
+    if fill and details:
+        fill = (
+            '<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">'
+            f'<rect width="24" height="24" fill="#fff" stroke="none"/>{details}</mask><g mask="url(#cut)">{fill}</g>'
+        )
+    over = ""
+    for role, solid, element in shapes:
+        if role == "detail":
+            continue
+        if solid:
+            # A dot grows with the lines beside it.
+            if role == "line":
+                element = re.sub(r'r="([\d.]+)"', lambda m: f'r="{n(float(m.group(1)) * 2.2 / 1.8)}"', element)
+            over += with_paint(element, 'fill="#000" stroke="none"')
+        else:
+            over += with_paint(element, 'stroke-width="2.2"') if role == "line" else element
+    return svg(1.8, fill + over)
+
+
+def svg(width, body):
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000"'
-        f' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{"".join(shapes)}</svg>\n'
+        f' stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{body}</svg>\n'
     )
 
 
@@ -214,10 +290,18 @@ def shape(vertices):
 
 
 def main():
-    sources = [p.read_text(encoding="utf-8") for p in SOURCES]
+    sources = [
+        subprocess.run(["git", "-C", str(where), "show", what], check=True, capture_output=True).stdout.decode("utf-8")
+        for where, what in SOURCES
+    ]
     for name, file in GLYPHS.items():
         source = next(s for s in sources if re.search(rf"static const {name} = Glyph\(", s))
-        (OUT / f"{file}.svg").write_text(glyph(source, name), encoding="utf-8", newline="\n")
+        shapes = shapes_of(source, name)
+        if f"icons/{file}.svg" in USED:
+            (OUT / f"{file}.svg").write_text(glyph(shapes), encoding="utf-8", newline="\n")
+        twin = OUT / f"{file}-filled.svg"
+        if file in FILLED:
+            twin.write_text(filled(shapes), encoding="utf-8", newline="\n")
     # playPause(0): the triangle as drawn and filled.
     (OUT / "play.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#000" stroke="#000"'
