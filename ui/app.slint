@@ -1508,12 +1508,16 @@ export component AppWindow inherits Window {
         if root.page==root.mitm-body-back && root.mitm-sheet-resume && root.mitm-sheet-id!="" {
             root.mitm-sheet-resume=false;
             // The connections page shows its own sheet again first.
-            if root.page==19 {mitm-detail-sheet.show();}else{root.mitm-sheet-reopen=true;}
+            if root.page==19 {mitm-detail-sheet.show();}else if !root.http-split {root.mitm-sheet-reopen=true;}
         } else {
             root.mitm-sheet-reopen=false;
             if root.page!=21 && (root.page!=19 || root.mitm-sheet-resume) {root.mitm-sheet-resume=false;root.mitm-sheet-id="";root.mitm-body-ticket="";}
             if root.page!=21 && root.page!=19 {root.mitm-list-scroll-y=0px;root.mitm-list-restore=false;}
             if root.page!=19 {mitm-detail-sheet.close();}
+            // The HTTP segment keeps its selection beside the list.
+            if root.page==24 && root.http-pick!="" {
+                if root.http-split {root.mitm-detail-present(root.http-pick,root.http-pick-url);root.tool-action("mitm-exchange",root.http-pick,root.http-pick-url,"","");}else{root.http-pick="";}
+            }
         }
     }
     in-out property <bool> proxy-search-open: false;
@@ -2133,7 +2137,7 @@ export component AppWindow inherits Window {
     property <length> mitm-list-saved-y;
     property <bool> mitm-list-restore;
     property <bool> mitm-sheet-reopen;
-    Timer {interval:20ms;running:root.mitm-sheet-reopen;triggered=>{root.mitm-sheet-reopen=false;if root.mitm-sheet-id!="" {mitm-detail-sheet.show();}}}
+    Timer {interval:20ms;running:root.mitm-sheet-reopen;triggered=>{root.mitm-sheet-reopen=false;if root.mitm-sheet-id!="" && !root.http-split {mitm-detail-sheet.show();}}}
     // Native ListView recreation resets its offset; restore once after layout.
     Timer {interval:16ms;running:root.page==19 && root.mitm-list-restore && root.mitm-rows.length>0;
         triggered=>{root.mitm-list-scroll-y=root.mitm-list-saved-y;root.mitm-list-restore=false;}}
@@ -2475,6 +2479,19 @@ export component AppWindow inherits Window {
     callback mitm-body-copy-request;
     mitm-body-copy-request()=>{root.mitm-export-format="body64";root.mitm-export-id=root.mitm-body-sequence;if root.mitm-export-accepted {root.tool-action("mitm-body-copy64",root.mitm-export-id,"","","");}else{root.open-mitm-export-confirm();}}
     out property <bool> mitm-detail-opened:mitm-detail-sheet.is-open;
+    // RequestsSplitLayout: the HTTP segment's request stands beside the list
+    // while the page has room for both, else in the sheet.
+    property <bool> http-split:root.page==24 && root.request-width >= 392px + 496px;
+    out property <bool> http-pane-shown:root.http-split && root.mitm-sheet-id!="";
+    property <bool> mitm-detail-shown:root.mitm-detail-opened || root.http-pane-shown;
+    in-out property <string> http-pick;
+    property <string> http-pick-url;
+    // _settleDetail: the selection moves between the sheet and the pane.
+    changed http-split=>{
+        if root.page==24 {
+            if root.http-split {mitm-detail-sheet.close();}else if root.mitm-sheet-id!="" && !mitm-detail-sheet.is-open {mitm-detail-sheet.show();}
+        }
+    }
     in-out property <string> mitm-sheet-id;
     property <string> mitm-sheet-url;
     property <bool> mitm-sheet-resume;
@@ -2483,30 +2500,34 @@ export component AppWindow inherits Window {
     callback mitm-detail-present(string,string);
     mitm-detail-present(id,url)=>{
         root.mitm-sheet-id=id;root.mitm-sheet-url=url;root.mitm-detail-tab=0;
-        root.mitm-sheet-resume=false;root.mitm-body-ticket="";if !mitm-detail-sheet.is-open || Sheets.leaving=="mitm-detail" {mitm-detail-sheet.show();}
+        root.mitm-sheet-resume=false;root.mitm-body-ticket="";if !root.http-split && (!mitm-detail-sheet.is-open || Sheets.leaving=="mitm-detail") {mitm-detail-sheet.show();}
     }
     callback mitm-detail-open(string,string);
-    mitm-detail-open(id,url)=>{root.mitm-detail-present(id,url);root.tool-action("mitm-exchange",id,url,"","");}
+    mitm-detail-open(id,url)=>{
+        // HttpSegmentController.select: a second click beside the list drops it.
+        if root.http-split && id==root.mitm-sheet-id {root.mitm-detail-close();return;}
+        if root.page==24 {root.http-pick=id;root.http-pick-url=url;}
+        root.mitm-detail-present(id,url);root.tool-action("mitm-exchange",id,url,"","");}
     callback mitm-detail-close;
-    mitm-detail-close=>{root.mitm-sheet-resume=false;root.mitm-body-ticket="";if root.page!=19 {root.mitm-list-restore=false;}Sheets.leave("mitm-detail");}
+    mitm-detail-close=>{root.mitm-sheet-resume=false;root.mitm-body-ticket="";if root.page!=19 {root.mitm-list-restore=false;}if root.http-split {root.http-pick="";root.mitm-sheet-id="";}else{Sheets.leave("mitm-detail");}}
     changed mitm-detail-opened=>{
-        if !root.mitm-detail-opened && root.page!=21 {root.mitm-sheet-resume=false;root.mitm-body-ticket="";root.mitm-sheet-id="";}
+        if !root.mitm-detail-opened && root.page!=21 && !root.http-split {if root.page==24 {root.http-pick="";}root.mitm-sheet-resume=false;root.mitm-body-ticket="";root.mitm-sheet-id="";}
     }
     // The page the text or hexadecimal view was opened from.
     in-out property <int> mitm-body-back:19;
     callback mitm-body-open(string);
     mitm-body-open(mode)=>{
-        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && root.mitm-detail-opened {
+        if root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && root.mitm-detail-shown {
             root.mitm-body-request+=1;root.mitm-body-ticket=root.mitm-sheet-id+":"+root.mitm-body-request;
             root.tool-action("mitm-body",root.mitm-sheet-id,root.mitm-detail-tab==1 ? "request" : "response",mode,root.mitm-body-ticket);
         }
     }
     callback mitm-body-eligible(string)->bool;
-    mitm-body-eligible(ticket)=>{return ticket=="" || (root.page!=21 && root.mitm-detail-opened && root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ticket==root.mitm-body-ticket);}
+    mitm-body-eligible(ticket)=>{return ticket=="" || (root.page!=21 && root.mitm-detail-shown && root.mitm-detail-exists && root.mitm-sheet-id==root.mitm-detail-id && ticket==root.mitm-body-ticket);}
     callback mitm-body-enter;
     mitm-body-enter=>{
         root.mitm-body-back=root.page==21 ? 19 : root.page;
-        root.mitm-sheet-resume=root.mitm-detail-opened;root.mitm-body-ticket="";
+        root.mitm-sheet-resume=root.mitm-detail-shown;root.mitm-body-ticket="";
         if root.mitm-sheet-resume {root.mitm-list-saved-y=root.mitm-list-scroll-y;root.mitm-list-restore=true;}
     }
     in-out property <int> mitm-detail-tab: 0;
@@ -3277,13 +3298,26 @@ export component AppWindow inherits Window {
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a != "dns" {root.pick-segment(a);}}else{root.dns-event(kind,a,b);}}
             }
-            if root.page == 24: ConnectionsView {vertical-stretch:1;menu:false;detail:false;suggestions:root.http-suggestions;values-in:root.http-values-in;shows:root.http-shows;
+            if root.page == 24: Rectangle {vertical-stretch:1;
+            ConnectionsView {width:100%;height:100%;menu:false;detail:false;suggestions:root.http-suggestions;values-in:root.http-values-in;shows:root.http-shows;
                 segments:root.request-segments;segment:"http";
                 fields:[{key:"host",label:@tr("主机")},{key:"path",label:@tr("路径")},{key:"method",label:@tr("方法")},{key:"status",label:@tr("状态码")},{key:"kind",label:@tr("类型")},{key:"app",label:@tr("应用")}];
                 rows:root.http-rows;statuses:root.http-statuses;status:root.http-status;status-label:root.http-status-label;status-count:root.http-status-count;
-                conditions:root.http-conditions;selected-id:"";empty-text:I18n.t(root.http-empty);empty-hint:root.http-hint;following:root.http-following;dark:Theme.dark;
+                conditions:root.http-conditions;selected-id:root.mitm-sheet-id;empty-text:I18n.t(root.http-empty);empty-hint:root.http-hint;following:root.http-following;dark:Theme.dark;
                 ink:Theme.text;muted:Theme.muted;card:Theme.card;page:Theme.page;accent:Theme.accent;chosen:Theme.selected;
                 event(kind,a,b)=>{if kind == "segment" {if a != "http" {root.pick-segment(a);}}else{root.http-event(kind,a,b);}}
+            }
+            // RequestsDetailPane: MitmExchangeView over the pane's card.
+            if root.http-pane-shown: VerticalLayout {x:392px + 4px;y:4px;width:parent.width - 392px - 16px;height:parent.height - 16px;padding:20px;
+                if root.mitm-sheet-id!=root.mitm-detail-id: Caption {text:@tr("正在加载…");vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
+                if root.mitm-sheet-id==root.mitm-detail-id && !root.mitm-detail-exists: Caption {text:@tr("这条请求的记录已清除");vertical-stretch:1;vertical-alignment:center;horizontal-alignment:center;}
+                if root.mitm-sheet-id==root.mitm-detail-id && root.mitm-detail-exists: ExchangeDetail {vertical-stretch:1;view:root.mitm-detail;related:root.mitm-detail-related;tab <=> root.mitm-detail-tab;
+                    menu:true;raised:Theme.dark ? #ffffff10 : #00000008;
+                    more(x,y)=>{root.mitm-menu-open(root.mitm-detail-id,root.mitm-detail-url,root.mitm-can-response,root.mitm-can-body,root.mitm-can-map-local,x - 244px,y + 40px);}
+                    copy(value)=>{root.dns-event("copy-answer",value,"");}
+                    open-body(mode)=>{root.mitm-body-open(mode);}
+                    open-connection(id)=>{root.dns-event("open-connection",id,"");}}
+            }
             }
             if root.page == 5: VerticalLayout {
                 spacing:12px;

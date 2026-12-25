@@ -7456,7 +7456,7 @@ impl Worker {
     /// CaptureOverview's inputs, gathered on the requests page when the
     /// connections, the DNS queries or the captured HTTP have moved.
     fn capture_overview(&self, connected: bool) -> Option<std::sync::Arc<crate::capture_overview::Overview>> {
-        if !matches!(self.page, 3 | 15 | 16) {
+        if !matches!(self.page, 3 | 15 | 16 | 24) {
             return None;
         }
         let enabled = self.settings.mitm.enable && self.settings.mitm.capture;

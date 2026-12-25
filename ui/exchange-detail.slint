@@ -67,8 +67,8 @@ component PlainRow inherits DetailBase {
 
 // The wait for the first byte, then the rest of the answer.
 component TimingCard inherits Rectangle {
-    in property <float> share; in property <string> total; in property <string> waiting; in property <string> receiving; in property <length> inset;
-    border-radius:20px;background:Theme.card;height:card.preferred-height;
+    in property <float> share; in property <string> total; in property <string> waiting; in property <string> receiving; in property <length> inset; in property <color> raised;
+    border-radius:20px;background:root.raised;height:card.preferred-height;
     card := VerticalLayout {padding:16px;padding-left:root.inset;padding-right:root.inset;spacing:12px;
         HorizontalLayout {
             Text {text:@tr("总计");color:Theme.text;horizontal-stretch:1;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
@@ -88,13 +88,13 @@ component TimingCard inherits Rectangle {
 }
 
 component BodySection inherits VerticalLayout {
-    in property <string> title; in property <ExchangeBody> body; in property <bool> lead; in property <length> inset;
+    in property <string> title; in property <ExchangeBody> body; in property <bool> lead; in property <length> inset; in property <color> raised;
     callback open(string);
     Rectangle {height:heading.height;
         heading := DetailHeading {width:parent.width;title:root.title;lead:root.lead;muted:Theme.muted;inset:root.inset;}
         if root.body.caption != "": Text {x:parent.width - root.inset - self.width;y:parent.height - self.height - 6px;height:18px * Appearance.text-scale;text:root.body.caption;color:Theme.muted;vertical-alignment:center;font-size: 13px * Appearance.text-scale;}
     }
-    Rectangle {border-radius:20px;background:Theme.card;height:rows.preferred-height;
+    Rectangle {border-radius:20px;background:root.raised;height:rows.preferred-height;
         rows := VerticalLayout {
             if root.body.state == "pending": PlainRow {title:@tr("进行中");inset:root.inset;}
             if root.body.state == "missing": PlainRow {title:@tr("内存紧张时未记录这段内容。");inset:root.inset;}
@@ -121,14 +121,14 @@ component BodySection inherits VerticalLayout {
 
 // _MitmSideView: the headers by name, then the body.
 component SideView inherits ScrollView {
-    in property <ExchangeSide> side; in property <string> title; in property <string> body-title; in property <length> inset;
+    in property <ExchangeSide> side; in property <string> title; in property <string> body-title; in property <length> inset; in property <color> raised;
     callback copy(string); callback open(string);
     vertical-stretch:1;horizontal-scrollbar-policy:always-off;
     VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
-        if root.side.headers.length > 0: Section {title:root.title;lead:true;muted:Theme.muted;fill:Theme.card;inset:root.inset;
+        if root.side.headers.length > 0: Section {title:root.title;lead:true;muted:Theme.muted;fill:root.raised;inset:root.inset;
             for f[i] in root.side.headers: FieldRow {field:f;first:i == 0;last:i == root.side.headers.length - 1;inset:root.inset;pressed=>{root.copy(f.value);}}
         }
-        if root.side.body.state != "": BodySection {title:root.body-title;body:root.side.body;lead:root.side.headers.length == 0;inset:root.inset;open(mode)=>{root.open(mode);}}
+        if root.side.body.state != "": BodySection {title:root.body-title;body:root.side.body;lead:root.side.headers.length == 0;inset:root.inset;raised:root.raised;open(mode)=>{root.open(mode);}}
     }
 }
 
@@ -137,31 +137,35 @@ export component ExchangeDetail inherits Rectangle {
     /// RelatedConnections: the connection it ran on, while the log keeps it.
     in property <[ConnRow]> related;
     in-out property <int> tab;
+    /// inPane: the head holds the menu a sheet's bar would, and the sections
+    /// stand on a card.
+    in property <bool> menu; callback more(length,length);
+    in property <color> raised:Theme.card;
     callback copy(string); callback open-body(string); callback open-connection(string);
     out property <length> tabs-y:tabs.absolute-position.y;
     property <length> inset:DetailMetrics.leading(root.width);
     property <ExchangeSide> side:root.tab == 2 ? root.view.response : root.view.request;
     VerticalLayout {
-        DetailHeader {vertical-stretch:0;height:self.preferred-height;head:{letter:root.view.method,title:root.view.path};tones:root.view.labels;kind:true;compact:root.compact;ink:Theme.text;muted:Theme.muted;fill:Theme.card;hover:Theme.selected;page:transparent;dark:Theme.dark;}
+        DetailHeader {vertical-stretch:0;height:self.preferred-height;head:{letter:root.view.method,title:root.view.path};tones:root.view.labels;kind:true;compact:root.compact;ink:Theme.text;muted:Theme.muted;fill:root.raised;hover:Theme.selected;page:transparent;dark:Theme.dark;menu:root.menu;more(x,y)=>{root.more(x,y);}}
         Rectangle {height:root.compact ? 16px : 20px;}
         tabs := DetailTabs {tabs:[{i:0,label:"概览"},{i:1,label:"请求"},{i:2,label:"响应"}];shown:root.tab;full:root.compact;room:root.width;
-            ink:Theme.text;accent:Theme.accent;chosen:Theme.selected;raised:Theme.card;picked(i)=>{root.tab=i;}}
+            ink:Theme.text;accent:Theme.accent;chosen:Theme.selected;raised:root.raised;picked(i)=>{root.tab=i;}}
         Rectangle {height:20px;}
         if root.tab == 0: ScrollView {vertical-stretch:1;horizontal-scrollbar-policy:always-off;VerticalLayout {alignment:start;padding-right:8px;padding-bottom:20px;
-            Section {title:@tr("基础信息");lead:true;muted:Theme.muted;fill:Theme.card;inset:root.inset;
+            Section {title:@tr("基础信息");lead:true;muted:Theme.muted;fill:root.raised;inset:root.inset;
                 for f[i] in root.view.info: FieldRow {field:f;first:i == 0;last:i == root.view.info.length - 1;inset:root.inset;pressed=>{root.copy(f.value);}}
             }
             if root.view.timed: DetailHeading {title:@tr("耗时");muted:Theme.muted;inset:root.inset;}
-            if root.view.timed: TimingCard {share:root.view.share;total:root.view.total;waiting:root.view.waiting;receiving:root.view.receiving;inset:root.inset;}
-            if root.view.rules.length > 0: Section {title:@tr("命中的规则");muted:Theme.muted;fill:Theme.card;inset:root.inset;
+            if root.view.timed: TimingCard {share:root.view.share;total:root.view.total;waiting:root.view.waiting;receiving:root.view.receiving;inset:root.inset;raised:root.raised;}
+            if root.view.rules.length > 0: Section {title:@tr("命中的规则");muted:Theme.muted;fill:root.raised;inset:root.inset;
                 for r[i] in root.view.rules: RuleRow {rule:r;first:i == 0;last:i == root.view.rules.length - 1;inset:root.inset;}
             }
-            if root.related.length > 0: Section {title:@tr("所属连接");muted:Theme.muted;fill:Theme.card;inset:root.inset;
+            if root.related.length > 0: Section {title:@tr("所属连接");muted:Theme.muted;fill:root.raised;inset:root.inset;
                 for r[i] in root.related: RelatedRow {of:r;first:i == 0;last:i == root.related.length - 1;ink:Theme.text;muted:Theme.muted;raised:Theme.side;hover:Theme.selected;line:Theme.border;dark:Theme.dark;inset:root.inset;pressed=>{root.open-connection(r.id);}}
             }
         }}
         if root.tab != 0 && root.side.empty != "": Text {vertical-stretch:1;text:I18n.t(root.side.empty);color:Theme.muted;horizontal-alignment:center;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
-        if root.tab == 1 && root.side.empty == "": SideView {side:root.view.request;title:@tr("请求头");body-title:@tr("请求体");inset:root.inset;copy(v)=>{root.copy(v);}open(m)=>{root.open-body(m);}}
-        if root.tab == 2 && root.side.empty == "": SideView {side:root.view.response;title:@tr("响应头");body-title:@tr("响应体");inset:root.inset;copy(v)=>{root.copy(v);}open(m)=>{root.open-body(m);}}
+        if root.tab == 1 && root.side.empty == "": SideView {side:root.view.request;title:@tr("请求头");body-title:@tr("请求体");inset:root.inset;raised:root.raised;copy(v)=>{root.copy(v);}open(m)=>{root.open-body(m);}}
+        if root.tab == 2 && root.side.empty == "": SideView {side:root.view.response;title:@tr("响应头");body-title:@tr("响应体");inset:root.inset;raised:root.raised;copy(v)=>{root.copy(v);}open(m)=>{root.open-body(m);}}
     }
 }

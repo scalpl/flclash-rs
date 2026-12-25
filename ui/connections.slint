@@ -392,8 +392,8 @@ export component ConnectionsView inherits Rectangle {
     in property <bool> menu:true;
     in property <[ConnStatus]> suggestions; in property <string> values-in; in property <string> shows;
     in property <string> condition-tip:@tr("同一字段的条件满足其一即可，不同字段的都要满足。");
-    /// Whether a selection shows beside the list or in a sheet here; the HTTP
-    /// segment opens the MITM detail sheet instead.
+    /// Whether a selection's detail is drawn here; the HTTP segment's is the
+    /// window's, over the pane or in the MITM detail sheet.
     in property <bool> detail:true;
     in property <[ConnSegment]> fields:[{key:"host",label:@tr("主机")},{key:"app",label:@tr("应用")},{key:"exit",label:@tr("出口")},{key:"rule",label:@tr("规则")},{key:"net",label:@tr("协议")},{key:"ip",label:"IP"}];
     in property <ConnRow> head;
@@ -413,7 +413,7 @@ export component ConnectionsView inherits Rectangle {
     in property <bool> dark;
     in property <color> ink; in property <color> muted; in property <color> card; in property <color> page; in property <color> accent; in property <color> chosen;
     callback event(string,string,string);
-    property <bool> split: root.detail && root.width >= 392px + 496px;
+    property <bool> split: root.width >= 392px + 496px;
     property <color> hover: root.dark ? #ffffff14 : #0000000d;
     property <color> raised: root.dark ? #ffffff10 : #00000008;
     property <string> menu-id; property <bool> menu-active; property <bool> menu-host; property <bool> menu-app;
@@ -566,7 +566,7 @@ export component ConnectionsView inherits Rectangle {
     if root.split: Rectangle {x:392px + 4px;y:4px;width:root.width - 392px - 16px;height:root.height - 16px;border-radius:20px;background:root.selected-id == "" ? transparent : root.card;
         // requests_detail_pane.dart: nothing picked yet, the capture overview.
         if root.selected-id == "": CaptureOverview {event(kind,a)=>{root.event("overview-" + kind,a,"");}}
-        if root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
+        if root.detail && root.selected-id != "": VerticalLayout {padding:20px;spacing:12px;
             if !root.dns: DetailHeader {head:root.head;closable:root.head.active;menu:true;padding-bottom:8px;ink:root.ink;muted:root.muted;fill:root.raised;hover:root.hover;page:root.card;dark:root.dark;
                 close=>{root.event("close",root.selected-id,"");}more(x,y)=>{root.open-detail-menu(x,y);}}
             if !root.dns: ConnDetail {vertical-stretch:1;capped:true;host-change:root.detail-host-change;refused:root.detail-refused;timeline:root.detail-timeline;path:root.detail-path;addresses:root.detail-addresses;

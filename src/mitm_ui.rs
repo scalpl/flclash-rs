@@ -11,6 +11,7 @@ use slint::{Model, ModelRc, VecModel};
 pub fn detail_session(window: &AppWindow, next_id: &str) {
     if next_id.is_empty() && !window.get_mitm_detail_id().is_empty() {
         window.invoke_mitm_detail_close();
+        window.set_http_pick("".into());
     }
 }
 

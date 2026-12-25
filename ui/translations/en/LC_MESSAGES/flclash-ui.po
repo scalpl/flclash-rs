@@ -9628,6 +9628,10 @@ msgstr "HTTP capture off"
 msgid "尚未读取 HTTP"
 msgstr "HTTP not read yet"
 
+#. capture_overview.rs
+msgid "抓包中"
+msgstr "Capturing"
+
 #. capture_overview.rs:208
 msgid "HTTP 快照"
 msgstr "HTTP snapshot"

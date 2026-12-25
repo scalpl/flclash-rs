@@ -9628,6 +9628,10 @@ msgstr "HTTP 캡처 꺼짐"
 msgid "尚未读取 HTTP"
 msgstr "HTTP 읽기 전"
 
+#. capture_overview.rs
+msgid "抓包中"
+msgstr "캡처 중"
+
 #. capture_overview.rs:208
 msgid "HTTP 快照"
 msgstr "HTTP 스냅샷"

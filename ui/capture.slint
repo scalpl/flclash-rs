@@ -12,6 +12,8 @@ export struct CaptureHost { host: string, letter: string, exit: string, count: s
 
 export global Capture {
     in property <string> status;
+    /// HTTP is captured while its segment shows.
+    in property <bool> recording;
     in property <string> live: "—";
     in property <string> live-total: "—";
     in property <string> http: "—";
@@ -113,7 +115,7 @@ export component CaptureOverview inherits Rectangle {
                     CardHeader {
                         icon: @image-url("icons/target.svg"); title: @tr("抓包概览");
                         Rectangle { horizontal-stretch: 1; }
-                        CardChip { label: I18n.t(Capture.status); dot: true; }
+                        CardChip { label: I18n.t(Capture.status); dot: true; tone: Capture.recording ? 1 : 0; }
                     }
                     HorizontalLayout {
                         spacing: 10px;
@@ -129,7 +131,7 @@ export component CaptureOverview inherits Rectangle {
                 spacing: root.gap;
                 // _Throughput: the download and upload over one scale.
                 CardSurface {
-                    horizontal-stretch: 1; clip: true;
+                    width: (parent.width - root.gap) / 2; clip: true;
                     for upload in [true, false]: Image {
                         x: 1px; y: parent.height - self.height - 1px; width: parent.width - 2px; height: 72px * root.s;
                         visible: Dash.connected;
@@ -160,7 +162,7 @@ export component CaptureOverview inherits Rectangle {
                 // _Routing: where the recent connections left, and how
                 // quickly HTTP and DNS answered.
                 CardSurface {
-                    horizontal-stretch: 1;
+                    width: (parent.width - root.gap) / 2;
                     VerticalLayout {
                         padding: 16px; spacing: 9px;
                         CardHeader {

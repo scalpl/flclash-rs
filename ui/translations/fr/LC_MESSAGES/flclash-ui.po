@@ -9628,6 +9628,10 @@ msgstr "Capture HTTP désactivée"
 msgid "尚未读取 HTTP"
 msgstr "HTTP non chargé"
 
+#. capture_overview.rs
+msgid "抓包中"
+msgstr "En cours"
+
 #. capture_overview.rs:208
 msgid "HTTP 快照"
 msgstr "Instantané HTTP"

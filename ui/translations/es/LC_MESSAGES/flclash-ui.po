@@ -9628,6 +9628,10 @@ msgstr "Captura HTTP desactivada"
 msgid "尚未读取 HTTP"
 msgstr "HTTP sin leer"
 
+#. capture_overview.rs
+msgid "抓包中"
+msgstr "Capturando"
+
 #. capture_overview.rs:208
 msgid "HTTP 快照"
 msgstr "Instantánea HTTP"

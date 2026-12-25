@@ -1049,7 +1049,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     // http_requests.dart: the HTTP segment's filters and rows; a request opens
-    // the MITM detail sheet.
+    // beside the list or in the MITM detail sheet.
     let http_segment = Rc::new(std::cell::RefCell::new(http_ui::Controller::new()));
     http_segment.borrow_mut().restore(&request_controller.borrow().filters_of("http"));
     {
@@ -1065,12 +1065,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 return;
             }
+            if kind == "overview-sort" {
+                capture_overview::rank_by_traffic(a == "traffic");
+            }
             if let Ok(mut h) = h.try_borrow_mut() {
                 h.event(&w, &kind, &a, &b);
                 if let Some((previous, next)) = h.take_change() {
                     if let Ok(mut r) = requests.try_borrow_mut() {
                         r.remember("http", &previous, &next);
                     }
+                }
+                if kind.starts_with("overview-") {
+                    capture_overview::render(&w, &|host| h.host_picked(host));
                 }
             }
         });
@@ -2113,7 +2119,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     window.invoke_navigate(3);
                 } else if let Ok(mut h) = http_segment.try_borrow_mut() {
                     h.no_host = s.mitm_capture_no_host;
+                    let read = s.http_exchanges.is_some();
                     h.accept(&window, s.http_exchanges);
+                    // HttpSegmentController.poll: a request no longer listed
+                    // leaves the pane.
+                    if read && window.get_http_pane_shown() && h.url(&window.get_mitm_sheet_id()).is_none() {
+                        window.invoke_mitm_detail_close();
+                    }
+                    capture_overview::render(&window, &|host| h.host_picked(host));
                 }
             } else if window.get_page() == 16 {
                 if let Ok(mut d) = dns_segment.try_borrow_mut() {

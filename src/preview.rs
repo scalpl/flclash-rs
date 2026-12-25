@@ -6380,6 +6380,61 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
         surface.set_size(PhysicalSize::new(1176, 816));
     }
     http.event(&app, "status", "all", "");
+    // RequestsDetailPane over the HTTP segment: beside the list, then in the
+    // sheet as the page narrows, and back.
+    {
+        let weak = app.as_weak();
+        app.on_http_event(move |kind, a, _| {
+            if kind == "select" {
+                weak.unwrap().invoke_mitm_detail_open(a, "https://api.example.invalid/v1/login".into());
+            }
+        });
+        app.set_mitm_detail_id("2".into());
+        app.set_mitm_detail_exists(true);
+        app.set_mitm_detail(sample_exchange(serde_json::json!({}), b"{\"fixture\":true}", b"{\"result\":\"ok\"}"));
+        app.invoke_http_event("select".into(), "2".into(), "".into());
+        assert!(app.get_http_pane_shown() && !app.get_mitm_detail_opened(), "a wide page shows the request beside the list");
+        frame(&app, &surface, dir, "connections-http-pane")?;
+        press(1086.0, 134.0, Left);
+        frame(&app, &surface, dir, "connections-http-pane-menu")?;
+        press(700.0, 760.0, Left);
+        app.set_mitm_detail_tab(1);
+        frame(&app, &surface, dir, "connections-http-pane-request")?;
+        app.set_dark(true);
+        frame(&app, &surface, dir, "connections-http-pane-dark")?;
+        app.set_dark(false);
+        surface.set_size(PhysicalSize::new(1000, 740));
+        frame(&app, &surface, dir, "connections-http-pane-to-sheet")?;
+        assert!(app.get_mitm_detail_opened() && app.get_mitm_sheet_id() == "2" && app.get_mitm_detail_tab() == 1);
+        surface.set_size(PhysicalSize::new(1176, 816));
+        frame(&app, &surface, dir, "connections-http-pane-back")?;
+        assert!(app.get_http_pane_shown() && !app.get_mitm_detail_opened() && app.get_mitm_detail_tab() == 1);
+        // The text page and back, then another segment and back.
+        app.invoke_mitm_body_enter();
+        app.set_page(21);
+        frame(&app, &surface, dir, "connections-http-pane-body")?;
+        app.set_page(24);
+        frame(&app, &surface, dir, "connections-http-pane-body-back")?;
+        assert!(app.get_http_pane_shown() && !app.get_mitm_detail_opened() && app.get_mitm_detail_tab() == 1);
+        app.set_page(3);
+        frame(&app, &surface, dir, "connections-http-pane-left")?;
+        assert!(app.get_mitm_sheet_id() == "" && app.get_http_pick() == "2");
+        app.set_page(24);
+        frame(&app, &surface, dir, "connections-http-pane-returned")?;
+        assert!(app.get_http_pane_shown());
+        app.invoke_http_event("select".into(), "2".into(), "".into());
+        assert!(!app.get_http_pane_shown() && app.get_http_pick() == "", "a second click drops the selection");
+        crate::capture_overview::accept(Some(std::sync::Arc::new(crate::capture_overview::Overview {
+            connected: true,
+            count: 4,
+            logged: 4,
+            enabled: true,
+            http: Some(Default::default()),
+            ..Default::default()
+        })));
+        crate::capture_overview::render(&app, &|_| false);
+        frame(&app, &surface, dir, "connections-http-overview")?;
+    }
     surface.set_size(PhysicalSize::new(380, 740));
     frame(&app, &surface, dir, "connections-http-narrow")?;
     surface.set_size(PhysicalSize::new(1176, 816));

@@ -1,8 +1,8 @@
 //! The requests page's HTTP segment (lib/features/connection/http_requests.dart):
 //! the requests this app's MITM proxy captured, under the minute each started
 //! in, filtered by status and conditions. Upstream reads them from its private
-//! core (`mitm.query`); here they come from the proxy's capture, and a request
-//! opens the MITM detail sheet the exchanges page uses.
+//! core (`mitm.query`); here they come from the core's feed, and a request
+//! opens beside the list or in the detail sheet the exchanges page uses.
 use crate::connection_filter::parse_fields;
 use crate::mitm::MitmExchangeSummary;
 use crate::{AppWindow, ConnChip, ConnConditionRow, ConnLabel, ConnRow, ConnStatus};
@@ -342,6 +342,14 @@ impl Controller {
         Self { following: true, ..Default::default() }
     }
 
+    /// HostFilter.selected.
+    pub fn host_picked(&self, host: &str) -> bool {
+        self.picked_host(host).is_some()
+    }
+    fn picked_host(&self, host: &str) -> Option<usize> {
+        self.filters.conditions.iter().position(|c| c.field == Field::Host && !c.excludes && c.equals && c.value.to_lowercase() == host)
+    }
+
     /// rememberFilters: the filters a list opens on.
     pub fn restore(&mut self, props: &crate::request_view::RecordFilterProps) {
         self.filters.restore(props);
@@ -474,6 +482,19 @@ impl Controller {
                 }
             }
             "conditions-clear" => self.filters.conditions.clear(),
+            // HostFilter.toggle over the host.
+            "overview-host" => {
+                match self.picked_host(a) {
+                    Some(i) => {
+                        self.filters.conditions.remove(i);
+                    }
+                    None => {
+                        self.filters.conditions.retain(|c| c.excludes || c.field != Field::Host);
+                        self.filters.conditions.push(Condition { field: Field::Host, value: a.into(), excludes: false, equals: true });
+                    }
+                }
+                self.following = true;
+            }
             "draft" => {
                 let (name, excludes, equals) = crate::connection_filter::draft_parts(a);
                 let Some(field) = Field::from_name(name) else { return };
@@ -491,7 +512,7 @@ impl Controller {
             }
             _ => return,
         }
-        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "follow") {
+        if matches!(kind, "status" | "search" | "condition-add" | "condition-remove" | "conditions-clear" | "overview-host" | "follow") {
             self.shown.clear();
         }
         self.render(w);
@@ -561,6 +582,10 @@ mod tests {
         assert!(!is_failed(&cut));
         cut.status_class = "failed".into();
         assert!(is_failed(&cut));
+        // HostFilter: the overview's host, among the conditions.
+        let mut c = Controller::new();
+        c.filters.conditions.push(Condition { field: Field::Host, value: "CDN.example.org".into(), excludes: false, equals: true });
+        assert!(c.host_picked("cdn.example.org") && !c.host_picked("api.example.com"));
         assert_eq!(path_of(&list[0].url), "/v1/items?page=2");
         assert_eq!(mark(&list[1]).unwrap(), "Header 重写 +1");
         let mut answered = list[3].clone();

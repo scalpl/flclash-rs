@@ -9628,6 +9628,10 @@ msgstr "HTTP 記録オフ"
 msgid "尚未读取 HTTP"
 msgstr "HTTP 未取得"
 
+#. capture_overview.rs
+msgid "抓包中"
+msgstr "記録中"
+
 #. capture_overview.rs:208
 msgid "HTTP 快照"
 msgstr "HTTP スナップショット"

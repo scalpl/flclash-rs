@@ -9628,6 +9628,10 @@ msgstr "Захват HTTP выкл."
 msgid "尚未读取 HTTP"
 msgstr "HTTP ещё не загружен"
 
+#. capture_overview.rs
+msgid "抓包中"
+msgstr "Запись"
+
 #. capture_overview.rs:208
 msgid "HTTP 快照"
 msgstr "Снимок HTTP"

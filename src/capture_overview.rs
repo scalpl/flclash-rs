@@ -199,8 +199,12 @@ pub fn render(w: &AppWindow, selected: &dyn Fn(&str) -> bool) {
         let count = crate::dashboard_cards::grouped;
         let available = o.connected || o.count > 0 || o.logged > 0;
         let dash = |value: String, shown: bool| if shown { value } else { "—".into() };
+        let recording = w.get_page() == 24 && o.enabled && o.http.is_some();
+        capture.set_recording(recording);
         capture.set_status(
-            if !o.enabled {
+            if recording {
+                "抓包中"
+            } else if !o.enabled {
                 "抓包已关闭"
             } else if o.http.is_none() {
                 "尚未读取 HTTP"
