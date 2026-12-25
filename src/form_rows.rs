@@ -94,7 +94,7 @@ impl FormRows {
                 state.entries[place].leaving = false;
                 fold(&mut row, state.entries[place].at);
                 let old = self.model.row_data(place).unwrap_or_default();
-                if old.value != row.value && matches!(row.kind.as_str(), "text" | "number" | "secret" | "list" | "map") {
+                if old.value != row.value && matches!(row.kind.as_str(), "text" | "number" | "secret" | "list" | "map" | "toggle" | "choice") {
                     self.model.remove(place);
                     self.model.insert(place, row);
                 } else if old != row {

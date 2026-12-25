@@ -24,12 +24,13 @@ export { Usage, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView, UsageBo
 export { Capture, CaptureHost } from "capture.slint";
 import { LogDisplay, LogStatus, LogColumn, LogDetail, LogStatusTabs, LogStatusButton, LogTableHeader, LogRow, LogDetailView } from "logs.slint";
 export { LogDisplay, LogStatus, LogColumn, LogDetail }
-import { RuleTypes, Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, CustomOverview, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
+import { Choices, ChoiceRow, SelectionPanel, ConfigurationView, ConfigurationRuleRow, ConfigurationExitRow, ConfigurationExitOption, RuleSearch, CustomPick, FilterPick, DialerOptions, FieldList, FieldListRow, FieldPage, ConfigurationScriptRow, ConfigurationCustomRow, CustomOverview, ConfigurationRuleSetRow, ConfigurationFilterRow, ProxyFormRow, ProxyFormRowView, Colors as FormColors } from "configuration.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
 import { LoadingBar, Loading, LoadingSegments } from "loading.slint";
 export { Loading, LoadingSegments }
 import { Usage, UsageTodayCard, UsageView, UsageAllView, UsageDetailView, UsageRankItem, UsageBarItem, UsageRanking, UsageSumView, UsageBody, UsageRingView } from "usage.slint";
 import { LineEdit, ComboBox, ScrollView, ListView, TextEdit, CheckBox, Palette, Slider } from "std-widgets.slint";
+import { SavedChoice, RuleTypes } from "saved-controls.slint";
 
 export global ProxyCommands {callback import-node(string);}
 
@@ -473,10 +474,15 @@ component ProxyNode inherits Rectangle {
     touch := Press { round: parent.border-radius; enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose(root.entry.name); }
         pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && (root.selectable || root.entry.importable){root.context-name=root.entry.name;root.context-selectable=root.selectable;root.context-importable=root.entry.importable;root.context-pin=root.entry.can-pin;root.context-chosen=root.entry.can-pin ? root.entry.pinned : root.entry.selected;node-context.show();}}
     }
+    // Closing a menu takes its conditional and repeated rows with it, and what
+    // such a row's handler does after that is lost: a callback out here goes on. Not a function,
+    // which Slint writes back into the row when it is called once.
+    callback choose-context; choose-context => {node-context.close();root.choose(root.context-name);}
+    callback import-context; import-context => {node-context.close();ProxyCommands.import-node(root.context-name);}
     node-context:=PopupWindow {x:0px;y:24px;width:220px;height:16px+(root.context-selectable ? 44px : 0px)+(root.context-importable ? 44px : 0px);close-policy:close-on-click-outside;
         Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
-            if root.context-selectable: MenuRow {height:44px;has-submenu:false;label:(root.context-pin ? @tr("首选") : @tr("选择"))+(root.context-chosen ? " ✓" : "");clicked=>{node-context.close();root.choose(root.context-name);}}
-            if root.context-importable: MenuRow {height:44px;has-submenu:false;label:@tr("添加到本地代理");clicked=>{node-context.close();ProxyCommands.import-node(root.context-name);}}
+            if root.context-selectable: MenuRow {height:44px;has-submenu:false;label:(root.context-pin ? @tr("首选") : @tr("选择"))+(root.context-chosen ? " ✓" : "");clicked=>{root.choose-context();}}
+            if root.context-importable: MenuRow {height:44px;has-submenu:false;label:@tr("添加到本地代理");clicked=>{root.import-context();}}
         }}
     }
     NameLabel { x: 12px; y: 8px; width: parent.width - 24px - (root.entry.selected || root.entry.pinned ? 24px : 0px); height: root.card-size == "紧凑" ? 20px : 40px; text: root.entry.name; font-size: 15px * Appearance.text-scale; two-lines: root.card-size != "紧凑"; leading-top: true; }
@@ -2323,13 +2329,14 @@ export component AppWindow inherits Window {
         }
     }
     // ListItem.options of ColorStyle.
+    callback pick-color-style(string); pick-color-style(key) => { theme-style-popup.close(); root.tool-action("appearance", "color-style", key, "", ""); }
     theme-style-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 4 * 48px + 40px; close-policy: close-on-click-outside;
         Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             HorizontalLayout { height: 40px; padding-left: 14px; Text { text: @tr("配色风格"); color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
             for style in [{key: "vivid", label: @tr("鲜明")}, {key: "tinted", label: @tr("氛围")}, {key: "soft", label: @tr("柔和")}, {key: "monochrome", label: @tr("单色")}]: MenuRow {
                 height: 48px; label: style.label; has-submenu: false; detail: root.theme-color-style == style.key ? "✓" : "";
-                clicked => { theme-style-popup.close(); root.tool-action("appearance", "color-style", style.key, "", ""); }
+                clicked => { root.pick-color-style(style.key); }
             }
         }
     }
@@ -2883,7 +2890,12 @@ export component AppWindow inherits Window {
                 if (root.page==3 || root.page==15 || root.page==16 || root.page==24) && !root.request-search-open: Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;HorizontalLayout {padding:4px;spacing:8px;
                     if !root.request-search-open: IconAction {tonal:false;icon:@image-url("icons/search-filled.svg");label:@tr("搜索请求");clicked=>{root.request-search-open=true;}}
                 }}
-                if root.page==3 || root.page==15 || root.page==16 || (root.page==24 && root.mitm-enabled): Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
+                if root.page==3 || root.page==15 || root.page==16 || (root.page==24 && root.mitm-enabled): request-more := Rectangle {width:44px;height:44px;border-radius:22px;background:Theme.card;
+                    // Closing a menu takes its conditional and repeated rows with it, and what
+                    // such a row's handler does after that is lost: a callback out here goes on. Not a function,
+                    // which Slint writes back into the row when it is called once.
+                    callback set-capture(bool); set-capture(on) => {request-menu.close();if root.mitm-capture != on {root.tool-action("mitm-capture",on ? "true" : "false","","","");}}
+                    callback close-all; close-all => {request-menu.close();root.open-close-all-confirm();}
                     Image {source:@image-url("icons/ellipsis-filled.svg");width:24px;height:24px;x:10px;y:10px;colorize:Theme.text;}
                     // _buildMenuItems: the HTTP capture section while decryption is on,
                     // then the segment's own item.
@@ -2892,14 +2904,14 @@ export component AppWindow inherits Window {
                             menu-body := VerticalLayout {padding:8px;
                                 if root.mitm-enabled: Text {text:@tr("抓包");color:Theme.muted;font-size: 12px * Appearance.text-scale;height:28px;vertical-alignment:center;x:14px;}
                                 if root.mitm-enabled: MenuRow {height:52px;label:@tr("开启");has-submenu:false;detail:root.mitm-capture ? "✓" : @tr("仅保存在内存中");
-                                    clicked=>{request-menu.close();if !root.mitm-capture {root.tool-action("mitm-capture","true","","","");}}}
+                                    clicked=>{request-more.set-capture(true);}}
                                 if root.mitm-enabled: MenuRow {height:44px;label:@tr("关闭");has-submenu:false;detail:root.mitm-capture ? "" : "✓";
-                                    clicked=>{request-menu.close();if root.mitm-capture {root.tool-action("mitm-capture","false","","","");}}}
+                                    clicked=>{request-more.set-capture(false);}}
                                 if root.mitm-enabled: MenuRow {height:44px;label:@tr("最多记录条数");detail:root.mitm-capture-entries;
                                     clicked=>{capture-limit-menu.show();}}
                                 if root.mitm-enabled && root.page != 24: Rectangle {height:1px;background:Theme.border;}
                                 if root.page==3 || root.page==15: MenuRow {height:44px;label:@tr("关闭全部活动连接");has-submenu:false;danger:true;opacity:root.conn-active-count > 0 ? 1 : 0.45;
-                                    clicked=>{if root.conn-active-count > 0 {request-menu.close();root.open-close-all-confirm();}}}
+                                    clicked=>{if root.conn-active-count > 0 {request-more.close-all();}}}
                                 if root.page==16: MenuRow {height:44px;label:@tr("清除DNS缓存");has-submenu:false;
                                     clicked=>{root.action("clear-dns-cache");request-menu.close();}}
                                 // The table style's grouping, then the style switch.
@@ -3613,7 +3625,10 @@ export component AppWindow inherits Window {
                         }
                         HorizontalLayout { spacing: 12px;
                             Text { text: "A"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
-                            Slider { horizontal-stretch: 1; minimum: 0.8; maximum: 1.4; step: 0.05; value: Appearance.text-scale; enabled: root.text-scale-custom && !root.busy; changed(value) => { scale-preview.draft = round(value * 20) / 20; }
+                            Slider { horizontal-stretch: 1; minimum: 0.8; maximum: 1.4; step: 0.05; value: Appearance.text-scale;
+                                // A drag breaks the binding; follow what is saved.
+                                property <float> saved: Appearance.text-scale; changed saved => { self.value = self.saved; }
+                                enabled: root.text-scale-custom && !root.busy; changed(value) => { scale-preview.draft = round(value * 20) / 20; }
                                 released(value) => { scale-preview.draft = 0; root.tool-action("appearance", "text-scale", round(value * 20) / 20, "", ""); } }
                             Text { text: "A"; font-size: 22px; color: Theme.muted; vertical-alignment: center; }
                         }
@@ -3811,8 +3826,8 @@ export component AppWindow inherits Window {
                     Heading { text: @tr("选项"); }
                     Card { height: net-card-2.preferred-height; net-card-2 := VerticalLayout { padding: 18px; spacing: 10px;
                         HorizontalLayout { spacing: 12px; Text { text: @tr("虚拟网卡"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } Toggle { checked: root.tun; enabled: root.connected && !root.busy; clicked => { root.action("tun"); } } }
-                        HorizontalLayout { spacing: 12px; Text { text: @tr("栈模式"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } ComboBox { width: 160px; model: ["gvisor", "system", "mixed", "mips"]; current-value <=> root.net-stack; enabled: !root.busy; selected(value) => { root.tool-action("network", "stack", value, "", ""); } } }
-                        HorizontalLayout { spacing: 12px; Text { text: @tr("出站网卡"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } ComboBox { width: 160px; model: [@tr("清空"), @tr("跟随配置"), @tr("自定义")]; current-index: root.net-interface-mode == "跟随配置" ? 1 : root.net-interface-mode == "自定义" ? 2 : 0; enabled: !root.busy; selected(value) => { root.tool-action("network", "interface-name-mode", ["清空", "跟随配置", "自定义"][self.current-index], "", ""); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: @tr("栈模式"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } SavedChoice { width: 160px; model: ["gvisor", "system", "mixed", "mips"]; saved: root.net-stack; enabled: !root.busy; picked(value) => { root.tool-action("network", "stack", value, "", ""); } } }
+                        HorizontalLayout { spacing: 12px; Text { text: @tr("出站网卡"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } SavedChoice { width: 160px; model: [@tr("清空"), @tr("跟随配置"), @tr("自定义")]; saved: self.model[root.net-interface-mode == "跟随配置" ? 1 : root.net-interface-mode == "自定义" ? 2 : 0]; enabled: !root.busy; picked(value) => { root.tool-action("network", "interface-name-mode", ["清空", "跟随配置", "自定义"][self.current-index], "", ""); } } }
                         if root.net-interface-mode == "自定义": HorizontalLayout { spacing: 12px; Text { text: @tr("网卡名称"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; } LineEdit { width: 160px; height: 34px; text <=> root.net-interface-name; enabled: !root.busy; accepted => { root.tool-action("network", "interface-name", root.net-interface-name, "", ""); } } }
                         Caption { text: @tr("虚拟网卡仅在管理员模式生效。"); wrap: word-wrap; }
                     } }
@@ -3866,11 +3881,14 @@ export component AppWindow inherits Window {
                                     resource-chip := Text { text: row.chip; color: Theme.muted; font-size: 12px * Appearance.text-scale; horizontal-alignment: center; vertical-alignment: center; }
                                 } }
                             }
+                            // Callbacks, as in ProxyNode: closing the menu takes its rows with it.
+                            callback act(string, string); act(kind, value) => { resource-menu.close(); root.tool-action(kind, value, "", "", ""); }
+                            callback edit(string, string, string, string); edit(kind, title, url, id) => { resource-menu.close(); root.ask-general-input(kind, title, url, id); }
                             resource-menu := PopupWindow { x: min(resource-touch.mouse-x, resource.width - 200px); y: 28px; width: 200px; height: resource-menu-body.preferred-height; close-policy: close-on-click-outside;
                                 Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; resource-menu-body := VerticalLayout { padding: 8px;
-                                    if !row.updating: MenuRow { height: 44px; label: @tr("同步"); has-submenu: false; clicked => { resource-menu.close(); root.tool-action("update-resource", row.id, "", "", ""); } }
-                                    if row.editable: MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { resource-menu.close(); root.ask-general-input("geo-url:" + row.title, row.title, row.url, row.id); } }
-                                    if row.url != "": MenuRow { height: 44px; label: @tr("复制链接"); has-submenu: false; clicked => { resource-menu.close(); root.tool-action("copy-link", row.url, "", "", ""); } }
+                                    if !row.updating: MenuRow { height: 44px; label: @tr("同步"); has-submenu: false; clicked => { resource.act("update-resource", row.id); } }
+                                    if row.editable: MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { resource.edit("geo-url:" + row.title, row.title, row.url, row.id); } }
+                                    if row.url != "": MenuRow { height: 44px; label: @tr("复制链接"); has-submenu: false; clicked => { resource.act("copy-link", row.url); } }
                                 } }
                             }
                         }
@@ -4115,7 +4133,7 @@ export component AppWindow inherits Window {
             if root.page == 22: mitm-capture-scroll := ScrollView { horizontal-scrollbar-policy: always-off; VerticalLayout { padding-bottom: root.foot; width: mitm-capture-scroll.visible-width; spacing: 14px; padding-right: 12px; alignment: start;
                 Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: @tr("抓包"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } Toggle { checked: root.mitm-enabled && root.mitm-capture; enabled: root.mitm-enabled && !root.busy; clicked => { root.tool-action("mitm-capture", root.mitm-capture ? "false" : "true", "", "", ""); } } } }
                 Caption { text: I18n.t(root.mitm-capture-footer); wrap: word-wrap; }
-                Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: @tr("最多记录条数"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } ComboBox { width: 140px; model: root.mitm-capture-options; current-value: root.mitm-capture-entries; enabled: !root.busy; selected(value) => { root.tool-action("mitm-capture-entries", value, "", "", ""); } } } }
+                Card { height: 66px; HorizontalLayout { padding: 18px; spacing: 12px; Text { text: @tr("最多记录条数"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; } SavedChoice { width: 140px; model: root.mitm-capture-options; saved: root.mitm-capture-entries; enabled: !root.busy; picked(value) => { root.tool-action("mitm-capture-entries", value, "", "", ""); } } } }
                 Caption { text: I18n.t(root.mitm-capture-limit-desc); wrap: word-wrap; }
                 // Upstream opens the records from a connection's details.
                 Card { height: 56px; MenuRow { label: @tr("交换记录"); detail: @tr("{} 条", root.mitm-rows.length); clicked => { root.go-to(19); } } }
@@ -4476,25 +4494,27 @@ export component AppWindow inherits Window {
         } }
     }
     // _TailnetProxy._choose: direct, then the profile's groups and nodes.
+    callback pick-tailnet-proxy(string); pick-tailnet-proxy(name) => { tailnet-proxy-popup.close(); if name != root.tailnet-proxy { root.tailnet-change("proxy", name, false, false); } }
     tailnet-proxy-popup := PopupWindow { x: (root.width - self.width) / 2; y: 80px; width: min(420px, root.width - 40px); height: min(root.height - 160px, tailnet-proxy-list.preferred-height + 72px); close-policy: close-on-click-outside;
         Card { VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
             HorizontalLayout { padding-left: 22px; padding-right: 22px; Heading { text: @tr("前置代理"); } }
             ScrollView { horizontal-scrollbar-policy: always-off; tailnet-proxy-list := VerticalLayout {
-                MenuRow { label: @tr("直连"); detail: root.tailnet-proxy == "" ? "✓" : ""; has-submenu: false; clicked => { tailnet-proxy-popup.close(); if root.tailnet-proxy != "" { root.tailnet-change("proxy", "", false, false); } } }
+                MenuRow { label: @tr("直连"); detail: root.tailnet-proxy == "" ? "✓" : ""; has-submenu: false; clicked => { root.pick-tailnet-proxy(""); } }
                 for row[i] in root.tailnet-targets: VerticalLayout {
                     if i == 0 || row.tail != root.tailnet-targets[i - 1].tail: HorizontalLayout { padding-left: 22px; padding-top: 10px; height: 32px; Caption { text: row.tail == "group" ? @tr("策略组") : @tr("代理"); } }
-                    MenuRow { label: row.title; detail: row.title == root.tailnet-proxy ? "✓" : row.detail; has-submenu: false; clicked => { tailnet-proxy-popup.close(); if row.title != root.tailnet-proxy { root.tailnet-change("proxy", row.title, false, false); } } }
+                    MenuRow { label: row.title; detail: row.title == root.tailnet-proxy ? "✓" : row.detail; has-submenu: false; clicked => { root.pick-tailnet-proxy(row.title); } }
                 }
             } }
         } }
     }
     // _ExitNodeItem's options: 不使用, then each device offering itself.
+    callback pick-tailnet-exit(string); pick-tailnet-exit(id) => { tailnet-exit-popup.close(); if id != root.tailnet-exit-current || root.tailnet-exit-mismatch { root.tool-action("tailscale", "exit", id, "", ""); } }
     tailnet-exit-popup := PopupWindow { x: (root.width - self.width) / 2; y: 80px; width: min(420px, root.width - 40px); height: min(root.height - 160px, tailnet-exit-list.preferred-height + 72px); close-policy: close-on-click-outside;
         Card { VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
             HorizontalLayout { padding-left: 22px; padding-right: 22px; Heading { text: @tr("出口节点"); } }
             ScrollView { horizontal-scrollbar-policy: always-off; tailnet-exit-list := VerticalLayout {
                 for row in root.tailnet-exit-options: MenuRow { label: row.title; detail: row.id == root.tailnet-exit-current ? "✓" : ""; has-submenu: false;
-                    clicked => { tailnet-exit-popup.close(); if row.id != root.tailnet-exit-current || root.tailnet-exit-mismatch { root.tool-action("tailscale", "exit", row.id, "", ""); } } }
+                    clicked => { root.pick-tailnet-exit(row.id); } }
             } }
         } }
     }
@@ -4669,6 +4689,7 @@ export component AppWindow inherits Window {
     // common.dart checkUpdateResultHandle: 发现新版本 with the notes, 前往下载
     // (更新 where the installer put this build) and, for an automatic check,
     // 不再提示; else the 检查更新 alert, or _showUpdateFailure's 更新失败.
+    callback dismiss-update; dismiss-update => { update-dialog.close(); if !root.update-user { root.tool-action("update-auto", "false", "", "", ""); } }
     update-dialog := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(460px, root.width - 40px); height: min(update-dialog-body.preferred-height, root.height - 80px); close-policy: close-on-click-outside;
         Card { update-dialog-body := VerticalLayout { padding: 24px; spacing: 14px;
             Heading { text: root.update-kind == "new" ? @tr("发现新版本") : root.update-kind == "failed" ? @tr("更新失败") : @tr("检查更新"); }
@@ -4677,19 +4698,20 @@ export component AppWindow inherits Window {
             }
             if root.update-kind != "new": Text { text: I18n.t(root.update-text); color: root.update-kind == "error" || root.update-kind == "failed" ? (Theme.dark ? #ffb4ab : #ba1a1a) : Theme.text; font-size: 14px * Appearance.text-scale; wrap: word-wrap; }
             HorizontalLayout { spacing: 8px; alignment: end;
-                if root.update-kind == "new" || root.update-kind == "failed": Action { label: root.update-user ? @tr("取消") : @tr("不再提示"); least: 72px; clicked => { update-dialog.close(); if !root.update-user { root.tool-action("update-auto", "false", "", "", ""); } } }
+                if root.update-kind == "new" || root.update-kind == "failed": Action { label: root.update-user ? @tr("取消") : @tr("不再提示"); least: 72px; clicked => { root.dismiss-update(); } }
                 if root.update-kind == "new" || root.update-kind == "failed": Action { property <bool> here: root.update-kind == "new" && root.update-replaceable; label: self.here ? @tr("更新") : @tr("前往下载"); primary: true; least: 72px; clicked => { root.tool-action(self.here ? "update-download" : "update-open", root.update-tag, "", "", ""); update-dialog.close(); } }
                 if root.update-kind != "new" && root.update-kind != "failed": Action { label: @tr("确定"); primary: true; least: 72px; clicked => { update-dialog.close(); } }
             }
         } }
     }
     // backup_and_restore.dart RestoreOptionsDialog: 仅恢复配置文件 or 恢复所有数据.
+    callback restore(string); restore(scope) => { restore-option-popup.close(); if root.restore-target == "dav" { root.tool-action("dav-restore", scope, "", "", ""); } else { root.tool-action("choose-backup", "open", scope, "", ""); } }
     restore-option-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(360px, root.width - 32px); height: 16px + 2 * 52px + 56px; close-policy: close-on-click-outside;
         Rectangle { background: Theme.card; border-radius: 28px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px; padding-top: 16px;
             HorizontalLayout { height: 40px; padding-left: 16px; Text { text: @tr("恢复"); color: Theme.text; font-size: 18px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
             for option[i] in ["仅恢复配置文件", "恢复所有数据"]: MenuRow { height: 52px; label: I18n.t(option); has-submenu: false;
-                clicked => { restore-option-popup.close(); if root.restore-target == "dav" { root.tool-action("dav-restore", i == 0 ? "profiles" : "all", "", "", ""); } else { root.tool-action("choose-backup", "open", i == 0 ? "profiles" : "all", "", ""); } }
+                clicked => { root.restore(i == 0 ? "profiles" : "all"); }
             }
         }
     }
@@ -4867,6 +4889,11 @@ export component AppWindow inherits Window {
     }
     // LiveStatusRoute: an alert's scrim with the card under the bar at
     // the window's right edge.
+    // Closing a menu takes its conditional and repeated rows with it, and what
+    // such a row's handler does after that is lost: a callback out here goes on. Not a function,
+    // which Slint writes back into the row when it is called once.
+    callback review-modules; review-modules => { live-status.close(); root.go-to(20); root.tool-action("module-review", "", "", "", ""); }
+    callback show-tailnet; show-tailnet => { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); }
     live-status := PopupWindow { x:0; y:0; width:root.width; height:root.height; close-policy:no-auto-close;
         // live_status_deck.dart _onKey: up and down past a card's controls step to
         // the next card, and the focus lands on one of its own.
@@ -4907,7 +4934,7 @@ export component AppWindow inherits Window {
                     Text { text:root.card-awaiting.length == 1 ? @tr("{} 的更新带来了你未同意过的脚本或网络改动", root.card-awaiting[0]) : @tr("{} 个模块的更新带来了你未同意过的脚本或网络改动", root.card-awaiting.length); color:Theme.muted; font-size:13px * Appearance.text-scale; wrap:word-wrap; overflow:elide; vertical-stretch:1; }
                     Rectangle { height:44px; border-radius:22px; background:LiveColors.warning;
                         Text { text:@tr("查看"); color:LiveColors.on-warning; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        Press { round: parent.border-radius; enabled:!root.busy; mouse-cursor:pointer; clicked => { if root.live-preview { return; } live-status.close(); root.go-to(20); root.tool-action("module-review", "", "", "", ""); } } }
+                        Press { round: parent.border-radius; enabled:!root.busy; mouse-cursor:pointer; clicked => { if root.live-preview { return; } root.review-modules(); } } }
                 }
             }
             // _DownloadHero and _ReadyHero.
@@ -4960,7 +4987,7 @@ export component AppWindow inherits Window {
                                 tailnet-chip-label := Text { x:10px; width:parent.width - 20px; height:parent.height; text:chip; font-size:12px * Appearance.text-scale; font-weight:root.card-tailnet-phase == "connected" && i == 0 ? 600 : 400; color:root.card-tailnet-phase == "connected" && i == 0 ? Theme.text : Theme.muted; vertical-alignment:center; overflow:elide; } }
                         }
                     }
-                    Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } }
+                    Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { root.show-tailnet(); } } }
                 }
                 VerticalLayout { padding-left:8px; padding-right:8px; padding-top:12px; padding-bottom:4px; spacing:2px;
                     Text { text:root.card-tailnet-phase == "needsLogin" ? @tr("需要登录 Tailscale") : root.card-tailnet-phase == "needsApproval" ? @tr("等待管理员批准") : root.card-tailnet-phase == "connected" ? @tr("Tailscale 已连接") : root.card-tailnet-phase == "failed" ? @tr("Tailscale 连接失败") : @tr("正在连接 Tailscale"); color:Theme.text; font-size:17px * Appearance.text-scale; font-weight:600; overflow:elide; }
@@ -4974,7 +5001,7 @@ export component AppWindow inherits Window {
                         Press { round: parent.border-radius; enabled:!root.tailnet-signing-in; mouse-cursor:pointer; clicked => { if !root.live-preview { root.tool-action("tailscale", "sign-in", "", "", ""); } } } }
                     if root.card-tailnet-phase != "needsLogin" && root.card-tailnet-phase != "off" && root.card-tailnet-phase != "idle": Rectangle { height:44px; border-radius:22px; background:root.card-tailnet-phase == "failed" ? LiveColors.error : Theme.side;
                         Text { text:@tr("查看"); color:root.card-tailnet-phase == "failed" ? LiveColors.on-error : Theme.text; font-weight:600; horizontal-alignment:center; vertical-alignment:center; }
-                        Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { live-status.close(); root.tailnet-view-back = 0; root.go-to(30); } } } }
+                        Press { round: parent.border-radius; mouse-cursor:pointer; clicked => { if !root.live-preview { root.show-tailnet(); } } } }
                 }
             }
             if !root.card-consent && !root.card-update && !root.card-tailnet: VerticalLayout { padding:8px; spacing:0px;

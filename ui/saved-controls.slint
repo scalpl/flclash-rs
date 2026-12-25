@@ -1,0 +1,30 @@
+// Controls that show what is saved. A click writes to the std widget's own
+// value and so breaks a plain binding to it: a change refused, or made from
+// elsewhere, would never show again. These go back to the saved value at once
+// and follow it from then on.
+import { ComboBox, Switch } from "std-widgets.slint";
+
+// describe: what a rule type matches. index: where a value stands, or the first.
+export global RuleTypes {
+    pure callback describe(string) -> string;
+    pure callback index([string], string) -> int;
+}
+export component SavedChoice inherits ComboBox {
+    in property <string> saved;
+    callback picked(string);
+    current-value: root.saved;
+    changed saved => { root.current-value = root.saved; }
+    selected(value) => {
+        if value != root.saved { root.picked(value); }
+        // Both, before either handler runs and puts the pick back.
+        root.current-index = RuleTypes.index(root.model, root.saved);
+        root.current-value = root.saved;
+    }
+}
+export component SavedSwitch inherits Switch {
+    in property <bool> saved;
+    callback picked(bool);
+    checked: root.saved;
+    changed saved => { root.checked = root.saved; }
+    toggled => { root.picked(root.checked); root.checked = root.saved; }
+}
