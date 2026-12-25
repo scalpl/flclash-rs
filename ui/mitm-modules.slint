@@ -1,6 +1,7 @@
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
-import {LineEdit,TextEdit,ScrollView,ListView,ComboBox} from "std-widgets.slint";
+import {LineEdit,TextEdit,ScrollView,ListView} from "std-widgets.slint";
+import { SavedChoice } from "saved-controls.slint";
 import {Sheets} from "sheet.slint";
 import {ElasticTouch,TurningIcon} from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
@@ -102,7 +103,7 @@ export component MitmModulesView inherits Rectangle {
             for argument in root.arguments: Rectangle {height:66px;border-radius:18px;background:Colors.card;HorizontalLayout {padding:14px;spacing:8px;
                 Text {text:I18n.t(argument.label);color:Colors.text;font-size: 15px * Appearance.text-scale;overflow:elide;min-width:0px;vertical-alignment:center;horizontal-stretch:1;}
                 if argument.kind=="toggle": Switch {checked:argument.value=="true";enabled:!root.selected-updating;clicked=>{root.request("module-argument",root.selected-id,argument.name,argument.value=="true" ? "false" : "true");}}
-                if argument.kind=="select": ComboBox {model:argument.options;current-value:argument.value;max-width:180px;enabled:!root.selected-updating;selected(value)=>{root.request("module-argument",root.selected-id,argument.name,value);}}
+                if argument.kind=="select": SavedChoice {model:argument.options;saved:argument.value;max-width:180px;enabled:!root.selected-updating;picked(value)=>{root.request("module-argument",root.selected-id,argument.name,value);}}
                 if argument.kind=="input": Button {label:argument.value=="" ? @tr("设置") : argument.value;enabled:!root.selected-updating;clicked=>{root.argument-name=argument.name;root.argument-label=argument.label;root.argument-value=argument.value;argument-popup.show();}}
             }}
             if root.arguments-footer!="": Label {text:I18n.t(root.arguments-footer);}

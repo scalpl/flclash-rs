@@ -164,6 +164,18 @@ pub fn render_backup(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     frame(&app, &surface, dir, "backup-narrow-light")?;
     app.invoke_show_backup_popup("option".into());
     frame(&app, &surface, dir, "backup-narrow-option")?;
+    // Choosing one closes the dialog and restores.
+    let chosen = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let note = chosen.clone();
+    app.on_tool_action(move |kind, a, b, _, _| note.borrow_mut().push(format!("{kind} {a} {b}")));
+    {
+        let size = app.window().size();
+        let position = slint::LogicalPosition::new(size.width as f32 / 2.0, size.height as f32 / 2.0 + 8.0);
+        let button = slint::platform::PointerEventButton::Left;
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+        app.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    }
+    assert_eq!(chosen.take(), ["choose-backup open profiles"]);
     app.invoke_show_backup_popup("close".into());
     app.invoke_show_backup_popup("strategy".into());
     frame(&app, &surface, dir, "backup-narrow-strategy")?;
@@ -5280,6 +5292,40 @@ pub fn render_connections(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     press(1120.0, 114.0, Left);
     frame(&app, &surface, dir, "connections-detail-menu")?;
     press(700.0, 700.0, Left);
+    // Each item acts, though its click takes the menu down.
+    let chosen = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let note = chosen.clone();
+    app.on_conn_event(move |kind, _, _| {
+        if kind != "hover" {
+            note.borrow_mut().push(kind.into());
+        }
+    });
+    let note = chosen.clone();
+    app.on_tool_action(move |kind, value, _, _, _| note.borrow_mut().push(format!("{kind}={value}")));
+    for y in [160.0, 200.0, 240.0] {
+        press(1120.0, 114.0, Left);
+        frame(&app, &surface, dir, "connections-menu-click")?;
+        press(1040.0, y, Left);
+        frame(&app, &surface, dir, "connections-menu-click")?;
+    }
+    assert_eq!(chosen.take(), ["copy", "copy-destination", "copy-summary"]);
+    app.set_conn_active_count(2);
+    app.set_mitm_enabled(true);
+    for (capture, y) in [(false, 136.0), (true, 184.0)] {
+        app.set_mitm_capture(capture);
+        press(1138.0, 48.0, Left);
+        frame(&app, &surface, dir, "connections-request-menu")?;
+        press(1020.0, y, Left);
+        frame(&app, &surface, dir, "connections-menu-click")?;
+    }
+    assert_eq!(chosen.take(), ["mitm-capture=true", "mitm-capture=false"]);
+    press(1138.0, 48.0, Left);
+    frame(&app, &surface, dir, "connections-menu-click")?;
+    press(1020.0, 273.0, Left);
+    frame(&app, &surface, dir, "connections-close-all")?;
+    assert!(app.invoke_escape_dialog(), "the menu did not ask before closing every connection");
+    app.set_mitm_enabled(false);
+    app.set_mitm_capture(false);
     press(774.0, 160.0, Left);
     press(275.0, 154.0, Left);
     frame(&app, &surface, dir, "connections-status-menu")?;

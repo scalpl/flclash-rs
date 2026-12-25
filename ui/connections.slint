@@ -459,25 +459,29 @@ export component ConnectionsView inherits Rectangle {
     }
     // tracker_menu.dart trackerDetailMenuItems: the ⋯ at the detail's head.
     property <length> detail-menu-x; property <length> detail-menu-y;
+    // Closing a menu takes its conditional and repeated rows with it, and what
+    // such a row's handler does after that is lost: a callback out here goes on. Not a function,
+    // which Slint writes back into the row when it is called once.
+    callback act(string, string); act(kind, id) => {detail-menu.close();row-menu.close();root.event(kind,id,"");}
     detail-menu := PopupWindow {x:root.detail-menu-x - root.absolute-position.x - self.width + 36px;y:root.detail-menu-y - root.absolute-position.y + 40px;width:210px;height:detail-items.preferred-height;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             detail-items := VerticalLayout {padding:8px;
-                if root.detail-host: MenuItem {label:@tr("复制主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy",root.selected-id,"");}}
-                if root.detail-destination: MenuItem {label:@tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-destination",root.selected-id,"");}}
-                MenuItem {label:@tr("复制摘要");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{detail-menu.close();root.event("copy-summary",root.selected-id,"");}}
+                if root.detail-host: MenuItem {label:@tr("复制主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy",root.selected-id);}}
+                if root.detail-destination: MenuItem {label:@tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy-destination",root.selected-id);}}
+                MenuItem {label:@tr("复制摘要");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy-summary",root.selected-id);}}
             }
         }
     }
     row-menu := PopupWindow {x:root.menu-x;y:root.menu-y;width:210px;height:menu-items.preferred-height;
         Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             menu-items := VerticalLayout {padding:8px;
-                if root.dns: MenuItem {label:@tr("复制域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
-                if root.dns && root.menu-app: MenuItem {label:@tr("复制应答");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy-answers",root.menu-id,"");}}
-                if root.dns: MenuItem {label:@tr("只看此域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-domain",root.menu-id,"");}}
-                if !root.dns && root.menu-active: MenuItem {label:@tr("关闭连接");danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("close",root.menu-id,"");}}
-                if !root.dns: MenuItem {label:root.menu-host ? @tr("复制主机") : @tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("copy",root.menu-id,"");}}
-                if !root.dns && root.menu-app: MenuItem {label:@tr("只看此应用");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("only-app",root.menu-id,"");}}
-                if !root.dns: MenuItem {label:@tr("隐藏此主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{row-menu.close();root.event("hide-host",root.menu-id,"");}}
+                if root.dns: MenuItem {label:@tr("复制域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy",root.menu-id);}}
+                if root.dns && root.menu-app: MenuItem {label:@tr("复制应答");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy-answers",root.menu-id);}}
+                if root.dns: MenuItem {label:@tr("只看此域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("only-domain",root.menu-id);}}
+                if !root.dns && root.menu-active: MenuItem {label:@tr("关闭连接");danger:true;ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("close",root.menu-id);}}
+                if !root.dns: MenuItem {label:root.menu-host ? @tr("复制主机") : @tr("复制目标地址");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy",root.menu-id);}}
+                if !root.dns && root.menu-app: MenuItem {label:@tr("只看此应用");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("only-app",root.menu-id);}}
+                if !root.dns: MenuItem {label:@tr("隐藏此主机");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("hide-host",root.menu-id);}}
             }
         }
     }

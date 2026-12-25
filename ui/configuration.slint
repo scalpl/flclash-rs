@@ -1,7 +1,8 @@
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
-import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox, Switch } from "std-widgets.slint";
+import { LineEdit, ComboBox, TextEdit, ListView, ScrollView, CheckBox } from "std-widgets.slint";
+import { SavedSwitch, RuleTypes } from "saved-controls.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
 import { ElasticTouch, Motion } from "motion.slint";
 import { ExternalEdit } from "external-edit.slint";
@@ -71,7 +72,6 @@ component OverviewRow inherits Rectangle {
     touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{root.clicked();}}
 }
 // rules.dart _handleSelectedType: every rule type over what it matches.
-export global RuleTypes {pure callback describe(string) -> string;pure callback index([string],string) -> int;}
 component RuleTypePicker inherits Rectangle {
     in property <[string]> types;in property <string> value;in property <bool> enabled:true;callback selected(string);
     property <length> row-height:20px + 36px * Appearance.text-scale;
@@ -85,6 +85,8 @@ component RuleTypePicker inherits Rectangle {
         Image {width:18px;source:@image-url("icons/chevron-down.svg");colorize:Colors.muted;image-fit:contain;}
     }
     touch:=TouchArea {enabled:root.enabled;mouse-cursor:pointer;clicked=>{list.show();}}
+    // A callback, as closing the list takes its rows with it.
+    callback pick(string); pick(type) => {list.close();if type!=root.value {root.pending=type;}}
     list:=PopupWindow {x:0px;y:root.height + 4px;width:max(root.width,320px);height:min(400px,root.types.length * root.row-height + 16px);
         Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:14px;drop-shadow-color:#0003;
             rows:=ScrollView {x:8px;y:8px;width:parent.width - 16px;height:parent.height - 16px;viewport-y:-clamp((root.index-of(root.value) - 2) * root.row-height,0px,max(0px,root.types.length * root.row-height - self.height));
@@ -95,7 +97,7 @@ component RuleTypePicker inherits Rectangle {
                             Text {text:type;color:Colors.text;font-size:14px * Appearance.text-scale;font-weight:600;overflow:elide;}
                             Text {text:I18n.t(RuleTypes.describe(type));color:Colors.muted;font-size:12px * Appearance.text-scale;overflow:elide;}
                         }
-                        row-touch:=TouchArea {mouse-cursor:pointer;clicked=>{list.close();if type!=root.value {root.pending=type;}}}
+                        row-touch:=TouchArea {mouse-cursor:pointer;clicked=>{root.pick(type);}}
                     }
                 }
             }
@@ -887,7 +889,7 @@ export component ConfigurationView inherits Rectangle {
                 Rectangle {y:3px;height:58px;border-radius:16px;background:Colors.side;
                     HorizontalLayout {padding-left:16px;padding-right:12px;spacing:8px;
                         VerticalLayout {alignment:center;spacing:2px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;overflow:elide;}Label {text:"→ "+rule.target;font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
-                        Switch {checked:rule.enabled;enabled:!root.busy;toggled=>{root.request("rule-enabled",rule.id,self.checked ? "true" : "false","","");}}
+                        SavedSwitch {saved:rule.enabled;enabled:!root.busy;picked(on)=>{root.request("rule-enabled",rule.id,on ? "true" : "false","","");}}
                     }
                 }
             }
