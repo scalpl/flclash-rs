@@ -1380,7 +1380,7 @@ dependencies = [
 
 [[package]]
 name = "flclash-rs"
-version = "0.38.2"
+version = "0.38.3"
 dependencies = [
  "anyhow",
  "brotli",
