@@ -1269,7 +1269,7 @@ component ScoreDial inherits Rectangle {
             if !root.loading: Text {
                 text: Dash.quality-failed ? @tr("类型查询失败") : Dash.quality-level == 0 ? @tr("暂无评分") : @tr("纯净度") + " · " + (Dash.quality-level == 1 ? @tr("优") : Dash.quality-level == 2 ? @tr("普通") : @tr("风险"));
                 color: Dash.quality-failed ? LiveColors.error : Dash.quality-level == 0 ? Colors.muted : root.fill;
-                font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; max-height: 44px * Appearance.text-scale; overflow: elide;
+                font-size: 15px * Appearance.text-scale; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; height: min(self.preferred-height, 44px * Appearance.text-scale); overflow: elide;
             }
         }
     }

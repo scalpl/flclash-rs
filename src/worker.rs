@@ -5185,16 +5185,15 @@ impl Worker {
             }
             if self.usage_dirty {
                 self.usage_dirty = false;
-                if let Some(db) = self.usage_db() {
-                    let period = crate::usage::Period::parse(&self.settings.usage_period);
-                    let view = match db.lock() {
-                        Ok(db) => crate::usage_ui::read(&db, &self.usage_ui, period, recording, today),
-                        Err(_) => crate::usage_ui::View { error: "流量统计数据库不可用".into(), ..Default::default() },
-                    };
-                    if self.usage_view.as_ref() != Some(&view) {
-                        self.usage_view = Some(view);
-                        changed = true;
-                    }
+                let period = crate::usage::Period::parse(&self.settings.usage_period);
+                let db = self.usage_db();
+                let view = match db.as_ref().and_then(|db| db.lock().ok()) {
+                    Some(db) => crate::usage_ui::read(&db, &self.usage_ui, period, recording, today),
+                    None => crate::usage_ui::unread(&self.usage_ui, period, recording, today, "流量统计数据库不可用".into()),
+                };
+                if self.usage_view.as_ref() != Some(&view) {
+                    self.usage_view = Some(view);
+                    changed = true;
                 }
             }
         } else if self.usage_view.is_some() {
@@ -9590,6 +9589,10 @@ mod proxy_regressions {
     }
     impl Fixture {
         fn new() -> Self {
+            Self::with(|_| {})
+        }
+        /// `prepare` fills the data directory before the worker starts.
+        fn with(prepare: impl FnOnce(&std::path::Path)) -> Self {
             let dir = std::env::temp_dir().join(format!(
                 "flclash-proxy-regression-{}",
                 std::time::SystemTime::now()
@@ -9598,6 +9601,7 @@ mod proxy_regressions {
                     .as_nanos()
             ));
             std::fs::create_dir_all(dir.join("profiles")).unwrap();
+            prepare(&dir);
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let address = listener.local_addr().unwrap();
             listener.set_nonblocking(true).unwrap();
@@ -9856,6 +9860,25 @@ mod proxy_regressions {
             urls.iter().any(|u| u == "https://probe-a.invalid/")
                 && urls.iter().any(|u| u == "https://probe-b.invalid/")
         );
+    }
+    #[test]
+    #[ignore = "isolated loopback controller; opens the usage page"]
+    fn the_usage_page_is_read_without_a_setting_changing() {
+        let f = Fixture::new();
+        let before = f.until(|s| s.request_page == 0 && s.usage.is_none()).settings_revision;
+        f.commands.send(Command::Navigate(31)).unwrap();
+        let s = f.until(|s| s.usage.is_some());
+        assert_eq!(s.settings_revision, before, "the window may not wait for a settings change to show it");
+        let view = s.usage.unwrap();
+        assert!(view.recorded && view.range.is_some() && view.error.is_empty(), "{view:?}");
+        f.commands.send(Command::Navigate(0)).unwrap();
+        f.until(|s| s.usage.is_none());
+        drop(f);
+        // A database that does not open is said, not loaded for good.
+        let f = Fixture::with(|dir| std::fs::create_dir_all(dir.join("usage.sqlite")).unwrap());
+        f.commands.send(Command::Navigate(31)).unwrap();
+        let view = f.until(|s| s.usage.is_some()).usage.unwrap();
+        assert!(!view.error.is_empty() && view.range.is_some() && view.recorded, "{view:?}");
     }
     #[test]
     #[ignore = "isolated loopback controller; verifies picker cache and independent sidebar query"]

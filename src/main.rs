@@ -1782,12 +1782,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_check_certificate(s.settings.requests.check_certificate);
                 window.set_open_logs(s.settings.open_logs);
                 window.set_mitm_enabled(s.settings.mitm.enable);
-                set_tailnet(&window, &s.settings.tailscale, &s.tailnet);
-                window.set_controller_cors_supported(s.settings.event_core && s.tailnet.concord);
                 window.set_controller_cors(s.settings.external_controller_cors);
                 window.set_traffic_statistics(s.settings.traffic_statistics);
-                usage_ui::apply(&window, s.usage.as_ref(), s.tailnet.concord);
-                usage_ui::apply_recent(&window, s.usage_recent.as_ref());
                 window.set_mitm_hosts(s.settings.mitm.hostname.join("\n").into());
                 mitm_hosts_ui::set_lines(&window, &s.settings.mitm.hostname);
                 window.set_mitm_capture(s.settings.mitm.capture);
@@ -1859,6 +1855,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_geo_auto_update(geo);
                 window.set_geo_update_interval(hours.to_string().into());
             }
+            // These change on their own, with no setting changed.
+            set_tailnet(&window, &s.settings.tailscale, &s.tailnet);
+            window.set_controller_cors_supported(s.settings.event_core && s.tailnet.concord);
+            usage_ui::apply(&window, s.usage.as_ref(), s.tailnet.concord);
+            usage_ui::apply_recent(&window, s.usage_recent.as_ref());
             if mitm_revision != s.mitm_revision {
                 mitm_revision = s.mitm_revision;
                 window.set_mitm_rows(ui_models::sync(&window.get_mitm_rows(), s.mitm_rows));

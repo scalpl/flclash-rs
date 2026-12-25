@@ -135,7 +135,7 @@ component ErrorRow inherits DetailBase {
     Image {x:root.inset - 2px;y:(root.height - self.height) / 2;width:22px;height:22px;source:@image-url("icons/error.svg");colorize:#d94e5a;}
     stack := VerticalLayout {x:root.title-start;width:parent.width - self.x - root.inset;alignment:center;
         Text {text:I18n.t(root.title);color:root.ink;wrap:word-wrap;font-size: 15px * Appearance.text-scale;}
-        if root.message != "": Text {max-height:54px * Appearance.text-scale;text:I18n.t(root.message);color:root.muted;wrap:word-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
+        if root.message != "": Text {height:min(self.preferred-height, 54px * Appearance.text-scale);text:I18n.t(root.message);color:root.muted;wrap:word-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
     }
 }
 
@@ -305,7 +305,7 @@ export component DetailHeader inherits HorizontalLayout {
         }
     }
     VerticalLayout {alignment:center;spacing:4px;horizontal-stretch:1;min-width:0px;
-        Text {text:root.head.title;color:root.ink;font-size:root.title-size;font-weight:600;wrap:word-wrap;overflow:elide;max-height:root.title-size * 2.7;}
+        Text {text:root.head.title;color:root.ink;font-size:root.title-size;font-weight:600;wrap:word-wrap;overflow:elide;height:min(self.preferred-height, root.title-size * 2.7);}
         // RecordLabelLine: the text gives way before the labels do.
         Rectangle {height:20px * max(1,Appearance.text-scale);clip:true;
             HorizontalLayout {width:parent.width;spacing:4px;alignment:start;

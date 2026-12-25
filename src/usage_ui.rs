@@ -75,6 +75,24 @@ pub fn read(db: &usage::Db, state: &State, period: Period, recording: bool, toda
     view
 }
 
+/// The page with no database to read: its error instead of loading for good.
+pub fn unread(state: &State, period: Period, recording: bool, today: NaiveDate, error: String) -> View {
+    let range = Range::new(period, state.offset, today);
+    View {
+        recording,
+        recorded: true,
+        period: Some(period),
+        range: Some(range),
+        today,
+        bars: vec![Sum::default(); range.bar_count()],
+        from: range.from(),
+        to: range.to(),
+        tops: DIMENSIONS.iter().map(|d| (*d, Vec::new(), 0)).collect(),
+        error,
+        ..Default::default()
+    }
+}
+
 const MONTHS_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_ES: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
 const MONTHS_FR: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];

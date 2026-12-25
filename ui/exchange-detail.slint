@@ -29,7 +29,7 @@ component FieldRow inherits DetailBase {
     if root.opens: Rectangle {accessible-role:button;accessible-label:I18n.t(root.field.title) + " " + root.field.value;accessible-action-default=>{root.pressed();}}
     stack := VerticalLayout {visible:root.field.stacked;x:root.inset;width:parent.width - 2 * root.inset;alignment:center;
         Text {text:I18n.t(root.field.title);color:Theme.text;overflow:elide;font-size: 15px * Appearance.text-scale;}
-        Text {max-height:54px * Appearance.text-scale;text:root.field.value;color:root.tint;wrap:char-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
+        Text {height:min(self.preferred-height, 54px * Appearance.text-scale);text:root.field.value;color:root.tint;wrap:char-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
     }
     name := Text {visible:!root.field.stacked;x:root.inset;width:min(self.preferred-width,(root.width - 2 * root.inset) / 2);height:root.height;text:I18n.t(root.field.title);color:Theme.text;overflow:elide;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
     figure := Text {visible:!root.field.stacked;x:name.x + name.width + 24px;width:max(0px,root.width - self.x - root.inset);height:root.height;text:root.field.stacked ? "" : root.field.value;color:root.tint;wrap:word-wrap;horizontal-alignment:right;vertical-alignment:center;font-size: 15px * Appearance.text-scale;}
@@ -41,7 +41,7 @@ component RuleRow inherits DetailBase {
     height:max(44px,20px + stack.preferred-height);
     stack := VerticalLayout {x:root.inset;width:parent.width - 2 * root.inset;alignment:center;spacing:4px;
         Text {text:root.rule.title;color:Theme.text;overflow:elide;font-size: 15px * Appearance.text-scale;}
-        if root.rule.detail != "": Text {max-height:54px * Appearance.text-scale;text:root.rule.detail;color:Theme.muted;wrap:char-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
+        if root.rule.detail != "": Text {height:min(self.preferred-height, 54px * Appearance.text-scale);text:root.rule.detail;color:Theme.muted;wrap:char-wrap;overflow:elide;font-size: 13px * Appearance.text-scale;}
         if root.rule.labels.length > 0: Rectangle {height:20px * max(1,Appearance.text-scale);clip:true;HorizontalLayout {spacing:4px;alignment:start;
             for l in root.rule.labels: Chip {label:l;fill:Theme.side;ink:Theme.muted;}}}
     }

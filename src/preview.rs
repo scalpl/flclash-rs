@@ -849,6 +849,19 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     });
     app.invoke_mitm_detail_present("1".into(),"https://example.invalid/demo".into());
     frame(&app, &surface, dir, "mitm-export-ready")?;
+    // A long query keeps the title to two lines and the values to three.
+    let shown = app.get_mitm_detail();
+    let long = format!("https://data.example.invalid/log/web?{}", "%22event%22:%22page_show%22,%22value%22:{%22id%22:%226ycfep7rqeo0%22}|".repeat(40));
+    app.set_mitm_detail(sample_exchange(
+        serde_json::json!({"url": long, "actions": [{"kind": "script", "phase": "response", "detail": long, "module": "示例模块"}]}),
+        b"{}",
+        b"ok",
+    ));
+    frame(&app, &surface, dir, "mitm-long-url")?;
+    surface.set_size(PhysicalSize::new(380, 740));
+    frame(&app, &surface, dir, "mitm-long-url-narrow")?;
+    surface.set_size(PhysicalSize::new(1176, 816));
+    app.set_mitm_detail(shown);
     let click = |x: f32, y: f32| {
         let position = slint::LogicalPosition::new(x, y);
         app.window()
