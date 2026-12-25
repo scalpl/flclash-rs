@@ -1,6 +1,6 @@
 # 功能迁移清单
 
-2026-12-18 全表核对，2026-12-20 增量更新桌面、仪表盘与备份条目。以开发分支已提交代码为准。尚未提交的实验与验证边界见[当前交接](docs/history/HANDOVER_CURRENT.md)。
+2026-12-18 全表核对，2026-12-20 增量更新桌面、仪表盘与备份条目。以开发分支已提交代码为准。分支、构建与剩余工作见[当前交接](docs/history/HANDOVER_CURRENT.md)。
 
 参考源码位于 `.dev/flclash-reference`，上游为 https://github.com/chen08209/FlClash 。
 

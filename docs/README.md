@@ -4,7 +4,7 @@
 
 ## 接手开发
 
-1. [当前交接](history/HANDOVER_CURRENT.md)列出开发基线、本地改动、目录用途和构建阻塞。
+1. [当前交接](history/HANDOVER_CURRENT.md)列出分支与版本、构建测试、发版步骤和剩余工作。
 2. [Windows 回归与发布验收](WINDOWS_ACCEPTANCE.md)列出复查命令、通过条件和打包前检查。
 3. [项目约定](../AGENTS.md)说明移植边界、测试隔离与上游对照要求。
 
@@ -46,6 +46,7 @@
 - [项目交接：2026-12-18](history/HANDOVER_2026-12-18.md)（分支、发版与内核背景）
 - [项目交接：2026-12-19](history/HANDOVER_2026-12-19.md)（目录、日志页和回归基线）
 - [项目交接：2026-12-20](history/HANDOVER_2026-12-20.md)（仪表盘、预设、备份、托盘和字体）
+- [项目交接：2026-12-21](history/HANDOVER_2026-12-21.md)（构建恢复、侧栏材质与主题存档）
 - [2026-11-16 接续记录](history/PROGRESS_2026-11-16.md)
 - [2026-11-17 MITM 上传流式转发](history/PROGRESS_2026-11-17.md)
 - [MITM 模块管理接线记录](history/PROGRESS_2026-11-17_MODULE_UI.md)
