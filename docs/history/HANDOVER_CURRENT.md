@@ -7,7 +7,7 @@
 | 分支 | 用途 | 现状 |
 | --- | --- | --- |
 | `port/upstream-096` | 功能移植，对照 FlClash v0.9.7（`d488ab6`）、Prism `c661c80`、Concord `75f4014` | 测试版 0.39.0-beta.7（标签 `v0.39.0-beta.7`） |
-| `port/mitm-live-capture` | 0.38 发布线，对照 v0.9.5，只修 bug 和安全问题；推到 GitHub 时对应 `main` | 正式版 0.38.2（2026-12-25 发布） |
+| `port/mitm-live-capture` | 0.38 发布线，对照 v0.9.5，只修 bug 和安全问题；推到 GitHub 时对应 `main` | 正式版 0.38.3（2026-12-26 发布） |
 
 三个远端：origin、yit、github，推送后用 `git ls-remote` 核对。原版到 2026-12-25 为止，v0.9.7 之后只有两个官网提交。
 
