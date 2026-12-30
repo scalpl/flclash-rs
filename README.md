@@ -1,15 +1,15 @@
-# FlClash RS 0.39.0-beta.7
+# FlClash RS 0.39.0-beta.8
 
 Rust + Slint 编写的 Windows 原生桌面客户端，以原版 [chen08209/FlClash](https://github.com/chen08209/FlClash) 的源码为依据迁移功能与交互。界面为 Slint 本地绘制，不依赖 Flutter、Electron 或 WebView。
 
-这是仍在完善的重写，尚未覆盖原版全部功能，缺口见 [FUNCTIONAL_PARITY.md](FUNCTIONAL_PARITY.md)。当前正式版本 **0.38.3**，测试版本 **0.39.0-beta.7**，在 [发布页](https://git.eula.uk/scalp/flclash-rs/releases) 下载；各版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+这是仍在完善的重写，尚未覆盖原版全部功能，缺口见 [FUNCTIONAL_PARITY.md](FUNCTIONAL_PARITY.md)。当前正式版本 **0.38.3**，测试版本 **0.39.0-beta.8**，在 [发布页](https://git.eula.uk/scalp/flclash-rs/releases) 下载；各版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 分支
 
 - `port/mitm-live-capture`：0.38 发布线，只修 bug 与安全问题。
 - `port/upstream-096`：跟进原版 v0.9.7，内核换成原版的 Concord。计划与进度见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) 的“v0.9.7 跟进计划”。
 
-开发分支的构建、测试和待办见[当前交接](docs/history/HANDOVER_CURRENT.md)。测试版 0.39.0-beta.7 比正式版 0.38.3 多出的主要功能：
+开发分支的构建、测试和待办见[当前交接](docs/history/HANDOVER_CURRENT.md)。测试版 0.39.0-beta.8 比正式版 0.38.3 多出的主要功能：
 
 - 随包内核换成原版的 Concord：HTTPS 解密、抓包和 MITM 模块由内核完成，支持 HTTP/2 与虚拟网卡流量。
 - Tailscale 组网、流量统计、出站 IP 纯净度评分、内存趋势卡，以及两列和四列仪表盘的卡片编辑。

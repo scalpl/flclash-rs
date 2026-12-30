@@ -2,8 +2,9 @@
 
 各版本的变化，最新在前。0.38.0 起的完整说明在 `packaging/release-notes/`，下载见 [发布页](https://git.eula.uk/scalp/flclash-rs/releases)。早期条目照当时的记录保留，其中“尚未迁移”等说法只代表当时的状态，现状以 [FUNCTIONAL_PARITY.md](FUNCTIONAL_PARITY.md) 为准。
 
-## 未发布（port/upstream-096）
+## 0.39.0-beta.8（测试版，2026-12-30）
 
+- 2026-12-30：配置卡片的操作菜单可以用键盘打开：选中卡片后按菜单键或 Shift+F10（与原版 v0.9.7 一致），或按 → 进入“⋯”再按回车；菜单内用方向键选择，Esc 关闭并回到原处。“⋯”按钮移到选中标记左侧，不再盖住标记。
 - 2026-12-30：安装包的 `licenses` 目录补齐第三方组件的许可文本：新增 `THIRD-PARTY.txt`，列出程序链接的全部 Rust 组件及其许可原文。
 
 ## 0.39.0-beta.7（测试版，2026-12-25）
