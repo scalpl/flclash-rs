@@ -4,8 +4,8 @@
 
 ## 接手开发
 
-1. [当前交接](history/HANDOVER_CURRENT.md)列出分支与版本、构建测试、发版步骤和剩余工作。
-2. [Windows 回归与发布验收](WINDOWS_ACCEPTANCE.md)列出复查命令、通过条件和打包前检查。
+1. [当前交接](HANDOVER.md)列出分支与版本、构建测试、发版步骤和剩余工作。
+2. [Windows 回归与发布验收](WINDOWS_ACCEPTANCE.md)列出实机验收项、复查命令和打包前检查。
 3. [项目约定](../AGENTS.md)说明移植边界、测试隔离与上游对照要求。
 
 ## design：设计说明
@@ -34,10 +34,11 @@
 
 ## history：历史记录
 
-当时的交接、进度、网络排查和逐版本验证记录，按原样保留，只调整了文件间的链接。其中的“当前”“下一步”“尚未完成”都指写成时的状态，现状以根目录文档为准。
+当时的交接、进度、上游跟进、网络排查和逐版本验证记录，按原样保留，只调整了文件间的链接。其中的“当前”“下一步”“尚未完成”都指写成时的状态，现状以根目录文档为准。
 
 - [逐版本验证记录（0.5.2 至 0.30.0 及 MITM 开发）](history/VALIDATION.md)
 - [界面验收（0.23.0 至 0.30.0）](history/UI_AUDIT.md)
+- [上游跟进记录：v0.9.5 及以前](history/UPSTREAM_SYNC_TO_0.9.5.md)
 - [功能迁移清单的历史补充](history/FUNCTIONAL_PARITY_NOTES.md)
 - [MITM 开工前项目交接基线](history/PROJECT_HANDOVER_0.30.0.md)
 - [FlClash RS 0.31.0 开发交接](history/PROJECT_HANDOVER_0.31.0.md)

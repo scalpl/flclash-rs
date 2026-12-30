@@ -1,0 +1,543 @@
+# 上游跟进记录：v0.9.5 及以前
+
+2026-12-30 从根目录 [UPSTREAM_SYNC.md](../../UPSTREAM_SYNC.md) 移出，正文未改。内容为 0.23.0（2026-11）至 0.38 发布线（2026-12-15）的源码对照，“上文”“下文”指本文件，或根目录文件的映射表与后续各节。现状以根目录文档为准。
+
+## 0.23.0 日志输出生命周期
+
+来源仍为固定参考提交。`lib/models/config.dart` 的 `openLogs=false`、`lib/views/config/general.dart:_logItems`、`lib/manager/core_manager.dart:_syncLogStream`、`lib/views/navigation.dart` 对应本项目 `Settings.open_logs`、常规开关和条件日志入口、worker 日志生命周期。
+
+事件内核直接复用 `core/protocol.go` 的 `log.start` / `log.stop` 和 `core/log.go`；`event_core::LogInbox` 独立容纳最近 256 条、每条最多 2048 字符，不与 request / DNS 历史共享容量。worker 继续保留最近 500 条，开关不清历史；切页和后台不再停止订阅或截断到 50 条。HTTP 兼容模式保留独立读取线程，断流及失败均退避重连；停止开关取消接收，阻塞读取由现有 HTTP 超时退出。日志入口 SVG 根据原版 `app_glyphs.dart:logs` 几何适配。
+
+ZIP 清单采用可选 `open_logs`，新备份包含值，旧备份缺字段时保留目标机器值。此轮未声称完成 `LogsView` 的搜索 / 分面筛选、导出及滚动跟随。
+
+## 0.24.0 日志消息模型、路由和导出
+
+固定基线 `lib/models/common.dart:Log / logFacets / LogsStateExt`、`lib/common/log_payload.dart`、`lib/common/search.dart`、`lib/views/logs.dart`、`lib/providers/app.dart:Logs.exportLogs`、`lib/common/task.dart:_encodeLogsTask`、生成模型 `Log.toString()` 映射到 `src/logs.rs`；`src/log_ui.rs` 负责 Slint 模型适配，worker 保管全量有界日志和导出 I/O。解析消息时独立缓存路由结构和搜索文本，业务不依赖卡片样式。
+
+`maxLogsLength=5000` 已对齐；IPC / HTTP 的既有有界队列和每行 2048 字符边界仍在（长行可能截断，不能声称所有原始字节都保留）。当前主界面仅在日志页接收结构化日志快照，其余页面 / 后台仍持续收集；旧的拼接文本已从生产 UI 去除，仅测试诊断投影最近 50 条。日志导航先发布缓存，延后元数据轮询，不以联网成功作为显示已收集消息的条件。
+
+导出沿用原版对全部已收集 Log.toString 按换行连接的格式，含接收时本地时间、LogLevel 和已保存消息，默认 `FlClash_yyyy-MM-dd.log`。文件选择器自带覆盖确认，取消不发送导出命令；文件 I/O 在 worker；操作失败保留日志。导出不受 UI 查询或级别过滤影响。regex 为缓存中已有依赖，锁定 1.13.1 直接使用，许可见 licenses/regex-MIT.txt。
+
+未迁移：`retainTrimmedHead` 的 10,000 条暂停视图、自动跟随到底部、浮动滚动时间提示及行转场；这些不以普通 ListView 的当前位置声称等价。（2026-12-06 起改为最新在上、跟随停在顶部，见 6c77ece；浮动时间提示已于 0.26.0 补齐；v0.9.5 的 RecordFeedList 没有行转场。）
+
+## 0.25.0 日志暂停保留与滚动跟随
+
+`lib/views/logs.dart:LogListController`、`lib/common/fixed.dart:retainTrimmedHead`、`pausedMaxLogsLength` → `src/logs.rs:View.accept / resume`。实时最新快照与暂停阅读列表分别保存，按稳定接收 ID 找到重叠前缀；无重叠时保留整个当前列表，合并后 take(10000)，与原版保留旧头部 / 丢弃新尾部的方向一致。恢复只替换日志和 following，查询与多选级别保持；空最新快照清空暂停列表。导出仍仅取 worker 最近 5,000 条，不导出暂停阅读副本。
+
+`lib/features/connection/dns_queries.dart:DnsQueryFeed.offer`、`maxDnsQueriesLength` / `pausedMaxDnsQueriesLength` → `src/history.rs:DNS_LIMIT`（3,000）、`src/dns_ui.rs:Controller.offer`。与日志同一 retainTrimmedHead 规则，按查询 id 找重叠，合并后 take(6000)；重新跟随（含改状态 / 搜索）时换回最新快照。
+
+原版 `plugins/prism_ui` 子模块提交 `63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185`，与本地 `.dev/prism-reference` HEAD 一致。`scroll.dart:ScrollToEndBox`、`scroll_behavior.dart:FollowEndScrollPhysics / NextClampingScrollPhysics` → `app.slint` 原生 ListView 高度 / 偏移监听、`src/log_ui.rs` 的滚动结束检测。保留原生列表构建，仅适配输入和定位：滚轮直接钳制偏移，避免 Slint 1.18.1 的 180ms 平滑滚轮目标在动态高度估算变化后提前停下；向上滚动暂停，明确滚至尾部时维持尾部目标。原生滚动条与最后位置变更静止 200ms 后判定尾部并恢复实时缓存。离开页时停止计时器。
+
+原版也通过 post-frame jump 完成初次尾部定位。Slint 虚拟列表会在布局中修正范围并调整偏移，所以初次定位和尾部追加在必要时以 16ms 布局完成步骤收敛到真实尾部；仅跟随状态或用户明确滚至尾部且仍有偏差时运行，空闲 / 暂停时不轮询。内部范围修正不作为用户暂停输入；用户滚动回调与程序定位分开。暂停时不主动改写阅读位置；不引入手动可见区域裁剪。
+
+隐藏窗口不再丢弃原生日志行模型，避免相同快照被去重后无法恢复及暂停行几何丢失；仍保留有界实时 / 阅读列表。（后续：浮动时间提示见 0.26.0，文字选择见“日志正文选择”。）
+
+清空是本项目异步 worker 的独立重置边界：`clear-logs` 递增日志 reset 标记，UI 清空后在确认到达前忽略旧快照；确认到达时先清除暂停前缀，再接收同轮新日志。更旧的 reset 快照也被忽略。该标记只存在于本机状态，不改变上游内核协议，避免把“清空后刚收到新消息”的非空快照误当作普通队列裁剪而复活旧记录。
+
+## 0.26.0 浮动滚动条
+
+`plugins/prism_ui/lib/scroll.dart:Scrollbar / FloatingScrollbar / _ScrollbarHintPill`（子模块 63450c0ac0e8e1b2c0f3ed4ad7926dc94e083185）和 `lib/views/logs.dart:hintBuilder` → `ui/log-scrollbar.slint`、app.slint 日志页覆盖层、`src/log_ui.rs` 单次显示 / 隐藏计时器、`src/logs.rs:hint_index`。按过滤后的记录数组 round(fraction*(length-1)) 取日期；空列表无提示。几何随真实滚动范围和可视高度更新，拖动使用当前比例增量，避免惰性列表估算改变后的跳动。
+
+使用桌面常量：rest/active 6/10px、crossAxisMargin 2px、minThumb 48px、hintGap 20px、bottomGap 8px；bar emphasis 120ms、bar idle/fade 1200/250ms、hint linger/fade 500/150ms。每次拖动重置单次计时器，按住时停止恢复跟随计时；释放后再判定尾部。没有空闲轮询，不改变原生列表构建 / 历史容量。过滤到空或不可滚动时清理提示和手势状态；复用既有清空 reset 边界。
+
+轨道沿上游 RawScrollbar 的 page intent：[handleTrackTapDown](https://api.flutter.dev/flutter/widgets/RawScrollbarState/handleTrackTapDown.html)、[默认页增量 80%](https://api.flutter.dev/flutter/widgets/Scrollable/incrementCalculator.html)。本机采用既有钳制输入，100ms 轨道过渡仍待对齐。触屏专用 scrubRate 分带 / 振动不属于当前 Windows 桌面路径。
+
+尚有明确差异：原版 reverse 轴使最新记录位于反向末端，本版本继续使用既有正向列表、最新在下；提示按本版坐标对应记录，未迁移反向视觉顺序（2026-12-06 已改为原版的最新在上，见 6c77ece）。完整主题调色、逐字选择及其余行过渡也未完成。
+
+## 0.27.0 配置文件编辑
+
+来源仍为 be84736605527034689c95bf27828ff27d912c5e。`lib/views/profiles/edit.dart:_ProfileFileItem / _editProfileFile / _handleSaveEdit`、`providers/actions/profiles.dart:validateConfigWithData` → `ui/app.slint` 配置编辑页的配置文件入口、`src/profile_ops.rs:FileEdit / validate_runtime`、`src/worker.rs:save_profile_file`。编辑原始 UTF-8 YAML，评论与原始字节格式随保存保留，运行文件继续隔离监听器并应用独立覆写。校验错误保留草稿；关闭有未保存修改时提供继续编辑 / 放弃修改。
+
+框架适配边界：当前是原生 TextEdit，支持文本编辑 / 选择 / 复制；语法高亮、行号、搜索替换等 CodeForge 能力未移植。保存是文件编辑器中的独立提交，不是原版暂存到元数据编辑页再统一确认；文件上传替换仍待迁移。（后续：上传替换已补；2026-12-06 起按原版先暂存再统一确认，见 f9ad46e；CodeForge 按用户决定不移植，改用外部编辑器，见 4fd50f5。）不是标准扩展规则或脚本编辑器，未把新增入口当作完整扩展迁移。
+
+保存前比较加载时文件，正在排队 / 下载的订阅拒绝保存；订阅更新完成后文件改变也拒绝覆盖，需重新打开。有效候选先通过随包内核 -t，临时文件无论成功失败均清理；活动自有内核先重载再事务提交，失败恢复旧内核与旧磁盘文件；非活动配置及已有外部内核只存文件。最新配置名称 / URL / 更新时间 / 节点状态从磁盘元数据读取，不用加载文档时的元数据覆盖。保存不修改订阅更新时间或配额；后续正常订阅更新仍会替换手工修改。
+
+
+## 0.28.0 配置文件上传替换与本地 HTTP 测试服务器
+
+基线仍为 be84736605527034689c95bf27828ff27d912c5e。`lib/views/profiles/edit.dart:_uploadProfileFile / _ProfileFileItem`、`lib/ui/icons/app_glyphs.dart:upload` → `platform.rs:choose_profile_file`、`profile_ops.rs:load_file`、worker 的 LoadProfileFile、main 文档载入适配、app.slint 文件编辑器上传图标。Windows 原生文件选择器取消不发送命令；载入只替换草稿，原始文件 / 订阅元数据 / 自有内核均不改。未保存时先确认，继续编辑 / 取消选择保持原草稿；读取失败保留原文稿，成功后保持最初加载的文件基线，仍可识别订阅更新冲突。文档上传结果只更新相同 ID 的已打开编辑器，迟到结果不会重新打开已关闭弹窗。4 MiB / UTF-8 限制延续本项目文档边界，实际 YAML 与内核校验在保存时执行。
+
+原版上传位于配置编辑页文件项的菜单；当前入口位于配置文件编辑器右上角，名称“上传：从文件替换当前草稿”，不进行网络上传。原版暂存在元数据编辑页再统一保存、CodeForge 高亮 / 搜索替换及完整扩展仍待迁移。（后续：暂存已于 2026-12-06 对齐；CodeForge 不移植。）
+
+0.27.0 失败的策略组缓存 / 测速测试复核时，错误链定位到周期刷新 /version 的本地 TCP 10054。只修改测试服务器：策略组服务器按 Content-Length 处理持续 HTTP/1.1 请求；订阅 / WebDAV 的单次回复不再主动半关闭写端，保留读完客户端关闭的清理。真实生产 Api 的超时、重试、并发和错误分类均未改；1103 节点缓存 / 切组耗时 / 不同 URL 延迟值等原有断言不放宽。最终结果和仍存在的环境性失败以 docs/history/VALIDATION.md 为准，不宣称所有生产连接重置都已修复。
+
+## 0.30.0 配置管线批次
+
+详细逐项映射与边界见 CONFIGURATION_PARITY.md。新增引擎直接保留原版 Rust script 模块与测试，来源记录在 src/config_script/UPSTREAM.md；适配逻辑在 configuration.rs，自定义资源与引用在 custom_profiles.rs，异步脚本下载在 resource_downloads.rs，持久化 / 内核事务在 store.rs / worker.rs，UI 单独在 configuration.slint / configuration_ui.rs。ProfilesNotifier.put 的订阅改名跟随也属于这条管线，候选运行配置使用同一批待提交 Profile 元数据，不从旧磁盘元数据重建。
+
+QuickJS/rquickjs 为 MIT；第三方许可见 licenses/quickjs-MIT.txt、licenses/rquickjs-MIT.txt。C 引擎编译使用项目内便携 Zig，scripts/setup-c.ps1 固定官方版本和 SHA-256；编译器不随桌面程序运行，也不改用户全局工具链。
+
+
+## 0.31 开发分支：规则集合引用改名
+
+固定 FlClash be84736605527034689c95bf27828ff27d912c5e，`models/references.dart` / `database/rules.dart:renameRuleProvider` / `providers/database.dart:ClashProviders.put` / `test/models/references_test.dart` → `src/config_references.rs` 与 `custom_profiles.rs:edit_named`。覆盖直接和逻辑规则、DNS policy / fake-IP 与 sniffer matcher，复用既有保存事务；当前按单个自定义配置适配，共享 provider 仓库仍待补（2026-12-05 已改为全局共享规则集合）；节点 / 选择状态续补见下节，详见 docs/design/CONFIGURATION_REFERENCES.md。
+
+
+## 0.31 开发分支：节点与策略组引用
+
+同一固定 FlClash 的 `models/references.dart`（renamedDnsServer / renamedProxies / renamedPicks）、`providers/database.dart:_renameProxyIn` 及 `test/models/references_test.dart` → `src/config_proxy_references.rs`、`custom_profiles.rs`、worker 配置事务及 tools 备份恢复。保留按配置的同名组判定、显式成员选择和严格转义语义，详见 docs/design/PROXY_REFERENCE_RENAMES.md。
+
+
+## 0.31 开发分支：删除依赖查询
+
+固定 FlClash `providers/actions/profiles.dart:proxyUsers / groupsInUse`、`models/references.dart:proxyNamesInUse / dnsServerProxies`、`views/profiles/custom/groups.dart` / `custom_proxies.dart`、`arb/intl_zh_CN.arb` → config_dependencies.rs、worker 只读预查询及原生确认弹层。依赖读取与 UI 分离，查询上下文和请求序号保护异步结果，范围见 docs/design/CONFIGURATION_DELETE_DEPENDENCIES.md。
+
+集合删除依赖续补：`providers/actions/clash_providers.dart:profilesReferencing`、`views/config/providers.dart:_handleDelete`、`models/references.dart:RuleReferences.ruleSets / ProfileOverrides.ruleSets` → config_references.rs 的 rule_sets 读取与 config_dependencies.rs 的集合提示。与改名共用 matcher 名称范围解析，保留单配置定义的存储适配边界。
+
+
+## 0.31 开发分支：代理协议字段表
+
+固定 FlClash `lib/models/clash_config.dart`（customProxyTypes、_ssCiphers / _ssrCiphers、`CustomProxyExt`：requiredKeys / fields / credentials / accountKeys / options / _offers / _pluginReads / choicesOf / valueOf / withField / withType / stringMapOf / withEntries / ownedKeysOf）与 `lib/enum/enum.dart`（ProxyField / ProxyFieldKind / IpVersion）→ `src/proxy_schema.rs`，变体顺序与 match 分支保持一一对应。行为测试来自 `test/providers/custom_state_test.dart`；其中扫描 mihomo Go 结构体的测试组依赖 Clash.Meta 子模块，固定参考检出未包含，未移植。上游更新时逐项比对这两处源码。
+
+
+## 0.31 开发分支：自定义整份导入规划层
+
+固定 FlClash `lib/providers/state/custom_import.dart`（readCustomProfileImport / _importProviders / _importProxies / importProxy / _importGroup / _importRule / _knownKeys / _importOverrides / _proxyProviderOptions）及其调用的 `common/string.dart:uniqueLabelFor`、`providers/state/custom.dart:linkProxyName / freeProxyName`、`models/clash_config.dart` 的 ProxyGroup 解码与 definition、ProxyProviderOptions.definition、`enum/enum.dart` 四组覆写键 → `src/custom_import.rs`；测试来自 `test/providers/custom_import_test.dart` 纯规划部分 → `src/custom_import_tests.rs`。`configuration::import_local` 改为调用移植后的 importProxy（按协议账户键判断同一节点）。
+
+
+## 0.31 开发分支：age 加密配置
+
+固定 FlClash `lib/core/controller.dart:validateProfile`、`lib/core/interface.dart:decryptConfig`、`core/config.go:handleDecryptConfig`（方法名 `config.decrypt`）、`lib/common/file.dart:isAgeEncrypted / _ageArmorHeader`、`lib/common/exception.dart:AgeSecretKeyRequiredException`、`lib/providers/actions/profiles.dart:_withAgeSecretKey`、`lib/common/dialog.dart:showAgeSecretKeyInput`、`lib/views/profiles/edit.dart:_AgeSecretKeyField` 及 `models/profile.dart:ageSecretKey` → `src/event_core.rs:decrypt_config`（拆出 spawn，复用随包事件内核）、`src/subscriptions.rs:AGE_ARMOR_HEADER / AgeSecretKeyRequired / decrypt_age`、`src/store.rs:Profile.age_secret_key`（DPAPI，适配层）、worker `Command::AgeKey` 与 `ui/app.slint` 的加密提示 / 编辑字段。测试夹具 `tests/fixtures/age` 由 `scripts/diagnostics/age_fixture.py`（RFC 向量自检的纯标准库 age v1 加密器）生成，并经随包内核实际解密验证。
+
+
+## 0.31 开发分支：自定义整份导入应用与入口
+
+固定 FlClash `lib/views/profiles/custom/custom.dart`（导入菜单、_handleImportFromUrl / _handleImportFromFile / _import / _isEmpty、替换确认、丢弃 SUB-RULE 提示）、`lib/providers/actions/profiles.dart:readCustomImport / importCustomProfile`、`lib/common/request.dart:getFileResponseForUrl` → worker `custom_import_command / custom_import_app / custom_import_read / apply_custom_import / tick_custom_import`、`src/subscriptions.rs:download_import`、`src/custom_import.rs:apply / is_empty / rule_provider_definition`（规则集合存储适配）、`src/platform.rs:choose_custom_import`、`ui/configuration.slint` 导入菜单与对话框。测试：`src/custom_import_apply_tests.rs`（真实内核）与 `custom_import_tests.rs` 的 apply 单元测试。
+
+
+## 0.31 开发分支：分享链接列表转换
+
+固定 FlClash `lib/core/controller.dart:validateProfile`（validateConfig 失败后 convertProxies，非空则写 `{proxies}` 再校验）、`lib/core/interface.dart:convertProxies`、`core/proxy.go:handleConvertProxies`（`proxy.convert`）→ `src/event_core.rs:call_once / convert_proxies`（与 decrypt_config 共用短暂会话）、`src/subscriptions.rs:convert_links / plaintext_config`（下载与编辑页上传共用，对应 views/profiles/edit.dart:_uploadProfileFile → saveFile）。适配：以结构校验失败作为转换触发点，再走真实内核校验。
+
+
+## 0.31 开发分支：原生节点表单
+
+固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（ProxyFieldLabel / isCredential / _OptionSection / hintText、_EditCustomProxyView 的 _shown / _untouched / _syncShown / _updateOption / _handleAddedOption / _handleRemoveOption / build）、`lib/providers/state/custom.dart:customProxyIssues`、中文文案 `lib/l10n/intl/messages_zh_CN.dart` → `src/proxy_form.rs`（模型）、`src/configuration_ui.rs:install_proxy_form`（UI 线程适配）、`ui/configuration.slint:ProxyFormRowView`。
+
+
+节点表单列表 / 键值字段子页（2026-12-04）：`custom_proxies.dart` _buildListItem / _buildMapItem、_ProxyValuesView、_ProxyEntriesView、ProxyField.maxLength，`features/form/list_edit_view.dart:showListEntryDialog`、`map_edit_view.dart:_MapEntryForm`、`quick_edit.dart:showListQuickEdit / showMapQuickEdit`、`list_editor_page.dart` → `src/field_list.rs`（FieldList 全局）、`ui/configuration.slint` field-page、ProxyFormRowView `subpages`。自定义配置的覆写页（dns / tun / sniffer / ntp）随后改用同一页面的副本模式：`features/form/list_edit_view.dart` EditViewState（保存 / 重置 / showSaveChanges）、`ConfigListEditItem`、`map_edit_view.dart` MapEditView、`widgets/config_item.dart` validateCidr / validateIpMatcher / validatePortRange 与 dns.dart / tun.dart / sniffer.dart 的 itemMaxLength → `field_list::spec`。页面抽成 `ui/configuration.slint` 的 FieldPage 组件后，进阶配置的应用级覆写页（`ui/app.slint` app-field-popup）也使用它。
+
+## 0.31 开发分支：节点表单内核校验与快速编辑
+
+固定 FlClash `lib/views/profiles/custom/custom_proxies.dart`（_validate / _scheduleValidate 400 ms、_handleQuickEdit、_ShareLinkDialog、_fillFromLink、_handleSaveCustomProxy 的阻止保存）、`lib/providers/state/custom.dart:withUnlinkedFields / importedCustomProxies`、`lib/core/interface.dart:validateProxies / encodeShareLinks / decodeShareLinks / _issues`、`core` 方法 `proxy.validate` / `shareLink.encode` / `shareLink.decode` → `src/proxy_link.rs`、`src/event_core.rs:Helper`、worker `helper_call / proxy_core_command`、`src/configuration_ui.rs:ProxyFormHandle`、`ui/configuration.slint` 快速编辑对话框。
+
+节点表单删除：同一 `custom_proxies.dart` 的 build `action` 分区与 `_handleDelete / _deleteMessage` → `src/proxy_form.rs`（delete 行，仅已有节点）、`ui/configuration.slint`（delete 行、编辑器内嵌确认框，沿用 custom-delete-preview / custom-delete）。
+
+
+## 0.31 开发分支：全局共享规则集合（第 1 批）
+
+固定 FlClash `lib/models/common.dart:ClashProvider / ClashProviderExt`（fileName、isRemote、isTextContent、isCompiled、path / compiledPath / corePath、withInfo、definition）、`lib/database/clash_providers.dart`、`lib/providers/actions/clash_providers.dart:_compile`、`lib/providers/actions/setup.dart:_resolveInjectedProviders`（规则部分）、`lib/providers/actions/profiles.dart:importCustomProfile`（规则集合部分）、`core/rule_set.go:ruleSetCachePath / handleCompileRuleSet`（`ruleSet.compile`）→ `src/rule_sets.rs`（模型、注入、迁移、Compiles 队列）、`src/event_core.rs:compile_rule_set`、`Resources.rule_providers`、worker `tick_rule_sets`、`tools.rs` 备份字段 `rule_set_contents`。迁移为用户确认的本项目一次性适配。
+
+## 0.31 开发分支：规则集合管理页（第 2 批）
+
+固定 FlClash `lib/views/config/providers.dart`（ClashProvidersView、_ProviderForm、_validateProviderUrl、_RuleSetUpdateTime）、`lib/providers/actions/clash_providers.dart`（putProvider、_compileContent、delProvider、profilesUsing、_clearCache）、`lib/providers/database.dart:ClashProviders.put / order`（改名改写 `rulesDao.renameRuleProvider` 与覆写引用）、`lib/features/form/named_url_form.dart` 与 `lib/common/input_entries.dart:parseUrlInput`、`core/provider.go:handleDumpRuleSet` → `src/rule_sets.rs`（label_issue、url_issue、url_stem、parse_urls、users、renamed_references、compile_content、token、ago）、worker `rule_set_command` / `put_rule_set`、`ui/configuration.slint` 规则集合标签与 rs-* 弹窗、`platform::choose_rule_set_import`。
+
+## 0.31 开发分支：规则集合资源入口（第 3 批）
+
+固定 FlClash `lib/providers/actions/proxies.dart:updateProvider`、`lib/views/proxies/providers.dart:_probeFile / _isSyncable`、`lib/providers/actions/clash_providers.dart:remoteProviderOf / syncRemote / _reloadIfReferenced` → `rule_sets::same_definitions / injected`、`Compiles` 记录起始定义、worker `reload_rule_set`、`load_resources` 的 `app-rules:` 行与 `update-resource` 分支、`configuration::affects_runtime` 忽略更新时间。原版无规则集合定时更新。
+
+## 0.31 开发分支：筛选与外部资源
+
+固定 FlClash `lib/views/config/filters.dart`、`lib/models/config.dart:Filter`、`lib/features/form/filter.dart`（filterParts / joinFilterParts / isAppliedTo / checkFilters）、`core/filter.go:handleValidateFilters`（`filter.validate`）→ `src/filters.rs`、worker `filter_command`、`Resources.filters`、`tools.rs` 恢复合并、“筛选”标签；`lib/views/profiles/custom/providers.dart`（CustomProvidersView、_ProviderOption、_ProxyProviderOptionsView）、`members.dart:_ProviderFilters`、`models/clash_config.dart:ProxyProviderOptions.definition`、`providers/state/custom.dart:customReferencedProviders` → `src/provider_form.rs`、`custom_profiles::provider_rows / save_provider_options`、`configuration_ui::install_provider_form`、自定义配置“外部资源”分类。
+
+筛选页搜索与多选（2026-12-04）：`filters.dart` FiltersView / ListEditorPage（searchFields 为 label、regex；_handleDelete、deleteMultipTip）→ `ui/configuration.slint` 筛选标签（FilterPick 全局、`filter-picks` / `filter-query`）、`configuration_ui.rs` 的 `filter_matches / visible_filters`、worker `filter-delete` 按行接收多个标签。
+
+## 0.31 开发分支：策略组表单
+
+固定 FlClash `lib/views/profiles/custom/groups.dart`（EditProxyGroupView、_GroupOption）、`members.dart`（_GroupMembers、_MemberPicker、_MemberRow）、`providers/state/custom.dart:proxyGroupIssues / proxyGroupLoop / reservedProxyNames`、`enum.dart:GroupType / LoadBalanceStrategy / RuleTarget` → `src/group_form.rs`、`configuration_ui::install_group_form`、worker 策略组上下文（`configuration_group_context`）、表单行 `member` 类型。
+
+## 0.31 开发分支：规则表单
+
+固定 FlClash `lib/views/profiles/custom/rules.dart`（CustomRulesView、_AddOrEditRuleView、_ruleSaveError、_handleDuplicate）、`models/clash_config.dart`（Rule.parse / rawValue / payloadError / _parseRanges）、`enum.dart:RuleAction.hasParams / hasCommaPayload`、`providers/state/custom.dart:customRuleIssues` → `src/rule_form.rs`、`configuration_ui::install_rule_form`、`custom_profiles::duplicate_rule`、worker `custom-duplicate` 与规则列表问题标记。
+- 规则预设与快速编辑：`lib/features/form/rule_preset.dart`、`models/clash_config.dart:encodeRuleList / decodeRuleList`、`rules.dart:_handleQuickEdit / _handleQuickActions` → `src/rule_form.rs`。
+
+## 0.31 开发分支：设置页框架（NTP、域名嗅探）
+
+固定 FlClash `lib/views/config/override.dart`（OverrideView、OverrideSpec、各 OverrideField）、`ntp.dart`、`sniffer.dart`（_SniffField）、`enum.dart:NtpOverrideKey / SnifferOverrideKey`、`models/clash_config.dart:Ntp / Sniffer / SnifferConfig` 默认值 → `src/override_form.rs`、`custom_profiles::override_rows / save_section`、`configuration_ui::install_override_form`。
+- 设置页补充：`lib/views/config/dns.dart`（DnsOverrideKey、_PolicyField、validateListenAddress / validateCidr）、`tun.dart`（TunOverrideKey、_isRead 的 Windows 键）、`models/clash_config.dart:Dns / FallbackFilter / ProfileTun` 默认值 → `src/override_form.rs` 的 DNS / TUN 规格。
+- 应用级覆写：`override.dart:PatchOverrideTarget`、`dns.dart:DnsView()` 与 `enum.dart:DnsOverrideKey.normalProfileKeys`、`tun.dart:appTunOverrideSpec`、`network.dart:TunSection`、`general/overrides.dart:_GeneralOverrideSpec`、`enum.dart:GeneralOverrideKey`、`providers/state/profile.dart:setupState` 与 `models/clash_config.dart:ProfileOverrides.overAppTun` → `override_form.rs` 的 APP_DNS / APP_TUN / GENERAL、`app_section / put_app_section`，worker `save-app-override`，`store.rs:runtime_with_profiles` 的自定义配置合并顺序，`ui/app.slint` 进阶配置标签与常规页“内核”入口。
+- 网络页：`lib/views/config/network.dart`（SystemProxySection、BypassDomainItem、NetworkOptionsSection、TunStackItem、InterfaceNameModeItem / InterfaceNameItem、TunSection 的 BypassPrivateRouteItem、outboundItems）、`models/config.dart:NetworkProps / defaultBypassDomain`、`models/clash_config.dart:privateRouteAddress / Tun / TunExt.coreJson` 与 keep-alive 默认值、`common/task.dart` 的 TUN / interface-name / keep-alive 段、`plugins/proxy/lib/src/windows_proxy.dart:windowsBypassList` 与 `windows/proxy_plugin.cpp` 的 PROXY_BYPASS → `src/network.rs`、`store.rs:runtime_with_profiles`、`platform.rs` 的 ProxyOverride、worker `network` / `save_network`、`tools.rs` 备份字段、`ui/app.slint` 网络标签。
+- 主题：`lib/views/theme.dart`（_PureBlackItem、_FontFamilyItem、_TextScaleFactorItem）、`lib/views/font_family.dart`、`lib/common/system_fonts.dart`（_directWriteFamilies、sortFontFamilies）、`models/config.dart:ThemeProps / TextScale`、`common/constant.dart:minTextScale / maxTextScale` → `src/appearance.rs`、`platform.rs:system_font_families / system_text_scale`、`ui/appearance.slint`（全部固定字号乘以文本缩放）、`ui/app.slint` 主题页与字体选择器。
+- 图标集与图标选择器：`lib/models/common.dart:IconSet / IconSetIcon / parseIconSet / matchIconNames / rankIconMatches`、`lib/providers/actions/icon_sets.dart`、`lib/database/icons.dart`（IconRecordsDao、IconSetsDao）、`lib/views/config/icon_sets.dart`、`lib/views/profiles/custom/icon.dart`、`lib/providers/actions/resources.dart:autoUpdate / updateIconSet`、`views/profiles/custom/groups.dart:_showIconPicker` → `src/icon_sets.rs`（解析、匹配、存储、下载任务、合并）、`src/icon_picker.rs`（选择器 / 预览布局）、`ui/icons.slint`（`IconPicker` 全局）、`ui/configuration.slint`（IconPickerPanel、图标集标签）、worker `icon-set-*` / `icon-record-delete`、`group_form` 图标行。
+- 策略组图标：`lib/widgets/icon.dart`（CommonTargetIcon、_decodeIcon、_iconDecodeExtent、ImageCacheWidget）、`lib/common/string.dart:isSvg / getBase64`、`views/proxies/list.dart:_GroupIcon`、`views/dashboard/widgets/proxy_groups.dart` → `src/group_icons.rs`（Fetcher、decode、install）、`GroupIcons` 全局、`proxies::Group.icon`、`SummaryGroup.icon`。
+
+## v0.9.4 跟进（be84736 → 89791d7，125 个提交）
+
+只列与桌面端已迁移功能相关的提交；纯移动端、CI、文档、打包提交不列。
+
+| 提交 | 内容 | 状态 |
+| --- | --- | --- |
+| 044f5b5 | 查找进程默认 strict，开关改为“始终查找进程”，已保存的 off 读作 strict | 已跟进：常规页改为开关；运行配置总写入 `find-process-mode`（`tools::apply_app_settings`） |
+| 1b2ea11 | 地理数据自动更新默认开启 | 已跟进：未设置时视为开启、间隔 24 小时，写入运行配置；资源页加入“自动更新 / 自动更新间隔（小时）”；脚本与图标集的定时更新沿用同一设置 |
+| ea458b5 | Windows 新配置把 `<local>` 列为普通默认排除项，列表按原样写入 | 已跟进：`network::default_bypass_domain`，`windows_bypass` 不再自动追加 `<local>` |
+| 609dfc3 | 不保留 0 混合端口 | 已跟进：读取设置时 0 端口视为未设置，启动时重新选空闲端口并保存 |
+| e1669a6 | 选中的覆写键按原样写入（含空值） | 已一致：覆写表单本来就按原样写入，无需改动 |
+| ca2693a | DNS 覆写增加 respect-rules、use-hosts、use-system-hosts、cache-algorithm | 已跟进：APP_DNS 增至 15 项 |
+| 79a6f91 | 配置的脚本与附加规则同时生效（脚本先运行，附加规则排在前面；schema 24 迁移） | 已跟进：扩展页以“扩展脚本”下拉（无 / 各脚本）取代标准 / 脚本模式；`configuration::script` / `rules` 不再按模式跳过；`Extension::merge_modes` + `migrate_extend_modes` 在启动时对旧配置做一次 schema 24 迁移（`merged` 标记），备份恢复按备份自身的全局规则映射；`mode` 仍按是否选了脚本写入，便于降级；删除脚本时从所有配置移除 |
+| c8b34f2 | 附加规则可指向命名的自定义出口 | 已跟进：`Rule.custom_exit`、`Extension.exit_targets`、`configuration::resolve_exit` / `ExitContext`；规则表单分流策略 + 出口名称字段；扩展页出口列表与选择弹窗（脚本失败时显示原因，名称取配置文件）；v25 迁移在启动与备份恢复时执行。未迁移：MITM 模块声明的出口（本项目 MITM 模块无出口声明） |
+| e409406 / ab9c4c8 / ee2a4c1 / e6fc915 / a2e77cc / ae6eece / 053ab26 | 扩展页行、入口与标题调整 | 已跟进：配置扩展页改为原版单页滚动结构：“脚本”分组（扩展脚本下拉、前往配置脚本行）、“附加规则”标题下常驻说明“在脚本之后插入，排在配置规则前面”与快捷操作 / 添加按钮、规则列表、“控制全局附加规则 n/m”行、“出口”分组；全局规则开关页带搜索与“前往配置附加规则”行，进入全局规则编辑；脚本页单独打开。新附加规则与快捷操作按 RuleListMixin.put / putAll 插在最前。适配：子页面在同一弹窗内以“‹ 返回”切换（原版为嵌套页面）；附加规则的多选删除未迁移（后续：2026-12-04 已迁移，见“规则多选删除”） |
+| 51d5c72 | 按配置设置 / 清除单个组的选择 | 不适用：v0.9.4 中 `ProfilesAction.setSelection` 无调用方，无可见行为 |
+| 7633c3c | 系统代理改由 rust_api 写入，新增 PAC 模式 | 已跟进：`src/system_proxy/` 直接复用上游 proxy 模块源码（mod / pac / windows / wininet，改动见其 UPSTREAM.md），开关、退出、断开、内核停止均走上游 start / stop；关闭时按原版设为直连。旧版 proxy-backup.json 只在启动时恢复一次。未带入：Linux / macOS 写入、`--clear-stale-proxy` 命令行入口（本项目无安装器）。以下为此前的部分实现记录，已被取代：PAC 模式已跟进（`src/system_proxy.rs` 移植 proxy/pac.rs 的回环服务与 `%mixed-port%` 替换、`Network.pac_mode / pac_script`、网络页开关与脚本编辑；`platform.rs` 在 PAC 模式写 AutoConfigURL 并关闭手动代理，手动模式暂时移除原 AutoConfigURL，退出时一并恢复）。未复用：rust_api 的 WinINet 按连接写入（含拨号 / VPN 连接）、WM_ENDSESSION 清理与 --clear-stale-proxy；本项目仍写注册表并以备份记录恢复，仅 Windows |
+| 7bbf663 | 只提供内核支持的选项（Go 内核报告全部支持） | 无可见差异：本项目只用 Go 事件内核，上游对其报告全部支持 |
+| e57e5ac | mihomo 升到 v1.19.34，编辑器补全 Snell v6 / mode、多用户 shadowsocks 监听、mieru tcp-idle-timeout | 内核已随源码构建升到 v1.19.34；补全部分不适用（只改上游 YAML 编辑器的补全表 clash_schema.dart，本项目未迁移该编辑器；上游节点表单未改） |
+| 7dcc471 | 托盘改由 rust_api 显示 | 已跟进：`src/tray/` 复用上游 tray/windows.rs（勾选标记、深色菜单、资源管理器重启与睡眠唤醒后重新添加、失败重试、`&` 原样显示、快捷键列），菜单 / 状态图标按 `lib/common/tray.dart` Windows 部分移植（`tray/menu.rs`），替换 Slint 自带托盘（其 Windows 实现不画勾选、用 message-only 窗口收不到 TaskbarCreated）。见 src/tray/UPSTREAM.md |
+| c593a29 / 45df624 | 自启动、字体列表改由 rust_api | 已跟进：`src/launch/`（entries.rs、windows.rs 为上游源码，最后改动 7f50d30）与 `src/fonts/`（windows.rs 为上游源码，mod.rs 去掉其它平台）直接复用。自启动启动项名仍为 FlClashRS（不与原版 FlClash 冲突），按上游写入不带引号的路径并处理任务管理器的 StartupApproved；开关显示以注册表为准，旧版写入的带引号路径或程序移动后的路径在启动时改写且不改动任务管理器的选择。URL 协议与 HKLM 读取未使用 |
+| c620dc9 | 窗口、显示器、链接改由 rust_api | 不复用：上游代码接管 Flutter 主窗口的消息循环，本项目窗口由 winit 管理；单实例已有自己的实现；`flclash://` 链接导入见下文 `src/app_links.rs` |
+| 95842ba | 桌面内核生命周期重构 | 不适用：在 Dart 层，本项目由 worker 管理 |
+| a89b339 / c6d1b4d / 83747cc | 仪表盘实时状态按钮与卡片 | 部分：顶栏按钮按内核阶段显示（已停止红色感叹号、启动中转圈、运行中绿色勾），点击打开带遮罩的核心卡片（应用—核心连线、已停止“重启核心”、运行中“强制重启”就地确认、启动中至少显示 600 ms）；worker `restart-core` 与快照 `core_starting`。只有核心一种状态，所以没有多卡片叠放、切换动画和计数；更新下载 / 就绪卡片缺更新检查，模块同意卡片对应原版 MITM 模块（本项目另有实现）未迁移。（后续：MITM 模块待同意卡片与两卡叠放已迁移；已有更新检查，但按用户 2026-12-05 决定只提示不下载，下载卡片不迁移。）适配：外部内核运行时不提供强制重启并在说明中注明；已停止卡片在控制器有应答时改为连接 |
+| aacc062 | 服务状态 / 策略组卡片标题图标 | 已跟进（12-12 重做的卡片；连接表格与策略组标题仍无图标） |
+| 408aaa9 | 探测卡片不因路由切换报失败（Go 内核 epoch、确认重试） | 部分：内核侧随事件内核更新到 v0.9.4 带入；界面侧 12-12 起由 `routed_probe.rs` 跟进（路由 epoch、`routeChanged` 事件、失败后确认重试） |
+| 47824d4 | HTTPUpgrade 节点分享为 type=httpupgrade | 已跟进：分享链接由事件内核 `shareLink.encode` 生成，`core/FlClashCore.exe` 现由 `scripts/build-core.ps1` 从 v0.9.4 源码（含 Clash.Meta 5b453f8，mihomo v1.19.34）构建，见 core/EVENT-CORE-NOTICE.md；event_core 测试断言 type=httpupgrade 往返 |
+| 49becb3 | 请求页分组默认打开最新组 | 已一致：最近请求倒序后按首次出现分组，列表从顶部（最新组）打开 |
+| 96b405f | gRPC 帧解压超过上限时注明按压缩数据显示 | 已跟进：`mitm/protobuf.rs` 区分“不是 gzip”与“解压超过 8 MB”，后者在十六进制前加“解压后超过 8 MB，显示压缩数据” |
+| 7801976 / 57b9b6c | Linux 证书部分安装失败后刷新信任、NSS 信任标志 | 不适用：仅 Linux |
+| 036f462 | 模块文件删除排队执行 | 不适用：本项目模块文件操作都在单个 worker 线程上顺序执行 |
+| 3d05b37 | 抓包列表 / 正文读取失败时的标题文案 | 不适用：上游从内核读取抓包，本项目 MITM 在进程内运行，读取失败沿用错误横幅 |
+| 5766b05（网络部分）/ 7140e37 / a0eda19 / f29013b / 2d31f10 / 0a55a31 | 模块网络改动与同意模型 | 已跟进（用户选择先迁移网络能力）：`src/mitm/network.rs` 移植 mitm_network.dart；模块读取 [General]（DNS / 加密 DNS / skip-proxy / TUN 路由 / always-real-ip / force-http-engine-hosts）、[Host]、Stash dns:、[MITM] skip-server-cert-verify 与 client-source-address；启用模块的 hosts 与 DNS 改动写入运行配置（盖过配置与覆写），skip-proxy 进入系统代理排除列表，自有 MITM 代理按模块跳过证书校验、只为指定客户端解密；TUN 路由改动只用于询问（上游只用于 Android VPN）。同意模型：asks_consent、三态 accepted、按当前文件判断、读不到也询问、只有“取消”算拒绝、更新只关闭从未同意的模块（已同意的照常更新，取代原来“脚本代码变化即关闭”）、后台更新不弹窗而在仪表盘显示“模块已关闭”卡片（查看 → 打开模块页逐个询问）。适配：旧数据迁移时，已开启但含此前被忽略的网络 / 跳过校验 / 客户端设置的模块改为关闭待同意；同意时若脚本解析结果已变化仍会重新询问；“查看”跳转到 MITM 模块页询问（上游在卡片上方询问）。模块规则（11-24 追加）：非内置策略成为出口（扩展页出口列表注明“来自模块”，按配置的出口映射 / 同名组或节点 / 最后 MATCH 解析），RULE-SET / DOMAIN-SET 支持 URL、Surge 内置 LAN / SYSTEM、[Ruleset 名称] 段、附件文件与 Loon [Remote Rule]，生成 `mitm-` 前缀的规则集合写入运行配置；FINAL / MATCH 与设备类规则按原版跳过。使用条件（11-24 追加）：`src/mitm/requirement.rs` 移植 mitm_requirement.dart 的表达式（CORE_VERSION 6010000、SYSTEM 为空、LANGUAGE 取系统区域），行首 `#!REQUIREMENT`、行尾 `#!REQUIREMENT` / `//!MACOS-ONLY` 等不满足的行以“这一行的使用条件在本设备上不满足”跳过，模块级 `#!requirement` 不满足时在关于区提示。USER-AGENT 规则（11-24 追加）：_userAgentHead，`USER-AGENT,通配,REJECT 类` 转为 `^https?:// "\r\nUser-Agent: …\r\n" url-and-header 动作`，与 URL-REGEX 一起计入 requestRules，非拒绝策略以“只能用 REJECT 类策略”跳过；Quantumult X 的 user-agent / geoip / ip-asn 过滤按 _qxFilterTypes 读取，final 以兜底规则跳过。模块详情“规则”分组按原版：列表名（主机名 / Header 重写 / Body 重写…）、只列有内容的列表、加入客户端地址与不校验证书的主机、分流规则、忽略的行，页脚“分流规则排在配置自身的规则之前。”及请求规则说明；网络设置加原版页脚。规则类型（11-25 追加）：_translateRule / _ruleTypes 增加 GEOIP、IP-ASN（须为数字）、GEOSITE、DOMAIN-REGEX、NETWORK（TCP / UDP）、PROCESS-PATH，PROTOCOL,TCP|UDP 在顶层也转为 NETWORK（QUIC 仍只在逻辑规则内），端口支持 `>=8000` 等比较写法（_portRange），no-resolve 也保留给 GEOIP / IP-ASN。客户端地址一行按原版在数量下注明 mitmClientSourceTunTip（11-25 追加）。Loon 重写（11-24 追加）：`src/mitm/module/loon.rs` 移植 loon_rewrite.dart，`request|response if 条件 then 动作` 按原版转成 URL / 头 / 正文重写、本地映射、请求体替换与脚本（url、方法、状态、请求 / 响应头条件以 request-head / response-head 前瞻表达，url-and-header 拒绝与重定向，批量参数，`with` 选项）；无法表达的条件以“不支持条件重写”跳过；旧式 Loon 行补 header-add 成对拆分、reject-video、mock-request-body、`*-body-json-jq` 与 JSON 增删改（转为 jq）；`cron` / `network-changed` / `generic then script(...)` 触发脚本；Surge [Body Rewrite] 与 Stash 的 jq / JSON 编辑不再跳过（Stash 编辑保留 null / false）；新增“请求体替换”列表（request-body-mock）；argument-json 按名称顺序输出。Quantumult X 重写（11-25 追加）：_readQxRewrite 的 `模式 头部 url-and-header 类型` 以 request-head 表达头部条件，拒绝 / 302 / 307、正文、原始头（header-text-replace）、jsonjq（http-request-jq / http-response-jq）、echo-response 与脚本均按原版输出；原先的“不支持 jq 重写”“不支持原始头重写”原因随之删除（原版无此类原因）。重写执行（11-25 追加，经用户确认的自有实现）：原版在未公开的内核中执行，本程序 `src/mitm/rewrite.rs` 按 Surge 语义执行启用模块的 URL / 头部 / 正文重写、本地映射与请求体替换，命中写入交换记录的 actions 与原始 URL；http-request / http-response 脚本由 `src/mitm/script.rs` 按 Surge 脚本 API 执行（11-25 追加）；cron / event / generic 脚本由 `src/mitm/tasks.rs` 调度（自有实现，对应私有内核的 mitm.runScript），mitmRunScriptItem / MitmTaskRunning / _runOutput 已迁移到模块详情的脚本行（11-25）。Stash 覆写的规则集合（11-24 追加）：_readStashRuleProviders，http / inline 提供者去掉 path、展开参数后以 `mitm-` + SHA-1 命名成为模块规则集合，`RULE-SET` 按原名引用；file 类型以“相对数据”跳过。自定义配置页的模块出口（11-24 追加）：custom.dart `ExitsSection(modulesOnly: true)`，自定义配置编辑页底部列出启用模块的出口，可映射到目标，运行配置同样按出口映射解析。网络改动标注（11-24 追加）：模块详情页“网络设置”逐项列出改动，后面启用的模块替换时注明“已被模块 X 覆盖”，否则盖过用户设置时注明“会盖过你的设置”（同意弹窗同样注明）；进阶配置 DNS / 虚拟网卡页与自定义配置的同名页按 notesOf 列出被模块替换的已添加项，网络页排除域名注明替换它的模块。适配：用户设置取应用覆写（`dns`、`tun`、顶层 `hosts`），已写入的键视为原版已添加的覆写项；本程序没有原版通用页的 Hosts 编辑器，因此没有 Hosts 列表内的标注；提示位于页面说明下方而非分组页脚 |
+| 396f2b5 / 8298573 / 65de33a / 26747be | 内核断开 / 停止原因显示、无配置时开启混合端口 | 8298573 已跟进：worker `core_stop_reason`（连接丢失、自有内核退出、启动 / 重启 / 连接失败时记录，手动断开清除），已停止卡片显示“应用与核心的连接已断开：原因”。396f2b5 / 65de33a 已一致：断开结束本次运行并以错误横幅说明原因。26747be 不适用：桌面端无配置时启动会先初始化配置 |
+
+## v0.9.5 跟进（89791d7 → deba70d，29 个提交，2026-11-29 记录）
+
+本地参考 `.dev/flclash-reference` 已切到 deba70d。
+
+| 提交 | 内容 | 状态 |
+| --- | --- | --- |
+| 9b01010 / da96bd0 | 规则类型按规则名（DOMAIN-KEYWORD）显示、选择与搜索 | 已一致：本项目规则行、表单与搜索一直使用配置写法的规则名 |
+| 8736f48 / 243c76c / 9c931f7 / 76e0ac4 / 3a1c050 | 请求页改为一条打开 / 关闭连接共存的列表（ConnectionLog，保留最近 2,000 条已关闭、失败拨号及原因）、状态段（全部 / 活动 / 失败）与条件筛选、DNS / HTTP 分段、详情时间线 | **迁移中**（用户 11-29 确认按新版重做）：第 1 步 `src/connection_log.rs` 移植 connection_log.dart（打开 / 关闭共存、最近 2,000 条已关闭、失败拨号与原因、按开始时间放置迟到记录、快照 1 秒宽限关闭、内核断开全部关闭），worker 由 request / requestTraffic（closed）事件与 /connections 快照驱动；事件内核改由 deba70d 构建（含 dial_failure / dns_link / rule_index）。第 2 步 `src/connection_filter.rs` 移植 connection_query.dart / connection_filters.dart（状态全部 / 活动 / 失败与计数、host / app / exit / rule / net / ip 条件及 `-` 排除、`=` 等于、引号值、同字段放宽 / 跨字段收窄、应用 / 出口 / 规则 / 协议分面计数与“仅此项”、搜索字段、失败重复合并键）。第 3 步（11-30）页面换成连接分段：`ui/connections.slint`、`src/connections_ui.rs`（状态菜单、条件块与对话框、按分钟分组的行、行菜单、详情卡片 / 弹层），旧表格及其预览移除，仪表盘按“活动 / 全部”打开；第 4 步（11-30）详情时间线 / 信息标签：`src/connection_detail.rs` 移植 trackerTimelineEvents、TrackerPathSection、TrackerTrafficSummary 与 _buildAddress，worker 随日志快照附带关联 DNS 查询（history 记录查询 id）和链路各跳的类型 / 延迟；第 5 步（11-30）DNS 分段按 dns_queries.dart / dns_query_detail.dart 重做（`src/dns_ui.rs`，与连接分段共用框架，查询解析通用化为 parse_fields）；第 6 步（11-30）HTTP 分段按 http_requests.dart 迁移（`src/http_ui.rs`，页面 24；交换摘要新增 action-kinds），点击打开既有 MITM 详情侧栏；随后补齐页面菜单抓包段、本地应答标记与状态码着色、条件对话框取值建议与计数、悬停暂缓新行；应用图标复用 rust_api app_icon（888a1df，见 `src/app_icon/UPSTREAM.md`），规则序号按 _standingRuleIndex 核对 |
+| 2d1126f / 617223a / 8682368 / bfa6a03 | 状态菜单带计数、记录单行标签、状态为空时的专用空态、仪表盘实时连接打开“活动” | 已跟进连接分段部分（11-30）：状态菜单计数、状态专用空态（暂无活动连接 / 暂无失败的连接，搜索或条件时为“没有匹配的结果”）、仪表盘实时连接打开“活动”、单行标签；DNS / HTTP 分段的对应改动待做 |
+| 94288d7 | 策略组展开动画（iOS outline 弹簧） | 部分（11-30）：“列表”风格的展开按钮按原版收起时指向标题（旋转 90°）、展开时向下，并以 250ms 缓动转动；行整体滑出的弹簧动画未迁移（本项目列表按需绘制，整块位移需改为逐帧布局） |
+| 1951468 / 0105a4f | 关于页更新行图标与行高、测速图标 | 不适用于更新行（本项目无更新检查）；测速图标已跟进（11-30）：`ui/icons/bolt.svg` 按新 AppGlyphs.bolt 顶点重画（平顶、圆角），卡片中按 footnote 行高 16px 显示 |
+| 0981835 | 屏幕休眠 / 锁屏时视为窗口不可见 | 不适用：上游仅实现 macOS / Linux |
+| 73a0182 / 7f5972c | macOS 应用内更新 | 不适用 |
+| 其余 perf / test / docs 提交 | Flutter 渲染与测试 | 不适用：框架相关 |
+
+
+## 主题色彩（2026-11-30）
+
+来源：上游子模块 `plugins/prism_ui`（chen08209/prism_ui，v0.9.5 固定于 `cae9a43`，GPL-3；其 `lib/hct` 源自 Google material_color_utilities，Apache-2.0），本地只读副本在 `.dev/prism-ui-reference`。
+
+- `lib/hct/{color_math,viewing_conditions,hct,hct_solver,tonal_palette}.dart` → `src/theme_color.rs`（逐函数移植，含 255 个临界平面表）；`dynamic_scheme.dart` 只取 content / tonalSpot / monochrome 的主色调色板，`dynamic_color.dart` / `material_dynamic_colors.dart` 只取 primary、onPrimary、primaryContainer 的色调规则（ToneDeltaPair、对比度）。content 的第三色（温度类比色）与中性色未移植，因为本程序表面颜色不随主题变化。
+- `lib/color.dart:seededColorScheme`、`_accent` → `theme_color::seeded`：鲜明 / 氛围在色调 35–60（深色 +3，50–75）内直接用种子色，onPrimary 白或色调 10；primaryContainer 取色度 ≤48 的 90 / 30 色调。
+- FlClash `lib/views/theme.dart:_PrimaryColorItem / _ColorSwatches / _ColorSwatch / _AddColorButton / _ResetButton`、`models/config.dart:ThemeProps / _readColorStyle`、`common/constant.dart:defaultPrimaryColor(s)`、`common/migration.dart:_resetThemeColors` → `src/appearance.rs`（primary-color / -add / -edit / -delete、color-style、colors-reset）与 `ui/app.slint` 主题页“主题色彩”节。
+- `plugins/dynamic_color/windows/dynamic_color_plugin.cpp:getAccentColor` → `platform::system_accent_color`（AccentColorMenu，其次 DWM ColorizationColor；未调用未公开的 DwmGetColorizationParameters），与 bootstrap.dart 一样启动时读取一次。
+- `lib/widgets/palette.dart`（_ColorGrid、_Spectrum、_HsvSliders、_GradientSlider、HexColorField）→ `theme_color::{palette_grid, hsv_of, from_hsv, hsl_of, from_hsl, spectrum_color}` 与 `ui/app.slint` 的 ThemeSlider / 自定义颜色对话框；HSV / HSL 换算按 Flutter HSVColor / HSLColor。Slint 软件渲染下渐变不带圆角，滑块两端以纯色圆帽补齐；网格与光谱的 8px 圆角同理未显示。
+- `theme_preview.dart` 与表面配色后来已迁移，见“主题预览（2026-12-12）”与“主题表面色（2026-12-03）”。
+
+## 请求页 HTTP 分段“应用”字段（2026-11-30）
+
+`lib/models/core.dart:MitmApp`、`lib/models/connection_query.dart:HttpField.app`、`lib/features/connection/http_requests.dart`（searchFields、suggestedValuesOf）→ `src/mitm.rs:MitmApp`、`src/mitm/owner.rs`、`src/http_ui.rs:Field::App`。原版由私有内核填写；本程序的 MITM 代理直接接受浏览器的回环连接，按客户端套接字在 `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_CONNECTIONS)` 中找到所属进程，再以 `QueryFullProcessImageNameW` 取路径，仅在抓包开启时查询。非回环客户端（局域网设备）没有应用。HttpField.kind 仍未迁移。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
+
+## 常规页（2026-11-30）
+
+`lib/views/config/general.dart`（GeneralView 的六个 generateSection、UaItem、DelayTestTimeoutItem）、`lib/views/config/user_agents.dart`、`lib/state.dart:ua`、`lib/common/package.dart:ua`、`lib/common/request.dart:_clashDio`、`lib/common/http.dart:allowBadCertificate`、`lib/common/task.dart`（global-ua）、`lib/views/logs.dart:_buildMenuItems` → `ui/app.slint`（page 9、page 25、日志页菜单）、`src/http_prefs.rs`、`src/store.rs`。适配：原版 globalState.ua 为全局读取，这里由设置加载 / 保存时安装到 `http_prefs`，各下载客户端读取；拖动排序以上移 / 下移代替；ListItem.options 为窗口居中的选项弹层。入站的外部控制器尚未迁移：本程序的控制器与代理端口由自身管理，需要另行设计适配后再接入。
+
+内核分区（同日）：`general.dart:HostsItem`、`features/form/map_edit_view.dart`、`features/form/quick_edit.dart:showMapQuickEdit`、`common/input_entries.dart:parseMapInput`、`common/string.dart:splitByMultipleSeparators`、`common/task.dart`（hosts、appendSystemDns）→ `src/hosts_ui.rs`、`src/store.rs`、`src/worker.rs:save_runtime_settings`。适配：长按多选改为右键，拖动排序改为上移 / 下移；hosts 存于本程序设置（原版 patchClashConfig）。
+
+入站认证（同日）：`general.dart:AuthenticationItem / AuthenticationAccountItem / AuthenticationPasswordItem`、`models/config.dart:AuthenticationProps`、`common/string.dart:generateRandomSecret`、`common/task.dart:inboundConfigOf`、`common/http.dart:findProxyForReader` → `src/network.rs:Authentication`、`src/credentials.rs:random_text`、`src/mitm/proxy.rs:connect_target`、`src/worker.rs:proxy_credentials`。适配：MITM 代理是本程序自有的，向内核发 CONNECT 时带 Basic 凭据；Windows 系统代理不能携带凭据，与原版相同，浏览器会自行询问。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
+
+入站端口（同日）：`general.dart:PortItem`、`general/port_form.dart`（validatePort、_handleReset）、`common/task.dart:inboundConfigOf` → `src/ports.rs`、`src/store.rs`（inbound_ports）、`src/worker.rs`（ports / ports-reset）。适配见 FUNCTIONAL_PARITY 常规行：混合端口映射到托管端口，额外检查控制器端口与占用。
+
+按需运行：`lib/views/config/on_demand.dart`、`lib/manager/connectivity_manager.dart`、`lib/providers/on_demand.dart:LocationPermissions`、`lib/providers/state/system.dart:suspend`、`lib/providers/actions/setup.dart:syncSuspend`、`lib/common/tray.dart`、`lib/views/dashboard/widgets/current_outbound.dart`、`plugins/rust_api/rust/src/wifi/windows.rs`、`src/network/windows.rs`、`src/network/mod.rs` → `src/on_demand.rs`、`src/on_demand_ui.rs`、`src/worker.rs`（refresh_on_demand、sync_suspend、tick_on_demand）、`src/tray/menu.rs`。适配：网络变化经命令通道唤醒工作线程；挂起以撤系统代理、关虚拟网卡、入站端口置 0 代替私有内核的 setCoreRunning(false)，内核重载或启动后若端口被重新打开会再次挂起；新增直接依赖 windows 0.62（Devices_WiFi、AppCapabilityAccess），与 slint 已锁定的版本相同。
+
+## 请求页样式切换（2026-12-02，用户授权的额外样式）
+
+非原版功能。连接分段默认保持 v0.9.5 列表；切换为“表格”时恢复 v0.9.4 的 `requests.dart` / `record_table.dart` 视图（`src/request_ui.rs`、`src/request_view.rs`，偏好 `request_view.style`）。跟进上游请求页改动时，两种样式分别比对：列表对应 v0.9.5 及以后，表格冻结在 v0.9.4 语义。
+
+## 主题表面色（2026-12-03）
+
+prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / _paperChroma、tinted 的 _tintDivisor / _maxTintChroma、深色 15 / 21 / 27 色调）、`ColorSchemeExtension.toPureBlack`、`lib/surface.dart:SurfaceLevel` → `src/theme_color.rs:surfaces`，经 `ui/appearance.slint` 的 page / card / side / border / text / muted 驱动 Theme 与各页 Colors。DynamicScheme 中性色板：content 为种子色度 / 8（变体 +4），tonalSpot 为 6 / 8，monochrome 为 0。
+
+## 虚拟网卡助手服务（2026-12-03）
+
+- `services/helper/src/service/hub.rs` → `helper/hub.rs`：`/ping`、`/start`、`/stop`、`/logs`，协议 8，状态码与错误码相同（invalidRequest、coreSha256Mismatch、coreVerificationFailed、processLaunchFailed、coreStopFailed、sessionMismatch / notRunning），Origin / Host 拒绝、4096 字节请求体上限、核验后保持内核文件句柄、作业对象随助手结束内核。warp 换成 std 上的 HTTP/1.1 小读写器（离线构建缓存没有 warp / windows-service / sha2），摘要用 ring。
+- `owner.rs`、`peer.rs`、`windows.rs` → `helper/owner.rs`、`helper/service.rs`：所有者 SID、TCP 表定位客户端进程、易失注册表发布端口、失败自动重启，均在 windows-sys 上实现。
+- `lib/core/desktop/helper_client.dart`、`launcher.dart`、`process_probe.dart`，`lib/common/system.dart` registerHelperService / Windows.runas，`setup.dart` requestAdmin → `src/helper_client.rs`、`src/event_core.rs:CoreChild`、`src/worker.rs` 的 `tun` / `start`。
+- 适配：服务名 `FlClashRSHelperService`、管道前缀 `\\.\pipe\FlClashRS-`；安装把助手与内核复制到 `%ProgramFiles%\FlClash-RS\Helper` 并以服务参数 `--core-sha256` 登记摘要（原版 CORE_SHA256 编译时写入）；ping 比对的助手路径为该安装路径；额外 `serve` 控制台模式供测试；连接套接字设为不可继承（std 套接字会被内核继承，导致客户端等不到响应结束）。跟进上游时比对上述文件的协议字段与错误码。
+
+## UWP 回环解锁（2026-12-03）
+
+`lib/views/config/network.dart:LoopbackItem`（SystemProxySection 的 Windows 行）、`windows/CMakeLists.txt` 安装 `EnableLoopback.exe` → `ui/app.slint` 网络页“系统”卡片末行、`src/worker.rs` 的 `loopback`、`src/platform.rs:open_elevated`（runas，显示窗口且不等待）；`scripts/build.ps1` 从本地参考的 `windows/EnableLoopback.exe` 复制到发布目录。
+
+## 程序图标（2026-12-03）
+
+`windows/runner/resources/app_icon.ico`（Runner.rc 的 IDI_APP_ICON 101）→ `ui/icons/app_icon.ico`，由根目录 `build.rs` 写成 .res 并链接进 flclash-rs.exe（GNU 工具链经 windres 转成 COFF 对象）；`assets/images/icon.png` → `ui/icons/app_icon.png`，作为 AppWindow 的窗口 / 任务栏图标。上游更换图标时替换这两个文件。
+
+## 自定义配置多选删除与复制策略组（2026-12-04）
+
+`lib/views/profiles/custom/groups.dart`（`_selected`、`_handleDelete`、`_handleDuplicate`、`_buildActions`）、`custom_proxies.dart`（`_handleDelete`、`_deleteMessage`）、`providers/actions/profiles.dart:groupsInUse / proxyUsers`、`providers/state/custom.dart:copiedProxyName / reservedProxyNames` → `ui/configuration.slint`（`CustomPick`、选择栏、行勾选）、`src/configuration_ui.rs`（选择集合）、`src/config_dependencies.rs:delete_message`（多项）、`src/custom_profiles.rs:delete_all / duplicate_group`、`src/worker.rs` 的 `custom-delete(-preview)` / `custom-duplicate`。文案取 `intl_zh.arb` 的 deleteMultipTip / deleteTip / confirmDeleteProxyGroup / proxyGroupInUse / providerInUse。
+
+## 规则多选删除（2026-12-04）
+
+`lib/views/config/rules.dart`、`lib/views/profiles/extend/added_rules.dart`（`_handleSelected`、`_handleSelectAll`、`_handleDelete`、选择时的 ListHeader / selectionActions）→ `ui/configuration.slint`（`rule-picks` / `rule-pick-scope`，复用 `CustomPick`）、`src/configuration.rs` 的 `rule-delete`（逗号分隔的多个规则 ID）。文案取 deleteMultipTip(rule)。全局规则编辑页的搜索（`_visibleRules`、`Rule.searchFields`、`common/search.dart:SearchQuery`）→ `rules-query` 与 `configuration_ui.rs:rule_matches / visible_rule_ids`。
+
+## 自定义规则与节点的搜索（2026-12-04）
+
+`lib/features/form/list_editor_page.dart`（`_visibleItems`、`_liveSelection`、`_handleSelectAll`、`_handleDelete`）、`views/profiles/custom/rules.dart`、`custom_proxies.dart` 的搜索、`models/clash_config.dart` 中 `CustomProxy.searchFields` / `Rule.searchFields` → `custom_profiles.rs:view` 的 `search` 字段、`configuration_ui.rs:visible_row_keys`、`ui/configuration.slint` 的 `custom-query`。
+
+## 拨号代理（2026-12-05）
+
+`lib/views/profiles/custom/dialers.dart`（CustomProxyDialersView、_ProxyDialerItem、_handleSelect 的 SelectionSheet）、`lib/views/profiles/custom/custom.dart`（_dialerCount、“更多”入口）、`lib/providers/state/custom.dart`（_DialerGraph.loopsOf、_takesInEveryProxy、proxyDialerIssues、appProxiesPayload）、`models/clash_config.dart:CustomProfileData.namedProxies / isRuleTarget`、`arb/intl_zh.arb` 的 dialerProxy / customIssueMissingDialer / customIssueDialerLoop → `src/proxy_dialers.rs`（图与问题、选项打包）、worker `custom-dialer` 与“dialers”分类、`store.rs` 运行配置的 `drop_loops`、`ui/configuration.slint`（`DialerOptions`、`dialer-popup`）。原版 _DialLoops 的位集批量计算换成逐项可达性搜索，结果相同；跟进时比较 loopsOf 的规则（自身拨号不算回路、include-all 组收进本节点）。
+
+## 外部控制器（2026-12-05）
+
+`lib/views/config/general.dart`（_inboundItems 的 externalController 开关、ExternalControllerSecretItem、externalControllerDesc 脚注）、`lib/models/clash_config.dart:PatchClashConfig.ensureControllerSecret`、`lib/enum/enum.dart:ExternalControllerStatus`、`lib/common/task.dart`（secret 为空时 external-controller 置空，tls / unix / pipe 一律置空）、`lib/common/string.dart:generateRandomSecret`、`lib/common/input_limits.dart:password` → `store.rs:Settings.external_controller`、worker `controller` 工具操作（`external_controller`）、`network.rs:EXTERNAL_CONTROLLER_PORT`、`ui/app.slint` 入站分区与 general-input 对话框。tls / unix / pipe 控制器早已在运行配置中移除。
+
+## 原版备份读入（2026-12-05）
+
+`lib/common/backup.dart`（readBackupArchive、BackupEntries、_readSchemaVersion）、`lib/providers/actions/backup.dart:applyRestore`、`lib/database/database.dart`（schemaVersion 26 与各表列名）、`lib/database/rules.dart`（停用规则）、`lib/models/clash_config.dart:Rule.rawValue`、`lib/database/profiles.dart`（overrides 及 *-override-keys）、`lib/models/clash_config.dart:ProxyGroupExt.definition`、`lib/common/path.dart`（profiles / scripts / providers/rules 的 md5 路径） → `src/upstream_backup.rs`（rusqlite 只读临时副本）、`src/tools.rs:restore_backup_with_notes / apply_backup`、worker `restore` / `dav-restore` 的提示文字。适配：转换为本程序的 Backup 后按恢复策略（见下方备份页）更新或替换，脚本 / 规则 / 规则集合 ID 带前缀保留；数据库版本只接受 26，更旧或更新的版本拒绝并提示。第二期：`lib/models/config.dart`（Config 各 Props 及 _readUserAgents / _readColorStyle / proxiesIconStyleSafeFromJson / proxyCardTypeSafeFromJson）、`lib/models/clash_config.dart:PatchClashConfig`（_withLegacyGeneralOverrideKeys / _withLegacyDnsOverrideKeys / _withLegacyTunOverride）、`lib/database/mitm_modules.dart`、`lib/common/backup.dart:BackupEntries.mitmModule / mitmResource`、`lib/providers/actions/mitm_modules.dart:recheckConsent` → `upstream_backup.rs:apply_config / mitm_modules`、`src/mitm/backup.rs:Saved::install`（按正文重判 asks_consent，读不到的远程模块视为需要确认）。适配：各节单独校验，无效时沿用当前值并提示；DNS 只写 normalProfileKeys；本机状态（语言、窗口、DAV、端口、出站模式、外部控制器、MITM 开关）不覆盖。导出（同日）：`lib/database/generated/database.g.dart`（v26 全部表、约束与索引）、`lib/common/indexing.dart`（order 键）、`providers/actions/backup.dart:_createArchive`、`common/backup.dart:writeBackupArchive / BackupEntries`、`lib/database/groups.dart:ProxyGroupsCompanionExt`（definition 为列外的全部键）、`textEnum<RuleAction>` → `src/upstream_export.rs`、worker `backup-upstream` / `dav-backup-upstream`、`ui/app.slint` 备份页开关。适配：各表 ID 重新编号；原版没有的本程序状态不导出并提示；上游更新 schema 时需同时更新 SCHEMA 与 upstream_backup.rs 的 SCHEMA_VERSION。读入时脚本 / 规则 / 规则集合 ID 分用 us / u / up 前缀，避免同号互相覆盖。
+
+备份页（同日）：`lib/views/backup_and_restore.dart`（远程 / 本地 / 选项、_DavConnectionIndicator、RestoreOptionsDialog、WebDAVForm）、`lib/common/dav_client.dart`（DAVConnectionController、FlClash 目录、MKCOL / PUT / GET / OPTIONS）、`lib/models/config.dart:DAVProps / defaultDavFileName`、`lib/enum/enum.dart:RestoreOption / RestoreStrategy`、`lib/database/database.dart:restore`（isOverride 的 setAll / putAll）、`lib/common/path.dart:getBackupFileName` → `src/webdav.rs`、`src/store.rs:Settings.dav / restore_strategy`、`src/tools.rs:RestoreMode / apply_backup`、worker `dav-save` / `dav-delete` / `dav-file` / `dav-ping` / `restore-strategy`、`ui/app.slint` 第 10 页。适配：HTTP 客户端为 reqwest 手写 WebDAV 请求（Basic 后 Digest MD5）；“兼容”下 MITM 模块和共享节点沿用本程序的名称去重；“使用原版 FlClash 格式”为用户授权的额外开关。
+
+## 检查更新（2026-12-05）
+
+`lib/views/about.dart`（_AboutHero、更新与更多分节）、`lib/common/request.dart`（checkForUpdate、latestRelease、newestOfAllReleases、releaseTagsOfFeed）、`lib/common/release_version.dart`、`lib/common/app_update.dart:installedReleaseVersion`、`lib/common/package.dart:parseReleaseBody`、`lib/common/changelog.dart`（schema 2）、`lib/providers/actions/common.dart`（autoCheckUpdate、checkUpdateResultHandle）、`lib/models/config.dart`（autoCheckUpdate 默认 true、updateChannel） → `src/app_update.rs`、`src/store.rs:Settings.auto_check_update / update_channel`、worker `update-check` / `update-auto` / `update-channel` / `update-open` / `open-link`、`ui/app.slint` 第 13 页与 update-dialog、备份两种格式。适配：仓库为 git.eula.uk 的 scalp/flclash-rs（Gitea API `/api/v1/repos/.../releases`，每页 50 条），发布标签按原版格式（如 v0.34.0、v0.35.0-pre.1）；只提示并打开发布页，不下载、不校验校验和、不安装；RELEASE_TAG 编译环境变量可覆盖安装版本。
+
+## 语言（2026-12-06，第一阶段）
+
+`lib/views/tools.dart:_LocaleItem`、`lib/common/l10n_labels.dart:LocaleL10n`、`lib/common/app_localizations.dart:getLocaleForString`、`lib/l10n/l10n.dart:supportedLocales`、`arb/intl_*.arb`、`lib/models/config.dart:AppSettingProps.locale`、`lib/providers/actions/backup.dart:applyRestore`（writeConfig 整体替换 appSetting） → `src/i18n.rs`、`ui/i18n.slint`、`ui/translations/<lang>/LC_MESSAGES/flclash-ui.po`、`src/store.rs:Settings.locale`、worker `locale`、工具页“语言”项与 locale-popup、备份两种格式。适配：中文为源语言，Slint `@tr` 按中文原文查表（关闭默认翻译上下文），运行时才知道的文字（以中文作键的选项、Rust 设置的状态）经 `I18n.t` 走同一份 .po；`scripts/i18n-extract.py` 汇总 `@tr` 与 `scripts/i18n-runtime.txt`，保留已有译文，并以原版 arb 中文逐字相同的条目补入原版译文。跟进原版时：arb 新增或改动的中文若与界面一致，重跑脚本即可带入；`I18n.t` 的键须登记在 runtime 列表。
+
+第二阶段（2026-12-06）：Rust 源码中的中文字面量（测试与预览除外，`scripts/i18n-ignore.txt` 排除数据性文本）一并收入目录，格式串的占位符统一为 `{}`。Rust 内部始终保存中文原文，翻译只在显示处进行：`I18n.t` 先查整句，再按 `{}` 模板匹配（值递归翻译，译文可用 `{0}` 调序），最后按换行、`: `、`；`、` · `、`，` 拆分逐段翻译；结果有界缓存。显示 Rust 文字的 Slint 绑定（错误、提示、表单标题、列表说明等）包上 `I18n.t`，名称、主机、日志与正文等数据不包。托盘菜单与文件对话框在 Rust 侧调用 `i18n::t`。
+
+第三阶段（2026-12-06）：按 `lib/l10n/l10n.dart:supportedLocales` 加入 es / fr / ja / ko / ru，选项名取 `LocaleL10n.label` 对应的 arb 键（en、es、fr、ja、ko、ru、zhCN）。`i18n-extract.py` 对每种语言先用原版 arb 中文逐字匹配，再用本项目英文译文匹配原版 `intl_en.arb` 的值取同键译文（中文措辞与原版不同的条目），其余由本项目翻译。新增界面文字后须为全部六种语言补译，脚本会报告未译条数。
+
+## 请求页浮动滚动条（2026-12-06）
+
+`lib/features/connection/record_feed.dart:RecordFeedView`（FloatingScrollbar，hintBuilder 取 `timeAt(fraction)?.showFull`）、`lib/views/connection/requests.dart:_rows.atFraction`、`lib/common/datetime.dart:showFull` → `ui/connections.slint` 列表覆盖层复用 `ui/log-scrollbar.slint`，计时器（显示 1200ms、提示 500ms）放在 Slint `Timer` 中；`ConnRow.time` 由 `src/connections_ui.rs:full_time`、`src/dns_ui.rs`、`src/http_ui.rs` 填入（本地时间 `%Y-%m-%d %H:%M:%S`）。适配：原版按记录数组取比例位置，本程序的行模型含分钟标题行，标题行取该组第一条记录的时间。拖动或轨道翻页后按是否在顶部发送 follow / unfollow，与原生滚动一致。
+
+## 配置文件暂存后统一确认（2026-12-06）
+
+`lib/views/profiles/edit.dart`（`_handleSaveEdit`、`_editProfileFile`、`_handleConfirm`、`_handleBack`、PopGuard）→ `ui/app.slint`（`file-staged-id / text`、`profile-editor-confirm`、`submit-profile`、`confirm-profile`、`leave-profile`、`profile-file-staged / closed`）、`src/worker.rs`（`Command::StageProfileFile` 调 `check_profile_file`；`Command::SaveProfile` 带暂存文件时先 `save_profile_file` 再写设置，不再排队重新下载）、`src/main.rs`（重开编辑页显示暂存文本）。文案取原版 hasCacheChange / profileHasUpdate / fileIsUpdate。适配：编辑页是表单上方的弹窗，关闭后回到表单；表单改为不随外部点击关闭（对应 PopGuard）；上传仍在编辑页内替换草稿。
+
+## 外部编辑器（2026-12-06，用户授权的新增功能）
+
+代替移植 `lib/pages/editor.dart`（code_forge + re_highlight）。原版没有对应功能，跟进上游编辑器改动时无需同步，只需确认各 EditorPage 入口仍有对应编辑页：配置文件（profiles/edit.dart）、覆写（config/override.dart）、脚本（config/scripts.dart）、MITM 模块（mitm/module_editor.dart）。实现：`ui/external-edit.slint`（ExternalEdit 全局）、`src/external_editor.rs`（写入 `editing/`、400ms 轮询修改时间、最多 8 个草稿、关闭编辑页停止监视、启动时清空）、`platform::open_with_default / choose_editor`、`Settings.external_editor`（常规页“编辑器”节）。其余 EditorPage 入口（provider、快速编辑、MITM 正文、预览）未加按钮。
+
+## 日志列表方向（2026-12-06）
+
+`lib/views/logs.dart:_buildList`（RecordFeedList `reverse: true`，FixedList 追加在尾部）、prism_ui `scroll.dart:ScrollToEndBox`（跟随即 maxScrollExtent，反向轴上是顶部）→ `src/log_ui.rs`（行按最新在前，`at_end` 判断顶部；暂停时 `render_counts` 只更新计数）、`ui/app.slint`（跟随定位到 content-y 0，提示“滚动到顶部继续”；该提示行在 2026-12-18 按 v0.9.6 去掉，原版 ScrollToEndBox 本身不显示）。适配：Slint 的 content-y 从顶部计算，新行插在上方会推动正在阅读的位置，因此暂停期间不插入新行；原版在反向轴上可以直接向上滚到这些记录。
+
+## 备份“兼容”恢复的 MITM 模块（2026-12-06）
+
+`lib/providers/actions/backup.dart`（RestoreStrategy.compatible 以 insertOnConflictUpdate 写入）、`lib/providers/state/profile.dart:profileOverrides`（非自定义配置只用应用级覆写）→ `src/mitm/backup.rs:Saved::install`（同 ID 模块就地更新并保留位置，失败时还原被覆盖的文件；新模块在 ID 空闲时沿用备份 ID）、`src/upstream_backup.rs`（不再提示订阅 / 文件配置自带覆写未恢复）。共享节点因本程序无 ID 仍按定义 / 名称处理。
+
+## 关于页其他贡献者（2026-12-08）
+
+`lib/views/about.dart:_contributors`（`assets/images/avatar/june2.jpg`、`arue.jpg`，otherContributors / appIconDesign）→ `ui/app.slint` 关于页“其他贡献者”与 `ui/icons/avatar_*.png`。本程序图标与原版 `assets/images/icon.png` 相同，因此沿用署名；头像按 BoxFit.cover 居中裁切后预先做成 80px 圆形 PNG，以免运行时缩放和裁剪。原版“更多”里的核心与 Telegram 链接未加入（指向原版发行渠道）。开发者模式见下节。
+
+## 开发者模式（2026-12-08）
+
+- `about.dart:_DeveloperModeDetector`（1 秒内 5 次）/ `onEnterDeveloperMode` → `ui/app.slint` 关于页图标的 TouchArea 与 `developer-tap-timer`，worker `developer-mode`（来源 `about` 时状态栏显示 developerModeEnableTip，代替 showBanner）。
+- `models/config.dart:AppSettingProps.developerMode` → `Settings.developer_mode`，本地 ZIP 与原版 SQLite 备份（`appSettingProps.developerMode`）双向往返。
+- `tools.dart:_getOtherList` / `_DeveloperItem` → 工具页“其他”在免责声明与关于之间。
+- `views/developer.dart:DeveloperView` → 页面 28：开关与“选项”。
+  - 日志测试：`src/developer.rs:test_logs`（`[$i]` 加 20–200 个汉字 / 字母数字）。
+  - 实时状态卡片测试：`showLiveStatusPreview`，复用实时状态弹层的 `live-preview` 示例卡片（停止 / 启动中 / 更新就绪 / 正在下载 / 模块同意 / 运行中），操作无效。原版的更新就绪 / 下载卡片因本程序不下载更新而省略。
+  - 修剪缓存：`StoreAction.shakingStore` / `task.dart:shakeOrphanFiles` → `developer::orphan_files / prune`。扫描 `profiles/` 与共享规则集合 `providers/rules/` 中不属于现存配置 / 集合的文件，不动文件夹。
+  - 清除数据：`StoreAction.handleClear` / `app_data.dart:clearAppData` / 内核 `profile.clearEffect` → `developer::CLEARED / clear`。确认后关闭窗口，等 worker 与自有内核停止后删除设置、密钥、配置索引与文件、运行配置、应用覆写、图标集、MITM 模块索引、各配置的 provider 缓存和外部编辑草稿；Geo 数据、内核缓存、MITM 模块文件与证书、日志和规则集合文件保留（对应原版保留的 home 目录）。失败时弹出 clearDataFailed。
+- 未迁移（消息测试已于 2026-12-14 随横幅补上）：崩溃测试（原版仅 debug / dev 构建）。更新下载测试已于 2026-12-15 补上。
+
+## 解密连接的 HTTP 请求（2026-12-12）
+
+- `tracker_info_detail.dart:TrackerInfoDetailView` 的“HTTP 请求 N”标签（`rsFeature && metadata.mitm && mitm.enable && mitm.capture`）与 `mitm_exchanges.dart:MitmExchangesView / _MitmExchangeItem` → `src/connection_detail.rs:requests / exchange_row`、`ui/connections.slint:ConnDetail / ExchangeRow`；标签按 时间线 / HTTP 请求 / 信息 排列，点击请求打开现有请求详情弹层。
+- `tracker_timeline.dart:trackerTimelineEvents` 的解密与 HTTP 步骤 → `connection_detail::timeline`（`RailRow` 的 `action` 为 `requests` 时可点击）。`mitmCertificateRefused` 依赖原版内核的 MITM，未提供；`timing.decrypted` 等各步计时使用 Concord 时已显示（见阶段 3 的“请求时间线与抓包概览”）。
+- `providers/mitm.dart:mitmExchanges`（连接关闭且无进行中请求前每 2 秒刷新）→ `worker.rs:tick_mitm` 在请求页按 `connection_mitm_unsettled` 每 2 秒更新，`connection_exchanges` 生成每条连接的 `MitmExchangeList`。
+- `models/core.dart:MitmExchangeList.capturing / since / closed` → `Proxy::capturing`、`Capture::since`（开启抓包时为当前时间，淘汰记录后移到被淘汰请求的开始时间）与连接是否已关闭；`trackerInfo.start < since` 时显示 httpRequestsMissing。
+- 适配层：原版内核直接按连接记录；本程序代理在发出 CONNECT 前记下到 mihomo 的本地端口（`proxy::Link`，最多 4096 条），worker 在 `request` 事件与连接快照中按回环来源端口、目标主机 / 端口和拨号时间（前 1 秒、后 15 秒）匹配并写入 `metadata.mitm`，快照不会抹去该标记（`ConnectionLog::sync`）。`src/configuration_tests.rs:decrypted_connections_are_matched_in_the_real_core` 用自有事件内核与回环源站验证 IP、域名两种目标。（2026-12-24 起自写代理已删除，由 Concord 内核提供，见“MITM 改用 Concord”。）
+
+## 仪表盘布局（2026-12-12）
+
+- `lib/views/dashboard/layout.dart:DashboardDensity.of / dashboardColumnsOf`（除以文字缩放后 860 / 1040 宽、824 高的断点）→ `ui/app.slint` 的 `dashboard-room / dashboard-columns / dashboard-compact`。
+- `dashboard.dart:_DesktopDashboard`（行高 208 / 64 / 176，紧凑 176 / 56 / 152；列宽上限 440 并居中；`tablesFit / fills`）→ 仪表盘页 `page` 矩形按坐标排四列卡片，每张卡片只有一份；两列窗口自 v0.9.6 起改为 _FlowDashboard，见“两列仪表盘”。
+- `connections_table.dart:connectionsTableMinHeight` → `dashboard-tables-min`；`connection_stats.dart` → `DashboardStat`；`proxy_groups.dart:_GroupsHeader / _GroupsFigure / _IconStack / _GroupsEmpty / _GroupsEmptySummary` → `DashboardGroupsHeader / DashboardGroupsFigure / GroupBadge / DashboardGroupsEmpty`。
+- 差异：卡片间距沿用 14（原版桌面 16）、圆角 28（原版 32），紧凑中间行 154。小于 640 的移动布局见“窄窗口仪表盘与卡片编辑”。
+
+## 日志正文选择（2026-12-12，2026-12-18 起由 Prism 日志页取代）
+
+2026-12-18 跟进 v0.9.6 后，列表行不再就地选择正文（`LogText` 已删除），改为点行打开“日志详情”，在“内容”中选择；下列记录保留作历史。
+
+- `lib/views/logs.dart:_LogBody`（桌面 `SelectableText`）→ `ui/app.slint:LogText`（只读 TextInput）。规则与代理分开显示，代理用主题色加粗；错误文字按 `RecordTone.accentColor` 区分 error / warning。
+- `lib/widgets/record_feed_list.dart:RecordFeedList`（行随 key 移动）→ `src/ui_models.rs:sync_feed`：新记录从顶部插入，已有行连同选区下移。
+- 差异：原版一条路由日志是一段 `SelectableText.rich`，可跨行选择；Slint 的可选文本不支持多种样式，因此目的地、错误、规则、代理、来源各自选择，右键“复制完整消息”仍可用。移动端点按打开的详情（`_showLogDetail`）不适用于桌面。
+
+## 日志页 Prism 外壳（2026-12-18）
+
+- `views/logs.dart:_LogStatus / _logFilters`、`features/connection/connection_filter_row.dart:ConditionFilterRow(statusTabs, addsConditions: false) / _StatusTabs / _StatusMenuButton` → `src/logs.rs:STATUSES / View.status / counts / pick`、`ui/logs.slint:LogStatusTabs / LogStatusButton`。计数按已保留记录，不受搜索影响；宽窗口分段标签（每段至多 104），窄窗口状态菜单。
+- `views/logs.dart:_logColumns / LogTable / _LogTableHeader`、prism `table_layout.dart:tableColumnWidths / resizedTableColumns / TableColumnResizer`、`widgets/record_table.dart:TableColumnWidthsMixin` → `src/logs.rs:COLUMNS / column_widths / resize_columns`、`src/log_ui.rs:render_columns`、`ui/logs.slint:LogTableHeader`；宽度经 worker `log-column-widths` 存入 `dashboard_view.widths["logs"]`（对应 `appSetting.tableColumnWidths["logs"]`），`dashboard-preferences` 保存时保留该项。
+- `views/logs.dart:LogItem._buildCells / _buildLines / _LevelChip / _LogContent / _timeOf / _sourceOf`、`widgets/record.dart:RecordSelectedRow`、`enum.dart:RecordToneExt` → `ui/logs.slint:LogRow / LogContent / Tone`、`src/logs.rs:Entry::time_of_day / source`。
+- `views/logs.dart:_showLogDetail / _LogDetailView / _copyText`、`ContextMenuRegion(copyMenuItem)` → `ui/logs.slint:LogDetailView`、`ui/app.slint:log-detail-popup`、`src/logs.rs:Entry::copy_text`。
+- 差异：表头与首行之间沿用页面 12px 间距（原版 2）；顶部“清空日志”按钮为本程序原有。
+
+## 模块自带的脚本（2026-12-12）
+
+- `lib/common/mitm_module.dart:_inline / inlineResources`（Stash `script-providers` 有 `payload` 而无 `url` 时，以 `inline:` + 正文 SHA-256 前 16 位 + `.js` 为键）→ `src/mitm/module.rs:Content::inline / inline_resources`、`src/mitm/module/stash.rs:script`。正文先展开 `${args.*}`。
+- `lib/providers/actions/mitm_modules.dart:_writeInline`（保存、更新、改参数时写出）→ `src/mitm/manager.rs:download`、`src/mitm/modules.rs:set_arguments`。
+- `mitmAttachments`（不算用户附件，不进备份）→ `Module::attachments`；恢复后由 `autoUpdate` 对应的 `Manager::tick` 发现文件缺失并重新写出。和原版一样，这一步需要开启 HTTPS 解密。
+- 在此之前添加的这类模块，需更新一次（远程）或重新保存（本地）才会写出脚本。
+
+## 主题预览与 ICO 图标（2026-12-12）
+
+- `lib/views/theme_preview.dart:_MiniGeometry / _MiniScreenPainter / _PageSketch / MiniScreenThumb / MiniSplitScreen` → `src/theme_sketch.rs`，按原版的单位（屏宽 / 20）与颜色层级输出 SVG；圆角按 `shape.dart:AppCorner.fit`。`theme_color::Surfaces` 为此增加 `inset`（surfaceContainerHighest）与 `on_variant`（onSurfaceVariant）。
+- `ThemeLivePreview` → `ui/app.slint` 主题页首卡：168 × 9:17，底栏四项可点，300ms 缓出滑动。`PreviewChoiceGroup` → `PreviewChoice` 行，取代原来的下拉框与按钮；“跟随系统”按原版改为“自动”。
+- `theme.dart:_CustomColorPreview` → 自定义颜色对话框的两张 `screen-*` 图。
+- 差异：没有液态玻璃设置，悬浮底栏画成实色（底栏样式与选项卡动画自 2026-12-13 起跟随设置）（换色渐变自 2026-12-15 起已有）。软件渲染只能按直边裁剪，手机圆角由 `ui/icons/phone-corners.svg` 盖出。
+- ICO：`image` 库开启 `ico`（复用已启用的 PNG / BMP 解码，锁文件不变），取文件中最大的一张，用于策略组图标与图标集。
+
+## 仪表盘卡片（2026-12-12）
+
+- `providers/routed_probe.dart`（RoutedProbe：路由 epoch、有效期、失败确认、并发上限）→ `src/routed_probe.rs`；`common/service_probe.dart` 与服务清单 → `src/service_probe.rs`；`common/ip_quality.dart` 与 `models/ip_quality.dart`（v0.9.6 两轮查询合并、各来源报告、纯净度评分与等级、失败原因）→ `src/ip_quality.rs`；内核调用、可见性与刷新 → `src/probes.rs`，由 `worker.rs:tick_probes` 驱动。
+- 内核事件 `routeChanged` → `event_core.rs:take_route`；内存明细与累计流量 → `api.rs:memory_stats / traffic`。
+- `widgets/card.dart`、`current_outbound.dart`、`traffic.dart`、`outbound_mode.dart`、`network_takeover.dart`、`intranet_ip.dart`、`profiles.dart`、`service_status.dart`、`memory_info.dart` → `ui/dashboard.slint` 的 `OutboundCard / SpeedCard / ModeBar / TakeoverTile / LanCard / ProfileCard / ServiceCard / MemoryCard`；各详情与管理页 → `DashboardSheet`。文字、单位与数量 → `src/dashboard_cards.rs`。
+- 曲线、波浪进度与背景形状在 Rust 生成 SVG（软件渲染只能按直边裁剪，圆角直接画进图形）；图标与形状由 `scripts/make-glyphs.py` 生成，服务图标取自原版 `assets/images/services`（许可见同目录）。
+- 设置 `serviceOrder / disabledServices / hideIp` 随原版格式备份导入导出。
+- 内核运行后策略组 / 代理 / 规则数量取自运行时配置文件；外部控制器取自 API。
+- 检查：`--render-dashboard-preview <目录>`。
+
+## 错误说明、规则类型说明与首次确认（2026-12-13）
+
+- `common/network_error.dart` → `src/network_error.rs`：超时、域名解析、连接、TLS 与 HTTP 状态各有说明，用于订阅、资源、图标、更新检查与 WebDAV；说明里不出现链接（可能带令牌）。MITM 模块下载沿用原有文字。
+- `enum.dart:RuleAction.getDesc`、`views/profiles/custom/rules.dart:_handleSelectedType` → `configuration.rs:describe` 与 `ui/configuration.slint:RuleTypePicker`，附加规则与原版一样用下拉列表；自定义规则的选择页见“窗口置顶、选择页与弹窗按键”。
+- `views/disclaimer.dart`、`bootstrap.dart:_handlerDisclaimer` → `ui/disclaimer.slint`、`src/disclaimer.rs`；设置 `accepted_disclaimer` 对应 `acceptedDisclaimerVersion`，不随备份往返。旧版本升级后首次启动也会询问一次，`--smoke-test` 与 `--verify-session` 不询问。
+- `features/connection/tracker_menu.dart:trackerDetailMenuItems`、`tracker_texts.dart:trackerSummaryText` → 连接详情右上角菜单（复制主机 / 目标地址 / 摘要）与 `connections_ui.rs:summary_text`。
+- 快捷键缺少修饰键与重复占用的提示改用原版措辞。
+
+## 批量链接、本地代理整表编辑与说明文字（2026-12-13）
+
+- `views/profiles/add.dart:_toAdd`、`features/form/named_url_form.dart`、`input_entries.dart:parseUrlInput` → 添加配置对话框的“批量导入”、`src/link_import.rs`；`providers/actions/profiles.dart:addProfilesFromLinks / _fromShareLinks` → `worker.rs` 的 `ImportLinks`：分享链接合成一个配置，单条失败不影响其余，最后一起列出。差异：下载仍逐个进行（原版并发）；失败项只显示主机名，不显示可能带令牌的完整链接；同一行只提示一次；本地文件仍与链接共用一个输入框。
+- `views/profiles/custom/custom_proxies.dart:_handleQuickEdit / _confirmReplaced`、`providers/state/custom.dart:ShareLinkEdit` → `src/proxy_link.rs:ListEdit`、`worker.rs:quick_proxies` 与编辑页“快速编辑”；会删除代理时先列出增减并确认。
+- `core/desktop/launch_policy.dart`、`app_localizations.dart:coreLaunchBlockedMessage` → `src/launch_policy.rs`，也用于配置检查所用的 mihomo。未在真实的智能应用控制环境中验证。
+- 请求页未选中时的提示（`requests_detail_pane.dart`）、覆写页与若干设置项的说明改用 v0.9.5 文字。HTTP 分段的对应提示属于 MITM，暂未处理。
+- 不适用：`boot_guard.dart`（检测到崩溃 / 启动未完成）只在安卓启用；`_toSendFromPhone`（从手机发送）只在电视端显示。
+
+## 资源页、内核提示与并发导入（2026-12-13）
+
+- `views/resources.dart`、`providers/actions/geo_resource.dart`、`providers/actions/resources.dart:updateAll` → `src/resources.rs`、worker `update_geo / update_all_resources / resource_rows`：MMDB、ASN、GEOIP、GEOSITE 各自显示更新时间与大小、各自同步（`geo.update`，结果来自 `geoUpdate` 事件）并可编辑下载地址；图标集、规则集、脚本只列远程项；“更新”一次全部更新并把失败合并显示。`common/task.dart` 的 `geox-url` 由应用写入运行配置，原版格式备份一并带上。
+- 差异：MITM 模块未列入资源页；连接外部内核时不提供地理数据库更新；内核自身的代理集合 / 规则集合与原版一样只在配置详情里同步。
+- `views/config/advanced.dart:customItems` → 进阶配置“自定义”标签（附加规则、脚本、规则集、筛选、图标集），替代资源页原来的“规则与脚本”按钮。应用级“代理”见下一节。
+- `manager/core_manager.dart:onLog / onDialerLoop` → worker `core_banner`：内核错误日志（需开启日志捕获）与拨号回环以提示显示，3 秒内至多一条，6 秒后消失，不覆盖本程序自己的错误。
+- `providers/actions/proxies.dart:changeProxy`、`views/proxies/card.dart:selectGroupProxy` → 切换失败说明已恢复上次选择，不可选的策略组点击后有提示。
+- `views/profiles/custom/groups.dart:_handleSaveProxyGroup` → 保存策略组前由内核校验筛选与排除筛选的正则。打开和修改筛选后 400ms 也会检查并提示（`_scheduleFilterCheck` → `group-filters-validate`）。
+- `constant.dart:maxConcurrentImports` → `subscriptions.rs:Jobs`：新配置至多 4 个同时导入，列表保持链接顺序；更新仍逐个进行（同原版 `updateProfiles`）。取代上一节“下载仍逐个进行”的差异。
+
+## 共用代理页、窗口快捷键与启动失败页（2026-12-13）
+
+- `views/config/advanced.dart:customItems` 的 `CustomProxiesView` → 进阶配置“自定义”的“代理”：不打开任何配置即可添加、快速编辑、搜索、多选删除、排序共用代理。worker 以空的配置编号表示此状态（`shared_configuration`），只放行代理相关操作；改名与删除仍检查所有自定义配置的引用。`database.dart:customGroupNames` → `custom_group_names`，快速编辑的重名判断改为涵盖所有自定义配置的策略组。
+- `manager/hotkey_manager.dart:_buildCloseShortcuts`、`ui/scaffold/scaffold.dart:_handleSearchShortcut` → `src/hotkeys/ui.rs:shortcut / run_shortcut` 与 `ui/app.slint:escape-back / find-shortcut`：Ctrl+W 关闭窗口（按“退出时最小化”处理），Esc 依次退出选择、搜索、排序和子页面，Ctrl+F 打开或重新聚焦代理、请求、日志、Hosts、主机名页的搜索。有弹窗时 Esc 等同于最上层对话框的“取消”（`escape-dialog`、`configuration.slint:escape`）：有改动的草稿先询问，询问中再按则继续编辑。快速编辑、字段子页与配置编辑弹窗内的 Ctrl+F 见“窗口置顶、选择页与弹窗按键”。判断弹窗使用 Slint 的非公开接口 `WindowInner::active_popups`，升级 Slint 时需核对。Slint 通过调用 `show()` 的元素回写 `is-open`，从菜单或列表行打开的对话框关闭后会一直算作打开，所以这些对话框都从根组件的 `open-*` / `present-*` 函数打开；编译器会把只用一次的私有函数并入调用处，因此 `open-*` 必须是 `public`。
+- `pages/error.dart`、`main.dart:initFailureApp` → `src/startup_error.rs`、`ui/startup-error.slint`：启动失败显示原因，可复制、清除数据或退出；窗口建不起来时仍用系统消息框。差异：列出错误的各层原因，没有堆栈跟踪；另一个客户端占用数据目录时拒绝清除。
+- 验证：共用代理用真实内核测试；Esc / Ctrl+F 的页面动作由预览断言，按键识别由单元测试覆盖。未在真实窗口里按键验证。
+
+## 列表拖动排序（2026-12-13）
+
+- prism_ui `sortable.dart:SortHandle / ReorderDragStartListener / SortModeScope` → `ui/sort.slint`（`DragSort` 共享状态、`SortHandle` 手柄）：拖动的行跟随鼠标，其余行让位，Esc 放回原处；手柄有焦点时空格或回车提起，上下方向键移动，焦点跟随该行。
+- 使用处：策略组成员与筛选、代理集筛选（整行可拖）；规则集合、筛选、图标集、全局 / 附加规则、脚本、自定义配置各段、字段列表、配置排序（拖手柄）；用户代理、Hosts、主机名、按需运行 SSID 与 MITM 模块在排序模式下整行可拖，取代原来的上移 / 下移按钮。按需运行页的 Esc 先退出选择与排序。
+- `EdgeDraggingAutoScroller`、`_SortHandleState.didUpdateWidget` → `ui/sort.slint:SortScroll`（每个列表上盖一层）：被拖的行伸出列表边缘时自动滚动，伸出越多越快；其余行以 250ms 动画让位；键盘移动时该行保持可见。长列表只保留可见的行，起拖的行滚出后由 `SortScroll` 接手指针，并以一张只含名称的卡片代替原行。
+- 差异：行高不一的列表（Hosts、用户代理）按被拖行的高度换算目标位置；策略组成员只在同一段内移动。
+- 验证：60 条规则的长列表在离屏画面里拖出边缘滚动、起拖行被卸载后继续拖动并提交、拒绝后归位、Esc 取消、键盘移动后滚入可见（`--render-configuration-preview`）。未在真实窗口里用鼠标试过。
+
+## 添加配置菜单、二维码与一键导入链接（2026-12-13）
+
+此前这些功能没有移植，也没有列为缺口，属于漏记。
+
+- `views/profiles/add.dart:AddProfileMenu` → `ui/app.slint:profile-add-menu`：二维码、文件、链接、自定义四项，取代原来合在一起的“添加配置”对话框。文件直接打开选择器；“从链接导入”（`NamedUrlForm`）提交前检查链接（`link_import.rs:link_issue`），回车提交，提交后清空。
+- `common/picker.dart:pickerConfigQRCode`、`common/link.dart:profileUrlFromQrCodes` → `src/app_links.rs:read_picture / profile_link`：从图片识别二维码，接受订阅链接、分享链接与 `clash://install-config`。原版桌面端同样只支持图片，不用摄像头；识别改用 `rqrr`（原版为 mobile_scanner），另支持深底浅码和透明底。
+- `common/protocol.dart`、`common/link.dart:LinkManager`、`application.dart:_initLink`、rust_api `launch` 与 `window/link.rs` → `src/app_links.rs`：注册 `clash` / `clashmeta` / `flclash`，收到链接后显示窗口、列出完整地址并询问，确认后才下载。已在运行时，第二次启动把链接写入数据目录 `links/` 交给前者，读出即删（原版用 WM_COPYDATA）。
+- 与原版一样，每次启动都重新登记这三个协议（2026-12-14 起）。差异：链接地址只接受 http / https。
+- 不适用：`link_receiver.dart`（从手机发送）只在电视端显示，`pages/scan.dart`（摄像头扫描）只在移动端使用。
+
+## 窗口置顶、选择页与弹窗按键（2026-12-13）
+
+窗口置顶此前没有移植，也没有列为缺口，属于漏记。
+
+- `manager/window_manager.dart:WindowHeaderActions / togglePin` → `ui/app.slint:window-pinned`：侧栏顶部右侧的“窗口置顶 / 取消置顶”按钮，与原版一样不保存，重启后恢复普通窗口。最小化、最大化和关闭仍用系统标题栏。
+- `features/form/selection_sheet.dart:SelectionSheet` → `ui/configuration.slint:SelectionPanel` 与 `configuration_ui.rs:choice_rows`：自定义规则的类型、分流策略与规则集，节点、策略组、代理集和覆写表单的选项，以及“添加设置项 / 添加覆写项”改为选择页。选项分段并带说明，满 10 项出现搜索，打开时滚到当前项；添加项时选过的从列表移走，可以连续添加，选完自动关闭。网络覆写里的选项和附加规则表单在原版就是下拉菜单，保持不变。
+- `NestedFormSheet`、`quick_edit.dart:showQuickEdit` → 规则 / 代理、Hosts、MITM 主机名与字段的快速编辑、字段子页的 Esc：有改动先问是否放弃，再按一次继续编辑；字段子页依次退出对话框、多选、搜索，最后询问是否保存。“关闭全部连接”确认框也响应 Esc。“取消”按钮仍直接关闭。
+- `scaffold.dart:_handleSearchShortcut` → `app.slint:find-dialog`、`configuration.slint:FindField`：Ctrl+F 在配置编辑弹窗内聚焦最上层页面的搜索框（选择页、字段页、图标选择或当前列表）；没有搜索框的对话框不响应。
+- 修正：几个从菜单或列表行打开的对话框关闭后仍可能被当作打开，使随后的 Esc 没有反应。
+- 验证：选择页的分段、搜索、连续添加，各级 Esc 与 Ctrl+F，置顶按钮状态均由 `--render-configuration-preview` 断言。未在真实窗口里验证置顶和按键。
+
+## 窄窗口、侧栏收起与底栏（2026-12-13）
+
+此前窗口不能窄于 1000（个别页面 500 / 720），侧栏顶部的图标只是图片，均未列为缺口，属于漏记。
+
+- `common/layout.dart`（600 / 840 两档）、`common/window.dart`（最小 380 × 400）→ `ui/app.slint:narrow / wide / side-width`；各页面按侧栏的目标宽度排版，动画期间不逐帧重排。
+- prism_ui `sidebar.dart:NavigationSidebar` → `SidePane`：48 ↔ 220、250ms；大于 840 时切换 `sidebarExpanded` 并保存，601–840 时展开的侧栏浮在页面上，选择目的地、点击外侧或 Esc 收起，不改设置。子页面现在都归到所属的导航项。
+- prism_ui `navigation_dock.dart:FloatingNavigationBar`、`navigation_bar.dart:NavigationBar` → `NavDock`：悬浮底栏的选中块可拖动，松手时切到最近的一项；固定底栏为 80 高的整行。
+- `pages/home.dart:_toPage`、`TabAnimation` → `app.slint:go-to`：仅窄窗口切换导航项时，用旧页面的快照与新页面滑动（300ms）或淡入（220ms）。
+- `views/theme.dart` 的底栏与选项卡动画两项 → 主题页；`theme_sketch.rs` 的缩略图与实时预览跟随。`sidebarExpanded / floatingNavigationBar / tabAnimation` 持久化，并随原版备份导入、导出。
+- 顺带修正：自定义页的分类按钮、自定义配置的工具行与表单输入框在窄窗口里超出边界；菜单行的说明过长时把名称挤没。
+- 差异：收起状态的置顶按钮在侧栏底部，窄窗口在右上角。页面滚动与底部弹层见“底部抽屉与底栏滚动（2026-12-14）”。
+- 验证：`--render-navigation-preview` 断言三档宽度、收起 / 浮层 / Esc、拖动底栏与两种动画；其余离屏预览的窄窗口一律改为 380 宽逐页检查。未在真实窗口里拖动边框或观察动画流畅度。
+
+## 窄窗口仪表盘与卡片编辑（2026-12-13）
+
+- `views/dashboard/layout.dart:DashboardDensity.mobile`、`dashboard.dart:_MobileDashboard` → `ui/app.slint:dashboard-mobile / MobileDashboard / MobileCard`：内容区不足 640（含页边距，按文字缩放折算）时改为单列，最宽 560 居中；卡片按内容定高。
+- `widgets/*.dart` 的移动分支 → `ui/dashboard.slint` 各卡片的 `mobile` 属性，以及移动端独有的 `NetworkSpeedCard`（上传、下载并排）、`ModeCard`、`TakeoverCard`；策略组与连接统计卡片在 `MobileCard` 内。服务状态只显示并检测前两项，移除该卡片后不再为它检测。
+- `models/config.dart:dashboardWidgetsFromJson / defaultDashboardWidgets` → `src/dashboard_list.rs:Cards`：默认十项（内存信息需自行添加）、旧名称换算、退役名称与去重规则一致；存于仪表盘偏好，并随原版备份的 `dashboardWidgets` 导入、导出。安卓专用的 `vpnButton` 不显示，但保留原来的位置（`_keepingOtherPlatforms`）。
+- `views/dashboard/edit.dart:DashboardEditor` → `ui/card_sort.slint` 与 `MobileDashboard`：标题栏铅笔进入、对勾或 Esc 退出；按住卡片任意处拖动排序，到边缘自动滚动；右上角移除，下方“可添加”列表加回，移除与添加先后收放空间和淡入淡出，每次改动立即保存；“状态”卡片不可移除。窗口变宽时自动退出编辑。
+- 差异：软件渲染器不能旋转或缩放整张卡片，编辑时只保留 1.25px 的上下浮动，提起的卡片只加阴影；圆角 30（原版 34 的超椭圆）。
+- 验证：`--render-cards-preview` 断言 640 分界、拖动换位、Esc 放回、边缘滚动、逐张移除、加回、退出编辑后各卡片的操作，并检查深色、120% 文字与英文、俄文画面。未在真实窗口里用鼠标试过。
+
+## 分级横幅（2026-12-14）
+
+此前操作结果显示在各页页底的状态条或页内提示卡片，错误显示在页顶的卡片，均非原版样式；只在“消息测试”一项提到过没有横幅。
+
+- prism_ui `banner.dart:BannerLevel / BannerHostState / _BannerState` → `src/banners.rs:Level / Host`：信息、成功 3 秒，警告 5 秒，错误 6 秒；宽窗口至多三条，满时最早的一条显示 3.15 秒后让位；窄窗口一次一条；同样的内容只延长时间；排队时错误优先，最多缓存 8 条。落下的弹簧、170ms 收起、上下拖动的阻尼与甩出速度与原版数值一致。
+- 绘制在 `ui/banners.slint:BannerLayer`。Slint 的弹层会盖住主窗口，因此会遮到横幅的对话框在同一位置再画一次，横幅始终在最上层，也不挡横幅以外的点击。
+- `common/dialog.dart:showBanner / copy / showFailures / _FailureDetailsSheet` → `banners.rs:show / copy / Notices::failures` 与 `app.slint:failure-details`：批量导入、更新全部资源有多项失败时合为一条“{n} 项失败，点击查看”，点开按原因分组。
+- worker 的 `status` / `tool_info` 改为 `Notices`（带编号，窗口漏取快照也不丢；超过 10 秒未显示的不再补弹）。提示时机按原版：选择节点、切换模式、保存设置、开始更新等不再提示；复制、导出、清除 DNS 缓存、加入本地代理、证书安装与移除、扩展“已应用”、Geo 更新等按原版级别提示。复制原先没有反馈的地方（请求、DNS、日志、内网 IP）一并补上。
+- 保留的本程序提示：连接外部内核时“需手动应用”、切换内核下次生效、断开连接后内核继续运行等原版没有的场景，用信息级。
+- `views/developer.dart` 的“消息测试”随之补上。
+- 差异：横幅在本程序的标题行下方（距顶 76，窄窗口 90；原版为 59）；没有阴影，信息级以细边代替；操作所在的对话框已有错误行时，错误只显示在那里。“一键初始化并连接 / 连接设置”按钮随错误卡片移除，仍可从仪表盘启动按钮与工具页进入。
+- 验证：排队、让位、重复、拖动、失败分组与错误只报一次由单元测试覆盖；`--render-banners-preview` 检查四个级别、深色、配置对话框与实时状态之上、拖走、失败详情和窄窗口。未在真实窗口里观察动画流畅度。
+
+## 底部抽屉与底栏滚动（2026-12-14）
+
+- prism_ui `sheet.dart:showSheet / showFormSheet`、`snap_sheet.dart`、`side_sheet.dart` → `ui/sheet.slint:SheetFrame / Sheets`。窗口宽 600 及以下从底部升起，停在窗口高度的 9/16 或 9/10；更宽时，详情类从右侧滑入（宽 40%，360–560；进 300ms、出 200ms），表单类为居中卡片。
+- 数值照原版：弹簧质量 3、刚度 1000，抛出阻尼比 0.8，按 0.099 秒外推落点；拖过最高档有 100px 橡皮筋；低档四边留 8px、圆角 28，到高档贴边；遮罩浅色 20%、深色 48%；滚轮一次转动移动一档。点遮罩、向下拖走、Esc 与关闭按钮都会播放退出动画后再关闭。
+- 已改用的弹层：仪表盘各卡片的弹层、策略组选择器、连接与 DNS 详情、MITM 交换详情、端口、WebDAV、Hosts 条目、从链接导入、配置排序、自定义主题色、错误详情、进阶配置的添加覆写项、自定义配置及其二级弹层（拨号代理、出口、快捷规则、筛选、规则、规则集与图标集的选项和 URL 导入）、进阶配置的字段页、主题字体。自定义配置内容多，只有 9/10 一档；放不下的表单可用滚轮滚动。
+- `pages/home.dart:BottomInsetScope` → `ui/app.slint:foot` 与 `Sheets.foot`：悬浮底栏时页面延伸到窗口底边，滚动内容末尾留出底栏高度。底部有固定按钮的页面（进阶配置的表单与 YAML、MITM 正文）仍止于底栏上方；固定底栏不变。
+- 差异：自定义配置里的编辑器（策略组、节点、规则表单、脚本、快速编辑）仍在原弹层内整页打开；表单内按住拖动移动的是抽屉，不滚动内容；自定义配置的二级抽屉拉到高档时，后面的抽屉会收窄并露出 10px（原版为整体缩小，软件渲染只收窄面板，不缩放内容）；没有阴影。
+- 验证：`--render-sheets-preview` 断言拖到高档、拖回、滚轮换档、拖走、点遮罩与 Esc 关闭，检查 400 与 900 宽的各弹层，以及十三个页面滚到底的画面。未在真实窗口里用鼠标试过，也未观察动画流畅度。
+
+## 弹簧与行动画、链接登记（2026-12-14）
+
+- prism_ui `navigation_dock.dart:FloatingNavigationBar` → `src/motion.rs:Dock`、`ui/motion.slint`、`ui/app.slint:NavDock / DockItem`：选中块按原版弹簧移动（400ms、回弹 0.15），按速度拉伸、刹车压扁，按住时放大 8px 并把下方图标放大 16%，拖动跟手、过端有橡皮筋，快速甩动最多多走一格；悬停高亮向指针偏 20%，整条底栏按下时略微放大。覆盖到的图标和文字按选中块的边界变色。图标改为原版的 28px。
+- `ElasticPress` 与 `current_outbound.dart:_StartToggle / _MorphPainter / _CountryBadge`、`app_glyphs.dart:playPause` → `src/motion.rs:Elastic`、`src/dashboard_cards.rs:start_shape / start_glyph / badge_shape`：启动按钮在圆形与九瓣之间渐变 450ms（回程 easeInCubic），播放与暂停图标互变，背后的花形同步放大转动；国家徽标检测时每 1.5 秒一圈，停在下一个四分之一圈。形状逐帧由 Rust 生成，因软件渲染器不能旋转元素。
+- prism_ui `animated_entries.dart` → `src/form_rows.rs`：策略组、节点、规则、外部资源和覆写表单的行，加入时展开、移除时收拢（300ms，后半段淡入淡出），同时变动互不打断；打开另一项或调整顺序时直接就位。`selection_sheet.dart` 的“选中即移除”同样先收拢再消失。
+- `collapsible_section.dart:UnfoldMotion` → `ui/app.slint:proxy-unfolding`：代理页展开、收起策略组时，卡片高度与其后各组 367ms 内平滑移动。
+- `common/protocol.dart:registerWindows` → `src/app_links.rs:register`：每次启动都登记三种链接，不再让给其他程序（用户 2026-12-14 确认按原版）。想换回时启动一次原版即可，直到本程序再次启动。
+- `_DockLayout / _dockLayout` → `src/motion.rs:Layout`：五项（或四项）标题较长时各格按文字宽度分配，放不下时等量压缩，文字最小缩到 9 号；标题都短时仍等宽。
+- `ElasticPress / ElasticHover` → `ui/motion.slint:ElasticTouch`、`src/motion.rs:Stage::grab`：图标按钮、文字按钮与代理页分组标签悬停时略微放大，按下时放大并跟随指针拉伸，松开回弹。只改变绘制，不影响布局。
+- `theme_cross_fade.dart` → `src/main.rs:old_colours / fade_colours`：切换深浅色、主题色、配色风格或纯黑时，旧画面 200ms 淡出。
+- 转动的图标（策略组箭头、更新和加载指示）由 Rust 按 6° 一档重绘，不再按 90° 跳动（`src/motion.rs:turned`）。
+- 差异：策略组展开以近似的贝塞尔曲线代替临界阻尼弹簧；底栏没有玻璃材质；免责声明、启动失败页和正文查找的按钮没有弹性；换色时若有弹层打开，弹层本身直接变色。
+- 验证：`src/motion.rs`、`src/form_rows.rs` 的单元测试覆盖分步一致、拉伸与归位、拖动取消、悬停离开、行进出与中途取回；`--render-sheets-preview` 逐帧检查底栏悬停、移动、拖动，`--render-dashboard-preview` 检查启动按钮；另检查按钮悬停、按下与拉伸、俄文底栏、换色渐变和叠放的抽屉。未在真实窗口里观察流畅度。
+- 窗口尺寸或缩放变化时先收起打开的菜单（`src/hotkeys/ui.rs:close_menus`）：菜单所属控件若随宽窄切换消失，Slint 1.18.1 会在绘制中崩溃（“RefCell already borrowed”）。`--render-configuration-preview` 有回归检查。
+
+## 程序内更新与安装程序（2026-12-15）
+
+- `common/app_update.dart`、`release_asset.dart`、`request.dart:downloadVerifiedRelease`、`providers/actions/common.dart`（_downloadUpdate、cancelUpdateDownload、installUpdate、testUpdateDownload） → `src/app_update.rs`、worker `update-download / update-cancel / update-discard / update-install / update-test`、`src/platform.rs:start_elevated`。只有 EXE 旁有 `unins000.exe`（由安装程序装好）的版本能自更新；先取发布中的 `FlClash-RS-<版本>-SHA256SUMS`，没有它或没有对应安装包时打开发布页。安装前再核对一次文件；授权被拒绝时更新仍保留。启动时清除上次的下载。
+- `views/dashboard/widgets/live_status.dart`、`live_status_deck.dart`（_DownloadHero、_ReadyHero、_TicksPainter） → `ui/app.slint` 的 live-status 弹层与顶栏按钮、`src/update_ui.rs`（进度环）。下载完成的横幅可点击安装（`src/banners.rs:Notices::offer`）。
+- `windows/packaging/exe/inno_setup.iss`、`ChineseSimplified.isl`、`tool/src/package/windows.dart` → `packaging/setup.iss`、`packaging/ChineseSimplified.isl`、`scripts/package.ps1`。需要 Inno Setup 6。
+- 数据目录：安装版用 `%APPDATA%\FlClash-RS`（`src/installed.rs`），便携版不变。安装版首次启动且该目录不存在时，按 `clash://` 登记或开机启动项找到上次运行的便携版，复制其数据，原目录保留；便携版仍在运行时提示先退出。
+- 差异：AppId、程序名、数据目录与原版分开，两者可并存；卸载时只清理指向本安装目录的开机启动项与链接登记。
+- 发布时须上传 `scripts\package.ps1` 生成的三个文件：安装包、便携 zip 和 SHA256SUMS。缺少后者时安装版无法自更新。
+- 验证：本地回环服务器测试覆盖校验通过、内容不符、缺少校验和、取消与落盘后被改动；迁移由单元测试覆盖；`--render-backup-preview` 检查对话框、卡片、进度与按钮。没有实际运行过安装程序、授权提示、更新后重新打开和卸载。
+
+## 虚拟网卡开关保留与自有图标（2026-12-15）
+
+- `models/clash_config.dart:PatchClashConfig.tun.enable`、`common/task.dart`（realPatchConfig.tun.coreJson）、`providers/actions/setup.dart:requestAdmin` → `src/network.rs:Network.tun_enable / after_overrides`、worker `tun` 与 `authorize_tun`。虚拟网卡开关随设置保存并写入每次生成的运行配置；此前只用 PATCH 打开，切换配置、保存网络或覆写设置、模块规则变化等重载后会被关闭。本程序启动内核时若开关开着而助手服务未就绪，按原版先请求一次管理员授权，拒绝则关闭开关并提示。
+- 差异：导入原版备份时不恢复虚拟网卡开关。
+- 图标（用户 2026-12-15 要求与原版区分，原版没有对应改动）：`ui/icons/app_icon.ico / app_icon.png` 改为橙红圆角方块与白色双箭头；托盘 `ui/tray/status_1..3.ico` 用同一双箭头，按原版 getTrayIcon 的三种状态取灰 / 蓝 / 青。原版的 status_4 未使用，同样替换以免遗留原版图形。
+
+## 自定义配置概览（2026-12-15）
+
+- `lib/views/profiles/custom/custom.dart`（`_Overview`、`_sectionRow`、`_CountText`、`_StatusText`、`_MoreSectionsView`）、`lib/providers/state/custom.dart:_collectIssues`、`customReferencedProviders` → `src/custom_profiles.rs:overview`、`ui/configuration.slint`（`OverviewRow`、`home`、`back-section`）。此前编辑页用宽下拉框切换九个分类，未列为缺口；现按原版打开为概览：有问题时显示“N 项存在问题，应用配置可能失败”，规则 / 外部资源 / DNS / 更多四行带数量或状态（问题数红色显示为“问题 / 总数”，生效状态着色），下面是策略组及其导入 / 添加；“更多”页为拨号代理 / NTP / 域名嗅探 / 虚拟网卡与模块出口。子页左上角返回概览（更多下的四项返回“更多”）。
+- 问题统计按原版：策略组（group_form）、规则（rule_form::issue）、拨号代理（proxy_dialers）、已启用 DNS 中 `#代理` 指向不存在的策略组 / 节点、已启用 NTP 的 dialer-proxy 不存在；外部资源缺失只标在该行。
+- 本地节点不再作为单个配置的分类：它们由各自定义配置共用，入口在进阶配置“代理”，与原版 advanced.dart 一致。
+- 标题按 `Scaffold(title: label, titleMenuItems)` 显示配置名，点击弹出“重命名 / 运行配置”（与配置卡片菜单同一流程）；改名后标题随即更新。
+- 适配：导入按钮放在策略组标题旁，下拉菜单随按钮位置弹出。
+
+## 系统代理开关持久保存（2026-12-15）
+
+- `models/config.dart:NetworkProps.systemProxy`（默认 true）、`common/proxy.dart:SystemProxyQueue.apply`（isStart && systemProxy）、`providers/actions/system.dart:updateSystemProxy`、`upstream backup networkProps.systemProxy` → `src/network.rs:Network.system_proxy`、worker `system-proxy` 与 `apply_system_proxy`。开关现在是设置：随时可切换并保存，本程序启动的内核运行时按它设置系统代理，停止时撤销而不改开关；仪表盘、网络页和托盘显示开关本身。旧设置没有该字段时按原版默认视为开启，因此升级后首次启动内核会自动设置系统代理。原版备份导入 / 导出带上 systemProxy。
+- 适配：连接到外部本地内核时，切换开关仍即时设置系统代理，但连接时不自动应用；按需暂停期间不重新应用。设置失败以错误横幅提示，内核保持运行。

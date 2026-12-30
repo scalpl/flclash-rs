@@ -6,10 +6,10 @@ Rust + Slint 编写的 Windows 原生桌面客户端，以原版 [chen08209/FlCl
 
 ## 分支
 
+- `port/upstream-096`：当前开发与发布分支（0.39 起），跟进原版 v0.9.7，内核为原版的 Concord。跟进记录见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) 的“v0.9.7 跟进计划”。
 - `port/mitm-live-capture`：0.38 发布线，只修 bug 与安全问题。
-- `port/upstream-096`：跟进原版 v0.9.7，内核换成原版的 Concord。计划与进度见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) 的“v0.9.7 跟进计划”。
 
-开发分支的构建、测试和待办见[当前交接](docs/history/HANDOVER_CURRENT.md)。0.39.0 相对 0.38.3 新增的主要功能：
+开发分支的构建、测试和待办见[当前交接](docs/HANDOVER.md)。0.39.0 相对 0.38.3 新增的主要功能：
 
 - 随包内核换成原版的 Concord：HTTPS 解密、抓包和 MITM 模块由内核完成，支持 HTTP/2 与虚拟网卡流量。
 - Tailscale 组网、流量统计、出站 IP 纯净度评分、内存趋势卡，以及两列和四列仪表盘的卡片编辑。
@@ -76,12 +76,12 @@ cargo test --offline --locked -- --include-ignored
 - `scripts\build-core.ps1`：从上游源码重新构建 Go 事件内核（首次会下载 Go 到 `.dev\go`）。`port/upstream-096` 的 Concord 内核由 `.github/workflows/concord.yml` 编译。
 - 真实内核集成测试需要 `core\mihomo.exe`；来源与哈希见 [core/NOTICE.md](core/NOTICE.md)。设置 `FLCLASH_RS_CONCORD` 指向 `concord.exe` 可改用 Concord 运行与测试。
 
-开发检查命令（先 `cargo build`；不显示桌面窗口，只停止自己启动的内核）：
+开发检查命令（先 `cargo build`，并把 `FLCLASH_RS_HOME` 指向临时目录；不显示桌面窗口，只停止自己启动的内核）：
 
 ```powershell
 .\target\debug\flclash-rs.exe --initialize          # 初始化独立配置
 .\target\debug\flclash-rs.exe --verify-core         # 启动临时内核，读取 API 后停止
-.\target\debug\flclash-rs.exe --verify-session      # 后台托盘会话自检
+.\target\debug\flclash-rs.exe --verify-session      # 后台托盘会话自检；会应用已保存的系统代理和虚拟网卡设置
 .\target\debug\flclash-rs.exe --render-preview .\previews-bmp   # 离屏生成各页预览
 ```
 
@@ -95,7 +95,7 @@ cargo test --offline --locked -- --include-ignored
 | [REQUEST_PARITY.md](REQUEST_PARITY.md) | 请求页 |
 | [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) | 上游源码映射、跟进步骤与各版本跟进记录 |
 | [CHANGELOG.md](CHANGELOG.md) | 各版本变化 |
-| [docs/](docs/README.md) | 设计说明、MITM 工作记录与历史交接 / 验证记录 |
+| [docs/](docs/README.md) | 当前交接、Windows 验收清单、设计说明与历史记录 |
 | [AGENTS.md](AGENTS.md) | 本项目的工作约定 |
 
 ## 来源与许可

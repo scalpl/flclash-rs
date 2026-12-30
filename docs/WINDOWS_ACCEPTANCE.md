@@ -1,8 +1,8 @@
 # Windows 回归与发布验收
 
-适用分支 `port/upstream-096`。2026-12-30 核对时尚未全部通过。下列复查项只在取得对应证据后勾选。分支、构建与发版步骤见[当前交接](history/HANDOVER_CURRENT.md)。
+适用分支 `port/upstream-096`。对应 0.39.0。2026-12-30 核对时自动检查已通过，实机项尚未全部验证。下列复查项只在取得对应证据后勾选。分支、构建与发版步骤见[当前交接](HANDOVER.md)。
 
-## 测试版实测步骤
+## 实机验收
 
 用便携版或虚拟机，先备份。每项记录 Windows 版本、程序版本和结果；截图前遮住订阅、节点和密钥。
 
@@ -14,12 +14,7 @@
 - [ ] 快捷键、关闭到托盘、静默启动和开机启动。
 - [ ] 请求页：滚动连续，HTTP 详情在宽、窄窗口间切换正常；流量统计能立即显示。
 
-## 1. 恢复完整构建
-
-- [x] Debug 检查锁定版本 Slint 的颜色分量访问方式和 Windows 接口所需的分量顺序、透明度。2026-12-21：改用 `as_argb_encoded()`（0xAARRGGBB），`accent_color` 转 ABGR 的单元测试保留；浅色、深色的实际着色仍待第 3 节实机检查。
-- [x] Release 记录 Zig 版本、目标平台和缓存路径，先单独低并发重试，再检查 ring 的首条编译错误。2026-12-21：Zig 0.13.0、x86_64-pc-windows-gnu、缓存 `.dev/zig-cache`；默认并发直接通过，错误未复现。
-- [x] 两个完整构建分别返回 0（2026-12-21）。核对可执行文件来自本次构建，避免旧文件掩盖失败。
-- [ ] UI 子包的根元素旋转警告（`ui/motion.slint:38`，自 d6aa5d4 起即有，Slint 不应用根元素的 `transform-rotation`）需检查实际效果。
+## 1. 完整构建
 
 在仓库根目录用 PowerShell 逐条执行，失败就保留日志并停止依赖该步骤的检查。
 
@@ -30,6 +25,10 @@ git rev-parse HEAD
 cargo build --offline --locked
 cargo build --release --offline --locked -j 1
 ```
+
+- [x] Debug 与 Release 均能完整构建。2026-12-21 本机通过；0.39.0 的发布包由 GitHub Actions 编译通过（2026-12-30）。
+- [ ] 侧栏材质的浅色、深色着色需实机检查（见第 3 节）。
+- [ ] UI 子包的根元素旋转警告（`ui/motion.slint`，Slint 不应用根元素的 `transform-rotation`）需检查实际效果。
 
 ## 2. 回归与离屏检查
 
@@ -45,7 +44,8 @@ New-Item -ItemType Directory -Path $run | Out-Null
 .\target\debug\flclash-rs.exe --render-proxy-regression "$run\proxy"
 ```
 
-- [ ] 记录测试通过、失败、忽略和条件跳过的数量。检查预览文件实际生成，抽查宽窄窗口、深色、选中态、标签溢出和下拉菜单。
+- [x] 0.39.0（2026-12-30）：35 + 733 项测试通过，无失败或忽略；21 组离屏预览检查通过；菜单检查 569 个处理函数中没有丢失动作的。
+- [ ] 新改动重新记录测试通过、失败、忽略和条件跳过的数量。检查预览文件实际生成，抽查宽窄窗口、深色、选中态、标签溢出和下拉菜单。
 - [ ] 改动过菜单或弹层后，编译一次再运行 `python scripts/check-menu-actions.py`，确认没有“点了没反应”的菜单项。
 - [ ] 设置页只用合成数据。控制器密钥、认证密码和 Tailscale 密钥默认遮罩。验证取消、Esc、重新进入与不修改保存，避免旧值串入其他配置。核对侧栏模糊开关重启后保留及原版 ZIP 往返。
 - [ ] 策略组用 20 组共享 2,000 个节点和 9 次查询，核对组内顺序、刷新及选中位置。用例输出的 direct 和 cached 是两条算法路径，不能当作版本间提速百分比。
@@ -59,7 +59,7 @@ New-Item -ItemType Directory -Path $run | Out-Null
 
 ## 4. 发布包
 
-测试版与正式版由 GitHub Actions 编译打包，工作流会按 `dist.json` 核对内核文件。随包 Concord 为 `75f4014`，2026-12-30 核对本机 `.dev/concord-dist/75f4014/` 与其 `dist.json` 一致：
+发布包由 GitHub Actions 编译打包，工作流会按 `dist.json` 核对内核文件。随包 Concord 为 `75f4014`，2026-12-30 核对本机 `.dev/concord-dist/75f4014/` 与其 `dist.json` 一致：
 
 | 文件 | SHA-256 |
 | --- | --- |
