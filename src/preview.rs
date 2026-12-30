@@ -1147,7 +1147,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     assert!(rules.borrow().iter().any(|c|c.0=="mitm-body-copy64" && c.1=="77"));
     crate::mitm_ui::body(&app,None);
     frame(&app,&surface,dir,"mitm-hex-cleared")?;
-    click(285.0,44.0);
+    click(254.0,48.0);
     assert_eq!(app.get_page(),19,"hex view back button must return to exchanges");
     frame(&app,&surface,dir,"mitm-hex-back")?;
     let exchange:crate::mitm::MitmExchange=serde_json::from_value(serde_json::json!({"id":1,"start":"fixture","response-header":{"Content-Type":["text/plain; charset=utf-8"]}}))?;
@@ -1353,7 +1353,7 @@ pub fn render_mitm_exports(dir: &Path) -> Result<(), Box<dyn std::error::Error>>
     sheet_body.ticket=ticket.into();sheet_body.show_content=true;
     crate::mitm_ui::body(&app,Some(&sheet_body));app.invoke_mitm_body_enter();app.set_page(21);
     frame(&app,&surface,dir,"mitm-sheet-body-page")?;assert!(!app.get_mitm_detail_opened());
-    click(285.0,44.0);frame(&app,&surface,dir,"mitm-sheet-body-return-initial")?;
+    click(254.0,48.0);frame(&app,&surface,dir,"mitm-sheet-body-return-initial")?;
     let restored_deadline=Instant::now()+std::time::Duration::from_millis(250);
     while (app.get_mitm_list_scroll_y()+500.0).abs()>=1.0 && Instant::now()<restored_deadline {
         slint::platform::update_timers_and_animations();std::thread::sleep(std::time::Duration::from_millis(2));
