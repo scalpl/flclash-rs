@@ -1,6 +1,6 @@
 # 配置管线移植与上游映射
 
-基线：最初为 0.30.0 批次的 FlClash `be84736`（Prism `63450c0`）；此后各节按标注的 v0.9.4 / v0.9.5 / v0.9.6 源码更新，未标注的行仍是 be84736 时期的核对结果。不能据此把整个重写标为完成。
+基线：最初为 0.30.0 批次的 FlClash `be84736`（Prism `63450c0`）；此后各节按标注的 v0.9.4 至 v0.9.7 源码更新，未标注的行仍是 be84736 时期的核对结果。不能据此把整个重写标为完成。
 
 ## 2026-12-20 原版归档中的旧网络字段
 
@@ -30,7 +30,7 @@ appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用
 | `views/config/rules.dart`、`views/profiles/extend/added_rules.dart`（`_selected`、`_handleSelectAll`、`_handleDelete`） | `configuration.slint`（`rule-picks`）、`configuration.rs` 的 `rule-delete` | 全局规则与每配置附加规则可多选删除（2026-12-04）：右键开始选择（原版长按），选择中点击行切换，标题处换成“已选择 N 项”与删除、全选（已全选时清空）、取消选择；确认“确定删除选中的规则吗？”后一次删除并清空选择；切换页面 / 打开时清空。全局规则编辑页按原版带搜索（规则类型与原文，所有词都须出现、不分大小写），搜索时隐藏排序；全选与删除只作用于当前显示的规则，被搜索隐藏的已选项保留 |
 | `common/javascript.dart`、`plugins/rust_api/rust/src/script` | `config_script/`、`configuration.rs` | 直接复用原 Rust QuickJS 引擎及原测试；同步 / Promise、异常与超时、null / undefined 保留配置，拒绝非对象结果。脚本先于共同覆写，标准附加规则随后处理；自定义配置跳过两者 |
 | `views/config/scripts.dart`、`providers/actions/resources.dart`、`application.dart` | `configuration.slint`、`resource_downloads.rs` | 共享脚本本地编辑 / URL 更新 / 全部更新 / 排序 / 删除 / 取消选择；后台下载，上限 4 MiB、UTF-8；20 分钟检查、geo-auto-update 默认关闭、geo-update-interval 默认 24 小时。保留源 URL / 内容标记，拒绝覆盖下载期间的新编辑 |
-| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组与规则的原版表单（见“策略组表单”“规则表单”）、共享本地节点编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“规则与脚本 · 规则集合”管理）（与原版一样没有“子规则”分类）；列表排序；策略组按原版 EditProxyGroupView 表单（见“策略组表单”），与代码切换并保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
+| `providers/state/custom.dart`、`custom_import.dart`、`views/config/` | `custom_profiles.rs`、`configuration.rs`、`configuration.slint` | 新建自定义配置；策略组与规则的原版表单（见“策略组表单”“规则表单”）、共享本地节点编辑与增删，以及原版“外部资源”页（代理集合选项表单与规则集合引用；规则集合本身在“配置资源 · 规则集”管理）（与原版一样没有“子规则”分类）；列表排序；策略组按原版 EditProxyGroupView 表单（见“策略组表单”），与代码切换并保留未知字段；共享节点重名避让、内容去重、每配置 dialer |
 | `views/proxies/card.dart`、`providers/actions/proxies.dart`、`core/config.go` | `proxies.rs`、`worker.rs`、`ProxyNode` | 节点右键选择 / 首选、实时实际选路与首选分别显示、取消首选、proxy.definition 加入共享本地池；自定义本地节点不重复提供导入；菜单冻结打开时目标，避免模型刷新后作用于另一个节点 |
 | `providers/actions/setup.dart:_resolveInjectedProviders`、`database.dart:ProfilesNotifier.put`、`applyIfReferenced` | `custom_profiles.rs`、`worker.rs` | use 引用普通订阅名称，运行时注入绝对路径 file provider；订阅改名跟随全部自定义引用和 provider 覆写；被引用订阅更新 / 文件编辑后通知自有内核刷新 |
 | 配置保存 / 应用、脚本变更、资源备份 | `Store.commit_configuration_files`、worker 事务、`tools.rs` | 候选生成与真实内核 -t 校验；仅受影响自有内核热加载；磁盘失败同时恢复内核和多份原文件。ZIP 保存脚本 / 全局规则 / 扩展 / 节点池，恢复按备份 ID 更新（兼容）或替换（覆盖），节点重名改名，失败清理新增文件；保留目标机器密钥 |
@@ -65,17 +65,17 @@ appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用
 
 按 `views/config/providers.dart` ClashProvidersView 与 `providers/actions/clash_providers.dart`：列表显示名称、behavior 标签、远程 / 本地与缓存文件更新时间；添加菜单为“从零开始 / 通过URL导入 / 通过文件导入”；本地文本集合点击编辑内容，其它集合点击预览（mrs 经内核 `ruleSet.dump` 显示规则）；远程集合可同步；“选项”改名称和远程 URL（URL 变化重新下载并清理旧缓存）；拖动排序；删除前列出引用它的自定义配置（`providerInUse` 提示）。内容保存按 `_compileContent` 先以 `.new` 暂存并由内核编译，成功后才替换缓存文件。改名按 `ClashProviders.put` 同时改写所有自定义配置中的直接 / 嵌套 RULE-SET、DNS 与 sniffer 引用。URL 导入支持单个（名称可选，留空取 URL 文件名）与批量（`parseUrlInput`：空白分隔、去列表标记与引号、已存在跳过）。自定义配置编辑器已移除旧的“规则集合”分类。
 
-适配差异：入口放在共享“规则与脚本”视图的“规则集合”标签（原版在高级配置的自定义资源中，资源页入口属第 3 批）；行菜单改为行内图标（编辑 / 预览、同步、选项、删除）；编辑器名称留空时显示“名称不能为空”而不是另弹名称对话框；远程集合添加后立即保存并在后台下载（原版等下载完成才保存），下载失败时集合保留并在状态栏提示；本程序的配置事务会校验当前配置，因此删除或改动当前自定义配置正在引用的集合若导致内核校验失败会被拒绝（原版允许删除，下次应用时出错）；内容保存时未运行自有内核则临时启动短暂内核编译。
+适配差异：入口在配置页“配置资源”的“规则集”（2026-12-22 起与 v0.9.7 一致）；行菜单改为行内图标（编辑 / 预览、同步、选项、删除）；编辑器名称留空时显示“名称不能为空”而不是另弹名称对话框；远程集合添加后立即保存并在后台下载（原版等下载完成才保存），下载失败时集合保留并在状态栏提示；本程序的配置事务会校验当前配置，因此删除或改动当前自定义配置正在引用的集合若导致内核校验失败会被拒绝（原版允许删除，下次应用时出错）；内容保存时未运行自有内核则临时启动短暂内核编译。
 
 ## 规则集合资源入口与重新加载（第 3 批）
 
-按 `providers/actions/proxies.dart:updateProvider` 与 `clash_providers.dart:remoteProviderOf / syncRemote / _reloadIfReferenced`：资源页把当前自定义配置注入的共享集合标为“应用远程 / 应用本地”，远程集合的“更新”走程序自己的下载编译（而非内核的 provider 更新），完成后列表刷新；本地集合在“规则与脚本 · 规则集合”编辑。集合内容变化而定义不变（同步或保存内容）时只让内核重新加载该集合，不重载整份配置，失败时回退为重载配置；behavior / format 变化，或首次下载 / 首次生成 mrs 使注入定义改变时重载配置。原版没有规则集合的定时更新（只有配置每 20 分钟的自动更新），因此本项目也不增加。
+按 `providers/actions/proxies.dart:updateProvider` 与 `clash_providers.dart:remoteProviderOf / syncRemote / _reloadIfReferenced`：资源页把当前自定义配置注入的共享集合标为“应用远程 / 应用本地”，远程集合的“更新”走程序自己的下载编译（而非内核的 provider 更新），完成后列表刷新；本地集合在“配置资源 · 规则集”编辑。集合内容变化而定义不变（同步或保存内容）时只让内核重新加载该集合，不重载整份配置，失败时回退为重载配置；behavior / format 变化，或首次下载 / 首次生成 mrs 使注入定义改变时重载配置。原版没有规则集合的定时更新（只有配置每 20 分钟的自动更新），因此本项目也不增加。
 
 适配差异：原版按内核返回的 provider 路径识别应用集合，本项目的控制接口不返回路径，改为按“当前为自定义配置、名称被引用且该配置未自带同名定义”识别（与注入规则一致）。
 
 ## 外部资源与筛选
 
-按 `views/config/filters.dart`：“规则与脚本 · 筛选”管理应用级命名筛选（标签 + 正则），新增 / 编辑 / 删除 / 排序；标签非空且不重复，正则由事件内核 `filter.validate`（mihomo regexp2，按反引号分段）检查，内核不可用时不阻止保存（同 `checkFilters` 返回 null）。筛选存于共享资源并随备份；“恢复所有数据”时以备份中的筛选替换，“仅恢复配置文件”时保留。
+按 `views/config/filters.dart`：“配置资源 · 筛选”管理应用级命名筛选（标签 + 正则），新增 / 编辑 / 删除 / 排序；标签非空且不重复，正则由事件内核 `filter.validate`（mihomo regexp2，按反引号分段）检查，内核不可用时不阻止保存（同 `checkFilters` 返回 null）。筛选存于共享资源并随备份；“恢复所有数据”时以备份中的筛选替换，“仅恢复配置文件”时保留。
 
 按 `views/profiles/custom/providers.dart` CustomProvidersView：自定义配置的“外部资源”分类列出策略组 `use` 引用的代理集合（订阅显示最后更新时间）和规则引用的规则集合（显示缓存更新时间），没有来源的标为“X 是一个无效的代理集 / X 不是有效的规则集”。代理集合的选项表单按 `_ProviderOption`：筛选（包含 / 排除，按原版只从“筛选”预设中选用，已有分段按预设标签显示、可移除）与添加设置项（健康检查：测速链接 / 测试间隔 / 超时 / 使用时测试 / 预期状态；名称前缀 / 后缀；UDP / 跳过证书验证 / IP 版本），新增项从原版默认值开始，删除项移除；保存为配置内 `proxy-providers.<名称>`（`ProxyProviderOptions.definition`），运行时并入注入的订阅集合，并由真实内核校验（无效正则被拒绝）。
 
@@ -103,7 +103,7 @@ appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用
 
 列表与键值字段（含 Nameserver Policy、嗅探端口）按 ConfigListEditItem / MapEditView 显示“无 / N 项”（嗅探端口为空时“默认”），点击进入 ListEditView：在副本上添加 / 编辑 / 快速编辑 / 右键多选删除 / 拖动排序，有更改时显示重置与保存，返回时询问“是否保存更改？”（取消即放弃）；逐项按原版限长与校验（validateCidr、validateIpMatcher、validatePortRange），字段说明显示在页脚。
 
-适配差异：配置文件的段即模型（原版另存类型化模型与已列键集合）；原版放在自定义配置的“更多”页，这里作为分类。进阶配置里的应用级 DNS / 虚拟网卡页使用同一页面（FieldPage），保存写回该页表单，仍需“验证、保存并应用”。
+适配差异：配置文件的段即模型（原版另存类型化模型与已列键集合）；各设置页与原版一样从自定义配置的“更多”页进入。应用级 DNS / 虚拟网卡页（入口见下节）使用同一页面（FieldPage），保存写回该页表单，仍需“验证、保存并应用”。
 
 ## 应用级覆写（DNS、虚拟网卡、内核）
 
@@ -133,6 +133,6 @@ appSettingProps.requestsView 仅覆盖 request_view.segment 与 filters，沿用
 - 已补直接与嵌套 RULE-SET、DNS / sniffer 的规则集合改名引用（详见 docs/design/CONFIGURATION_REFERENCES.md）；共享 provider 数据库已对齐（2026-12-05 核对 v0.9.5：原版 clash_providers 表只存应用级规则集合，改名经 renameRuleProvider 只改写自定义配置的规则与覆写，本程序见“全局共享规则集合”三批）；节点 DNS / NTP / 默认选项及选择状态已有引用适配，见 docs/design/PROXY_REFERENCE_RENAMES.md。
 - 原版 code_forge 编辑器（语法高亮、行号、查找替换）按用户 2026-12-06 决定不移植，改用外部编辑器（见 FUNCTIONAL_PARITY.md“配置与订阅”）。编辑页统一暂存再提交的生命周期已于 2026-12-06 对齐。
 - 原版 SQLite 备份已能读入，也可导出原版格式（配置、共享资源、MITM 模块与应用设置），语言和主题高级选项等其它页面，见 FUNCTIONAL_PARITY.md。
-- MITM 已按用户后续授权恢复开发，当前范围与缺口见 FUNCTIONAL_PARITY.md 和 docs/mitm/MITM_PLAN.md；本文件 0.30.0 的历史范围不代表其最新状态。
+- MITM 由 Concord 内核完成（2026-12-23 起），范围与缺口见 FUNCTIONAL_PARITY.md 的“MITM”一行和 UPSTREAM_SYNC.md 的“MITM 改用 Concord”。
 
 跟进上游时先比较表中原始路径和 `config_script/UPSTREAM.md`。引擎文件与桥接适配分开，规则 / 节点业务与 Slint 模型分开，三个代理布局共用同一行为。不要为降低内存另写 JS 子集解释器，或以轮询连接代替原事件历史。

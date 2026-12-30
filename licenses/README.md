@@ -9,9 +9,9 @@
 - 配置菜单、文案及业务移植来源为 chen08209/FlClash，GPL-3.0-or-later，基线见 UPSTREAM_SYNC.md。
 
 - regex 1.13.1：MIT OR Apache-2.0，选择 MIT，见 regex-MIT.txt。原为传递依赖，本轮直接用于按原版 log_payload.dart 识别路由和拨号失败消息；未匹配则保留普通消息。
-- MITM 新增：rcgen 0.13.2（MIT OR Apache-2.0，证书生成）、ring 0.17.14（ISC，密码学）；rustls 0.23.46（Apache-2.0 OR ISC OR MIT）只用于测试。以上均为 crates.io 依赖；发布前需补对应许可文本并复核版本。
+- MITM 新增：rcgen 0.13.2（MIT OR Apache-2.0，证书生成）、ring 0.17.14（Apache-2.0 AND ISC，密码学）；rustls 0.23.46（Apache-2.0 OR ISC OR MIT）只用于测试。以上均为 crates.io 依赖。rcgen 选择 MIT，见 rcgen-MIT.txt；ring 的许可说明见 ring-NOTICE.txt，各部分原文见 ring-ISC.txt、ring-BoringSSL.txt 与 ring-once_cell-MIT.txt。
 
-- 主题色彩（src/theme_color.rs）：HCT 色彩空间、求解器、色调调色板与动态色调规则移植自 chen08209/prism_ui（cae9a43，GPL-3.0）的 lib/hct，后者源自 Google material_color_utilities（Copyright 2021 Google LLC，Apache-2.0，https://github.com/material-foundation/material-color-utilities）；按 Apache-2.0 保留版权声明，发布前需附 Apache-2.0 许可全文。
+- 主题色彩（src/theme_color.rs）：HCT 色彩空间、求解器、色调调色板与动态色调规则移植自 chen08209/prism_ui（cae9a43，GPL-3.0）的 lib/hct，后者源自 Google material_color_utilities（Copyright 2021 Google LLC，Apache-2.0，https://github.com/material-foundation/material-color-utilities）；按 Apache-2.0 保留版权声明，许可全文见 Apache-2.0.txt。
 
 - 圆形国旗（ui/circle-flags/）：circle_flags 7.0.0（pub.dev，原版 v0.9.7 锁定的同一归档），MIT，Copyright (c) 2021-2030 Cedric Vanden Bosch，全文见 circle_flags-MIT.txt，改动见 ui/circle-flags/NOTICE.md。
-- resvg 0.48.1：Apache-2.0 OR MIT。原为 Slint 的传递依赖（版本已在 Cargo.lock 锁定），本轮直接用于把出口国旗栅格化后绘制球面翻转。
+- resvg 0.48.1：Apache-2.0 OR MIT。原为 Slint 的传递依赖（版本已在 Cargo.lock 锁定），本轮直接用于把出口国旗栅格化后绘制球面翻转；选择 MIT，见 resvg-MIT.txt。

@@ -1,6 +1,6 @@
 # Windows 回归与发布验收
 
-适用分支 `port/upstream-096`。2026-12-25 尚未全部通过。下列复查项只在取得对应证据后勾选。分支、构建与发版步骤见[当前交接](history/HANDOVER_CURRENT.md)。
+适用分支 `port/upstream-096`。2026-12-30 核对时尚未全部通过。下列复查项只在取得对应证据后勾选。分支、构建与发版步骤见[当前交接](history/HANDOVER_CURRENT.md)。
 
 ## 测试版实测步骤
 
@@ -59,12 +59,12 @@ New-Item -ItemType Directory -Path $run | Out-Null
 
 ## 4. 发布包
 
-2026-12-20 已核对本机 `.dev/concord-dist/x/` 的两份缓存文件，SHA-256 与同目录 `dist.json` 一致。项目 `core/` 当时缺少这两个文件。缓存核对不代表打包成功。
+测试版与正式版由 GitHub Actions 编译打包，工作流会按 `dist.json` 核对内核文件。随包 Concord 为 `75f4014`，2026-12-30 核对本机 `.dev/concord-dist/75f4014/` 与其 `dist.json` 一致：
 
-| 文件 | 本次缓存 SHA-256 |
+| 文件 | SHA-256 |
 | --- | --- |
-| concord.exe | `36187959d44c34ec054798ba88c41b68bd86b016e50306bec3a7a87247cad26e` |
-| concord_tsnet.dll | `ab07f6e8aeb180d5536b9746154f07e42d439db9c992b7758249a682e665e577` |
+| concord.exe | `2b218016fb20b8e45b02c4385295ce0392f29b29448fc0402eb44980ca76da8d` |
+| concord_tsnet.dll | `b99a9485560d0e9bad27b25414873c3c8083c210e0736380b2b1d730ea70f21a` |
 
 - [ ] 在独立干净工作区按 [发布工作流](../.github/workflows/release.yml) 对照固定内核版本，重新校验清单并将成对文件放进 `core/`。核对 Inno Setup 6 和 EnableLoopback.exe。
 - [ ] 执行 [打包脚本](../scripts/package.ps1)。脚本会改写 `dist/package` 和同版本产物。检查安装程序、便携 ZIP、许可材料及 SHA256SUMS，解压后再核对两个内核文件。

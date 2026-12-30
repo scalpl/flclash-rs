@@ -15,9 +15,7 @@
 | 搜索 | `lib/common/search.dart`、`Proxy.searchFields` | 名称及类型的多关键词同时匹配；整组测试匹配当前搜索结果，测试目标按最终 URL / 节点去重 |
 | 三种布局的节点测速 | `card.dart:proxyDelayTest` | 测速回调包含节点所属组，列表中测试其它组也使用正确 URL；排队时吸收测速区域点击，避免落到卡片选择操作；离线控件禁用 |
 
-0.30.0 已接入节点右键加入共享本地池和 pinned 独立显示 / 上下文选择；节点实际使用与首选分别显示。基础自定义配置管线已接入，完整协议表单和整份导入仍缺，见 CONFIGURATION_PARITY.md。600ms 防抖、连接处理偏好及全局超时设置已在 0.11.0 补齐，HTTP 兼容边界见下文。
-
-MITM 的界面与协议在原仓库中存在，但该开源提交的 `core/method.go` 未注册 `mitm.*`，`core/common_test.go:mitmAbsent` 明确记录此核心未实现 MITM；`FEATURE_MITM` 默认关闭。用户已确认暂缓 MITM，不能把界面声明当作可复用的内核实现。
+0.30.0 已接入节点右键加入共享本地池和 pinned 独立显示 / 上下文选择；节点实际使用与首选分别显示。自定义配置、节点表单和整份导入均已接入，见 CONFIGURATION_PARITY.md。600ms 防抖、连接处理偏好及全局超时设置已在 0.11.0 补齐，HTTP 兼容边界见下文。
 
 策略组图标：按 `widgets/icon.dart` CommonTargetIcon 与 `views/proxies/list.dart` _GroupIcon，列表模式组标题在“色块”（6px 内边距）与“纯图标”样式下显示组的 `icon`，加载前或失败时显示首字符；远程图标由后台线程经本程序代理下载，按 192px 解码，磁盘缓存上限 64 MiB、单个 4 MiB，同一会话每个地址只请求一次；不支持 ICO。策略组表单的图标选择器与图标集见 FUNCTIONAL_PARITY.md。
 
