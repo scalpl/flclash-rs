@@ -1,4 +1,4 @@
-import { Press } from "focus.slint";
+import { MenuKeys, Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { GroupIcons, IconPicker } from "icons.slint";
@@ -372,7 +372,8 @@ component IconPickerPanel inherits Rectangle {
                         Text {x:0;y:62px;width:parent.width;height:18px * Appearance.text-scale;text:tile.label;font-size: 12px * Appearance.text-scale;color:Colors.muted;horizontal-alignment:center;overflow:elide;}
                         tile-touch:=Press {enabled:!root.busy && !IconPicker.preview;mouse-cursor:pointer;
                             clicked=>{root.chosen(tile.url);}
-                            pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && tile.recent {root.link-open=false;root.forget-label=tile.label;root.forget-url=tile.url;}}
+                            has-menu:tile.recent;menu(mx,my)=>{root.link-open=false;root.forget-label=tile.label;root.forget-url=tile.url;}
+                            pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && self.has-menu {self.menu(self.mouse-x,self.mouse-y);}}
                         }
                     }
                 }
@@ -439,7 +440,7 @@ export component FieldPage inherits Rectangle {
                 HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
                     Rectangle {horizontal-stretch:1;
                         VerticalLayout {spacing:4px;alignment:center;Label {text:item.key;font-weight:root.kind=="map" ? 600 : 400;}if root.kind=="map": Label {text:item.value;font-size: 12px * Appearance.text-scale;color:Colors.muted;}}
-                        Press {enabled:!root.busy;mouse-cursor:pointer;clicked=>{if root.picks!="" {root.picks=CustomPick.toggle(root.picks,item.index);} else {root.open-entry(item.index,item.key,item.value);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.picks=CustomPick.toggle(root.picks,item.index);}}}
+                        Press {enabled:!root.busy;mouse-cursor:pointer;clicked=>{if root.picks!="" {root.picks=CustomPick.toggle(root.picks,item.index);} else {root.open-entry(item.index,item.key,item.value);}}has-menu:true;menu(mx,my)=>{root.picks=CustomPick.toggle(root.picks,item.index);}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}}
                     }
                     if root.picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.picks,item.index) ? Colors.accent : Colors.muted;background:CustomPick.has(root.picks,item.index) ? Colors.accent : transparent;}}
                     if root.picks=="" && root.query=="" && FieldList.count(root.kind,root.text)>1: SortHandle {list:"field";title:item.key;index:item.index;count:FieldList.count(root.kind,root.text);step:(root.kind=="map" ? 66px : 52px);key:item.key+item.value;enabled:!root.busy;tint:Colors.muted;accent:Colors.accent;moved(to)=>{root.apply(FieldList.shift(root.kind,root.text,item.index,to));}}
@@ -819,7 +820,7 @@ export component ConfigurationView inherits Rectangle {
             HorizontalLayout {padding:10px;padding-left:16px;spacing:8px;
                 Rectangle {horizontal-stretch:1;
                     VerticalLayout {spacing:4px;alignment:center;Label {text:filter.label;font-weight:600;}Label {text:filter.regex;font-family:"Consolas";font-size: 12px * Appearance.text-scale;color:Colors.accent;}}
-                    Press {enabled:!root.busy;mouse-cursor:pointer;clicked=>{if root.filter-picks!="" {root.filter-picks=CustomPick.toggle(root.filter-picks,i);} else {root.filter-open(filter.label,filter.regex);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.filter-picks=CustomPick.toggle(root.filter-picks,i);}}}
+                    Press {enabled:!root.busy;mouse-cursor:pointer;clicked=>{if root.filter-picks!="" {root.filter-picks=CustomPick.toggle(root.filter-picks,i);} else {root.filter-open(filter.label,filter.regex);}}has-menu:true;menu(mx,my)=>{root.filter-picks=CustomPick.toggle(root.filter-picks,i);}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}}
                 }
                 if root.filter-picks=="": VerticalLayout {alignment:center;horizontal-stretch:0;HorizontalLayout {spacing:root.width<440px ? 0px : 8px;
                     IconButton {icon:@image-url("icons/edit-filled.svg");label:@tr("编辑");enabled:!root.busy;clicked=>{root.filter-open(filter.label,filter.regex);}}
@@ -862,7 +863,7 @@ export component ConfigurationView inherits Rectangle {
         if root.global-editor && root.global-rules.length==0: Label {text:@tr("暂无规则");color:Colors.muted;horizontal-alignment:center;}
         if root.global-editor && root.global-rules.length>0 && CustomPick.matching(root.global-rules,root.rules-query)==0: Label {text:@tr("没有匹配的结果");color:Colors.muted;horizontal-alignment:center;}
         if root.global-editor: Rectangle {z:1;vertical-stretch:1;sorted-4:=ListView {vertical-stretch:1;for rule[i] in root.global-rules: VerticalLayout {if RuleSearch.matches(rule.raw,root.rules-query): Rectangle {height:78px;Rectangle {y:DragSort.shift("global-rules",i);animate y {duration:DragSort.glide("global-rules",i);easing:ease-in-out;}height:parent.height;border-radius:18px;background:root.rule-pick-scope=="global" && CustomPick.has(root.rule-picks,rule.id) ? Colors.selected : Colors.side;
-                TouchArea {enabled:!root.busy;clicked=>{if root.rule-picks!="" && root.rule-pick-scope=="global" {root.rule-pick("global",rule.id);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.rule-pick("global",rule.id);}}}
+                Press {round:18px;mouse-cursor:default;enabled:!root.busy;clicked=>{if root.rule-picks!="" && root.rule-pick-scope=="global" {root.rule-pick("global",rule.id);}}has-menu:true;menu(mx,my)=>{root.rule-pick("global",rule.id);}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}}
                 HorizontalLayout {padding:10px;spacing:8px;
                     if root.rule-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : Colors.muted;background:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : transparent;}}
                     VerticalLayout {spacing:4px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:"→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.exit ? Colors.accent : Colors.muted;}}
@@ -905,7 +906,7 @@ export component ConfigurationView inherits Rectangle {
                 if root.rule-picks=="": IconButton {icon:@image-url("icons/add-filled.svg");label:@tr("添加");enabled:!root.busy;clicked=>{root.draft-scope="profile";root.draft-rule-id="";root.draft-action="DOMAIN";root.draft-content="";root.draft-target="DIRECT";root.draft-target-label="DIRECT";root.draft-exit=false;root.draft-new-exit=false;root.draft-exit-name="";root.draft-no-resolve=false;root.draft-src=false;root.present-rule-editor();}}
             }
             for rule[i] in root.rules: Rectangle {height:78px;Rectangle {y:DragSort.shift("rules",i);animate y {duration:DragSort.glide("rules",i);easing:ease-in-out;}height:parent.height;border-radius:18px;background:root.rule-pick-scope=="profile" && CustomPick.has(root.rule-picks,rule.id) ? Colors.selected : Colors.side;
-                TouchArea {enabled:!root.busy;clicked=>{if root.rule-picks!="" && root.rule-pick-scope=="profile" {root.rule-pick("profile",rule.id);}}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.rule-pick("profile",rule.id);}}}
+                Press {round:18px;mouse-cursor:default;enabled:!root.busy;clicked=>{if root.rule-picks!="" && root.rule-pick-scope=="profile" {root.rule-pick("profile",rule.id);}}has-menu:true;menu(mx,my)=>{root.rule-pick("profile",rule.id);}pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}}
                 HorizontalLayout {padding:10px;spacing:8px;
                     if root.rule-picks!="": Rectangle {width:20px;Rectangle {y:(parent.height - 20px)/2;width:20px;height:20px;border-radius:10px;border-width:2px;border-color:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : Colors.muted;background:CustomPick.has(root.rule-picks,rule.id) ? Colors.accent : transparent;}}
                     VerticalLayout {spacing:4px;horizontal-stretch:1;Label {text:rule.action+"  "+rule.content;font-weight:600;}Label {text:rule.invalid ? @tr("{} 是一个无效的策略", rule.target) : "→ "+rule.target+(rule.no-resolve ? " · no-resolve" : "")+(rule.src ? " · src" : "");font-size: 12px * Appearance.text-scale;color:rule.invalid ? #c85858 : rule.exit ? Colors.accent : Colors.muted;overflow:elide;}}
@@ -1003,7 +1004,8 @@ export component ConfigurationView inherits Rectangle {
             // selecting a click toggles the row.
             if root.pickable: Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:root.picks!="" ? pointer : default;
                 clicked=>{if root.picks!="" {root.picks=CustomPick.toggle(root.picks,item.key);}}
-                pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {root.picks=CustomPick.toggle(root.picks,item.key);}}
+                has-menu:true;menu(mx,my)=>{root.picks=CustomPick.toggle(root.picks,item.key);}
+                pointer-event(e)=>{if e.button==PointerEventButton.right && e.kind==PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}
             }
             // dialers.dart: a click opens the proxy's selection sheet.
             if root.custom-section=="dialers": Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.dialer-proxy=item.key;root.dialer-current=item.providers;root.dialer-token=item.token;root.dialer-options=DialerOptions.of(item.yaml);dialer-popup.show();}}
@@ -1210,7 +1212,7 @@ export component ConfigurationView inherits Rectangle {
     // Under its button, which sits below the overview.
     property <length> import-y:112px;
     title-menu:=PopupWindow {x:20px;y:62px;width:220px;height:104px;close-policy:close-on-click-outside;
-        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
+        MenuKeys {} Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
                 Rectangle {height:46px;border-radius:12px;background:rename-touch.has-hover ? Colors.side : transparent;
                     HorizontalLayout {padding-left:14px;spacing:10px;Image {source:@image-url("icons/edit.svg");width:18px;height:18px;y:(parent.height - self.height)/2;colorize:Colors.text;}Text {text:@tr("重命名");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}}
@@ -1245,7 +1247,7 @@ export component ConfigurationView inherits Rectangle {
         }
     }
     import-menu:=PopupWindow {x:max(8px,root.width - 236px);y:root.import-y;width:220px;height:104px;close-policy:close-on-click-outside;
-        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
+        MenuKeys {} Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
                 Rectangle {height:46px;border-radius:12px;background:url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}url-touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.import-url="";import-menu.close();root.presenting="import-url";}}}
                 Rectangle {height:46px;border-radius:12px;background:file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}file-touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.request("custom-import-file","",root.custom-base-token,"","");import-menu.close();}}}
@@ -1270,7 +1272,7 @@ export component ConfigurationView inherits Rectangle {
         }}
     }
     is-add-menu:=PopupWindow {x:max(8px,root.width - 236px);y:96px;width:220px;height:104px;close-policy:close-on-click-outside;
-        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
+        MenuKeys {} Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
                 Rectangle {height:46px;border-radius:12px;background:is-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}is-url-touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{is-add-menu.close();root.is-mode="import";root.is-id="";root.is-name="";root.is-url="";root.is-remote=true;root.is-visible=true;root.present-is-dialog();}}}
                 Rectangle {height:46px;border-radius:12px;background:is-file-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过文件导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}is-file-touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{is-add-menu.close();root.request("icon-set-import-file","","","","");}}}
@@ -1295,7 +1297,7 @@ export component ConfigurationView inherits Rectangle {
     }
     // providers.dart add menu: startFromScratch / importUrl / importFile.
     rs-add-menu:=PopupWindow {x:max(8px,root.width - 236px);y:96px;width:220px;height:150px;close-policy:close-on-click-outside;
-        Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
+        MenuKeys {} Rectangle {background:Colors.card;border-radius:16px;border-width:1px;border-color:Colors.side;drop-shadow-blur:12px;drop-shadow-color:#0000002a;
             VerticalLayout {padding:6px;
                 Rectangle {height:46px;border-radius:12px;background:rs-new-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("从零开始");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-new-touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{rs-add-menu.close();if root.tab=="scripts" {root.new-script();}else {root.rs-show-editor("","","",true,"");}}}}
                 Rectangle {height:46px;border-radius:12px;background:rs-url-touch.has-hover ? Colors.side : transparent;Text {x:14px;height:parent.height;text:@tr("通过URL导入");color:Colors.text;font-size: 14px * Appearance.text-scale;vertical-alignment:center;}rs-url-touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{rs-add-menu.close();root.rs-url-batch=false;root.rs-url-label="";root.rs-url="";root.rs-urls="";root.rs-url-visible=true;root.present-rs-url-popup();}}}

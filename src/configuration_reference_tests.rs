@@ -25,7 +25,7 @@ fn dependency_delete_preview_is_fresh_read_only_and_keeps_validation() {
         .iter()
         .map(|p| std::fs::read(h.fixture.0.dir.join(p)).unwrap())
         .collect();
-    let live = h.api.get(&["rules"]).unwrap();
+    let live = without_hits(h.api.get(&["rules"]).unwrap()["rules"].clone());
     h.command("custom-delete-preview", &[&row.key, &row.token, "ticket-1"]);
     let prompt = h.wait(|s| s.configuration_delete_revision > 0 || !s.error_message.is_empty());
     assert!(prompt.error_message.is_empty(), "{}", prompt.error_message);
@@ -36,7 +36,7 @@ fn dependency_delete_preview_is_fresh_read_only_and_keeps_validation() {
     assert!(prompt.configuration_delete[5].contains("fixture-3"));
     assert!(!prompt.configuration_delete[5].contains("fixture-1"));
     assert!(!prompt.configuration_delete[5].contains("fixture-2"));
-    assert_eq!(h.api.get(&["rules"]).unwrap(), live);
+    assert_eq!(without_hits(h.api.get(&["rules"]).unwrap()["rules"].clone()), live);
     for (path, bytes) in paths.iter().zip(&before) {
         assert_eq!(std::fs::read(h.fixture.0.dir.join(path)).unwrap(), *bytes);
     }
@@ -69,7 +69,7 @@ fn dependency_delete_preview_is_fresh_read_only_and_keeps_validation() {
         std::fs::read(h.fixture.0.dir.join("profiles/2.yaml")).unwrap(),
         before[0]
     );
-    assert_eq!(h.api.get(&["rules"]).unwrap(), live);
+    assert_eq!(without_hits(h.api.get(&["rules"]).unwrap()["rules"].clone()), live);
 }
 
 #[test]
@@ -428,7 +428,7 @@ sniffer:
         assert_eq!(value["sniffer"][key][0], "rule-set:Renamed");
     }
     assert_eq!(h.runtime()["rules"], value["rules"]);
-    let rules = h.api.get(&["rules"]).unwrap();
+    let rules = without_hits(h.api.get(&["rules"]).unwrap()["rules"].clone());
     assert!(rules.to_string().contains("Renamed"));
     h.fail("rule-set-options", &[&old.id, "Stale", "", &token]);
     let renamed = saved.settings.config_resources.rule_providers.iter().find(|p| p.label == "Renamed").unwrap().clone();
@@ -448,7 +448,7 @@ sniffer:
             std::fs::read(h.fixture.0.dir.join("runtime.yaml")).unwrap(),
             runtime
         );
-        assert_eq!(h.api.get(&["rules"]).unwrap(), rules);
+        assert_eq!(without_hits(h.api.get(&["rules"]).unwrap()["rules"].clone()), rules);
         drop(lock);
     }
     assert_eq!(crate::profile_ops::raw(&h.fixture.0, "2").unwrap(), raw);

@@ -3,7 +3,7 @@
 // requests_detail_pane.dart): a filter row, the conditions block, the
 // connections under the minute they opened, and the detail beside the list
 // from 392 + 496 px or in a side sheet below that.
-import { Press } from "focus.slint";
+import { MenuKeys, Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
@@ -536,11 +536,12 @@ export component ConnectionsView inherits Rectangle {
                         // RecordFeedView.onHover: new rows wait while the pointer rests on the list.
                         changed has-hover=>{root.event("hover",self.has-hover ? "1" : "0","");}
                         clicked=>{root.event("select",row.id,"");}
-                        pointer-event(e)=>{if root.menu && e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
+                        has-menu:root.menu;menu(mx,my)=>{
                             root.menu-id=row.id;root.menu-active=row.active;root.menu-host=row.has-host;root.menu-app=row.has-app;
-                            root.menu-x=min(root.width - 220px,self.absolute-position.x - root.absolute-position.x + self.mouse-x);
-                            root.menu-y=min(root.height - 200px,self.absolute-position.y - root.absolute-position.y + self.mouse-y);
-                            row-menu.show();}}
+                            root.menu-x=min(root.width - 220px,self.absolute-position.x - root.absolute-position.x + mx);
+                            root.menu-y=min(root.height - 200px,self.absolute-position.y - root.absolute-position.y + my);
+                            row-menu.show();}
+                        pointer-event(e)=>{if e.kind == PointerEventKind.down && e.button == PointerEventButton.right && self.has-menu {self.menu(self.mouse-x,self.mouse-y);}}
                     }
                     accessible-role:list-item;accessible-label:row.title + " " + row.primary;accessible-action-default=>{root.event("select",row.id,"");}
                 }
@@ -616,7 +617,7 @@ export component ConnectionsView inherits Rectangle {
         BannerLayer { }
     }
     status-menu := PopupWindow {x:status-button.x;y:list-column.y + 4px + 36px + 12px + 40px;width:220px;height:root.statuses.length * 40px + 16px;
-        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+        MenuKeys {} Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             VerticalLayout {padding:8px;
                 for s in root.statuses: MenuItem {label:s.label;detail:s.count;checked:s.key == root.status;ink:root.ink;muted:root.muted;hover:root.hover;
                     clicked=>{root.event("status",s.key,"");status-menu.close();}}
@@ -624,7 +625,7 @@ export component ConnectionsView inherits Rectangle {
         }
     }
     order-menu := PopupWindow {x:order-button.x;y:list-column.y + 4px + 36px + 12px + 40px;width:180px;height:root.orders.length * 40px + 16px;
-        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+        MenuKeys {} Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             VerticalLayout {padding:8px;
                 for o in root.orders: MenuItem {label:o.label;checked:o.key == root.order;ink:root.ink;muted:root.muted;hover:root.hover;
                     clicked=>{root.event("order",o.key,"");order-menu.close();}}
@@ -639,7 +640,7 @@ export component ConnectionsView inherits Rectangle {
     callback act(string, string); act(kind, id) => {detail-menu.close();row-menu.close();root.event(kind,id,"");}
     function open-detail-menu(x:length,y:length) {root.detail-menu-x=x;root.detail-menu-y=y;detail-menu.show();}
     detail-menu := PopupWindow {x:root.detail-menu-x - root.absolute-position.x - self.width + 36px;y:root.detail-menu-y - root.absolute-position.y + 40px;width:210px;height:detail-items.preferred-height;
-        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+        MenuKeys {} Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             detail-items := VerticalLayout {padding:8px;
                 if root.dns: MenuItem {label:@tr("复制域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy",root.selected-id);}}
                 if root.dns && root.dns-answers.length > 0: MenuItem {label:@tr("复制应答");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy-answers",root.selected-id);}}
@@ -651,7 +652,7 @@ export component ConnectionsView inherits Rectangle {
         }
     }
     row-menu := PopupWindow {x:root.menu-x;y:root.menu-y;width:210px;height:menu-items.preferred-height;
-        Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
+        MenuKeys {} Rectangle {background:root.card;border-radius:14px;border-width:1px;border-color:root.dark ? #ffffff1f : #0000001a;drop-shadow-blur:14px;drop-shadow-color:#0003;
             menu-items := VerticalLayout {padding:8px;
                 if root.dns: MenuItem {label:@tr("复制域名");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy",root.menu-id);}}
                 if root.dns && root.menu-app: MenuItem {label:@tr("复制应答");ink:root.ink;muted:root.muted;hover:root.hover;clicked=>{root.act("copy-answers",root.menu-id);}}

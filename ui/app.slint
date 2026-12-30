@@ -1,4 +1,4 @@
-import { KeyFocus, KeyTarget, Press } from "focus.slint";
+import { KeyFocus, KeyTarget, MenuKeys, Press } from "focus.slint";
 import { DockCell, ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { I18n } from "i18n.slint";
 import { Appearance, Theme } from "appearance.slint";
@@ -333,7 +333,8 @@ component ColorSwatch inherits Rectangle {
     Image {x:13px;y:13px;width:18px;height:18px;source:@image-url("icons/check-filled.svg");colorize:root.item.light-check ? white : black;opacity:root.item.selected ? 1 : 0;animate opacity {duration:200ms;}}
     touch := Press {mouse-cursor:pointer;
         clicked=>{root.pressed();}
-        pointer-event(e)=>{if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && root.item.key != "" {root.menu(self.mouse-x,self.mouse-y);}}
+        has-menu:root.item.key != "";menu(mx,my)=>{root.menu(mx,my);}
+        pointer-event(e)=>{if e.button == PointerEventButton.right && e.kind == PointerEventKind.up && self.has-menu {self.menu(self.mouse-x,self.mouse-y);}}
     }
 }
 // theme_preview.dart PreviewChoiceGroup's rows: a sketch, a label and a check.
@@ -474,7 +475,8 @@ component ProxyNode inherits Rectangle {
     accessible-role: button; accessible-label: root.entry.name + " " + root.entry.delay;
     accessible-action-default => { if !root.busy && root.selectable { root.choose(root.entry.name); } }
     touch := Press { round: parent.border-radius; enabled: !root.busy; mouse-cursor: pointer; clicked => { root.choose(root.entry.name); }
-        pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && (root.selectable || root.entry.importable){root.context-name=root.entry.name;root.context-selectable=root.selectable;root.context-importable=root.entry.importable;root.context-pin=root.entry.can-pin;root.context-chosen=root.entry.can-pin ? root.entry.pinned : root.entry.selected;node-context.show();}}
+        has-menu:(root.selectable || root.entry.importable);menu(mx,my)=>{root.context-name=root.entry.name;root.context-selectable=root.selectable;root.context-importable=root.entry.importable;root.context-pin=root.entry.can-pin;root.context-chosen=root.entry.can-pin ? root.entry.pinned : root.entry.selected;node-context.show();}
+        pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && self.has-menu {self.menu(self.mouse-x,self.mouse-y);}}
     }
     // Closing a menu takes its conditional and repeated rows with it, and what
     // such a row's handler does after that is lost: a callback out here goes on. Not a function,
@@ -482,7 +484,7 @@ component ProxyNode inherits Rectangle {
     callback choose-context; choose-context => {node-context.close();root.choose(root.context-name);}
     callback import-context; import-context => {node-context.close();ProxyCommands.import-node(root.context-name);}
     node-context:=PopupWindow {x:0px;y:24px;width:220px;height:16px+(root.context-selectable ? 44px : 0px)+(root.context-importable ? 44px : 0px);close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
+        MenuKeys {} Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
             if root.context-selectable: MenuRow {height:44px;has-submenu:false;label:(root.context-pin ? @tr("首选") : @tr("选择"))+(root.context-chosen ? " ✓" : "");clicked=>{root.choose-context();}}
             if root.context-importable: MenuRow {height:44px;has-submenu:false;label:@tr("添加到本地代理");clicked=>{root.import-context();}}
         }}
@@ -1104,13 +1106,13 @@ component DashboardTable inherits Rectangle {
     }
     property <length> menu-x;
     column-menu := PopupWindow {x:root.menu-x;y:root.head-height;width:180px;height:60px;
-        Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:@tr("重置列宽");has-submenu:false;clicked=>{root.event("reset-widths","",0);column-menu.close();}}}}
+        MenuKeys {} Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:@tr("重置列宽");has-submenu:false;clicked=>{root.event("reset-widths","",0);column-menu.close();}}}}
     }
     VerticalLayout {spacing:3px;
         Rectangle {height:root.head-height;border-radius:12px;background:Theme.dark ? #35353c : #efedf1;
             for col[i] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:root.head-height;
                 Text {x:8px;width:max(0px,parent.width - 16px);height:root.head-height;text:I18n.t(col.label)+col.mark;font-size: 12px * Appearance.text-scale;font-weight:600;color:Theme.muted;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
-                if root.interactive: Press {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}}}
+                if root.interactive: Press {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,0);}has-menu:true;menu(mx,my)=>{root.menu-x=max(0px,min(root.width - 180px,col.left*1px));column-menu.show();}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {self.menu(self.mouse-x,self.mouse-y);}}}
             }
             for col[i] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:root.head-height;visible:root.interactive && i<root.columns.length - 1;
                 TouchArea {mouse-cursor:ew-resize;property <length> press-x;
@@ -1154,7 +1156,7 @@ component RequestRecords inherits Rectangle {
     property <length> context-x;
     property <length> context-y;
     context-menu := PopupWindow { x:root.context-x; y:root.context-y; width:216px; height:root.live ? 148px : 104px;
-        Rectangle {x:0px;y:0px;width:216px;height:16px+(root.context-host ? 44px : 0px)+(root.context-destination ? 44px : 0px)+(root.live ? 44px : 0px); background:Theme.card; border-radius:16px; border-width:1px; border-color:Theme.border;
+        MenuKeys {} Rectangle {x:0px;y:0px;width:216px;height:16px+(root.context-host ? 44px : 0px)+(root.context-destination ? 44px : 0px)+(root.live ? 44px : 0px); background:Theme.card; border-radius:16px; border-width:1px; border-color:Theme.border;
             VerticalLayout {padding:8px;spacing:0px;
                 if root.context-host: MenuRow {height:44px;label:@tr("复制主机");has-submenu:false;clicked=>{root.event("copy-host",root.context-id,"",0);context-menu.close();}}
                 if root.context-destination: MenuRow {height:44px;label:@tr("复制目标地址");has-submenu:false;clicked=>{root.event("copy-destination",root.context-id,"",0);context-menu.close();}}
@@ -1162,12 +1164,12 @@ component RequestRecords inherits Rectangle {
             }
         }
     }
-    column-menu := PopupWindow {x:root.context-x;y:32px;width:208px;height:60px;Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:@tr("重置列宽");has-submenu:false;clicked=>{root.event("reset-widths","","",0);column-menu.close();}}}}}
+    column-menu := PopupWindow {x:root.context-x;y:32px;width:208px;height:60px;MenuKeys {}Rectangle {background:Theme.card;border-radius:16px;VerticalLayout {padding:8px;MenuRow {height:44px;label:@tr("重置列宽");has-submenu:false;clicked=>{root.event("reset-widths","","",0);column-menu.close();}}}}}
     Rectangle {x:0px;y:0px;width:root.width;height:root.height;
         if root.table: Rectangle {x:0px;y:0px;width:root.width;height:32px;border-radius:8px;background:Theme.card;
             for col[index] in root.columns: Rectangle {x:col.left*1px;width:col.size*1px;height:32px;
                 Text {x:0px;width:parent.width - 8px;height:parent.height;text:I18n.t(col.label)+col.mark;color:Theme.muted;font-size: 12px * Appearance.text-scale;font-weight:600;vertical-alignment:center;horizontal-alignment:col.numeric ? right : left;overflow:elide;}
-                Press {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,"",0);}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-x=min(root.width - 208px,col.left*1px);column-menu.show();}}}
+                Press {mouse-cursor:pointer;clicked=>{root.event("sort",col.id,"",0);}has-menu:true;menu(mx,my)=>{root.context-x=min(root.width - 208px,col.left*1px);column-menu.show();}pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right {self.menu(self.mouse-x,self.mouse-y);}}}
             }
             for col[index] in root.columns: Rectangle {x:(col.left+col.size)*1px - 6px;width:12px;height:32px;
                 if index<root.columns.length - 1: TouchArea {property <length> press-x; mouse-cursor:ew-resize;
@@ -1181,7 +1183,8 @@ component RequestRecords inherits Rectangle {
             for row[index] in root.rows: Rectangle {height:row.extent*1px + (index==root.rows.length - 1 ? Sheets.foot : 0px);
                 Rectangle {y:0px;height:row.extent*1px - (root.table ? 0px : 8px);border-radius:root.table ? 8px : 24px;background:row.group ? transparent : touch.has-hover ? Theme.selected : !root.table || row.striped ? Theme.card : transparent;
                     touch := Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.event(row.group ? "collapse" : "detail",row.group ? row.group-key : row.id,"",0);}
-                        pointer-event(e)=>{if !row.group && e.kind==PointerEventKind.down && e.button==PointerEventButton.right {root.context-id=row.id;root.context-host=row.has-host;root.context-destination=row.has-destination;root.context-x=min(root.width - 216px,max(0px,self.mouse-x));root.context-y=max(0px,min(root.height - 148px,row.position*1px + records.content-y + records.y + self.mouse-y));context-menu.show();}}
+                        has-menu:!row.group;menu(mx,my)=>{root.context-id=row.id;root.context-host=row.has-host;root.context-destination=row.has-destination;root.context-x=min(root.width - 216px,max(0px,mx));root.context-y=max(0px,min(root.height - 148px,row.position*1px + records.content-y + records.y + my));context-menu.show();}
+                        pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.right && self.has-menu {self.menu(self.mouse-x,self.mouse-y);}}
                     }
                     if row.group: HorizontalLayout {padding-left:8px;padding-right:8px;spacing:8px;Caption {text:row.collapsed ? "▸" : "▾";vertical-alignment:center;}NameLabel {text:row.group-label;weight:600;}Caption {text:row.count;vertical-alignment:center;}}
                     if !row.group && root.table: Rectangle {
@@ -2250,7 +2253,7 @@ export component AppWindow inherits Window {
     }
     // _ColorSwatch.menuItems.
     theme-swatch-menu := PopupWindow { x: min(root.theme-menu-x, root.width - 196px); y: min(root.theme-menu-y, root.height - 108px); width: 180px; height: 96px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003;
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003;
             VerticalLayout { padding-top: 4px; padding-bottom: 4px;
                 MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { theme-swatch-menu.close(); root.theme-open-color(root.theme-menu-hex, root.theme-menu-hex); } }
                 MenuRow { height: 44px; label: @tr("删除"); danger: true; has-submenu: false; clicked => { theme-swatch-menu.close(); root.theme-confirm = "delete"; theme-confirm-popup.show(); } }
@@ -2259,7 +2262,7 @@ export component AppWindow inherits Window {
     }
     // user_agents.dart _buildMenuItems: 编辑 / 删除.
     ua-menu := PopupWindow { x: max(16px, root.width - 236px); y: min(root.ua-menu-y, root.height - 120px); width: 180px; height: 104px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 14px; drop-shadow-color: #0003;
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 14px; drop-shadow-color: #0003;
             VerticalLayout { padding: 8px;
                 MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { ua-menu.close(); root.ua-edit-value = root.ua-edit-old; root.ua-error = ""; root.open-ua-entry(); } }
                 MenuRow { height: 44px; label: @tr("删除"); danger: true; has-submenu: false; clicked => { ua-menu.close(); ua-delete.show(); } }
@@ -2322,7 +2325,7 @@ export component AppWindow inherits Window {
         width: min(240px, root.width - 48px);
         height: 16px + 5 * root.option-step;
         close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             for option in ["500 ms", "1000 ms", "2000 ms", "5000 ms", "8000 ms"]: MenuRow {
                 height: root.option-step; border-radius: 12px; label: I18n.t(option); has-submenu: false; detail: option == root.delay-timeout ? "✓" : "";
@@ -2333,7 +2336,7 @@ export component AppWindow inherits Window {
     // ListItem.options of ColorStyle.
     callback pick-color-style(string); pick-color-style(key) => { theme-style-popup.close(); root.tool-action("appearance", "color-style", key, "", ""); }
     theme-style-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(320px, root.width - 32px); height: 16px + 4 * 48px + 40px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             HorizontalLayout { height: 40px; padding-left: 14px; Text { text: @tr("配色风格"); color: Theme.text; font-size: 16px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
             for style in [{key: "vivid", label: @tr("鲜明")}, {key: "tinted", label: @tr("氛围")}, {key: "soft", label: @tr("柔和")}, {key: "monochrome", label: @tr("单色")}]: MenuRow {
@@ -2902,7 +2905,7 @@ export component AppWindow inherits Window {
                     // _buildMenuItems: the HTTP capture section while decryption is on,
                     // then the segment's own item.
                     request-menu := PopupWindow {x:-236px;y:48px;width:280px;height:menu-body.preferred-height;close-policy:close-on-click-outside;
-                        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                        MenuKeys {} Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                             menu-body := VerticalLayout {padding:8px;
                                 if root.mitm-enabled: Text {text:@tr("抓包");color:Theme.muted;font-size: 12px * Appearance.text-scale;height:28px;vertical-alignment:center;x:14px;}
                                 if root.mitm-enabled: MenuRow {height:52px;label:@tr("开启");has-submenu:false;detail:root.mitm-capture ? "✓" : @tr("仅保存在内存中");
@@ -2929,7 +2932,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     request-group-menu := PopupWindow {x:-236px;y:48px;width:280px;height:group-body.preferred-height;close-policy:close-on-click-outside;
-                        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                        MenuKeys {} Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                             group-body := VerticalLayout {padding:8px;
                                 MenuRow {height:44px;label:@tr("‹ 分类");has-submenu:false;clicked=>{request-menu.show();}}
                                 for group in [{name:@tr("无"),value:""},{name:@tr("应用"),value:"app"},{name:@tr("主机"),value:"host"},{name:@tr("规则"),value:"rule"},{name:@tr("出口"),value:"exit"}]: MenuRow {height:40px;label:group.name;has-submenu:false;detail:root.request-grouping==group.value ? "✓" : "";
@@ -2939,7 +2942,7 @@ export component AppWindow inherits Window {
                     }
                     // The capture limit's sub-menu.
                     capture-limit-menu := PopupWindow {x:-236px;y:48px;width:280px;height:limit-body.preferred-height;close-policy:close-on-click-outside;
-                        Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                        MenuKeys {} Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                             limit-body := VerticalLayout {padding:8px;
                                 MenuRow {height:44px;label:@tr("‹ 最多记录条数");has-submenu:false;clicked=>{request-menu.show();}}
                                 for option in root.mitm-capture-options: MenuRow {height:40px;label:option;has-submenu:false;detail:option == root.mitm-capture-entries ? "✓" : "";
@@ -2955,7 +2958,7 @@ export component AppWindow inherits Window {
                     // logs.dart _buildMenuItems: 导出日志, then 日志级别's options.
                     IconAction {icon:@image-url("icons/ellipsis-filled.svg");label:@tr("更多");clicked=>{log-menu.show();}
                         log-menu := PopupWindow {x:-236px;y:42px;width:280px;height:log-menu-body.preferred-height;close-policy:close-on-click-outside;
-                            Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                            MenuKeys {} Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                                 log-menu-body := VerticalLayout {padding:8px;
                                     MenuRow {height:44px;label:@tr("导出日志");has-submenu:false;clicked=>{log-menu.close();root.log-event("export","");}}
                                     MenuRow {height:44px;label:@tr("日志级别");detail:root.log-level;clicked=>{log-level-menu.show();}}
@@ -2963,7 +2966,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         log-level-menu := PopupWindow {x:-236px;y:42px;width:280px;height:log-level-body.preferred-height;close-policy:close-on-click-outside;
-                            Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                            MenuKeys {} Rectangle {background:Theme.card;border-radius:18px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                                 log-level-body := VerticalLayout {padding:8px;
                                     MenuRow {height:44px;label:@tr("‹ 日志级别");has-submenu:false;clicked=>{log-menu.show();}}
                                     for option in ["debug", "info", "warning", "error", "silent"]: MenuRow {height:40px;label:option;has-submenu:false;detail:option == root.log-level ? "✓" : "";
@@ -2987,7 +2990,7 @@ export component AppWindow inherits Window {
                     Image { source: @image-url("icons/ellipsis.svg"); colorize: Theme.text; width: 24px; height: 24px; x: 10px; y: 10px; }
                     proxy-menu := PopupWindow { x: -216px; y: 48px; width: 260px; height: root.proxy-menu-section == "" ? (root.proxy-layout == "列表" || root.proxy-layout == "标签页" ? 281px : 237px) : 188px;
                         close-policy: close-on-click-outside;
-                        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border;
+                        MenuKeys {} Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border;
                             VerticalLayout { padding: 8px; spacing: 0px;
                                 if root.proxy-menu-section == "": VerticalLayout { spacing: 0px;
                                     if root.proxy-layout == "标签页": MenuRow { height: 44px; has-submenu: false; label: @tr("滚动到已选"); clicked => { root.tool-action("proxy-locate", "", "", "", ""); proxy-menu.close(); } }
@@ -3214,8 +3217,8 @@ export component AppWindow inherits Window {
                         // Beside the badge, in place of the last update's time.
                         property <bool> more-shown:card-touch.has-hover || (KeyFocus.by-key && (card-touch.focused || more-keys.has-focus));
                         property <length> more-x:self.width - (profile.active ? 78px : 46px);
-                        card-touch := Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;has-menu:true;clicked=>{root.profile-action(profile.id,"apply");}menu=>{root.profile-menu-more=false;profile-actions.show();}
-                            pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.profile-menu-more=false;profile-actions.show();}}
+                        card-touch := Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;has-menu:true;clicked=>{root.profile-action(profile.id,"apply");}menu(mx,my)=>{root.profile-menu-more=false;profile-actions.show();}
+                            pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {self.menu(self.mouse-x,self.mouse-y);}}
                         }
                         VerticalLayout {x:16px;y:11px;width:parent.width - (profile.active ? 150px : 124px);height:42px;spacing:4px;
                             HorizontalLayout {spacing:8px;
@@ -3233,11 +3236,11 @@ export component AppWindow inherits Window {
                         // right enters the button, which shows for the keys too.
                         if profile-card.more-shown: IconAction {x:profile-card.more-x;y:16px;width:32px;height:32px;focusable:false;icon:@image-url("icons/ellipsis-filled.svg");label:@tr("配置操作（也可右键）");clicked=>{root.profile-menu-more=false;profile-actions.show();}}
                         more-keys := KeyTarget {focus-on-tab-navigation:false;enabled:!root.busy;x:profile-card.more-x;y:16px;width:32px;height:32px;has-menu:true;
-                            pressed=>{root.profile-menu-more=false;profile-actions.show();}menu=>{root.profile-menu-more=false;profile-actions.show();}
+                            pressed=>{root.profile-menu-more=false;profile-actions.show();}menu(mx,my)=>{root.profile-menu-more=false;profile-actions.show();}
                         }
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
                             Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;
-                                menu-keys := FocusScope {focus-on-tab-navigation:false;init=>{self.focus();}key-pressed(event)=>{return KeyFocus.arrow(event.text) ? accept : reject;}}
+                                menu-keys := MenuKeys {}
                                 VerticalLayout {padding:8px;spacing:0px;
                                 if !root.profile-menu-more: VerticalLayout {spacing:0px;
                                     MenuRow {height:44px;label:@tr("编辑");has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-form(profile);profile-actions.close();}}}
@@ -3304,7 +3307,7 @@ export component AppWindow inherits Window {
                         }
                         Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{feed-menu.show();}}
                         feed-menu := PopupWindow {y:40px;width:180px;height:104px;close-policy:close-on-click-outside;
-                            Rectangle {background:Theme.card;border-radius:16px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
+                            MenuKeys {} Rectangle {background:Theme.card;border-radius:16px;border-width:1px;border-color:Theme.border;drop-shadow-blur:14px;drop-shadow-color:#0003;
                                 VerticalLayout {padding:8px;
                                     for feed in [{name:@tr("运行中"),value:"live"},{name:@tr("最近请求"),value:"recent"}]: MenuRow {height:44px;label:feed.name;has-submenu:false;detail:(root.page==15)==(feed.value=="recent") ? "✓" : "";
                                         clicked=>{root.request-event("feed",feed.value,"",0);feed-menu.close();}}
@@ -3742,7 +3745,8 @@ export component AppWindow inherits Window {
                             }
                             ua-touch := Press { round: parent.border-radius; enabled: !root.ua-sorting; width: parent.width - 56px; x: 0px; mouse-cursor: pointer;
                                 clicked => { root.tool-action("requests","select",ua,"",""); }
-                                pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.ua-edit-old = ua; root.ua-menu-y = self.absolute-position.y + self.mouse-y - root.absolute-position.y; ua-menu.show(); } }
+                                has-menu:true;menu(mx,my)=>{ root.ua-edit-old = ua; root.ua-menu-y = self.absolute-position.y + my - root.absolute-position.y; ua-menu.show(); }
+                                pointer-event(event)=>{if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}
                             }
                         }
                     }
@@ -3877,11 +3881,12 @@ export component AppWindow inherits Window {
                     } }
                     for row in root.resource-rows: VerticalLayout { spacing: 10px;
                         if row.section != "": Heading { text: I18n.t(row.section); }
-                        resource := Rectangle { height: 64px * max(1, Appearance.text-scale); border-radius: 18px; background: resource-touch.has-hover ? Theme.selected : Theme.card;
+                        resource := Rectangle { property <length> menu-x; height: 64px * max(1, Appearance.text-scale); border-radius: 18px; background: resource-touch.has-hover ? Theme.selected : Theme.card;
                             accessible-role: button; accessible-label: row.title;
                             resource-touch := Press { round: parent.border-radius; mouse-cursor: row.editable ? pointer : default;
                                 clicked => { if row.editable && !root.busy { root.ask-general-input("geo-url:" + row.title, row.title, row.url, row.id); } }
-                                pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { resource-menu.show(); } }
+                                has-menu:true;menu(mx,my)=>{ resource.menu-x = mx; resource-menu.show(); }
+                                pointer-event(e)=>{if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {self.menu(self.mouse-x,self.mouse-y);}}
                             }
                             HorizontalLayout { padding-left: 22px; padding-right: 18px; spacing: 12px;
                                 VerticalLayout { alignment: center; spacing: 3px; horizontal-stretch: 1; min-width: 0px;
@@ -3896,8 +3901,8 @@ export component AppWindow inherits Window {
                             // Callbacks, as in ProxyNode: closing the menu takes its rows with it.
                             callback act(string, string); act(kind, value) => { resource-menu.close(); root.tool-action(kind, value, "", "", ""); }
                             callback edit(string, string, string, string); edit(kind, title, url, id) => { resource-menu.close(); root.ask-general-input(kind, title, url, id); }
-                            resource-menu := PopupWindow { x: min(resource-touch.mouse-x, resource.width - 200px); y: 28px; width: 200px; height: resource-menu-body.preferred-height; close-policy: close-on-click-outside;
-                                Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; resource-menu-body := VerticalLayout { padding: 8px;
+                            resource-menu := PopupWindow { x: min(resource.menu-x, resource.width - 200px); y: 28px; width: 200px; height: resource-menu-body.preferred-height; close-policy: close-on-click-outside;
+                                MenuKeys {} Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; resource-menu-body := VerticalLayout { padding: 8px;
                                     if !row.updating: MenuRow { height: 44px; label: @tr("同步"); has-submenu: false; clicked => { resource.act("update-resource", row.id); } }
                                     if row.editable: MenuRow { height: 44px; label: @tr("编辑"); has-submenu: false; clicked => { resource.edit("geo-url:" + row.title, row.title, row.url, row.id); } }
                                     if row.url != "": MenuRow { height: 44px; label: @tr("复制链接"); has-submenu: false; clicked => { resource.act("copy-link", row.url); } }
@@ -4161,7 +4166,7 @@ export component AppWindow inherits Window {
                     if root.mitm-host-selected == 0 && root.mitm-host-count > 1 && root.mitm-host-query == "": IconAction { y: 2px; icon: root.mitm-host-sorting ? @image-url("icons/sort-done-filled.svg") : @image-url("icons/sort-filled.svg"); label: @tr("排序"); tonal: !root.mitm-host-sorting; clicked => { root.mitm-host-sorting = !root.mitm-host-sorting; } }
                     if root.mitm-host-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add-filled.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { host-add-menu.show(); }
                         host-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
-                            Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
+                            MenuKeys {} Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
                                 MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { host-add-menu.close(); root.mitm-host-edit-index = -1; root.mitm-host-edit-value = ""; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
                                 MenuRow { height: 44px; label: @tr("快速编辑"); has-submenu: false; clicked => { host-add-menu.close(); root.mitm-host-quick-text = root.mitm-hosts; root.open-mitm-host-quick(); } }
                             } }
@@ -4190,7 +4195,8 @@ export component AppWindow inherits Window {
                             }
                             host-touch := Press { round: parent.border-radius; enabled: !host-row.head && (row.kind != "" || !root.mitm-host-sorting || root.mitm-host-selected > 0); width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if row.kind != "" { root.mitm-line-title = row.module; root.mitm-line-text = row.kind == "unread" ? "" : row.text; root.mitm-line-issue = row.issue; root.open-mitm-line(); } else if root.mitm-host-selected > 0 { root.mitm-host("toggle", row.index, ""); } else { root.mitm-host-edit-index = row.index; root.mitm-host-edit-value = row.text; root.mitm-host-error = ""; root.open-mitm-host-entry(); } }
-                                pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up && row.kind == "" { root.mitm-host("toggle", row.index, ""); } }
+                                has-menu:row.kind == "";menu(mx,my)=>{ root.mitm-host("toggle", row.index, ""); }
+                                pointer-event(event)=>{if event.button == PointerEventButton.right && event.kind == PointerEventKind.up && self.has-menu {self.menu(self.mouse-x,self.mouse-y);}}
                             }
                         }
                     }
@@ -4206,7 +4212,7 @@ export component AppWindow inherits Window {
                     if root.hosts-selected == 0 && root.hosts-count > 1 && root.hosts-query == "": IconAction { y: 2px; icon: root.hosts-sorting ? @image-url("icons/sort-done-filled.svg") : @image-url("icons/sort-filled.svg"); label: @tr("排序"); tonal: !root.hosts-sorting; clicked => { root.hosts-sorting = !root.hosts-sorting; } }
                     if root.hosts-selected == 0: IconAction { y: 2px; icon: @image-url("icons/add-filled.svg"); label: @tr("添加"); enabled: !root.busy; clicked => { hosts-add-menu.show(); }
                         hosts-add-menu := PopupWindow { x: -144px; y: 42px; width: 180px; height: 104px; close-policy: close-on-click-outside;
-                            Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
+                            MenuKeys {} Rectangle { background: Theme.card; border-radius: 16px; border-width: 1px; border-color: Theme.border; VerticalLayout { padding: 8px;
                                 MenuRow { height: 44px; label: @tr("添加"); has-submenu: false; clicked => { hosts-add-menu.close(); root.hosts-edit-index = -1; root.hosts-edit-key = ""; root.hosts-edit-value = ""; root.hosts-error = ""; root.open-hosts-entry(); } }
                                 MenuRow { height: 44px; label: @tr("快速编辑"); has-submenu: false; clicked => { hosts-add-menu.close(); root.hosts-quick-text = root.hosts("text", "", ""); root.hosts-quick-error = ""; root.open-hosts-quick(); } }
                             } }
@@ -4231,7 +4237,8 @@ export component AppWindow inherits Window {
                             }
                             hosts-touch := Press { round: parent.border-radius; enabled: !root.hosts-sorting || root.hosts-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.hosts-selected > 0 { root.hosts("toggle", row.index, ""); } else { root.hosts-edit-index = row.index; root.hosts-edit-key = row.key; root.hosts-edit-value = row.value; root.hosts-error = ""; root.open-hosts-entry(); } }
-                                pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.hosts("toggle", row.index, ""); } }
+                                has-menu:true;menu(mx,my)=>{ root.hosts("toggle", row.index, ""); }
+                                pointer-event(event)=>{if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}
                             }
                         }
                     }
@@ -4272,7 +4279,8 @@ export component AppWindow inherits Window {
                             od-touch := Press { round: parent.border-radius; enabled: !root.on-demand-sorting || root.on-demand-selected > 0; width: parent.width; x: 0px; mouse-cursor: pointer;
                                 clicked => { if root.on-demand-selected > 0 { root.on-demand("toggle", row.index, ""); } else { root.on-demand-edit-old = row.text; root.on-demand-edit-value = row.text; root.on-demand-error = ""; root.open-on-demand-entry(); } }
                                 // SelectedDecorationListItem's long press: a right click here.
-                                pointer-event(event) => { if event.button == PointerEventButton.right && event.kind == PointerEventKind.up { root.on-demand("toggle", row.index, ""); } }
+                                has-menu:true;menu(mx,my)=>{ root.on-demand("toggle", row.index, ""); }
+                                pointer-event(event)=>{if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {self.menu(self.mouse-x,self.mouse-y);}}
                             }
                         }
                     }
@@ -4475,7 +4483,7 @@ export component AppWindow inherits Window {
         }}
     }
     mitm-export-menu:=PopupWindow {x:max(12px,min(root.width - self.width - 12px,root.mitm-menu-x));y:max(12px,min(root.height - self.height - 12px,root.mitm-menu-y));width:280px;height:16px + 44px*(5+(root.mitm-menu-response ? 1 : 0)+(root.mitm-menu-body ? 1 : 0)+(root.mitm-menu-map-local ? 1 : 0));close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:20px;VerticalLayout {padding:8px;spacing:0px;
+        MenuKeys {} Rectangle {background:Theme.card;border-radius:20px;VerticalLayout {padding:8px;spacing:0px;
             MenuRow {height:44px;label:@tr("复制链接");has-submenu:false;clicked=>{root.mitm-export-request("link");}}
             MenuRow {height:44px;label:@tr("复制为 cURL");has-submenu:false;clicked=>{root.mitm-export-request("curl");}}
             MenuRow {height:44px;label:@tr("复制请求");has-submenu:false;clicked=>{root.mitm-export-request("request");}}
@@ -4487,7 +4495,7 @@ export component AppWindow inherits Window {
         }}
     }
     mitm-rule-targets:=PopupWindow {x:max(20px,root.width - 350px);y:100px;width:min(320px,root.width - 40px);height:min(root.height - 160px,68px+44px*root.mitm-local-module-rows.length);close-policy:close-on-click-outside;
-        Card {VerticalLayout {padding:8px;spacing:0px;
+        Card {MenuKeys {}VerticalLayout {padding:8px;spacing:0px;
             MenuRow {height:44px;label:@tr("新建模块");has-submenu:false;clicked=>{root.mitm-rule-target-chosen("");}}
             if root.mitm-local-module-rows.length>0: ScrollView {VerticalLayout {spacing:0px;for row in root.mitm-local-module-rows: MenuRow {height:44px;label:row.name;has-submenu:false;
                 clicked=>{root.mitm-rule-target-chosen(row.id);}
@@ -4508,7 +4516,7 @@ export component AppWindow inherits Window {
     // _TailnetProxy._choose: direct, then the profile's groups and nodes.
     callback pick-tailnet-proxy(string); pick-tailnet-proxy(name) => { tailnet-proxy-popup.close(); if name != root.tailnet-proxy { root.tailnet-change("proxy", name, false, false); } }
     tailnet-proxy-popup := PopupWindow { x: (root.width - self.width) / 2; y: 80px; width: min(420px, root.width - 40px); height: min(root.height - 160px, tailnet-proxy-list.preferred-height + 72px); close-policy: close-on-click-outside;
-        Card { VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
+        Card { MenuKeys {} VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
             HorizontalLayout { padding-left: 22px; padding-right: 22px; Heading { text: @tr("前置代理"); } }
             ScrollView { horizontal-scrollbar-policy: always-off; tailnet-proxy-list := VerticalLayout {
                 MenuRow { label: @tr("直连"); detail: root.tailnet-proxy == "" ? "✓" : ""; has-submenu: false; clicked => { root.pick-tailnet-proxy(""); } }
@@ -4522,7 +4530,7 @@ export component AppWindow inherits Window {
     // _ExitNodeItem's options: 不使用, then each device offering itself.
     callback pick-tailnet-exit(string); pick-tailnet-exit(id) => { tailnet-exit-popup.close(); if id != root.tailnet-exit-current || root.tailnet-exit-mismatch { root.tool-action("tailscale", "exit", id, "", ""); } }
     tailnet-exit-popup := PopupWindow { x: (root.width - self.width) / 2; y: 80px; width: min(420px, root.width - 40px); height: min(root.height - 160px, tailnet-exit-list.preferred-height + 72px); close-policy: close-on-click-outside;
-        Card { VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
+        Card { MenuKeys {} VerticalLayout { padding-top: 16px; padding-bottom: 8px; spacing: 6px;
             HorizontalLayout { padding-left: 22px; padding-right: 22px; Heading { text: @tr("出口节点"); } }
             ScrollView { horizontal-scrollbar-policy: always-off; tailnet-exit-list := VerticalLayout {
                 for row in root.tailnet-exit-options: MenuRow { label: row.title; detail: row.id == root.tailnet-exit-current ? "✓" : ""; has-submenu: false;
@@ -4671,7 +4679,7 @@ export component AppWindow inherits Window {
         // Material ScrollView reserves 12px even with horizontal scrolling off.
         height: min(28px + 8 * root.option-step, root.height - 24px);
         close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             ScrollView { horizontal-scrollbar-policy: always-off; content-width: self.visible-width;
                 VerticalLayout { alignment: start;
@@ -4691,7 +4699,7 @@ export component AppWindow inherits Window {
         x: root.width - self.width - 36px;
         y: root.channel-anchor <= 0px ? (root.height - self.height) / 2 : clamp(root.channel-anchor - self.height / 2, 12px, root.height - self.height - 12px);
         width: min(240px, root.width - 48px); height: 16px + 2 * root.option-step; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             for option[i] in ["正式版", "预览版"]: MenuRow { height: root.option-step; border-radius: 12px; label: I18n.t(option); has-submenu: false; detail: (i == 1) == (root.update-channel == "pre") ? "✓" : "";
                 clicked => { root.tool-action("update-channel", i == 1 ? "pre" : "stable", "", "", ""); update-channel-popup.close(); }
@@ -4719,7 +4727,7 @@ export component AppWindow inherits Window {
     // backup_and_restore.dart RestoreOptionsDialog: 仅恢复配置文件 or 恢复所有数据.
     callback restore(string); restore(scope) => { restore-option-popup.close(); if root.restore-target == "dav" { root.tool-action("dav-restore", scope, "", "", ""); } else { root.tool-action("choose-backup", "open", scope, "", ""); } }
     restore-option-popup := PopupWindow { x: (root.width - self.width) / 2; y: (root.height - self.height) / 2; width: min(360px, root.width - 32px); height: 16px + 2 * 52px + 56px; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 28px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 28px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px; padding-top: 16px;
             HorizontalLayout { height: 40px; padding-left: 16px; Text { text: @tr("恢复"); color: Theme.text; font-size: 18px * Appearance.text-scale; font-weight: 600; vertical-alignment: center; } }
             for option[i] in ["仅恢复配置文件", "恢复所有数据"]: MenuRow { height: 52px; label: I18n.t(option); has-submenu: false;
@@ -4734,7 +4742,7 @@ export component AppWindow inherits Window {
         x: root.width - self.width - 36px;
         y: root.restore-anchor <= 0px ? (root.height - self.height) / 2 : clamp(root.restore-anchor - self.height / 2, 12px, root.height - self.height - 12px);
         width: min(240px, root.width - 48px); height: 16px + 2 * root.option-step; close-policy: close-on-click-outside;
-        Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
+        MenuKeys {} Rectangle { background: Theme.card; border-radius: 20px; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 16px; drop-shadow-color: #0003; }
         VerticalLayout { padding: 8px;
             for option[i] in ["兼容", "覆盖"]: MenuRow { height: root.option-step; border-radius: 12px; label: I18n.t(option); has-submenu: false; detail: (i == 1) == (root.restore-strategy == "override") ? "✓" : "";
                 clicked => { root.tool-action("restore-strategy", i == 1 ? "override" : "compatible", "", "", ""); restore-strategy-popup.close(); }
@@ -5058,7 +5066,7 @@ export component AppWindow inherits Window {
     }
     // add.dart AddProfileMenu. A menu closes before the dialog it opens shows.
     profile-add-menu := PopupWindow {x:root.width - 236px;y:76px;width:220px;height:216px;close-policy:close-on-click-outside;
-        Rectangle {background:Theme.card;border-radius:22px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;alignment:start;
+        MenuKeys {} Rectangle {background:Theme.card;border-radius:22px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;alignment:start;
             MenuRow {height:46px;label:@tr("二维码");has-submenu:false;clicked=>{root.pending-profile-popup="add-qr";profile-add-menu.close();}}
             MenuRow {height:46px;label:@tr("文件");has-submenu:false;clicked=>{root.pending-profile-popup="add-file";profile-add-menu.close();}}
             MenuRow {height:46px;label:@tr("链接");has-submenu:false;clicked=>{root.pending-profile-popup="add-link";profile-add-menu.close();}}

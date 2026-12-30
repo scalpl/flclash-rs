@@ -1,4 +1,4 @@
-import { KeyFocus, KeyTarget, Press } from "focus.slint";
+import { KeyFocus, KeyTarget, MenuKeys, Press } from "focus.slint";
 import { ElasticState, ElasticTouch, Motion, TurningIcon } from "motion.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SheetFrame, Sheets } from "sheet.slint";
@@ -459,7 +459,7 @@ export component OutboundCard inherits CardSurface {
                     picks: Dash.profile-present; enabled: Dash.profile-present && !root.preview && root.enabled;
                     clicked => { modes.show(); }
                     modes := PopupWindow { x: 0px; y: 0px; width: 180px;
-                        Rectangle { background: Colors.card; border-radius: 14px; drop-shadow-color: #00000030; drop-shadow-blur: 12px; drop-shadow-offset-y: 3px;
+                        MenuKeys {} Rectangle { background: Colors.card; border-radius: 14px; drop-shadow-color: #00000030; drop-shadow-blur: 12px; drop-shadow-offset-y: 3px;
                             VerticalLayout { padding: 6px;
                                 for item in [{key: "rule", label: @tr("规则"), icon: @image-url("icons/rules.svg")}, {key: "global", label: @tr("全局"), icon: @image-url("icons/proxies.svg")}, {key: "direct", label: @tr("直连"), icon: @image-url("icons/target.svg")}]: Rectangle {
                                     height: 40px; border-radius: 10px; background: pick.has-hover ? LiveColors.block : transparent;

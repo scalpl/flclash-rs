@@ -33,6 +33,7 @@ export component MitmExchangeItem inherits Rectangle {
         text:root.elapsed;color:root.muted;font-size: 12px * Appearance.text-scale;vertical-alignment:center;horizontal-alignment:right;
     }
     touch:=Press { round: parent.border-radius;mouse-cursor:pointer;clicked=>{root.opened();}
-        pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.context(self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);}}
+        has-menu:true;menu(mx,my)=>{root.context(self.absolute-position.x+mx,self.absolute-position.y+my);}
+        pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {self.menu(self.mouse-x,self.mouse-y);}}
     }
 }

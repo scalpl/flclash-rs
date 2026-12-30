@@ -781,8 +781,8 @@ prism_ui `lib/color.dart:seededColorScheme`（neutral 角色、_surfaceChroma / 
    - 已跟进键盘与方向键焦点（2026-12-23）：`ui/focus.slint` 提供 `KeyTarget`（可获焦点、焦点环、回车 / 空格）和 `Press`（带焦点的点击区），`ui/motion.slint:ElasticTouch` 与各页按钮、行、卡片、开关、底部导航项都接入；`src/key_focus.rs` 按 Prism `focus_traversal.dart` 选择目标：Tab / Shift+Tab 依次循环，方向键取同一方向、同一行列中最近的控件，优先当前滚动列表（屏外的会滚入），左右可跨到侧边栏。候选取自最上层弹层或窗口，被后绘制的点击区完全盖住的控件（遮罩之下）不参与。焦点环 2px 主题色，主题色填充的按钮用文字色（`14a4a5b`）；只在焦点由按键移动时显示，鼠标按下即隐藏（`FocusMovedByKey`）；菜单行用底色代替环。实时状态卡片（`3556939`）：方向键留在卡片内，上下越过卡片控件时翻到上 / 下一张并落到其按钮，没有按钮的卡片焦点留在卡片组。按住 Escape 的重复按键在分发前丢弃，一次只关一层（`a34a90e` / `f394f80` / `117c1bc` 中的 Escape 部分；编辑器部分不适用）。主题滑块左右键每次一成（`slider.dart`）。
      - 无需改动：`2755446`——本程序的实时状态按钮在仪表盘上常驻，不会随最后一条状态消失。
      - 已跟进卡片内的操作（2026-12-23，Prism `card.dart` `enterActionsOnRight` / `SkipTraversalFocusNode`）：节点卡片的单独测速与原版一样不在 Tab 次序里，在卡片上按 → 进入、回车测试、← 返回；包含其他控件的行（策略组标题、请求表格行）按 → 进入第一个控件。请求表格的规则 / 出口单元格筛选进入 Tab 次序（该表格为本程序保留的旧样式）。
-     - 已跟进配置卡片的菜单（2026-12-30，Prism `context_menu.dart` `ContextMenuRegion._handleKey`、`profiles.dart` `enterActionsOnRight`）：卡片上按菜单键或 Shift+F10 打开右键菜单；键盘焦点在卡片上时显示“⋯”（该按钮为本程序所有，原版只有右键菜单），按 → 进入、回车打开。`ui/focus.slint` 的 `has-menu` / `menu` 供其他控件接入。
-     - 偏差：配置卡片以外的右键菜单（节点、请求、日志、资源、规则等）仍不能用菜单键打开；焦点在文本框、下拉框、复选框时方向键由控件自己处理，用 Tab 离开；系统控件（文本框等）沿用 Slint 自带的焦点样式。为判断遮挡与滚动容器，直接引用了 Slint 的内部包 `i-slint-core`（与 slint 同版本锁定，升级 Slint 时需一并核对）。
+     - 已跟进配置卡片的菜单（2026-12-30，Prism `context_menu.dart` `ContextMenuRegion._handleKey`、`profiles.dart` `enterActionsOnRight`）：卡片上按菜单键或 Shift+F10 打开右键菜单；键盘焦点在卡片上时显示“⋯”（该按钮为本程序所有，原版只有右键菜单），按 → 进入、回车打开。其他有右键操作的控件同日接入（`ui/focus.slint` 的 `has-menu` / `menu`）：节点、连接 / DNS / 请求记录、表头、日志、资源、用户代理、主题色、交换记录、模块脚本行、最近图标；右键用于开始多选的列表（主机、按需运行、规则、筛选等），菜单键同样开始多选。菜单打开时由 `MenuKeys` 接住焦点，方向键可直接选择；模块脚本行的菜单改为独立弹出菜单。
+     - 偏差：焦点在文本框、下拉框、复选框时方向键由控件自己处理，用 Tab 离开；系统控件（文本框等）沿用 Slint 自带的焦点样式。为判断遮挡与滚动容器，直接引用了 Slint 的内部包 `i-slint-core`（与 slint 同版本锁定，升级 Slint 时需一并核对）。
      - 验证：`--render-focus-preview` 对九个页面逐个 Tab 走完一圈并反向，检查方向键、回车、卡片组和免责声明遮罩。按键经真实窗口的部分（Tab 拦截、按住 Escape、鼠标按下隐藏焦点环）未在真实窗口里试过。
    - 不适用：`7c1e41e`、`f1192cd`、`a1c22fc` 为原版日志 / FFI 诊断，本程序的日志与内核启动失败原因自有实现；液态玻璃、Android、图标重绘不适用。
 

@@ -8641,6 +8641,62 @@ pub fn render_focus(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         app.set_dark(false);
         surface.set_size(PhysicalSize::new(1176, 816));
     }
+    // Prism ContextMenuRegion: the menu key opens what a right click does, the
+    // arrows walk its rows and Escape gives the focus back.
+    {
+        use slint::{ModelRc, VecModel};
+        // Walks to the first control that opens a menu, among those of the page.
+        let menu_key = |name: &str, page: i32| -> Result<(), Box<dyn std::error::Error>> {
+            app.set_page(page);
+            shot(&format!("focus-menu-{name}"))?;
+            let mut from = tab();
+            for _ in 0..60 {
+                if from.0 >= 200.0 {
+                    key(Key::Menu);
+                    if key_focus::popup(app.window()) { break; }
+                }
+                from = tab();
+            }
+            assert!(key_focus::popup(app.window()), "{name}: the menu key opens the menu");
+            key(Key::DownArrow);
+            shot(&format!("focus-menu-{name}-open"))?;
+            assert_ne!(at(), from, "{name}: down reaches a row");
+            key(Key::Escape);
+            assert!(!key_focus::popup(app.window()), "{name}: Escape closes");
+            assert_eq!(at(), from, "{name}: the focus returns");
+            Ok(())
+        };
+        menu_key("node", 1)?;
+        app.set_conn_rows(ModelRc::new(VecModel::from((0..4).map(|n| crate::ConnRow {
+            id: format!("c{n}").into(), title: format!("host-{n}.example").into(), letter: "H".into(), has_host: true, has_app: true, active: true, ..Default::default()
+        }).collect::<Vec<_>>())));
+        menu_key("connection", 3)?;
+        app.set_log_rows(ModelRc::new(VecModel::from((0..4).map(|n| crate::LogDisplay {
+            id: format!("{n}").into(), time: "12:00:00".into(), level: "info".into(), title: "日志".into(), message: format!("message {n}").into(), first: n == 0, last: n == 3, ..Default::default()
+        }).collect::<Vec<_>>())));
+        menu_key("log", 5)?;
+        app.set_resource_rows(ModelRc::new(VecModel::from(resource_examples())));
+        menu_key("resource", 12)?;
+        app.set_ua_entries(ModelRc::new(VecModel::from(vec!["agent/1.0".into(), "agent/2.0".into()])));
+        menu_key("user-agent", 25)?;
+        let swatch = |key: &str, hex: &str, selected| crate::ThemeSwatch { key: key.into(), hex: hex.into(), fill: slint::Color::from_rgb_u8(80, 120, 200), selected, light_check: true };
+        app.set_theme_colors(ModelRc::new(VecModel::from(vec![swatch("", "5078C8", true), swatch("a", "5078C8", false)])));
+        menu_key("swatch", 8)?;
+        // Where a right click starts selecting, the key does the same.
+        app.set_hosts_rows(ModelRc::new(VecModel::from(vec![crate::HostsRow { index: 0, key: "host.example".into(), detail: "203.0.113.7".into(), ..Default::default() }])));
+        let asked = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let sink = asked.clone();
+        app.on_hosts(move |action, _, _| { sink.borrow_mut().push(action.into()); Default::default() });
+        app.set_page(26);
+        shot("focus-menu-hosts")?;
+        for _ in 0..40 {
+            tab();
+            key(Key::Menu);
+            if !asked.borrow().is_empty() { break; }
+        }
+        assert_eq!(*asked.borrow(), ["toggle"]);
+        assert!(!key_focus::popup(app.window()));
+    }
     // The status deck keeps the keys, and down goes on to the next card.
     app.set_page(0);
     app.set_live_preview(true);

@@ -3,7 +3,7 @@
 // the records as a table of time / level / source / content on a wide window
 // and as a run of rows on a narrow one, and a record's details in a sheet.
 // src/log_ui.rs fills them.
-import { Press } from "focus.slint";
+import { MenuKeys, Press } from "focus.slint";
 import { I18n } from "i18n.slint";
 import { Appearance } from "appearance.slint";
 import { Colors } from "configuration.slint";
@@ -63,7 +63,7 @@ export component LogStatusButton inherits Rectangle {
     Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { menu.show(); } }
     accessible-role: combobox; accessible-label: @tr("状态 {}", I18n.t(root.label));
     menu := PopupWindow { x: 0px; y: 0px; width: 220px; height: root.statuses.length * 40px + 16px;
-        Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
+        MenuKeys {} Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
             VerticalLayout { padding: 8px;
                 for s in root.statuses: Rectangle { height: 40px; border-radius: 10px; background: hover.has-hover ? Colors.side : transparent;
                     HorizontalLayout { padding-left: 12px; padding-right: 12px; spacing: 8px;
@@ -143,7 +143,8 @@ export component LogRow inherits Rectangle {
     border-bottom-left-radius: root.table ? 12px : root.entry.last ? 16px : 0px;
     border-bottom-right-radius: root.table ? 12px : root.entry.last ? 16px : 0px;
     touch := Press { round: parent.border-radius; mouse-cursor: pointer; clicked => { root.open(root.entry.id); }
-        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.menu-x = min(self.mouse-x, root.width - 200px); root.menu-y = self.mouse-y; menu.show(); } }
+        has-menu:true;menu(mx,my)=>{ root.menu-x = min(mx, root.width - 200px); root.menu-y = my; menu.show(); }
+        pointer-event(e)=>{if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {self.menu(self.mouse-x,self.mouse-y);}}
         scroll-event(e) => { if e.delta-y != 0px { root.scroll(e.delta-y / 1px); return accept; } return reject; }
     }
     if root.table: Rectangle {
@@ -168,7 +169,7 @@ export component LogRow inherits Rectangle {
     if !root.table && !root.entry.last: Rectangle { x: 16px; y: root.height - 1px; width: root.width - 32px; height: 1px; background: Colors.side; }
     // ContextMenuRegion: copyMenuItem.
     menu := PopupWindow { x: root.menu-x; y: root.menu-y; width: 200px; height: 56px;
-        Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
+        MenuKeys {} Rectangle { background: Colors.card; border-radius: 16px; border-width: 1px; border-color: Colors.side; drop-shadow-blur: 14px; drop-shadow-color: #0003;
             Rectangle { x: 8px; y: 8px; width: parent.width - 16px; height: 40px; border-radius: 10px; background: copy-touch.has-hover ? Colors.side : transparent;
                 HorizontalLayout { padding-left: 12px; padding-right: 12px; spacing: 10px;
                     Image { width: 18px; height: 18px; y: (parent.height - 18px) / 2; source: @image-url("icons/copy.svg"); colorize: Colors.text; }

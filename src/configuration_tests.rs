@@ -747,7 +747,7 @@ fn mitm_module_rules_reach_owned_core_and_failed_application_preserves_live_rule
     });
     assert!(s.error_message.is_empty(), "{}", s.error_message);
     let id = s.mitm_modules.modules[0].id.to_string();
-    let live = || h.api.get(&["rules"]).unwrap()["rules"].clone();
+    let live = || without_hits(h.api.get(&["rules"]).unwrap()["rules"].clone());
     assert_eq!(live()[0]["payload"], "first.example");
     assert_eq!(live()[0]["proxy"], "REJECT");
     h.tool("module-argument", &[&id, "Host", "changed.example"]);

@@ -23,15 +23,15 @@ export component KeyTarget inherits FocusScope {
     // PressRegion.focusOverlay: a tint, for the rows of a menu.
     in property <bool> tint;
     // Prism c661c80 ContextMenuRegion._handleKey: the menu key and Shift+F10
-    // open the menu a right click does.
+    // open the menu a right click does, told where in the control to put it.
     in property <bool> has-menu;
-    callback menu;
+    callback menu(length, length);
     callback pressed;
     focus-on-click: false;
     focus-gained(reason) => { if reason == FocusReason.tab-navigation { KeyFocus.by-key = true; } }
     key-pressed(event) => {
         if root.has-menu && (event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift)) {
-            if root.enabled && !event.repeat { root.menu(); }
+            if root.enabled && !event.repeat { root.menu(16px, root.height - 8px); }
             return accept;
         }
         if event.modifiers.control || event.modifiers.alt || event.modifiers.meta { return reject; }
@@ -59,7 +59,7 @@ export component Press inherits TouchArea {
     in property <bool> filled;
     in property <bool> tint;
     in property <bool> has-menu;
-    callback menu;
+    callback menu(length, length);
     out property <bool> focused: keys.has-focus;
     public function take-focus() { keys.focus(); }
     mouse-cursor: pointer;
@@ -68,7 +68,16 @@ export component Press inherits TouchArea {
         round-top: root.round-top; round-bottom: root.round-bottom;
         filled: root.filled; tint: root.tint;
         has-menu: root.has-menu;
-        menu => { root.menu(); }
+        menu(x, y) => { root.menu(x, y); }
         pressed => { root.clicked(); }
     }
+}
+
+// Behind a menu's rows: it holds the focus as the menu opens, so that the
+// arrows find the rows.
+export component MenuKeys inherits FocusScope {
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    init => { self.focus(); }
+    key-pressed(event) => { return KeyFocus.arrow(event.text) ? accept : reject; }
 }
