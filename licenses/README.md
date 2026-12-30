@@ -1,4 +1,6 @@
-# 本轮新增依赖来源
+# 第三方组件来源与许可
+
+程序链接的全部 Rust 组件及其许可文本见 THIRD-PARTY.txt，由 `scripts/third-party-licenses.py` 从本机已下载的源码生成；依赖变化后重新运行。mingw-w64 运行库的许可见 mingw-w64-ZPL.txt。以下是单独登记的组件与移植代码。
 
 - image 0.25.10：MIT OR Apache-2.0，选择 MIT，见 image-MIT.txt。既有 PNG / JPEG 传递依赖改为显式使用，并启用 GIF / WebP / BMP；仅解码本地已捕获字节，提供有界内存缩略。GIF / WebP 新增使用的 gif 0.14.2、image-webp 0.2.4 均选择 MIT，见 gif-MIT.txt / image-webp-MIT.txt；color_quant 1.1.0 为 MIT，见 color_quant-MIT.txt。版本均已在原 Cargo.lock 中锁定，本批未升级版本。
 
