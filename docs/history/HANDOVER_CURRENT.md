@@ -1,12 +1,12 @@
 # 当前开发交接
 
-2026-12-30 更新，对应 0.39.0-beta.7。上一版见 [12 月 21 日交接](HANDOVER_2026-12-21.md)。
+2026-12-30 更新，对应 0.39.0-beta.8。上一版见 [12 月 21 日交接](HANDOVER_2026-12-21.md)。
 
 ## 分支与版本
 
 | 分支 | 用途 | 现状 |
 | --- | --- | --- |
-| `port/upstream-096` | 功能移植，对照 FlClash v0.9.7（`d488ab6`）、Prism `c661c80`、Concord `75f4014` | 测试版 0.39.0-beta.7（2026-12-26 发布，标签 `v0.39.0-beta.7`） |
+| `port/upstream-096` | 功能移植，对照 FlClash v0.9.7（`d488ab6`）、Prism `c661c80`、Concord `75f4014` | 测试版 0.39.0-beta.8（标签 `v0.39.0-beta.8`） |
 | `port/mitm-live-capture` | 0.38 发布线，对照 v0.9.5，只修 bug 和安全问题；推到 GitHub 时对应 `main` | 正式版 0.38.3（2026-12-26 发布） |
 
 三个远端：origin、yit、github，推送后用 `git ls-remote` 核对。原版到 2026-12-30 为止，v0.9.7 之后只有两个官网提交。
@@ -16,7 +16,7 @@
 ## 构建与测试
 
 - 先执行 `. .\scripts\env.ps1`，再 `cargo build --offline --locked`。从零编译约 15–25 分钟；改动 `.slint` 或 `.po` 会重编 `flclash-ui`，约 8–15 分钟；只改 Rust 约 3–5 分钟。
-- 全部测试：`cargo test --offline --locked -- --include-ignored`。要让真实内核测试使用 Concord，把 `FLCLASH_RS_CONCORD` 设为 `.dev\concord-dist\75f4014\concord.exe` 的完整路径。2026-12-25 在 `eb161a2`（beta.7 的代码）上为 35 + 733 项通过。
+- 全部测试：`cargo test --offline --locked -- --include-ignored`。要让真实内核测试使用 Concord，把 `FLCLASH_RS_CONCORD` 设为 `.dev\concord-dist\75f4014\concord.exe` 的完整路径。2026-12-30 在 beta.8 的代码上为 35 + 733 项通过。
 - 界面改动用 `--render-…-preview <目录>` 离屏检查，入口在 `src/main.rs` 与 `src/preview.rs`。不要用未知参数启动程序，那会打开真实窗口。
 - 改动菜单或弹层后，编译一次再运行 `python scripts/check-menu-actions.py`，找出点了没反应的菜单项。Slint 1.18.1 里，弹层中 `if` / `for` 行先 `close()` 再做别的事，后面的动作会丢失，要经弹层外声明的回调处理。
 - AdGuard 或虚拟网卡开着时，回环测试可能随机失败，不一定是回归。

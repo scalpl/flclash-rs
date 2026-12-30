@@ -67,6 +67,8 @@ component IconAction inherits Rectangle {
     in property <bool> tonal: true;
     // IconButtonData.isLoading.
     in property <bool> spinning;
+    // Off where the control around it takes the keys instead.
+    in property <bool> focusable: true;
     callback clicked;
     width: 36px; height: 36px;
     opacity: root.enabled || root.spinning ? 1 : 0.5;
@@ -76,7 +78,7 @@ component IconAction inherits Rectangle {
         if !root.spinning: Image { source: root.icon; width: 21px * touch.state.scale-x; height: 21px * touch.state.scale-y; image-fit: fill; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; colorize: Theme.text; }
         if root.spinning: TurningIcon { width: 20px; height: 20px; kind: "spinner"; colorize: Theme.muted; turn: mod(animation-tick(), 1s) / 1s * 360deg; }
     }
-    touch := ElasticTouch { enabled: root.enabled && !root.spinning; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := ElasticTouch { enabled: root.enabled && !root.spinning; focusable: root.focusable; mouse-cursor: pointer; clicked => { root.clicked(); } }
     Tooltip { text: @markdown("\{root.label}"); }
 }
 
@@ -3208,8 +3210,11 @@ export component AppWindow inherits Window {
                 if root.profiles.length==0: VerticalLayout {alignment:center;spacing:16px;Text {text:@tr("暂无配置");color:Theme.text;font-size: 20px * Appearance.text-scale;horizontal-alignment:center;}Caption {text:@tr("添加一个配置文件后即可开始使用");horizontal-alignment:center;}HorizontalLayout {Rectangle {horizontal-stretch:1;}Action {label:@tr("添加配置");primary:true;clicked=>{root.open-profile-add-menu();}}Rectangle {horizontal-stretch:1;}}}
                 profile-grid := Flickable {width:parent.width;height:parent.height;interactive:true;content-width:self.width;content-height:ceil(root.profiles.length / self.columns)*80px + root.foot;
                     property <int> columns:max(1,min(3,floor((self.width+16px)/316px)));
-                    for profile[i] in root.profiles: Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
-                        card-touch := Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;clicked=>{root.profile-action(profile.id,"apply");}
+                    for profile[i] in root.profiles: profile-card := Rectangle {x:mod(i,profile-grid.columns)*(profile-grid.width+16px)/profile-grid.columns;y:floor(i/profile-grid.columns)*80px;width:(profile-grid.width+16px)/profile-grid.columns - 16px;height:64px;border-radius:32px;background:profile.active ? (Theme.dark ? #303038 : #f5f1f5) : Theme.card;
+                        // Beside the badge, in place of the last update's time.
+                        property <bool> more-shown:card-touch.has-hover || (KeyFocus.by-key && (card-touch.focused || more-keys.has-focus));
+                        property <length> more-x:self.width - (profile.active ? 78px : 46px);
+                        card-touch := Press { round: parent.border-radius;enabled:!root.busy;mouse-cursor:pointer;has-menu:true;clicked=>{root.profile-action(profile.id,"apply");}menu=>{root.profile-menu-more=false;profile-actions.show();}
                             pointer-event(event)=>{if event.kind==PointerEventKind.down && event.button==PointerEventButton.right {root.profile-menu-more=false;profile-actions.show();}}
                         }
                         VerticalLayout {x:16px;y:11px;width:parent.width - (profile.active ? 150px : 124px);height:42px;spacing:4px;
@@ -3222,21 +3227,28 @@ export component AppWindow inherits Window {
                             }
                             Caption {text:I18n.t(profile.state!="" ? profile.state : profile.subtitle);font-size: 12px * Appearance.text-scale;overflow:elide;color:profile.updating ? Theme.accent : profile.state!="" ? #c85858 : Theme.muted;}
                         }
-                        Caption {x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? @tr("更新中…") : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size: 12px * Appearance.text-scale;overflow:elide;}
+                        Caption {visible:!profile-card.more-shown;x:parent.width - (profile.active ? 124px : 98px);width:80px;height:64px;text:profile.updating ? @tr("更新中…") : profile.last;horizontal-alignment:right;vertical-alignment:center;font-size: 12px * Appearance.text-scale;overflow:elide;}
                         if profile.active: Rectangle {x:parent.width - 40px;y:20px;width:24px;height:24px;border-radius:12px;background:Theme.accent;Image {source:@image-url("icons/check-filled.svg");x:5px;y:5px;width:14px;height:14px;colorize:Theme.on-accent;}}
-                        if card-touch.has-hover: IconAction {x:parent.width - 36px;y:2px;width:32px;height:28px;icon:@image-url("icons/ellipsis-filled.svg");label:@tr("配置操作（也可右键）");clicked=>{root.profile-menu-more=false;profile-actions.show();}}
+                        // profiles.dart enterActionsOnRight: Tab goes card to card,
+                        // right enters the button, which shows for the keys too.
+                        if profile-card.more-shown: IconAction {x:profile-card.more-x;y:16px;width:32px;height:32px;focusable:false;icon:@image-url("icons/ellipsis-filled.svg");label:@tr("配置操作（也可右键）");clicked=>{root.profile-menu-more=false;profile-actions.show();}}
+                        more-keys := KeyTarget {focus-on-tab-navigation:false;enabled:!root.busy;x:profile-card.more-x;y:16px;width:32px;height:32px;has-menu:true;
+                            pressed=>{root.profile-menu-more=false;profile-actions.show();}menu=>{root.profile-menu-more=false;profile-actions.show();}
+                        }
                         profile-actions := PopupWindow {x:max(0px,parent.width - 212px);y:48px;width:212px;height:profile.remote ? 236px : 192px;close-policy:close-on-click-outside;
-                            Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;VerticalLayout {padding:8px;spacing:0px;
+                            Rectangle {x:0px;y:0px;width:parent.width;height:root.profile-menu-more ? (profile.remote ? 236px : 148px) : (profile.remote ? 236px : 192px);background:Theme.card;border-radius:20px;border-width:1px;border-color:Theme.border;
+                                menu-keys := FocusScope {focus-on-tab-navigation:false;init=>{self.focus();}key-pressed(event)=>{return KeyFocus.arrow(event.text) ? accept : reject;}}
+                                VerticalLayout {padding:8px;spacing:0px;
                                 if !root.profile-menu-more: VerticalLayout {spacing:0px;
                                     MenuRow {height:44px;label:@tr("编辑");has-submenu:false;clicked=>{if profile.custom {root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";profile-actions.close();}else{root.edit-profile-form(profile);profile-actions.close();}}}
                                     MenuRow {height:44px;label:profile.custom ? @tr("重命名") : @tr("扩展");has-submenu:false;clicked=>{if profile.custom {root.rename-custom-profile(profile.id,profile.name,profile.source,profile.interval);}else{root.pending-profile-action-id=profile.id;root.pending-profile-action="extend";}profile-actions.close();}}
                                     if profile.remote: MenuRow {height:44px;label:@tr("同步");has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="update";profile-actions.close();}}
-                                    if !profile.custom: MenuRow {height:44px;label:@tr("更多");clicked=>{root.profile-menu-more=true;}}
+                                    if !profile.custom: MenuRow {height:44px;label:@tr("更多");clicked=>{menu-keys.focus();root.profile-menu-more=true;}}
                                     if profile.custom: MenuRow {height:44px;label:@tr("运行配置");has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="preview";profile-actions.close();}}
                                     MenuRow {height:44px;label:@tr("删除");danger:true;has-submenu:false;clicked=>{root.delete-profile-id=profile.id;root.delete-profile-name=profile.name;root.delete-profile-active=profile.active;root.action("clear-error");root.pending-profile-popup="delete";profile-actions.close();}}
                                 }
                                 if root.profile-menu-more: VerticalLayout {spacing:0px;
-                                    MenuRow {height:44px;label:@tr("‹ 更多");has-submenu:false;clicked=>{root.profile-menu-more=false;}}
+                                    MenuRow {height:44px;label:@tr("‹ 更多");has-submenu:false;clicked=>{menu-keys.focus();root.profile-menu-more=false;}}
                                     MenuRow {height:44px;label:@tr("运行配置");has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="preview";profile-actions.close();}}
                                     if profile.remote: MenuRow {height:44px;label:@tr("复制链接");has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="copy";profile-actions.close();}}
                                     if profile.remote: MenuRow {height:44px;label:@tr("二维码");has-submenu:false;clicked=>{root.pending-profile-action-id=profile.id;root.pending-profile-action="qr";profile-actions.close();}}

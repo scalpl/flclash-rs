@@ -347,6 +347,11 @@ pub fn place(window: &slint::Window) -> Option<(f32, f32, f32, f32)> {
     Some((rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top))
 }
 
+/// Whether a menu or a sheet is open, for previews.
+pub fn popup(window: &slint::Window) -> bool {
+    !WindowInner::from_pub(window).active_popups().is_empty()
+}
+
 /// Which of the stops has the focus, for previews.
 pub fn order(window: &slint::Window) -> Option<usize> {
     stops(WindowInner::from_pub(window)).current

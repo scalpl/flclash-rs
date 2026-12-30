@@ -8581,6 +8581,66 @@ pub fn render_focus(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         assert!(key_focus::step(app.window(), false));
         assert_eq!(at(), next);
     }
+    // profiles.dart: right goes into a card's "⋯", Enter opens its menu, and
+    // the menu key and Shift+F10 open it from the card itself.
+    {
+        let profile = |id: &str, name: &str, active| crate::ProfileRow {
+            id: id.into(), name: name.into(), subtitle: "https://example.invalid/sub".into(), remote: true, active, last: "刚刚".into(), ..Default::default()
+        };
+        app.set_profiles(slint::ModelRc::new(slint::VecModel::from(vec![profile("a", "配置 A", true), profile("b", "配置 B", false)])));
+        app.set_page(2);
+        shot("focus-profile")?;
+        let is_card = |spot: (f32, f32, f32, f32)| spot.3 == 64.0 && spot.0 >= 200.0 && spot.2 > 200.0;
+        let mut card = tab();
+        for _ in 0..40 {
+            if is_card(card) { break; }
+            card = tab();
+        }
+        assert!(is_card(card), "{card:?}");
+        shot("focus-profile-card")?;
+        let open = || key_focus::popup(app.window());
+        assert!(!open());
+        key(Key::RightArrow);
+        let more = at();
+        assert!(more.2 == 32.0 && more.0 > card.0 && more.0 + more.2 <= card.0 + card.2, "{more:?} in {card:?}");
+        shot("focus-profile-more")?;
+        key(Key::Return);
+        shot("focus-profile-menu")?;
+        assert!(open(), "Enter opens the menu");
+        for _ in 0..4 { key(Key::DownArrow); }
+        shot("focus-profile-menu-row")?;
+        key(Key::Return);
+        shot("focus-profile-submenu")?;
+        assert!(open(), "the submenu keeps the menu open");
+        key(Key::DownArrow);
+        key(Key::DownArrow);
+        shot("focus-profile-submenu-row")?;
+        key(Key::Escape);
+        shot("focus-profile-closed")?;
+        assert!(!open());
+        assert_eq!(at(), more, "the focus returns");
+        key(Key::LeftArrow);
+        assert_eq!(at(), card);
+        let next = tab();
+        assert!(is_card(next) && next.0 > card.0, "Tab goes card to card: {next:?}");
+        key(Key::Menu);
+        shot("focus-profile-menu-key")?;
+        assert!(open(), "the menu key opens the menu");
+        key(Key::Escape);
+        assert_eq!(at(), next);
+        let shift: slint::SharedString = Key::Shift.into();
+        app.window().dispatch_event(WindowEvent::KeyPressed { text: shift.clone() });
+        key(Key::F10);
+        app.window().dispatch_event(WindowEvent::KeyReleased { text: shift });
+        assert!(open(), "Shift+F10 opens the menu");
+        key(Key::Escape);
+        assert!(!open());
+        surface.set_size(PhysicalSize::new(420, 760));
+        app.set_dark(true);
+        shot("focus-profile-narrow-dark")?;
+        app.set_dark(false);
+        surface.set_size(PhysicalSize::new(1176, 816));
+    }
     // The status deck keeps the keys, and down goes on to the next card.
     app.set_page(0);
     app.set_live_preview(true);

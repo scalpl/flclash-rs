@@ -22,10 +22,18 @@ export component KeyTarget inherits FocusScope {
     in property <bool> filled;
     // PressRegion.focusOverlay: a tint, for the rows of a menu.
     in property <bool> tint;
+    // Prism c661c80 ContextMenuRegion._handleKey: the menu key and Shift+F10
+    // open the menu a right click does.
+    in property <bool> has-menu;
+    callback menu;
     callback pressed;
     focus-on-click: false;
     focus-gained(reason) => { if reason == FocusReason.tab-navigation { KeyFocus.by-key = true; } }
     key-pressed(event) => {
+        if root.has-menu && (event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift)) {
+            if root.enabled && !event.repeat { root.menu(); }
+            return accept;
+        }
         if event.modifiers.control || event.modifiers.alt || event.modifiers.meta { return reject; }
         if event.text == " " || event.text == Key.Return {
             if root.enabled && !event.repeat { root.pressed(); }
@@ -50,6 +58,8 @@ export component Press inherits TouchArea {
     in property <length> round-bottom: root.round;
     in property <bool> filled;
     in property <bool> tint;
+    in property <bool> has-menu;
+    callback menu;
     out property <bool> focused: keys.has-focus;
     public function take-focus() { keys.focus(); }
     mouse-cursor: pointer;
@@ -57,6 +67,8 @@ export component Press inherits TouchArea {
         enabled: root.enabled && root.focusable;
         round-top: root.round-top; round-bottom: root.round-bottom;
         filled: root.filled; tint: root.tint;
+        has-menu: root.has-menu;
+        menu => { root.menu(); }
         pressed => { root.clicked(); }
     }
 }

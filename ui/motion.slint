@@ -45,6 +45,7 @@ export component TurningIcon inherits Image {
 // place in a layout stays as it is at rest.
 export component ElasticTouch inherits TouchArea {
     in property <bool> filled;
+    in property <bool> focusable: true;
     in property <length> round: min(self.width, self.height) / 2;
     property <int> ticket;
     property <ElasticState> lent: Motion.elastic[Math.mod(root.ticket, 8)];
@@ -61,5 +62,5 @@ export component ElasticTouch inherits TouchArea {
         if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { root.tell("down"); }
         if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { root.tell("up"); }
     }
-    KeyTarget { enabled: root.enabled; round: root.round; filled: root.filled; pressed => { root.clicked(); } }
+    KeyTarget { enabled: root.enabled && root.focusable; round: root.round; filled: root.filled; pressed => { root.clicked(); } }
 }
